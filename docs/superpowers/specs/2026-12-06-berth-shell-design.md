@@ -148,6 +148,15 @@ Barre du haut, dock et widgets ont chacun une taille de 75 à 150 %, par pas de 
 
 Les widgets doivent être faciles à ajouter, à placer et à verrouiller, sur n'importe quel écran, par glisser-déposer. Le mécanisme est décrit dans `CLAUDE.md` (registre, grille par écran, mode édition, verrous, écran qui disparaît). Il fait partie du lot 1 ; la maquette du mode édition et de la galerie reste à faire.
 
+Précision du propriétaire : chaque widget se déplace seul, sur une grille, avec alignement. Retenu et vérifié dans l'essai 0.0.4 : une fenêtre par widget ; grille par écran (pas = une tuile + gouttière, à l'échelle de l'écran) ; au lâcher, le widget s'aligne sur la case la plus proche, ou sur la case libre la plus proche si elle est prise ; il change d'écran en gardant l'échelle de l'écran d'arrivée ; la disposition est enregistrée ; un réglage « Verrouiller la disposition » bloque les déplacements.
+
+## Fenêtres (demande du propriétaire)
+
+- Placement au clavier dans la zone libre entre la barre et le dock, avec une marge réglable (0 à 24 px, 10 par défaut) autour et entre les fenêtres : moitiés (Ctrl Alt ← →), remplir (Ctrl Alt ↑), centrer (Ctrl Alt ↓), quarts (Ctrl Alt U I J K). Page « Fenêtres » des réglages.
+- Plein écran (F11, vidéo) : la barre de cet écran et le dock se masquent, et reviennent à la sortie. Réglage pour le désactiver.
+- Fenêtre agrandie : elle s'arrête sous la barre et au-dessus du dock, la barre ne recouvre jamais le haut d'une page.
+- Reste à concevoir : placement à la souris (glisser vers un bord), grilles autres que moitiés et quarts.
+
 ## Version d'essai
 
 `berth-trial` : la maquette posée dans de vraies fenêtres Windows (barre sur chaque écran, dock, widgets, réglages), contenu statique, pour juger le rendu réel avant d'écrire le produit. Code jetable, hors du dépôt.
@@ -156,7 +165,7 @@ Les widgets doivent être faciles à ajouter, à placer et à verrouiller, sur n
 
 Version d'essai du 2026-12-06, sur la machine du propriétaire :
 - Widgets en fenêtre transparente enfant du bureau : la fenêtre existe, Windows la dit visible, rien n'est dessiné. Écarté.
-- Widgets en fenêtre ordinaire tenue en bas de pile : s'affichent. Avec Win+D ils disparaissent ; parade à l'essai : les passer au-dessus tant que le bureau est au premier plan.
+- Widgets en fenêtre ordinaire tenue en bas de pile : s'affichent. Avec Win+D ils disparaissent ; parade vérifiée dans l'essai 0.0.4 : les passer au-dessus tant que le bureau (`Progman` ou `WorkerW`) est au premier plan, en ignorant nos propres fenêtres (sinon l'état oscille).
 - Les widgets doivent être déplaçables (rappel du propriétaire).
 
 Windows 26H2 build 26300, écran principal 3840×2160 à 125 %, écran portrait 2160×3840 à 150 %.
@@ -166,6 +175,13 @@ Windows 26H2 build 26300, écran principal 3840×2160 à 125 %, écran portrait 
 - Une fenêtre espionne de classe `Shell_TrayWnd` reçoit et relaie les messages ; après une diffusion `TaskbarCreated`, environ 18 icônes lues avec leur image.
 - Widgets : une fenêtre enfant de `Progman` au-dessus des icônes du bureau, ou une fenêtre ordinaire maintenue en bas de pile, reçoivent les clics. Sous les icônes, aucun clic : écarté.
 - Wallpaper Engine tourne sur cette machine.
+
+Essai 0.0.4, vérifié par le banc `tools/win-test` (captures et mesures) :
+- Win+D : les cinq widgets restent visibles, sans oscillation ; au retour des fenêtres ils repassent derrière.
+- Glisser un widget : alignement sur la grille, évitement d'une case occupée, passage sur l'écran portrait à 150 %.
+- F11 dans Chrome : barre de l'écran et dock masqués, barre de l'autre écran intacte, tout revient à la sortie. Windows réaffiche sa barre native à chaque bascule, elle est remasquée en moins d'une seconde.
+- Placement : les huit raccourcis posent la fenêtre à 12 px physiques (10 px à 125 %) des bords et des voisines, cadre visible mesuré par DWM.
+- Non vérifié : redémarrage d'Explorer, processus tué, jeu en plein écran exclusif, fenêtres qui refusent d'être redimensionnées.
 
 ## Lots
 

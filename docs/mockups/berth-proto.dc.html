@@ -48,8 +48,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <div style="zoom: {{widZ}}; position: absolute; left: {{wx}}px; top: {{wy}}px; display: grid; grid-template-columns: repeat(2, 142px); gap: 14px">
 <sc-if value="{{showClock}}" hint-placeholder-val="{{true}}">
 <div style="grid-column: span 2; display: grid; grid-template-columns: repeat(2, 142px); gap: 14px">
+<sc-if value="{{vClock}}" hint-placeholder-val="{{true}}">
 <div style="height: 150px; box-sizing: border-box; padding: 14px; border-radius: 20px; background: {{surfBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 10px 22px -12px rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center"><svg role="img" aria-label="14 h 32" width="110" height="110" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#f3eee62b" stroke-width="2"></circle><path d="M50 8v6M50 86v6M8 50h6M86 50h6" stroke="#a09a93" stroke-width="2" stroke-linecap="round"></path><line x1="50" y1="50" x2="50" y2="26" stroke="#f3eee6" stroke-width="4" stroke-linecap="round" transform="rotate(76 50 50)"></line><line x1="50" y1="50" x2="50" y2="16" stroke="#f3eee6" stroke-width="2.5" stroke-linecap="round" transform="rotate(192 50 50)"></line><circle cx="50" cy="50" r="3.5" fill="#f27a63"></circle></svg></div>
+</sc-if>
+<sc-if value="{{vDate}}" hint-placeholder-val="{{true}}">
 <div style="height: 150px; box-sizing: border-box; padding: 14px; border-radius: 20px; background: {{surfBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 10px 22px -12px rgba(0,0,0,0.7)"><div style="color: #f27a63; font-weight: 600; font-size: 12px; letter-spacing: 0.06em">DIMANCHE</div><div style="font-size: 72px; line-height: 76px; font-weight: 600; letter-spacing: -0.03em">6</div><div style="font-size: 12px; color: #a09a93">décembre</div></div>
+</sc-if>
 </div>
 </sc-if>
 <sc-if value="{{showWeather}}" hint-placeholder-val="{{true}}">
@@ -196,8 +200,29 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <div><div style="font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em">Widgets</div><div style="color: #a09a93">Les tuiles posées sur le bureau.</div></div>
 <div style="border-radius: 12px; background: #f3eee60a; border: 1px solid #f3eee62b"><label style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px"><span style="display: flex; justify-content: space-between"><span>Taille</span><span style="color: #a09a93; font-variant-numeric: tabular-nums">{{widPct}} %</span></span><input class="rg" type="range" min="75" max="150" step="5" defaultValue="{{widPct}}" onChange="{{ setWidPct }}" style="--p: {{widP}}%"></label></div>
 <div style="border-radius: 12px; background: #f3eee60a; border: 1px solid #f3eee62b">
+<sc-for list="{{ lockSw }}" as="w" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border-top: 1px solid {{w.sep}}"><span><span style="display: block">{{w.label}}</span><span style="display: block; font-size: 12px; color: #a09a93">{{w.desc}}</span></span><button role="switch" aria-checked="{{w.checked}}" aria-label="{{w.label}}" onClick="{{ w.flip }}" style="flex: none; width: 36px; height: 20px; border-radius: 10px; padding: 2px; box-sizing: border-box; display: flex; background: {{w.track}}; transition: background .15s"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: white; box-shadow: 0 1px 2px rgba(0,0,0,0.35); transform: translateX({{w.x}}px); transition: transform .18s cubic-bezier(.3,1.22,.42,1)"></span></button></div>
+</sc-for>
+</div>
+<div style="border-radius: 12px; background: #f3eee60a; border: 1px solid #f3eee62b">
 <sc-for list="{{ widgetSw }}" as="w" hint-placeholder-count="3">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border-top: 1px solid {{w.sep}}"><span><span style="display: block">{{w.label}}</span><span style="display: block; font-size: 12px; color: #a09a93">{{w.desc}}</span></span><button role="switch" aria-checked="{{w.checked}}" aria-label="{{w.label}}" onClick="{{ w.flip }}" style="flex: none; width: 36px; height: 20px; border-radius: 10px; padding: 2px; box-sizing: border-box; display: flex; background: {{w.track}}; transition: background .15s"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: white; box-shadow: 0 1px 2px rgba(0,0,0,0.35); transform: translateX({{w.x}}px); transition: transform .18s cubic-bezier(.3,1.22,.42,1)"></span></button></div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{pgFenetres}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div><div style="font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em">Fenêtres</div><div style="color: #a09a93">Placement au clavier, avec la même respiration que le dock.</div></div>
+<div style="border-radius: 12px; background: #f3eee60a; border: 1px solid #f3eee62b"><label style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px"><span style="display: flex; justify-content: space-between"><span>Marge autour des fenêtres</span><span style="color: #a09a93; font-variant-numeric: tabular-nums">{{winGap}} px</span></span><input class="rg" type="range" min="0" max="24" step="2" defaultValue="{{winGap}}" onChange="{{ setWinGap }}" style="--p: {{winGapP}}%"></label></div>
+<div style="border-radius: 12px; background: #f3eee60a; border: 1px solid #f3eee62b">
+<sc-for list="{{ winSw }}" as="w" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border-top: 1px solid {{w.sep}}"><span><span style="display: block">{{w.label}}</span><span style="display: block; font-size: 12px; color: #a09a93">{{w.desc}}</span></span><button role="switch" aria-checked="{{w.checked}}" aria-label="{{w.label}}" onClick="{{ w.flip }}" style="flex: none; width: 36px; height: 20px; border-radius: 10px; padding: 2px; box-sizing: border-box; display: flex; background: {{w.track}}; transition: background .15s"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: white; box-shadow: 0 1px 2px rgba(0,0,0,0.35); transform: translateX({{w.x}}px); transition: transform .18s cubic-bezier(.3,1.22,.42,1)"></span></button></div>
+</sc-for>
+</div>
+<div style="border-radius: 12px; background: #f3eee60a; border: 1px solid #f3eee62b; padding: 6px 14px">
+<sc-for list="{{winKeys}}" as="k" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 30px"><span>{{k.label}}</span><span style="font-size: 12px; color: #a09a93">{{k.keys}}</span></div>
 </sc-for>
 </div>
 </div>
@@ -320,7 +345,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { surf: 'opaque', page: 'apparence', vol: 65, bri: 80, barPct: 100, widPct: 100, altTab: true, size: 32, gap: 12, magnify: true, playing: false, autostart: true, wd: { clock: true, weather: true, music: true, cal: true }, hoverF: null, menu: null, seps: ['vscode'], open: null, active: 'terminal', running: ['fichiers', 'terminal', 'chrome', 'vscode', 'ledge'], pinned: ['ledge', 'discord', 'steelseries'], dev: 0, devOpen: false, cc: { eth: true, bt: true, dark: true, dnd: false } };
+this.state = { surf: 'opaque', winGap: 10, fsHide: true, wlock: false, page: 'apparence', vol: 65, bri: 80, barPct: 100, widPct: 100, altTab: true, size: 32, gap: 12, magnify: true, playing: false, autostart: true, wd: { clock: true, weather: true, music: true, cal: true }, hoverF: null, menu: null, seps: ['vscode'], open: null, active: 'terminal', running: ['fichiers', 'terminal', 'chrome', 'vscode', 'ledge'], pinned: ['ledge', 'discord', 'steelseries'], dev: 0, devOpen: false, cc: { eth: true, bt: true, dark: true, dnd: false } };
 }
 renderVals() {
 var self = this, s = this.state, B = '/_blob/';
@@ -372,7 +397,7 @@ liquid: { bg: GL + ', color-mix(in oklab, #2c2924 26%, transparent)', panel: GL 
 var outs = ['Haut-parleurs', 'Casque', 'Écran (HDMI)'];
 var defs = [['eth', 'Réseau', 'Par câble', 'Débranché', 'M9 3h6v5H9zM4 16h5v5H4zM15 16h5v5h-5zM12 8v4M6.5 16v-4h11v4'], ['bt', 'Bluetooth', 'Activé', 'Désactivé', 'M7 7l10 10-5 4V3l5 4L7 17'], ['dark', 'Mode sombre', '', '', 'M20 14.5A8 8 0 019.5 4a7 7 0 1010.5 10.5z'], ['dnd', 'Ne pas déranger', '', '', 'M12 3a9 9 0 100 18 9 9 0 000-18zM8 12h8']];
 var mod = function (d, fixed) { var on = s.cc[d[0]]; return { name: d[1], label: on ? d[2] : d[3], d: d[4], on: on ? 'true' : 'false', chipBg: on ? '#f27a63' : '#f3eee61a', chipFg: on ? '#250e0a' : '#f3eee6', flip: fixed ? function () {} : function () { var c = Object.assign({}, s.cc); c[d[0]] = !on; self.setState({ cc: c }); } }; };
-var NAV = [['apparence', 'Apparence', 'M12 3a9 9 0 100 18 2 2 0 001.6-3.2 2 2 0 011.6-3.3H17a4 4 0 004-4c0-4.1-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01'], ['barre', 'Barre du haut', 'M3 5h18v14H3zM3 9h18'], ['dock', 'Dock', 'M3 5h18v14H3zM7 15h10'], ['widgets', 'Widgets', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], ['general', 'Général', 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4'], ['about', 'À propos', 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5h.01']];
+var NAV = [['apparence', 'Apparence', 'M12 3a9 9 0 100 18 2 2 0 001.6-3.2 2 2 0 011.6-3.3H17a4 4 0 004-4c0-4.1-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01'], ['barre', 'Barre du haut', 'M3 5h18v14H3zM3 9h18'], ['dock', 'Dock', 'M3 5h18v14H3zM7 15h10'], ['widgets', 'Widgets', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], ['fenetres', 'Fenêtres', 'M3 4h8v16H3zM13 4h8v7h-8zM13 13h8v7h-8z'], ['general', 'Général', 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4'], ['about', 'À propos', 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5h.01']];
 return {
 dockItems: items, dockMove: function (e) { var r = e.currentTarget.getBoundingClientRect(); self.setState({ hoverF: (e.clientX - r.left) / r.width * items.length }); }, dockLeave: function () { self.setState({ hoverF: null }); },
 dockPct: Math.round(s.size / 32 * 20) * 5, dockP: Math.round((s.size / 32 * 100 - 75) / 75 * 100), setDockPct: function (e) { self.setState({ size: Math.round(32 * Number(e.target.value) / 100) }); },
@@ -386,6 +411,11 @@ setVol: function (e) { self.setState({ vol: Number(e.target.value) }); }, setBri
 nav: NAV.map(function (n) { var on = s.page === n[0]; return { label: n[1], d: n[2], current: on ? 'page' : 'false', bg: on ? 'color-mix(in oklab, #f27a63 18%, transparent)' : '', fg: on ? '#f27a63' : '#a09a93', w: on ? 500 : 400, go: function () { self.setState({ page: n[0] }); } }; }),
 pgApparence: s.page === 'apparence', pgBarre: s.page === 'barre', pgDock: s.page === 'dock', pgWidgets: s.page === 'widgets', pgGeneral: s.page === 'general', pgAbout: s.page === 'about',
 surfOpts: [['opaque', 'Opaque'], ['glass', 'Translucide'], ['liquid', 'Verre liquide']].map(function (o) { var f = SFALL[o[0]], on = s.surf === o[0]; return { label: o[1], bg: f.bg, fx: f.fx, line: f.line, edge: f.edge, pressed: String(on), ring: on ? '#f27a63' : '#f3eee62b', ringW: on ? 2 : 1, dot: on ? '#f27a63' : 'transparent', pick: function () { self.setState({ surf: o[0] }); } }; }),
+vClock: true, vDate: true, winGap: s.winGap, winGapP: Math.round(s.winGap / 24 * 100), setWinGap: function (e) { self.setState({ winGap: Number(e.target.value) }); },
+winSw: [sw('Masquer la barre et le dock en plein écran', s.fsHide, function () { self.setState({ fsHide: !s.fsHide }); }, 'F11 ou une vidéo en plein écran prennent tout l’écran.', true)],
+lockSw: [sw('Verrouiller la disposition', s.wlock, function () { self.setState({ wlock: !s.wlock }); }, 'Les widgets ne se déplacent plus à la souris.', true)],
+winKeys: [['Moitié gauche, moitié droite', 'Ctrl Alt ← →'], ['Remplir', 'Ctrl Alt ↑'], ['Centrer', 'Ctrl Alt ↓'], ['Quarts', 'Ctrl Alt U I J K']].map(function (k) { return { label: k[0], keys: k[1] }; }),
+pgFenetres: s.page === 'fenetres',
 vWall: true, vBar: true, vDock: true, vWidgets: true, rootW: '1440px', rootH: '900px', rootBg: '#191612', wx: 40, wy: 56, setX: 380, setY: 96, quitApp: function () { self.setState({ open: null }); },
 surfBg: SF.bg, panelBg: SF.panel, surfFx: SF.fx, surfLine: SF.line, surfEdge: SF.edge,
 dockGap: s.gap, dockSize: s.size, dockH: s.size + 26,

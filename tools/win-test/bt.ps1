@@ -1,0 +1,60 @@
+$cmd = $args[0]; $a = @($args | Select-Object -Skip 1)
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
+public static class W {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int l, t, r, b; }
+  public delegate bool EnumProc(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr v);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte sc, uint f, UIntPtr e);
+  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
+  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n);
+  public static string Desc(IntPtr h) {
+    RECT r; GetWindowRect(h, out r); RECT f; if (DwmGetWindowAttribute(h, 9, out f, 16) != 0) f = r;
+    StringBuilder t = new StringBuilder(200), c = new StringBuilder(200); GetWindowText(h, t, 200); GetClassName(h, c, 200);
+    uint pid; GetWindowThreadProcessId(h, out pid); int ex = GetWindowLong(h, -20);
+    return String.Format("0x{0:x} pid {1} [{2},{3} {4}x{5}] cadre [{6},{7} {8}x{9}] vis={10} top={11} max={12} classe={13} titre={14}", h.ToInt64(), pid, r.l, r.t, r.r - r.l, r.b - r.t, f.l, f.t, f.r - f.l, f.b - f.t, IsWindowVisible(h), (ex & 8) != 0, IsZoomed(h), c, t);
+  }
+  public static List<string> List(uint[] pids) {
+    List<string> o = new List<string>(); int z = 0;
+    EnumWindows(delegate (IntPtr h, IntPtr p) { z++; uint pid; GetWindowThreadProcessId(h, out pid); if (Array.IndexOf(pids, pid) >= 0) { StringBuilder t = new StringBuilder(200); GetWindowText(h, t, 200); if (t.Length > 0) o.Add("z" + z + " " + Desc(h)); } return true; }, IntPtr.Zero);
+    return o;
+  }
+}
+"@
+[void][W]::SetProcessDpiAwarenessContext([IntPtr](-4))
+$out = "C:\Users\Desan\AppData\Local\Temp\berth-trial\test"
+function Key([byte[]]$vks) { foreach ($v in $vks) { [W]::keybd_event($v, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 50 }; Start-Sleep -Milliseconds 60; [array]::Reverse($vks); foreach ($v in $vks) { [W]::keybd_event($v, 0, 2, [UIntPtr]::Zero) } }
+switch ($cmd) {
+  'shot' { # nom x y w h [largeur de sortie]
+    $x = [int]$a[1]; $y = [int]$a[2]; $w = [int]$a[3]; $h = [int]$a[4]; $ow = if ($a.Count -gt 5) { [int]$a[5] } else { $w }
+    $b = New-Object System.Drawing.Bitmap $w, $h; $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($x, $y, 0, 0, $b.Size)
+    if ($ow -ne $w) { $oh = [int]($h * $ow / $w); $s = New-Object System.Drawing.Bitmap $ow, $oh; $g2 = [System.Drawing.Graphics]::FromImage($s); $g2.InterpolationMode = 'HighQualityBicubic'; $g2.DrawImage($b, 0, 0, $ow, $oh); $b = $s }
+    $b.Save("$out\$($a[0]).png"); "ok $($a[0])"
+  }
+  'wins' { $p = @(Get-Process -Name $a[0] -ErrorAction SilentlyContinue | ForEach-Object { [uint32]$_.Id }); if ($p.Count -eq 0) { 'aucun processus' } else { [W]::List([uint32[]]$p) } }
+  'fg' { [W]::Desc([W]::GetForegroundWindow()) }
+  'key' { Key ([byte[]]($a | ForEach-Object { [Convert]::ToByte($_, 16) })); 'ok' }
+  'focus' { [void][W]::SetForegroundWindow([IntPtr][Convert]::ToInt64($a[0], 16)); Start-Sleep -Milliseconds 200; [W]::Desc([W]::GetForegroundWindow()) }
+  'click' { [void][W]::SetCursorPos([int]$a[0], [int]$a[1]); Start-Sleep -Milliseconds 80; [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); 'ok' }
+  'drag' { # x1 y1 x2 y2
+    $x1 = [int]$a[0]; $y1 = [int]$a[1]; $x2 = [int]$a[2]; $y2 = [int]$a[3]
+    [void][W]::SetCursorPos($x1, $y1); Start-Sleep -Milliseconds 150; [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200
+    for ($i = 1; $i -le 20; $i++) { [void][W]::SetCursorPos([int]($x1 + ($x2 - $x1) * $i / 20), [int]($y1 + ($y2 - $y1) * $i / 20)); Start-Sleep -Milliseconds 25 }
+    Start-Sleep -Milliseconds 250; [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); 'ok'
+  }
+  'desk' { (New-Object -ComObject Shell.Application).ToggleDesktop(); 'ok' }
+  'move' { [void][W]::SetCursorPos([int]$a[0], [int]$a[1]); 'ok' }
+}

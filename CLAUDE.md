@@ -65,7 +65,16 @@ Technique d'affichage retenue par l'essai : une fenêtre ordinaire tenue en bas 
 
 - Tests d'abord pour toute logique pure (géométrie des écrans, disposition, réglages, migrations).
 - `cargo clippy -- -D warnings`, `cargo fmt`, ESLint et `tsc --noEmit` passent avant tout commit.
-- Une vue se vérifie sur un rendu réel avant d'être montrée ; une intégration Windows se vérifie sur la machine, par le propriétaire.
+- Une vue se vérifie sur un rendu réel avant d'être montrée ; une intégration Windows se vérifie sur la machine Windows avec le banc `tools/win-test` (voir plus bas), puis par le propriétaire.
 - Consulter la documentation à jour de Tauri et du crate `windows` avant d'utiliser une API.
+
+## Vérifier un comportement sur Windows
+
+`tools/win-test/bt` pilote le Windows du propriétaire depuis WSL (copier `bt.ps1` dans `%TEMP%\berth-trial\test`). Commandes : `wins <processus>` (fenêtres, rectangles, cadre DWM, visible, au-dessus), `fg` (fenêtre au premier plan), `shot <nom> x y l h [largeur]` (capture, l'écran portrait commence à x = -2160), `key <codes hexa>` (ex. `5B 44` = Win+D), `drag x1 y1 x2 y2`, `click x y`.
+
+- Prévenir le propriétaire avant : la souris et le clavier bougent seuls.
+- Un raccourci agit sur la fenêtre au premier plan, qui est souvent la sienne : la remettre dans son état d'origine après le test.
+- Chaque comportement Windows d'un lot a son scénario de banc, et le compte rendu dit ce qui a été mesuré et ce qui ne l'a pas été.
+- Arrêt de l'application d'essai : `taskkill`, puis l'exécutable avec `--restore` pour rendre la barre native.
 
 Skills à utiliser : `superpowers:writing-plans` avant un lot, `superpowers:test-driven-development` pour la logique, `superpowers:systematic-debugging` sur un défaut, `code-review` puis `simplify` avant de proposer une fusion, `react-best-practices` pour les vues, `interfaces:better-accessibility` pour les contrôles, `andrej-karpathy-skills:karpathy-guidelines` pour rester simple.
