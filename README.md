@@ -22,7 +22,7 @@ docs/                  spec, plan, ADRs, mockups, acceptance runs (recette)
 tools/                 check gate, Windows build wrapper, bench, render scripts
 ```
 
-The rules for writing code (architecture, docs, quality) are in `CLAUDE.md`.
+Agent instructions are in `AGENTS.md`, with a shorter file next to each crate and package. `CLAUDE.md` points there.
 
 ## Building on Windows
 

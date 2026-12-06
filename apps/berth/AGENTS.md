@@ -1,0 +1,46 @@
+# apps/berth
+
+Repo-wide rules are in the root `AGENTS.md`. This directory is the application: `src-tauri` (crate `berth`) wires `berth-core` and `berth-shell` to windows; `src` is the React UI those windows load.
+
+Lot 1's views are the tile (`views/widget`), the menu (`views/menu`), and settings (`views/settings`: Apparence, Widgets, Général, À propos). There is no top bar, dock, or control center in `src/`.
+
+## Rust (`src-tauri`)
+
+A command does three things: validate, call `app::intent` (or the module that already owns that side effect), return the result. Layout math stays in `berth-core`. Win32 stays in `berth-shell`.
+
+Adding a command means all of:
+
+1. the function in `src/commands.rs`, registered in `main.rs` `generate_handler!`;
+2. its name in the allow-list in `build.rs`;
+3. a permission in `capabilities/default.json`, or in `capabilities/settings.json` when tiles must not have it (`close_settings`, `core:window:allow-start-dragging`);
+4. a method on `intents` in `src/lib/ipc.ts`.
+
+`cargo test -p berth` does not compile on Linux (Tauri asks for `gdk-3.0`, and this crate calls Windows-only `berth-shell` APIs with no `cfg` gate). Run it with `tools/win/berth-win cargo test -p berth`. The unit tests already in `front/`, `menu/opening.rs`, `media/throttle.rs`, and `startup.rs` are part of that Windows run; do not delete them because Linux could not execute them.
+
+Network stays in `weather_http.rs`. Do not give the webview its own HTTP access; CSP forbids it (`tauri.conf.json`).
+
+A debug build's identifier is `dev.berth.app.dev` (`startup::identifier`). Do not point a debug run at the installed app's settings, WebView2 profile, or Run value.
+
+## React (`src`)
+
+The view renders the snapshot from `useSnapshot` and sends intents. It does not keep a copy of layout, settings, or playback as the source of truth. Local UI that Rust does not own is fine: the music bar advancing between snapshots, a search box before the debounced intent.
+
+User-visible strings are French, as in `ContextMenu.tsx` and the settings pages. `index.html` is `lang="fr"`.
+
+Widgets are imported from `@berth/widgets`. Pass `WidgetActionsContext` from the host. Do not reach into a widget folder for a private component.
+
+Settings pages talk to Rust only through `intents` (see `views/settings/pages/send.ts`). The settings title and page titles carry `data-tauri-drag-region`; other surfaces do not.
+
+## Commands that run here
+
+From the repo root (verified on Linux):
+
+```sh
+pnpm --filter @berth/app dev      # Vite, port 1420, HTTP 200 checked
+pnpm --filter @berth/app build    # apps/berth/dist
+pnpm --filter @berth/app test     # 57 tests
+pnpm -r exec tsc --noEmit
+pnpm exec eslint .
+```
+
+`pnpm dev` / `pnpm build` inside `apps/berth` are what `tauri.conf.json` calls (`beforeDevCommand`, `beforeBuildCommand`). The shell itself still needs `tools/win/berth-win tauri build --debug` on Windows. `src-tauri/gen/` is generated and gitignored.
