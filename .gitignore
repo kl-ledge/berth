@@ -4,3 +4,4 @@ target/
 node_modules/
 dist/
 apps/berth/src-tauri/gen/
+.berth-win.env
