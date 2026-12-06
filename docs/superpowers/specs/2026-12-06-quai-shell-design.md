@@ -1,17 +1,18 @@
 # Quai — design du bureau (barre, dock, zone de notification)
 
-Date : 2026-12-06 · État : identité, dock et zone de notification validés ; points ouverts listés en fin de document.
+Date : 2026-12-06 · État : identité, dock, zone de notification, premiers widgets et réglages décidés ; points ouverts listés en fin de document.
 « Quai » est un nom de travail.
 
 ## Intention
 
-Un projet personnel, pour le plaisir de le construire : remplacer la barre des tâches de Windows 11 par un bureau organisé comme macOS, avec l'identité visuelle de Ledge. Des équivalents existent (Seelen UI, MyDockFinder, YASB, Zebar) ; on ne part pas d'eux.
+Un projet personnel, pour le plaisir de le construire : remplacer la barre des tâches de Windows 11 par un bureau organisé comme macOS, dans le style visuel de Ledge mais sans aucun lien fonctionnel avec lui. Des équivalents existent (Seelen UI, MyDockFinder, YASB, Zebar) ; on ne part pas d'eux.
 
 ## Buts
 
 - Barre fine en haut de chaque écran, dock en bas, widgets posés sur le fond d'écran, centre de contrôle, recherche.
 - Tous les écrans dès la première version.
-- L'île Ledge garde sa place au centre, en haut.
+- Premiers widgets : lecteur de musique, heure et date, météo, calendrier.
+- Une page de réglages.
 
 ## Hors périmètre
 
@@ -19,10 +20,11 @@ Un projet personnel, pour le plaisir de le construire : remplacer la barre des t
 - Tuiles de fenêtres, bureaux virtuels maison, remplacement d'Alt+Tab.
 - Moteur de thèmes, widgets de tiers.
 - Remplacer explorer.exe : on masque seulement sa barre.
+- Tout lien avec Ledge : pas de widget Ledge, pas d'île, pas d'affichage propre à Ledge, pas de logos ni de bots Ledge (décision du propriétaire). Ledge Desktop n'y apparaît que comme n'importe quelle application installée.
 
 ## À éviter absolument
 
-Laisser Windows sans barre des tâches après un plantage. La barre native est restaurée à la sortie, au plantage (processus de garde) et au démarrage suivant.
+Laisser Windows sans barre des tâches. Si le processus est tué ou plante, on retourne sur Windows (décision du propriétaire) : la barre native est restaurée par un processus de garde, ainsi qu'à la sortie normale et au démarrage suivant. Ce comportement n'est pas réglable.
 
 ## Approches considérées
 
@@ -43,6 +45,10 @@ Habillage « Atelier » de Ledge 0.73, palette Établi, copié depuis `kl-ledge/
 | Corail | `#f27a63` | `#d6543d` |
 
 Rayons 8 / 10 / 12 / 16, police Geist. Ce qui est propre à Quai (hauteur de barre, tailles du dock) vit dans une couche à part qui dérive de ces jetons ; rien n'est ajouté au design system.
+
+## Surfaces opaques ou translucides
+
+Un réglage, « Surfaces », à deux valeurs : **Opaque** (carte pleine, valeur par défaut, choix du rédacteur) ou **Translucide** (carte à 70 % avec flou de 24 px, panneaux à 88 %). Il s'applique d'un bloc à la barre, au dock, aux panneaux et aux widgets.
 
 ## Barre du haut
 
@@ -73,6 +79,28 @@ Rayons 8 / 10 / 12 / 16, police Geist. Ce qui est propre à Quai (hauteur de bar
 
 Référence : `docs/mockups/quai-proto.dc.html` (copie de la planche interactive du canevas).
 
+## Widgets (première série)
+
+Posés sur le fond d'écran, derrière les fenêtres, sur une grille à deux colonnes ; chacun peut être affiché ou masqué depuis les réglages. Tuile : rayon 16, marge intérieure 16, surface selon le réglage.
+
+| Widget | Contenu |
+|---|---|
+| Heure et date | date en clair, heure en grand |
+| Météo | lieu, température, état du ciel, trois jours suivants |
+| Lecteur de musique | pochette, titre, artiste, progression, précédent / lecture-pause / suivant ; pilote le lecteur en cours de Windows |
+| Calendrier | mois courant, semaine du lundi au dimanche, jour courant en pastille corail, numéro de semaine |
+
+## Réglages
+
+Une fenêtre « Réglages de Quai », ouverte depuis le menu Quai.
+
+| Section | Réglages |
+|---|---|
+| Apparence | Surfaces : Opaque / Translucide |
+| Dock | Taille des icônes (24 à 48 px, défaut 32), Espacement (4 à 24 px, défaut 12), Loupe au survol (défaut oui) |
+| Widgets | un interrupteur par widget |
+| Général | Lancer Quai au démarrage de Windows ; rappel que la barre Windows revient si Quai s'arrête |
+
 ## Faits techniques établis par le prototype
 
 Windows 26H2 build 26300, écran principal 3840×2160 à 125 %, écran portrait 2160×3840 à 150 %.
@@ -85,15 +113,17 @@ Windows 26H2 build 26300, écran principal 3840×2160 à 125 %, écran portrait 
 
 ## Lots
 
+Ordre demandé par le propriétaire : les widgets en premier.
+
 | Lot | Contenu |
 |---|---|
-| 1 | Socle, écrans, masquage / restauration, barre du haut, zone de notification |
-| 2 | Dock |
-| 3 | Widgets sur le bureau |
+| 1 | Socle (processus, écrans, réglages, processus de garde) et widgets : heure et date, météo, lecteur de musique, calendrier |
+| 2 | Barre du haut et zone de notification, masquage / restauration de la barre native |
+| 3 | Dock |
 | 4 | Centre de contrôle |
 | 5 | Recherche |
 
-Chaque lot a son plan. Les lots 2 à 5 sont indépendants une fois le lot 1 posé.
+Chaque lot a son plan.
 
 ## Laissé au constructeur
 
@@ -101,9 +131,8 @@ Découpage en modules, format du fichier de réglages, tests, détail des animat
 
 ## Ouvert (au propriétaire)
 
-1. Quai porte-t-il la marque Ledge (logos, bots) ou seulement le cœur neutre avec le corail ?
-2. L'île Ledge : 8 px sous la barre (maquette actuelle) ou logée dans la barre ?
-3. Barre du haut, panneaux et widgets : translucides (maquette actuelle, ajout de la maquette) ou opaques comme Ledge et comme le dock ?
-4. Widgets : enfant du bureau ou fenêtre en bas de pile ; dépend de ce qui s'affiche bien et survit à Win+D sur la machine.
-5. La barre native revient-elle seule quand le processus est tué ; comportement au redémarrage d'Explorer.
-6. Réordonner les icônes du dock et de la barre par glisser, et le contenu du clic droit du dock.
+1. Le nom définitif, puis le logo (« Quai » reste un nom de travail).
+2. Widgets : enfant du bureau ou fenêtre en bas de pile ; dépend de ce qui s'affiche bien et survit à Win+D sur la machine, à mesurer en début de lot 1.
+3. Météo : source des données et choix du lieu (saisi, ou position de Windows).
+4. Comportement au redémarrage d'Explorer.
+5. Réordonner les icônes du dock et de la barre par glisser, et le contenu du clic droit du dock.
