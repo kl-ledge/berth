@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Quai, maquette interactive</title>
+<title>Berth, maquette interactive</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -31,35 +31,32 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 700px; height: 200px; background: #5a3026"></div>
 <div aria-hidden="true" style="position: absolute; left: 880px; top: 300px; width: 520px; height: 260px; background: #3a2620"></div>
 
-<div style="position: absolute; left: 40px; top: 64px; width: 380px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<div style="position: absolute; left: 40px; top: 56px; display: grid; grid-template-columns: repeat(2, 142px); gap: 14px">
 <sc-if value="{{showClock}}" hint-placeholder-val="{{true}}">
-<div style="grid-column: span 2; padding: 16px; border-radius: 16px; background: {{surfBg}}; backdrop-filter: blur(24px); border: 1px solid #f3eee62b; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.7)">
-<div style="font-size: 12px; color: #a09a93">dimanche 6 décembre</div>
-<div style="font-size: 56px; line-height: 60px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em">14:32</div>
+<div style="grid-column: span 2; display: grid; grid-template-columns: repeat(2, 142px); gap: 14px">
+<div style="height: 150px; box-sizing: border-box; padding: 14px; border-radius: 20px; background: {{surfBg}}; backdrop-filter: blur(24px); border: 1px solid #f3eee62b; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center"><svg role="img" aria-label="14 h 32" width="110" height="110" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#f3eee62b" stroke-width="2"></circle><path d="M50 8v6M50 86v6M8 50h6M86 50h6" stroke="#a09a93" stroke-width="2" stroke-linecap="round"></path><line x1="50" y1="50" x2="50" y2="26" stroke="#f3eee6" stroke-width="4" stroke-linecap="round" transform="rotate(76 50 50)"></line><line x1="50" y1="50" x2="50" y2="16" stroke="#f3eee6" stroke-width="2.5" stroke-linecap="round" transform="rotate(192 50 50)"></line><circle cx="50" cy="50" r="3.5" fill="#f27a63"></circle></svg></div>
+<div style="height: 150px; box-sizing: border-box; padding: 14px; border-radius: 20px; background: {{surfBg}}; backdrop-filter: blur(24px); border: 1px solid #f3eee62b; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.7)"><div style="color: #f27a63; font-weight: 600; font-size: 12px; letter-spacing: 0.06em">DIMANCHE</div><div style="font-size: 72px; line-height: 76px; font-weight: 600; letter-spacing: -0.03em">6</div><div style="font-size: 12px; color: #a09a93">décembre</div></div>
 </div>
 </sc-if>
 <sc-if value="{{showWeather}}" hint-placeholder-val="{{true}}">
-<div style="padding: 16px; border-radius: 16px; background: {{surfBg}}; backdrop-filter: blur(24px); border: 1px solid #f3eee62b; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.7); display: flex; flex-direction: column; gap: 8px">
-<div style="font-size: 12px; color: #a09a93">[VILLE]</div>
-<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 34px; line-height: 38px; font-weight: 600">12°</span><svg role="img" aria-label="Éclaircies" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#f27a63" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v2M3 8h2M4.5 4.5l1.4 1.4M11.5 4.5l-1 1M8 12a4 4 0 113.5-6M9 20h9a3.5 3.5 0 000-7 5 5 0 00-9.6 1.5A2.8 2.8 0 009 20z"></path></svg></div>
-<div>Éclaircies</div>
-<div style="display: flex; justify-content: space-between; font-size: 12px; color: #a09a93"><span>lun. 11°</span><span>mar. 9°</span><span>mer. 10°</span></div>
+<div style="grid-column: span 2; height: 150px; box-sizing: border-box; padding: 14px; border-radius: 20px; background: {{surfBg}}; backdrop-filter: blur(24px); border: 1px solid #f3eee62b; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.7); display: flex; justify-content: space-between">
+<div style="display: flex; flex-direction: column; justify-content: space-between"><div style="font-size: 12px; color: #a09a93">[VILLE]</div><div style="font-size: 48px; line-height: 50px; font-weight: 600">12°</div><div>Éclaircies</div></div>
+<div style="display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end"><svg role="img" aria-label="Éclaircies" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#f27a63" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v2M3 8h2M4.5 4.5l1.4 1.4M11.5 4.5l-1 1M8 12a4 4 0 113.5-6M9 20h9a3.5 3.5 0 000-7 5 5 0 00-9.6 1.5A2.8 2.8 0 009 20z"></path></svg><div style="display: grid; grid-template-columns: auto auto; gap: 2px 12px; font-size: 12px; color: #a09a93"><span>lun.</span><span style="color: #f3eee6">11°</span><span>mar.</span><span style="color: #f3eee6">9°</span><span>mer.</span><span style="color: #f3eee6">10°</span></div></div>
 </div>
 </sc-if>
 <sc-if value="{{showMusic}}" hint-placeholder-val="{{true}}">
-<div style="padding: 16px; border-radius: 16px; background: {{surfBg}}; backdrop-filter: blur(24px); border: 1px solid #f3eee62b; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.7); display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="flex: none; width: 44px; height: 44px; border-radius: 8px; background: #35312d; border: 1px solid #f3eee62b"></span><span style="min-width: 0"><span style="display: block; font-weight: 500">[TITRE]</span><span style="display: block; color: #a09a93">[ARTISTE]</span></span></div>
-<div aria-hidden="true" style="height: 4px; border-radius: 2px; background: #35312d"><div style="width: 38%; height: 4px; border-radius: 2px; background: #f27a63"></div></div>
-<div style="display: flex; justify-content: center; gap: 6px"><button aria-label="Piste précédente" onClick="{{ noop }}" style="width: 32px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 5h2v14H6zM20 5v14l-10-7z"></path></svg></button><button aria-label="Lecture ou pause" onClick="{{ togglePlay }}" style="width: 32px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: #f27a63; color: #250e0a"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="{{playPath}}"></path></svg></button><button aria-label="Piste suivante" onClick="{{ noop }}" style="width: 32px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M16 5h2v14h-2zM4 5v14l10-7z"></path></svg></button></div>
+<div style="grid-column: span 2; height: 150px; box-sizing: border-box; padding: 14px; border-radius: 20px; background: {{surfBg}}; backdrop-filter: blur(24px); border: 1px solid #f3eee62b; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.7); display: flex; gap: 14px">
+<span aria-hidden="true" style="flex: none; width: 120px; height: 120px; border-radius: 12px; background: #35312d; box-shadow: inset 0 0 0 1px #f3eee62b"></span>
+<div style="display: flex; flex-direction: column; justify-content: space-between; min-width: 0; flex-grow: 1"><div><div style="font-weight: 600">[TITRE]</div><div style="color: #a09a93">[ARTISTE]</div></div><div aria-hidden="true" style="height: 3px; border-radius: 2px; background: #35312d"><div style="width: 38%; height: 3px; border-radius: 2px; background: #f27a63"></div></div><div style="display: flex; gap: 6px"><button aria-label="Piste précédente" onClick="{{ noop }}" style="width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; "><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14l-10-7z"></path></svg></button><button aria-label="Lecture ou pause" onClick="{{ togglePlay }}" style="width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; background: #f27a63; color: #250e0a"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="{{playPath}}"></path></svg></button><button aria-label="Piste suivante" onClick="{{ noop }}" style="width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; "><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10-7z"></path></svg></button></div></div>
 </div>
 </sc-if>
 <sc-if value="{{showCal}}" hint-placeholder-val="{{true}}">
-<div style="grid-column: span 2; padding: 16px; border-radius: 16px; background: {{surfBg}}; backdrop-filter: blur(24px); border: 1px solid #f3eee62b; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.7); display: flex; flex-direction: column; gap: 8px">
-<div style="display: flex; justify-content: space-between"><span style="font-weight: 600">Décembre 2026</span><span style="font-size: 12px; color: #a09a93">semaine 49</span></div>
-<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; font-variant-numeric: tabular-nums">
-<span style="font-size: 12px; color: #a09a93">L</span><span style="font-size: 12px; color: #a09a93">M</span><span style="font-size: 12px; color: #a09a93">M</span><span style="font-size: 12px; color: #a09a93">J</span><span style="font-size: 12px; color: #a09a93">V</span><span style="font-size: 12px; color: #a09a93">S</span><span style="font-size: 12px; color: #a09a93">D</span>
+<div style="grid-column: span 2; height: 150px; box-sizing: border-box; padding: 14px; border-radius: 20px; background: {{surfBg}}; backdrop-filter: blur(24px); border: 1px solid #f3eee62b; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.7); padding: 12px 14px; display: flex; gap: 14px">
+<div style="display: flex; flex-direction: column; justify-content: space-between; width: 84px"><div style="font-weight: 600">Décembre</div><div style="font-size: 12px; color: #a09a93">semaine 49</div></div>
+<div style="flex-grow: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums">
+<span style="color: #a09a93">L</span><span style="color: #a09a93">M</span><span style="color: #a09a93">M</span><span style="color: #a09a93">J</span><span style="color: #a09a93">V</span><span style="color: #a09a93">S</span><span style="color: #a09a93">D</span>
 <sc-for list="{{days}}" as="d" hint-placeholder-count="35">
-<span style="height: 26px; line-height: 26px; border-radius: 13px; background: {{d.bg}}; color: {{d.fg}}; font-weight: {{d.w}}">{{d.n}}</span>
+<span style="height: 17px; line-height: 17px; border-radius: 9px; background: {{d.bg}}; color: {{d.fg}}; font-weight: {{d.w}}">{{d.n}}</span>
 </sc-for>
 </div>
 </div>
@@ -70,7 +67,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <div style="height: 36px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #f3eee62b; font-weight: 500">
 <img src="{{appSrc}}" alt="" style="width: 16px; height: 16px; object-fit: contain"><span>{{appName}}</span>
 </div>
-<div style="flex-grow: 1; padding: 16px; color: #a09a93; background: #191612">Fenêtre de l’application active. Menu Quai (carré corail) › Réglages de Quai pour régler surfaces, dock et widgets.</div>
+<div style="flex-grow: 1; padding: 16px; color: #a09a93; background: #191612">Fenêtre de l’application active. Menu Berth (carré corail) › Réglages de Berth pour régler surfaces, dock et widgets.</div>
 </div>
 
 <sc-if value="{{anyOpen}}" hint-placeholder-val="{{false}}">
@@ -79,7 +76,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 <div style="position: absolute; left: 0; right: 0; top: 0; height: 32px; box-sizing: border-box; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; background: {{surfBg}}; backdrop-filter: blur(24px); border: 1px solid #f3eee62b; border-width: 0 0 1px 0">
 <div style="display: flex; align-items: center; gap: 2px">
-<button class="bb" aria-label="Menu Quai" onClick="{{ toggleQuai }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M2 3h12v4H2zM2 9h5v4H2zM9 9h5v4H9z" fill="#f27a63"></path></svg></button>
+<button class="bb" aria-label="Menu Berth" onClick="{{ toggleBerth }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M2 3h12v4H2zM2 9h5v4H2zM9 9h5v4H9z" fill="#f27a63"></path></svg></button>
 <button class="bb" onClick="{{ toggleApp }}" style="font-weight: 600"><img src="{{appSrc}}" alt="" style="width: 16px; height: 16px; object-fit: contain"><span>{{appName}}</span></button>
 <button class="bb" onClick="{{ toggleApp }}">Fenêtre</button>
 <button class="bb">Aide</button>
@@ -135,7 +132,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 <sc-if value="{{openSettings}}" hint-placeholder-val="{{false}}">
 <div style="position: absolute; left: 460px; top: 110px; width: 700px; border-radius: 12px; overflow: hidden; background: #2c2924; border: 1px solid #f3eee62b; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.7)">
-<div style="height: 36px; box-sizing: border-box; padding: 0 6px 0 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f3eee62b; font-weight: 500"><span>Réglages de Quai</span><button class="bb" aria-label="Fermer les réglages" onClick="{{ close }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"></path></svg></button></div>
+<div style="height: 36px; box-sizing: border-box; padding: 0 6px 0 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f3eee62b; font-weight: 500"><span>Réglages de Berth</span><button class="bb" aria-label="Fermer les réglages" onClick="{{ close }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"></path></svg></button></div>
 <div style="padding: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start">
 <div style="display: flex; flex-direction: column; gap: 14px">
 <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: #221f1b; border: 1px solid #f3eee62b">
@@ -174,17 +171,17 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <button role="switch" aria-checked="{{w.checked}}" aria-label="{{w.label}}" onClick="{{ w.flip }}" style="flex: none; width: 36px; height: 20px; border-radius: 10px; padding: 2px; box-sizing: border-box; display: flex; background: {{w.track}}"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: #f3eee6; margin-left: {{w.x}}px; transition: margin-left 150ms ease-out"></span></button>
 </div>
 </sc-for>
-<div style="font-size: 12px; line-height: 17px; color: #a09a93">Si Quai s’arrête ou plante, la barre des tâches de Windows revient toute seule. Ce n’est pas réglable.</div>
+<div style="font-size: 12px; line-height: 17px; color: #a09a93">Si Berth s’arrête ou plante, la barre des tâches de Windows revient toute seule. Ce n’est pas réglable.</div>
 </div>
 </div>
 </div>
 </div>
 </sc-if>
 
-<sc-if value="{{openQuai}}" hint-placeholder-val="{{false}}">
+<sc-if value="{{openBerth}}" hint-placeholder-val="{{false}}">
 <div style="position: absolute; left: 8px; top: 38px; width: 250px; box-sizing: border-box; padding: 6px; background: {{panelBg}}; backdrop-filter: blur(24px); border: 1px solid #f3eee62b; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.7); border-radius: 12px">
-<button class="mi"><span>À propos de Quai</span></button>
-<button class="mi" onClick="{{ showSettings }}"><span>Réglages de Quai…</span></button>
+<button class="mi"><span>À propos de Berth</span></button>
+<button class="mi" onClick="{{ showSettings }}"><span>Réglages de Berth…</span></button>
 <div aria-hidden="true" style="height: 1px; margin: 4px 6px; background: #f3eee62b"></div>
 <button class="mi" onClick="{{ showSearch }}"><span>Rechercher</span><span style="color: #a09a93; font-size: 12px">Alt Espace</span></button>
 <div aria-hidden="true" style="height: 1px; margin: 4px 6px; background: #f3eee62b"></div>
@@ -299,7 +296,7 @@ setOpaque: function () { self.setState({ glass: false }); }, setGlass: function 
 segOpaque: s.glass ? 'transparent' : '#2c2924', segGlass: s.glass ? '#2c2924' : 'transparent', opaquePressed: s.glass ? 'false' : 'true', glassPressed: s.glass ? 'true' : 'false',
 dockSw: [sw('Loupe au survol', s.magnify, function () { self.setState({ magnify: !s.magnify }); })],
 widgetSw: [['clock', 'Heure et date'], ['weather', 'Météo'], ['music', 'Lecteur de musique'], ['cal', 'Calendrier']].map(function (w) { return sw(w[1], s.wd[w[0]], function () { var c = Object.assign({}, s.wd); c[w[0]] = !c[w[0]]; self.setState({ wd: c }); }); }),
-generalSw: [sw('Lancer Quai au démarrage de Windows', s.autostart, function () { self.setState({ autostart: !s.autostart }); })],
+generalSw: [sw('Lancer Berth au démarrage de Windows', s.autostart, function () { self.setState({ autostart: !s.autostart }); })],
 showClock: s.wd.clock, showWeather: s.wd.weather, showMusic: s.wd.music, showCal: s.wd.cal,
 playPath: s.playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5l11 7-11 7z', togglePlay: function () { self.setState({ playing: !s.playing }); }, noop: function () {},
 days: days, openSettings: s.open === 'settings', showSettings: function () { self.setState({ open: 'settings' }); },
@@ -317,8 +314,8 @@ var on = s.cc[d[0]];
 return { name: d[1], label: on ? d[2] : d[3], on: on ? 'true' : 'false', bg: on ? '#f27a63' : '#35312d', fg: on ? '#250e0a' : '#f3eee6',
 flip: function () { var c = Object.assign({}, s.cc); c[d[0]] = !on; self.setState({ cc: c }); } };
 }),
-anyOpen: s.open !== null || s.menu !== null, openQuai: s.open === 'quai', openApp: s.open === 'app', openTray: s.open === 'tray', openCc: s.open === 'cc', openSearch: s.open === 'search',
-toggleQuai: tog('quai'), toggleApp: tog('app'), toggleTray: tog('tray'), toggleCc: tog('cc'),
+anyOpen: s.open !== null || s.menu !== null, openBerth: s.open === 'quai', openApp: s.open === 'app', openTray: s.open === 'tray', openCc: s.open === 'cc', openSearch: s.open === 'search',
+toggleBerth: tog('quai'), toggleApp: tog('app'), toggleTray: tog('tray'), toggleCc: tog('cc'),
 showSearch: function () { self.setState({ open: 'search' }); }, close: function () { self.setState({ open: null, menu: null }); }
 };
 }

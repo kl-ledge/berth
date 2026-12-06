@@ -1,7 +1,7 @@
-# Quai — design du bureau (barre, dock, zone de notification)
+# Berth — design du bureau (barre, dock, zone de notification)
 
 Date : 2026-12-06 · État : identité, dock, zone de notification, premiers widgets et réglages décidés ; points ouverts listés en fin de document.
-« Quai » est un nom de travail.
+Nom : **Berth** (choisi par le propriétaire le 2026-12-06 ; « Quai » était le nom de travail, « Lintel » écarté : une appli macOS du même nom fait l'inverse).
 
 ## Intention
 
@@ -44,7 +44,7 @@ Habillage « Atelier » de Ledge 0.73, palette Établi, copié depuis `kl-ledge/
 | Encre / encre 2 | `#f3eee6` / `#a09a93` | `#251e14` / `#70685c` |
 | Corail | `#f27a63` | `#d6543d` |
 
-Rayons 8 / 10 / 12 / 16, police Geist. Ce qui est propre à Quai (hauteur de barre, tailles du dock) vit dans une couche à part qui dérive de ces jetons ; rien n'est ajouté au design system.
+Rayons 8 / 10 / 12 / 16, police Geist. Ce qui est propre à Berth (hauteur de barre, tailles du dock) vit dans une couche à part qui dérive de ces jetons ; rien n'est ajouté au design system.
 
 ## Surfaces opaques ou translucides
 
@@ -53,10 +53,10 @@ Un réglage, « Surfaces », à deux valeurs : **Opaque** (carte pleine, valeur 
 ## Barre du haut
 
 - 32 px, sur chaque écran, réserve son espace (une fenêtre agrandie s'arrête dessous).
-- Gauche : menu Quai, puis icône et nom de l'application active, puis « Fenêtre », « Aide ».
-- Menu Quai : À propos, Réglages, Rechercher, **Ouvrir / Vider la Corbeille**, Verrouiller, Veille, Redémarrer, Éteindre. La Corbeille n'est nulle part ailleurs.
+- Gauche : menu Berth, puis icône et nom de l'application active, puis « Fenêtre », « Aide ».
+- Menu Berth : À propos, Réglages, Rechercher, **Ouvrir / Vider la Corbeille**, Verrouiller, Veille, Redémarrer, Éteindre. La Corbeille n'est nulle part ailleurs.
 - Menu de l'application : Réduire, Agrandir, Plein écran, Ancrer à gauche / à droite, Fermer la fenêtre, Quitter.
-- Droite : zone de notification, puis volume / réseau / batterie (dessinés par Quai, ouvrent le centre de contrôle), puis date et heure.
+- Droite : zone de notification, puis volume / réseau / batterie (dessinés par Berth, ouvrent le centre de contrôle), puis date et heure.
 
 ## Zone de notification (validée)
 
@@ -77,29 +77,29 @@ Un réglage, « Surfaces », à deux valeurs : **Opaque** (carte pleine, valeur 
 
 Écarté par le propriétaire : icônes de 44 ou 36 px, icônes brutes dans une coque translucide, application active qui s'élargit avec son nom, icônes serrées, et les solutions sans dock (applis dans la barre, rail au bord, palette seule).
 
-Référence : `docs/mockups/quai-proto.dc.html` (copie de la planche interactive du canevas).
+Référence : `docs/mockups/berth-proto.dc.html` (copie de la planche interactive du canevas).
 
 ## Widgets (première série)
 
-Posés sur le fond d'écran, derrière les fenêtres, sur une grille à deux colonnes ; chacun peut être affiché ou masqué depuis les réglages. Tuile : rayon 16, marge intérieure 16, surface selon le réglage.
+Posés sur le fond d'écran, derrière les fenêtres, en **tuiles carrées** sur une grille stricte (direction B, validée par le propriétaire ; les cartes de la première version et les directions sans tuile, panneau unique et capsules sont écartées). Module : carré de 142 px de large sur 150 de haut, gouttière 14 ; une tuile occupe un ou deux modules en largeur. Tuile : rayon 20, marge intérieure 14, surface selon le réglage. Chacun peut être affiché ou masqué depuis les réglages.
 
 | Widget | Contenu |
 |---|---|
-| Heure et date | date en clair, heure en grand |
-| Météo | lieu, température, état du ciel, trois jours suivants |
-| Lecteur de musique | pochette, titre, artiste, progression, précédent / lecture-pause / suivant ; pilote le lecteur en cours de Windows |
-| Calendrier | mois courant, semaine du lundi au dimanche, jour courant en pastille corail, numéro de semaine |
+| Heure et date | deux tuiles simples : horloge à aiguilles (pivot corail) ; jour de la semaine en corail, grand chiffre du jour, mois |
+| Météo | tuile double : lieu, température en grand, état du ciel, pictogramme, trois jours suivants |
+| Lecteur de musique | tuile double : pochette en grand (120 px), titre, artiste, progression, précédent / lecture-pause / suivant ; pilote le lecteur en cours de Windows |
+| Calendrier | tuile double : nom du mois et numéro de semaine à gauche, mois courant à droite, semaine du lundi au dimanche, jour courant en pastille corail, numéro de semaine |
 
 ## Réglages
 
-Une fenêtre « Réglages de Quai », ouverte depuis le menu Quai.
+Une fenêtre « Réglages de Berth », ouverte depuis le menu Berth.
 
 | Section | Réglages |
 |---|---|
 | Apparence | Surfaces : Opaque / Translucide |
 | Dock | Taille des icônes (24 à 48 px, défaut 32), Espacement (4 à 24 px, défaut 12), Loupe au survol (défaut oui) |
 | Widgets | un interrupteur par widget |
-| Général | Lancer Quai au démarrage de Windows ; rappel que la barre Windows revient si Quai s'arrête |
+| Général | Lancer Berth au démarrage de Windows ; rappel que la barre Windows revient si Berth s'arrête |
 
 ## Faits techniques établis par le prototype
 
@@ -131,7 +131,7 @@ Découpage en modules, format du fichier de réglages, tests, détail des animat
 
 ## Ouvert (au propriétaire)
 
-1. Le nom définitif, puis le logo (« Quai » reste un nom de travail).
+1. Le logo (nom arrêté : Berth).
 2. Widgets : enfant du bureau ou fenêtre en bas de pile ; dépend de ce qui s'affiche bien et survit à Win+D sur la machine, à mesurer en début de lot 1.
 3. Météo : source des données et choix du lieu (saisi, ou position de Windows).
 4. Comportement au redémarrage d'Explorer.
