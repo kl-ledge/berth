@@ -1,0 +1,37 @@
+import type { Surface } from "./snapshot";
+
+/**
+ * Where the card sits in its tile window, at 100 % scale (logical px). Mirrors
+ * `berth-core::layout::window_margin`: an opaque card keeps a margin for its shadow;
+ * a glass card's window is the card alone, since Windows blurs the whole window.
+ * @param surface - The tile surface.
+ * @returns The left and top margin.
+ */
+export function windowMargin(surface: Surface): { left: number; top: number } {
+  return surface === "opaque" ? { left: 10, top: 6 } : { left: 0, top: 0 };
+}
+
+/**
+ * Bench tool: reads the `theme` URL parameter that the app adds to a tile window under
+ * `BERTH_THEME_TRIAL`, and puts it on the root as `data-theme`.
+ * @param search - The window's query string.
+ * @param root - The document root.
+ * @returns Whether the theme was forced, in which case the system theme must not be followed.
+ */
+export function applyBenchTheme(search: string, root: HTMLElement): boolean {
+  const theme = new URLSearchParams(search).get("theme");
+  if (theme !== "dark" && theme !== "light") return false;
+  root.dataset.theme = theme;
+  return true;
+}
+
+/**
+ * Corner radius of a glass card, inside the tile's widget zoom. DWM rounds the window
+ * at 8 logical px whatever the widget scale, so the card's radius undoes the zoom to
+ * match it: 8 px at 100 %, 5.33 px at 150 % (8 px once zoomed).
+ * @param widgetPct - The widget scale in percent.
+ * @returns A CSS length for `--glass-radius`.
+ */
+export function glassRadius(widgetPct: number): string {
+  return `${800 / widgetPct}px`;
+}

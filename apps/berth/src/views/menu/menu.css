@@ -1,0 +1,94 @@
+/* The tile menu, after the mockup's `.mi` rows (docs/mockups/berth-proto.dc.html).
+   Card 232 × 212 at (8, 0) in its window; the window's margin holds the shadow. */
+.berth-menu {
+  position: fixed;
+  left: 8px;
+  top: 0;
+  box-sizing: border-box;
+  width: 232px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--at-card);
+  border: 1px solid var(--at-line2);
+  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
+}
+
+.berth-mi {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: var(--at-ink);
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+  outline: none;
+}
+
+button.berth-mi:hover,
+button.berth-mi:focus-visible {
+  background: var(--at-raise);
+}
+
+.berth-mi[aria-disabled="true"] {
+  color: var(--at-ink2);
+  opacity: 0.6;
+}
+
+button.berth-mi[aria-disabled="true"]:hover {
+  background: none;
+}
+
+.berth-rule {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--at-line2);
+}
+
+.berth-seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--at-raise);
+}
+
+.berth-seg button {
+  height: 20px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--at-ink2);
+  cursor: default;
+  outline: none;
+}
+
+.berth-seg button:hover:not([aria-disabled="true"]) {
+  color: var(--at-ink);
+}
+
+.berth-seg button[aria-checked="true"] {
+  background: color-mix(in oklab, var(--at-coral) 18%, transparent);
+  color: var(--at-coral);
+  font-weight: 500;
+}
+
+.berth-seg button[aria-disabled="true"] {
+  opacity: 0.4;
+}
+
+.berth-seg button:focus-visible {
+  box-shadow: 0 0 0 1px var(--at-coral);
+}

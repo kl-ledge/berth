@@ -1,0 +1,11 @@
+#!/bin/bash
+# Full pre-commit gate; stops at the first failure.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+tools/win/berth-win cargo fmt --all -- --check
+tools/win/berth-win cargo clippy --workspace --all-targets -- -D warnings
+tools/win/berth-win cargo test --workspace
+pnpm -r exec tsc --noEmit
+pnpm exec eslint .
+pnpm -r test

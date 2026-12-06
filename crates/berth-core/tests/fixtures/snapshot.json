@@ -1,0 +1,66 @@
+{
+  "settings": {
+    "surface": "opaque",
+    "widgetPct": 100,
+    "locked": false,
+    "autostart": true,
+    "place": null
+  },
+  "tiles": [
+    {
+      "id": 1,
+      "kind": "clock",
+      "size": "small",
+      "canGrow": [
+        "small",
+        "wide",
+        "large"
+      ]
+    },
+    {
+      "id": 2,
+      "kind": "calendar",
+      "size": "small",
+      "canGrow": [
+        "small",
+        "wide",
+        "large"
+      ]
+    },
+    {
+      "id": 3,
+      "kind": "weather",
+      "size": "wide",
+      "canGrow": [
+        "small",
+        "wide",
+        "large"
+      ]
+    },
+    {
+      "id": 4,
+      "kind": "music",
+      "size": "wide",
+      "canGrow": [
+        "small",
+        "wide",
+        "large"
+      ]
+    },
+    {
+      "id": 5,
+      "kind": "calendar",
+      "size": "wide",
+      "canGrow": [
+        "small",
+        "wide",
+        "large"
+      ]
+    }
+  ],
+  "weather": {
+    "state": "unset"
+  },
+  "media": null,
+  "appVersion": "0.1.0"
+}

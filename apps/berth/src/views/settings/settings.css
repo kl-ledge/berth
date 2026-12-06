@@ -1,0 +1,206 @@
+/* The settings window, after docs/mockups/berth-proto.dc.html (dark) and
+   berth-proto-clair.dc.html (light): card 780 × 500, sidebar 208, groups radius 12. */
+:root[data-theme="dark"] {
+  --set-group: #f3eee60a;
+  --set-wall: #3a2620;
+  --set-wall2: #5a3026;
+  --set-window: #191612;
+}
+
+:root[data-theme="light"] {
+  --set-group: #251e1408;
+  --set-wall: #ecd3c8;
+  --set-wall2: #e2ad9d;
+  --set-window: #efebe5;
+}
+
+.berth-settings {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--at-card);
+  border: 1px solid var(--at-line2);
+}
+
+/* Only the element under the pointer drags the window (Tauri), so its children let the press through. */
+[data-tauri-drag-region] * {
+  pointer-events: none;
+}
+
+.berth-settings button {
+  font: inherit;
+  color: inherit;
+  cursor: default;
+}
+
+.berth-settings :focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: 2px;
+}
+
+.berth-set-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px;
+  background: var(--at-pane);
+  border-right: 1px solid var(--at-line2);
+}
+
+.berth-set-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px 14px;
+  font-weight: 600;
+}
+
+.berth-set-side nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.berth-logo {
+  flex: none;
+  fill: var(--at-coral);
+}
+
+.berth-nv {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+
+.berth-nv:hover {
+  background: var(--at-raise);
+}
+
+.berth-nv svg,
+.berth-set-close svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.berth-nv svg {
+  flex: none;
+  stroke-width: 1.8;
+  color: var(--at-ink2);
+}
+
+.berth-nv[aria-current="page"] {
+  background: color-mix(in oklab, var(--at-coral) 18%, transparent);
+  font-weight: 500;
+}
+
+.berth-nv[aria-current="page"] svg {
+  color: var(--at-coral);
+}
+
+.berth-set-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.berth-set-close {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+
+.berth-set-close svg {
+  stroke-width: 2;
+}
+
+.berth-set-close:hover {
+  background: var(--at-raise);
+}
+
+.berth-set-head {
+  flex: none;
+  padding: 22px 26px 14px;
+}
+
+.berth-set-head h1 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.berth-set-head p,
+.berth-caption,
+.berth-row-desc {
+  margin: 0;
+  color: var(--at-ink2);
+}
+
+.berth-set-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* 2 px on top keep the coral ring of a selected card inside the scroll box. */
+  padding: 2px 26px 22px;
+  /* WebView2 draws a light classic scrollbar otherwise. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--at-line3) transparent;
+}
+
+.berth-caption,
+.berth-row-desc {
+  font-size: 12px;
+}
+
+.berth-row-desc {
+  display: block;
+}
+
+.berth-row-desc:empty {
+  display: none;
+}
+
+.berth-group {
+  border-radius: 12px;
+  background: var(--set-group);
+  border: 1px solid var(--at-line2);
+}
+
+.berth-row {
+  box-sizing: border-box;
+  padding: 12px 14px;
+}
+
+.berth-row + .berth-row {
+  border-top: 1px solid var(--at-line2);
+}
+
+.berth-row-label {
+  display: block;
+}

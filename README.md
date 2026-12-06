@@ -1,0 +1,72 @@
+# Berth
+
+Berth is a personal desktop shell for Windows 11, built with Tauri 2, Rust and React. The goal is a bar at the top, a dock at the bottom and widgets on the desktop, in place of the native taskbar. Lot 1, done, ships the foundation and four desktop widgets:
+- clock;
+- weather (Open-Meteo);
+- music (the Windows media session);
+- calendar.
+
+The widgets are tiles on a grid. A tile can be dragged at any time and snaps to the grid. It can sit on any monitor and comes in three sizes. A right-click menu and a settings window manage them. A guard process restores Windows if Berth dies, and Berth can start with Windows.
+
+The UI is in French; code and code docs are in English.
+
+## Repository layout
+
+```
+crates/berth-shell     Windows only, no Tauri: monitors, desktop layer, media session, guard, autostart, glass. All `unsafe` and Win32 live here.
+crates/berth-core      state, settings (typed, versioned), widget layout. No Windows, no Tauri.
+apps/berth/src-tauri   the app: wires shell and core to one window per tile, thin Tauri commands
+apps/berth/src         React views: tile, tile menu, settings window
+packages/widgets       one folder per widget plus the registry
+docs/                  spec, plan, ADRs, mockups, acceptance runs (recette)
+tools/                 check gate, Windows build wrapper, bench, render scripts
+```
+
+The rules for writing code (architecture, docs, quality) are in `CLAUDE.md`.
+
+## Building on Windows
+
+Rust runs only on Windows. From WSL, `tools/win/berth-win` mirrors the tree to `C:\Users\Desan\Workspace\berth` and runs the command there. The cargo target dir is `%TEMP%\berth-target`. `BERTH_WIN_DEST` (Windows tree, as a `/mnt/c` path) and `BERTH_WIN_TARGET` (target dir, as a Windows path), or an untracked `.berth-win.env` at the worktree root, let a second worktree build beside the first.
+
+```
+tools/win/berth-win cargo test --workspace         # any cargo command
+tools/win/berth-win tauri build --debug            # debug app
+tools/win/berth-win run                            # start the debug app
+tools/win/berth-win stop                           # stop the bench app and its guard (only berth.exe under the target dir)
+tools/win/berth-win tauri build                    # release + NSIS installer
+```
+
+The installer is written to `%TEMP%\berth-target\release\bundle\nsis\Berth_<version>_x64-setup.exe`. It installs per user into `%LOCALAPPDATA%\Berth`.
+
+At runtime:
+- settings are in `%APPDATA%\Berth\settings.json`;
+- the log and the guard marker are in `%LOCALAPPDATA%\Berth\run\`.
+
+A debug build has its own identity, decided at compile time, so a bench runs beside an installed Berth and touches nothing of it:
+- identifier `dev.berth.app.dev` (single-instance lock, WebView2 data in `%LOCALAPPDATA%\dev.berth.app.dev`) in place of `dev.berth.app`;
+- folders `%APPDATA%\Berth-dev` and `%LOCALAPPDATA%\Berth-dev\run\`, and the Run value `Berth-dev`, in place of `Berth`.
+
+## Testing
+
+- `tools/check.sh` is the gate before every commit. It runs:
+  - `cargo fmt --check`, `clippy -D warnings` and `cargo test`, on Windows through berth-win;
+  - `tsc --noEmit`, ESLint and Vitest, in WSL.
+- Docs build without warnings:
+  - `tools/win/berth-win cargo doc --workspace --no-deps`;
+  - `pnpm exec typedoc`, which writes to `target/typedoc` and treats warnings as errors.
+- Renders of the views with a mocked Tauri bridge, after `pnpm build`: `node tools/render/shot.cjs` and `node tools/render/settings.cjs <outDir> [dark|light]`.
+- Windows behaviour is checked on the owner's machine with `tools/win-test/bt` (windows, foreground, captures, clicks, keys, drags). Two rules apply:
+  - always check `bt fg` before sending keys;
+  - a bench build runs beside an installed Berth (its own identity, see above); `berth-win stop` leaves the installed one running, and `bt wins berth` lists both, told apart by pid.
+
+## Documents
+
+- Spec: [`docs/superpowers/specs/2026-12-06-berth-shell-design.md`](docs/superpowers/specs/2026-12-06-berth-shell-design.md)
+- Lot 1 plan: [`docs/superpowers/plans/2026-12-06-berth-lot-1-core-widgets.md`](docs/superpowers/plans/2026-12-06-berth-lot-1-core-widgets.md)
+- ADRs, in `docs/adr/`:
+  - 0001: state in Rust, one window per widget;
+  - 0002: desktop layer as a bottom window;
+  - 0003: guard process;
+  - 0004: translucent surfaces.
+- Lot 1 acceptance run: [`docs/recette/lot-1.md`](docs/recette/lot-1.md)
+- Mockups: `docs/mockups/`

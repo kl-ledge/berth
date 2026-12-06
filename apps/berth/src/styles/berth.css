@@ -1,0 +1,129 @@
+/* Berth's own layer on the Atelier tokens: the tile surface and the page base.
+   Grid: module 142 × 150, gutter 14, tile radius 20, inner margin 14. */
+html,
+body,
+#root {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  font-family: "Geist", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--at-ink);
+  user-select: none;
+  cursor: default;
+}
+
+.berth-tile {
+  box-sizing: border-box;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--at-card);
+  border: 1px solid var(--at-line2);
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+
+.berth-fill {
+  width: 100%;
+  height: 100%;
+}
+
+.berth-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.berth-ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.berth-button {
+  font: inherit;
+  font-weight: 500;
+  color: var(--at-ink);
+  background: var(--at-raise);
+  border: 1px solid var(--at-line2);
+  border-radius: 10px;
+  padding: 6px 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.berth-button:hover {
+  border-color: var(--at-line3);
+}
+
+.berth-button:focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: 2px;
+}
+
+/* Round transport button of the music widget; its size and colours come inline. */
+.berth-round {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--at-ink);
+  cursor: pointer;
+}
+
+.berth-round:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.berth-round:focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: 2px;
+}
+
+/* Glass surfaces (ADR 0004). Windows' acrylic is behind the window, which is the card
+   alone: no room for an outer shadow (DWM draws one), and the radius follows the
+   window's corners as DWM rounds them. Translucent: card at 70 %. Liquid glass: 135°
+   sheen, light top edge, white border at 26 %, over a tint dense enough for the
+   secondary ink to reach 4.5:1 on the worst wallpaper measured (light: card at 80 %;
+   dark: the darkest step at 90 % with the sheen halved). */
+:root[data-surface="translucent"] .berth-tile,
+:root[data-surface="liquid"] .berth-tile {
+  /* Set per tile window by the view: DWM's 8 px corner, undone of the widget zoom. */
+  border-radius: var(--glass-radius, 8px);
+  box-shadow: none;
+}
+
+:root {
+  --liquid-base: var(--at-card);
+  --liquid-tint: 80%;
+  --liquid-sheen: rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="dark"] {
+  --liquid-base: var(--at-bench);
+  --liquid-tint: 90%;
+  --liquid-sheen: rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.015) 42%, rgba(255, 255, 255, 0.05);
+}
+
+:root[data-surface="translucent"] .berth-tile {
+  background: color-mix(in oklab, var(--at-card) 70%, transparent);
+}
+
+:root[data-surface="liquid"] .berth-tile {
+  background:
+    linear-gradient(135deg, var(--liquid-sheen)),
+    color-mix(in oklab, var(--liquid-base) var(--liquid-tint), transparent);
+  border-color: rgba(255, 255, 255, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+}

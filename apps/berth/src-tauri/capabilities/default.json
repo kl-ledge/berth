@@ -1,0 +1,28 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Berth windows: tiles, settings and menu may call Berth's commands and listen to its events.",
+  "windows": ["tile-*", "settings", "menu"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-snapshot",
+    "allow-widget-grab",
+    "allow-widget-add",
+    "allow-widget-remove",
+    "allow-widget-resize",
+    "allow-set-locked",
+    "allow-set-surface",
+    "allow-set-widget-pct",
+    "allow-set-autostart",
+    "allow-weather-search",
+    "allow-weather-set-place",
+    "allow-media-command",
+    "allow-media-art",
+    "allow-open-settings",
+    "allow-quit",
+    "allow-open-menu",
+    "allow-show-menu",
+    "allow-close-menu"
+  ]
+}

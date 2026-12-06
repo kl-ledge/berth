@@ -63,10 +63,17 @@ Un réglage, « Surfaces », à trois valeurs. Il s'applique d'un bloc à la bar
 | Valeur | Rendu |
 |---|---|
 | **Opaque** (défaut, choix du rédacteur) | carte pleine |
-| **Translucide** | carte à 70 % avec flou de 24 px, panneaux à 88 % |
-| **Verre liquide** (demande du propriétaire) | teinte très légère (sombre 26 %, clair 10 % ; panneaux 62 % / 48 %), flou 14 px avec saturation renforcée, reflet en dégradé à 135°, liseré clair en haut et bord blanc à 26 % |
+| **Translucide** | acrylique de Windows sous une carte à 70 %, coins de 8 px (panneaux à 88 %, hors lot 1) |
+| **Verre liquide** (demande du propriétaire) | acrylique de Windows sous une teinte : clair, carte à 80 % ; sombre, #12100c à 90 % ; reflet en dégradé à 135° (deux fois plus léger en sombre), liseré clair en haut, bord blanc à 26 %, coins de 8 px (panneaux hors lot 1, pas encore mesurés) |
 
 Risque à lever au lot 1 : dans une fenêtre transparente, le flou CSS ne floute que le contenu de la vue web, pas le bureau ni les fenêtres derrière. Translucide et verre liquide demandent donc le flou fourni par Windows, qui s'applique à un rectangle de fenêtre ; son rendu derrière un dock ou une tuile à coins très arrondis est à mesurer sur la machine. Si le résultat est mauvais, ces deux valeurs restent limitées aux surfaces où il est bon.
+
+Mesuré et livré au lot 1 (ADR 0004, décision du propriétaire « Acrylique + verre liquide ») :
+- Les deux valeurs de verre utilisent l'acrylique de Windows (DWMSBT_TRANSIENTWINDOW), gardé actif en permanence. Mica et le flou « blur » sont écartés.
+- Pour une tuile de verre, la fenêtre se réduit à la carte (pas de marge d'ombre). L'ombre est celle de DWM.
+- Les coins de verre font 8 px, ceux de DWM, au lieu de 20, à toute taille de widget : le rayon de la carte vaut 8 px divisés par le zoom des widgets, car DWM ne suit pas ce zoom. Une région arrondie à 20 px ne découpe pas l'acrylique.
+- Teintes livrées. Translucide : carte à 70 %. Verre liquide en clair : carte à 80 %. Verre liquide en sombre : #12100c à 90 %, avec un reflet à 135° deux fois plus léger. Le liseré est gardé.
+- Ces teintes du verre liquide visent un contraste d'au moins 4,5:1 pour l'encre 2. L'opaque reste inchangé.
 
 ## Barre du haut
 
@@ -160,7 +167,7 @@ Décisions du propriétaire (2026-12-06), après relecture du design :
 Mes choix pour le lot 1, à corriger si besoin :
 - Calendrier : grille du mois seulement, pas de rendez-vous.
 - Réglages livrés au lot 1 : Apparence, Widgets, Général (lancement au démarrage), À propos ; les autres pages arrivent avec leur lot.
-- Surfaces : l'opaque est livré ; translucide et verre liquide font l'objet d'une mesure au lot 1 (flou Windows derrière des tuiles arrondies), avec compte rendu avant de les proposer.
+- Surfaces : opaque, translucide et verre liquide sont livrés au lot 1 pour les widgets, après mesure (ADR 0004).
 - Processus de garde : construit et testé au lot 1 (processus tué → il rend la main à Windows, sans relancer Berth), même s'il n'a encore rien à restaurer avant le lot 2.
 - Si tous les widgets sont retirés, relancer Berth ouvre les réglages.
 
@@ -196,6 +203,23 @@ Essai 0.0.4, vérifié par le banc `tools/win-test` (captures et mesures) :
 - F11 dans Chrome : barre de l'écran et dock masqués, barre de l'autre écran intacte, tout revient à la sortie. Windows réaffiche sa barre native à chaque bascule, elle est remasquée en moins d'une seconde.
 - Placement : les huit raccourcis posent la fenêtre à 12 px physiques (10 px à 125 %) des bords et des voisines, cadre visible mesuré par DWM.
 - Non vérifié : redémarrage d'Explorer, processus tué, jeu en plein écran exclusif, fenêtres qui refusent d'être redimensionnées.
+
+Lot 1, mesuré au banc pendant les tâches 7 à 15 et à la recette du 2026-12-06 (`docs/recette/lot-1.md`), sur Berth 0.1.0 :
+- Tuiles, une fenêtre par widget, en bas de pile : une petite tuile fait 204 × 224 px physiques à 125 % (carte 177 × 187 plus la marge de l'ombre) et 243 × 267 à 150 %. Avec l'échelle des widgets à 125 %, elle passe à 254 × 277 sur l'écran à 125 %. Le pas de la grille suit les deux échelles.
+- Glisser : le dépôt s'aligne sur la case visée ; sur une case occupée, la tuile va à la case libre la plus proche ; sur l'autre écran, elle prend la taille de cet écran et son identifiant d'écran est enregistré.
+- Win+D : les tuiles passent devant tant que le bureau a le premier plan, et repassent en bas de pile quand une autre fenêtre le prend. À la recette, une seule observation de ce retour : le client League of Legends s'est activé seul deux secondes après Win+D. Le second Win+D (retour des fenêtres) a été vu à la tâche 7, pas à la recette.
+- Redémarrage d'Explorer : la barre native revient en moins de 10 s. Les tuiles gardent leurs fenêtres et leur place, juste au-dessus de `Progman`, sans relancer Berth.
+- Processus tué : la garde le voit en moins de 3 s, journalise `guard: parent exited`, retire son marqueur et s'arrête. Sortie propre : `quit: clean exit` puis `guard: parent exited cleanly`.
+- Démarrage avec Windows : seule la valeur `Berth` de HKCU `Run` est écrite ou retirée ; `StartupApproved` n'est jamais touché. Une build de debug n'écrit rien et ne retire que sa propre valeur, `Berth-dev`.
+- Instance unique : un second lancement s'arrête et montre Réglages dans le processus en cours, au premier plan. Le verrou porte sur l'identifiant `dev.berth.app`.
+- Une build de debug (banc) a sa propre identité, décidée à la compilation : identifiant `dev.berth.app.dev` (verrou d'instance unique et données WebView2 dans `%LOCALAPPDATA%\dev.berth.app.dev`), dossiers `%APPDATA%\Berth-dev` et `%LOCALAPPDATA%\Berth-dev\run` (journal et marqueur de garde), valeur Run `Berth-dev`. Elle tourne à côté du Berth installé sans rien lire ni écrire du sien, et `berth-win stop` n'arrête que l'exécutable du banc. Jusqu'à la revue finale du lot 1, les deux partageaient l'identifiant et les dossiers `Berth`.
+- Un clic sur une tuile donne le premier plan à sa WebView2 malgré `WS_EX_NOACTIVATE`. Hors Win+D, la tuile repasse aussitôt en bas de pile et la fenêtre qui avait le premier plan le retrouve (une autre application ou Réglages) ; un clic droit laisse le menu faire de même à sa fermeture.
+- Réglages ouverts au démarrage (aucune tuile) : lancés par un processus d'arrière-plan, Windows leur refuse le premier plan ; ils s'ouvrent derrière la fenêtre active.
+- Surfaces : translucide et verre liquide s'appliquent à chaud ; la fenêtre se réduit à la carte (coins DWM de 8 px) et reprend sa marge en opaque.
+- Météo : à la tâche 13, la tuile montrait la ville choisie et ses données moins de 5 s après le choix (Lyon) ; à la recette, les données de Courcelles étaient là 6 s après le clic, valeurs identiques à une requête directe à Open-Meteo au même moment. Aucun temps de réponse du service n'a été mesuré en tant que tel. Le géocodage renvoie des homonymes au libellé identique (trois « Courcelles, Bourgogne-Franche-Comté, France »).
+- Musique : la session média de Windows donne titre, artiste, pochette et position du lecteur en cours. Lecture/pause et suivant agissent aussitôt. « Précédent » suit la règle du lecteur, qui repart du début du titre.
+- Installeur NSIS par utilisateur : 3,6 Mio, installé dans `%LOCALAPPDATA%\Berth`, le même dossier que les journaux (`run\`).
+- Toujours non vérifié : plein écran exclusif, changement d'échelle de Windows à chaud, veille, fin de session, effets de transparence désactivés, autres builds de Windows.
 
 ## Lots
 

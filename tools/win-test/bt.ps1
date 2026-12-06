@@ -49,11 +49,19 @@ switch ($cmd) {
   'key' { Key ([byte[]]($a | ForEach-Object { [Convert]::ToByte($_, 16) })); 'ok' }
   'focus' { [void][W]::SetForegroundWindow([IntPtr][Convert]::ToInt64($a[0], 16)); Start-Sleep -Milliseconds 200; [W]::Desc([W]::GetForegroundWindow()) }
   'click' { [void][W]::SetCursorPos([int]$a[0], [int]$a[1]); Start-Sleep -Milliseconds 80; [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); 'ok' }
+  'rclick' { [void][W]::SetCursorPos([int]$a[0], [int]$a[1]); Start-Sleep -Milliseconds 80; [W]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [W]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero); 'ok' }
   'drag' { # x1 y1 x2 y2
     $x1 = [int]$a[0]; $y1 = [int]$a[1]; $x2 = [int]$a[2]; $y2 = [int]$a[3]
     [void][W]::SetCursorPos($x1, $y1); Start-Sleep -Milliseconds 150; [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200
     for ($i = 1; $i -le 20; $i++) { [void][W]::SetCursorPos([int]($x1 + ($x2 - $x1) * $i / 20), [int]($y1 + ($y2 - $y1) * $i / 20)); Start-Sleep -Milliseconds 25 }
     Start-Sleep -Milliseconds 250; [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); 'ok'
+  }
+  'dragshot' { # nom x1 y1 x2 y2 cx cy cw ch : glisser et capturer la zone c en plein mouvement, à mi-course
+    $x1 = [int]$a[1]; $y1 = [int]$a[2]; $x2 = [int]$a[3]; $y2 = [int]$a[4]; $cx = [int]$a[5]; $cy = [int]$a[6]; $cw = [int]$a[7]; $ch = [int]$a[8]
+    $b = New-Object System.Drawing.Bitmap $cw, $ch; $g = [System.Drawing.Graphics]::FromImage($b)
+    [void][W]::SetCursorPos($x1, $y1); Start-Sleep -Milliseconds 150; [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200
+    for ($i = 1; $i -le 30; $i++) { [void][W]::SetCursorPos([int]($x1 + ($x2 - $x1) * $i / 30), [int]($y1 + ($y2 - $y1) * $i / 30)); Start-Sleep -Milliseconds 16; if ($i -eq 15) { $g.CopyFromScreen($cx, $cy, 0, 0, $b.Size) } }
+    Start-Sleep -Milliseconds 250; [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); $b.Save("$out\$($a[0]).png"); "ok $($a[0])"
   }
   'desk' { (New-Object -ComObject Shell.Application).ToggleDesktop(); 'ok' }
   'move' { [void][W]::SetCursorPos([int]$a[0], [int]$a[1]); 'ok' }

@@ -8,11 +8,10 @@ Le code, les identifiants et les commentaires de documentation sont en anglais. 
 
 ```
 crates/berth-shell     Windows uniquement, sans Tauri : écrans, espace réservé, barre native, couche bureau
-crates/berth-core      état, réglages, disposition des widgets ; aucune dépendance à Windows ni à Tauri
+crates/berth-core      état, réglages, disposition des widgets (`berth-core::layout`) ; aucune dépendance à Windows ni à Tauri
 apps/berth/src-tauri   l'application : relie berth-shell et berth-core aux fenêtres, commandes minces
 apps/berth/src         vues React : barre, dock, widgets, centre de contrôle, réglages
 packages/widgets       un dossier par widget + le registre
-packages/layout        logique pure de la grille des widgets (placement, collisions, verrou)
 ```
 
 Règles qui ne se discutent pas :
@@ -20,7 +19,7 @@ Règles qui ne se discutent pas :
 1. Un seul processus Rust détient l'état. Les vues l'affichent et envoient des commandes ; elles ne gardent aucune vérité.
 2. Les données vont dans un seul sens : Rust publie un instantané typé, la vue le rend, la vue renvoie une intention (`set_dock_size`, `move_widget`…).
 3. Tout `unsafe` et tout appel Win32 vivent dans `berth-shell`, derrière une interface sûre. Aucun `unsafe` ailleurs.
-4. `berth-core` et `packages/layout` se testent sans Windows, sans Tauri et sans navigateur.
+4. `berth-core` se teste sans Windows, sans Tauri et sans navigateur.
 5. Une commande Tauri fait trois choses au plus : valider, appeler le cœur, renvoyer le résultat. Pas de logique dedans.
 6. Un fichier a un seul rôle. Au-delà d'environ 300 lignes, il se découpe.
 7. Les réglages ont un schéma typé et versionné, avec migration d'une version à la suivante.
@@ -42,12 +41,16 @@ La disposition appartient à `berth-core`, pas aux widgets :
 
 - grille par écran, module de 142 × 150 px, gouttière 14 ;
 - chaque widget posé a un écran, une colonne, une ligne, une largeur et une hauteur en modules, et un verrou ;
-- mode édition : glisser-déposer avec accroche à la grille, d'un écran à l'autre, sans chevauchement ;
-- verrou par widget et verrou général ; un widget verrouillé ne bouge pas et ne se supprime pas ;
+- un même widget se pose plusieurs fois (instances) ; chaque instance a trois tailles possibles : petite (1 case), large (2 de large), grande (2 × 2) ;
+- pas de mode édition : on glisse une tuile à tout moment, avec accroche à la grille, d'un écran à l'autre, sans chevauchement ;
+- un verrou général de la disposition bloque déplacements et retraits ;
+- clic droit sur un widget : Taille, Ajouter un widget, Retirer ce widget, Verrouiller la disposition, Réglages, Quitter Berth ;
 - un écran est désigné par un identifiant stable ; s'il disparaît, ses widgets passent sur l'écran principal et reviennent quand il revient ;
 - une galerie liste le registre et pose un widget à la première place libre.
 
-Toute la logique de placement est pure et testée dans `packages/layout` (ou son équivalent Rust dans `berth-core`) avant d'être branchée à une vue.
+Toute la logique de placement est pure et testée dans `berth-core::layout` avant d'être branchée à une vue.
+
+Rust ne tourne que côté Windows : `tools/win/berth-win` (`sync`, `cargo`, `pnpm`, `tauri`, `run`, `stop`) copie l'arbre sur Windows et y lance la commande. `tools/check.sh` est la barrière avant commit.
 
 Technique d'affichage retenue par l'essai : une fenêtre ordinaire tenue en bas de la pile, jamais une fenêtre enfant du bureau (elle ne se dessine pas). Elle doit survivre à Win+D.
 
@@ -70,7 +73,7 @@ Technique d'affichage retenue par l'essai : une fenêtre ordinaire tenue en bas 
 
 ## Vérifier un comportement sur Windows
 
-`tools/win-test/bt` pilote le Windows du propriétaire depuis WSL (copier `bt.ps1` dans `%TEMP%\berth-trial\test`). Commandes : `wins <processus>` (fenêtres, rectangles, cadre DWM, visible, au-dessus), `fg` (fenêtre au premier plan), `shot <nom> x y l h [largeur]` (capture, l'écran portrait commence à x = -2160), `key <codes hexa>` (ex. `5B 44` = Win+D), `drag x1 y1 x2 y2`, `click x y`.
+`tools/win-test/bt` pilote le Windows du propriétaire depuis WSL (copier `bt.ps1` dans `%TEMP%\berth-trial\test`). Commandes : `wins <processus>` (fenêtres, rectangles, cadre DWM, visible, au-dessus), `fg` (fenêtre au premier plan), `shot <nom> x y l h [largeur]` (capture, l'écran portrait commence à x = -2160), `key <codes hexa>` (ex. `5B 44` = Win+D), `drag x1 y1 x2 y2`, `click x y`, `rclick x y` (clic droit).
 
 - Prévenir le propriétaire avant : la souris et le clavier bougent seuls.
 - Un raccourci agit sur la fenêtre au premier plan, qui est souvent la sienne : la remettre dans son état d'origine après le test.

@@ -1,0 +1,71 @@
+#!/bin/bash
+# berth-win sync | cargo|pnpm|tauri <args…> | run [args…] | stop
+# Rust runs only on Windows: mirror the tree there, then run the command.
+# The copy is one-way (WSL -> Windows) except Cargo.lock, which Windows cargo
+# generates and which is copied back after cargo and tauri commands.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# A worktree may keep its overrides in an untracked .berth-win.env at its root.
+# shellcheck source=/dev/null
+[ -f "$ROOT/.berth-win.env" ] && . "$ROOT/.berth-win.env"
+# Overrides let a second worktree build beside the first without overwriting it:
+# BERTH_WIN_DEST is the Windows tree (as a /mnt/c path), BERTH_WIN_TARGET the cargo
+# target directory (as a Windows path).
+DEST="${BERTH_WIN_DEST:-/mnt/c/Users/Desan/Workspace/berth}"
+TARGET="${BERTH_WIN_TARGET:-C:\\Users\\Desan\\AppData\\Local\\Temp\\berth-target}"
+WIN_DEST="$(wslpath -w "$DEST" 2>/dev/null || echo 'C:\Users\Desan\Workspace\berth')"
+PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+
+sync_tree() {
+  mkdir -p "$DEST"
+  rsync -a --delete --exclude target --exclude node_modules --exclude .git --exclude dist \
+    "$ROOT"/ "$DEST"/
+}
+
+# Quote one argument for PowerShell (single quotes, doubled inside).
+ps_quote() { printf "'%s'" "${1//\'/\'\'}"; }
+
+ps_run() {
+  local cmd="$1" rc
+  cd /mnt/c/Users/Desan || exit 1
+  # The exit code goes through a marker line: piping through tr would hide it.
+  "$PS" -NoProfile -Command "Set-Location '$WIN_DEST'; \$env:CARGO_TARGET_DIR='$TARGET'; $cmd; exit \$LASTEXITCODE" | tr -d '\r'
+  rc=${PIPESTATUS[0]}
+  return "$rc"
+}
+
+# Copy Cargo.lock back, keep the command's exit code.
+with_lock() {
+  local rc=$?
+  [ -f "$DEST/Cargo.lock" ] && cp -f "$DEST/Cargo.lock" "$ROOT/Cargo.lock"
+  return "$rc"
+}
+
+join_args() {
+  local out="" a
+  for a in "$@"; do out+=" $(ps_quote "$a")"; done
+  printf '%s' "$out"
+}
+
+sub="${1:-}"
+[ $# -gt 0 ] && shift
+case "$sub" in
+  sync) sync_tree ;;
+  cargo) sync_tree && ps_run "cargo$(join_args "$@")"; with_lock ;;
+  pnpm) sync_tree && ps_run "pnpm$(join_args "$@")" ;;
+  tauri) sync_tree && ps_run "Set-Location apps\\berth; pnpm exec tauri$(join_args "$@")"; with_lock ;;
+  run)
+    sync_tree
+    exe="$TARGET\\debug\\berth.exe"
+    if [ $# -gt 0 ]; then
+      ps_run "Start-Process -FilePath '$exe' -ArgumentList @($(join_args "$@" | sed "s/ '/,'/g;s/^,//"))"
+    else
+      ps_run "Start-Process -FilePath '$exe'"
+    fi ;;
+  stop)
+    # Only the bench build under TARGET (the app and its guard): the installed Berth is
+    # also a berth.exe, and keeps running.
+    ps_run "Get-Process berth -ErrorAction SilentlyContinue | Where-Object { \$_.Path -and \$_.Path.StartsWith('$TARGET\\', 'OrdinalIgnoreCase') } | ForEach-Object { Stop-Process -Id \$_.Id -Force; 'stopped ' + \$_.Id + ' ' + \$_.Path }" ;;
+  *) echo "usage: berth-win sync | cargo|pnpm|tauri <args…> | run [args…] | stop" >&2; exit 2 ;;
+esac

@@ -1,0 +1,26 @@
+//! State, settings and widget layout for Berth.
+//!
+//! This crate depends on neither Windows nor Tauri, so everything in it is
+//! testable on any platform.
+
+#![warn(missing_docs)]
+
+pub mod core;
+pub mod layout;
+pub mod media;
+pub mod settings;
+pub mod snapshot;
+pub mod weather;
+
+/// Version of the settings file schema written by this build.
+pub const SETTINGS_VERSION: u32 = 1;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_version_is_one() {
+        assert_eq!(SETTINGS_VERSION, 1);
+    }
+}

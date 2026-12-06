@@ -1,0 +1,207 @@
+//! The single state holder: settings, monitors and published data.
+//!
+//! `Core` is pure: it never touches disk, Windows or Tauri. The app wraps it,
+//! saves `settings()` after an intent and publishes `snapshot()`. Intents that
+//! move or add tiles live in `intents`, the weather refresh cycle in `refresh`.
+
+mod intents;
+mod refresh;
+#[cfg(test)]
+mod tests;
+
+use serde::{Deserialize, Serialize};
+
+use crate::layout::{
+    fits, grid_of, is_free, nearest_free, primary_of, resolve, Cell, Grid, Instance, InstanceId,
+    MonitorId, MonitorInfo, Placed, Size,
+};
+use crate::media::MediaState;
+use crate::settings::{Settings, Surface, WIDGET_PCT_MAX, WIDGET_PCT_MIN};
+use crate::snapshot::{SettingsView, Snapshot, TileView};
+use crate::weather::WeatherView;
+
+pub use refresh::WeatherRequest;
+
+const SIZES: [Size; 3] = [Size::Small, Size::Wide, Size::Large];
+
+/// Why an intent was refused. Nothing changes when one is returned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[serde(rename_all = "camelCase")]
+pub enum Refusal {
+    /// No free cell can hold the tile.
+    #[error("no room on the grid")]
+    NoRoom,
+    /// The layout is locked.
+    #[error("the layout is locked")]
+    Locked,
+    /// No instance has this identifier.
+    #[error("unknown widget instance")]
+    UnknownInstance,
+}
+
+/// The state holder views render from and send intents to.
+#[derive(Debug)]
+pub struct Core {
+    settings: Settings,
+    monitors: Vec<MonitorInfo>,
+    weather: WeatherView,
+    weather_generation: u64,
+    media: Option<MediaState>,
+    app_version: String,
+}
+
+impl Core {
+    /// Builds a core from loaded settings (clamped) and the connected monitors.
+    ///
+    /// The primary monitor is the one flagged `primary`, else the first. The
+    /// weather starts loading when the settings hold a place.
+    ///
+    /// # Panics
+    ///
+    /// When `monitors` is empty: a desktop always has at least one monitor.
+    pub fn new(settings: Settings, monitors: Vec<MonitorInfo>, app_version: &str) -> Core {
+        assert!(!monitors.is_empty(), "Core needs at least one monitor");
+        let mut core = Core {
+            settings: settings.clamped(),
+            monitors,
+            weather: WeatherView::Unset,
+            weather_generation: 0,
+            media: None,
+            app_version: app_version.to_owned(),
+        };
+        core.set_place(core.settings.place.clone());
+        core
+    }
+
+    /// Returns the settings to persist.
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    /// Returns where every tile is shown, ordered by instance id.
+    pub fn placed(&self) -> Vec<Placed> {
+        resolve(
+            &self.settings.instances,
+            &self.monitors,
+            self.settings.widget_pct,
+            self.settings.surface,
+        )
+    }
+
+    /// Builds the snapshot the views render.
+    pub fn snapshot(&self) -> Snapshot {
+        let s = &self.settings;
+        let tiles = self
+            .placed()
+            .iter()
+            .map(|p| TileView {
+                id: p.instance.id,
+                kind: p.instance.kind,
+                size: p.instance.size,
+                can_grow: self.sizes_with_room(p.instance.id),
+            })
+            .collect();
+        Snapshot {
+            settings: SettingsView {
+                surface: s.surface,
+                widget_pct: s.widget_pct,
+                locked: s.locked,
+                autostart: s.autostart,
+                place: s.place.clone(),
+            },
+            tiles,
+            weather: self.weather.clone(),
+            media: self.media.clone(),
+            app_version: self.app_version.clone(),
+        }
+    }
+
+    /// Replaces the connected monitors. An empty list is ignored: the last
+    /// known monitors stay, so tiles are never dropped by a transient event.
+    pub fn set_monitors(&mut self, monitors: Vec<MonitorInfo>) {
+        if !monitors.is_empty() {
+            self.monitors = monitors;
+        }
+    }
+
+    /// Locks or unlocks the layout.
+    pub fn set_locked(&mut self, locked: bool) {
+        self.settings.locked = locked;
+    }
+
+    /// Sets the tile surface style.
+    pub fn set_surface(&mut self, surface: Surface) {
+        self.settings.surface = surface;
+    }
+
+    /// Sets the widget scale, clamped to the allowed range. Stored cells stay.
+    pub fn set_widget_pct(&mut self, pct: u16) {
+        self.settings.widget_pct = pct.clamp(WIDGET_PCT_MIN, WIDGET_PCT_MAX);
+    }
+
+    /// Turns start-with-Windows on or off.
+    pub fn set_autostart(&mut self, on: bool) {
+        self.settings.autostart = on;
+    }
+
+    /// Stores the now-playing state to publish.
+    pub fn set_media(&mut self, media: Option<MediaState>) {
+        self.media = media;
+    }
+
+    fn primary(&self) -> &MonitorInfo {
+        primary_of(&self.monitors).expect("Core always has a monitor")
+    }
+
+    /// Maps an id to a connected monitor, falling back to the primary.
+    fn monitor_or_primary(&self, id: &MonitorId) -> &MonitorInfo {
+        self.monitors
+            .iter()
+            .find(|m| &m.id == id)
+            .unwrap_or_else(|| self.primary())
+    }
+
+    fn grid(&self, monitor: &MonitorInfo) -> Grid {
+        grid_of(monitor, self.settings.widget_pct)
+    }
+
+    /// The instances as shown right now, which is what blocks a new tile.
+    fn effective(&self) -> Vec<Instance> {
+        self.placed()
+            .into_iter()
+            .map(|p| Instance {
+                monitor: p.shown_on,
+                cell: p.cell,
+                ..p.instance
+            })
+            .collect()
+    }
+
+    /// Where an instance is shown, or would be if it had room.
+    fn shown(&self, id: InstanceId) -> Option<(&MonitorInfo, Cell)> {
+        let stored = self.settings.instances.iter().find(|i| i.id == id)?;
+        match self.placed().iter().find(|p| p.instance.id == id) {
+            Some(p) => Some((self.monitor_or_primary(&p.shown_on), p.cell)),
+            None => Some((self.monitor_or_primary(&stored.monitor), stored.cell)),
+        }
+    }
+
+    /// The cell a tile of `size` would take where `id` is shown: its own
+    /// cell when it fits, else the nearest free one.
+    fn room_for(&self, id: InstanceId, size: Size) -> Option<Cell> {
+        let (monitor, cell) = self.shown(id)?;
+        let grid = self.grid(monitor);
+        let others = self.effective();
+        if fits(&grid, cell, size) && is_free(&others, &monitor.id, cell, size, Some(id)) {
+            return Some(cell);
+        }
+        nearest_free(&others, &monitor.id, &grid, cell, size, Some(id))
+    }
+
+    fn sizes_with_room(&self, id: InstanceId) -> Vec<Size> {
+        SIZES
+            .into_iter()
+            .filter(|&s| self.room_for(id, s).is_some())
+            .collect()
+    }
+}
