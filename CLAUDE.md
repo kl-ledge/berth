@@ -49,6 +49,8 @@ La disposition appartient à `berth-core`, pas aux widgets :
 
 Toute la logique de placement est pure et testée dans `packages/layout` (ou son équivalent Rust dans `berth-core`) avant d'être branchée à une vue.
 
+Technique d'affichage retenue par l'essai : une fenêtre ordinaire tenue en bas de la pile, jamais une fenêtre enfant du bureau (elle ne se dessine pas). Elle doit survivre à Win+D.
+
 ## Documentation du code
 
 - Rust : `//!` en tête de chaque module (son rôle, ce qu'il ne fait pas) ; `///` sur chaque élément public ; sections `# Errors`, `# Panics` et `# Safety` quand elles s'appliquent. `#![warn(missing_docs)]` dans chaque crate.

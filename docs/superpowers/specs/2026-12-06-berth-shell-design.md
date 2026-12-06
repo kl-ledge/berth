@@ -17,7 +17,7 @@ Un projet personnel, pour le plaisir de le construire : remplacer la barre des t
 ## Hors périmètre
 
 - Les vrais menus de l'application active dans la barre (Fichier, Édition…).
-- Tuiles de fenêtres, bureaux virtuels maison, remplacement d'Alt+Tab.
+- Tuiles de fenêtres, bureaux virtuels maison.
 - Moteur de thèmes, widgets de tiers.
 - Remplacer explorer.exe : on masque seulement sa barre.
 - Tout lien avec Ledge : pas de widget Ledge, pas d'île, pas d'affichage propre à Ledge, pas de logos ni de bots Ledge (décision du propriétaire). Ledge Desktop n'y apparaît que comme n'importe quelle application installée.
@@ -126,12 +126,23 @@ Une fenêtre « Réglages » de 780 × 500, ouverte depuis le menu Berth, avec u
 | Page | Contenu |
 |---|---|
 | Apparence | Surfaces : trois cartes à choisir (Opaque, Translucide, Verre liquide), chacune avec un aperçu de la matière |
-| Dock | taille des icônes 24–48 px, espacement 4–24 px, loupe au survol |
-| Widgets | un interrupteur par widget, avec une ligne de description |
-| Général | lancer Berth au démarrage de Windows ; rappel que la barre Windows revient si Berth s'arrête |
+| Barre du haut | taille en % |
+| Dock | taille en %, espacement 4–24 px, loupe au survol |
+| Widgets | taille en %, un interrupteur par widget avec une ligne de description |
+| Général | lancer Berth au démarrage de Windows ; remplacer Alt+Tab ; rappel que la barre Windows revient si Berth s'arrête |
 | À propos | logo, nom, version |
 
 Le menu Berth gagne « Quitter Berth ».
+
+## Sélecteur de fenêtres (demande du propriétaire)
+
+Berth peut remplacer l'Alt+Tab de Windows par le sien. Un panneau centré, de la famille des autres panneaux, montre une carte par fenêtre : aperçu, icône, nom ; la carte courante porte l'anneau corail et la teinte à 18 %. Réglage dans Général : « Remplacer Alt+Tab », activé par défaut (choix du rédacteur). La maquette montre l'icône à la place de l'aperçu ; le produit affichera la vraie miniature de la fenêtre.
+
+À construire : interception du raccourci, liste des fenêtres dans l'ordre d'usage, miniatures vivantes, Maj+Alt+Tab, relâchement d'Alt pour valider. Si Berth s'arrête, l'Alt+Tab de Windows reprend sa place.
+
+## Tailles en pourcentage (demande du propriétaire)
+
+Barre du haut, dock et widgets ont chacun une taille de 75 à 150 %, par pas de 5. Pour le dock, 100 % vaut des icônes de 32 px (le réglage en pixels disparaît). L'espace réservé à l'écran suit la taille de la barre et du dock.
 
 ## Disposition des widgets (exigence du propriétaire)
 
@@ -142,6 +153,11 @@ Les widgets doivent être faciles à ajouter, à placer et à verrouiller, sur n
 `berth-trial` : la maquette posée dans de vraies fenêtres Windows (barre sur chaque écran, dock, widgets, réglages), contenu statique, pour juger le rendu réel avant d'écrire le produit. Code jetable, hors du dépôt.
 
 ## Faits techniques établis par le prototype
+
+Version d'essai du 2026-12-06, sur la machine du propriétaire :
+- Widgets en fenêtre transparente enfant du bureau : la fenêtre existe, Windows la dit visible, rien n'est dessiné. Écarté.
+- Widgets en fenêtre ordinaire tenue en bas de pile : s'affichent. Avec Win+D ils disparaissent ; parade à l'essai : les passer au-dessus tant que le bureau est au premier plan.
+- Les widgets doivent être déplaçables (rappel du propriétaire).
 
 Windows 26H2 build 26300, écran principal 3840×2160 à 125 %, écran portrait 2160×3840 à 150 %.
 
