@@ -108,28 +108,38 @@ Posés sur le fond d'écran, derrière les fenêtres, en **tuiles carrées** sur
 | Lecteur de musique | tuile double : pochette en grand (120 px), titre, artiste, progression, précédent / lecture-pause / suivant ; pilote le lecteur en cours de Windows |
 | Calendrier | tuile double : nom du mois et numéro de semaine à gauche, mois courant à droite, semaine du lundi au dimanche, jour courant en pastille corail, numéro de semaine |
 
-## Centre de contrôle (disposition validée)
+## Centre de contrôle (disposition validée, habillage refait)
 
-Ouvert par le groupe volume / réseau / batterie de la barre. Panneau de 320 px sous la barre, à droite.
+Ouvert par le groupe volume / réseau / batterie de la barre. Panneau de 364 px sous la barre, à droite, rayon 22, fait de modules (fond encre à 6 %, rayon 14, sans bord). Le propriétaire trouvait la première version « trop brut ».
 
-- Quatre tuiles sur deux colonnes : **Réseau**, Bluetooth, Mode sombre, Ne pas déranger.
-- Réseau : la tuile et l'icône de la barre montrent la connexion active. Variante de référence (demande du propriétaire) : **connexion par câble**, « Câble · connecté ».
-- Volume : curseur, et à droite du titre le nom de la **sortie audio** ; un clic déroule la liste des sorties, la sortie courante porte un point corail.
-- Sous le curseur, toujours visibles : **« Mélangeur de volume… »** (ouvre le mélangeur de Windows) et **« Paramètres du son… »** (ouvre les paramètres de son de Windows).
-- Luminosité : curseur.
+- Module connexions : Réseau et Bluetooth, chacun une pastille ronde de 32 px avec pictogramme, nom et état. Pastille corail quand c'est actif. Variante de référence : **connexion par câble**, « Par câble ».
+- Deux modules courts à droite : Mode sombre, Ne pas déranger, même pastille.
+- Module Son : nom de la **sortie audio** à droite du titre (déroule la liste, point corail sur la sortie courante), curseur épais de 28 px avec pictogramme et bouton blanc, puis deux liens toujours visibles : **« Mélangeur de volume »** et **« Paramètres du son »**, qui ouvrent ceux de Windows.
+- Module Luminosité : même curseur épais.
 
-Choix du rédacteur : noms de sorties d'exemple ; pas de choix du micro dans le panneau (il passe par « Paramètres du son… »).
+Choix du rédacteur : noms de sorties d'exemple ; pas de choix du micro dans le panneau.
 
 ## Réglages
 
-Une fenêtre « Réglages de Berth », ouverte depuis le menu Berth.
+Une fenêtre « Réglages » de 780 × 500, ouverte depuis le menu Berth, avec une **barre latérale** : chaque partie est sa propre page (demande du propriétaire). L'entrée courante porte la teinte corail à 18 %.
 
-| Section | Réglages |
+| Page | Contenu |
 |---|---|
-| Apparence | Surfaces : Opaque / Translucide |
-| Dock | Taille des icônes (24 à 48 px, défaut 32), Espacement (4 à 24 px, défaut 12), Loupe au survol (défaut oui) |
-| Widgets | un interrupteur par widget |
-| Général | Lancer Berth au démarrage de Windows ; rappel que la barre Windows revient si Berth s'arrête |
+| Apparence | Surfaces : trois cartes à choisir (Opaque, Translucide, Verre liquide), chacune avec un aperçu de la matière |
+| Dock | taille des icônes 24–48 px, espacement 4–24 px, loupe au survol |
+| Widgets | un interrupteur par widget, avec une ligne de description |
+| Général | lancer Berth au démarrage de Windows ; rappel que la barre Windows revient si Berth s'arrête |
+| À propos | logo, nom, version |
+
+Le menu Berth gagne « Quitter Berth ».
+
+## Disposition des widgets (exigence du propriétaire)
+
+Les widgets doivent être faciles à ajouter, à placer et à verrouiller, sur n'importe quel écran, par glisser-déposer. Le mécanisme est décrit dans `CLAUDE.md` (registre, grille par écran, mode édition, verrous, écran qui disparaît). Il fait partie du lot 1 ; la maquette du mode édition et de la galerie reste à faire.
+
+## Version d'essai
+
+`berth-trial` : la maquette posée dans de vraies fenêtres Windows (barre sur chaque écran, dock, widgets, réglages), contenu statique, pour juger le rendu réel avant d'écrire le produit. Code jetable, hors du dépôt.
 
 ## Faits techniques établis par le prototype
 
