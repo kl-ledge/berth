@@ -67,7 +67,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <div style="height: 36px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #251e1433; font-weight: 500">
 <img src="{{appSrc}}" alt="" style="width: 16px; height: 16px; object-fit: contain"><span>{{appName}}</span>
 </div>
-<div style="flex-grow: 1; padding: 16px; color: #70685c; background: #efebe5">Fenêtre de l’application active. Menu Berth (carré corail) › Réglages de Berth pour régler surfaces, dock et widgets.</div>
+<div style="flex-grow: 1; padding: 16px; color: #70685c; background: #efebe5">Fenêtre de l’application active. Menu Berth (logo corail) › Réglages de Berth pour régler surfaces, dock et widgets.</div>
 </div>
 
 <sc-if value="{{anyOpen}}" hint-placeholder-val="{{false}}">
@@ -76,7 +76,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 <div style="position: absolute; left: 0; right: 0; top: 0; height: 32px; box-sizing: border-box; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; background: {{surfBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}; border-width: 0 0 1px 0">
 <div style="display: flex; align-items: center; gap: 2px">
-<button class="bb" aria-label="Menu Berth" onClick="{{ toggleBerth }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M2 3h12v4H2zM2 9h5v4H2zM9 9h5v4H9z" fill="#d6543d"></path></svg></button>
+<button class="bb" aria-label="Menu Berth" onClick="{{ toggleBerth }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="5" rx="1.5" fill="#d6543d"></rect><rect x="2" y="9" width="5" height="5" rx="1.5" fill="#d6543d"></rect><rect x="9" y="9" width="5" height="5" rx="1.5" fill="#d6543d"></rect></svg></button>
 <button class="bb" onClick="{{ toggleApp }}" style="font-weight: 600"><img src="{{appSrc}}" alt="" style="width: 16px; height: 16px; object-fit: contain"><span>{{appName}}</span></button>
 <button class="bb" onClick="{{ toggleApp }}">Fenêtre</button>
 <button class="bb">Aide</button>

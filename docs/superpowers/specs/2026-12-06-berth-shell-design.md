@@ -46,6 +46,16 @@ Habillage « Atelier » de Ledge 0.73, palette Établi, copié depuis `kl-ledge/
 
 Rayons 8 / 10 / 12 / 16, police Geist. Ce qui est propre à Berth (hauteur de barre, tailles du dock) vit dans une couche à part qui dérive de ces jetons ; rien n'est ajouté au design system.
 
+## Logo (décidé par le propriétaire)
+
+La grille déjà présente dans la barre, avec les arrondis de Ledge : une barre large posée sur deux tuiles. Référence : `docs/mockups/berth-logo.dc.html`.
+
+- Grille de 16 unités, marges de 2 ; barre 12 × 5, deux tuiles 5 × 5, écart de 2 ; rayon 1,5 (choix du rédacteur, même rapport que le rayon 12 de Ledge sur un bouton de 40).
+- À 20 et 24 px, le dessin est repris sur sa propre grille (20 : marges 2, formes hautes de 6, tuiles larges de 7, rayon 2 ; 24 : marges 3, formes de 8, rayon 2,5).
+- Couleurs : corail sur sombre (#f27a63), corail sur clair (#d6543d), version une couleur à l'encre.
+- Icône d'application : le logo à 62 % sur une tuile de rayon 22 sur 96. Fichier .ico à fournir en 16, 20, 24, 32, 48 et 256 px.
+- Le B à fentes et les quatre premières pistes sont écartés.
+
 ## Surfaces : opaque, translucide, verre liquide
 
 Un réglage, « Surfaces », à trois valeurs. Il s'applique d'un bloc à la barre, au dock, aux panneaux et aux widgets, en sombre comme en clair (maquette claire validée par le propriétaire).
@@ -151,7 +161,6 @@ Découpage en modules, format du fichier de réglages, tests, détail des animat
 
 ## Ouvert (au propriétaire)
 
-1. Le logo (nom arrêté : Berth) : proposition « le B à quai » (`docs/mockups/berth-logo.dc.html`), un B massif dont la fente du haut est la barre et celle du bas le dock ; validation en attente. Les quatre premières pistes sont écartées.
 2. Widgets : enfant du bureau ou fenêtre en bas de pile ; dépend de ce qui s'affiche bien et survit à Win+D sur la machine, à mesurer en début de lot 1.
 3. Météo : source des données et choix du lieu (saisi, ou position de Windows).
 4. Comportement au redémarrage d'Explorer.
