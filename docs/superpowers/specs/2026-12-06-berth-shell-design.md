@@ -77,7 +77,7 @@ Un réglage, « Surfaces », à deux valeurs : **Opaque** (carte pleine, valeur 
 
 Écarté par le propriétaire : icônes de 44 ou 36 px, icônes brutes dans une coque translucide, application active qui s'élargit avec son nom, icônes serrées, et les solutions sans dock (applis dans la barre, rail au bord, palette seule).
 
-Référence : `docs/mockups/berth-proto.dc.html` (copie de la planche interactive du canevas).
+Références : `docs/mockups/berth-proto.dc.html` (sombre) et `docs/mockups/berth-proto-clair.dc.html` (clair), copies des planches interactives du canevas.
 
 ## Widgets (première série)
 
@@ -89,6 +89,18 @@ Posés sur le fond d'écran, derrière les fenêtres, en **tuiles carrées** sur
 | Météo | tuile double : lieu, température en grand, état du ciel, pictogramme, trois jours suivants |
 | Lecteur de musique | tuile double : pochette en grand (120 px), titre, artiste, progression, précédent / lecture-pause / suivant ; pilote le lecteur en cours de Windows |
 | Calendrier | tuile double : nom du mois et numéro de semaine à gauche, mois courant à droite, semaine du lundi au dimanche, jour courant en pastille corail, numéro de semaine |
+
+## Centre de contrôle (disposition validée)
+
+Ouvert par le groupe volume / réseau / batterie de la barre. Panneau de 320 px sous la barre, à droite.
+
+- Quatre tuiles sur deux colonnes : **Réseau**, Bluetooth, Mode sombre, Ne pas déranger.
+- Réseau : la tuile et l'icône de la barre montrent la connexion active. Variante de référence (demande du propriétaire) : **connexion par câble**, « Câble · connecté ».
+- Volume : curseur, et à droite du titre le nom de la **sortie audio** ; un clic déroule la liste des sorties, la sortie courante porte un point corail.
+- Sous le curseur, toujours visibles : **« Mélangeur de volume… »** (ouvre le mélangeur de Windows) et **« Paramètres du son… »** (ouvre les paramètres de son de Windows).
+- Luminosité : curseur.
+
+Choix du rédacteur : noms de sorties d'exemple ; pas de choix du micro dans le panneau (il passe par « Paramètres du son… »).
 
 ## Réglages
 
@@ -131,8 +143,9 @@ Découpage en modules, format du fichier de réglages, tests, détail des animat
 
 ## Ouvert (au propriétaire)
 
-1. Le logo (nom arrêté : Berth).
+1. Le logo (nom arrêté : Berth) : quatre pistes sur le canevas (écran, bitte d'amarrage, B, taquet), choix en attente.
 2. Widgets : enfant du bureau ou fenêtre en bas de pile ; dépend de ce qui s'affiche bien et survit à Win+D sur la machine, à mesurer en début de lot 1.
 3. Météo : source des données et choix du lieu (saisi, ou position de Windows).
 4. Comportement au redémarrage d'Explorer.
 5. Réordonner les icônes du dock et de la barre par glisser, et le contenu du clic droit du dock.
+- Luminosité : les écrans externes ne se règlent que s'ils acceptent DDC/CI ; à mesurer sur la machine.

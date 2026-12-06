@@ -103,7 +103,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 </sc-for>
 </div>
 <span aria-hidden="true" style="width: 1px; height: 14px; margin: 0 6px; background: #f3eee62b"></span>
-<button class="bb" aria-label="Centre de contrôle : volume, réseau, batterie" onClick="{{ toggleCc }}" style="gap: 12px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 010 6"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a13 13 0 0118 0M6 13a9 9 0 0112 0M9 17a4 4 0 016 0"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h15v8H3zM21 11v2M6 11v2M9 11v2"></path></svg></button>
+<button class="bb" aria-label="Centre de contrôle : volume, réseau par câble, batterie" onClick="{{ toggleCc }}" style="gap: 12px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 010 6"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v5H9zM4 16h5v5H4zM15 16h5v5h-5zM12 8v4M6.5 16v-4h11v4"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h15v8H3zM21 11v2M6 11v2M9 11v2"></path></svg></button>
 <span class="bb" style="gap: 8px"><span style="color: #a09a93">dim. 6 déc.</span><span style="font-weight: 500; font-variant-numeric: tabular-nums">14:32</span></span>
 </div>
 </div>
@@ -216,7 +216,19 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <button aria-pressed="{{g.on}}" onClick="{{ g.flip }}" style="height: 56px; border-radius: 10px; padding: 0 12px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; border: 1px solid #f3eee62b; background: {{g.bg}}; color: {{g.fg}}"><span style="font-weight: 500">{{g.name}}</span><span style="font-size: 12px; opacity: 0.8">{{g.label}}</span></button>
 </sc-for>
 </div>
-<label style="display: flex; flex-direction: column; gap: 6px"><span>Volume</span><input type="range" min="0" max="100" defaultValue="65" style="width: 100%; margin: 0; height: 20px; accent-color: #f27a63"></label>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span id="vol-l">Volume</span><button class="mi" aria-expanded="{{devExpanded}}" aria-label="Sortie audio : {{devName}}" onClick="{{ toggleDev }}" style="width: auto; height: 24px; padding: 0 8px; gap: 6px; font-size: 12px; color: #a09a93"><span>{{devName}}</span><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+<input type="range" aria-labelledby="vol-l" min="0" max="100" defaultValue="65" style="width: 100%; margin: 0; height: 20px; accent-color: #f27a63">
+<sc-if value="{{devOpen}}" hint-placeholder-val="{{false}}">
+<div style="padding: 4px; border-radius: 10px; background: #221f1b; border: 1px solid #f3eee62b">
+<div style="padding: 2px 10px; font-size: 12px; color: #a09a93">Sortie</div>
+<sc-for list="{{devices}}" as="d" hint-placeholder-count="3">
+<button class="mi" role="menuitemradio" aria-checked="{{d.checked}}" onClick="{{ d.pick }}" style="height: 28px"><span>{{d.name}}</span><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: {{d.dot}}"></span></button>
+</sc-for>
+</div>
+</sc-if>
+<div style="display: flex; gap: 8px"><button class="mi" onClick="{{ noop }}" style="justify-content: center; height: 28px; border: 1px solid #f3eee62b; font-size: 12px">Mélangeur de volume…</button><button class="mi" onClick="{{ noop }}" style="justify-content: center; height: 28px; border: 1px solid #f3eee62b; font-size: 12px">Paramètres du son…</button></div>
+</div>
 <label style="display: flex; flex-direction: column; gap: 6px"><span>Luminosité</span><input type="range" min="0" max="100" defaultValue="80" style="width: 100%; margin: 0; height: 20px; accent-color: #f27a63"></label>
 </div>
 </sc-if>
@@ -241,7 +253,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { glass: false, size: 32, gap: 12, magnify: true, playing: false, autostart: true, wd: { clock: true, weather: true, music: true, cal: true }, hoverF: null, menu: null, seps: ['vscode'], open: null, active: 'terminal', running: ['fichiers', 'terminal', 'chrome', 'vscode', 'ledge'], pinned: ['ledge', 'discord', 'steelseries'], cc: { wifi: true, bt: true, dark: true, dnd: false } };
+this.state = { glass: false, size: 32, gap: 12, magnify: true, playing: false, autostart: true, wd: { clock: true, weather: true, music: true, cal: true }, hoverF: null, menu: null, seps: ['vscode'], open: null, active: 'terminal', running: ['fichiers', 'terminal', 'chrome', 'vscode', 'ledge'], pinned: ['ledge', 'discord', 'steelseries'], dev: 0, devOpen: false, cc: { eth: true, bt: true, dark: true, dnd: false } };
 }
 renderVals() {
 var self = this, s = this.state, B = '/_blob/';
@@ -286,7 +298,8 @@ var sw = function (label, on, flip) { return { label: label, checked: on ? 'true
 var days = [];
 for (var k = 0; k < 35; k++) { var n = k; days.push(n < 1 || n > 31 ? { n: '', bg: 'transparent', fg: '#a09a93', w: 400 } : { n: n, bg: n === 6 ? '#f27a63' : 'transparent', fg: n === 6 ? '#250e0a' : '#f3eee6', w: n === 6 ? 600 : 400 }); }
 var cur = apps.filter(function (a) { return a[0] === s.active; })[0];
-var defs = [['wifi', 'Wi-Fi', '[RÉSEAU]', 'Désactivé'], ['bt', 'Bluetooth', 'Activé', 'Désactivé'], ['dark', 'Mode sombre', 'Activé', 'Désactivé'], ['dnd', 'Ne pas déranger', 'Activé', 'Désactivé']];
+var outs = ['Haut-parleurs', 'Casque', 'Écran (HDMI)'];
+var defs = [['eth', 'Réseau', 'Câble · connecté', 'Câble · débranché'], ['bt', 'Bluetooth', 'Activé', 'Désactivé'], ['dark', 'Mode sombre', 'Activé', 'Désactivé'], ['dnd', 'Ne pas déranger', 'Activé', 'Désactivé']];
 return {
 dockItems: items, dockMove: function (e) { var r = e.currentTarget.getBoundingClientRect(); self.setState({ hoverF: (e.clientX - r.left) / r.width * items.length }); }, dockLeave: function () { self.setState({ hoverF: null }); },
 surfBg: s.glass ? 'color-mix(in oklab, #2c2924 70%, transparent)' : '#2c2924', panelBg: s.glass ? 'color-mix(in oklab, #2c2924 88%, transparent)' : '#2c2924',
@@ -309,6 +322,8 @@ allow: function (e) { e.preventDefault(); },
 dragEnd: function () { self.dragId = null; self.setState({ dragging: false }); },
 dropBar: function (e) { e.preventDefault(); var id = self.dragId; self.dragId = null; self.setState({ dragging: false, pinned: id && s.pinned.indexOf(id) < 0 ? s.pinned.concat([id]) : s.pinned }); },
 dropList: function (e) { e.preventDefault(); var id = self.dragId; self.dragId = null; self.setState({ dragging: false, pinned: s.pinned.filter(function (x) { return x !== id; }) }); },
+devName: outs[s.dev], devOpen: s.devOpen, devExpanded: s.devOpen ? 'true' : 'false', toggleDev: function () { self.setState({ devOpen: !s.devOpen }); },
+devices: outs.map(function (n, i) { return { name: n, checked: i === s.dev ? 'true' : 'false', dot: i === s.dev ? '#f27a63' : 'transparent', pick: function () { self.setState({ dev: i, devOpen: false }); } }; }),
 toggles: defs.map(function (d) {
 var on = s.cc[d[0]];
 return { name: d[1], label: on ? d[2] : d[3], on: on ? 'true' : 'false', bg: on ? '#f27a63' : '#35312d', fg: on ? '#250e0a' : '#f3eee6',
