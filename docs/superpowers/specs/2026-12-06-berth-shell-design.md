@@ -46,9 +46,17 @@ Habillage « Atelier » de Ledge 0.73, palette Établi, copié depuis `kl-ledge/
 
 Rayons 8 / 10 / 12 / 16, police Geist. Ce qui est propre à Berth (hauteur de barre, tailles du dock) vit dans une couche à part qui dérive de ces jetons ; rien n'est ajouté au design system.
 
-## Surfaces opaques ou translucides
+## Surfaces : opaque, translucide, verre liquide
 
-Un réglage, « Surfaces », à deux valeurs : **Opaque** (carte pleine, valeur par défaut, choix du rédacteur) ou **Translucide** (carte à 70 % avec flou de 24 px, panneaux à 88 %). Il s'applique d'un bloc à la barre, au dock, aux panneaux et aux widgets.
+Un réglage, « Surfaces », à trois valeurs. Il s'applique d'un bloc à la barre, au dock, aux panneaux et aux widgets, en sombre comme en clair (maquette claire validée par le propriétaire).
+
+| Valeur | Rendu |
+|---|---|
+| **Opaque** (défaut, choix du rédacteur) | carte pleine |
+| **Translucide** | carte à 70 % avec flou de 24 px, panneaux à 88 % |
+| **Verre liquide** (demande du propriétaire) | teinte très légère (sombre 26 %, clair 10 % ; panneaux 62 % / 48 %), flou 14 px avec saturation renforcée, reflet en dégradé à 135°, liseré clair en haut et bord blanc à 26 % |
+
+Risque à lever au lot 1 : dans une fenêtre transparente, le flou CSS ne floute que le contenu de la vue web, pas le bureau ni les fenêtres derrière. Translucide et verre liquide demandent donc le flou fourni par Windows, qui s'applique à un rectangle de fenêtre ; son rendu derrière un dock ou une tuile à coins très arrondis est à mesurer sur la machine. Si le résultat est mauvais, ces deux valeurs restent limitées aux surfaces où il est bon.
 
 ## Barre du haut
 
@@ -143,7 +151,7 @@ Découpage en modules, format du fichier de réglages, tests, détail des animat
 
 ## Ouvert (au propriétaire)
 
-1. Le logo (nom arrêté : Berth) : quatre pistes sur le canevas (écran, bitte d'amarrage, B, taquet), choix en attente.
+1. Le logo (nom arrêté : Berth) : proposition « le B à quai » (`docs/mockups/berth-logo.dc.html`), un B massif dont la fente du haut est la barre et celle du bas le dock ; validation en attente. Les quatre premières pistes sont écartées.
 2. Widgets : enfant du bureau ou fenêtre en bas de pile ; dépend de ce qui s'affiche bien et survit à Win+D sur la machine, à mesurer en début de lot 1.
 3. Météo : source des données et choix du lieu (saisi, ou position de Windows).
 4. Comportement au redémarrage d'Explorer.
