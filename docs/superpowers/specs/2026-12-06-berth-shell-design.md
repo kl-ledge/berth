@@ -150,6 +150,20 @@ Les widgets doivent être faciles à ajouter, à placer et à verrouiller, sur n
 
 Précision du propriétaire : chaque widget se déplace seul, sur une grille, avec alignement. Retenu et vérifié dans l'essai 0.0.4 : une fenêtre par widget ; grille par écran (pas = une tuile + gouttière, à l'échelle de l'écran) ; au lâcher, le widget s'aligne sur la case la plus proche, ou sur la case libre la plus proche si elle est prise ; il change d'écran en gardant l'échelle de l'écran d'arrivée ; la disposition est enregistrée ; un réglage « Verrouiller la disposition » bloque les déplacements.
 
+Décisions du propriétaire (2026-12-06), après relecture du design :
+- Un même widget se pose plusieurs fois (par exemple une horloge par écran) ; la disposition est donc une liste d'instances, chacune avec son type, sa taille, son écran et sa case.
+- Trois tailles au choix par widget : petite (1 case), large (2 cases en largeur), grande (2 × 2). Planche `docs/mockups/berth-widget-sizes.dc.html`, à valider. Le jour du mois devient la petite taille du calendrier ; l'horloge et la date ne sont plus un seul interrupteur.
+- Pas de mode édition à part : on glisse une tuile à tout moment, sauf si la disposition est verrouillée.
+- Clic droit sur un widget : Taille, Ajouter un widget, Retirer ce widget, Verrouiller la disposition, Réglages, Quitter Berth. C'est aussi l'accès aux réglages tant que la barre du haut n'existe pas (lot 1).
+- Météo : Open-Meteo (sans compte ni clé), ville saisie dans les réglages.
+
+Mes choix pour le lot 1, à corriger si besoin :
+- Calendrier : grille du mois seulement, pas de rendez-vous.
+- Réglages livrés au lot 1 : Apparence, Widgets, Général (lancement au démarrage), À propos ; les autres pages arrivent avec leur lot.
+- Surfaces : l'opaque est livré ; translucide et verre liquide font l'objet d'une mesure au lot 1 (flou Windows derrière des tuiles arrondies), avec compte rendu avant de les proposer.
+- Processus de garde : construit et testé au lot 1 (processus tué → il rend la main à Windows, sans relancer Berth), même s'il n'a encore rien à restaurer avant le lot 2.
+- Si tous les widgets sont retirés, relancer Berth ouvre les réglages.
+
 ## Fenêtres (demande du propriétaire)
 
 - Placement au clavier dans la zone libre entre la barre et le dock, avec une marge réglable (0 à 24 px, 10 par défaut) autour et entre les fenêtres : moitiés (Ctrl Alt ← →), remplir (Ctrl Alt ↑), centrer (Ctrl Alt ↓), quarts (Ctrl Alt U I J K). Page « Fenêtres » des réglages.
@@ -203,8 +217,6 @@ Découpage en modules, format du fichier de réglages, tests, détail des animat
 
 ## Ouvert (au propriétaire)
 
-2. Widgets : enfant du bureau ou fenêtre en bas de pile ; dépend de ce qui s'affiche bien et survit à Win+D sur la machine, à mesurer en début de lot 1.
-3. Météo : source des données et choix du lieu (saisi, ou position de Windows).
 4. Comportement au redémarrage d'Explorer.
 5. Réordonner les icônes du dock et de la barre par glisser, et le contenu du clic droit du dock.
 - Luminosité : les écrans externes ne se règlent que s'ils acceptent DDC/CI ; à mesurer sur la machine.
