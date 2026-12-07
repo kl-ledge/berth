@@ -471,7 +471,7 @@ ADR scenarios to add (the bench runs them in task 5):
    - y = 1000 gives the half `(1926, 52, 1902, 2011)`;
    - y = 100 gives TopRight `(1926, 52, 1902, 999)`;
    - the top gives Fill `(12, 52, 3816, 2011)`.
-9. AltGr+E then AltGr+R in the test window's TextBox (`bt key A2 A5 45`, `bt key A2 A5 52`, only while `bt fg` is that window): do the characters appear, and does the window stay put?
+9. AltGr on every placement key and on E, in the test window's TextBox, only while `bt fg` is that window: AltGr+E (`bt key A2 A5 45`), then D F G R T and U I J K (`bt key A2 A5 <vk>`). Compare each character typed with Berth stopped and with Berth running (Nova: no AltGr character may be lost on Belgian AZERTY), and check the window stays put.
    - If a character is lost, record it, stop the lot there and report to Nova.
    - If any of the five chords is refused, capture the « Fenêtres » page naming it.
 
