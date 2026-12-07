@@ -98,7 +98,7 @@ Choix du rédacteur sur le retour du dock, proposé à Nova : voir Ruling 3.
     - Elle se cache au lâcher, à l'annulation et dès que le pointeur quitte la zone.
     - Coût : si DWM refuse l'acrylique, l'aperçu prend la teinte de repli de DWM ; c'est le constat du lot 3.
 13. **Ancrage de Windows.**
-    - Au démarrage, Berth lit `SPI_GETWINARRANGING`. S'il est actif, il écrit d'abord dans le marqueur de garde `RestoreAction::WindowArranging { on: true }`, puis le coupe par `SPI_SETWINARRANGING(FALSE)` avec `SPIF_SENDCHANGE`, sans `SPIF_UPDATEINIFILE`. La coupure vaut pour la session et n'est pas écrite dans le profil.
+    - Au démarrage, Berth lit `SPI_GETWINARRANGING` avant tout changement. S'il est actif, il écrit d'abord la valeur lue dans le marqueur de garde (`RestoreAction::WindowArranging { on: <valeur lue> }`), puis le coupe. S'il est déjà coupé, rien n'est écrit et rien n'est rendu. Berth le coupe par `SPI_SETWINARRANGING(FALSE)` avec `SPIF_SENDCHANGE`, sans `SPIF_UPDATEINIFILE`. La coupure vaut pour la session et n'est pas écrite dans le profil.
     - À la sortie, à la garde, ou au démarrage suivant après un plantage, la valeur est remise. L'action est idempotente : elle écrit la valeur, quel que soit l'état.
     - Coût, mesuré au banc (tâche 10) :
       - Si la coupure de session ne suffit pas à Explorer, on ajoute `SPIF_UPDATEINIFILE`, et la garde rend aussi la valeur du profil.
@@ -111,7 +111,15 @@ Choix du rédacteur sur le retour du dock, proposé à Nova : voir Ruling 3.
     - `Hotkey::alt_space` (lot 5) n'est pas réécrit sur `HotkeySet` : il marche et a été validé au banc. Le petit doublon du fil de messages est accepté.
     - Coût : deux fils de raccourcis au lieu d'un.
 16. **Réglage** : `windowGap`, de 0 à 24, 10 par défaut, schéma 5. La glissière va de 2 en 2, comme la maquette. Coût : aucun.
-17. **Hors lot** :
+17. **La zone libre s'arrête toujours au-dessus du dock tant qu'il existe**, même masqué. Elle se calcule à sa taille réelle (`dock_reserve` au `dock_pct` courant), que le dock soit affiché ou non (demande de Nova). Placer une fenêtre la restaure, donc le dock revient. Sans dock (`dock_strip` à `None`), c'est la zone de travail. Coût : aucun ; c'est le sens de « entre la barre et le dock ».
+18. **Win + flèches reprises par Berth** (demande de Nova), puisque `SPI_SETWINARRANGING` les coupe :
+    - Win+← et Win+→ : moitiés ;
+    - Win+↑ : agrandir (`SW_MAXIMIZE`), comme Windows ; une fenêtre agrandie n'a pas de marge ;
+    - Win+↓ : restaurer une fenêtre agrandie, sinon réduire.
+    - Elles sont enregistrées dans le même `HotkeySet`. Si Windows refuse de les céder, le journal le dit et l'ADR 0010 l'écrit comme limite ; la page ne les liste pas.
+    - Coût : si `RegisterHotKey` refuse les combinaisons Win, le propriétaire perd Win+flèches tant que Berth tourne. Nova en est prévenue.
+19. **Fenêtres déjà agrandies au démarrage et à l'arrêt.** La zone de travail change dans les deux cas : le dock ne réserve plus rien, puis la barre native revient. Windows ajuste les fenêtres agrandies de lui-même à chaque changement de zone de travail. Berth n'y touche pas ; le banc le vérifie (scénario 13). Coût : si Windows ne le fait pas, il faudra ré-agrandir ces fenêtres à la main, et une tâche s'ajoute.
+20. **Hors lot** :
     - rendre sa taille d'avant à une fenêtre posée qu'on glisse ailleurs ;
     - grilles autres que moitiés et quarts ;
     - passer d'un écran à l'autre au clavier.
@@ -535,7 +543,7 @@ test("taken shortcuts are named", () => {
     - `ShowWindowAsync(SW_RESTORE)` si demandé ;
     - puis `SetWindowPos(.., SWP_ASYNCWINDOWPOS | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER)`.
     - Un refus (UIPI, fenêtre élevée) n'est qu'une ligne du journal.
-  - `pub struct Chord { pub ctrl: bool, pub alt: bool, pub shift: bool, pub key: u16 }`, où `key` est un code de touche virtuelle.
+  - `pub struct Chord { pub ctrl: bool, pub alt: bool, pub shift: bool, pub win: bool, pub key: u16 }`, où `key` est un code de touche virtuelle.
   - `pub struct HotkeySet`, qui libère tout et termine son fil au `Drop` :
     - `pub fn register(chords: Vec<Chord>, on_press: impl Fn(usize) + Send + 'static) -> Result<(HotkeySet, Vec<usize>), HotkeyError>` ;
     - elle rend aussi les index des combinaisons déjà prises ; `Err` seulement si le fil ou la fenêtre ne naît pas.
@@ -590,7 +598,7 @@ Les touches F13 et F14 ne servent à personne sur la machine de test. Les tests 
     - Il lit `gap` et `dock_strip` sous le verrou, puis le lâche ; il lit les écrans, calcule `plan_move`, puis appelle `move_window`.
     - Le glisser (tâche 8) et le menu passent par lui.
   - `pub fn start(app: &AppHandle)` : enregistre les huit combinaisons et range le `HotkeySet` dans l'état géré ; écrit `taken` dans le cœur puis publie.
-  - `keys.rs` : `pub fn chord(key: PlaceKey) -> Chord`, avec les codes de touches virtuelles :
+  - `keys.rs` : `pub enum KeyAction { Place(PlaceKey), Maximize, RestoreOrMinimize }` et `pub fn bindings() -> Vec<(Chord, KeyAction)>`. Ce sont les huit Ctrl Alt, puis Win+← (`Place(LeftHalf)`), Win+→ (`Place(RightHalf)`), Win+↑ (`Maximize`) et Win+↓ (`RestoreOrMinimize`), toutes avec `win: true` (Ruling 18). Seules les huit Ctrl Alt prises vont dans `set_place_keys_taken` ; une Win prise donne une ligne du journal. `pub fn chord(key: PlaceKey) -> Chord` utilise les codes de touches virtuelles :
     - ← `0x25`, ↑ `0x26`, → `0x27`, ↓ `0x28` ;
     - U `0x55`, I `0x49`, J `0x4A`, K `0x4B` ;
     - toujours `ctrl` et `alt`.
@@ -606,6 +614,13 @@ Les touches F13 et F14 ne servent à personne sur la machine de test. Les tests 
     let keys: Vec<u16> = chords.iter().map(|c| c.key).collect();
     assert_eq!(keys, vec![0x25, 0x27, 0x26, 0x28, 0x55, 0x49, 0x4A, 0x4B]);
 }
+#[test] fn win_arrows_follow_the_ctrl_alt_ones() {
+    let win: Vec<_> = bindings().into_iter().filter(|(c, _)| c.win).collect();
+    assert!(win.iter().all(|(c, _)| !c.ctrl && !c.alt && !c.shift));
+    assert_eq!(win.iter().map(|(c, a)| (c.key, *a)).collect::<Vec<_>>(), vec![
+        (0x25, KeyAction::Place(PlaceKey::LeftHalf)), (0x27, KeyAction::Place(PlaceKey::RightHalf)),
+        (0x26, KeyAction::Maximize), (0x28, KeyAction::RestoreOrMinimize)]);
+}
 ```
 
 ```tsx
@@ -614,6 +629,7 @@ Les touches F13 et F14 ne servent à personne sur la machine de test. Les tests 
 
 - [ ] **Step 2: Run them to see them fail.**
 - [ ] **Step 3: Implement.**
+  - `Maximize` et `RestoreOrMinimize` passent par `berth_shell::act` (`ToggleMaximize` quand la fenêtre n'est pas agrandie, `Minimize` sinon), en ne visant que la fenêtre au premier plan et seulement si `placeable` le permet ; agrandie, `RestoreOrMinimize` restaure.
   - `AppAction::SnapLeft` → `placement::place(app, window, PlaceKey::LeftHalf)`, et de même à droite. Le reste de `AppAction` va toujours à `act`.
   - Dans `AppMenu.tsx`, `shortcut="Ctrl Alt ←"`, `keys="Control+Alt+ArrowLeft"`, et de même à droite.
 - [ ] **Step 4: Run them to see them pass**, puis `tools/check.sh`.
@@ -799,7 +815,11 @@ Les touches F13 et F14 ne servent à personne sur la machine de test. Les tests 
    - restaurer la fenêtre le rend.
 10. Tuiles de widgets : aucune sous le dock.
 11. Menu de l'application active (sur la fenêtre de test) : « Ancrer à gauche » pose la moitié.
-12. Plantage simulé (processus de debug tué par son pid) : la garde rend l'ancrage de Windows et la barre native.
+12. Plantage simulé (processus de debug tué par son pid) pendant un glisser, l'aperçu étant affiché :
+    - l'aperçu disparaît avec le processus ;
+    - la garde rend l'ancrage de Windows à sa valeur d'avant, et la barre native.
+13. Une fenêtre de test agrandie avant le lancement de Berth : au démarrage, elle va jusqu'en bas de l'écran. À l'arrêt, elle s'arrête au-dessus de la barre native rendue.
+14. Win+← → ↑ ↓ sur la fenêtre de test : moitiés, agrandir, restaurer puis réduire. Si une combinaison Win est refusée, le noter.
 
 - [ ] **Step 1: Jouer les scénarios, capturer.** Les captures sont découpées pour ne montrer aucune donnée du propriétaire.
 - [ ] **Step 2: Rendre l'état de référence.**
