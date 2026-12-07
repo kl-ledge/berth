@@ -32,6 +32,12 @@ pub fn cpu_percent(prev: CpuTimes, now: CpuTimes) -> Option<u8> {
     Some(((busy as f64 * 100.0 / total as f64).round() as u8).min(100))
 }
 
+/// Whether a card counts toward the network rate: a physical card that is up. Virtual
+/// cards (WSL, Hyper-V) and the loopback are not hardware, and would double the count.
+pub fn counted(hardware: bool, up: bool) -> bool {
+    hardware && up
+}
+
 /// Byte counters of one network card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IfSample {
@@ -229,6 +235,19 @@ mod tests {
             serde_json::to_value(&d).unwrap(),
             serde_json::json!({"cpu": null, "cpuHistory": [], "memUsed": 1, "memTotal": 2, "disk": null})
         );
+    }
+
+    #[test]
+    fn only_physical_cards_that_are_up_count() {
+        assert!(counted(true, true));
+        assert!(!counted(false, true));
+        assert!(!counted(true, false));
+    }
+
+    #[test]
+    fn link_serializes_in_camel_case() {
+        assert_eq!(serde_json::to_value(Link::Offline).unwrap(), "offline");
+        assert_eq!(serde_json::to_value(Link::Unknown).unwrap(), "unknown");
     }
 
     #[test]

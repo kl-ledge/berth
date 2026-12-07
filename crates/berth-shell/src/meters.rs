@@ -4,7 +4,9 @@
 use windows::core::PCWSTR;
 use windows::Networking::Connectivity::NetworkInformation;
 use windows::Win32::Foundation::FILETIME;
-use windows::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_TABLE2};
+use windows::Win32::NetworkManagement::IpHelper::{
+    FreeMibTable, GetIfTable2, MIB_IF_ROW2, MIB_IF_TABLE2,
+};
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
@@ -12,6 +14,12 @@ use windows::Win32::System::Threading::GetSystemTimes;
 
 /// Bit 0 of `InterfaceAndOperStatusFlags`: a physical (hardware) interface.
 const HARDWARE_INTERFACE: u8 = 1;
+
+/// Same rule as `berth_core::meters::counted` (this crate does not depend on the core, which
+/// holds the tested copy): a physical card that is up.
+fn counted(hardware: bool, up: bool) -> bool {
+    hardware && up
+}
 
 fn filetime(t: FILETIME) -> u64 {
     (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime)
@@ -72,13 +80,18 @@ pub fn if_counters() -> Vec<(u64, u64, u64)> {
     }
     // SAFETY: on success `table` points to `NumEntries` rows, valid until freed below.
     let rows = unsafe {
-        std::slice::from_raw_parts((*table).Table.as_ptr(), (*table).NumEntries as usize)
+        std::slice::from_raw_parts(
+            std::ptr::addr_of!((*table).Table).cast::<MIB_IF_ROW2>(),
+            (*table).NumEntries as usize,
+        )
     };
     let cards = rows
         .iter()
         .filter(|row| {
-            row.InterfaceAndOperStatusFlags._bitfield & HARDWARE_INTERFACE != 0
-                && row.OperStatus == IfOperStatusUp
+            counted(
+                row.InterfaceAndOperStatusFlags._bitfield & HARDWARE_INTERFACE != 0,
+                row.OperStatus == IfOperStatusUp,
+            )
         })
         .map(|row| {
             // SAFETY: reading the `Value` view of the LUID union, a plain u64.
