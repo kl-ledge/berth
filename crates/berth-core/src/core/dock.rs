@@ -64,6 +64,15 @@ impl Core {
         std::mem::replace(&mut self.dock_revealed, on) != on
     }
 
+    /// Whether the pointer must be watched for the reveal, and if so the reveal now:
+    /// `Some(revealed)` while the dock is revealed or the window in front is maximized on
+    /// the dock's screen, `None` otherwise. A reveal outlives the maximized window that
+    /// asked for it, so it is watched until the pointer ends it.
+    pub fn dock_reveal(&self) -> Option<bool> {
+        let watched = self.dock_revealed || self.maximized_on.as_ref() == Some(&self.primary().id);
+        watched.then_some(self.dock_revealed)
+    }
+
     /// Replaces the running apps, keeping the order they were first seen in:
     /// a known key keeps its place, a new one goes last. A key given twice
     /// keeps its first entry.

@@ -89,8 +89,8 @@ pub fn stop() {
     PREVIEW.take();
 }
 
-/// On the hook's thread: posts the start and end of a loop to the main thread. `Moved`
-/// is not used here.
+/// On the hook's thread: posts the start and end of a loop to the main thread, and hands
+/// a move to [`super::moved`].
 fn on_event(app: &AppHandle, event: MoveSizeEvent) {
     match event {
         MoveSizeEvent::Start(window) => {
@@ -99,7 +99,7 @@ fn on_event(app: &AppHandle, event: MoveSizeEvent) {
         MoveSizeEvent::End(window) => {
             windows::later(app, "placement drag", move |app| close(app, window));
         }
-        MoveSizeEvent::Moved(_) => {}
+        MoveSizeEvent::Moved(window) => super::moved(app, window),
     }
 }
 

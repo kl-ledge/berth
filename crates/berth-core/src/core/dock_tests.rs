@@ -263,12 +263,19 @@ fn maximized(c: &mut Core, on: Option<&str>) {
 fn dock_hides_while_a_maximized_window_leads_its_screen() {
     let mut c = bench();
     assert!(c.dock_layout().visible);
+    assert_eq!(c.dock_reveal(), None);
     maximized(&mut c, Some("primary"));
     assert!(!c.dock_layout().visible);
+    assert_eq!(c.dock_reveal(), Some(false));
     assert!(c.set_dock_revealed(true));
     assert!(!c.set_dock_revealed(true));
     assert!(c.dock_layout().visible);
+    // Still revealed once the window is no longer maximized: watched until it ends.
+    maximized(&mut c, None);
+    assert_eq!(c.dock_reveal(), Some(true));
     assert!(c.set_dock_revealed(false));
+    assert_eq!(c.dock_reveal(), None);
+    maximized(&mut c, Some("primary"));
     assert!(!c.dock_layout().visible);
     maximized(&mut c, None);
     assert!(c.dock_layout().visible);
@@ -279,6 +286,7 @@ fn a_window_maximized_on_another_screen_keeps_the_dock() {
     let mut c = bench();
     maximized(&mut c, Some("portrait"));
     assert!(c.dock_layout().visible);
+    assert_eq!(c.dock_reveal(), None);
 }
 
 #[test]

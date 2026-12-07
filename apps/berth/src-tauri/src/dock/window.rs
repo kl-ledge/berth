@@ -1,6 +1,6 @@
 //! Creation of the dock window.
 //!
-//! Only builds the window; registering the app bar and placing it is [`super`]'s job.
+//! Only builds the window; placing it is [`super`]'s job.
 
 use berth_shell::WindowHandle;
 use tauri::{AppHandle, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -17,8 +17,8 @@ pub const LABEL: &str = "dock";
 /// click on it leaves the foreground where it is.
 /// Source: <https://learn.microsoft.com/windows/win32/shell/taskbar#managing-taskbar-buttons>
 ///
-/// Closing it (Alt+F4) does nothing: a destroyed dock would release its reservation for
-/// good while the registry still counts it. A change of the system theme dresses the
+/// Closing it (Alt+F4) does nothing: the dock would be gone until Berth starts again,
+/// while the core still places it. A change of the system theme dresses the
 /// glass plate again (`glass::retheme`).
 ///
 /// # Errors

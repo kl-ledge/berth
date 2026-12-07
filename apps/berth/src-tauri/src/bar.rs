@@ -5,8 +5,9 @@
 //! [`changes::bar_changes`], and dresses them for the Surface setting ([`glass`]);
 //! [`set_panel`] grows a bar downwards while one of its panels is open ([`area`]). Neither decides a placement.
 //! Hiding the native taskbar is not this module's business; [`session`] gives the bars'
-//! handles, registers them again after Explorer and closes them all at the exit, and does
-//! the same for the dock ([`crate::dock`]).
+//! handles, registers them again after Explorer and closes them all at the exit, then
+//! closes the dock ([`crate::dock`]), which is no app bar. What the window in front covers
+//! or fills is told to the core by [`observe`].
 //!
 //! An [`AppBar`] is neither `Send` nor `Sync` and must stay on its window's thread, the
 //! main thread, so the windows live in a thread-local [`Bars`] that only the main thread
@@ -19,27 +20,27 @@ mod area;
 mod changes;
 mod glass;
 pub mod hold;
+mod observe;
 mod panel;
 mod session;
 mod window;
 
 use std::cell::RefCell;
 
-use berth_core::bar::{Observation, WindowId};
 use berth_core::core::BarPlacement;
 use berth_core::layout::{MonitorId, Rect};
 use berth_core::settings::Surface;
 use berth_shell::{AppBar, AppBarNotice, Edge, WindowHandle};
 use tauri::{AppHandle, Manager};
 
-use crate::app::{self, Shared};
 use crate::windows::{self, place};
 use crate::{log, surface};
 pub use area::{close_panel, set_panel};
 use changes::{bar_changes, BarChange};
 pub use glass::glass_of;
+pub(crate) use observe::{maximized_in_front, observe_foreground};
 pub use panel::{glass_change, Choice};
-pub use session::{close_all, handles, reregister_all};
+pub use session::{close_all, reregister_all};
 pub(crate) use window::owner;
 
 thread_local! {
@@ -112,8 +113,8 @@ impl BarWindow {
 }
 
 /// Opens, moves, hides and closes bar windows so that they match `layout`, dresses them
-/// for `surface`, then hands the app bar handles, the dock's included, to the guard
-/// marker. Main thread only; called by `app::sync_and_publish_later`.
+/// for `surface`, then hands the app bar handles to the guard marker. Main thread only;
+/// called by `app::sync_and_publish_later`.
 pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
     let previous: Vec<BarPlacement> =
         BARS.with_borrow(|bars| bars.windows.iter().map(|b| b.placement.clone()).collect());
@@ -248,21 +249,6 @@ fn notice_later(app: &AppHandle, monitor: MonitorId, notice: AppBarNotice) {
         }),
         AppBarNotice::FullscreenApp { .. } => observe_foreground(app),
     });
-}
-
-/// Records what the foreground window covers. The notice does not say which window or
-/// which screen; the foreground window is the one that just went fullscreen or left it.
-pub(crate) fn observe_foreground(app: &AppHandle) {
-    let Some(window) = berth_shell::foreground_window() else {
-        return;
-    };
-    let observation = Observation {
-        window: WindowId(window.0),
-        covers: berth_shell::fullscreen_monitor(window).map(MonitorId),
-        maximized_on: None,
-    };
-    app.state::<Shared>().lock().observe_window(observation);
-    app::sync_and_publish_later(app);
 }
 
 /// Runs `f` on the main thread.

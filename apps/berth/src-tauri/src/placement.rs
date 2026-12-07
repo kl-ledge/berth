@@ -4,8 +4,9 @@
 //! [`place`] is the single entry: the shortcuts, the active application's menu and the
 //! drag ([`drag`], through [`place_on`], which names the pointer's screen) all go
 //! through it. The geometry is `berth-core::placement`'s; the Win32 calls are
-//! `berth-shell`'s. It keeps no state of its own besides the registered shortcuts
-//! and the drag's session.
+//! `berth-shell`'s. It keeps no state of its own besides the registered shortcuts,
+//! the drag's session and whether the window in front was maximized ([`moved`], which
+//! tells the core when a window in front is maximized or restored).
 //!
 //! Lock rule: a press runs on the hotkey thread and takes the core lock only to read the
 //! margin and the dock strip; no Win32 call happens under it.
@@ -14,13 +15,15 @@ pub mod arranging;
 mod drag;
 mod keys;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use berth_core::layout::{MonitorId, MonitorInfo, Rect};
 use berth_core::placement::{plan_move, PlaceKey, WindowState};
 use berth_shell::{Chord, HotkeySet, WindowAction, WindowGeometry, WindowHandle};
 use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
-use crate::log;
+use crate::{log, windows};
 use keys::{bindings, KeyAction};
 
 /// Puts `window` in `key`'s place on the screen it mostly sits on.
@@ -95,6 +98,22 @@ pub fn start(app: &AppHandle) {
         }
     }
     drag::start(app);
+}
+
+/// A window moved or changed size (the drag's hook, on its thread). When it is the window
+/// in front and it is or was maximized, the core hears where it is maximized now
+/// ([`crate::bar::observe_foreground`]): maximizing or restoring a window leaves the
+/// foreground where it is, so no foreground event tells. A window that stays restored is
+/// not observed, so a drag posts nothing for it.
+pub(crate) fn moved(app: &AppHandle, window: WindowHandle) {
+    static MAXIMIZED: AtomicBool = AtomicBool::new(false);
+    if berth_shell::foreground_window() != Some(window) {
+        return;
+    }
+    let maximized = berth_shell::is_maximized(window);
+    if MAXIMIZED.swap(maximized, Ordering::Relaxed) || maximized {
+        windows::later(app, "placement", crate::bar::observe_foreground);
+    }
 }
 
 /// Ends any drag session and closes its preview, at the exit. Main thread only.

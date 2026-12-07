@@ -10,6 +10,7 @@ use berth_shell::{ShellEvent, WindowHandle};
 use tauri::{AppHandle, Manager};
 
 use super::{catchup, current_monitors, sync_and_publish_later, Shared};
+use crate::bar;
 use crate::bar::hold::{self, Seen};
 use crate::brightness;
 use crate::dock;
@@ -75,7 +76,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
     }
 }
 
-/// Tells the core what `window` covers; syncs and publishes only when that shows or
+/// Tells the core what `window` covers, and where the window in front is maximized
+/// (`window` is not always the one in front); syncs and publishes only when that shows or
 /// hides a bar or the dock, since a foreground change is observed too and most change
 /// nothing.
 fn observe(app: &AppHandle, window: WindowHandle, covers: Option<String>) {
@@ -86,7 +88,8 @@ fn observe(app: &AppHandle, window: WindowHandle, covers: Option<String>) {
         core.observe_window(Observation {
             window: WindowId(window.0),
             covers: covers.map(MonitorId),
-            maximized_on: None,
+            // The window in front, not necessarily the one observed.
+            maximized_on: bar::maximized_in_front(),
         });
         (core.bar_layout(), core.dock_layout()) != before
     };

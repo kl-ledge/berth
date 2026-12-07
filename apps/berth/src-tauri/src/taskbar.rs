@@ -127,9 +127,9 @@ pub fn start(guarded: bool) {
     }
 }
 
-/// Records the app bar windows registered now (bars, then the dock), rewriting the
-/// marker when they changed. Called by [`bar::sync_bars`] and `dock::sync_dock` after
-/// each pass; does nothing once the exit began.
+/// Records the app bar windows registered now (the bars; the dock is none), rewriting
+/// the marker when they changed. Called by [`bar::sync_bars`] after each pass; does
+/// nothing once the exit began.
 pub fn bar_windows_now(windows: Vec<isize>) {
     let mut state = state();
     if state.stopping || state.bar_windows == windows {

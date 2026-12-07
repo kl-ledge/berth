@@ -1,6 +1,7 @@
 //! What the session needs from the app bars beyond their placement: their raw handles
 //! for the guard marker, their registration again after Explorer restarts, and their
-//! closing at the exit. The app bars are the top bars, then the dock ([`crate::dock`]).
+//! closing at the exit. The app bars are the top bars; the dock ([`crate::dock`]) is no
+//! app bar and is only closed here, after them.
 //!
 //! Main thread only, like the registries it reads. Deciding when either happens is
 //! [`crate::taskbar`]'s job.
@@ -12,15 +13,13 @@ use super::{close, BARS};
 use crate::dock;
 use crate::log;
 
-/// Raw handles of the registered app bar windows: the bars in the registry's order, then
-/// the dock.
+/// Raw handles of the registered app bar windows, in the registry's order.
 pub fn handles() -> Vec<isize> {
-    let bars = BARS.with_borrow(|bars| bars.windows.iter().map(|bar| bar.handle.0).collect());
-    dock::marker_windows(bars, dock::handle())
+    BARS.with_borrow(|bars| bars.windows.iter().map(|bar| bar.handle.0).collect())
 }
 
-/// Registers every bar and the dock again (`ABM_REMOVE` then `ABM_NEW`) and asks for
-/// their rectangles again: a restarted Explorer has forgotten every app bar, and the
+/// Registers every bar again (`ABM_REMOVE` then `ABM_NEW`) and asks for their rectangles
+/// again: a restarted Explorer has forgotten every app bar, and the
 /// placements, being unchanged, would not trigger a new reservation.
 pub fn reregister_all() {
     BARS.with_borrow_mut(|bars| {
@@ -31,10 +30,9 @@ pub fn reregister_all() {
             }
         }
     });
-    dock::reregister();
 }
 
-/// Closes every bar and the dock, releasing the reserved space.
+/// Closes every bar, releasing the reserved space, then the dock.
 pub fn close_all(app: &AppHandle) {
     let monitors: Vec<MonitorId> = BARS.with_borrow(|bars| {
         bars.windows

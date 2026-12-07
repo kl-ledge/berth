@@ -1,15 +1,18 @@
-//! Where the tiles go while Berth's strips are being reserved: at the start, and after
-//! Explorer restarts.
+//! Where the tiles go while Berth's bar strips are being reserved: at the start, and
+//! after Explorer restarts.
 //!
-//! Berth reads the monitors it starts from before its bars and dock reserve their strips,
-//! and a restarted Explorer forgets every strip until [`crate::bar::reregister_all`]
-//! reserves them again. The tiles are placed only once every work area leaves the strips
-//! out ([`strips_clear`]): the grid hangs from the top of the work area, so a reading
-//! without the bar strip leaves the tiles a bar's height too high. The reservations may
-//! not be followed by a display event, so the work area is read right after them and
-//! once more 500 ms later; that late reading does not move the tiles when they were
-//! already placed from a clear one, and when it still covers a strip it is placed only if
-//! the tiles stand on no clear reading (at the start), since it cannot be worse.
+//! Berth reads the monitors it starts from before its bars reserve their strips, and a
+//! restarted Explorer forgets every strip until [`crate::bar::reregister_all`] reserves
+//! them again. The dock reserves none: it is no app bar since ADR 0010, which replaces the
+//! « App bar of the bottom edge » part of ADR 0007, and the tile grids stop above its
+//! strip by themselves. The tiles are placed only once every work area leaves the bar
+//! strips out ([`strips_clear`]): the grid hangs from the top of the work area, so a
+//! reading without the bar strip leaves the tiles a bar's height too high. The
+//! reservations may not be followed by a display event, so the work area is read right
+//! after them and once more 500 ms later; that late reading does not move the tiles when
+//! they were already placed from a clear one, and when it still covers a strip it is
+//! placed only if the tiles stand on no clear reading (at the start), since it cannot be
+//! worse.
 //!
 //! The 500 ms sits after the display listener's 300 ms coalescing of work-area
 //! changes (`berth_shell` events).
@@ -57,7 +60,7 @@ pub(crate) fn settle_monitors(app: &AppHandle) {
     }
 }
 
-/// Whether every work area in `monitors` already leaves out the strips Berth reserves.
+/// Whether every work area in `monitors` already leaves out the bar strips Berth reserves.
 fn clear(app: &AppHandle, monitors: &[MonitorInfo]) -> bool {
     let shared = app.state::<Shared>();
     let bar_pct = shared.lock().settings().bar_pct;
