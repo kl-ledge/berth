@@ -6,6 +6,12 @@ import type { TileView } from "../../lib/snapshot";
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 
+vi.mock("@berth/widgets", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@berth/widgets")>();
+  const system = { kind: "system", name: "Système", description: "Test", sizes: ["small", "wide"], select: () => null, Component: () => null };
+  return { ...actual, manifestFor: (kind: string) => (kind === "system" ? system : actual.manifestFor(kind)) };
+});
+
 import { ContextMenu } from "./ContextMenu";
 
 const tile: TileView = { id: 7, kind: "clock", size: "small", canGrow: ["small", "wide"] };
@@ -135,4 +141,16 @@ test("the other rows send their command, then close", () => {
     ["quit"],
     ["close_menu"],
   ]);
+});
+
+test("the segment offers only the sizes the widget declares", () => {
+  render(<ContextMenu tile={{ id: 8, kind: "system", size: "small", canGrow: ["small", "wide", "large"] }} locked={false} />);
+  expect(screen.getByRole("menuitemradio", { name: "Petite" })).toBeTruthy();
+  expect(screen.getByRole("menuitemradio", { name: "Large" })).toBeTruthy();
+  expect(screen.queryByText("Grande")).toBeNull();
+});
+
+test("an unknown kind shows only its current size", () => {
+  render(<ContextMenu tile={{ id: 9, kind: "notes", size: "wide", canGrow: ["small", "wide", "large"] }} locked={false} />);
+  expect(screen.getAllByRole("menuitemradio").map((radio) => radio.textContent)).toEqual(["Large"]);
 });

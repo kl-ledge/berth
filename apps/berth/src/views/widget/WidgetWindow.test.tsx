@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, createEvent, fireEvent, render, waitFor } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
 
@@ -9,7 +9,30 @@ const invoke = vi.fn((name: string) => Promise.resolve(name === "get_snapshot" ?
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: [string]) => invoke(...args) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
 
+const systemComponent = vi.fn<(props: { size: string }) => null>(() => null);
+vi.mock("@berth/widgets", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@berth/widgets")>();
+  const system = {
+    kind: "system",
+    name: "Système",
+    description: "Test",
+    sizes: ["small", "wide"],
+    select: () => null,
+    Component: (props: { size: string }) => systemComponent(props),
+  };
+  return { ...actual, manifestFor: (kind: string) => (kind === "system" ? system : actual.manifestFor(kind)) };
+});
+
 import { WidgetWindow } from "./WidgetWindow";
+
+/** The fixture with its first tile replaced by `tile`, optionally locked. */
+function withTile(tile: Record<string, unknown>, locked = false) {
+  return {
+    ...fixture,
+    settings: { ...fixture.settings, locked },
+    tiles: [{ ...fixture.tiles[0], ...tile }, ...fixture.tiles.slice(1)],
+  };
+}
 
 afterEach(() => {
   cleanup();
@@ -60,4 +83,31 @@ test("the frame carries the glass radius for the widget scale", async () => {
   await waitFor(() => expect(container.firstElementChild).not.toBeNull());
   const frame = container.firstElementChild as HTMLElement;
   expect(frame.style.getPropertyValue("--glass-radius")).toBe(`${800 / 150}px`);
+});
+
+test("an unknown kind shows « Widget indisponible » with its id, and Retirer removes the tile", async () => {
+  snapshot = withTile({ kind: "notes" });
+  render(<WidgetWindow id={1} />);
+  await screen.findByText("Widget indisponible");
+  expect(screen.getByText("notes")).toBeTruthy();
+  invoke.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
+  expect(invoke).toHaveBeenCalledWith("widget_remove", { id: 1 });
+});
+
+test("locked: Retirer is aria-disabled and does nothing", async () => {
+  snapshot = withTile({ kind: "notes" }, true);
+  render(<WidgetWindow id={1} />);
+  const button = await screen.findByRole("button", { name: "Retirer" });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  invoke.mockClear();
+  fireEvent.click(button);
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+test("a tile larger than the declared sizes renders at the largest declared one", async () => {
+  snapshot = withTile({ kind: "system", size: "large" });
+  render(<WidgetWindow id={1} />);
+  await waitFor(() => expect(systemComponent).toHaveBeenCalled());
+  expect(systemComponent.mock.calls[0]?.[0].size).toBe("wide");
 });
