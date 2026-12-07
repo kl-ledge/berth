@@ -5,8 +5,8 @@
 //! index, launching a result or finding its running window, the clipboard and the global
 //! Alt+Space hotkey; both launch through `launch`. For window placement: another
 //! application's window geometry, moving it, a set of global hotkeys, a low-level keyboard
-//! hook, a hook on windows being moved or sized, and Windows' own window arrangement
-//! (Snap).
+//! hook, a hook on windows being moved or sized, whether Ctrl is held, and Windows' own
+//! window arrangement (Snap).
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -65,6 +65,8 @@ mod hotkeys;
 mod image;
 #[cfg(windows)]
 mod instance;
+#[cfg(windows)]
+mod key_state;
 #[cfg(windows)]
 mod keyboard_hook;
 #[cfg(windows)]
@@ -158,6 +160,8 @@ pub use hotkey::{Hotkey, HotkeyError};
 pub use hotkeys::{Chord, HotkeySet};
 #[cfg(windows)]
 pub use instance::{announce_exit, wait_for_exit, PreviousExit};
+#[cfg(windows)]
+pub use key_state::ctrl_held;
 #[cfg(windows)]
 pub use keyboard_hook::{KeyAnswer, KeyEvent, KeyboardHook, Modifiers, NEUTRAL_KEY};
 #[cfg(windows)]

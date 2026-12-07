@@ -1,12 +1,14 @@
 //! Which place a pointer gives while Ctrl is held during a window drag.
 //!
 //! The zone is cut in bands, tested in a fixed order, so that every point of it
-//! belongs to exactly one place. It does not read the keyboard, choose a screen or
-//! draw anything: callers hand it the pointer and the free zone of that screen.
+//! belongs to exactly one place. [`drop_zone`] answers for one free zone;
+//! [`drop_zone_at`] picks the pointer's screen and cuts its free zone. It does not
+//! read the keyboard or draw anything.
 
+use super::edges::DragZone;
 use super::thirds::{span, Orientation};
-use super::zone::PlaceKey;
-use crate::layout::Rect;
+use super::zone::{free_zone, margin_px, PlaceKey};
+use crate::layout::{MonitorInfo, Rect};
 
 /// Width of a corner, in logical pixels, from each of its two edges.
 const CORNER: i32 = 120;
@@ -139,6 +141,40 @@ pub fn drop_zone(
         PlaceKey::MiddleThird
     } else {
         PlaceKey::LastThird
+    })
+}
+
+/// The index of the first screen in `monitors` whose bounds hold `cursor`, or `None`.
+pub fn screen_at(cursor: (i32, i32), monitors: &[MonitorInfo]) -> Option<usize> {
+    let (x, y) = cursor;
+    monitors.iter().position(|m| {
+        let b = m.bounds;
+        x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h
+    })
+}
+
+/// The drop zone under `cursor` while Ctrl is held: [`drop_zone`] on the free zone of
+/// the pointer's screen, with the margin `gap` gives at that screen's scale, along its
+/// orientation.
+///
+/// `None` off every screen, and outside the free zone (on the bar, on the dock strip).
+/// `shared_edge` is always false: a drop zone acts at once, with no dwell.
+pub fn drop_zone_at(
+    cursor: (i32, i32),
+    monitors: &[MonitorInfo],
+    dock: Option<Rect>,
+    gap: u16,
+) -> Option<DragZone> {
+    let monitor = screen_at(cursor, monitors)?;
+    let m = monitors.get(monitor)?;
+    let zone = free_zone(m, dock);
+    let margin = margin_px(gap, m.dpi_scale);
+    let orientation = Orientation::of(m.bounds);
+    let key = drop_zone(cursor, zone, margin, orientation, m.dpi_scale)?;
+    Some(DragZone {
+        monitor,
+        key,
+        shared_edge: false,
     })
 }
 

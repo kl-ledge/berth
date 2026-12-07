@@ -1,4 +1,5 @@
 use super::*;
+use crate::placement::fixtures::{portrait, primary, DOCK};
 
 const Z: Rect = Rect {
     x: 0,
@@ -219,4 +220,25 @@ fn bands_keep_their_order_on_the_smallest_zone() {
         assert_eq!(at(Z, land, 1.25, (0, 1000), true), along_x, "Z {gap}");
         assert_eq!(at(P, port, 1.5, (-1000, 0), false), along_y, "P {gap}");
     }
+}
+
+fn ms() -> Vec<MonitorInfo> {
+    vec![primary(), portrait()]
+}
+
+/// The zone under `c` at a gap of 10, as (screen, place, shared edge).
+fn at(c: (i32, i32)) -> Option<(usize, PlaceKey, bool)> {
+    let z = drop_zone_at(c, &ms(), Some(DOCK), 10)?;
+    Some((z.monitor, z.key, z.shared_edge))
+}
+
+#[test]
+fn drop_zone_at_reads_the_pointer_screen() {
+    assert_eq!(at((1920, 1000)), Some((0, PlaceKey::RightHalf, false)));
+    assert_eq!(at((-1000, 1944)), Some((1, PlaceKey::BottomHalf, false)));
+    assert_eq!(at((-1, 1900)), Some((1, PlaceKey::TopHalf, false))); // shared edge, no dwell
+    assert_eq!(at((100, 2100)), None); // dock strip
+    assert_eq!(at((5000, 100)), None); // no screen
+    assert_eq!(screen_at((-1, 0), &ms()), Some(1));
+    assert_eq!(screen_at((0, 0), &ms()), Some(0));
 }

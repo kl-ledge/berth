@@ -18,7 +18,7 @@ mod thirds;
 mod zone;
 
 pub use drag::{cancelled, DragTracker, SHARED_EDGE_DWELL_MS};
-pub use drop::drop_zone;
+pub use drop::{drop_zone, drop_zone_at, screen_at};
 pub use edges::{edge_px, zone_at, DragZone};
 pub use frame::{fixed_in, outer_for, screen_of};
 pub use plan::{place_frame, plan_move, Move, WindowState};

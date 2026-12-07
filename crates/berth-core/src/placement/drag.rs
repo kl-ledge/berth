@@ -1,10 +1,15 @@
 //! The state of one drag by the title bar: it tells a drag from a resize,
 //! waits on edges shared with another screen and spots a cancelled drag.
 //!
-//! Pure: the caller feeds cursor positions, frames and a clock. Which place an
-//! edge gives is `edges`' job; this module never reads the mouse or moves a
-//! window.
+//! Ctrl held turns the edges off and the drop zones on (`update_zones`); its
+//! release gives the edges back, with the dwell starting from zero.
+//!
+//! Pure: the caller feeds cursor positions, frames, a clock and the state of
+//! Ctrl. Which place an edge gives is `edges`' job, which place a pointer gives
+//! under Ctrl is `drop`'s; this module never reads the mouse or the keyboard,
+//! and never moves a window.
 
+use super::drop::drop_zone_at;
 use super::edges::{zone_at, DragZone};
 use super::zone::PlaceKey;
 use crate::layout::{MonitorInfo, Rect};
@@ -51,10 +56,7 @@ impl DragTracker {
         dock: Option<Rect>,
         now_ms: u64,
     ) -> Option<DragZone> {
-        if frame.w != self.start.w || frame.h != self.start.h {
-            self.resized = true;
-        }
-        if self.resized {
+        if self.note_size(frame) {
             return None;
         }
         let zone = zone_at(cursor, monitors, dock);
@@ -66,6 +68,36 @@ impl DragTracker {
         zone.filter(|z| {
             !z.shared_edge || now_ms.saturating_sub(self.since_ms) >= SHARED_EDGE_DWELL_MS
         })
+    }
+
+    /// The drop zone under the pointer while Ctrl is held, or `None`.
+    ///
+    /// Always `None` once the loop is a resize, as in [`DragTracker::update`].
+    /// Otherwise it acts at once, on a shared edge too, and forgets the edge
+    /// waiting: the next [`DragTracker::update`], once Ctrl is up, starts the dwell
+    /// from zero. `gap` is the margin setting, in logical pixels.
+    pub fn update_zones(
+        &mut self,
+        cursor: (i32, i32),
+        frame: Rect,
+        monitors: &[MonitorInfo],
+        dock: Option<Rect>,
+        gap: u16,
+    ) -> Option<DragZone> {
+        if self.note_size(frame) {
+            return None;
+        }
+        self.candidate = None;
+        drop_zone_at(cursor, monitors, dock, gap)
+    }
+
+    /// Marks the loop a resize for good when `frame` differs in size from the
+    /// start, and says whether it is one.
+    fn note_size(&mut self, frame: Rect) -> bool {
+        if frame.w != self.start.w || frame.h != self.start.h {
+            self.resized = true;
+        }
+        self.resized
     }
 }
 
@@ -149,6 +181,39 @@ mod tests {
     fn cancelled_is_an_unchanged_frame() {
         assert!(cancelled(F, F));
         assert!(!cancelled(F, F_MOVED));
+    }
+
+    #[test]
+    fn ctrl_zones_act_at_once_on_a_shared_edge() {
+        let mut t = DragTracker::new(F);
+        let z = t
+            .update_zones((-3, 1900), F_MOVED, &ms(), Some(DOCK), 10)
+            .unwrap();
+        assert_eq!(
+            (z.monitor, z.key, z.shared_edge),
+            (1, PlaceKey::TopHalf, false)
+        );
+    }
+
+    #[test]
+    fn releasing_ctrl_restarts_the_dwell() {
+        let mut t = DragTracker::new(F);
+        assert_eq!(key(&mut t, (-3, 1900), 0), None); // edge, waiting
+        let ctrl = t.update_zones((-3, 1900), F_MOVED, &ms(), Some(DOCK), 10);
+        assert!(ctrl.is_some()); // Ctrl down
+        assert_eq!(key(&mut t, (-3, 1900), 450), None); // Ctrl up: the wait starts again
+        assert_eq!(key(&mut t, (-3, 1900), 850), Some(PlaceKey::MiddleThird));
+    }
+
+    #[test]
+    fn a_resize_offers_no_drop_zone() {
+        let mut t = DragTracker::new(F);
+        let wider = Rect { w: 900, ..F };
+        let zones = |t: &mut DragTracker, frame| {
+            t.update_zones((1000, 1000), frame, &ms(), Some(DOCK), 10)
+        };
+        assert_eq!(zones(&mut t, wider), None);
+        assert_eq!(zones(&mut t, F_MOVED), None); // for good
     }
 
     #[test]

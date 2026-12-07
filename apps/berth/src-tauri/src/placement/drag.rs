@@ -2,21 +2,28 @@
 //!
 //! One session per move loop that `berth_shell::MoveSizeHook` reports: it opens at the
 //! loop's start on a window Berth may place, with its frame and the screens read once.
-//! While it lives, a `placement-drag` thread reads the cursor every 16 ms and posts each
-//! reading to the main thread, which feeds `berth_core::placement::DragTracker` and shows
-//! the preview ([`super::preview`]) on the place the window would take, or hides it. At
-//! the loop's end, [`on_drop`] decides and [`super::place_on`] moves the window. A reading
-//! with the primary button up ends the session, in case the loop's end was lost.
+//! While it lives, a `placement-drag` thread ([`cursor`]) reads the cursor, the button and
+//! Ctrl every 16 ms and posts each reading to the main thread, which feeds
+//! `berth_core::placement::DragTracker` and shows the preview ([`super::preview`]) on the
+//! place the window would take, or hides it. At the loop's end, [`on_drop`] decides and
+//! [`super::place_on`] moves the window. A reading with the primary button up ends the
+//! session, in case the loop's end was lost.
+//!
+//! Ctrl held turns the edges off and the drop zones on (`update_zones`); its release gives
+//! the edges back. Esc is Windows' own: it ends the move loop and puts the window back
+//! where it began, so the end frame equals the start and nothing is placed. Berth reads no
+//! Esc and swallows no key.
 //!
 //! The session and the preview live on the main thread, like the dock's plate; the hook
 //! callback and the cursor thread only post to it. It decides no geometry: the zones,
 //! the dwell and the target are `berth-core`'s.
 
+mod cursor;
+
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use berth_core::layout::{MonitorInfo, Rect};
 use berth_core::placement::{cancelled, place_frame, DragTracker, DragZone, PlaceKey};
@@ -26,9 +33,7 @@ use tauri::{AppHandle, Manager};
 use super::preview;
 use crate::app::{self, Shared};
 use crate::{log, windows};
-
-/// How often the cursor is read during a drag: about one frame at 60 Hz.
-const TICK: Duration = Duration::from_millis(16);
+use cursor::{follow_cursor, Reading};
 
 /// The move-size hook, kept as managed state for the app's life.
 struct DragHook {
@@ -52,6 +57,8 @@ struct Session {
     since: Instant,
     /// The zone that acts now, as the tracker last said.
     zone: Option<DragZone>,
+    /// Whether Ctrl was held at the last reading: the drop zones then replace the edges.
+    ctrl: bool,
     /// Cleared when the session ends; the cursor thread then stops.
     alive: Arc<AtomicBool>,
 }
@@ -142,33 +149,17 @@ fn open(app: &AppHandle, window: WindowHandle) {
         resizable: geometry.resizable,
         since: Instant::now(),
         zone: None,
+        ctrl: false,
         alive,
     }));
 }
 
-/// Reads the cursor and the primary button every [`TICK`] while `alive` holds, and posts
-/// each reading.
-fn follow_cursor(app: &AppHandle, id: u64, alive: Arc<AtomicBool>) -> std::io::Result<()> {
-    let app = app.clone();
-    thread::Builder::new()
-        .name("placement-drag".into())
-        .spawn(move || {
-            while alive.load(Ordering::Relaxed) {
-                thread::sleep(TICK);
-                let cursor = berth_shell::cursor_position();
-                let held = berth_shell::primary_button_down();
-                windows::later(&app, "placement drag", move |app| {
-                    moved(app, id, cursor, held);
-                });
-            }
-        })
-        .map(|_| ())
-}
-
-/// Feeds a cursor reading to session `id`, and moves or hides the preview when the zone
-/// changed. A reading of an ended session is dropped. A reading without the primary
-/// button `held` ends the session, as does a window gone away: its end was lost.
-fn moved(app: &AppHandle, id: u64, cursor: (i32, i32), held: bool) {
+/// Feeds a reading to session `id`: to the drop zones while Ctrl is held, to the edges
+/// otherwise. Moves or hides the preview when the zone or Ctrl changed. A reading of an
+/// ended session is dropped. A reading without the primary button held ends the session,
+/// as does a window gone away: its end was lost.
+fn moved(app: &AppHandle, id: u64, reading: Reading) {
+    let Reading { cursor, held, ctrl } = reading;
     let change = SESSION.with_borrow_mut(|session| {
         let s = session.as_mut().filter(|s| s.id == id)?;
         let geometry = berth_shell::window_geometry(s.window).filter(|_| held);
@@ -181,12 +172,18 @@ fn moved(app: &AppHandle, id: u64, cursor: (i32, i32), held: bool) {
             return Some((None, window));
         };
         let frame = rect(geometry.frame);
-        let now = u64::try_from(s.since.elapsed().as_millis()).unwrap_or(u64::MAX);
-        let zone = s.tracker.update(cursor, frame, &s.monitors, s.dock, now);
-        if zone == s.zone {
+        let zone = if ctrl {
+            s.tracker
+                .update_zones(cursor, frame, &s.monitors, s.dock, s.gap)
+        } else {
+            let now = u64::try_from(s.since.elapsed().as_millis()).unwrap_or(u64::MAX);
+            s.tracker.update(cursor, frame, &s.monitors, s.dock, now)
+        };
+        if zone == s.zone && ctrl == s.ctrl {
             return None;
         }
         s.zone = zone;
+        s.ctrl = ctrl;
         let at = zone.and_then(|z| {
             let m = s.monitors.get(z.monitor)?;
             Some(place_frame(z.key, m, s.dock, s.gap, frame, s.resizable))
@@ -200,7 +197,8 @@ fn moved(app: &AppHandle, id: u64, cursor: (i32, i32), held: bool) {
 }
 
 /// Ends the session of `window`: hides the preview and places the window when
-/// [`on_drop`] says so. The end of another window's loop leaves the session alone.
+/// [`on_drop`] says so. The end of another window's loop leaves the session alone. A loop
+/// cancelled with a zone active, by Esc as Windows reports it, is logged for the bench.
 fn close(app: &AppHandle, window: WindowHandle) {
     let Some(session) = SESSION.take() else {
         return;
@@ -217,6 +215,9 @@ fn close(app: &AppHandle, window: WindowHandle) {
     let Some(end) = berth_shell::window_geometry(window).map(|g| rect(g.frame)) else {
         return;
     };
+    if cancelled(session.start, end) {
+        log::line("placement drag: cancelled, nothing placed");
+    }
     if let Some(key) = on_drop(
         Some(zone.key),
         session.tracker.resized(),
@@ -258,5 +259,14 @@ mod tests {
         assert_eq!(on_drop(Some(PlaceKey::LeftHalf), true, F, F_MOVED), None);
         assert_eq!(on_drop(Some(PlaceKey::LeftHalf), false, F, F), None);
         assert_eq!(on_drop(None, false, F, F_MOVED), None);
+    }
+
+    #[test]
+    fn a_drop_zone_released_where_the_drag_began_places_nothing() {
+        assert_eq!(on_drop(Some(PlaceKey::TopHalf), false, F, F), None);
+        assert_eq!(
+            on_drop(Some(PlaceKey::TopHalf), false, F, F_MOVED),
+            Some(PlaceKey::TopHalf)
+        );
     }
 }
