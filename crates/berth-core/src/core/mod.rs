@@ -18,7 +18,7 @@ mod scale_tests;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
@@ -28,7 +28,7 @@ use crate::bar::{
 use crate::dock::{normalize, AppKey, RunningApp};
 use crate::layout::{
     fits, grid_of, is_free, nearest_free, primary_of, resolve, Cell, Grid, Instance, InstanceId,
-    MonitorId, MonitorInfo, Placed, Size,
+    MonitorId, MonitorInfo, Placed, Size, WidgetKind,
 };
 use crate::media::MediaState;
 use crate::settings::{Settings, Surface, WIDGET_PCT_MAX, WIDGET_PCT_MIN};
@@ -39,6 +39,20 @@ pub use crate::snapshot::ActiveApp;
 pub use bar::BarPlacement;
 pub use dock::DockPlacement;
 pub use refresh::WeatherRequest;
+
+/// Largest serialized size of one widget's data, in bytes.
+pub const WIDGET_DATA_MAX: usize = 64 * 1024;
+
+/// Why a widget's data was refused. The previous value stays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum WidgetDataError {
+    /// The serialized value exceeds [`WIDGET_DATA_MAX`].
+    #[error("widget data is {bytes} bytes, over the {WIDGET_DATA_MAX} byte limit")]
+    TooLarge {
+        /// Serialized size of the refused value.
+        bytes: usize,
+    },
+}
 
 const SIZES: [Size; 3] = [Size::Small, Size::Wide, Size::Large];
 
@@ -80,6 +94,7 @@ pub struct Core {
     pinned_icons: HashMap<AppKey, String>,
     brightness: Vec<MonitorBrightness>,
     hotkey: HotkeyState,
+    widget_data: BTreeMap<WidgetKind, serde_json::Value>,
     app_version: String,
 }
 
@@ -119,6 +134,7 @@ impl Core {
             pinned_icons: HashMap::new(),
             brightness: Vec::new(),
             hotkey: HotkeyState::Off,
+            widget_data: BTreeMap::new(),
             app_version: app_version.to_owned(),
         };
         core.sync_brightness();
@@ -139,6 +155,35 @@ impl Core {
             self.settings.widget_pct,
             self.settings.surface,
         )
+    }
+
+    /// Stores the data a widget's source produced; the snapshot carries it by kind.
+    ///
+    /// # Errors
+    ///
+    /// [`WidgetDataError::TooLarge`] when the serialized value exceeds
+    /// [`WIDGET_DATA_MAX`]; the previous value is kept.
+    pub fn set_widget_data(
+        &mut self,
+        kind: &WidgetKind,
+        value: serde_json::Value,
+    ) -> Result<(), WidgetDataError> {
+        let bytes = serde_json::to_vec(&value).map_or(usize::MAX, |v| v.len());
+        if bytes > WIDGET_DATA_MAX {
+            return Err(WidgetDataError::TooLarge { bytes });
+        }
+        self.widget_data.insert(kind.clone(), value);
+        Ok(())
+    }
+
+    /// Drops the data held for a widget kind.
+    pub fn clear_widget_data(&mut self, kind: &WidgetKind) {
+        self.widget_data.remove(kind);
+    }
+
+    /// Whether an instance of this kind exists in the settings.
+    pub fn wants(&self, kind: &WidgetKind) -> bool {
+        self.settings.instances.iter().any(|i| &i.kind == kind)
     }
 
     /// Builds the snapshot the views render.
@@ -181,6 +226,7 @@ impl Core {
             search: SearchView {
                 hotkey: self.hotkey,
             },
+            widgets: self.widget_data.clone(),
             app_version: self.app_version.clone(),
         }
     }

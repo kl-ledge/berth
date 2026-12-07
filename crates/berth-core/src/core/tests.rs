@@ -314,3 +314,38 @@ fn refusal_wire_format_is_camel_case() {
         "\"unknownInstance\""
     );
 }
+
+#[test]
+fn widget_data_shows_in_the_snapshot_and_is_kept_by_kind() {
+    let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
+    let k = WidgetKind::from_static("system");
+    c.set_widget_data(&k, serde_json::json!({"cpu": 12}))
+        .unwrap();
+    assert_eq!(c.snapshot().widgets[&k], serde_json::json!({"cpu": 12}));
+    c.clear_widget_data(&k);
+    assert!(c.snapshot().widgets.is_empty());
+}
+
+#[test]
+fn widget_data_over_64_kib_is_refused_and_the_old_value_stays() {
+    let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
+    let k = WidgetKind::from_static("system");
+    c.set_widget_data(&k, serde_json::json!(1)).unwrap();
+    let big = serde_json::json!("x".repeat(WIDGET_DATA_MAX));
+    assert!(matches!(
+        c.set_widget_data(&k, big),
+        Err(WidgetDataError::TooLarge { .. })
+    ));
+    assert_eq!(c.snapshot().widgets[&k], serde_json::json!(1));
+}
+
+#[test]
+fn wants_follows_the_placed_instances() {
+    let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
+    let k = WidgetKind::from_static("network");
+    assert!(!c.wants(&k));
+    let id = c.add(k.clone(), Size::Small, None).unwrap();
+    assert!(c.wants(&k));
+    c.remove(id).unwrap();
+    assert!(!c.wants(&k));
+}

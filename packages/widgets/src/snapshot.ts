@@ -255,5 +255,7 @@ export interface Snapshot {
   bar: BarView;
   dock: DockView;
   search: SearchView;
+  /** Per-widget data by kind; each widget owns the shape of its entry. */
+  widgets: Record<string, unknown>;
   appVersion: string;
 }

@@ -266,6 +266,8 @@ export function isSnapshot(value: unknown): value is Snapshot {
     isBar(value.bar) &&
     isDock(value.dock) &&
     isSearch(value.search) &&
+    isRecord(value.widgets) &&
+    !Array.isArray(value.widgets) &&
     typeof value.appVersion === "string"
   );
 }
