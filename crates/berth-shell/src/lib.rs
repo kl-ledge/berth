@@ -4,7 +4,8 @@
 //! target icons, and for the search: the installed applications, the Windows Search files
 //! index, launching a result or finding its running window, the clipboard and the global
 //! Alt+Space hotkey; both launch through `launch`. For window placement: another
-//! application's window geometry, moving it, and a set of global hotkeys.
+//! application's window geometry, moving it, a set of global hotkeys, a hook on windows
+//! being moved or sized, and Windows' own window arrangement (Snap).
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -19,6 +20,8 @@ mod app_info;
 mod appbar;
 #[cfg(windows)]
 mod apps;
+#[cfg(windows)]
+mod arranging;
 #[cfg(windows)]
 mod autostart;
 #[cfg(windows)]
@@ -70,6 +73,8 @@ mod message;
 #[cfg(windows)]
 mod monitors;
 #[cfg(windows)]
+mod move_size;
+#[cfg(windows)]
 mod paths;
 #[cfg(windows)]
 mod plate;
@@ -105,6 +110,8 @@ pub use app_info::{app_info, AppInfo};
 pub use appbar::{AppBar, AppBarNotice, Edge};
 #[cfg(windows)]
 pub use apps::{installed_apps, InstalledApp};
+#[cfg(windows)]
+pub use arranging::{set_window_arranging, window_arranging};
 #[cfg(windows)]
 pub use autostart::set_autostart;
 #[cfg(windows)]
@@ -150,6 +157,8 @@ pub use media::{MediaAction, MediaWatcher, NowPlaying, ART_MAX_PX};
 pub use message::{ask, show_message};
 #[cfg(windows)]
 pub use monitors::{init_dpi_awareness, monitors, Monitor};
+#[cfg(windows)]
+pub use move_size::{MoveSizeEvent, MoveSizeHook};
 #[cfg(windows)]
 pub use paths::{run_dir, settings_dir};
 #[cfg(windows)]

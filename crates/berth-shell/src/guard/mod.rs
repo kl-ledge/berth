@@ -19,6 +19,7 @@ use windows::Win32::System::Threading::{
     CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW, DETACHED_PROCESS,
 };
 
+use crate::arranging::set_window_arranging;
 use crate::log::log_line;
 use crate::paths::run_dir;
 use crate::process::{current_process, seen, wait_for_exit, ProcessStamp, Waited};
@@ -45,6 +46,9 @@ fn apply(action: &RestoreAction) {
         RestoreAction::RemoveAppBars { windows } => remove_app_bars(windows),
         RestoreAction::RebroadcastTaskbarCreated => rebroadcast_taskbar_created(),
         RestoreAction::ShowNativeTaskbarAsIs => show_native_taskbar(),
+        RestoreAction::WindowArranging { on } => {
+            set_window_arranging(*on);
+        }
     }
 }
 

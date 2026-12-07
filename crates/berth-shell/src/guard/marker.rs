@@ -9,6 +9,7 @@
 //! so that none is lost; an older run never writes over a newer run that still runs.
 
 mod file;
+mod merge;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -21,6 +22,7 @@ use crate::paths::run_dir;
 use crate::process::{current_process, seen, ProcessStamp, Seen};
 pub(crate) use file::write_at;
 use file::{read_at, remove_at, Read};
+use merge::{merge_into, own_then_inherited};
 
 /// One change to the Windows session that must be undone when Berth ends.
 ///
@@ -29,8 +31,8 @@ use file::{read_at, remove_at, Read};
 ///
 /// Every action is safe to apply twice, because the same list may be applied by the next
 /// start and by the crashed run's guard: showing a taskbar already shown, removing an app
-/// bar already removed (or whose window is gone) and a second broadcast change nothing
-/// more.
+/// bar already removed (or whose window is gone), a second broadcast and writing the
+/// arrangement value it already has change nothing more.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "action",
@@ -56,6 +58,12 @@ pub enum RestoreAction {
     /// as an inherited stand-in for an unreadable marker: a writer that meets a marker it
     /// cannot read or parse keeps the guard's safe default (ADR 0003) among its actions.
     ShowNativeTaskbarAsIs,
+    /// Set Windows' window arrangement (Snap) back to the value read before Berth turned it
+    /// off. A merged marker holds one at most, the first recorded (see [`write_merged_at`]).
+    WindowArranging {
+        /// Whether arrangement was on before Berth changed it.
+        on: bool,
+    },
 }
 
 /// What to undo when a marker exists but cannot be read or parsed: let applications give
@@ -226,7 +234,9 @@ pub fn clear_pending_marker(read: &[RestoreAction]) -> io::Result<()> {
 /// be read or parsed may have been another run's: [`safe_default`] is inherited instead.
 /// Inherited actions come last, without duplicates: they were recorded first, so an inherited
 /// [`RestoreAction::ShowNativeTaskbar`] holds the state from before any Berth changed it,
-/// and applying it last makes it the one that stays.
+/// and applying it last makes it the one that stays. [`RestoreAction::WindowArranging`] is
+/// kept once, the first recorded: a run started after a crash reads the value the crashed
+/// run set, never the user's.
 pub(crate) fn write_merged_at(
     path: &Path,
     me: ProcessStamp,
@@ -247,9 +257,7 @@ pub(crate) fn write_merged_at(
         Read::Unreadable => merge_into(inherited, safe_default()),
         Read::Missing => {}
     }
-    let mut all = actions.to_vec();
-    merge_into(&mut all, inherited.iter().cloned());
-    write_at(path, me, &all).map(|()| true)
+    write_at(path, me, &own_then_inherited(actions, inherited)).map(|()| true)
 }
 
 /// Whether the marker of `owner` belongs to a Berth started after `me` that still runs.
@@ -257,15 +265,6 @@ pub(crate) fn write_merged_at(
 fn is_newer_live(owner: ProcessStamp, me: ProcessStamp, owner_now: Seen) -> bool {
     owner.created > me.created
         && matches!(owner_now, Seen::Running { created } if created == owner.created)
-}
-
-/// Appends to `list` each action of `more` it does not hold yet, in order.
-fn merge_into(list: &mut Vec<RestoreAction>, more: impl IntoIterator<Item = RestoreAction>) {
-    for action in more {
-        if !list.contains(&action) {
-            list.push(action);
-        }
-    }
 }
 
 /// Actions of the marker at `path` when `me` has the claim `want` on it. A marker that
@@ -303,6 +302,8 @@ pub(crate) fn clear_at(
     }
 }
 
+#[cfg(test)]
+mod arranging_tests;
 #[cfg(test)]
 mod read_tests;
 #[cfg(test)]
