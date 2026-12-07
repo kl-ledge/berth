@@ -39,8 +39,15 @@ pub(crate) struct Shape {
     pub shell: bool,
 }
 
+/// AUMID of « Explorateur de fichiers », which every folder window carries too.
+const EXPLORER_AUMID: &str = "Microsoft.Windows.Explorer";
+
 /// The identity of the Applications folder entry `id`, from the properties its shell item
 /// gives: its AUMID, and the target path and arguments of its shortcut.
+///
+/// « Explorateur de fichiers » has none: Explorer hosts the desktop and every folder
+/// window, none of which is the one it asks for, and launching it opens a new folder
+/// window, which is what the user expects.
 ///
 /// Without an AUMID property, an id holding `!` is a packaged application's AUMID
 /// (`<family name>!<app id>`). The target counts only when it is an executable started
@@ -55,6 +62,13 @@ pub(crate) fn identity(
     let aumid = non_empty(aumid).or_else(|| id.contains('!').then(|| id.to_owned()));
     let plain = non_empty(arguments).is_none();
     let target = non_empty(target).filter(|t| plain && t.to_ascii_lowercase().ends_with(".exe"));
+    let explorer = aumid
+        .as_deref()
+        .is_some_and(|a| a.eq_ignore_ascii_case(EXPLORER_AUMID))
+        || target.as_deref().is_some_and(is_explorer);
+    if explorer {
+        return AppIdentity::default();
+    }
     AppIdentity { aumid, target }
 }
 
@@ -74,15 +88,13 @@ pub(crate) fn is_shell_class(class: &str) -> bool {
 }
 
 /// Whether `window` belongs to `app`. Two AUMIDs must be equal; otherwise the window's
-/// executable must be the shortcut's target, unless that is `explorer.exe`: Explorer
-/// hosts the desktop and every folder window, none of which is the one « Explorateur de
-/// fichiers » asks for, and launching it opens a new folder window.
+/// executable must be the shortcut's target.
 pub(crate) fn matches(app: &AppIdentity, window: &WindowIdentity) -> bool {
     if let (Some(app), Some(window)) = (&app.aumid, &window.aumid) {
         return app.eq_ignore_ascii_case(window);
     }
     match (&app.target, &window.image) {
-        (Some(target), Some(image)) => !is_explorer(target) && same_path(target, image),
+        (Some(target), Some(image)) => same_path(target, image),
         _ => false,
     }
 }
@@ -274,17 +286,27 @@ mod tests {
     }
 
     #[test]
-    fn explorer_never_matches_by_path() {
-        // « Explorateur de fichiers »: its windows are folders and the desktop, none of
-        // them the one the user asks for; launching opens a new folder window.
+    fn file_explorer_has_no_identity() {
+        // « Explorateur de fichiers »: every folder window carries its AUMID and runs its
+        // executable, yet none is the window it asks for; launching opens a new one.
         let explorer = r"C:\Windows\explorer.exe";
-        assert!(!matches(
-            &app(Some("Microsoft.Windows.Explorer"), Some(explorer)),
-            &window(None, Some(r"C:\WINDOWS\Explorer.EXE"))
-        ));
-        assert!(!matches(
-            &app(None, Some(explorer)),
-            &window(None, Some(explorer))
-        ));
+        assert_eq!(
+            identity(EXPLORER_AUMID, some(EXPLORER_AUMID), some(explorer), None),
+            AppIdentity::default()
+        );
+        assert_eq!(
+            identity("x", some("microsoft.windows.explorer"), None, None),
+            AppIdentity::default()
+        );
+        assert_eq!(
+            identity("x", None, some(r"C:\WINDOWS\Explorer.EXE"), None),
+            AppIdentity::default()
+        );
+        // Only that file name: another executable ending in it keeps its target.
+        let other = r"C:\Tools\notexplorer.exe";
+        assert_eq!(
+            identity("x", None, some(other), None),
+            app(None, Some(other))
+        );
     }
 }
