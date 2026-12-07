@@ -4,16 +4,19 @@
 //! `thirds` cuts a zone in thirds along the screen's orientation; `zone`
 //! decides where a window may go and what each place covers; `frame` converts
 //! between visible frames and the outer rectangle Windows wants; `plan` ties
-//! them together for one window. Nothing here touches Windows or Tauri, and
-//! nothing moves a window.
+//! them together for one window; `edges` says which place each screen edge
+//! gives a dragged window and `drag` follows one drag. Nothing here touches
+//! Windows or Tauri, and nothing moves a window.
 
 mod drag;
+mod edges;
 mod frame;
 mod plan;
 mod thirds;
 mod zone;
 
-pub use drag::{cancelled, edge_px, zone_at, DragTracker, DragZone, SHARED_EDGE_DWELL_MS};
+pub use drag::{cancelled, DragTracker, SHARED_EDGE_DWELL_MS};
+pub use edges::{edge_px, zone_at, DragZone};
 pub use frame::{fixed_in, outer_for, screen_of};
 pub use plan::{place_frame, plan_move, Move, WindowState};
 pub use thirds::Orientation;

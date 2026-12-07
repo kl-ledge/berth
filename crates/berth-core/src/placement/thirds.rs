@@ -36,8 +36,8 @@ impl Orientation {
 ///
 /// # Panics
 ///
-/// When `count` is 0 or the pieces run past the third third (`first > 2` or
-/// `first + count > 3`).
+/// When `count` is not 1 or 2, or the pieces run past the third third
+/// (`first + count > 3`).
 pub(crate) fn span(
     zone: Rect,
     margin: i32,
@@ -50,7 +50,7 @@ pub(crate) fn span(
         Orientation::Portrait => (zone.y, zone.h, zone.x, zone.w),
     };
     assert!(
-        count >= 1 && first + count <= 3,
+        (1..=2).contains(&count) && first + count <= 3,
         "no such thirds: {count} from {first}"
     );
     let inner = (len - 4 * margin).max(3);
