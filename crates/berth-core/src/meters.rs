@@ -32,7 +32,8 @@ pub fn cpu_percent(prev: CpuTimes, now: CpuTimes) -> Option<u8> {
     Some(((busy as f64 * 100.0 / total as f64).round() as u8).min(100))
 }
 
-/// Whether a card counts toward the network rate: a physical card that is up. Virtual
+/// Whether a card counts toward the network rate: a physical card that is up; the app applies
+/// it to the rows `berth_shell::if_counters` reports. Virtual
 /// cards (WSL, Hyper-V) and the loopback are not hardware, and would double the count.
 pub fn counted(hardware: bool, up: bool) -> bool {
     hardware && up

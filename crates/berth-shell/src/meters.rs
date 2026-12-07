@@ -15,12 +15,6 @@ use windows::Win32::System::Threading::GetSystemTimes;
 /// Bit 0 of `InterfaceAndOperStatusFlags`: a physical (hardware) interface.
 const HARDWARE_INTERFACE: u8 = 1;
 
-/// Same rule as `berth_core::meters::counted` (this crate does not depend on the core, which
-/// holds the tested copy): a physical card that is up.
-fn counted(hardware: bool, up: bool) -> bool {
-    hardware && up
-}
-
 fn filetime(t: FILETIME) -> u64 {
     (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime)
 }
@@ -69,9 +63,10 @@ pub fn system_disk() -> Option<(String, u64, u64)> {
     Some((root, free, total))
 }
 
-/// `(luid, rx bytes, tx bytes)` of every physical card that is up. Virtual cards (WSL,
-/// Hyper-V) and the loopback are left out so traffic is not counted twice.
-pub fn if_counters() -> Vec<(u64, u64, u64)> {
+/// `(luid, rx bytes, tx bytes, hardware, up)` for every row of the interface table, with no
+/// filtering: the caller keeps the cards for which `berth_core::meters::counted(hardware, up)`
+/// is true (physical and up; WSL, Hyper-V and loopback do not count).
+pub fn if_counters() -> Vec<(u64, u64, u64, bool, bool)> {
     let mut table: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
     // SAFETY: `table` is a valid out pointer; on success Windows owns the allocation until
     // `FreeMibTable`.
@@ -87,16 +82,12 @@ pub fn if_counters() -> Vec<(u64, u64, u64)> {
     };
     let cards = rows
         .iter()
-        .filter(|row| {
-            counted(
-                row.InterfaceAndOperStatusFlags._bitfield & HARDWARE_INTERFACE != 0,
-                row.OperStatus == IfOperStatusUp,
-            )
-        })
         .map(|row| {
             // SAFETY: reading the `Value` view of the LUID union, a plain u64.
             let luid = unsafe { row.InterfaceLuid.Value };
-            (luid, row.InOctets, row.OutOctets)
+            let hardware = row.InterfaceAndOperStatusFlags._bitfield & HARDWARE_INTERFACE != 0;
+            let up = row.OperStatus == IfOperStatusUp;
+            (luid, row.InOctets, row.OutOctets, hardware, up)
         })
         .collect();
     // SAFETY: `table` came from `GetIfTable2` and is freed exactly once, after the last use.
