@@ -1,6 +1,6 @@
 # 0011 — Window placement
 
-Status: written (lot 6, task 10); measured at the acceptance run (task 11, `docs/recette/lot-6.md`) except the bench fixes (tasks 12 and 13) and the keyboard hook, which are checked on the installed build after the merge.
+Status: written (lot 6, task 10; thirds added in lot 6 bis); measured at the acceptance run (task 11, `docs/recette/lot-6.md`) except the bench fixes (tasks 12 and 13) and the keyboard hook, which are checked on the installed build after the merge.
 
 ## Context
 
@@ -40,7 +40,7 @@ Two things in place before this lot stood in the way:
 
 ### Keyboard
 
-- **Chords** (Ruling 15): the eight Ctrl Alt chords go in one `HotkeySet`, registered with `RegisterHotKey` on a thread of its own, with `MOD_CONTROL | MOD_ALT | MOD_NOREPEAT`. A chord another application holds (some graphics drivers rotate the screen on Ctrl Alt + arrow) is listed in the snapshot (`WindowsView::taken`), and the « Fenêtres » page names it in one line. The others still work. There is no switch to turn them off: the mockup has none. `Hotkey::alt_space` (lot 5) stays as it is, so there are two hotkey threads.
+- **Chords** (Ruling 15): the Ctrl Alt chords go in one `HotkeySet`, registered with `RegisterHotKey` on a thread of its own, with `MOD_CONTROL | MOD_ALT | MOD_NOREPEAT`. A chord another application holds (some graphics drivers rotate the screen on Ctrl Alt + arrow) is listed in the snapshot (`WindowsView::taken`), and the « Fenêtres » page names it in one line. The others still work. There is no switch to turn them off: the mockup has none. `Hotkey::alt_space` (lot 5) stays as it is, so there are two hotkey threads.
 - **Win+← and Win+→ go through a low-level keyboard hook** (Ruling 18, asked by the owner; task 13 replaces the first design, which registered the four Win+arrows in the `HotkeySet`). The bench (task 11) found that `RegisterHotKey` refuses every Win+arrow, which Explorer holds, and that with snapping off Windows still handles Win+↑ and Win+↓ but no longer Win+← and Win+→. So:
   - **Win+↑ and Win+↓ are left to Windows.** Berth registers and hooks nothing for them.
   - **Win+← and Win+→** are taken by a `WH_KEYBOARD_LL` hook (`berth_shell::KeyboardHook`), installed only when Berth turned snapping off (`snapping_off`, the same condition as the drag), on a `berth-shell-keyboard` thread that pumps messages. Its callback only gives a verdict (`placement::win_arrows`, pure and tested): Win+← or → pressed with neither Shift, Ctrl nor Alt, not injected, on a window Berth may place, is swallowed and sent over a channel; the release of a swallowed arrow is swallowed too; a held arrow's repeats are swallowed and place nothing more; everything else passes, Win+Shift+← → (move to another screen) included. A `placement-win-arrows` thread receives the place and runs the path of Ctrl Alt ← and → (`press`, then `place`), which may wait up to 300 ms for a maximized window.
@@ -51,10 +51,24 @@ Two things in place before this lot stood in the way:
   - The « Fenêtres » page still names only the Ctrl Alt chords another application holds; a refused hook is one line in `berth.log`.
 - **The active application's menu** (lot 2, Ruling 14): « Ancrer à gauche / à droite » no longer sends Win+← or Win+→. It places the half through Berth, and the shortcut it shows becomes « Ctrl Alt ← » and « Ctrl Alt → ».
 
+### Thirds (lot 6 bis)
+
+Five more places, for portrait screens above all (Rulings refer to the lot 6 bis plan):
+
+- **Orientation** (Rulings 1 and 9). Thirds follow the screen's orientation, read from the monitor's bounds (`Orientation::of`, portrait when taller than wide; a square screen is landscape), not from the free zone, which changes shape with the dock or an app bar. On a portrait screen they are stacked and « first » is the top one; on a landscape screen they sit side by side and « first » is the left one. `target_rect` takes the orientation; halves, quarters, Fill and Centre ignore it.
+- **Chords** (Ruling 2): Ctrl Alt D F G for the first, middle and last third; Ctrl Alt R T for the first two thirds and the last two. They are appended to `PlaceKey::ALL` (so the existing chord indices do not move), registered with the others, shown on the « Fenêtres » page and reported when taken. No settings change (schema stays 5).
+- **Rounding** (Ruling 3). Along the split axis: `avail = len − 4m`, `base = avail / 3`, `r = avail % 3`; the remainder goes one pixel each to the last thirds (sizes `base`, `base + (r ≥ 2)`, `base + (r ≥ 1)`), as the right half takes its pixel. A two-thirds is the union of its two thirds and the margin between them, so the pieces tile the zone exactly. Across the axis the frame is the whole zone minus 2m. Values:
+  - primary, 125 %, m = 12: widths 1264 (r = 0), x = 12, 1288, 2564; two thirds 2540 wide;
+  - primary, gap 6 (m = 7): avail 3812, widths 1270, 1271, 1271, x = 7, 1284, 2562; first two thirds 2548 wide;
+  - portrait, 150 %, m = 15: avail 3732, heights 1244 (r = 0), y = 63, 1322, 2581; two thirds 2503 high. At 150 %, m is always a multiple of 3 and so is 3792, so the portrait screen never has a remainder; the remainder cases are on the primary at 125 %.
+- **Fixed-size and maximized windows** (Ruling 6) need no new path: a fixed-size window centres in the third through `place_frame`, a maximized one is restored first (`restore_and_wait`).
+- **Ctrl Alt ← → stay left and right halves on a portrait screen** (Ruling 4, reported to Nova). They are the same on every screen and predictable; the thirds are the portrait answer. A portrait half is 1057 px wide at 150 %. If this is wrong, the halves stay narrow columns on a portrait screen, and turning them into top and bottom halves would be one `Orientation` branch in `target_rect`.
+
 ### Mouse
 
 - **Drag zones** (Ruling 10), on the pointer's screen, within `T = round(8 × scale)` px of the edge of the whole screen:
-  - left or right edge: the top quarter of the free zone gives the top quarter, the bottom quarter gives the bottom quarter, between them the half;
+  - left or right edge on a landscape screen: the top quarter of the free zone gives the top quarter, the bottom quarter gives the bottom quarter, between them the half;
+  - left or right edge on a portrait screen (lot 6 bis, Ruling 5): within the top or bottom eighth of the free zone's height (`free.h / 8`) a corner quarter, between them the third at the pointer's height (`free.h / 3`, integer): the top, middle or bottom third. The portrait halves are no longer reached by mouse, only by Ctrl Alt ← →;
   - top edge, away from the left and right edges: fill;
   - bottom edge: nothing.
   - An edge shared with another screen (the pointer crosses it) waits for 400 ms of stillness in the same zone (`SHARED_EDGE_DWELL_MS`); an outer edge acts at once.
@@ -64,7 +78,7 @@ Two things in place before this lot stood in the way:
 
 ### Windows' snapping
 
-- **Taken over only under the guard** (Ruling 13). At start, after the guard and its marker exist, Berth reads `SPI_GETWINARRANGING` before changing anything. Only when it is on does Berth first write `RestoreAction::WindowArranging { on: true }` into the guard marker, then turn snapping off. With no guard, or if the marker cannot be written, nothing is turned off and the log says so. When it is already off, nothing is written and nothing is given back. While snapping stays on (no guard, no marker, Windows refused, or unreadable), Berth installs no drag hook and leaves Win+arrows to Windows, so two snapping systems never fight; the eight Ctrl Alt chords are registered in every case.
+- **Taken over only under the guard** (Ruling 13). At start, after the guard and its marker exist, Berth reads `SPI_GETWINARRANGING` before changing anything. Only when it is on does Berth first write `RestoreAction::WindowArranging { on: true }` into the guard marker, then turn snapping off. With no guard, or if the marker cannot be written, nothing is turned off and the log says so. When it is already off, nothing is written and nothing is given back. While snapping stays on (no guard, no marker, Windows refused, or unreadable), Berth installs no drag hook and leaves Win+arrows to Windows, so two snapping systems never fight; the Ctrl Alt chords are registered in every case.
 - **Session only.** `SPI_SETWINARRANGING(FALSE)` with `SPIF_SENDCHANGE`, without `SPIF_UPDATEINIFILE`: the user's profile is not written. The value goes in both uiParam and pvParam: Microsoft Learn says pvParam carries TRUE or FALSE by value, while other boolean `SPI_SET` actions read uiParam.
 - **Given back** at a clean exit and at the end of the session (before the marker goes), by the guard after a crash, and by the next start or `--restore` from a marker left behind. The action writes the value whatever the state, so it is safe twice. If Windows refuses at exit, the action stays in the marker and `clean_exit` applies it again. A marker holds at most one `WindowArranging`: one inherited from a crashed run replaces the run's own, so a run after a crash never records « off » over the user's value.
 
@@ -80,7 +94,7 @@ Two things in place before this lot stood in the way:
 
 ### Out of this lot
 
-Ruling 20: giving a placed window its earlier size when it is dragged elsewhere; grids other than halves and quarters; moving a window to another screen by keyboard.
+Ruling 20: giving a placed window its earlier size when it is dragged elsewhere; moving a window to another screen by keyboard.
 
 ## Consequences
 
@@ -99,6 +113,10 @@ Ruling 20: giving a placed window its earlier size when it is dragged elsewhere;
 - **The neutral key may be blocked.** `SendInput` is subject to UIPI and fails silently in front of an elevated window (<https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput>); Start may then open at Win's release. Nothing else is affected: Win's real release always passes.
 - **An unreadable marker gives no snapping back.** The guard treats an unreadable marker as empty and removes it (ADR 0003), so the value it held is lost. Because the switch is for the session only, snapping should come back at the next sign-out and sign-in, and it can be turned back on in Windows' settings until then. Both are expected, not measured; the bench confirms them (scenario 8).
 - **The session-only switch comes back at sign-out.** That is the safety net above, and also a limit: if Explorer reads the setting only from the profile, turning it off for the session may not be enough (see the bench).
+- **Portrait halves stay columns.** Ctrl Alt ← → give narrow left and right halves on a portrait screen (Ruling 4); the thirds are the way to stacked places.
+- **Two-thirds have no mouse gesture** (Ruling 5): only Ctrl Alt R and T place them.
+- **On a shared edge of a portrait screen, the dwell restarts between thirds.** Each third is its own zone, so moving from one third to another while still on a shared edge waits 400 ms again.
+- **Ctrl Alt R, not E.** Windows reports AltGr as Ctrl + right Alt, so a Ctrl Alt E hotkey fires on AltGr+E, which types « € » on the owner's Belgian AZERTY layout. R has no AltGr character there and sits next to E and T. The bench checks that no AltGr character is lost (scenario 20).
 - A window without a system title bar (some Electron applications) is never placed, by keyboard or mouse. An application whose invisible borders change when it is restored lands a few pixels off. With snapping off, dragging a maximized window by its title bar may not restore it; that is Windows' behaviour.
 - The preview's theme is read when the plate opens; a later change of the system theme is not followed until the next start.
 
@@ -122,6 +140,18 @@ On the owner's machine (primary at 125 %, portrait at 150 %), with a test window
 14. Win+← → ↑ ↓ on the test window: halves, maximize, restore then minimize. A refused Win chord is recorded here.
     Bench result: `RegisterHotKey` refused all four (« placement: Win+← could not be registered »); with snapping off, Win+↑ ↓ still worked and Win+← → did nothing. Task 13 replaces them by the keyboard hook above.
 15. (Task 13) Win+← and Win+→ on the test window, through the hook: halves with the margin; Start does not open at Win's release; held down, one placement; Win+Shift+← moves the window to the other screen as Windows does; Win+↑ ↓ still Windows'. Not measured yet.
+
+Lot 6 bis (thirds), to run in task 5 of that lot; `bt fg` must still name the test window first:
+
+16. Ctrl Alt D F G R T on the primary: the frames of Ruling 3 at m = 12; then gap 6 (m = 7), Ctrl Alt F and G: `(1284, 47, 1271, 2021)` and `(2562, 47, 1271, 2021)`.
+17. The same five on the portrait screen at m = 15.
+18. The fixed-size window, Ctrl Alt D on the portrait screen: centred in the top third. A maximized test window, Ctrl Alt F: restored, then the middle third.
+19. Portrait drag:
+    - outer left edge at three heights: the three thirds, with the preview;
+    - the two corners: the quarters;
+    - the top: Fill;
+    - the shared right edge: a third only after the dwell.
+20. Landscape drags unchanged: the primary's right edge gives the half and the corner quarters, as in scenario 7. AltGr on every placement key (D F G R T U I J K and E): none may lose its character on Belgian AZERTY; in a bench text box, AltGr+E types « € » and AltGr+R types what it typed before Berth.
 
 Bench results, 2026-12-07 (`docs/recette/lot-6.md`):
 - scenarios 1 to 4, 6, 7, 8 and 11 to 13 passed as written: 12 px at 125 %, 15 px at 150 %, 0 and 30 px at margins 0 and 24;

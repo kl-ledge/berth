@@ -240,10 +240,11 @@ Mes choix pour le lot 1, à corriger si besoin :
 
 ## Fenêtres (demande du propriétaire)
 
-- Placement au clavier dans la zone libre entre la barre et le dock, avec une marge réglable (0 à 24 px, 10 par défaut) autour et entre les fenêtres : moitiés (Ctrl Alt ← →), remplir (Ctrl Alt ↑), centrer (Ctrl Alt ↓), quarts (Ctrl Alt U I J K). Page « Fenêtres » des réglages.
+- Placement au clavier dans la zone libre entre la barre et le dock, avec une marge réglable (0 à 24 px, 10 par défaut) autour et entre les fenêtres : moitiés (Ctrl Alt ← →), remplir (Ctrl Alt ↑), centrer (Ctrl Alt ↓), quarts (Ctrl Alt U I J K), tiers (Ctrl Alt D F G) et deux tiers (Ctrl Alt R T), empilés de haut en bas sur un écran vertical, côte à côte sinon. Page « Fenêtres » des réglages.
 - Win+← et Win+→ posent aussi les moitiés tant que Berth a coupé l'ancrage de Windows (qui les coupe avec lui) ; Berth les prend par un crochet clavier, Explorer refusant de les céder. Win+↑ et Win+↓ restent à Windows, qui les traite encore. Détail : ADR 0011.
 - Placement à la souris (décidé par le propriétaire le 2026-12-07) :
-  - glisser une fenêtre par sa barre de titre vers le bord gauche ou droit la pose en moitié, vers un coin en quart, vers le haut la remplit ;
+  - glisser une fenêtre par sa barre de titre vers le bord gauche ou droit la pose en moitié sur un écran horizontal, vers un coin en quart, vers le haut la remplit ;
+  - sur un écran vertical, le bord gauche ou droit propose le tiers à hauteur du pointeur ; les coins (le huitième haut et bas) gardent les quarts ;
   - un aperçu montre la place avant le lâcher, avec la même marge que le clavier ;
   - cela remplace l'ancrage de Windows tant que Berth tourne ; Windows le retrouve quand Berth s'arrête, même brutalement (processus de garde). Détail : ADR 0011.
 - Plein écran (F11, vidéo) : la barre de cet écran et le dock se masquent, et reviennent à la sortie. Réglage pour le désactiver.
@@ -251,7 +252,7 @@ Mes choix pour le lot 1, à corriger si besoin :
   - pas de marge : elle va de sous la barre jusqu'en bas de l'écran, et la barre ne recouvre jamais le haut d'une page ;
   - le dock ne lui retire pas de place : il ne réserve plus sa bande et se masque tant que la fenêtre au premier plan de son écran est agrandie ;
   - il revient quand le pointeur touche le bas de l'écran, ou quand plus aucune fenêtre agrandie n'est au premier plan.
-- Reste à concevoir : grilles autres que moitiés et quarts.
+- Ctrl Alt ← → restent des moitiés gauche et droite sur un écran vertical. Détail : ADR 0011.
 
 ## Version d'essai
 
@@ -340,6 +341,7 @@ Ordre demandé par le propriétaire : les widgets en premier.
 | 4 | Centre de contrôle |
 | 5 | Recherche |
 | 6 | Fenêtres : placement au clavier et à la souris avec marge, fenêtre agrandie sur toute la hauteur sous la barre |
+| 6 bis | Tiers pour les écrans verticaux |
 
 Chaque lot a son plan.
 
