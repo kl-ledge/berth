@@ -22,6 +22,7 @@
 mod changes;
 mod glass;
 mod pointer;
+mod report;
 pub mod running;
 mod window;
 
@@ -39,6 +40,7 @@ pub use changes::marker_windows;
 use changes::{dock_changes, DockChange};
 use glass::DockGlass;
 pub use glass::{glass_on, retheme, set_shell, ShellRect};
+pub use report::ReportStamp;
 
 thread_local! {
     /// The dock window once opened; main thread only (see the module docs).

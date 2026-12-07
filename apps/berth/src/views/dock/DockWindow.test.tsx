@@ -137,11 +137,14 @@ test("hovering the shell magnifies, leaving puts it back, and neither tells Rust
   const { container } = await renderDock();
   const shell = container.querySelector<HTMLElement>(".berth-dock-shell");
   if (!shell) throw new Error("no shell");
-  shell.getBoundingClientRect = () => ({ left: 100, width: 500, top: 0, height: 58, right: 600, bottom: 58, x: 100, y: 0, toJSON: () => ({}) });
+  Array.from(shell.children).forEach((slot, index) => {
+    const left = 100 + index * 100;
+    (slot as HTMLElement).getBoundingClientRect = () => ({ left, width: 100, top: 0, height: 58, right: left + 100, bottom: 58, x: left, y: 0, toJSON: () => ({}) });
+  });
   const terminal = screen.getByRole("button", { name: "Terminal" });
   expect(terminal.style.width).toBe("32px");
   fireEvent.pointerEnter(shell);
-  // Five slots over 500 px: x = 550 is rank 4.5, Terminal's centre.
+  // Five slots of 100 px from x = 100: x = 550 is rank 4.5, Terminal's centre.
   fireEvent.pointerMove(shell, { clientX: 550 });
   expect(terminal.style.width).toBe("52px");
   fireEvent.pointerLeave(shell);

@@ -17,6 +17,7 @@ use berth_shell::{Corners, Plate};
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, Theme};
 
+use super::report::{ReportStamp, ReportedShell};
 use super::{tuple, window, DockWindow, DOCK};
 use crate::{log, surface};
 
@@ -85,8 +86,8 @@ pub(super) struct DockGlass {
     surface: Surface,
     /// The plate, once DWM accepted its acrylic.
     plate: Option<Plate>,
-    /// The shell as the view reported it last, under any surface.
-    shell: Option<ShellRect>,
+    /// The shell as the view measured it last, under any surface.
+    shell: ReportedShell,
     /// Where the plate stands now; `None` while hidden.
     at: Option<Rect>,
 }
@@ -117,6 +118,7 @@ impl DockWindow {
     pub(super) fn shell_screen(&self, scale: f64) -> Option<Rect> {
         self.glass
             .shell
+            .get()
             .map(|shell| shell_to_physical(shell, scale, self.target()))
     }
 
@@ -129,6 +131,7 @@ impl DockWindow {
         let at = self
             .glass
             .shell
+            .get()
             .filter(|_| shown)
             .map(|shell| shell_to_physical(shell, scale(app), self.target()));
         if at == self.glass.at {
@@ -142,14 +145,16 @@ impl DockWindow {
     }
 }
 
-/// Records the shell's rectangle the dock view reports under every surface, fits the
-/// plate to it when there is one, and checks the cursor against it ([`super::pointer`]).
-/// Main thread only.
-pub fn set_shell(app: &AppHandle, shell: ShellRect) {
+/// Records the shell's rectangle the dock view reports under every surface, stamped
+/// `stamp`, fits the plate to it when there is one, and checks the cursor against it
+/// ([`super::pointer`]). A report that comes before the one held is dropped
+/// (`report::ReportedShell`). Main thread only.
+pub fn set_shell(app: &AppHandle, shell: ShellRect, stamp: ReportStamp) {
     DOCK.with_borrow_mut(|dock| {
         if let Some(dock) = dock {
-            dock.glass.shell = Some(shell);
-            dock.fit(app);
+            if dock.glass.shell.record(shell, stamp) {
+                dock.fit(app);
+            }
         }
     });
     super::pointer::apply(app);
