@@ -3,7 +3,7 @@
 //!
 //! Berth reads the monitors it starts from before its bars reserve their strips, and a
 //! restarted Explorer forgets every strip until [`crate::bar::reregister_all`] reserves
-//! them again. The dock reserves none: it is no app bar since ADR 0010, which replaces the
+//! them again. The dock reserves none: it is no app bar since ADR 0011, which replaces the
 //! « App bar of the bottom edge » part of ADR 0007, and the tile grids stop above its
 //! strip by themselves. The tiles are placed only once every work area leaves the bar
 //! strips out ([`strips_clear`]): the grid hangs from the top of the work area, so a

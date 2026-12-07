@@ -10,7 +10,7 @@
 //!
 //! The dock is no app bar: a maximized window reaches the bottom of the screen and the
 //! dock steps aside for it, until the pointer touches the bottom edge or the window no
-//! longer leads ([`mod@pointer`]). ADR 0010 gives the reason; it replaces the « App bar of
+//! longer leads ([`mod@pointer`]). ADR 0011 gives the reason; it replaces the « App bar of
 //! the bottom edge » part of ADR 0007. So the window is placed by `SetWindowPos` like a
 //! tile, is not in the guard marker and is not registered again after Explorer restarts.
 //! The free zone and the tile grids stop above its strip by themselves

@@ -3,7 +3,7 @@
 //!
 //! `RegisterHotKey` cannot take them (Explorer holds every Win+arrow), and with snapping
 //! off Windows no longer acts on them, while Win+↑ and Win+↓ keep working without Berth
-//! (ADR 0010).
+//! (ADR 0011).
 //!
 //! Two threads. The hook's thread (`berth-shell-keyboard`) asks [`WinArrows`] for a
 //! verdict on each key event and, for a place, only sends it over a channel: the hook must

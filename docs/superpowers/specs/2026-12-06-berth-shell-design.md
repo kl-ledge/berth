@@ -241,11 +241,11 @@ Mes choix pour le lot 1, à corriger si besoin :
 ## Fenêtres (demande du propriétaire)
 
 - Placement au clavier dans la zone libre entre la barre et le dock, avec une marge réglable (0 à 24 px, 10 par défaut) autour et entre les fenêtres : moitiés (Ctrl Alt ← →), remplir (Ctrl Alt ↑), centrer (Ctrl Alt ↓), quarts (Ctrl Alt U I J K). Page « Fenêtres » des réglages.
-- Win+← et Win+→ posent aussi les moitiés tant que Berth a coupé l'ancrage de Windows (qui les coupe avec lui) ; Berth les prend par un crochet clavier, Explorer refusant de les céder. Win+↑ et Win+↓ restent à Windows, qui les traite encore. Détail : ADR 0010.
+- Win+← et Win+→ posent aussi les moitiés tant que Berth a coupé l'ancrage de Windows (qui les coupe avec lui) ; Berth les prend par un crochet clavier, Explorer refusant de les céder. Win+↑ et Win+↓ restent à Windows, qui les traite encore. Détail : ADR 0011.
 - Placement à la souris (décidé par le propriétaire le 2026-12-07) :
   - glisser une fenêtre par sa barre de titre vers le bord gauche ou droit la pose en moitié, vers un coin en quart, vers le haut la remplit ;
   - un aperçu montre la place avant le lâcher, avec la même marge que le clavier ;
-  - cela remplace l'ancrage de Windows tant que Berth tourne ; Windows le retrouve quand Berth s'arrête, même brutalement (processus de garde). Détail : ADR 0010.
+  - cela remplace l'ancrage de Windows tant que Berth tourne ; Windows le retrouve quand Berth s'arrête, même brutalement (processus de garde). Détail : ADR 0011.
 - Plein écran (F11, vidéo) : la barre de cet écran et le dock se masquent, et reviennent à la sortie. Réglage pour le désactiver.
 - Fenêtre agrandie (décidé par le propriétaire le 2026-12-07) :
   - pas de marge : elle va de sous la barre jusqu'en bas de l'écran, et la barre ne recouvre jamais le haut d'une page ;

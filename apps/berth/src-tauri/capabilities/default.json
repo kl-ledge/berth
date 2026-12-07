@@ -31,6 +31,7 @@
     "allow-set-dock-magnify",
     "allow-set-fullscreen-hides-bar",
     "allow-open-search",
-    "allow-set-search-hotkey"
+    "allow-set-search-hotkey",
+    "allow-set-window-gap"
   ]
 }

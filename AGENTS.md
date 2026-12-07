@@ -50,7 +50,7 @@ Run the narrowest command that covers the change. `tools/check.sh` is the full g
 | `cargo test -p berth-shell` and `cargo clippy -p berth-shell --all-targets -- -D warnings` | Linux compiles the empty crate and runs 0 tests. That is not shell coverage. |
 | `pnpm -r exec tsc --noEmit` | any OS, from the root. Verified. |
 | `pnpm exec eslint .` | any OS. Verified. Ignores `docs/`, `tools/`, `dist/`, `target/`. |
-| `pnpm -r test` | Vitest. Verified: `@berth/widgets` 86, `@berth/app` 265. |
+| `pnpm -r test` | Vitest. Verified: `@berth/widgets` 86, `@berth/app` 269. |
 | `pnpm --filter @berth/widgets test` / `pnpm --filter @berth/app test` | same tests, one package. Verified. |
 | `pnpm exec typedoc` | writes `target/typedoc`, warnings are errors. Verified. |
 | `pnpm --filter @berth/app dev` | Vite on port 1420 (`strictPort`). Verified: HTTP 200. This is the webview only, not the shell. |
@@ -92,7 +92,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 - Rust: `//!` on every module (what it is for, and what it refuses to do). `///` on every public item. `# Errors`, `# Panics`, and `# Safety` when they apply. `#![warn(missing_docs)]` in each crate. `thiserror` for error enums. `serde(rename_all = "camelCase")` on the wire; Rust stays snake_case. Size and surface enums use lowercase serde names (`"small"`, `"opaque"`).
 - TypeScript: 2-space indent, ES modules, `type: "module"`. TSDoc on exports (typedoc fails the build on an undocumented export). `@param` / `@returns` where there are parameters. `@example` is required by the project rule for a widget-facing API; the only one today is `packages/widgets/src/actions.ts`. ESLint checks TSDoc syntax, not the presence of `@example`.
 - A comment says why. A Windows constraint cites the measurement or the docs (the existing style is a Learn URL or an ADR). No paraphrasing comments, no commented-out code, no banner comments, no `TODO` without a ticket.
-- An architecture decision goes to `docs/adr/NNNN-english-title.md` (context, decision, consequences). The next number is 0011. Keep ADRs in English, like the ones already there.
+- An architecture decision goes to `docs/adr/NNNN-english-title.md` (context, decision, consequences). The next number is 0012. Keep ADRs in English, like the ones already there.
 - Each crate and package already has a short `README.md`. Update it when the public interface changes.
 - User-visible French is inline. There is no i18n catalog. `index.html` is `lang="fr"`. Weather labels also live in Rust: `berth-core::weather::sky_label`.
 

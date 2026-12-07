@@ -1,6 +1,6 @@
-# 0010 — Window placement
+# 0011 — Window placement
 
-Status: written (lot 6, task 10). Nothing here has been measured on the machine yet; the bench scenarios of the acceptance run (task 11) are listed at the end and their results are added once it is done.
+Status: written (lot 6, task 10); measured at the acceptance run (task 11, `docs/recette/lot-6.md`) except the bench fixes (tasks 12 and 13) and the keyboard hook, which are checked on the installed build after the merge.
 
 ## Context
 

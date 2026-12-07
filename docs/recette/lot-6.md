@@ -89,7 +89,7 @@ Mesures en pixels physiques, sur le cadre visible DWM. Sur le principal, la zone
 - Constats 2 et 3 : corrigés après le banc (`40ded73`, `191d23b`).
   - Une fenêtre agrandie est d'abord restaurée. Berth attend la fin de la restauration, au plus 300 ms, puis relit ses bords. La place se calcule sur l'écran où la fenêtre était agrandie.
   - L'état « agrandi » se mémorise pour chaque fenêtre, et à chaque changement de fenêtre au premier plan.
-- Constat 4 : Win+← et → sont pris par un crochet clavier bas niveau (`2a53650`, `c53e4f4`, ADR 0010).
+- Constat 4 : Win+← et → sont pris par un crochet clavier bas niveau (`2a53650`, `c53e4f4`, ADR 0011).
   - Win+↑ et ↓ restent à Windows.
   - Une touche neutre empêche le relâchement de Win d'ouvrir Démarrer.
 - Ces corrections ont été relues et passent les tests sans fenêtre sur Windows. Elles n'ont pas encore été revérifiées au banc : cette vérification courte se fera sur la version installée après la fusion. Elle doit couvrir :

@@ -8,7 +8,7 @@ use berth_core::core::DockPlacement;
 use berth_core::layout::Rect;
 
 /// One step that brings the dock window in line with a placement. None of them reserves
-/// a strip: the dock is no app bar (ADR 0010).
+/// a strip: the dock is no app bar (ADR 0011).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DockChange {
     /// Open the dock window.
