@@ -1,4 +1,5 @@
 use super::*;
+use berth_shell::{TrayIconId, TrayIconInfo};
 use std::sync::atomic::AtomicU64;
 
 const DISCORD: &str = r"C:\Apps\Discord.exe";

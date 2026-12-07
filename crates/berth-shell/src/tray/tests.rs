@@ -63,7 +63,7 @@ fn parses_nim_add_with_icon_tip_and_message() {
         .u32(8 + 20, 0x0004_1234)
         .tip("Discord\r\nonline");
     let n = parse_notify(&p.0).unwrap();
-    assert_eq!(n.command, Command::Upsert);
+    assert_eq!(n.command, Command::Add);
     assert_eq!((n.window, n.uid), (0x0001_0A2C, 7));
     assert_eq!(n.callback, Some(WM_USER + 5));
     // hIcon is read at offset 20 of the structure, as a 32-bit value: not at 24, where a
@@ -82,7 +82,7 @@ fn ignores_fields_whose_flag_is_absent() {
     p.u32(8 + 280, 1).u32(8 + 284, 1);
     p.u32(8 + 936, 0xDEAD_BEEF);
     let n = parse_notify(&p.0).unwrap();
-    assert_eq!(n.command, Command::Upsert);
+    assert_eq!(n.command, Command::Modify);
     assert_eq!(n.callback, None);
     assert_eq!(n.icon, None);
     assert_eq!(n.tip, None);
@@ -124,7 +124,7 @@ fn delete_removes_and_set_version_keeps_versions_1_to_4() {
     for (version, read) in [(0, None), (3, Some(3)), (4, Some(4)), (5, None)] {
         p.u32(8 + 800, version);
         let n = parse_notify(&p.0).unwrap();
-        assert_eq!((n.command, n.version), (Command::Upsert, read));
+        assert_eq!((n.command, n.version), (Command::Modify, read));
     }
     assert_eq!(
         parse_notify(&Payload::new(NIM_SETFOCUS, 0x10, 1, 0).0),
