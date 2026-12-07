@@ -1,4 +1,4 @@
-import { manifestFor } from "@berth/widgets";
+import { manifestFor, renderSize } from "@berth/widgets";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { intents } from "../../lib/ipc";
 import type { TileView, WidgetSize } from "../../lib/snapshot";
@@ -29,13 +29,14 @@ function stops(menu: HTMLElement): HTMLElement[] {
  */
 export function ContextMenu({ tile, locked }: { tile: TileView; locked: boolean }) {
   const menu = useRef<HTMLDivElement>(null);
-  const [roving, setRoving] = useState<WidgetSize>(tile.size);
+  const offered = manifestFor(tile.kind)?.sizes ?? [tile.size];
+  // A tile stored at an undeclared size has no button of its own: the roving stop starts on the size it is drawn at.
+  const [roving, setRoving] = useState<WidgetSize>(offered.includes(tile.size) ? tile.size : renderSize(offered, tile.size));
 
   useLayoutEffect(() => {
     if (menu.current) stops(menu.current)[0]?.focus();
   }, []);
 
-  const offered = manifestFor(tile.kind)?.sizes ?? [tile.size];
   const hasRoom = (size: WidgetSize) => tile.canGrow.includes(size);
 
   const choose = (size: WidgetSize) => {

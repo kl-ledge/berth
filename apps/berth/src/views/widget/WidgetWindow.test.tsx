@@ -36,6 +36,7 @@ function withTile(tile: Record<string, unknown>, locked = false) {
 
 afterEach(() => {
   cleanup();
+  systemComponent.mockClear();
   snapshot = fixture;
 });
 
@@ -110,4 +111,12 @@ test("a tile larger than the declared sizes renders at the largest declared one"
   render(<WidgetWindow id={1} />);
   await waitFor(() => expect(systemComponent).toHaveBeenCalled());
   expect(systemComponent.mock.calls[0]?.[0].size).toBe("wide");
+});
+
+test("the unavailable tile keeps the stored size", async () => {
+  snapshot = withTile({ kind: "notes", size: "wide" });
+  const { container } = render(<WidgetWindow id={1} />);
+  await screen.findByText("Widget indisponible");
+  const tile = container.querySelector(".berth-tile") as HTMLElement;
+  expect([tile.style.width, tile.style.height]).toEqual(["298px", "150px"]);
 });

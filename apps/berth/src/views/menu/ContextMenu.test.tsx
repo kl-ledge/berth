@@ -154,3 +154,9 @@ test("an unknown kind shows only its current size", () => {
   render(<ContextMenu tile={{ id: 9, kind: "notes", size: "wide", canGrow: ["small", "wide", "large"] }} locked={false} />);
   expect(screen.getAllByRole("menuitemradio").map((radio) => radio.textContent)).toEqual(["Large"]);
 });
+
+test("a tile stored at an undeclared size keeps one reachable segment stop", () => {
+  render(<ContextMenu tile={{ id: 8, kind: "system", size: "large", canGrow: ["small", "wide", "large"] }} locked={false} />);
+  const stops = screen.getAllByRole("menuitemradio").filter((radio) => radio.tabIndex === 0);
+  expect(stops.map((radio) => radio.textContent)).toEqual(["Large"]);
+});
