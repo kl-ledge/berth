@@ -12,7 +12,7 @@ use std::io;
 use std::marker::PhantomData;
 use std::ptr;
 
-use windows::core::w;
+use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{
     COLORREF, ERROR_CLASS_ALREADY_EXISTS, HINSTANCE, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM,
 };
@@ -25,7 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, RegisterClassW, SetWindowPos,
     UpdateLayeredWindow, HTTRANSPARENT, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, ULW_ALPHA,
     WINDOW_EX_STYLE, WM_MOUSEACTIVATE, WM_NCHITTEST, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+    WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
 use crate::WindowHandle;
@@ -35,10 +35,12 @@ pub const TITLE: &str = "Berth zones";
 
 /// The layer's extended styles. `WS_EX_LAYERED` with `WS_EX_TRANSPARENT` lets every
 /// click through, `WS_EX_NOACTIVATE` keeps the focus on the dragged window, and
-/// `WS_EX_TOOLWINDOW` keeps it out of the taskbar and Alt+Tab.
+/// `WS_EX_TOOLWINDOW` keeps it out of the taskbar and Alt+Tab. `WS_EX_TOPMOST` is left out:
+/// `show_below` inserts the layer after a non-topmost window, which cancels it
+/// (SetWindowPos remarks).
 /// Source: <https://learn.microsoft.com/windows/win32/winmsg/extended-window-styles>
 fn ex_styles() -> WINDOW_EX_STYLE {
-    WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST
+    WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
 }
 
 /// An open zone layer; dropping it destroys its window. Main thread of the window only.
@@ -74,10 +76,11 @@ impl ZoneLayer {
                     return Err(error);
                 }
             }
+            let title = HSTRING::from(TITLE);
             let hwnd = CreateWindowExW(
                 ex_styles(),
                 class,
-                w!("Berth zones"),
+                PCWSTR(title.as_ptr()),
                 WS_POPUP,
                 0,
                 0,

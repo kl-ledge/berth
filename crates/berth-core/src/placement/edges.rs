@@ -30,7 +30,7 @@ pub struct DragZone {
     pub shared_edge: bool,
 }
 
-fn contains(r: Rect, (x, y): (i32, i32)) -> bool {
+pub(super) fn contains(r: Rect, (x, y): (i32, i32)) -> bool {
     x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
 }
 

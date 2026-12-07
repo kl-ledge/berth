@@ -6,7 +6,7 @@
 //! [`drop_zone`] answers for one free zone; [`drop_zone_at`] picks the pointer's
 //! screen and cuts its free zone. It does not read the keyboard or draw anything.
 
-use super::edges::DragZone;
+use super::edges::{contains, DragZone};
 use super::thirds::{span, Orientation};
 use super::zone::{free_zone, margin_px, PlaceKey};
 use crate::layout::{MonitorInfo, Rect};
@@ -104,11 +104,7 @@ pub fn drop_zone(
 
 /// The index of the first screen in `monitors` whose bounds hold `cursor`, or `None`.
 pub fn screen_at(cursor: (i32, i32), monitors: &[MonitorInfo]) -> Option<usize> {
-    let (x, y) = cursor;
-    monitors.iter().position(|m| {
-        let b = m.bounds;
-        x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h
-    })
+    monitors.iter().position(|m| contains(m.bounds, cursor))
 }
 
 /// The drop zone under `cursor` while Ctrl is held: [`drop_zone`] on the free zone of
@@ -124,7 +120,7 @@ pub fn drop_zone_at(
     gap: u16,
 ) -> Option<DragZone> {
     let monitor = screen_at(cursor, monitors)?;
-    let m = monitors.get(monitor)?;
+    let m = &monitors[monitor];
     let zone = free_zone(m, dock);
     let margin = margin_px(gap, m.dpi_scale);
     let orientation = Orientation::of(m.bounds);

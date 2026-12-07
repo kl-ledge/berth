@@ -4,12 +4,15 @@
 //!
 //! It decides nothing and keeps nothing; [`super::moved`] does. Ctrl is polled here, not
 //! hooked: the thread runs only during a move loop and never sees a keystroke go by.
+//! [`zones_screen`] says on which screen the drop zones are drawn.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
+use berth_core::layout::MonitorInfo;
+use berth_core::placement::screen_at;
 use tauri::AppHandle;
 
 use crate::windows;
@@ -52,4 +55,15 @@ pub(super) fn follow_cursor(
             }
         })
         .map(|_| ())
+}
+
+/// The screen under `cursor` whose drop zones are drawn: only while Ctrl is held and the
+/// loop is a move. A resize loop never shows zones (ADR 0011, Ruling 21).
+pub(super) fn zones_screen(
+    cursor: (i32, i32),
+    monitors: &[MonitorInfo],
+    ctrl: bool,
+    resized: bool,
+) -> Option<usize> {
+    screen_at(cursor, monitors).filter(|_| ctrl && !resized)
 }

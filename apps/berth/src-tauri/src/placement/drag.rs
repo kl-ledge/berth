@@ -25,14 +25,14 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use berth_core::layout::{MonitorInfo, Rect};
-use berth_core::placement::{cancelled, place_frame, screen_at, DragTracker, DragZone, PlaceKey};
+use berth_core::placement::{cancelled, place_frame, DragTracker, DragZone, PlaceKey};
 use berth_shell::{MoveSizeEvent, MoveSizeHook, WindowHandle};
 use tauri::{AppHandle, Manager};
 
 use super::{preview, zones};
 use crate::app::{self, Shared};
 use crate::{log, windows};
-use cursor::{follow_cursor, Reading};
+use cursor::{follow_cursor, zones_screen, Reading};
 
 /// The move-size hook, kept as managed state for the app's life.
 struct DragHook {
@@ -205,7 +205,7 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
             let now = u64::try_from(s.since.elapsed().as_millis()).unwrap_or(u64::MAX);
             s.tracker.update(cursor, frame, &s.monitors, s.dock, now)
         };
-        let screen = screen_at(cursor, &s.monitors).filter(|_| ctrl);
+        let screen = zones_screen(cursor, &s.monitors, ctrl, s.tracker.resized());
         if zone == s.zone && ctrl == s.ctrl && screen == s.screen {
             return None;
         }
