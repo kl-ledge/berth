@@ -63,8 +63,8 @@ Un réglage, « Surfaces », à trois valeurs. Il s'applique d'un bloc à la bar
 | Valeur | Rendu |
 |---|---|
 | **Opaque** (défaut, choix du rédacteur) | carte pleine |
-| **Translucide** | acrylique de Windows sous une carte à 70 %, coins de 8 px (panneaux de la barre opaques, R19) |
-| **Verre liquide** (demande du propriétaire) | acrylique de Windows sous une teinte : clair, carte à 80 % ; sombre, #12100c à 90 % ; reflet en dégradé à 135° (deux fois plus léger en sombre), liseré clair en haut, bord blanc à 26 %, coins de 8 px (panneaux de la barre : la même parure sur un fond plein, R19) |
+| **Translucide** | acrylique de Windows sous une carte à 70 %, coins de 8 px (panneaux de la barre opaques, R19 ; coque du dock à 30 %, voir Dock) |
+| **Verre liquide** (demande du propriétaire) | acrylique de Windows sous une teinte : clair, carte à 80 % ; sombre, #12100c à 90 % ; reflet en dégradé à 135° (deux fois plus léger en sombre), liseré clair en haut, bord blanc à 26 %, coins de 8 px (panneaux de la barre : la même parure sur un fond plein, R19 ; coque du dock : base à 30 %, voir Dock) |
 
 Risque à lever au lot 1 : dans une fenêtre transparente, le flou CSS ne floute que le contenu de la vue web, pas le bureau ni les fenêtres derrière. Translucide et verre liquide demandent donc le flou fourni par Windows, qui s'applique à un rectangle de fenêtre ; son rendu derrière un dock ou une tuile à coins très arrondis est à mesurer sur la machine. Si le résultat est mauvais, ces deux valeurs restent limitées aux surfaces où il est bon.
 
@@ -100,7 +100,7 @@ Barre du haut (lot 2, R19, ADR 0004) :
 ## Dock (validé)
 
 - Coque pleine en pilule : carte opaque, liseré de 1 px, 58 px de haut, rayon 22, flottante à 10 px du bas, centrée.
-- Le dock suit le réglage Surfaces (décision du propriétaire, 2026-12-07). En opaque : la pilule ci-dessus. Sous translucide et verre liquide : une plaque de verre, seconde fenêtre native de la taille de la coque qui porte l'acrylique de DWM derrière la fenêtre du dock, coque au rayon 8 (ADR 0007).
+- Le dock suit le réglage Surfaces (décision du propriétaire, 2026-12-07). En opaque : la pilule ci-dessus. Sous translucide et verre liquide : une plaque de verre, seconde fenêtre native de la taille de la coque qui porte l'acrylique de DWM derrière la fenêtre du dock, coque au rayon 8 (ADR 0007). La coque ne porte que des icônes : sa teinte est plus légère que celle des tuiles et de la barre, pour que le fond flouté se voie (décision du propriétaire, 2026-12-07) : translucide, carte à 30 % ; verre liquide, la base de la matière (clair : la carte ; sombre : #12100c) à 30 %, avec le reflet, le liseré clair et le bord blanc. Le liseré et l'ombre de la plaque détachent le dock d'un fond clair.
 - Icônes réelles des applications, 32 px, 12 px d'écart.
 - **Loupe** : l'icône sous la souris monte à environ 52 px, ses voisines en dégradé sur 2,6 rangs ; elles dépassent au-dessus de la coque, qui garde sa hauteur. Le nom s'affiche au-dessus de l'icône survolée.
 - Application active : trait corail (12 × 3 px) sous l'icône. Autres applications ouvertes : point gris de 4 px.
