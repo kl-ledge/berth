@@ -1,40 +1,33 @@
 //! Which place a pointer gives while Ctrl is held during a window drag.
 //!
-//! The zone is cut in bands, tested in a fixed order, so that every point of it
-//! belongs to exactly one place. [`drop_zone`] answers for one free zone;
-//! [`drop_zone_at`] picks the pointer's screen and cuts its free zone. It does not
-//! read the keyboard or draw anything.
+//! The set is the owner's reduced one: the two halves on a landscape screen; on a
+//! portrait screen, the top and bottom halves around the middle and the three thirds
+//! elsewhere. Corners, `Fill`, the two-thirds and `Center` stay keyboard-only.
+//! [`drop_zone`] answers for one free zone; [`drop_zone_at`] picks the pointer's
+//! screen and cuts its free zone. It does not read the keyboard or draw anything.
 
 use super::edges::DragZone;
 use super::thirds::{span, Orientation};
 use super::zone::{free_zone, margin_px, PlaceKey};
 use crate::layout::{MonitorInfo, Rect};
 
-/// Width of a corner, in logical pixels, from each of its two edges.
-const CORNER: i32 = 120;
-/// Height of the band along the top that gives `Fill`, in logical pixels.
-const TOP: i32 = 48;
-/// Half the width of the band around the middle that gives a half.
-const HALVES: i32 = 32;
-/// Half the width of the band around a gap between thirds that gives two thirds.
-const TWO_THIRDS: i32 = 24;
+/// Half the height of the portrait halves band, in logical pixels: the band runs
+/// from 120 above the zone's middle to 120 below it, 240 in all.
+///
+/// The owner's choice, and theirs to tune; it lives only here.
+pub(crate) const HALVES_BAND_HALF: i32 = 120;
 
-/// The band edges of a zone, in physical pixels.
+/// The band edges of a zone along its split axis, in physical pixels.
 ///
 /// `drop_zone` compares the pointer with these; the overlay cuts along the same
 /// edges, so what it draws is what the pointer gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Bands {
-    /// Corner width, from each of the two edges.
-    pub corner: i32,
-    /// Height of the `Fill` band along the top.
-    pub top: i32,
-    /// Half the width of the halves band.
-    pub half: i32,
-    /// Half the width of a two-thirds band.
-    pub two_thirds: i32,
-    /// Middle of the zone along the split axis.
+    /// Middle of the zone along the split axis: the line between the two halves.
     pub c: i32,
+    /// Half the height of the portrait halves band, [`HALVES_BAND_HALF`] at the
+    /// screen's scale. Landscape ignores it.
+    pub half: i32,
     /// Centre of the margin gap between the first and the middle third.
     pub b0: i32,
     /// Centre of the margin gap between the middle and the last third.
@@ -66,11 +59,8 @@ pub(crate) fn bands(zone: Rect, margin: i32, orientation: Orientation, dpi_scale
         Orientation::Portrait => (zone.y, zone.h),
     };
     Bands {
-        corner: px(CORNER, dpi_scale),
-        top: px(TOP, dpi_scale),
-        half: px(HALVES, dpi_scale),
-        two_thirds: px(TWO_THIRDS, dpi_scale),
         c: start + len / 2,
+        half: px(HALVES_BAND_HALF, dpi_scale),
         b0: gap_centre(zone, margin, orientation, 0),
         b1: gap_centre(zone, margin, orientation, 1),
     }
@@ -78,11 +68,12 @@ pub(crate) fn bands(zone: Rect, margin: i32, orientation: Orientation, dpi_scale
 
 /// The place a pointer at `cursor` gives inside `zone`, or `None` outside it.
 ///
-/// `zone` is the free zone of the pointer's screen. Bands are half-open and the first
-/// match wins: a corner quarter, then `Fill` along the top, then the halves band at
-/// the middle (left and right on a landscape screen, top and bottom on a portrait
-/// one), then the two-thirds bands over the gaps between thirds, then the third
-/// holding the pointer. `Center` is never given.
+/// `zone` is the free zone of the pointer's screen; it is half-open on every side.
+/// On a landscape screen the middle `c` splits it into `LeftHalf` and `RightHalf`.
+/// On a portrait screen, `c - half <= y < c + half` gives `TopHalf` above `c` and
+/// `BottomHalf` from it; anywhere else, the third holding `y` (before `b0`, before
+/// `b1`, after). The halves band is tested first, so on a small zone it may cover
+/// the middle third entirely.
 pub fn drop_zone(
     cursor: (i32, i32),
     zone: Rect,
@@ -91,56 +82,23 @@ pub fn drop_zone(
     dpi_scale: f64,
 ) -> Option<PlaceKey> {
     let (x, y) = cursor;
-    let (right, bottom) = (zone.x + zone.w, zone.y + zone.h);
-    if x < zone.x || x >= right || y < zone.y || y >= bottom {
+    if x < zone.x || x >= zone.x + zone.w || y < zone.y || y >= zone.y + zone.h {
         return None;
     }
     let b = bands(zone, margin, orientation, dpi_scale);
-    let side = if x < zone.x + b.corner {
-        Some(false)
-    } else if x >= right - b.corner {
-        Some(true)
-    } else {
-        None
-    };
-    let level = if y < zone.y + b.corner {
-        Some(false)
-    } else if y >= bottom - b.corner {
-        Some(true)
-    } else {
-        None
-    };
-    match (side, level) {
-        (Some(false), Some(false)) => return Some(PlaceKey::TopLeft),
-        (Some(true), Some(false)) => return Some(PlaceKey::TopRight),
-        (Some(false), Some(true)) => return Some(PlaceKey::BottomLeft),
-        (Some(true), Some(true)) => return Some(PlaceKey::BottomRight),
-        _ => {}
-    }
-    if y < zone.y + b.top {
-        return Some(PlaceKey::Fill);
-    }
-    let (u, first_half, second_half) = match orientation {
-        Orientation::Landscape => (x, PlaceKey::LeftHalf, PlaceKey::RightHalf),
-        Orientation::Portrait => (y, PlaceKey::TopHalf, PlaceKey::BottomHalf),
-    };
-    let within = |centre: i32, half: i32| (centre - half..centre + half).contains(&u);
-    Some(if within(b.c, b.half) {
-        if u < b.c {
-            first_half
-        } else {
-            second_half
+    Some(match orientation {
+        Orientation::Landscape if x < b.c => PlaceKey::LeftHalf,
+        Orientation::Landscape => PlaceKey::RightHalf,
+        Orientation::Portrait if (b.c - b.half..b.c + b.half).contains(&y) => {
+            if y < b.c {
+                PlaceKey::TopHalf
+            } else {
+                PlaceKey::BottomHalf
+            }
         }
-    } else if within(b.b0, b.two_thirds) {
-        PlaceKey::FirstTwoThirds
-    } else if within(b.b1, b.two_thirds) {
-        PlaceKey::LastTwoThirds
-    } else if u < b.b0 {
-        PlaceKey::FirstThird
-    } else if u < b.b1 {
-        PlaceKey::MiddleThird
-    } else {
-        PlaceKey::LastThird
+        Orientation::Portrait if y < b.b0 => PlaceKey::FirstThird,
+        Orientation::Portrait if y < b.b1 => PlaceKey::MiddleThird,
+        Orientation::Portrait => PlaceKey::LastThird,
     })
 }
 
