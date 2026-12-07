@@ -15,6 +15,7 @@ fn main() {
             "weather_set_place",
             "media_command",
             "media_art",
+            "widget_action",
             "open_settings",
             "close_settings",
             "quit",

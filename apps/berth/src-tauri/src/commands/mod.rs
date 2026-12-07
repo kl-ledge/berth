@@ -21,6 +21,9 @@ pub mod session;
 pub mod tray;
 pub mod widgets;
 
+#[cfg(test)]
+mod allow_list;
+
 use berth_core::core::Refusal;
 use berth_core::snapshot::Snapshot;
 use tauri::{AppHandle, Manager};
