@@ -38,11 +38,15 @@ pub enum PlaceKey {
     FirstTwoThirds,
     /// Bottom two thirds on a portrait screen, right two thirds otherwise.
     LastTwoThirds,
+    /// Top half of the zone, given by a Ctrl drag on a portrait screen; no chord.
+    TopHalf,
+    /// Bottom half of the zone, given by a Ctrl drag on a portrait screen; no chord.
+    BottomHalf,
 }
 
 impl PlaceKey {
     /// Every place, in display order.
-    pub const ALL: [PlaceKey; 13] = [
+    pub const ALL: [PlaceKey; 15] = [
         PlaceKey::LeftHalf,
         PlaceKey::RightHalf,
         PlaceKey::Fill,
@@ -56,6 +60,8 @@ impl PlaceKey {
         PlaceKey::LastThird,
         PlaceKey::FirstTwoThirds,
         PlaceKey::LastTwoThirds,
+        PlaceKey::TopHalf,
+        PlaceKey::BottomHalf,
     ];
 }
 
@@ -116,6 +122,8 @@ pub fn target_rect(
         PlaceKey::Fill => rect(left_x, top_y, full_w, full_h),
         PlaceKey::LeftHalf => rect(left_x, top_y, half_w, full_h),
         PlaceKey::RightHalf => rect(right_x, top_y, right_w, full_h),
+        PlaceKey::TopHalf => rect(left_x, top_y, full_w, half_h),
+        PlaceKey::BottomHalf => rect(left_x, bottom_y, full_w, bottom_h),
         PlaceKey::TopLeft => rect(left_x, top_y, half_w, half_h),
         PlaceKey::TopRight => rect(right_x, top_y, right_w, half_h),
         PlaceKey::BottomLeft => rect(left_x, bottom_y, half_w, bottom_h),

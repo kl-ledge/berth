@@ -16,8 +16,8 @@ const SHORTCUTS: readonly (readonly [label: string, keys: string])[] = [
   ["Deux tiers", "Ctrl Alt R T"],
 ];
 
-/** The keys of each place, to name those another application holds. */
-const KEYS: Record<PlaceKey, string> = {
+/** The keys of each place, to name those another application holds; `null` for a place with no chord. */
+const KEYS: Record<PlaceKey, string | null> = {
   leftHalf: "Ctrl Alt ←",
   rightHalf: "Ctrl Alt →",
   fill: "Ctrl Alt ↑",
@@ -31,6 +31,8 @@ const KEYS: Record<PlaceKey, string> = {
   lastThird: "Ctrl Alt G",
   firstTwoThirds: "Ctrl Alt R",
   lastTwoThirds: "Ctrl Alt T",
+  topHalf: null,
+  bottomHalf: null,
 };
 
 /**
@@ -39,6 +41,7 @@ const KEYS: Record<PlaceKey, string> = {
  * @param props - `settings` and `windows` of the snapshot.
  */
 export function Windows({ settings, windows }: { settings: SettingsView; windows: WindowsView }) {
+  const named = windows.taken.flatMap((key) => KEYS[key] ?? []);
   return (
     <Page title="Fenêtres" subtitle="Placement au clavier et à la souris, avec la même respiration que le dock.">
       <Group>
@@ -70,9 +73,9 @@ export function Windows({ settings, windows }: { settings: SettingsView; windows
       </ul>
       <p className="berth-caption">Glisser une fenêtre vers un bord ou un coin la place aussi.</p>
       <p className="berth-caption">Sur un écran vertical, les tiers s'empilent de haut en bas.</p>
-      {windows.taken.length > 0 && (
+      {named.length > 0 && (
         <p className="berth-caption">
-          Déjà utilisés par une autre application : {windows.taken.map((key) => KEYS[key]).join(", ")}.
+          Déjà utilisés par une autre application : {named.join(", ")}.
         </p>
       )}
     </Page>

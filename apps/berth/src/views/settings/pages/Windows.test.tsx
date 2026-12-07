@@ -85,3 +85,11 @@ test("taken thirds are named", () => {
   render(<Windows settings={settingsWith()} windows={{ taken: ["firstThird", "lastTwoThirds"] }} />);
   expect(screen.getByText("Déjà utilisés par une autre application : Ctrl Alt D, Ctrl Alt T.")).toBeTruthy();
 });
+
+test("a place without a chord is not named", () => {
+  const { unmount } = render(<Windows settings={settingsWith()} windows={{ taken: ["topHalf"] }} />);
+  expect(screen.queryByText(/Déjà utilisés/)).toBeNull();
+  unmount();
+  render(<Windows settings={settingsWith()} windows={{ taken: ["bottomHalf", "firstThird"] }} />);
+  expect(screen.getByText("Déjà utilisés par une autre application : Ctrl Alt D.")).toBeTruthy();
+});

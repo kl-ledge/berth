@@ -189,6 +189,8 @@ fn halves_ignore_the_orientation() {
         PlaceKey::RightHalf,
         PlaceKey::TopLeft,
         PlaceKey::Fill,
+        PlaceKey::TopHalf,
+        PlaceKey::BottomHalf,
     ] {
         assert_eq!(
             target_rect(key, p, 15, Orientation::Portrait, p),
@@ -196,4 +198,65 @@ fn halves_ignore_the_orientation() {
             "{key:?}"
         );
     }
+}
+
+#[test]
+fn top_and_bottom_halves_split_the_height() {
+    let p = portrait().work;
+    assert_eq!(
+        target_rect(PlaceKey::TopHalf, p, 15, Orientation::Portrait, p),
+        Rect {
+            x: -2145,
+            y: 63,
+            w: 2130,
+            h: 1873
+        }
+    );
+    assert_eq!(
+        target_rect(PlaceKey::BottomHalf, p, 15, Orientation::Portrait, p),
+        Rect {
+            x: -2145,
+            y: 1951,
+            w: 2130,
+            h: 1874
+        }
+    );
+    assert_eq!(
+        target_rect(PlaceKey::TopHalf, Z, 12, Orientation::Landscape, F),
+        Rect {
+            x: 12,
+            y: 52,
+            w: 3816,
+            h: 999
+        }
+    );
+    assert_eq!(
+        target_rect(PlaceKey::BottomHalf, Z, 12, Orientation::Landscape, F),
+        Rect {
+            x: 12,
+            y: 1063,
+            w: 3816,
+            h: 1000
+        }
+    );
+}
+
+#[test]
+fn the_two_halves_serialize_in_camel_case() {
+    assert_eq!(
+        serde_json::to_string(&PlaceKey::TopHalf).unwrap(),
+        "\"topHalf\""
+    );
+    assert_eq!(
+        serde_json::to_string(&PlaceKey::BottomHalf).unwrap(),
+        "\"bottomHalf\""
+    );
+    assert_eq!(
+        PlaceKey::ALL[12..],
+        [
+            PlaceKey::LastTwoThirds,
+            PlaceKey::TopHalf,
+            PlaceKey::BottomHalf
+        ]
+    );
 }

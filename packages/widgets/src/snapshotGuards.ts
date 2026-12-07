@@ -3,23 +3,18 @@
  * {@link Snapshot} mirrored in `./snapshot`.
  */
 
+import { isBar } from "./barGuards";
+import { isNullableString, isRecord } from "./guardBasics";
 import type {
-  BarView,
-  Brightness,
   Day,
   DockItemView,
   DockView,
   Forecast,
   MediaState,
-  MonitorBrightness,
-  NetworkView,
-  OutputView,
   SearchView,
   SettingsView,
   Snapshot,
-  StatusView,
   TileView,
-  TrayIcon,
   WeatherView,
   WindowsView,
 } from "./snapshot";
@@ -37,10 +32,6 @@ const SKIES: readonly string[] = [
   "showers",
   "thunder",
 ];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 function isTile(value: unknown): value is TileView {
   return (
@@ -96,6 +87,8 @@ const PLACE_KEYS: readonly string[] = [
   "lastThird",
   "firstTwoThirds",
   "lastTwoThirds",
+  "topHalf",
+  "bottomHalf",
 ];
 
 function isWindows(value: unknown): value is WindowsView {
@@ -103,93 +96,6 @@ function isWindows(value: unknown): value is WindowsView {
     isRecord(value) &&
     Array.isArray(value.taken) &&
     value.taken.every((key) => typeof key === "string" && PLACE_KEYS.includes(key))
-  );
-}
-
-const isNullableString = (value: unknown) => value === null || typeof value === "string";
-
-function isTrayIcon(value: unknown): value is TrayIcon {
-  return (
-    isRecord(value) &&
-    typeof value.key === "string" &&
-    typeof value.tip === "string" &&
-    isNullableString(value.imageId)
-  );
-}
-
-function isNetwork(value: unknown): value is NetworkView {
-  if (!isRecord(value)) return false;
-  switch (value.kind) {
-    case "wired":
-    case "offline":
-    case "unknown":
-      return true;
-    case "wifi":
-      return typeof value.bars === "number";
-    default:
-      return false;
-  }
-}
-
-function isStatus(value: unknown): value is StatusView {
-  return (
-    isRecord(value) &&
-    (value.volume === null ||
-      (isRecord(value.volume) && typeof value.volume.percent === "number" && typeof value.volume.muted === "boolean")) &&
-    isNetwork(value.network) &&
-    (value.battery === null ||
-      (isRecord(value.battery) &&
-        typeof value.battery.percent === "number" &&
-        typeof value.battery.charging === "boolean")) &&
-    Array.isArray(value.outputs) &&
-    value.outputs.every(isOutput) &&
-    (value.bluetooth === "absent" || value.bluetooth === "on" || value.bluetooth === "off") &&
-    isNullableBoolean(value.darkMode) &&
-    isNullableBoolean(value.dnd)
-  );
-}
-
-const isNullableBoolean = (value: unknown) => value === null || typeof value === "boolean";
-
-function isOutput(value: unknown): value is OutputView {
-  return (
-    isRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.name === "string" &&
-    typeof value.current === "boolean"
-  );
-}
-
-function isBrightness(value: unknown): value is Brightness {
-  if (!isRecord(value)) return false;
-  switch (value.kind) {
-    case "reading":
-    case "unsupported":
-      return true;
-    case "level":
-      return typeof value.percent === "number";
-    default:
-      return false;
-  }
-}
-
-function isMonitorBrightness(value: unknown): value is MonitorBrightness {
-  return isRecord(value) && typeof value.monitor === "string" && isBrightness(value.brightness);
-}
-
-function isBar(value: unknown): value is BarView {
-  return (
-    isRecord(value) &&
-    (value.app === null ||
-      (isRecord(value.app) && typeof value.app.name === "string" && isNullableString(value.app.iconId))) &&
-    isRecord(value.tray) &&
-    Array.isArray(value.tray.pinned) &&
-    value.tray.pinned.every(isTrayIcon) &&
-    Array.isArray(value.tray.hidden) &&
-    value.tray.hidden.every(isTrayIcon) &&
-    isStatus(value.status) &&
-    Array.isArray(value.brightness) &&
-    value.brightness.every(isMonitorBrightness)
   );
 }
 

@@ -32,7 +32,7 @@ use tauri::{AppHandle, Manager};
 use crate::app::{self, Shared};
 use crate::log;
 pub(crate) use front::{front_changed, moved};
-use keys::bindings;
+use keys::{bindings, chorded};
 
 /// How long a placement waits for a maximized window to be restored before placing it
 /// with its maximized geometry.
@@ -134,10 +134,10 @@ pub fn start(app: &AppHandle, snapping_off: bool) {
         }
         Err(e) => {
             log::line(&format!("placement: shortcuts: {e}"));
-            // None registered: the Fenêtres page says so for every one.
+            // None registered: the Fenêtres page says so for every place with a chord.
             app.state::<Shared>()
                 .lock()
-                .set_place_keys_taken(PlaceKey::ALL.to_vec());
+                .set_place_keys_taken(chorded());
             app::sync_and_publish_later(app);
         }
     }
