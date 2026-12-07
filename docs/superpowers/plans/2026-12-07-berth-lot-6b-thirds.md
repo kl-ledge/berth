@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** five new places, three thirds and two two-thirds, stacked on a portrait screen and side by side on a landscape one. They are reached by Ctrl Alt D F G E T, and on a portrait screen by dragging a window to its left or right edge.
+**Goal:** five new places, three thirds and two two-thirds, stacked on a portrait screen and side by side on a landscape one. They are reached by Ctrl Alt D F G R T, and on a portrait screen by dragging a window to its left or right edge.
 
 **Architecture:** the lot 6 pattern, nothing new.
 - `berth-core::placement` (pure) gets the geometry:
@@ -38,10 +38,10 @@ Rulings 1 to 8 are the owner's and Nova's decisions; 9 to 14 are the writer's.
    - Cost if wrong: on a landscape screen, the same key gives a different shape from the portrait one. The page says so (Ruling 13).
 2. **Five new places with five chords:**
    - three thirds: `FirstThird`, `MiddleThird`, `LastThird` on Ctrl Alt D, F, G;
-   - two two-thirds: `FirstTwoThirds`, `LastTwoThirds` on Ctrl Alt E, T.
+   - two two-thirds: `FirstTwoThirds`, `LastTwoThirds` on Ctrl Alt R, T.
    - They are registered like the other Ctrl Alt chords, sit in `PlaceKey::ALL`, appear on the « Fenêtres » page, and can be reported as taken.
-   - Why: these are the keys macOS's Rectangle uses, and they sit together on the left hand.
-   - Cost if wrong: see the note under « Decisions questioned » (Ctrl Alt E is AltGr+E, the € key on AZERTY and QWERTZ layouts). The bench checks it (task 5, scenario 9).
+   - Why: macOS's Rectangle uses D F G E T, but Windows reports AltGr as Ctrl + right Alt, so a Ctrl Alt E hotkey fires on AltGr+E, which types « € » on the owner's AZERTY layout. R replaces E: it has no AltGr character on Belgian or French AZERTY, and it sits next to E and T.
+   - Cost if wrong: if R carries an AltGr character on the owner's layout, that character is lost while Berth runs; the bench checks AltGr+R and AltGr+E (task 5, scenario 9).
 3. **Rounding.**
    - Along the split axis: `avail = len − 4m`, `base = avail / 3` (integer division), `r = avail % 3`.
    - The remainder `r` (0, 1 or 2 px) goes one pixel each to the last thirds, as the right half takes it today:
@@ -82,25 +82,22 @@ Rulings 1 to 8 are the owner's and Nova's decisions; 9 to 14 are the writer's.
 12. **Along a shared portrait edge, moving to another third restarts the dwell**, because the tracker's candidate is (screen, place), as for half to quarter today. Cost: the preview hides and comes back 400 ms later when the pointer slides from one third to the next along the edge shared with the primary. The outer left edge acts at once.
 13. **« Fenêtres » page:** two more rows and one more caption, all in French:
     - « Tiers » / « Ctrl Alt D F G »;
-    - « Deux tiers » / « Ctrl Alt E T »;
+    - « Deux tiers » / « Ctrl Alt R T »;
     - « Sur un écran vertical, les tiers s'empilent de haut en bas. », under the drag caption.
     - The mockup has no such rows. Cost: the page drifts from the mockup by two rows and one line.
 14. **The snapshot guard learns the five names in the same task as the chords.** Otherwise one refused chord would put an unknown name in `windows.taken`, and `isSnapshot` would reject the whole snapshot.
 
 ## Decisions questioned
 
-- **Ctrl Alt E (Ruling 2).** Windows reports AltGr as Ctrl + right Alt, and a `RegisterHotKey(MOD_CONTROL | MOD_ALT, 'E')` hotkey fires on AltGr+E. That is how « € » is typed on French AZERTY and German QWERTZ. While Berth runs, the owner could no longer type « € », if his layout is one of those.
-  - D, F, G and T have no AltGr character on French AZERTY.
-  - The plan keeps E as decided, and task 5 measures it (scenario 9).
-  - If « € » is lost, the bench stops there and Nova chooses another key: R, for instance, has no AltGr character on French AZERTY.
+- **Ctrl Alt E (Ruling 2), resolved by the controller:** AltGr+E is « € » on the owner's AZERTY layout and Windows reports AltGr as Ctrl + right Alt, so E is replaced by R (Ruling 2 rewritten); the bench still checks AltGr+E and AltGr+R.
 
 ## Global Constraints
 
 - Code, identifiers and doc comments in English. Text shown to the user in French, informal, exactly:
   - « Tiers » / « Ctrl Alt D F G »;
-  - « Deux tiers » / « Ctrl Alt E T »;
+  - « Deux tiers » / « Ctrl Alt R T »;
   - « Sur un écran vertical, les tiers s'empilent de haut en bas. »;
-  - the taken names: « Ctrl Alt D », « Ctrl Alt F », « Ctrl Alt G », « Ctrl Alt E », « Ctrl Alt T ».
+  - the taken names: « Ctrl Alt D », « Ctrl Alt F », « Ctrl Alt G », « Ctrl Alt R », « Ctrl Alt T ».
 - `berth-core` stays pure: it depends neither on `windows` nor on `tauri`. All `unsafe` code and every Win32 call stay in `crates/berth-shell`; this lot adds none.
 - One file, one role; at or under about 300 lines (Ruling 11).
 - `#![warn(missing_docs)]`; a `//!` at the head of each module, saying what it does not do; `///` on every public item; TSDoc on every exported TS symbol. A comment says why, never what.
@@ -123,8 +120,8 @@ Rulings 1 to 8 are the owner's and Nova's decisions; 9 to 14 are the writer's.
 4. **A maximized window on the portrait screen, then Ctrl Alt D.**
    - Expected: it is restored first and lands on the top third.
    - Test: `placement::plan` `maximized_window_on_the_portrait_screen_takes_the_top_third` (task 2).
-5. **AltGr+E on the owner's layout while Berth runs.**
-   - Expected: « € » is typed as before.
+5. **AltGr+E and AltGr+R on the owner's layout while Berth runs.**
+   - Expected: « € » and whatever AltGr+R gives are typed as before, and no window moves.
    - Not unit-testable; bench scenario 9 (task 5).
 
 ---
@@ -238,7 +235,7 @@ fn all(z: Rect, m: i32, o: Orientation) -> [Rect; 5] {
   - `PlaceKey::{FirstThird, MiddleThird, LastThird, FirstTwoThirds, LastTwoThirds}`, appended to `PlaceKey::ALL` in that order (Ruling 10);
   - `pub fn target_rect(key: PlaceKey, zone: Rect, margin: i32, orientation: Orientation, frame: Rect) -> Rect`. The thirds map to `span(…, first, count)`: (0, 1), (1, 1), (2, 1), (0, 2), (1, 2). The halves, quarters, Fill and Center ignore `orientation` (Ruling 4);
   - `place_frame` and `plan_move` keep their signatures;
-  - chords: `FirstThird` 0x44 (D), `MiddleThird` 0x46 (F), `LastThird` 0x47 (G), `FirstTwoThirds` 0x45 (E), `LastTwoThirds` 0x54 (T). Source: <https://learn.microsoft.com/windows/win32/inputdev/virtual-key-codes>;
+  - chords: `FirstThird` 0x44 (D), `MiddleThird` 0x46 (F), `LastThird` 0x47 (G), `FirstTwoThirds` 0x52 (R), `LastTwoThirds` 0x54 (T). Source: <https://learn.microsoft.com/windows/win32/inputdev/virtual-key-codes>;
   - TS: `PlaceKey` gains `"firstThird" | "middleThird" | "lastThird" | "firstTwoThirds" | "lastTwoThirds"`, and `PLACE_KEYS` lists them.
 
 - [ ] **Step 1: Write the failing Rust tests.**
@@ -289,7 +286,7 @@ fn all(z: Rect, m: i32, o: Orientation) -> [Rect; 5] {
 
 ```rust
 // apps/berth/src-tauri/src/placement/keys.rs: every_place_has_its_own_ctrl_alt_chord
-assert_eq!(keys, vec![0x25, 0x27, 0x26, 0x28, 0x55, 0x49, 0x4A, 0x4B, 0x44, 0x46, 0x47, 0x45, 0x54]);
+assert_eq!(keys, vec![0x25, 0x27, 0x26, 0x28, 0x55, 0x49, 0x4A, 0x4B, 0x44, 0x46, 0x47, 0x52, 0x54]);
 // and no two places share a chord (sort, dedup, same length)
 
 // placement/tests.rs: the_taken_indices_name_their_places
@@ -310,7 +307,7 @@ test("the five thirds are known place names", () => {
 // Windows.test.tsx, "shortcuts are listed as in the mockup": rows become
 //   ["Moitié gauche, moitié droite", "Ctrl Alt ← →"], ["Remplir", "Ctrl Alt ↑"],
 //   ["Centrer", "Ctrl Alt ↓"], ["Quarts", "Ctrl Alt U I J K"],
-//   ["Tiers", "Ctrl Alt D F G"], ["Deux tiers", "Ctrl Alt E T"]
+//   ["Tiers", "Ctrl Alt D F G"], ["Deux tiers", "Ctrl Alt R T"]
 // and the caption "Sur un écran vertical, les tiers s'empilent de haut en bas." is shown.
 test("taken thirds are named", () => {
   render(<Windows settings={settingsWith()} windows={{ taken: ["firstThird", "lastTwoThirds"] }} />);
@@ -326,7 +323,7 @@ test("taken thirds are named", () => {
   - `KEYS` in `Windows.tsx` gains the five names. It is a `Record<PlaceKey, string>`, so `tsc` catches a missing one.
   - No change to `drag.rs` in the app, `preview.rs`, `win_arrows.rs` or `foreground/action.rs`.
 - [ ] **Step 5: Run them to see them pass**, then `tools/check.sh`.
-- [ ] **Step 6: Commit.** `feat(placement): thirds and two-thirds on Ctrl Alt D F G E T`
+- [ ] **Step 6: Commit.** `feat(placement): thirds and two-thirds on Ctrl Alt D F G R T`
 
 ---
 
@@ -407,7 +404,7 @@ test("taken thirds are named", () => {
   - a new « ### Thirds (lot 6 bis) » section under Decision: Rulings 1 to 5 and 9, the rounding with the 125 % and 150 % values, Ruling 4 as reported to Nova;
   - « Mouse »: the portrait side band;
   - « Out of this lot »: drop « grids other than halves and quarters »;
-  - « Limits »: portrait halves stay columns; two-thirds have no mouse gesture; a dwell restarts between thirds on a shared edge; Ctrl Alt E and AltGr+E, with the bench's answer;
+  - « Limits »: portrait halves stay columns; two-thirds have no mouse gesture; a dwell restarts between thirds on a shared edge; Ctrl Alt R chosen over E because of AltGr+E (€);
   - « To measure on the bench »: scenarios 16 to 20 below.
 - Modify: `crates/berth-core/README.md`, the « Window placement » paragraph:
   - `PlaceKey` lists the thirds and two-thirds;
@@ -420,7 +417,7 @@ test("taken thirds are named", () => {
 - [ ] **Step 3: Commit.** `docs: thirds for portrait screens in the spec, ADR 0011 and the core README`
 
 ADR scenarios to add (the bench runs them in task 5):
-16. Ctrl Alt D F G E T on the primary: the frames of Ruling 3 at m = 12; then gap 6 (m = 7), Ctrl Alt F and G: `(1284, 47, 1271, 2021)` and `(2562, 47, 1271, 2021)`.
+16. Ctrl Alt D F G R T on the primary: the frames of Ruling 3 at m = 12; then gap 6 (m = 7), Ctrl Alt F and G: `(1284, 47, 1271, 2021)` and `(2562, 47, 1271, 2021)`.
 17. The same five on the portrait screen at m = 15.
 18. The fixed-size window, Ctrl Alt D on the portrait screen: centred in the top third. A maximized test window, Ctrl Alt F: restored, then the middle third.
 19. Portrait drag:
@@ -428,7 +425,7 @@ ADR scenarios to add (the bench runs them in task 5):
     - the two corners: the quarters;
     - the top: Fill;
     - the shared right edge: a third only after the dwell.
-20. Landscape drags unchanged: the primary's right edge gives the half and the corner quarters, as in scenario 7. AltGr+E types « € » in a bench text box.
+20. Landscape drags unchanged: the primary's right edge gives the half and the corner quarters, as in scenario 7. AltGr+E types « € » and AltGr+R types what it typed before Berth, in a bench text box.
 
 ---
 
@@ -453,14 +450,14 @@ ADR scenarios to add (the bench runs them in task 5):
    - D `(12, 52, 1264, 2011)`;
    - F `(1288, 52, 1264, 2011)`;
    - G `(2564, 52, 1264, 2011)`;
-   - E `(12, 52, 2540, 2011)`;
+   - R `(12, 52, 2540, 2011)`;
    - T `(1288, 52, 2540, 2011)`.
 2. Gap 6 (m = 7) through the debug settings: F `(1284, 47, 1271, 2021)`, G `(2562, 47, 1271, 2021)`. Then set the gap back to 10.
 3. Portrait, m = 15:
    - D `(-2145, 63, 2130, 1244)`;
    - F `(-2145, 1322, 2130, 1244)`;
    - G `(-2145, 2581, 2130, 1244)`;
-   - E `(-2145, 63, 2130, 2503)`;
+   - R `(-2145, 63, 2130, 2503)`;
    - T `(-2145, 1322, 2130, 2503)`.
 4. `berth-lot6b-fixed` on the portrait screen, Ctrl Alt D: its own size, centred in the top third (for 800 × 600: `(-1480, 385, 800, 600)`).
 5. Test window maximized on the portrait screen, then Ctrl Alt F: restored, then `(-2145, 1322, 2130, 1244)`.
@@ -474,8 +471,8 @@ ADR scenarios to add (the bench runs them in task 5):
    - y = 1000 gives the half `(1926, 52, 1902, 2011)`;
    - y = 100 gives TopRight `(1926, 52, 1902, 999)`;
    - the top gives Fill `(12, 52, 3816, 2011)`.
-9. AltGr+E in the test window's TextBox (`bt key A2 A5 45`, only while `bt fg` is that window): does « € » appear, and does the window move?
-   - If « € » is lost, record it, stop the lot there and report to Nova (« Decisions questioned »).
+9. AltGr+E then AltGr+R in the test window's TextBox (`bt key A2 A5 45`, `bt key A2 A5 52`, only while `bt fg` is that window): do the characters appear, and does the window stay put?
+   - If a character is lost, record it, stop the lot there and report to Nova.
    - If any of the five chords is refused, capture the « Fenêtres » page naming it.
 
 - [ ] **Step 1: Run the scenarios and capture.** Crop the captures so they show none of the owner's data.
