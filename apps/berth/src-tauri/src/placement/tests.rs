@@ -1,3 +1,4 @@
+use super::front::{should_observe, FrontState};
 use super::*;
 
 #[test]
@@ -126,4 +127,81 @@ fn a_window_gone_during_the_restore_is_not_placed() {
 fn without_waiting_a_maximized_window_is_planned_as_maximized() {
     let planned = planning_geometry(MAXIMIZED, false, || panic!("restored"), || None);
     assert_eq!(planned, Some(MAXIMIZED));
+}
+
+#[test]
+fn a_window_whose_state_changed_in_the_background_is_observed_when_restored() {
+    // B restored in front, Alt+Tab to C, B maximizes itself in the background, B back in
+    // front (the foreground path hides the dock), Win+↓ on B.
+    const B: isize = 0xB;
+    const C: isize = 0xC;
+    let mut front = FrontState::default();
+    front.moved(B, false);
+    front.front_changed(C, false);
+    front.front_changed(B, true);
+    assert!(front.moved(B, false));
+}
+
+#[test]
+fn a_window_in_front_seeded_restored_posts_nothing_when_dragged() {
+    let mut front = FrontState::default();
+    front.front_changed(0xA, false);
+    assert!(!front.moved(0xA, false));
+    assert!(front.moved(0xA, true));
+}
+
+fn screen(id: &str, x: i32, primary: bool) -> MonitorInfo {
+    MonitorInfo {
+        id: MonitorId(id.into()),
+        bounds: Rect {
+            x,
+            y: 0,
+            w: 1920,
+            h: 1080,
+        },
+        work: Rect {
+            x,
+            y: 40,
+            w: 1920,
+            h: 1040,
+        },
+        dpi_scale: 1.0,
+        primary,
+    }
+}
+
+#[test]
+fn a_maximized_window_is_placed_on_the_screen_it_was_maximized_on() {
+    let monitors = vec![screen("left", 0, true), screen("right", 1920, false)];
+    // Maximized on the right screen; its restored rectangle lies mostly on the left one.
+    let before = WindowGeometry {
+        window: (1911, 31, 1938, 1058),
+        frame: (1920, 40, 1920, 1040),
+        resizable: true,
+        maximized: true,
+    };
+    let kept = target_screens(monitors.clone(), None, &before);
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].id, MonitorId("right".into()));
+    let restored = WindowGeometry {
+        window: (900, 100, 1400, 800),
+        frame: (908, 100, 1384, 792),
+        resizable: true,
+        maximized: false,
+    };
+    let planned = plan_move(PlaceKey::LeftHalf, &window_state(&restored), &kept, None, 0).unwrap();
+    assert!(planned.outer.x >= 1920 - 8);
+}
+
+#[test]
+fn a_named_screen_wins_and_a_restored_window_keeps_every_screen() {
+    let monitors = vec![screen("left", 0, true), screen("right", 1920, false)];
+    let named = target_screens(
+        monitors.clone(),
+        Some(&MonitorId("left".into())),
+        &MAXIMIZED,
+    );
+    assert_eq!(named.len(), 1);
+    assert_eq!(named[0].id, MonitorId("left".into()));
+    assert_eq!(target_screens(monitors, None, &RESTORED).len(), 2);
 }

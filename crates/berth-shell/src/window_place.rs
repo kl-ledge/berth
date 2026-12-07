@@ -114,7 +114,9 @@ const RESTORE_POLL: Duration = Duration::from_millis(10);
 /// activates the window); this thread then polls `IsZoomed` and `GetWindowRect` every
 /// 10 ms, never sending the window a message, so a frozen application costs `bound` and
 /// no more. It waits until the window is no longer maximized and its rectangle has left
-/// the maximized one: the style changes before the window is moved.
+/// the maximized one. The second condition is a defensive assumption, not measured at
+/// the bench yet: no documentation says the window is moved by the time `IsZoomed`
+/// answers false. When the restore cannot be posted, it returns `false` at once.
 /// Sources: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-showwindowasync>,
 /// <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-iszoomed>
 ///
@@ -134,6 +136,7 @@ pub fn restore_and_wait(window: WindowHandle, bound: Duration) -> bool {
     // SAFETY: takes a window handle by value; a stale handle makes the call fail.
     if !unsafe { ShowWindowAsync(hwnd, SW_RESTORE) }.as_bool() {
         log_line(&format!("place: cannot restore window {:#x}", window.0));
+        return false;
     }
     let deadline = Instant::now() + bound;
     while Instant::now() < deadline {

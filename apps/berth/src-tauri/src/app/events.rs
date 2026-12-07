@@ -51,6 +51,7 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
         } => {
             let pid = berth_shell::window_process(window);
             hold::seen(app, Seen::Foreground { own: false, pid });
+            crate::placement::front_changed(window);
             observe(app, window, fullscreen_on);
             front::foreign_later(app, window);
             menu::later(app, |app| menu::foreground_changed(app, false));

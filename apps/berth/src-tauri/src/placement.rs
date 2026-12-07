@@ -1,32 +1,33 @@
 //! Window placement: the one path that moves another application's window to a place,
 //! and the keyboard shortcuts that lead to it.
 //!
-//! [`place`] is the single entry: the shortcuts, the active application's menu and the
-//! drag ([`drag`], through [`place_on`], which names the pointer's screen and never
-//! waits) all go through it. The geometry is `berth-core::placement`'s; the Win32 calls are
+//! Every placement goes through one path, `place_in`: the shortcuts and the active
+//! application's menu through [`place`], which may wait for a maximized window to be
+//! restored, the drag ([`drag`]) through [`place_on`], which names the pointer's screen
+//! and never waits. The geometry is `berth-core::placement`'s; the Win32 calls are
 //! `berth-shell`'s. It keeps no state of its own besides the registered shortcuts,
-//! the drag's session and the last window in front seen moving with whether it was
-//! maximized ([`moved`], which tells the core when a window in front is maximized or
-//! restored).
+//! the drag's session and the window in front ([`front`], which tells the core when a
+//! window in front is maximized or restored).
 //!
 //! Lock rule: a press runs on the hotkey thread and takes the core lock only to read the
 //! margin and the dock strip; no Win32 call happens under it.
 
 pub mod arranging;
 mod drag;
+mod front;
 mod keys;
 mod preview;
 
-use std::sync::Mutex;
 use std::time::Duration;
 
 use berth_core::layout::{MonitorId, MonitorInfo, Rect};
-use berth_core::placement::{plan_move, PlaceKey, WindowState};
+use berth_core::placement::{plan_move, screen_of, PlaceKey, WindowState};
 use berth_shell::{Chord, HotkeySet, WindowAction, WindowGeometry, WindowHandle};
 use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
-use crate::{log, windows};
+use crate::log;
+pub(crate) use front::{front_changed, moved};
 use keys::{bindings, KeyAction};
 
 /// How long a placement waits for a maximized window to be restored before placing it
@@ -65,14 +66,14 @@ fn place_in(
     if !berth_shell::placeable(window) {
         return;
     }
-    let Some(geometry) = berth_shell::window_geometry(window) else {
+    let Some(before) = berth_shell::window_geometry(window) else {
         return;
     };
     let restore = || {
         let restored = berth_shell::restore_and_wait(window, RESTORE_WAIT);
         if !restored {
             log::line(&format!(
-                "placement: window {:#x} still maximized after {} ms, placed as maximized",
+                "placement: window {:#x} not restored within {} ms, placed as maximized",
                 window.0,
                 RESTORE_WAIT.as_millis()
             ));
@@ -80,7 +81,7 @@ fn place_in(
         restored
     };
     let reread = || berth_shell::window_geometry(window);
-    let Some(geometry) = planning_geometry(geometry, may_wait, restore, reread) else {
+    let Some(geometry) = planning_geometry(before, may_wait, restore, reread) else {
         return;
     };
     let shared = app.state::<Shared>();
@@ -88,11 +89,11 @@ fn place_in(
         let core = shared.lock();
         (core.window_gap(), core.dock_strip())
     };
-    let monitors: Vec<MonitorInfo> = berth_shell::monitors()
+    let all = berth_shell::monitors()
         .iter()
         .map(app::monitor_info)
-        .filter(|m| screen.is_none_or(|id| m.id == *id))
         .collect();
+    let monitors = target_screens(all, screen, &before);
     if let Some(planned) = plan_move(key, &window_state(&geometry), &monitors, dock, gap) {
         let Rect { x, y, w, h } = planned.outer;
         berth_shell::move_window(window, (x, y, w, h), planned.restore_first);
@@ -148,35 +149,27 @@ pub fn start(app: &AppHandle, snapping_off: bool) {
     }
 }
 
-/// A window moved or changed size (the drag's hook, on its thread). When it is the window
-/// in front and [`should_observe`] says so, the core hears where it is maximized now
-/// ([`crate::bar::observe_foreground`]): maximizing or restoring a window leaves the
-/// foreground where it is, so no foreground event tells. A window that stays restored is
-/// not observed, so a drag posts nothing for it.
-pub(crate) fn moved(app: &AppHandle, window: WindowHandle) {
-    // The last window in front seen moving, and whether it was maximized then.
-    static LAST: Mutex<Option<(isize, bool)>> = Mutex::new(None);
-    if berth_shell::foreground_window() != Some(window) {
-        return;
-    }
-    let maximized = berth_shell::is_maximized(window);
-    let observe = {
-        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-        let observe = should_observe(*last, window.0, maximized);
-        *last = Some((window.0, maximized));
-        observe
+/// The screens a placement may use: the one `screen` names, else, for a window that was
+/// maximized `before` the placement restored it, the screen it was maximized on (its
+/// restored rectangle may lie mostly on another one, and a placement keeps a window on
+/// its screen), else every screen, for [`plan_move`] to pick the one holding most of it.
+fn target_screens(
+    monitors: Vec<MonitorInfo>,
+    screen: Option<&MonitorId>,
+    before: &WindowGeometry,
+) -> Vec<MonitorInfo> {
+    let kept = match screen {
+        Some(id) => Some(id.clone()),
+        None if before.maximized => {
+            let (x, y, w, h) = before.frame;
+            screen_of(Rect { x, y, w, h }, &monitors).map(|i| monitors[i].id.clone())
+        }
+        None => None,
     };
-    if observe {
-        windows::later(app, "placement", crate::bar::observe_foreground);
+    match kept {
+        Some(id) => monitors.into_iter().filter(|m| m.id == id).collect(),
+        None => monitors,
     }
-}
-
-/// Whether a move of `window`, in front and `maximized` or not, is told to the core,
-/// given the `last` window in front seen moving and whether it was maximized: when the
-/// window is another one, or its maximized state changed. Keyed to the window, as a
-/// window may come to the front already maximized and be restored at its first move.
-fn should_observe(last: Option<(isize, bool)>, window: isize, maximized: bool) -> bool {
-    last != Some((window, maximized))
 }
 
 /// The geometry to plan a placement with, from the window's `geometry` read before.
