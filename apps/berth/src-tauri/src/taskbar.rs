@@ -18,6 +18,7 @@ use tauri::AppHandle;
 use crate::bar;
 use crate::lifecycle;
 use crate::log;
+use crate::placement::arranging;
 use crate::tray;
 
 /// What this run changed in the session, and whether it is still allowed to record it.
@@ -30,6 +31,9 @@ struct State {
     /// Raw handles of the registered app bar windows (bars, then the dock), as last
     /// written in the marker.
     bar_windows: Vec<isize>,
+    /// Whether the marker asks the guard to turn Windows' snapping back on
+    /// ([`crate::placement::arranging`]).
+    arranging_taken: bool,
     /// Set by the exit: the marker is no longer written, so that a bar change late in
     /// the exit cannot bring back a marker the exit removed.
     stopping: bool,
@@ -39,6 +43,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     taskbar: None,
     autohide_was: None,
     bar_windows: Vec::new(),
+    arranging_taken: false,
     stopping: false,
 });
 
@@ -48,9 +53,14 @@ fn state() -> MutexGuard<'static, State> {
 
 /// What the guard must undo for this run, in this order: unregister the bars, let
 /// applications give their icons back to Explorer, show the native taskbar with the
-/// auto-hide state it had. Without bars there is nothing to unregister; when the taskbar
-/// is not to be hidden (`autohide_was` is `None`) there is no taskbar to show.
-pub fn marker_actions(bar_windows: &[isize], autohide_was: Option<bool>) -> Vec<RestoreAction> {
+/// auto-hide state it had, then turn Windows' snapping back on when Berth turned it off
+/// (`arranging_taken`). Without bars there is nothing to unregister; when the taskbar is
+/// not to be hidden (`autohide_was` is `None`) there is no taskbar to show.
+pub fn marker_actions(
+    bar_windows: &[isize],
+    autohide_was: Option<bool>,
+    arranging_taken: bool,
+) -> Vec<RestoreAction> {
     let mut actions = Vec::new();
     if !bar_windows.is_empty() {
         actions.push(RestoreAction::RemoveAppBars {
@@ -60,6 +70,9 @@ pub fn marker_actions(bar_windows: &[isize], autohide_was: Option<bool>) -> Vec<
     actions.push(RestoreAction::RebroadcastTaskbarCreated);
     if let Some(autohide) = autohide_was {
         actions.push(RestoreAction::ShowNativeTaskbar { autohide });
+    }
+    if arranging_taken {
+        actions.push(RestoreAction::WindowArranging { on: true });
     }
     actions
 }
@@ -125,9 +138,29 @@ pub fn bar_windows_now(windows: Vec<isize>) {
     let _ = write(&state);
 }
 
+/// Records in the marker that the guard must turn Windows' snapping back on, before
+/// Berth turns it off; returns whether the marker now holds it. Refused once the exit
+/// began.
+pub fn record_arranging() -> bool {
+    let mut state = state();
+    if state.stopping {
+        return false;
+    }
+    state.arranging_taken = true;
+    let written = write(&state);
+    if !written {
+        state.arranging_taken = false;
+    }
+    written
+}
+
 /// Writes the marker for `state`; returns whether it was written.
 fn write(state: &State) -> bool {
-    let actions = marker_actions(&state.bar_windows, state.autohide_was);
+    let actions = marker_actions(
+        &state.bar_windows,
+        state.autohide_was,
+        state.arranging_taken,
+    );
     match berth_shell::write_marker(&actions) {
         Ok(()) => true,
         Err(e) => {
@@ -205,6 +238,7 @@ fn finish(already_undone: Vec<RestoreAction>) {
         (state.taskbar.take(), state.autohide_was)
     };
     let mut undone = already_undone;
+    undone.extend(arranging::give_back());
     if let Some(taskbar) = taskbar {
         drop(taskbar);
         if let Some(autohide) = autohide_was {
@@ -221,7 +255,7 @@ mod tests {
     #[test]
     fn marker_lists_bars_then_broadcast_then_taskbar() {
         assert_eq!(
-            marker_actions(&[0x10, 0x20], Some(false)),
+            marker_actions(&[0x10, 0x20], Some(false), false),
             vec![
                 RestoreAction::RemoveAppBars {
                     windows: vec![0x10, 0x20]
@@ -233,9 +267,20 @@ mod tests {
     }
 
     #[test]
+    fn marker_gives_snapping_back_last_only_when_berth_took_it() {
+        assert_eq!(
+            marker_actions(&[], Some(false), true).last(),
+            Some(&RestoreAction::WindowArranging { on: true })
+        );
+        assert!(!marker_actions(&[], Some(false), false)
+            .iter()
+            .any(|a| matches!(a, RestoreAction::WindowArranging { .. })));
+    }
+
+    #[test]
     fn marker_keeps_the_original_autohide() {
         assert_eq!(
-            marker_actions(&[0x10], Some(true)).last(),
+            marker_actions(&[0x10], Some(true), false).last(),
             Some(&RestoreAction::ShowNativeTaskbar { autohide: true })
         );
     }
@@ -243,7 +288,7 @@ mod tests {
     #[test]
     fn marker_without_bars_has_nothing_to_unregister() {
         assert_eq!(
-            marker_actions(&[], Some(false)),
+            marker_actions(&[], Some(false), false),
             vec![
                 RestoreAction::RebroadcastTaskbarCreated,
                 RestoreAction::ShowNativeTaskbar { autohide: false },
@@ -254,7 +299,7 @@ mod tests {
     #[test]
     fn marker_of_a_taskbar_left_alone_shows_none() {
         assert_eq!(
-            marker_actions(&[0x10], None),
+            marker_actions(&[0x10], None, false),
             vec![
                 RestoreAction::RemoveAppBars {
                     windows: vec![0x10]

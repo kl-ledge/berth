@@ -129,7 +129,7 @@ impl DragTracker {
     ///
     /// Always `None` once the loop is a resize. A zone on a shared edge acts
     /// only after [`SHARED_EDGE_DWELL_MS`] in the same screen and place; leaving
-    /// it restarts the wait. `now_ms` must not go backwards.
+    /// it restarts the wait. A `now_ms` that goes backwards counts as no time passed.
     pub fn update(
         &mut self,
         cursor: (i32, i32),
@@ -150,7 +150,9 @@ impl DragTracker {
             self.candidate = id;
             self.since_ms = now_ms;
         }
-        zone.filter(|z| !z.shared_edge || now_ms - self.since_ms >= SHARED_EDGE_DWELL_MS)
+        zone.filter(|z| {
+            !z.shared_edge || now_ms.saturating_sub(self.since_ms) >= SHARED_EDGE_DWELL_MS
+        })
     }
 }
 
@@ -221,6 +223,13 @@ mod tests {
         assert_eq!(t.update((3836, 1000), bigger, &ms(), Some(DOCK), 0), None);
         assert!(t.resized());
         assert_eq!(t.update((3836, 1000), F, &ms(), Some(DOCK), 10), None);
+    }
+
+    #[test]
+    fn a_clock_that_goes_back_does_not_panic_and_waits() {
+        let mut t = DragTracker::new(F);
+        assert_eq!(key(&mut t, (3, 1000), 500), None);
+        assert_eq!(key(&mut t, (3, 1000), 100), None);
     }
 
     #[test]

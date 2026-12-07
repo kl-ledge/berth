@@ -175,7 +175,7 @@ mod tests {
     fn dock_window_is_in_the_marker() {
         let windows = marker_windows(vec![0x10, 0x20], Some(WindowHandle(0x30)));
         assert_eq!(
-            marker_actions(&windows, Some(false))[0],
+            marker_actions(&windows, Some(false), false)[0],
             RestoreAction::RemoveAppBars {
                 windows: vec![0x10, 0x20, 0x30]
             }

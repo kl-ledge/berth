@@ -2,15 +2,19 @@
 //! and the keyboard shortcuts that lead to it.
 //!
 //! [`place`] is the single entry: the shortcuts, the active application's menu and the
-//! drag all go through it. The geometry is `berth-core::placement`'s; the Win32 calls are
-//! `berth-shell`'s. It keeps no state of its own besides the registered shortcuts.
+//! drag ([`drag`], through [`place_on`], which names the pointer's screen) all go
+//! through it. The geometry is `berth-core::placement`'s; the Win32 calls are
+//! `berth-shell`'s. It keeps no state of its own besides the registered shortcuts
+//! and the drag's session.
 //!
 //! Lock rule: a press runs on the hotkey thread and takes the core lock only to read the
 //! margin and the dock strip; no Win32 call happens under it.
 
+pub mod arranging;
+mod drag;
 mod keys;
 
-use berth_core::layout::{MonitorInfo, Rect};
+use berth_core::layout::{MonitorId, MonitorInfo, Rect};
 use berth_core::placement::{plan_move, PlaceKey, WindowState};
 use berth_shell::{Chord, HotkeySet, WindowAction, WindowGeometry, WindowHandle};
 use tauri::{AppHandle, Manager};
@@ -24,6 +28,13 @@ use keys::{bindings, KeyAction};
 /// Gives up on a window Berth may not place (see [`berth_shell::placeable`]) or that no
 /// longer exists. Never waits for the window's thread, so it may run on the hotkey thread.
 pub fn place(app: &AppHandle, window: WindowHandle, key: PlaceKey) {
+    place_on(app, window, key, None);
+}
+
+/// Puts `window` in `key`'s place on `screen`, or, without one, on the screen it mostly
+/// sits on, as [`place`] does. A drag names the pointer's screen: near an edge shared
+/// with another screen, most of the window may hang over the neighbour.
+pub fn place_on(app: &AppHandle, window: WindowHandle, key: PlaceKey, screen: Option<&MonitorId>) {
     if !berth_shell::placeable(window) {
         return;
     }
@@ -38,6 +49,7 @@ pub fn place(app: &AppHandle, window: WindowHandle, key: PlaceKey) {
     let monitors: Vec<MonitorInfo> = berth_shell::monitors()
         .iter()
         .map(app::monitor_info)
+        .filter(|m| screen.is_none_or(|id| m.id == *id))
         .collect();
     if let Some(planned) = plan_move(key, &window_state(&geometry), &monitors, dock, gap) {
         let Rect { x, y, w, h } = planned.outer;
@@ -45,11 +57,11 @@ pub fn place(app: &AppHandle, window: WindowHandle, key: PlaceKey) {
     }
 }
 
-/// Registers the placement shortcuts and keeps them as managed state, for the app's life.
-/// Records in the core the Ctrl Alt ones another application holds, then publishes; a
-/// Win one held elsewhere only gets a line in the run log, as the settings page does not
-/// list them. Blocks while the hotkey thread registers: call it at start, never from a
-/// press.
+/// Registers the placement shortcuts and keeps them as managed state, for the app's life,
+/// then installs the drag's hook ([`drag::start`]). Records in the core the Ctrl Alt ones
+/// that could not be registered (all eight when the set itself fails), then publishes; a
+/// Win one only gets a line in the run log, as the settings page does not list them.
+/// Blocks while the hotkey thread registers: call it at start, never from a press.
 pub fn start(app: &AppHandle) {
     let bound = bindings();
     let chords = bound.iter().map(|&(chord, _)| chord).collect();
@@ -66,15 +78,23 @@ pub fn start(app: &AppHandle) {
             let (places, wins) = split_taken(&bound, &taken);
             for chord in wins {
                 log::line(&format!(
-                    "placement: {} is held by another application",
+                    "placement: {} could not be registered",
                     keys::win_label(chord)
                 ));
             }
             app.state::<Shared>().lock().set_place_keys_taken(places);
             app::sync_and_publish_later(app);
         }
-        Err(e) => log::line(&format!("placement: shortcuts: {e}")),
+        Err(e) => {
+            log::line(&format!("placement: shortcuts: {e}"));
+            // None registered: the Fenêtres page says so for all eight.
+            app.state::<Shared>()
+                .lock()
+                .set_place_keys_taken(PlaceKey::ALL.to_vec());
+            app::sync_and_publish_later(app);
+        }
     }
+    drag::start(app);
 }
 
 /// Carries out a press on the window in front.

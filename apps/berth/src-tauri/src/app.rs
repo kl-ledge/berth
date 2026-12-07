@@ -135,6 +135,7 @@ pub fn setup(app: &mut App) {
     };
     let guarded = lifecycle::arm_guard();
     taskbar::start(guarded);
+    placement::arranging::take_over(guarded);
     lifecycle::align_autostart(settings.autostart);
     let monitor_ids: Vec<MonitorId> = monitors.iter().map(|m| m.id.clone()).collect();
     let shared = Shared {
