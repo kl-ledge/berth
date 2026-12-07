@@ -30,6 +30,7 @@ mod media;
 mod menu;
 mod png;
 mod publish;
+mod search;
 mod startup;
 mod status;
 mod surface;
@@ -115,6 +116,15 @@ fn main() {
             commands::dock::set_dock_magnify,
             commands::session::session_action,
             commands::session::recycle_bin_is_empty,
+            commands::search::open_search,
+            commands::search::search_query,
+            commands::search::search_files,
+            commands::search::search_open,
+            commands::search::search_close,
+            commands::search::search_resize,
+            commands::search::search_glass,
+            commands::search::search_icon,
+            commands::search::set_search_hotkey,
         ])
         .setup(|app| {
             app::setup(app);

@@ -9,7 +9,8 @@
     "fullscreenHidesBar": true,
     "dockPct": 100,
     "dockGap": 12,
-    "dockMagnify": true
+    "dockMagnify": true,
+    "searchHotkey": true
   },
   "tiles": [
     {
@@ -139,6 +140,9 @@
     "pct": 100,
     "gap": 12,
     "magnify": true
+  },
+  "search": {
+    "hotkey": "off"
   },
   "appVersion": "0.1.0"
 }

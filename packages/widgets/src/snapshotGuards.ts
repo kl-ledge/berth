@@ -14,6 +14,7 @@ import type {
   MonitorBrightness,
   NetworkView,
   OutputView,
+  SearchView,
   SettingsView,
   Snapshot,
   StatusView,
@@ -67,7 +68,16 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.fullscreenHidesBar === "boolean" &&
     typeof value.dockPct === "number" &&
     typeof value.dockGap === "number" &&
-    typeof value.dockMagnify === "boolean"
+    typeof value.dockMagnify === "boolean" &&
+    typeof value.searchHotkey === "boolean"
+  );
+}
+
+const HOTKEY_STATES: readonly string[] = ["active", "taken", "off"];
+
+function isSearch(value: unknown): value is SearchView {
+  return (
+    isRecord(value) && typeof value.hotkey === "string" && HOTKEY_STATES.includes(value.hotkey)
   );
 }
 
@@ -256,6 +266,7 @@ export function isSnapshot(value: unknown): value is Snapshot {
     (value.media === null || isMedia(value.media)) &&
     isBar(value.bar) &&
     isDock(value.dock) &&
+    isSearch(value.search) &&
     typeof value.appVersion === "string"
   );
 }

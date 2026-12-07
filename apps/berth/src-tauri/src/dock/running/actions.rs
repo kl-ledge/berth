@@ -90,11 +90,13 @@ pub fn click(app: &AppHandle, key: &AppKey, new_instance: bool) -> Result<(), Re
     });
     match decide(&windows, front, new_instance) {
         Click::Launch => {
-            if let Err(e) = berth_shell::launch(&target) {
+            if let Err(e) = berth_shell::launch(&berth_shell::Launch::File(target.clone())) {
                 log::line(&format!("dock: launch {target}: {e}"));
             }
         }
-        Click::Activate(window) => berth_shell::activate(window),
+        Click::Activate(window) => {
+            berth_shell::activate(window);
+        }
         Click::Minimize(window) => berth_shell::act(window, WindowAction::Minimize),
     }
     Ok(())

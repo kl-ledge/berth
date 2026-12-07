@@ -173,15 +173,16 @@ pub fn is_maximized(window: WindowHandle) -> bool {
     unsafe { IsZoomed(window.hwnd()) }.as_bool()
 }
 
-/// Brings `window` to the front, restoring it first when minimized.
+/// Brings `window` to the front, restoring it first when minimized; returns whether
+/// Windows gave it the foreground.
 ///
 /// Windows grants the foreground under the conditions documented on [`give_foreground`];
 /// otherwise the window's taskbar button flashes instead.
-pub fn activate(window: WindowHandle) {
+pub fn activate(window: WindowHandle) -> bool {
     if is_minimized(window) {
         show_async(window.hwnd(), SW_RESTORE);
     }
-    give_foreground(window);
+    give_foreground(window)
 }
 
 /// Whether `window` is minimized; `false` for a window that no longer exists.

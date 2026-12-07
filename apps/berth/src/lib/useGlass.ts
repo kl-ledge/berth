@@ -2,16 +2,16 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useEffect, useState } from "react";
 
 /**
- * Whether Windows' acrylic stands behind this window's glass surface now, as Rust reports
- * it: on each change through `event`, and once through `ask`. A surface is see-through
- * only while it is, since Rust records the acrylic only once DWM accepted it. Subscribes
- * before asking, so no change is missed; a report that arrives first wins over the slower
- * reply.
- * @param event - The window event Rust sends at each change, with a boolean payload.
- * @param ask - The command that answers the current state.
+ * Whether Windows' acrylic is behind this window now, as Rust reports it: by `event` on
+ * each change, and by `ask` for the current state. A surface is see-through only while it
+ * is, so that it never shows the raw desktop behind a window whose acrylic is off.
+ * Subscribes before asking, so no change is missed; a report that arrives first wins over
+ * the slower reply.
+ * @param event - The event Rust sends to this window; its payload is a boolean.
+ * @param ask - Asks Rust for the current state; a stable function.
  * @returns `true` while the acrylic is on; `false` until Rust says so.
  * @example
- * const glass = useGlass("dock-glass", intents.dockGlass);
+ * const glass = useGlass("search-glass", intents.searchGlass);
  */
 export function useGlass(event: string, ask: () => Promise<boolean>): boolean {
   const [glass, setGlass] = useState(false);
@@ -28,7 +28,7 @@ export function useGlass(event: string, ask: () => Promise<boolean>): boolean {
         (on) => {
           if (live && !fresh) setGlass(on === true);
         },
-        (error: unknown) => console.error(`${event} failed`, error),
+        (error: unknown) => console.error(`${event}: asking failed`, error),
       ),
     );
     return () => {

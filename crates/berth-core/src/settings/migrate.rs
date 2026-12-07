@@ -9,8 +9,13 @@ use crate::SETTINGS_VERSION;
 /// Upgrades a settings document written at schema version `from` to the
 /// current [`Settings`], clamping out-of-range values.
 ///
-/// Version 1 documents lack the top bar fields and version 2 documents lack the
-/// dock fields; they take their defaults.
+/// Each version only added fields. A document of an earlier version lacks them, and they
+/// take their defaults as it is read (`#[serde(default)]` on [`Settings`]), so one read
+/// covers every step:
+///
+/// - 1 → 2: the top bar (`barPct`, `fullscreenHidesBar`, `trayPinned`);
+/// - 2 → 3: the dock (`dockPct`, `dockGap`, `dockMagnify`, `dock`);
+/// - 3 → 4: the search shortcut (`searchHotkey`, on).
 ///
 /// # Errors
 ///
@@ -54,7 +59,7 @@ mod tests {
     #[test]
     fn v1_document_migrates_with_bar_defaults() {
         let s = migrate(serde_json::json!({"version":1,"widgetPct":120}), 1).unwrap();
-        assert_eq!(s.version, 3);
+        assert_eq!(s.version, 4);
         assert_eq!(s.widget_pct, 120);
         assert_eq!(s.bar_pct, 100);
         assert!(s.fullscreen_hides_bar);
@@ -64,8 +69,80 @@ mod tests {
     #[test]
     fn v2_document_migrates_with_dock_defaults() {
         let s = migrate(serde_json::json!({"version":2,"barPct":120}), 2).unwrap();
-        assert_eq!(s.version, 3);
+        assert_eq!(s.version, 4);
         assert_eq!(s.bar_pct, 120);
         assert_eq!(s.dock, crate::dock::default_dock());
+    }
+
+    /// The fields each step added, at their defaults.
+    fn assert_new_defaults(s: &Settings, from: u32) {
+        if from < 2 {
+            assert_eq!(
+                (s.bar_pct, s.fullscreen_hides_bar),
+                (100, true),
+                "from {from}"
+            );
+            assert!(s.tray_pinned.is_empty(), "from {from}");
+        }
+        if from < 3 {
+            assert_eq!(
+                (s.dock_pct, s.dock_gap, s.dock_magnify),
+                (100, 12, true),
+                "from {from}"
+            );
+            assert_eq!(s.dock, crate::dock::default_dock(), "from {from}");
+        }
+        assert!(s.search_hotkey, "from {from}");
+    }
+
+    #[test]
+    fn v1_v2_and_v3_documents_reach_v4_with_every_new_default() {
+        let documents = [
+            (1, serde_json::json!({"version":1,"widgetPct":120})),
+            (
+                2,
+                serde_json::json!({"version":2,"widgetPct":120,"barPct":110}),
+            ),
+            (
+                3,
+                serde_json::json!({"version":3,"widgetPct":120,"barPct":110,"dockPct":130}),
+            ),
+        ];
+        for (from, document) in documents {
+            let s = migrate(document, from).unwrap();
+            assert_eq!(s.version, 4, "from {from}");
+            assert_eq!(s.widget_pct, 120, "from {from}");
+            assert_new_defaults(&s, from);
+        }
+    }
+
+    #[test]
+    fn v3_to_v4_turns_the_search_shortcut_on() {
+        let s = migrate(serde_json::json!({"version":3,"barPct":110}), 3).unwrap();
+        assert_eq!((s.version, s.bar_pct, s.search_hotkey), (4, 110, true));
+    }
+
+    #[test]
+    fn dock_and_search_fields_both_survive() {
+        let dock = serde_json::json!([
+            {"kind":"app","key":"exe:c:\\a.exe","name":"A","target":"C:\\a.exe"},
+            {"kind":"separator"}
+        ]);
+        let document = serde_json::json!({
+            "version": 4,
+            "dockPct": 130,
+            "dockGap": 8,
+            "dockMagnify": false,
+            "dock": dock,
+            "searchHotkey": false
+        });
+        let s = migrate(document.clone(), 4).unwrap();
+        assert_eq!((s.dock_pct, s.dock_gap, s.dock_magnify), (130, 8, false));
+        assert_eq!(serde_json::to_value(&s.dock).unwrap(), dock);
+        assert!(!s.search_hotkey);
+        let mut v3 = document;
+        v3["version"] = 3.into();
+        let s = migrate(v3, 3).unwrap();
+        assert_eq!((s.version, s.dock_pct, s.search_hotkey), (4, 130, false));
     }
 }

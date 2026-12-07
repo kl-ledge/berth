@@ -43,16 +43,13 @@ mod tests {
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
 
-    use windows::core::w;
-    use windows::Win32::Foundation::{HINSTANCE, LRESULT};
+    use windows::core::h;
+    use windows::Win32::Foundation::LRESULT;
     use windows::Win32::System::DataExchange::COPYDATASTRUCT;
-    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, RegisterClassW, HWND_MESSAGE,
-        WINDOW_EX_STYLE, WM_COPYDATA, WNDCLASSW, WS_POPUP,
-    };
+    use windows::Win32::UI::WindowsAndMessaging::{DefWindowProcW, DestroyWindow, WM_COPYDATA};
 
     use super::*;
+    use crate::hidden_window;
 
     /// # Safety
     /// Called by Windows for the test's message-only window; never reads `lp`.
@@ -66,34 +63,12 @@ mod tests {
     fn hung_window() -> HWND {
         let (sent, got) = mpsc::channel();
         std::thread::spawn(move || {
-            // SAFETY: static strings; `plain_proc` matches WNDPROC for the program's lifetime;
-            // a second registration of the class fails harmlessly; the window is message-only
-            // and is destroyed by this thread.
-            let window = unsafe {
-                let instance = HINSTANCE(GetModuleHandleW(None).unwrap().0);
-                let wc = WNDCLASSW {
-                    lpfnWndProc: Some(plain_proc),
-                    hInstance: instance,
-                    lpszClassName: w!("BerthTestHungTray"),
-                    ..Default::default()
-                };
-                RegisterClassW(&wc);
-                CreateWindowExW(
-                    WINDOW_EX_STYLE(0),
-                    w!("BerthTestHungTray"),
-                    w!("Berth test hung tray"),
-                    WS_POPUP,
-                    0,
-                    0,
-                    0,
-                    0,
-                    Some(HWND_MESSAGE),
-                    None,
-                    Some(instance),
-                    None,
-                )
-                .unwrap()
-            };
+            let window = hidden_window::message_only(
+                h!("BerthTestHungTray"),
+                h!("Berth test hung tray"),
+                Some(plain_proc),
+            )
+            .unwrap();
             sent.send(window.0 as isize).unwrap();
             std::thread::sleep(Duration::from_secs(3));
             // SAFETY: created above on this thread, destroyed once; no message is read, so the

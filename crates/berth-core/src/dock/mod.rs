@@ -14,7 +14,7 @@ pub use geometry::{
     dock_rect, dock_reserve, hover_rect, icon_logical, shell_width, DOCK_FLOAT, DOCK_ICON,
     SEPARATOR_W, SHELL_EXTRA, SHELL_PAD_X,
 };
-pub use restart::{work_area_clears_strip, Reading, StripCatchUp};
+pub use restart::{strips_clear, Reading, StripCatchUp};
 pub use view::{dock_view, DockItemView, DockView, RunningApp};
 
 /// Stable identifier of a dock app, persisted in the settings file.

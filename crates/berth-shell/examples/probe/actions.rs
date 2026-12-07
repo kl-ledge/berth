@@ -42,7 +42,7 @@ pub fn run() -> std::io::Result<()> {
         println!("step {step}");
         match step.as_str() {
             "minimize" => act(window, WindowAction::Minimize),
-            "activate" => activate(window),
+            "activate" => println!("  granted {}", activate(window)),
             "maximize" => act(window, WindowAction::ToggleMaximize),
             "snap-left" => act(window, WindowAction::SnapLeft),
             "snap-right" => act(window, WindowAction::SnapRight),

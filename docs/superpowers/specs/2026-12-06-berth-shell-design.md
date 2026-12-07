@@ -75,6 +75,7 @@ Mesuré et livré au lot 1 (ADR 0004, décision du propriétaire « Acrylique + 
 - Teintes livrées. Translucide : carte à 70 %. Verre liquide en clair : carte à 80 %. Verre liquide en sombre : #12100c à 90 %, avec un reflet à 135° deux fois plus léger. Le liseré est gardé.
 - Ces teintes du verre liquide visent un contraste d'au moins 4,5:1 pour l'encre 2. L'opaque reste inchangé.
 - Barre du haut, verre liquide en clair (R20, mesuré au lot 2) : derrière la bande, l'acrylique claire est plus grise que derrière les tuiles. À 80 %, la date (encre 2) mesurait 3,93:1 (écran paysage) et 4,07:1 (portrait). La teinte de la bande passe à **92 %** en clair : 4,82 à 4,92:1. Les tuiles gardent 80 %.
+- Panneau de recherche (lot 5, estimé, ADR 0004) : fenêtre à part, donc vraie acrylique ; sous verre la fenêtre se réduit à la carte, coins DWM de 8 px (16 px et marge de 24 px en opaque). Teintes relevées pour l'encre 2 à 4,5:1 : translucide **92 %**, verre liquide clair **92 %**, sombre #12100c à **94 %**. À mesurer au banc.
 
 Barre du haut (lot 2, R19, ADR 0004) :
 - La bande suit le réglage à chaud sur chaque écran : même acrylique, coins carrés (elle borde le haut de l'écran), seul le liseré du bas, comme dans les maquettes. En clair, le liseré du verre liquide prend la ligne du thème : le blanc à 26 % ne se voit pas sur un fond clair.
@@ -143,7 +144,7 @@ Une fenêtre « Réglages » de 780 × 500, ouverte depuis le menu Berth, avec u
 | Barre du haut | taille en % |
 | Dock | taille en %, espacement 4–24 px, loupe au survol |
 | Widgets | taille en %, un interrupteur par widget avec une ligne de description |
-| Général | lancer Berth au démarrage de Windows ; remplacer Alt+Tab ; rappel que la barre Windows revient si Berth s'arrête |
+| Général | lancer Berth au démarrage de Windows ; ouvrir la recherche avec Alt+Espace ; remplacer Alt+Tab ; rappel que la barre Windows revient si Berth s'arrête |
 | À propos | logo, nom, version |
 
 Le menu Berth gagne « Quitter Berth ».
@@ -153,6 +154,65 @@ Le menu Berth gagne « Quitter Berth ».
 Berth peut remplacer l'Alt+Tab de Windows par le sien. Un panneau centré, de la famille des autres panneaux, montre une carte par fenêtre : aperçu, icône, nom ; la carte courante porte l'anneau corail et la teinte à 18 %. Réglage dans Général : « Remplacer Alt+Tab », activé par défaut (choix du rédacteur). La maquette montre l'icône à la place de l'aperçu ; le produit affichera la vraie miniature de la fenêtre.
 
 À construire : interception du raccourci, liste des fenêtres dans l'ordre d'usage, miniatures vivantes, Maj+Alt+Tab, relâchement d'Alt pour valider. Si Berth s'arrête, l'Alt+Tab de Windows reprend sa place.
+
+## Recherche (lot 5)
+
+Décidé le 2026-12-07. Le propriétaire a validé d'avance la spécification et le plan (« Je valide d'avance les spécifications et le plan. Travaille en full autonomie », message relayé par Nova le 2026-12-06). Chaque point ci-dessous a donc été tranché par le rédacteur sur sa recommandation. Les décisions sont consignées dans `.superpowers/sdd/lot-5-ledger.md`.
+
+### Intention
+
+Le lot 2 masque la barre native, et avec elle le bouton Démarrer et la loupe. Avec la recherche de Berth, on lance une application, on ouvre une page de Paramètres ou un fichier, ou on fait un calcul, sans passer par Windows. La maquette en donne la forme : un panneau centré, un champ « Rechercher une application, un fichier, un réglage », des résultats groupés, et dans le menu Berth l'entrée « Rechercher » avec Alt Espace.
+
+### Approches considérées
+
+1. **Sources de Windows, classement par Berth (retenue).** Les applications viennent du dossier « Applications » de Windows (`shell:AppsFolder`, la liste du menu Démarrer : raccourcis et applis du Store). Les fichiers viennent de l'index de Windows Search, déjà tenu par le système. Les réglages sont une liste française écrite dans Berth. Berth ne tient aucun index : la correspondance et le classement sont purs et testés dans `berth-core`.
+2. Un index de fichiers à Berth (parcours et surveillance des dossiers de l'utilisateur). Écartée : du disque, de la mémoire et de la surveillance pour refaire ce que Windows Search fait déjà.
+3. Tout passer par Windows Search, applications comprises. Écartée : Berth ne maîtriserait plus le classement (sigles, compteur d'ouvertures), et les applis du Store y sont mal décrites.
+
+### Ce que la recherche couvre
+
+| Groupe | Source | Ouvrir (Entrée ou clic) |
+|---|---|---|
+| Applications | dossier Applications de Windows, lu au démarrage puis relu à l'ouverture si la dernière lecture date de plus de 60 s ; les entrées « Désinstaller… » / « Uninstall… » sont écartées | lance l'application (`shell:AppsFolder\<id>`) |
+| Réglages | environ 60 pages de Paramètres, titre français et mots-clés (« wifi », « bluetooth », « écran », « son »…), tenues dans `berth-core` | ouvre la page (`ms-settings:…`) |
+| Fichiers | index de Windows Search, nom de fichier contenant chacun des mots tapés, dossiers de l'utilisateur seulement, 5 au plus, les plus récemment modifiés d'abord | ouvre le fichier ; Ctrl+Entrée ouvre son dossier, fichier sélectionné |
+| Calcul | `+ − × / ^ %`, parenthèses, virgule ou point décimal, dès que le texte est une expression avec au moins un opérateur | copie le résultat dans le presse-papiers |
+| Web | une dernière ligne « Rechercher « … » sur le web » | ouvre Google dans le navigateur par défaut (choix du rédacteur) |
+
+Rien n'est envoyé hors de la machine, sauf quand on choisit la ligne Web. Si le service Windows Search manque ou ne répond pas dans le délai, le groupe Fichiers est absent et le journal le dit ; le reste fonctionne.
+
+### Ouverture
+
+- **Alt+Espace**, raccourci global enregistré par Berth (`RegisterHotKey`), et « Rechercher », avec le raccourci affiché, dans le menu Berth, entre « Réglages de Berth… » et la Corbeille, comme dans la maquette. Alt+Espace quand le panneau est ouvert le ferme.
+- La touche Windows seule et Win+S restent à Windows : pas de crochet clavier.
+- Réglages › Général : un interrupteur « Ouvrir la recherche avec Alt+Espace », activé par défaut. Si une autre application tient déjà Alt+Espace, une ligne le dit sous l'interrupteur : « Alt+Espace est déjà utilisé par une autre application. » L'entrée du menu Berth reste toujours disponible.
+
+### Affichage
+
+- Le panneau de la maquette : 640 px de large, champ de 56 px avec la loupe, rayon 16, la surface et l'ombre des menus de la barre. Une fenêtre `search`, créée cachée au démarrage puis montrée et cachée, pour qu'elle s'ouvre sans attendre.
+- Sur l'écran où se trouve la souris, centré horizontalement dans sa zone de travail, le haut de la carte à 22 % de la hauteur de cette zone (200 sur 900 dans la maquette), à l'échelle de l'écran.
+- La fenêtre prend la hauteur de son contenu. Lignes de 40 px avec une icône de 22 px, en-têtes de groupe de 12 px en encre 2. 14 lignes au plus.
+- Champ vide : « Applications », les six plus ouvertes, complétées par ordre alphabétique.
+- En tapant : « Meilleur résultat » en tête (le calcul quand le texte en est un, sinon la meilleure application ou le meilleur réglage ; jamais un fichier, qui arrive après les autres), puis Applications (5 au plus), Réglages (4), Fichiers (5), Calcul (1), Web (1). Le meilleur résultat n'est pas répété dans son groupe. Les fichiers arrivent après les autres : si la sélection n'a pas bougé depuis la dernière frappe, elle revient sur la première ligne ; sinon elle reste sur sa ligne, sans sauter.
+- Clavier : ↑ et ↓ déplacent la sélection, Entrée ouvre, Ctrl+Entrée ouvre le dossier d'un fichier, Échap ferme. La sélection revient sur la première ligne à chaque frappe. Un clic ouvre la ligne. Le motif ARIA est celui d'une liste déroulante (combobox avec `aria-activedescendant`).
+- Fermeture : Échap, Alt+Espace, un clic ailleurs (perte du focus), ou après avoir ouvert un résultat. Avec Échap ou Alt+Espace, le premier plan revient à la fenêtre qui l'avait avant. Le champ est vidé à chaque ouverture.
+- Mouvement réduit : aucune transition.
+
+### Classement
+
+- Texte comparé sans casse ni accents. Ordre des correspondances : nom identique, début du nom, début d'un mot du nom, sigle (« vsc » → Visual Studio Code), mot-clé (réglages), puis suite de lettres dans l'ordre (un mot-clé exact comme « wifi » ne doit pas perdre contre un titre qui contient ces lettres en désordre lointain). Sans aucune correspondance, l'entrée est écartée.
+- Chaque ouverture d'une application ou d'un réglage incrémente son compteur, enregistré dans le dossier de données de Berth (`usage.json`, typé et versionné). Le compteur départage et fait monter, sans jamais passer devant une meilleure correspondance de texte. Aucun historique de ce qui est tapé. Les fichiers ne sont pas comptés.
+
+### Architecture
+
+- `berth-core::search` (pur) : entrées, normalisation, correspondance et score, groupes et meilleur résultat, compteurs d'ouverture et leur format, évaluateur de calcul, liste des réglages.
+- `berth-shell` : raccourci global (fenêtre de messages, `RegisterHotKey`), lecture du dossier Applications (nom, identifiant, icône), requête de Windows Search, ouverture d'une cible (`ShellExecuteExW`, `AllowSetForegroundWindow`), presse-papiers.
+- Application : la fenêtre `search` (création, placement, focus, fermeture), des commandes minces (`search_query`, `search_files`, `search_open`, `search_close`, `search_resize`). Les résultats reviennent à la vue comme valeur de retour de `search_query` et `search_files`, avec le numéro de la requête ; seule l'ouverture du panneau est un événement, `berth://search-open`. La vue ignore toute réponse plus ancienne que sa dernière requête.
+- Réglages : `search_hotkey: bool` (défaut vrai), schéma suivant avec migration. Le numéro de version se fixe au rebase sur les lots 2 et 3.
+
+### Hors périmètre du lot 5
+
+Remplacer la touche Windows ou Win+S, un index de fichiers à Berth, la recherche dans le contenu des fichiers, les suggestions du web, un aperçu des résultats, les extensions, la conversion d'unités, l'historique des recherches, « Exécuter en tant qu'administrateur ».
 
 ## Tailles en pourcentage (demande du propriétaire)
 
@@ -252,6 +312,13 @@ Centre de contrôle (lot 4, mesuré le 2026-12-07, `docs/recette/lot-4.md`) :
 - Toujours non vérifié : plein écran exclusif, veille, verrouillage, fin de session réelle, session à distance, processus élevés, écran débranché en cours de route, batterie.
 
 Lot 3 (dock) : à écrire après la recette (`docs/recette/lot-3.md`, tâche 13). Déjà établi au banc : Explorer remonte au-dessus de sa propre réserve une fenêtre d'app bar cachée déjà posée sur sa bande quand on la montre (ADR 0007).
+
+Lot 5, mesuré pendant la tâche 7 (sonde `examples/probe/search.rs`) et à la recette du 2026-12-07 (`docs/recette/lot-5.md`), sur la release installée de l'intégration des lots 2 à 5 :
+- Applications : 199 lues en 2,85 s, toutes avec une icône de 48 px. La liste se relit à l'ouverture si la précédente a plus de 60 s.
+- Fichiers : une requête à l'index prend environ 120 ms (de 91 à 237 ms), une seule lettre 1,7 s ; d'où le seuil de deux caractères. À la frappe rapide, trois requêtes ont dépassé 2 s : elles n'ont laissé qu'une ligne de journal, et les suivantes ont eu leurs fichiers.
+- Alt+Espace était libre sur la machine.
+- Panneau : centré sur l'écran du pointeur, à son échelle (fenêtre de 860 px de large à 125 %, 1032 px à 150 %). Il ne grandit que vers le bas, et la carte ne bouge d'aucun pixel quand le nombre de lignes change (1 800 captures par écran).
+- Calcul : Entrée copie le résultat et rend le premier plan à la fenêtre d'avant.
 
 ## Lots
 

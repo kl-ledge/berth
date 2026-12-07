@@ -166,8 +166,5 @@ pub fn foreground_changed(app: &AppHandle, own: bool) {
 
 /// Posts `f` to the main thread.
 pub fn later(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'static) {
-    let handle = app.clone();
-    if let Err(e) = app.run_on_main_thread(move || f(&handle)) {
-        log::line(&format!("menu: {e}"));
-    }
+    windows::later(app, "menu", f);
 }

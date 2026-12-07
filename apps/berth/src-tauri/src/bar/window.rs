@@ -60,7 +60,7 @@ pub fn create(app: &AppHandle, label: &str, monitor: &MonitorId) -> tauri::Resul
             api.prevent_close();
             let label = label.clone();
             // Posted: the event may arrive while the bar registry is borrowed.
-            super::later(&folded, move |_| super::set_panel(&label, false, true));
+            super::later(&folded, move |_| super::set_panel(&label, false));
         }
     });
     Ok(handle)

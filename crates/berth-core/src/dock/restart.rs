@@ -1,25 +1,51 @@
-//! When tiles may move after the dock's strip was lost.
+//! When tiles may move while Berth's strips are being reserved.
 //!
-//! Explorer forgets every app bar when it restarts, so the work area covers the
-//! strip until it is reserved again. Tiles placed from that reading stay in the
-//! strip: the work-area change the reservation causes may not arrive as another
-//! display event. This module decides which readings are safe to place from. It
-//! does not reserve the strip or move a window.
+//! Berth reserves a strip at the top of every monitor (its bar) and one at the bottom of
+//! the primary (its dock). It reads the monitors it starts from before reserving them, and
+//! a restarted Explorer forgets every reservation, so for a while the work area covers the
+//! strips. The tile grid hangs from the top of the work area: tiles placed from such a
+//! reading sit as high as the missing bar strip (bench, widgets at 125 %: y = 1555 instead
+//! of 1595), and stay there, since the reservation is not followed by a display event that
+//! Berth can rely on. This module decides which readings are safe to place from. It does
+//! not reserve a strip or move a window.
 
-use crate::layout::Rect;
+use crate::bar::bar_rect;
+use crate::layout::{primary_of, MonitorInfo};
 
-/// Whether `work` already ends at or above the dock strip `reserve`.
-///
-/// The strip sits on the bottom of the monitor's bounds. A work area that still
-/// reaches into it is the one reported before the reservation comes back.
-pub fn work_area_clears_strip(work: Rect, reserve: Rect) -> bool {
-    work.y.saturating_add(work.h) <= reserve.y
+use super::dock_reserve;
+
+/// Whether every work area in `monitors` already leaves out the strips Berth reserves:
+/// the bar strip at the top of each monitor (`bar_pct`) and the dock strip at the bottom
+/// of the primary (`dock_pct`). The strips come from the monitors' bounds, like the
+/// reservations themselves.
+pub fn strips_clear(monitors: &[MonitorInfo], bar_pct: u16, dock_pct: u16) -> bool {
+    let bars = monitors.iter().all(|m| {
+        let bar = bar_rect(m, bar_pct);
+        m.work.y >= bar.y.saturating_add(bar.h)
+    });
+    let dock = primary_of(monitors)
+        .is_some_and(|m| m.work.y.saturating_add(m.work.h) <= dock_reserve(m, dock_pct).y);
+    bars && dock
 }
 
-/// Which monitor readings may move the tiles after the strip was lost.
-#[derive(Debug, Default)]
+/// Which monitor readings may move the tiles while the strips are being reserved.
+///
+/// A new value waits, as Berth starts by reserving its strips.
+#[derive(Debug)]
 pub struct StripCatchUp {
     waiting: bool,
+    /// Whether the tiles stand on a reading that clears the strips. At the start they
+    /// stand on the one taken before any reservation.
+    on_clear: bool,
+}
+
+impl Default for StripCatchUp {
+    fn default() -> Self {
+        StripCatchUp {
+            waiting: true,
+            on_clear: false,
+        }
+    }
 }
 
 /// What to do with one monitor reading.
@@ -27,37 +53,42 @@ pub struct StripCatchUp {
 pub enum Reading {
     /// Move the tiles from this reading.
     Place,
-    /// Keep the tiles where they are: the strip is not back yet.
+    /// Keep the tiles where they are: the strips are not all reserved yet.
     Hold,
 }
 
 impl StripCatchUp {
-    /// The strip was just lost. Readings that still cover it must not move the tiles.
-    pub fn lost(&mut self) {
+    /// The strips are being reserved again (Explorer restarted and forgot them). Readings
+    /// that still cover one must not move the tiles.
+    pub fn reserving(&mut self) {
         self.waiting = true;
     }
 
-    /// Decides this reading. While waiting, a reading that does not clear the strip
+    /// Decides this reading. While waiting, a reading that does not clear the strips
     /// holds the tiles; the first one that does, and every reading afterwards, places them.
     pub fn reading(&mut self, clears: bool) -> Reading {
         if self.waiting && !clears {
             return Reading::Hold;
         }
         self.waiting = false;
+        self.on_clear = clears;
         Reading::Place
     }
 
-    /// The one late reading taken after the reservation. Once a reading has already
+    /// The one late reading taken after the reservations. Once a reading has already
     /// placed the tiles, this one must not move them again: it can still be the work
-    /// area from before the strip came back. While still waiting, a clear reading
-    /// places the tiles and any other reading gives up, so a restart that never brings
-    /// the strip back does not freeze later display changes.
+    /// area from before the strips came back. While still waiting, a clear reading places
+    /// the tiles, and any other reading gives up, so strips that never come back do not
+    /// freeze later display changes. On giving up, the reading is placed only when the
+    /// tiles do not stand on a clear one (at the start, when they stand on the reading
+    /// taken before any reservation): it cannot be worse.
     pub fn retry(&mut self, clears: bool) -> Reading {
         if !self.waiting {
             return Reading::Hold;
         }
         self.waiting = false;
-        if clears {
+        if clears || !self.on_clear {
+            self.on_clear = clears;
             Reading::Place
         } else {
             Reading::Hold
@@ -68,66 +99,119 @@ impl StripCatchUp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::layout::{grid_of, Cell, MonitorId, Rect, Size};
 
-    /// The bench's primary screen at 125 %: the dock strip starts at y = 2075.
-    fn reserve() -> Rect {
-        Rect {
-            x: 0,
-            y: 2075,
-            w: 3840,
-            h: 85,
-        }
+    fn r(x: i32, y: i32, w: i32, h: i32) -> Rect {
+        Rect { x, y, w, h }
     }
 
-    fn work(y: i32, h: i32) -> Rect {
-        Rect {
-            x: 0,
-            y,
-            w: 3840,
-            h,
-        }
+    /// The bench's screens: the primary at 125 % and the portrait at 150 %, with the
+    /// primary's work area `work`.
+    fn bench(work: Rect) -> Vec<MonitorInfo> {
+        vec![
+            MonitorInfo {
+                id: MonitorId("primary".into()),
+                bounds: r(0, 0, 3840, 2160),
+                work,
+                dpi_scale: 1.25,
+                primary: true,
+            },
+            MonitorInfo {
+                id: MonitorId("portrait".into()),
+                bounds: r(-2160, 0, 2160, 3840),
+                work: r(-2160, 48, 2160, 3792),
+                dpi_scale: 1.5,
+                primary: false,
+            },
+        ]
     }
 
     #[test]
-    fn the_strip_is_clear_only_once_the_work_area_ends_at_it() {
-        // With the dock: work [0, 40, 3840×2035] ends at 2075.
-        assert!(work_area_clears_strip(work(40, 2035), reserve()));
-        // Without it: the work area runs to the screen bottom, 2160.
-        assert!(!work_area_clears_strip(work(40, 2120), reserve()));
-        assert!(!work_area_clears_strip(work(0, 2160), reserve()));
+    fn the_bench_tiles_sit_at_1555_without_the_bar_strip_and_1595_with_it() {
+        // The owner's tiles: row 6 at widgets 125 %. The grid hangs from the work area's
+        // top, so the dock strip at the bottom never moves them; the bar strip does.
+        let y = |work: Rect| {
+            let monitor = &bench(work)[0];
+            grid_of(monitor, 125)
+                .tile_rect(Cell { col: 5, row: 6 }, Size::Small)
+                .y
+        };
+        assert_eq!(y(r(0, 40, 3840, 2035)), 1595);
+        assert_eq!(y(r(0, 40, 3840, 2120)), 1595);
+        assert_eq!(y(r(0, 0, 3840, 2075)), 1555);
+        assert_eq!(y(r(0, 0, 3840, 2160)), 1555);
     }
 
     #[test]
-    fn tiles_stay_until_the_strip_is_back_then_follow_every_reading() {
+    fn the_strips_are_clear_only_once_every_work_area_leaves_them_out() {
+        // Both strips out: work [0, 40, 3840×2035] on the primary.
+        assert!(strips_clear(&bench(r(0, 40, 3840, 2035)), 100, 100));
+        // The dock strip still in.
+        assert!(!strips_clear(&bench(r(0, 40, 3840, 2120)), 100, 100));
+        // The bar strip still in: tiles placed from it sit 40 px too high (1555).
+        assert!(!strips_clear(&bench(r(0, 0, 3840, 2075)), 100, 100));
+        assert!(!strips_clear(&bench(r(0, 0, 3840, 2160)), 100, 100));
+        // The portrait's bar strip still in.
+        let mut portrait_bare = bench(r(0, 40, 3840, 2035));
+        portrait_bare[1].work = r(-2160, 0, 2160, 3840);
+        assert!(!strips_clear(&portrait_bare, 100, 100));
+    }
+
+    #[test]
+    fn a_start_holds_the_tiles_until_the_strips_are_reserved() {
+        // Berth reserves its strips after reading the monitors it starts from.
+        let mut start = StripCatchUp::default();
+        assert_eq!(start.reading(false), Reading::Hold);
+        assert_eq!(start.reading(true), Reading::Place);
+        assert_eq!(start.reading(false), Reading::Place);
+    }
+
+    #[test]
+    fn tiles_stay_until_the_strips_are_back_then_follow_every_reading() {
         let mut catch_up = StripCatchUp::default();
-        // A display change before any restart places the tiles, strip or not.
+        assert_eq!(catch_up.reading(true), Reading::Place);
+        // A display change afterwards places the tiles, strips or not.
         assert_eq!(catch_up.reading(false), Reading::Place);
 
-        catch_up.lost();
-        // The reading taken while Explorer has forgotten the dock must not move them.
+        catch_up.reserving();
+        // The reading taken while Explorer has forgotten the strips must not move them.
         assert_eq!(catch_up.reading(false), Reading::Hold);
         assert_eq!(catch_up.reading(false), Reading::Hold);
-        // The work area ends at the strip: place, and keep placing afterwards.
+        // The work area leaves the strips out: place, and keep placing afterwards.
         assert_eq!(catch_up.reading(true), Reading::Place);
         assert_eq!(catch_up.reading(false), Reading::Place);
     }
 
     #[test]
-    fn a_late_retry_places_only_while_still_waiting_and_only_when_the_strip_is_back() {
+    fn a_late_retry_places_only_while_still_waiting_and_only_when_the_strips_are_back() {
         let mut caught_up = StripCatchUp::default();
-        caught_up.lost();
+        caught_up.reserving();
         assert_eq!(caught_up.reading(true), Reading::Place);
-        // The strip is already back: a late fat reading must not move the tiles.
+        // The strips are already back: a late fat reading must not move the tiles.
         assert_eq!(caught_up.retry(false), Reading::Hold);
 
         let mut still = StripCatchUp::default();
-        still.lost();
+        still.reserving();
         assert_eq!(still.retry(true), Reading::Place);
 
         let mut never = StripCatchUp::default();
-        never.lost();
+        assert_eq!(never.reading(true), Reading::Place);
+        never.reserving();
+        // The core still holds the clear reading from before the restart: keep it.
         assert_eq!(never.retry(false), Reading::Hold);
         // Giving up lets the next real display change through.
         assert_eq!(never.reading(false), Reading::Place);
+    }
+
+    #[test]
+    fn a_start_that_gives_up_places_the_latest_reading() {
+        // At the start the core holds the reading taken before any reservation: a late
+        // reading that still covers a strip cannot be worse, so it is placed.
+        let mut start = StripCatchUp::default();
+        assert_eq!(start.reading(false), Reading::Hold);
+        assert_eq!(start.retry(false), Reading::Place);
+        // A restart after a start that never saw the strips: the same holds.
+        start.reserving();
+        assert_eq!(start.retry(false), Reading::Place);
     }
 }

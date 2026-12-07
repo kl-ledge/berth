@@ -17,7 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::app_info::is_frame_host;
-use crate::com::Com;
+use crate::com::Apartment;
 use crate::process::image_path;
 use crate::WindowHandle;
 
@@ -75,7 +75,7 @@ pub fn shows_in_taskbar(traits: WindowTraits) -> bool {
 /// A window whose process Windows does not reveal (protected), or a Store frame without an
 /// AUMID, is left out.
 pub fn task_windows() -> Vec<TaskWindow> {
-    let _com = Com::mta();
+    let _com = Apartment::mta();
     shown()
         .into_iter()
         .filter_map(|(hwnd, pid)| {

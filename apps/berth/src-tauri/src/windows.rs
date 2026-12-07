@@ -266,57 +266,17 @@ pub fn close_settings(app: &AppHandle) {
 
 /// Posts [`open_settings`] to the main thread.
 pub fn open_settings_later(app: &AppHandle, page: Option<SettingsPage>) {
+    later(app, "settings window", move |app| open_settings(app, page));
+}
+
+/// Posts `f` to the main thread; a failure to post is logged after `prefix`, the
+/// caller's own log prefix.
+pub fn later(app: &AppHandle, prefix: &'static str, f: impl FnOnce(&AppHandle) + Send + 'static) {
     let handle = app.clone();
-    if let Err(e) = app.run_on_main_thread(move || open_settings(&handle, page)) {
-        crate::log::line(&format!("settings window: {e}"));
+    if let Err(e) = app.run_on_main_thread(move || f(&handle)) {
+        crate::log::line(&format!("{prefix}: {e}"));
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_new_window_starts_on_the_requested_page() {
-        assert_eq!(
-            settings_opening(false, Some(SettingsPage::Widgets)),
-            SettingsOpening::Create(SettingsPage::Widgets)
-        );
-    }
-
-    #[test]
-    fn a_new_window_without_a_page_starts_on_appearance() {
-        assert_eq!(
-            settings_opening(false, None),
-            SettingsOpening::Create(SettingsPage::Appearance)
-        );
-    }
-
-    #[test]
-    fn an_open_window_switches_to_the_requested_page() {
-        assert_eq!(
-            settings_opening(true, Some(SettingsPage::Widgets)),
-            SettingsOpening::Show(Some(SettingsPage::Widgets))
-        );
-    }
-
-    #[test]
-    fn page_names_match_the_strings_the_views_use() {
-        for (page, name) in [
-            (SettingsPage::TopBar, "topbar"),
-            (SettingsPage::Windows, "windows"),
-        ] {
-            assert_eq!(page.as_str(), name);
-            assert_eq!(serde_json::to_string(&page).unwrap(), format!("\"{name}\""));
-            assert_eq!(
-                serde_json::from_str::<SettingsPage>(&format!("\"{name}\"")).unwrap(),
-                page
-            );
-        }
-    }
-
-    #[test]
-    fn an_open_window_without_a_page_keeps_its_page() {
-        assert_eq!(settings_opening(true, None), SettingsOpening::Show(None));
-    }
-}
+mod tests;

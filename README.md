@@ -74,6 +74,7 @@ A debug build has its own identity, decided at compile time, so a bench runs bes
 - Lot 2 plan: [`docs/superpowers/plans/2026-12-06-berth-lot-2-top-bar-tray.md`](docs/superpowers/plans/2026-12-06-berth-lot-2-top-bar-tray.md)
 - Lot 3 plan: [`docs/superpowers/plans/2026-12-07-berth-lot-3-dock.md`](docs/superpowers/plans/2026-12-07-berth-lot-3-dock.md)
 - Lot 4 plan: [`docs/superpowers/plans/2026-12-07-berth-lot-4-control-center.md`](docs/superpowers/plans/2026-12-07-berth-lot-4-control-center.md)
+- Lot 5 plan: [`docs/superpowers/plans/2026-12-07-berth-lot-5-search.md`](docs/superpowers/plans/2026-12-07-berth-lot-5-search.md)
 - ADRs, in `docs/adr/`:
   - 0001: state in Rust, one window per widget;
   - 0002: desktop layer as a bottom window;
@@ -82,6 +83,7 @@ A debug build has its own identity, decided at compile time, so a bench runs bes
   - 0005: top bar as app bars, native taskbar hidden (its status group section is superseded by 0008);
   - 0006: tray spy window;
   - 0007: the dock window;
-  - 0008: the control center.
+  - 0008: the control center;
+  - 0009: search sources and the Alt+Space hotkey.
 - Acceptance runs: [`docs/recette/lot-1.md`](docs/recette/lot-1.md), [`docs/recette/lot-2.md`](docs/recette/lot-2.md)
 - Mockups: `docs/mockups/`

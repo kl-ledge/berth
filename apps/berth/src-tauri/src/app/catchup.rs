@@ -1,34 +1,44 @@
-//! Where the tiles go after Explorer restarts.
+//! Where the tiles go while Berth's strips are being reserved: at the start, and after
+//! Explorer restarts.
 //!
-//! [`crate::bar::reregister_all`] reserves the dock's strip again. The tiles are
-//! placed only once the primary work area ends at that strip. Placing them from
-//! the reading taken while Explorer has forgotten the strip leaves them in it:
-//! the reservation may not be followed by another display event. One reading
-//! 500 ms later covers a work area that returns without one, and does not move
-//! the tiles when they were already placed from a clear reading.
+//! Berth reads the monitors it starts from before its bars and dock reserve their strips,
+//! and a restarted Explorer forgets every strip until [`crate::bar::reregister_all`]
+//! reserves them again. The tiles are placed only once every work area leaves the strips
+//! out ([`strips_clear`]): the grid hangs from the top of the work area, so a reading
+//! without the bar strip leaves the tiles a bar's height too high. The reservations may
+//! not be followed by a display event, so the work area is read right after them and
+//! once more 500 ms later; that late reading does not move the tiles when they were
+//! already placed from a clear one, and when it still covers a strip it is placed only if
+//! the tiles stand on no clear reading (at the start), since it cannot be worse.
 //!
 //! The 500 ms sits after the display listener's 300 ms coalescing of work-area
 //! changes (`berth_shell` events).
 
 use std::time::Duration;
 
-use berth_core::dock::{dock_reserve, work_area_clears_strip, Reading};
-use berth_core::layout::{primary_of, MonitorInfo};
+use berth_core::dock::{strips_clear, Reading};
+use berth_core::layout::MonitorInfo;
 use tauri::{AppHandle, Manager};
 
 use super::{current_monitors, sync_and_publish_later, Shared};
 
-/// How long to wait for the work area when no display event follows the reservation.
+/// How long to wait for the work area when no display event follows the reservations.
 const RETRY_AFTER: Duration = Duration::from_millis(500);
 
-/// The strip was just lost. A later reading places the tiles once it is back.
-pub(crate) fn explorer_restarted(app: &AppHandle) {
-    app.state::<Shared>().strip_catch_up().lost();
+/// The strips are being reserved (again). Holds the tiles until a reading clears them,
+/// and takes one more reading [`RETRY_AFTER`] from now.
+pub(crate) fn strips_reserving(app: &AppHandle) {
+    app.state::<Shared>().strip_catch_up().reserving();
+    retry_later(app);
+}
+
+/// The one late reading of a reservation, when the strips were still waited for.
+fn retry_later(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(RETRY_AFTER).await;
         let monitors = current_monitors();
-        let clear = strip_is_clear(&app, &monitors);
+        let clear = clear(&app, &monitors);
         let reading = app.state::<Shared>().strip_catch_up().retry(clear);
         if reading == Reading::Place {
             place(&app, monitors);
@@ -36,22 +46,25 @@ pub(crate) fn explorer_restarted(app: &AppHandle) {
     });
 }
 
-/// Places the tiles from the monitors Windows reports now, unless the strip is
-/// still missing after a restart.
+/// Places the tiles from the monitors Windows reports now, unless the strips are
+/// still being reserved.
 pub(crate) fn settle_monitors(app: &AppHandle) {
     let monitors = current_monitors();
-    let clear = strip_is_clear(app, &monitors);
+    let clear = clear(app, &monitors);
     let reading = app.state::<Shared>().strip_catch_up().reading(clear);
     if reading == Reading::Place {
         place(app, monitors);
     }
 }
 
-/// Whether the primary monitor's work area already ends at the dock strip.
-fn strip_is_clear(app: &AppHandle, monitors: &[MonitorInfo]) -> bool {
-    let pct = app.state::<Shared>().lock().settings().dock_pct;
-    primary_of(monitors)
-        .is_some_and(|monitor| work_area_clears_strip(monitor.work, dock_reserve(monitor, pct)))
+/// Whether every work area in `monitors` already leaves out the strips Berth reserves.
+fn clear(app: &AppHandle, monitors: &[MonitorInfo]) -> bool {
+    let shared = app.state::<Shared>();
+    let (bar_pct, dock_pct) = {
+        let core = shared.lock();
+        (core.settings().bar_pct, core.settings().dock_pct)
+    };
+    strips_clear(monitors, bar_pct, dock_pct)
 }
 
 /// Stores `monitors` and syncs the windows from them.

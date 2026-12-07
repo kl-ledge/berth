@@ -34,8 +34,9 @@ pub(super) fn keep_thickness(queried: RECT, thickness: i32, edge: Edge) -> RECT 
 /// once there is one. Windows moves a bar out of the space it reserves: a top-edge bar on
 /// its first show and when its own reservation grows (lot 2 acceptance run), a bottom-edge
 /// one on its first show (lot 3 bench); and nothing but `AppBar::place` may move a bar:
-/// its size may change (a panel), never its origin. `None` leaves the change as asked (no
+/// its size may change (a panel), never its origin. A plate keeps the origin
+/// `Plate::place_below` gave it the same way. `None` leaves the change as asked (no
 /// move, or nothing placed yet).
-pub(super) fn pinned_origin(moves: bool, placed: Option<(i32, i32)>) -> Option<(i32, i32)> {
+pub(crate) fn pinned_origin(moves: bool, placed: Option<(i32, i32)>) -> Option<(i32, i32)> {
     placed.filter(|_| moves)
 }

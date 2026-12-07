@@ -33,12 +33,12 @@ use berth_shell::{AppBar, AppBarNotice, Edge, WindowHandle};
 use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
-use crate::windows::place;
+use crate::windows::{self, place};
 use crate::{log, surface};
 pub use area::{close_panel, set_panel};
 use changes::{bar_changes, BarChange};
 pub use glass::glass_of;
-pub use panel::Choice;
+pub use panel::{glass_change, Choice};
 pub use session::{close_all, handles, reregister_all};
 pub(crate) use window::owner;
 
@@ -266,10 +266,7 @@ pub(crate) fn observe_foreground(app: &AppHandle) {
 
 /// Runs `f` on the main thread.
 pub fn later(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'static) {
-    let handle = app.clone();
-    if let Err(e) = app.run_on_main_thread(move || f(&handle)) {
-        log::line(&format!("bar: {e}"));
-    }
+    windows::later(app, "bar", f);
 }
 
 fn tuple(rect: Rect) -> (i32, i32, i32, i32) {

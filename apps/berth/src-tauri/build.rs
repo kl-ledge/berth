@@ -55,6 +55,15 @@ fn main() {
             "dock_close",
             "session_action",
             "recycle_bin_is_empty",
+            "open_search",
+            "search_query",
+            "search_files",
+            "search_open",
+            "search_close",
+            "search_resize",
+            "search_glass",
+            "search_icon",
+            "set_search_hotkey",
         ]),
     ))
     .expect("failed to run the Tauri build script");

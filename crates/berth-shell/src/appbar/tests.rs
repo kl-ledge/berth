@@ -3,8 +3,9 @@
 
 use super::*;
 use crate::desktop_layer::tests::{destroy, test_window};
-use windows::Win32::Foundation::RECT;
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, SET_WINDOW_POS_FLAGS};
+use windows::Win32::Foundation::{LPARAM, RECT, WPARAM};
+use windows::Win32::UI::Shell::ABN_POSCHANGED;
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, SET_WINDOW_POS_FLAGS, SWP_NOMOVE};
 
 fn rect(left: i32, top: i32, right: i32, bottom: i32) -> RECT {
     RECT {

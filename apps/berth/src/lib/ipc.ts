@@ -57,6 +57,44 @@ export interface AppWindowItem {
  */
 export type ActivateRefusal = "staleWindow";
 
+/** The kind of a search result, which is also the group it is listed in. */
+export type Kind = "app" | "setting" | "file" | "calc" | "web";
+
+/** One search result. */
+export interface Hit {
+  /** Opaque key to pass to {@link intents.searchOpen}; unique among the results of a query. */
+  key: string;
+  /** Its kind. */
+  kind: Kind;
+  /** The text of the row. */
+  title: string;
+  /** A secondary text: a file's folder, a calculation's input, « Réglages » for a setting. */
+  subtitle: string | null;
+  /** Icon to ask {@link intents.searchIcon} for; only applications carry one. */
+  iconId: string | null;
+}
+
+/** The results of one kind, best first. */
+export interface Group {
+  /** The kind of every hit of the group. */
+  kind: Kind;
+  /** Its hits. */
+  hits: Hit[];
+}
+
+/** The answer to a query, tagged with the id the view sent. */
+export interface Results {
+  /** The id of the query this answers. */
+  queryId: number;
+  /** The best result, not repeated in its group; never a file. */
+  top: Hit | null;
+  /** The groups, in display order, none empty. */
+  groups: Group[];
+}
+
+/** Why `searchOpen` did nothing: the key is not among the latest results, or Windows could not open it. */
+export type SearchRefusal = "unknownResult" | "failed";
+
 /**
  * The dock shell's rectangle in logical px from the dock view's top-left, with the view's
  * height at the measure: Rust anchors it on the window's bottom edge, which stays put
@@ -210,4 +248,25 @@ export const intents = {
   dockActivateWindow: (id: number) => invoke<void>("dock_activate_window", { id }),
   /** Asks every window of the app `key` to close. */
   dockClose: (key: AppKey) => invoke<void>("dock_close", { key }),
+  /** Opens the search panel, or closes it when it is open. */
+  openSearch: () => invoke<void>("open_search"),
+  /** Answers `text` without files; the results carry `queryId` back. */
+  searchQuery: (queryId: number, text: string) => invoke<Results>("search_query", { queryId, text }),
+  /** Answers `text` with the indexed files too (from two characters on); the results carry `queryId` back. */
+  searchFiles: (queryId: number, text: string) => invoke<Results>("search_files", { queryId, text }),
+  /**
+   * Opens result `key`, or a file's folder with the file selected when `reveal`, and closes the
+   * panel; rejects with {@link SearchRefusal}.
+   */
+  searchOpen: (key: string, reveal: boolean) => invoke<void>("search_open", { key, reveal }),
+  /** Closes the search panel and gives the foreground back to the window that had it. */
+  searchClose: () => invoke<void>("search_close"),
+  /** Fits the search window to a card `height` logical px high, without its margins. */
+  searchResize: (height: number) => invoke<void>("search_resize", { height }),
+  /** Whether Windows' acrylic is behind the search window now. */
+  searchGlass: () => invoke<boolean>("search_glass"),
+  /** The application icon `id` of a result as a data URL, or `null` when there is none. */
+  searchIcon: (id: string) => invoke<string | null>("search_icon", { id }),
+  /** Turns the Alt+Space hotkey of the search on or off. */
+  setSearchHotkey: (on: boolean) => invoke<void>("set_search_hotkey", { on }),
 };

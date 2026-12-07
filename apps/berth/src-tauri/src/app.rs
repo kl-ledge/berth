@@ -1,8 +1,9 @@
-//! Assembly of the application: settings, monitors, core and system events. The
-//! guard, start with Windows and the marker are in [`crate::lifecycle`]; the native
-//! taskbar and the exit order in [`crate::taskbar`]; the tray, the active application,
-//! the status and the brightness in [`crate::tray`], [`crate::foreground`],
-//! [`crate::status`] and [`crate::brightness`].
+//! Assembly of the application: settings, monitors and core; the system events are
+//! applied in [`events`], the tiles' wait for the strips in [`catchup`]. The guard, start
+//! with Windows and the marker are in [`crate::lifecycle`]; the native taskbar and the exit
+//! order in [`crate::taskbar`]; the tray, the active application, the status and the
+//! brightness in [`crate::tray`], [`crate::foreground`], [`crate::status`] and
+//! [`crate::brightness`].
 //!
 //! Owns the one [`Core`] behind a mutex. Every intent goes through [`intent`]:
 //! lock, call the core, save, unlock, then post [`sync_and_publish_later`].
@@ -16,17 +17,15 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use berth_core::bar::{Observation, WindowId};
 use berth_core::core::{Core, Refusal};
 use berth_core::dock::StripCatchUp;
 use berth_core::layout::{primary_of, MonitorId, MonitorInfo, Rect};
 use berth_core::settings;
 use berth_core::snapshot::Snapshot;
-use berth_shell::{EventListener, ShellEvent, WindowHandle};
+use berth_shell::EventListener;
 use tauri::{App, AppHandle, Manager};
 
 use crate::bar;
-use crate::bar::hold::{self, Seen};
 use crate::brightness;
 use crate::dock;
 use crate::foreground::{self, ActiveState};
@@ -34,8 +33,9 @@ use crate::front::{self, FrontState};
 use crate::lifecycle;
 use crate::log;
 use crate::media;
-use crate::menu::{self, MenuState};
+use crate::menu::MenuState;
 use crate::publish::publish;
+use crate::search;
 use crate::startup::{decide, settings_at_start, Start};
 use crate::taskbar;
 use crate::weather_http::{self, WeatherHttp};
@@ -47,7 +47,8 @@ pub struct Shared {
     core: Mutex<Core>,
     desktop_in_front: AtomicBool,
     settings_path: PathBuf,
-    /// After Explorer restarts, tile placement waits until the dock strip is back.
+    /// At the start and after Explorer restarts, tile placement waits until the bar and
+    /// dock strips are reserved.
     strip_catch_up: Mutex<StripCatchUp>,
 }
 
@@ -66,7 +67,7 @@ impl Shared {
         self.desktop_in_front.load(Ordering::SeqCst)
     }
 
-    /// The decision that holds tile placement until the dock strip is reserved again.
+    /// The decision that holds tile placement until the strips are reserved.
     pub(crate) fn strip_catch_up(&self) -> MutexGuard<'_, StripCatchUp> {
         self.strip_catch_up
             .lock()
@@ -141,13 +142,12 @@ pub fn setup(app: &mut App) {
         settings_path,
         strip_catch_up: Mutex::new(StripCatchUp::default()),
     };
-    let (placed, surface, bars, dock_placement) = {
+    let (surface, bars, dock_placement) = {
         let core = shared.lock();
         if save_now {
             shared.save(&core);
         }
         (
-            core.placed(),
             core.settings().surface,
             core.bar_layout(),
             core.dock_layout(),
@@ -171,8 +171,9 @@ pub fn setup(app: &mut App) {
     dock::running::start(app.handle());
     status::start(app.handle());
     brightness::start(app.handle(), monitor_ids);
+    search::start(app.handle());
     let handle = app.handle().clone();
-    match EventListener::spawn(move |event| on_event(&handle, event)) {
+    match EventListener::spawn(move |event| events::on_event(&handle, event)) {
         // Managed so that it lives as long as the app.
         Ok(listener) => {
             app.manage(listener);
@@ -181,6 +182,11 @@ pub fn setup(app: &mut App) {
     }
     bar::sync_bars(app.handle(), &bars, surface);
     dock::sync_dock(app.handle(), &dock_placement, surface);
+    search::window::follow(app.handle(), surface);
+    // The monitors read above predate the strips just reserved.
+    catchup::strips_reserving(app.handle());
+    settle_monitors(app.handle());
+    let placed = app.state::<Shared>().lock().placed();
     windows::sync(app.handle(), &placed, surface, false);
     if let Some(page) = settings_at_start(placed.len()) {
         windows::open_settings(app.handle(), Some(page));
@@ -228,6 +234,7 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
         let surface = snapshot.settings.surface;
         bar::sync_bars(&handle, &bars, surface);
         dock::sync_dock(&handle, &dock_placement, surface);
+        search::window::follow(&handle, surface);
         windows::sync(&handle, &placed, surface, shared.desktop_in_front());
         publish(&handle, &snapshot);
     });
@@ -236,83 +243,8 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
     }
 }
 
-/// Reacts to a system event; runs on the listener thread.
-fn on_event(app: &AppHandle, event: ShellEvent) {
-    let shared = app.state::<Shared>();
-    match event {
-        ShellEvent::DisplaysChanged => {
-            // Places the tiles only once the dock strip is out of the work area.
-            catchup::settle_monitors(app);
-            let ids: Vec<MonitorId> = current_monitors().iter().map(|m| m.id.clone()).collect();
-            // A screen that came back, or changed mode, may answer DDC/CI differently.
-            brightness::read(app, ids);
-        }
-        ShellEvent::ForegroundChanged {
-            window, own: true, ..
-        } => {
-            hold::seen(
-                app,
-                Seen::Foreground {
-                    own: true,
-                    pid: None,
-                },
-            );
-            front::own_later(app, window, berth_shell::secondary_button_down());
-        }
-        ShellEvent::ForegroundChanged {
-            window,
-            desktop,
-            fullscreen_on,
-            ..
-        } => {
-            let pid = berth_shell::window_process(window);
-            hold::seen(app, Seen::Foreground { own: false, pid });
-            observe(app, window, fullscreen_on);
-            front::foreign_later(app, window);
-            menu::later(app, |app| menu::foreground_changed(app, false));
-            shared.desktop_in_front.store(desktop, Ordering::SeqCst);
-            berth_shell::set_layer(&app.state::<Tiles>().all(), desktop);
-            dock::running::refresh(app);
-            // Last: it reads the application's executable.
-            foreground::foreign(app, window, desktop);
-        }
-        ShellEvent::MenuEnded => hold::seen(app, Seen::MenuEnded),
-        // Windows may end the process as soon as this returns.
-        ShellEvent::SessionEnding => taskbar::session_ending(),
-        ShellEvent::WindowObserved { window, covers } => observe(app, window, covers),
-        ShellEvent::WindowsChanged => dock::running::refresh(app),
-        ShellEvent::ExplorerRestarted => {
-            // Before the bars are registered again: a display event in between must
-            // not place the tiles from the work area that still covers the dock.
-            catchup::explorer_restarted(app);
-            taskbar::explorer_restarted(app);
-            shared.desktop_in_front.store(false, Ordering::SeqCst);
-            berth_shell::set_layer(&app.state::<Tiles>().all(), false);
-        }
-    }
-}
-
-/// Tells the core what `window` covers; syncs and publishes only when that shows or
-/// hides a bar or the dock, since a foreground change is observed too and most change
-/// nothing.
-fn observe(app: &AppHandle, window: WindowHandle, covers: Option<String>) {
-    let shared = app.state::<Shared>();
-    let changed = {
-        let mut core = shared.lock();
-        let before = (core.bar_layout(), core.dock_layout());
-        core.observe_window(Observation {
-            window: WindowId(window.0),
-            covers: covers.map(MonitorId),
-        });
-        (core.bar_layout(), core.dock_layout()) != before
-    };
-    if changed {
-        sync_and_publish_later(app);
-    }
-}
-
 mod catchup;
+mod events;
 pub(crate) use catchup::settle_monitors;
-
 #[cfg(test)]
 mod tests;

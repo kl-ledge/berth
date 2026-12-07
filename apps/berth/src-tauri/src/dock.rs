@@ -4,7 +4,7 @@
 //! [`sync_dock`] makes the window match `Core::dock_layout()`, through the pure
 //! [`changes::dock_changes`]. The window stays on its hover rectangle, at rest and
 //! while the pointer is on the shell, so the top edge never moves. While the cursor
-//! is off the shell the window lets clicks through ([`pointer`]). The guard marker,
+//! is off the shell the window lets clicks through ([`mod@pointer`]). The guard marker,
 //! the registration after an Explorer restart and the closing at the exit go through
 //! [`crate::bar`]'s session, which lists the dock after the bars. The running applications,
 //! their icons and what the dock does to them are in [`running`].

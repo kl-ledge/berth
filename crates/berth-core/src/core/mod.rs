@@ -14,6 +14,8 @@ mod dock_tests;
 mod intents;
 mod refresh;
 #[cfg(test)]
+mod scale_tests;
+#[cfg(test)]
 mod tests;
 
 use std::collections::HashMap;
@@ -30,7 +32,7 @@ use crate::layout::{
 };
 use crate::media::MediaState;
 use crate::settings::{Settings, Surface, WIDGET_PCT_MAX, WIDGET_PCT_MIN};
-use crate::snapshot::{BarView, SettingsView, Snapshot, TileView};
+use crate::snapshot::{BarView, HotkeyState, SearchView, SettingsView, Snapshot, TileView};
 use crate::weather::WeatherView;
 
 pub use crate::snapshot::ActiveApp;
@@ -74,6 +76,7 @@ pub struct Core {
     active_key: Option<AppKey>,
     pinned_icons: HashMap<AppKey, String>,
     brightness: Vec<MonitorBrightness>,
+    hotkey: HotkeyState,
     app_version: String,
 }
 
@@ -112,6 +115,7 @@ impl Core {
             active_key: None,
             pinned_icons: HashMap::new(),
             brightness: Vec::new(),
+            hotkey: HotkeyState::Off,
             app_version: app_version.to_owned(),
         };
         core.sync_brightness();
@@ -159,6 +163,7 @@ impl Core {
                 dock_pct: s.dock_pct,
                 dock_gap: s.dock_gap,
                 dock_magnify: s.dock_magnify,
+                search_hotkey: s.search_hotkey,
             },
             tiles,
             weather: self.weather.clone(),
@@ -170,6 +175,9 @@ impl Core {
                 brightness: self.brightness.clone(),
             },
             dock: self.dock_snapshot(),
+            search: SearchView {
+                hotkey: self.hotkey,
+            },
             app_version: self.app_version.clone(),
         }
     }
@@ -198,6 +206,16 @@ impl Core {
     /// Sets the widget scale, clamped to the allowed range. Stored cells stay.
     pub fn set_widget_pct(&mut self, pct: u16) {
         self.settings.widget_pct = pct.clamp(WIDGET_PCT_MIN, WIDGET_PCT_MAX);
+    }
+
+    /// Turns the global search shortcut on or off in the settings.
+    pub fn set_search_hotkey(&mut self, on: bool) {
+        self.settings.search_hotkey = on;
+    }
+
+    /// Records whether the shell managed to register the search shortcut.
+    pub fn set_hotkey_state(&mut self, state: HotkeyState) {
+        self.hotkey = state;
     }
 
     /// Turns start-with-Windows on or off.

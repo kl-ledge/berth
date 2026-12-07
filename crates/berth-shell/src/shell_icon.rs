@@ -6,12 +6,11 @@
 
 use windows::core::HSTRING;
 use windows::Win32::Foundation::SIZE;
-use windows::Win32::Graphics::Gdi::DeleteObject;
 use windows::Win32::UI::Shell::{
     IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY,
 };
 
-use crate::com::Com;
+use crate::com::Apartment;
 use crate::image::bitmap_png;
 
 /// Side, in physical pixels, at which the dock asks for icons: enough for the largest dock
@@ -26,7 +25,7 @@ pub fn target_icon_png(target: &str, px: u32) -> Option<Vec<u8>> {
     if target.is_empty() || px == 0 {
         return None;
     }
-    let _com = Com::mta();
+    let _com = Apartment::mta();
     let side = i32::try_from(px).ok()?;
     let path = HSTRING::from(target);
     // SAFETY: `path` is a NUL-terminated string that outlives the call; no bind context.
@@ -35,7 +34,7 @@ pub fn target_icon_png(target: &str, px: u32) -> Option<Vec<u8>> {
     // ICONONLY: the icon, never a thumbnail of the file's content; BIGGERSIZEOK: no wait for
     // the shell to scale when it only has a bigger image.
     // Source: <https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-ishellitemimagefactory-getimage>
-    // SAFETY: plain call; the bitmap it returns is ours and deleted below.
+    // SAFETY: plain call; the bitmap it returns is ours and `bitmap_png` deletes it.
     let bitmap = unsafe {
         factory.GetImage(
             SIZE { cx: side, cy: side },
@@ -43,10 +42,7 @@ pub fn target_icon_png(target: &str, px: u32) -> Option<Vec<u8>> {
         )
     }
     .ok()?;
-    let png = bitmap_png(bitmap);
-    // SAFETY: the bitmap came from GetImage, which hands ownership to the caller; deleted once.
-    let _ = unsafe { DeleteObject(bitmap.into()) };
-    png
+    bitmap_png(bitmap)
 }
 
 #[cfg(test)]

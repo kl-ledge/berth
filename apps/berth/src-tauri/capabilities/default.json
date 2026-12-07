@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Berth windows: tiles, settings, menu and bars may call Berth's shared commands and listen to its events. Bar-only commands are in bar.json.",
-  "windows": ["tile-*", "settings", "menu", "bar-*"],
+  "description": "Berth windows: tiles, settings, menu, bars and search may call Berth's shared commands and listen to its events. Bar-only commands are in bar.json, search-only ones in search.json.",
+  "windows": ["tile-*", "settings", "menu", "bar-*", "search"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
@@ -28,6 +28,8 @@
     "allow-set-dock-pct",
     "allow-set-dock-gap",
     "allow-set-dock-magnify",
-    "allow-set-fullscreen-hides-bar"
+    "allow-set-fullscreen-hides-bar",
+    "allow-open-search",
+    "allow-set-search-hotkey"
   ]
 }

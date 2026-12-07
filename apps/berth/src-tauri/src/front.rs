@@ -13,7 +13,6 @@ use berth_shell::WindowHandle;
 use tauri::{AppHandle, Manager};
 
 use crate::app::Shared;
-use crate::log;
 use crate::windows::{self, Tiles, SETTINGS_LABEL};
 use foreground::{Answer, Foreground, Moment, OwnWindow};
 
@@ -71,8 +70,5 @@ fn settings_handle(app: &AppHandle) -> Option<WindowHandle> {
 }
 
 fn later(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'static) {
-    let handle = app.clone();
-    if let Err(e) = app.run_on_main_thread(move || f(&handle)) {
-        log::line(&format!("front: {e}"));
-    }
+    windows::later(app, "front", f);
 }

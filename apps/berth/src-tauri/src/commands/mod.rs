@@ -8,7 +8,7 @@
 //! Here: the snapshot, the settings window, start with Windows and quitting. The tiles are
 //! in [`widgets`], the context menus in [`menu`], the bar in [`bar`], the control center in
 //! [`control`], the dock in [`dock`], the notification area and the active application in
-//! [`tray`], the session in [`session`].
+//! [`tray`], the session in [`session`], the search panel in [`search`].
 //!
 //! [`app::intent`]: crate::app::intent
 
@@ -16,6 +16,7 @@ pub mod bar;
 pub mod control;
 pub mod dock;
 pub mod menu;
+pub mod search;
 pub mod session;
 pub mod tray;
 pub mod widgets;
@@ -26,7 +27,6 @@ use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
 use crate::lifecycle;
-use crate::log;
 use crate::windows::{self, SettingsPage};
 
 /// Returns the current snapshot, for a view's first paint.
@@ -56,10 +56,7 @@ pub async fn open_settings(app: AppHandle, page: Option<SettingsPage>) {
 /// Hides the settings window; it keeps its page for the next opening.
 #[tauri::command]
 pub async fn close_settings(app: AppHandle) {
-    let handle = app.clone();
-    if let Err(e) = app.run_on_main_thread(move || windows::close_settings(&handle)) {
-        log::line(&format!("settings window: {e}"));
-    }
+    windows::later(&app, "settings window", windows::close_settings);
 }
 
 /// Quits Berth; the exit itself runs [`lifecycle::clean_exit`].

@@ -14,7 +14,10 @@
 //! [`TITLE`], lets the bench find it. Which glass it wears is [`crate::set_glass`]'s
 //! business, where it stands is its caller's; it never uses `SetWindowRgn`.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::io;
+use std::marker::PhantomData;
 
 use windows::core::w;
 use windows::Win32::Foundation::{
@@ -29,12 +32,19 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindow, RegisterClassW, SetWindowPos,
-    GW_OWNER, HTTRANSPARENT, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WM_MOUSEACTIVATE, WM_NCCALCSIZE, WM_NCHITTEST, WNDCLASSW, WS_CAPTION,
-    WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_SYSMENU,
+    GW_OWNER, HTTRANSPARENT, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_SHOWWINDOW, WINDOWPOS,
+    WINDOW_EX_STYLE, WINDOW_STYLE, WM_MOUSEACTIVATE, WM_NCCALCSIZE, WM_NCHITTEST,
+    WM_WINDOWPOSCHANGING, WNDCLASSW, WS_CAPTION, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOPMOST,
+    WS_EX_TRANSPARENT, WS_SYSMENU,
 };
 
+use crate::appbar::pinned_origin;
 use crate::WindowHandle;
+
+thread_local! {
+    /// The origin each open plate of this thread was last placed on, by window handle.
+    static ORIGINS: RefCell<HashMap<isize, (i32, i32)>> = RefCell::default();
+}
 
 /// The plate's window title, as the bench's window lister shows it.
 pub const TITLE: &str = "Berth plate";
@@ -57,6 +67,9 @@ fn styles() -> (WINDOW_STYLE, WINDOW_EX_STYLE) {
 #[derive(Debug)]
 pub struct Plate {
     handle: WindowHandle,
+    /// Keeps the plate on the thread that made it, whose window procedure reads the
+    /// origin [`Plate::place_below`] records there: not `Send`, not `Sync`.
+    _thread: PhantomData<*const ()>,
 }
 
 impl Plate {
@@ -108,6 +121,7 @@ impl Plate {
             )?;
             let plate = Plate {
                 handle: WindowHandle(hwnd.0 as isize),
+                _thread: PhantomData,
             };
             // Blur behind an empty region makes DWM compose the window with per-pixel
             // alpha and blur nothing itself: the black background is see-through, and the
@@ -134,8 +148,16 @@ impl Plate {
 
     /// Shows the plate on `rect` (x, y, width, height in physical pixels), just under
     /// `above` in the z-order, without activating it.
+    ///
+    /// From then on the plate keeps that origin through every other move, as an app bar
+    /// window placed with `AppBar::place` does: a plate standing in a strip that an app
+    /// bar reserves again is moved out of it by Windows (second integrated bench, after an
+    /// Explorer restart: the dock's plate went from y = 2075 to 2002, right above the
+    /// strip). Call it on the plate's thread, where its window procedure reads the origin.
     pub fn place_below(&self, rect: (i32, i32, i32, i32), above: WindowHandle) {
         let (x, y, w, h) = rect;
+        // A thread past its thread-locals keeps the plate unpinned rather than aborting.
+        let _ = ORIGINS.try_with(|origins| origins.borrow_mut().insert(self.handle.0, (x, y)));
         // SAFETY: integers and handles only; a stale handle makes the call fail.
         let _ = unsafe {
             SetWindowPos(
@@ -153,12 +175,14 @@ impl Plate {
 
 impl Drop for Plate {
     fn drop(&mut self) {
+        let _ = ORIGINS.try_with(|origins| origins.borrow_mut().remove(&self.handle.0));
         // SAFETY: the plate's own window, destroyed once.
         let _ = unsafe { DestroyWindow(self.handle.hwnd()) };
     }
 }
 
-/// Lets every click through to what lies under the plate, and never activates it.
+/// Lets every click through to what lies under the plate, never activates it, and keeps
+/// it on the origin [`Plate::place_below`] gave it.
 unsafe extern "system" fn plate_proc(
     hwnd: HWND,
     msg: u32,
@@ -172,6 +196,23 @@ unsafe extern "system" fn plate_proc(
         WM_NCCALCSIZE => LRESULT(0),
         WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        WM_WINDOWPOSCHANGING => {
+            // SAFETY: for this message `lParam` points to the WINDOWPOS of the coming
+            // change, which the procedure may edit.
+            // Source: <https://learn.microsoft.com/windows/win32/winmsg/wm-windowposchanging>
+            let pos = unsafe { &mut *(lparam.0 as *mut WINDOWPOS) };
+            let moves = !pos.flags.contains(SWP_NOMOVE);
+            // `try_with`: a panic here, in a window procedure, would abort the process.
+            let placed = ORIGINS
+                .try_with(|origins| origins.borrow().get(&(hwnd.0 as isize)).copied())
+                .ok()
+                .flatten();
+            if let Some((x, y)) = pinned_origin(moves, placed) {
+                (pos.x, pos.y) = (x, y);
+            }
+            // SAFETY: the default procedure of the same window, with the same arguments.
+            unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+        }
         // SAFETY: the default procedure of the same window, with the same arguments.
         _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     }
@@ -183,7 +224,7 @@ mod tests {
     use windows::Win32::Foundation::RECT;
     use windows::Win32::UI::WindowsAndMessaging::{
         GetClientRect, GetWindowLongPtrW, GetWindowRect, GetWindowTextW, IsWindow, GWL_EXSTYLE,
-        GWL_STYLE, WS_POPUP,
+        GWL_STYLE, SWP_NOZORDER, WS_POPUP,
     };
 
     #[test]
@@ -219,6 +260,30 @@ mod tests {
             (client.right, client.bottom),
             (window.right - window.left, window.bottom - window.top)
         );
+    }
+
+    #[test]
+    fn a_plate_keeps_the_origin_it_was_placed_on() {
+        let plate = Plate::open(WindowHandle(0)).expect("plate");
+        // The dock's plate at rest on the bench: on the top of the dock strip.
+        plate.place_below((1674, 2075, 492, 73), WindowHandle(0));
+        // What Windows did once Explorer restarted and the strip was reserved again
+        // (second integrated bench): it moved the plate up out of the strip.
+        crate::desktop_layer::set_window_pos(
+            plate.handle(),
+            None,
+            (1674, 2002, 492, 73),
+            SWP_NOACTIVATE | SWP_NOZORDER,
+        );
+        let mut rect = RECT::default();
+        // SAFETY: the plate's window, and a rectangle that lives for the call.
+        unsafe { GetWindowRect(plate.handle().hwnd(), &mut rect) }.expect("window rect");
+        assert_eq!(crate::monitors::rect_tuple(&rect), (1674, 2075, 492, 73));
+        // Berth's own place still moves it.
+        plate.place_below((1700, 2075, 440, 73), WindowHandle(0));
+        // SAFETY: as above.
+        unsafe { GetWindowRect(plate.handle().hwnd(), &mut rect) }.expect("window rect");
+        assert_eq!(crate::monitors::rect_tuple(&rect), (1700, 2075, 440, 73));
     }
 
     #[test]

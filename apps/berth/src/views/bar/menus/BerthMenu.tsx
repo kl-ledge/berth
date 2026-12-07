@@ -7,9 +7,10 @@ import { MenuItem, MenuRule, Popup, type MenuFrame } from "./Popup";
 const WIDTH = 250;
 
 /**
- * The menu of Berth's logo: about, settings, the Recycle Bin, the session and quitting.
- * « Vider la Corbeille… » stays grey until Windows says the bin holds something. The two
- * entries of Réglages close the menu once Réglages is open; the others close it first.
+ * The menu of Berth's logo: about, settings, search, the Recycle Bin, the session and quitting.
+ * « Vider la Corbeille… » stays grey until Windows says the bin holds something. The
+ * entries that open a Berth window (Réglages, Rechercher) close the menu once that window is
+ * open; the others close it first.
  * @param props - Where the menu sits and how it closes; see {@link MenuFrame}.
  * @returns The Berth menu.
  */
@@ -34,19 +35,21 @@ export function BerthMenu(props: MenuFrame) {
     onClose();
     send(name, call());
   };
-  // Réglages opens while the bar still holds the foreground, which Windows lets it pass
-  // on; closing first would hand the foreground back to the previous window, and Réglages
-  // would then open behind it.
+  // Réglages and the search panel open while the bar still holds the foreground, which
+  // Windows lets it pass on; closing first would hand the foreground back to the previous
+  // window, and the new window would then open behind it.
   // Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setforegroundwindow#remarks>
-  const openThenClose = (call: () => Promise<unknown>) => () => {
-    send("open_settings", call().finally(onClose));
+  const openThenClose = (name: string, call: () => Promise<unknown>) => () => {
+    send(name, call().finally(onClose));
   };
   const session = (action: SessionAction) => pick("session_action", () => intents.sessionAction(action));
 
   return (
     <Popup {...props} label="Berth" width={WIDTH}>
-      <MenuItem label="À propos de Berth" onSelect={openThenClose(() => intents.openSettings("about"))} />
-      <MenuItem label="Réglages de Berth…" onSelect={openThenClose(() => intents.openSettings())} />
+      <MenuItem label="À propos de Berth" onSelect={openThenClose("open_settings", () => intents.openSettings("about"))} />
+      <MenuItem label="Réglages de Berth…" onSelect={openThenClose("open_settings", () => intents.openSettings())} />
+      <MenuRule />
+      <MenuItem label="Rechercher" shortcut="Alt Espace" keys="Alt+Space" onSelect={openThenClose("open_search", () => intents.openSearch())} />
       <MenuRule />
       <MenuItem label="Ouvrir la Corbeille" onSelect={session("openRecycleBin")} />
       <MenuItem label="Vider la Corbeille…" disabled={binEmpty} onSelect={session("emptyRecycleBin")} />

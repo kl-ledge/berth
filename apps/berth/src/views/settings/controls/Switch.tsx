@@ -6,6 +6,8 @@ export interface SwitchProps {
   label: string;
   /** A line under the label, if any. */
   description?: string;
+  /** The id of a line elsewhere on the page that also describes the switch, if any. */
+  describedBy?: string;
   /** Whether the switch is on; it shows the snapshot, never its own state. */
   checked: boolean;
   /** Called with the wanted state when the switch is flipped. */
@@ -16,14 +18,15 @@ export interface SwitchProps {
  * A settings row with a 36 × 20 switch (`role="switch"`), as in the mockup.
  * @param props - See {@link SwitchProps}.
  */
-export function Switch({ label, description, checked, onChange }: SwitchProps) {
-  const describedBy = useId();
+export function Switch({ label, description, describedBy, checked, onChange }: SwitchProps) {
+  const descriptionId = useId();
+  const describers = [description ? descriptionId : undefined, describedBy].filter(Boolean).join(" ");
   return (
     <div className="berth-row berth-switch-row">
       <span>
         <span className="berth-row-label">{label}</span>
         {description && (
-          <span id={describedBy} className="berth-row-desc">
+          <span id={descriptionId} className="berth-row-desc">
             {description}
           </span>
         )}
@@ -34,7 +37,7 @@ export function Switch({ label, description, checked, onChange }: SwitchProps) {
         className="berth-switch"
         aria-checked={checked}
         aria-label={label}
-        aria-describedby={description ? describedBy : undefined}
+        aria-describedby={describers || undefined}
         onClick={() => onChange(!checked)}
       >
         <span aria-hidden="true" />

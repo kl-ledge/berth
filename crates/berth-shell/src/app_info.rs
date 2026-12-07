@@ -19,7 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DestroyIcon, GetWindowTextW, GetWindowThreadProcessId,
 };
 
-use crate::com::Com;
+use crate::com::Apartment;
 use crate::image::icon_png;
 use crate::process::image_path;
 use crate::WindowHandle;
@@ -41,7 +41,7 @@ pub struct AppInfo {
 /// Reads the application that owns `window`; `None` when the window is gone or Windows
 /// does not reveal the executable of its process (a protected process).
 pub fn app_info(window: WindowHandle) -> Option<AppInfo> {
-    let _com = Com::mta();
+    let _com = Apartment::mta();
     let mut pid = 0u32;
     // SAFETY: `pid` is a valid out-pointer; a stale handle leaves it at 0.
     unsafe { GetWindowThreadProcessId(window.hwnd(), Some(&mut pid)) };

@@ -15,7 +15,13 @@ use crate::bar;
 pub async fn bar_panel(app: AppHandle, window: WebviewWindow, open: bool, give_back: Option<bool>) {
     let label = window.label().to_owned();
     let give_back = give_back.unwrap_or(true);
-    bar::later(&app, move |_| bar::set_panel(&label, open, give_back));
+    bar::later(&app, move |_| {
+        if !open && !give_back {
+            bar::close_panel(&label, bar::Choice::Page);
+        } else {
+            bar::set_panel(&label, open);
+        }
+    });
 }
 
 /// Whether Windows' acrylic is behind the calling bar window now; `false` for any other

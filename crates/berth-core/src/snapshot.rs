@@ -36,6 +36,28 @@ pub struct SettingsView {
     pub dock_gap: u16,
     /// Whether dock icons grow under the pointer.
     pub dock_magnify: bool,
+    /// Whether Berth registers its global search shortcut.
+    pub search_hotkey: bool,
+}
+
+/// Whether the search shortcut is registered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HotkeyState {
+    /// Registered and working.
+    Active,
+    /// Another program already holds the shortcut.
+    Taken,
+    /// Not registered: disabled by the user or not yet attempted.
+    Off,
+}
+
+/// What the search settings page shows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchView {
+    /// State of the global shortcut.
+    pub hotkey: HotkeyState,
 }
 
 /// The application in front, as the bar names it.
@@ -92,6 +114,8 @@ pub struct Snapshot {
     pub bar: BarView,
     /// Dock state.
     pub dock: DockView,
+    /// Search state.
+    pub search: SearchView,
     /// Berth version string.
     pub app_version: String,
 }

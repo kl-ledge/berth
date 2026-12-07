@@ -2,6 +2,7 @@ import { BarWindow } from "./views/bar/BarWindow";
 import { DockWindow } from "./views/dock/DockWindow";
 import { MenuWindow } from "./views/menu/MenuWindow";
 import { targetFromParams } from "./views/menu/target";
+import { SearchWindow } from "./views/search/SearchWindow";
 import { isSettingsPage, SettingsWindow } from "./views/settings/SettingsWindow";
 import { WidgetWindow } from "./views/widget/WidgetWindow";
 
@@ -28,6 +29,9 @@ export function App() {
   if (params.get("view") === "settings") {
     const page = params.get("page");
     return <SettingsWindow page={isSettingsPage(page) ? page : "appearance"} />;
+  }
+  if (params.get("view") === "search") {
+    return <SearchWindow />;
   }
   return <div />;
 }

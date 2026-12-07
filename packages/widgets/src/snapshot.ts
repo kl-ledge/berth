@@ -40,6 +40,8 @@ export interface SettingsView {
   dockGap: number;
   /** Whether dock icons grow under the pointer. */
   dockMagnify: boolean;
+  /** Whether Berth registers its global search shortcut. */
+  searchHotkey: boolean;
 }
 
 /** The application in front, as the bar names it. */
@@ -166,6 +168,18 @@ export interface DockView {
   magnify: boolean;
 }
 
+/**
+ * Whether the global search shortcut is registered: `active` works, `taken`
+ * means another program holds it, `off` means disabled or not yet attempted.
+ */
+export type HotkeyState = "active" | "taken" | "off";
+
+/** What the search settings page shows. */
+export interface SearchView {
+  /** Whether Alt+Space opens the search; General shows a caption when it is `taken`. */
+  hotkey: HotkeyState;
+}
+
 /** One placed widget instance. */
 export interface TileView {
   id: number;
@@ -240,5 +254,6 @@ export interface Snapshot {
   media: MediaState | null;
   bar: BarView;
   dock: DockView;
+  search: SearchView;
   appVersion: string;
 }

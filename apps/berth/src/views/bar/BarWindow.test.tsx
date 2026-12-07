@@ -35,12 +35,13 @@ test("shows the active app name and icon, « Bureau » without app", async () =>
   expect(desktop.container.querySelector(".berth-bar img")).toBeNull();
 });
 
-test("Berth menu lists the lot 2 entries and no search or window switcher", async () => {
+test("Berth menu lists Rechercher with Alt Espace, and no window switcher", async () => {
   await renderBar();
   const menu = await openMenu("Menu Berth");
   expect(items(menu)).toEqual([
     "À propos de Berth",
     "Réglages de Berth…",
+    "RechercherAlt Espace",
     "Ouvrir la Corbeille",
     "Vider la Corbeille…",
     "VerrouillerWin L",
@@ -49,7 +50,7 @@ test("Berth menu lists the lot 2 entries and no search or window switcher", asyn
     "Éteindre…",
     "Quitter Berth",
   ]);
-  expect(screen.queryByText("Rechercher")).toBeNull();
+  expect(screen.getByRole("menuitem", { name: /Rechercher/ }).getAttribute("aria-keyshortcuts")).toBe("Alt+Space");
   expect(screen.queryByText("Changer de fenêtre")).toBeNull();
   fireEvent.click(screen.getByRole("menuitem", { name: "À propos de Berth" }));
   expect(invoke).toHaveBeenCalledWith("open_settings", { page: "about" });
@@ -88,6 +89,15 @@ test("Réglages opens before the menu gives the foreground back", async () => {
       ["bar_panel", { open: false }],
     ]);
   }
+});
+
+test("Rechercher opens the search panel before the menu gives the foreground back", async () => {
+  await renderBar();
+  await openMenu("Menu Berth");
+  invoke.mockClear();
+  fireEvent.click(screen.getByRole("menuitem", { name: /Rechercher/ }));
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  expect(sent()).toEqual([["open_search"], ["bar_panel", { open: false }]]);
 });
 
 test("empty recycle bin disables « Vider la Corbeille… »", async () => {

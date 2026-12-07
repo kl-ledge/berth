@@ -13,20 +13,17 @@ use std::io;
 use std::sync::mpsc;
 use std::thread::{self, JoinHandle};
 
-use windows::core::w;
-use windows::Win32::Foundation::{
-    ERROR_CLASS_ALREADY_EXISTS, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM,
-};
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::core::{h, w};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DeregisterShellHookWindow, DestroyWindow, DispatchMessageW,
-    GetMessageW, KillTimer, PostMessageW, PostQuitMessage, RegisterClassW, RegisterShellHookWindow,
-    RegisterWindowMessageW, SetTimer, TranslateMessage, MSG, SPI_SETWORKAREA, WM_CLOSE, WM_DESTROY,
-    WM_DISPLAYCHANGE, WM_ENDSESSION, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSW, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_POPUP,
+    DefWindowProcW, DeregisterShellHookWindow, DestroyWindow, KillTimer, PostMessageW,
+    PostQuitMessage, RegisterShellHookWindow, RegisterWindowMessageW, SetTimer, SPI_SETWORKAREA,
+    WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_ENDSESSION, WM_SETTINGCHANGE, WM_TIMER,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 use crate::explorer::{explorer_tray, is_restart};
+use crate::hidden_window::{self, pump};
 use crate::log::log_line;
 use crate::WindowHandle;
 use win_events::Hooks;
@@ -184,25 +181,6 @@ fn listen(on_event: Callback, ready: mpsc::Sender<io::Result<isize>>) {
     drop(hooks);
 }
 
-/// Runs the message loop until WM_QUIT or an error.
-fn pump() {
-    let mut msg = MSG::default();
-    loop {
-        // SAFETY: `msg` is a valid MSG owned by this frame.
-        // GetMessageW returns -1 on error, which must end the loop rather than spin.
-        // Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getmessagew>
-        let got = unsafe { GetMessageW(&mut msg, None, 0, 0) }.0;
-        if got == 0 || got == -1 {
-            return;
-        }
-        // SAFETY: `msg` was just filled by GetMessageW.
-        unsafe {
-            let _ = TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-    }
-}
-
 /// Creates the hidden window that receives broadcasts.
 ///
 /// A message-only window (`HWND_MESSAGE`) would not receive `WM_DISPLAYCHANGE`,
@@ -210,51 +188,30 @@ fn pump() {
 /// a never-shown tool window gets them and stays out of the taskbar and Alt+Tab.
 /// Source: <https://learn.microsoft.com/windows/win32/winmsg/window-features#message-only-windows>
 fn create_window() -> io::Result<HWND> {
-    let class = w!("BerthShellEvents");
-    // SAFETY: plain Win32 calls with static strings; `wc` lives across RegisterClassW,
-    // and `window_proc` matches WNDPROC for the program's lifetime.
+    // SAFETY: static strings; the calls keep no pointer.
     unsafe {
-        let instance = HINSTANCE(GetModuleHandleW(None)?.0);
-        let wc = WNDCLASSW {
-            lpfnWndProc: Some(window_proc),
-            hInstance: instance,
-            lpszClassName: class,
-            ..Default::default()
-        };
-        if RegisterClassW(&wc) == 0 {
-            let error = io::Error::last_os_error();
-            if error.raw_os_error() != Some(ERROR_CLASS_ALREADY_EXISTS.0 as i32) {
-                return Err(error);
-            }
-        }
         // Explorer broadcasts this registered message after it recreates the taskbar.
         // Source: <https://learn.microsoft.com/windows/win32/shell/taskbar#taskbar-creation-notification>
         TASKBAR_CREATED.set(RegisterWindowMessageW(w!("TaskbarCreated")));
         // The shell hook messages arrive as this registered message.
         // Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-registershellhookwindow>
         SHELL_HOOK.set(RegisterWindowMessageW(w!("SHELLHOOK")));
-        let window = CreateWindowExW(
-            WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-            class,
-            w!("Berth shell events"),
-            WS_POPUP,
-            0,
-            0,
-            0,
-            0,
-            None,
-            None,
-            Some(instance),
-            None,
-        )?;
-        // Best effort, like the fullscreen hooks: without it only the shell's own fullscreen
-        // notices are missed, and the listener must keep running (see `Hooks::install`).
-        if !RegisterShellHookWindow(window).as_bool() {
-            let error = io::Error::last_os_error();
-            log_line(&format!("events: shell hook window refused: {error}"));
-        }
-        Ok(window)
     }
+    let window = hidden_window::top_level(
+        h!("BerthShellEvents"),
+        h!("Berth shell events"),
+        Some(window_proc),
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+        WS_POPUP,
+    )?;
+    // Best effort, like the fullscreen hooks: without it only the shell's own fullscreen
+    // notices are missed, and the listener must keep running (see `Hooks::install`).
+    // SAFETY: `window` was just created on this thread; no pointers.
+    if !unsafe { RegisterShellHookWindow(window) }.as_bool() {
+        let error = io::Error::last_os_error();
+        log_line(&format!("events: shell hook window refused: {error}"));
+    }
+    Ok(window)
 }
 
 /// # Safety

@@ -109,6 +109,8 @@ pub struct Settings {
     pub dock_magnify: bool,
     /// Pinned dock entries, in dock order.
     pub dock: Vec<DockEntry>,
+    /// Whether Berth registers its global search shortcut.
+    pub search_hotkey: bool,
 }
 
 impl Default for Settings {
@@ -129,6 +131,7 @@ impl Default for Settings {
             dock_gap: 12,
             dock_magnify: true,
             dock: default_dock(),
+            search_hotkey: true,
         }
     }
 }

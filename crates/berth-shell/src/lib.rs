@@ -1,6 +1,9 @@
 //! Windows integration for Berth: monitors, reserved space (top app bars), native bar,
 //! desktop layer, notification area, system media session, guard process, start with Windows,
-//! glass, the run log, and for the dock the taskbar's windows, target icons and launching.
+//! glass, the run log, screen brightness over DDC/CI, for the dock the taskbar's windows and
+//! target icons, and for the search: the installed applications, the Windows Search files
+//! index, launching a result or finding its running window, the clipboard and the global
+//! Alt+Space hotkey; both launch through `launch`.
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -14,11 +17,15 @@ mod app_info;
 #[cfg(windows)]
 mod appbar;
 #[cfg(windows)]
+mod apps;
+#[cfg(windows)]
 mod autostart;
 #[cfg(windows)]
 mod brightness;
 #[cfg(windows)]
 mod click_through;
+#[cfg(windows)]
+mod clipboard;
 #[cfg(windows)]
 mod com;
 #[cfg(windows)]
@@ -30,6 +37,8 @@ mod events;
 #[cfg(windows)]
 mod explorer;
 #[cfg(windows)]
+mod files;
+#[cfg(windows)]
 mod focus;
 #[cfg(windows)]
 mod foreground;
@@ -39,6 +48,10 @@ mod fullscreen;
 mod glass;
 #[cfg(windows)]
 mod guard;
+#[cfg(windows)]
+mod hidden_window;
+#[cfg(windows)]
+mod hotkey;
 #[cfg(windows)]
 mod image;
 #[cfg(windows)]
@@ -60,6 +73,8 @@ mod plate;
 #[cfg(windows)]
 mod process;
 #[cfg(windows)]
+mod running;
+#[cfg(windows)]
 mod session;
 #[cfg(windows)]
 mod shell_icon;
@@ -74,6 +89,8 @@ mod taskbar;
 mod tray;
 #[cfg(windows)]
 mod window_actions;
+#[cfg(windows)]
+mod worker;
 
 #[cfg(windows)]
 pub use activation::set_no_activate;
@@ -82,17 +99,23 @@ pub use app_info::{app_info, AppInfo};
 #[cfg(windows)]
 pub use appbar::{AppBar, AppBarNotice, Edge};
 #[cfg(windows)]
+pub use apps::{installed_apps, InstalledApp};
+#[cfg(windows)]
 pub use autostart::set_autostart;
 #[cfg(windows)]
 pub use brightness::{BrightnessWorker, DdcReading};
 #[cfg(windows)]
 pub use click_through::set_click_through;
 #[cfg(windows)]
+pub use clipboard::set_clipboard_text;
+#[cfg(windows)]
 pub use desktop_layer::{hide, make_desktop_tile, place, set_layer, show, show_at, WindowHandle};
 #[cfg(windows)]
 pub use drag::{cursor_position, follow_cursor, monitor_at, secondary_button_down};
 #[cfg(windows)]
 pub use events::{EventListener, ShellEvent};
+#[cfg(windows)]
+pub use files::{find_files, FoundFile};
 #[cfg(windows)]
 pub use focus::{foreground_window, give_foreground, is_own_window, window_process};
 #[cfg(windows)]
@@ -107,9 +130,11 @@ pub use guard::marker::{
 #[cfg(windows)]
 pub use guard::{restore, run_guard, spawn_guard, GUARD_ARG};
 #[cfg(windows)]
+pub use hotkey::{Hotkey, HotkeyError};
+#[cfg(windows)]
 pub use instance::{announce_exit, wait_for_exit, PreviousExit};
 #[cfg(windows)]
-pub use launch::launch;
+pub use launch::{launch, Launch};
 #[cfg(windows)]
 pub use log::{log_line, LOG_CAP};
 #[cfg(windows)]
@@ -124,6 +149,8 @@ pub use paths::{run_dir, settings_dir};
 pub use plate::{Plate, TITLE as PLATE_TITLE};
 #[cfg(windows)]
 pub use process::ProcessStamp;
+#[cfg(windows)]
+pub use running::running_window_for;
 #[cfg(windows)]
 pub use session::{recycle_bin_is_empty, run_session_action, SessionAction};
 #[cfg(windows)]

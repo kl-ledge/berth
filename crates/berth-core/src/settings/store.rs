@@ -4,12 +4,13 @@
 //! `save` is atomic.
 
 use std::fs;
-use std::io::{ErrorKind, Write};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::migrate::migrate;
 use super::schema::{Settings, SettingsError};
+use crate::fs::{sibling, write_atomic};
 use crate::SETTINGS_VERSION;
 
 /// What `load` found on disk.
@@ -83,31 +84,14 @@ fn recover(path: &Path) -> Result<LoadOutcome, SettingsError> {
     Ok(LoadOutcome::Recovered { backup })
 }
 
-/// `path` with `suffix` appended to its file name.
-fn sibling(path: &Path, suffix: &str) -> PathBuf {
-    let mut name = path.as_os_str().to_owned();
-    name.push(suffix);
-    PathBuf::from(name)
-}
-
-/// Writes `settings` to `path` through a temporary file and a rename.
+/// Writes `settings` to `path` atomically (see [`write_atomic`]).
 ///
 /// # Errors
 ///
 /// [`SettingsError::Io`] on any filesystem failure, [`SettingsError::Json`]
 /// if serialization fails.
 pub fn save(path: &Path, settings: &Settings) -> Result<(), SettingsError> {
-    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-        fs::create_dir_all(dir)?;
-    }
-    let tmp = sibling(path, ".tmp");
-    let mut file = fs::File::create(&tmp)?;
-    file.write_all(&serde_json::to_vec_pretty(settings)?)?;
-    file.sync_all()?;
-    drop(file);
-    fs::rename(&tmp, path).inspect_err(|_| {
-        let _ = fs::remove_file(&tmp);
-    })?;
+    write_atomic(path, &serde_json::to_vec_pretty(settings)?)?;
     Ok(())
 }
 
@@ -242,34 +226,34 @@ mod tests {
     }
 
     #[test]
-    fn v1_file_loads_as_v3_without_being_rewritten() {
+    fn v1_file_loads_as_current_without_being_rewritten() {
         let (_d, path) = file();
         let text = r#"{"version":1,"widgetPct":120}"#;
         fs::write(&path, text).unwrap();
         match load(&path).unwrap() {
-            LoadOutcome::Loaded(s) => assert_eq!(s.version, 3),
+            LoadOutcome::Loaded(s) => assert_eq!(s.version, crate::SETTINGS_VERSION),
             other => panic!("unexpected {other:?}"),
         }
         assert_eq!(fs::read_to_string(&path).unwrap(), text);
     }
 
     #[test]
-    fn version_4_is_newer() {
+    fn version_5_is_newer() {
         let (_d, path) = file();
-        fs::write(&path, r#"{"version":4}"#).unwrap();
+        fs::write(&path, r#"{"version":5}"#).unwrap();
         assert!(matches!(
             load(&path).unwrap(),
-            LoadOutcome::Newer { found: 4 }
+            LoadOutcome::Newer { found: 5 }
         ));
     }
 
     #[test]
-    fn v2_file_loads_as_v3_without_being_rewritten() {
+    fn v2_file_loads_as_current_without_being_rewritten() {
         let (_d, path) = file();
         let text = r#"{"version":2,"barPct":120}"#;
         fs::write(&path, text).unwrap();
         match load(&path).unwrap() {
-            LoadOutcome::Loaded(s) => assert_eq!(s.version, 3),
+            LoadOutcome::Loaded(s) => assert_eq!(s.version, crate::SETTINGS_VERSION),
             other => panic!("unexpected {other:?}"),
         }
         assert_eq!(fs::read_to_string(&path).unwrap(), text);

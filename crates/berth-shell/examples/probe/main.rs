@@ -27,6 +27,15 @@
 //! showed), then gives it back with its auto-hide state. If the probe is killed, run
 //! `berth.exe --restore`.
 //!
+//! With `--hotkey`: registers Alt+Space and prints `pressed` at each press for 20 seconds,
+//! or `taken` when another application holds it.
+//!
+//! With `--apps`: reads the Applications folder, prints the count, the first 10 names and
+//! the time taken, and writes the icons to `%TEMP%\berth-trial\test\apps\`.
+//!
+//! With `--files <text>`: asks the Windows Search index 5 times for the files whose name
+//! holds every word of `<text>`, prints the files, each duration and the median. Only reads.
+//!
 //! With `--tray`: lists the notification icons read through the spy window for 10 seconds
 //! (`--hold <seconds>` for longer)
 //! and writes their images to `%TEMP%\berth-trial\test\tray\`; `--click <exe> left|right`
@@ -55,6 +64,8 @@ mod hide_taskbar;
 #[cfg(windows)]
 mod media;
 #[cfg(windows)]
+mod search;
+#[cfg(windows)]
 mod status;
 #[cfg(windows)]
 mod tile;
@@ -72,6 +83,12 @@ fn main() -> std::io::Result<()> {
         appbar::run()
     } else if std::env::args().any(|arg| arg == "--hide-taskbar") {
         hide_taskbar::run()
+    } else if std::env::args().any(|arg| arg == "--hotkey") {
+        search::hotkey()
+    } else if std::env::args().any(|arg| arg == "--apps") {
+        search::apps()
+    } else if std::env::args().any(|arg| arg == "--files") {
+        search::files()
     } else if std::env::args().any(|arg| arg == "--tray") {
         tray::run()
     } else if std::env::args().any(|arg| arg == "--control") {

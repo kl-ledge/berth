@@ -6,7 +6,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use berth_shell::{launch, task_windows, AppIdentity, EventListener, ShellEvent};
+use berth_shell::{launch, task_windows, AppIdentity, EventListener, Launch, ShellEvent};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{GetWindowTextW, PostMessageW, WM_CLOSE};
 
@@ -31,7 +31,7 @@ pub fn run() -> io::Result<()> {
         start.elapsed().as_millis(),
         folder.display()
     );
-    launch(&folder.to_string_lossy())?;
+    launch(&Launch::File(folder.to_string_lossy().into_owned()))?;
     std::thread::sleep(Duration::from_secs(2));
     let now = task_windows();
     println!(

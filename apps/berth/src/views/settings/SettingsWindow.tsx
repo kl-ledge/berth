@@ -62,7 +62,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
         {settings && page === "dock" && <Dock settings={settings} />}
         {settings && page === "widgets" && <Widgets settings={settings} />}
         {settings && page === "windows" && <Windows settings={settings} />}
-        {settings && page === "general" && <General settings={settings} />}
+        {snapshot && settings && page === "general" && <General settings={settings} hotkey={snapshot.search.hotkey} />}
         {snapshot && page === "about" && <About version={snapshot.appVersion} />}
       </main>
     </div>
