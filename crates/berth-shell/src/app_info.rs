@@ -24,15 +24,15 @@ use crate::image::icon_png;
 use crate::process::image_path;
 use crate::WindowHandle;
 pub(crate) use version::executable_name;
-use version::{display_name, file_description};
 
 /// The application that owns a window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppInfo {
     /// Process id of the window's owner.
     pub pid: u32,
-    /// Display name: the executable's description, else its file name without extension;
-    /// for a Store application hosted by `ApplicationFrameHost.exe`, the window's title.
+    /// Display name: the executable's description, else its product name, else its file
+    /// name without extension (a name that repeats the file name does not count); for a
+    /// Store application hosted by `ApplicationFrameHost.exe`, the window's title.
     pub name: String,
     /// The executable's large icon as PNG; `None` when Windows gives none.
     pub icon_png: Option<Vec<u8>>,
@@ -54,7 +54,7 @@ pub fn app_info(window: WindowHandle) -> Option<AppInfo> {
     } else {
         None
     };
-    let name = hosted_title.unwrap_or_else(|| display_name(file_description(&path), &path));
+    let name = hosted_title.unwrap_or_else(|| executable_name(&path));
     Some(AppInfo {
         pid,
         name,
@@ -167,7 +167,7 @@ mod tests {
         assert!(took < Duration::from_secs(5), "{took:?}");
         assert_eq!(info.pid, std::process::id());
         assert_ne!(info.name, "berth-shell frozen");
-        assert_eq!(info.name, display_name(file_description(&exe), &exe));
+        assert_eq!(info.name, executable_name(&exe));
         assert!(info.icon_png.is_some_and(|png| png.starts_with(b"\x89PNG")));
         frozen.join().unwrap();
     }

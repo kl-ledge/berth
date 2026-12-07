@@ -1,5 +1,5 @@
-//! The name of an executable, read from its version resource (`FileDescription`), else
-//! its file name. Reads the file only: no window, no process.
+//! The name of an executable, read from its version resource (`FileDescription`, else
+//! `ProductName`), else its file name. Reads the file only: no window, no process.
 
 use std::ffi::c_void;
 use std::path::Path;
@@ -9,28 +9,61 @@ use windows::Win32::Storage::FileSystem::{
     GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
 };
 
-/// The name of the executable at `path`: its description, else its file name without
-/// extension; empty for an empty path. Reads the file's version resource, no window.
+/// The name of the executable at `path` ([`display_name`]); empty for an empty path.
+/// Reads the file's version resource, no window.
 pub(crate) fn executable_name(path: &str) -> String {
-    display_name(file_description(path), path)
+    display_name(version_names(path), path)
 }
 
-/// The description to show, else the file name without its extension.
-pub(super) fn display_name(description: Option<String>, path: &str) -> String {
-    description
-        .map(|d| d.trim().to_owned())
-        .filter(|d| !d.is_empty())
-        .unwrap_or_else(|| {
-            Path::new(path)
-                .file_stem()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        })
+/// The names an executable's version resource gives.
+#[derive(Debug, Default)]
+struct VersionNames {
+    /// `FileDescription`.
+    description: Option<String>,
+    /// `ProductName`.
+    product: Option<String>,
 }
 
-/// `FileDescription` of the executable's version resource, in the first language it
-/// declares that has one, else US English.
-pub(super) fn file_description(path: &str) -> Option<String> {
+/// The description, else the product name, else the file name without its extension.
+///
+/// A name that only repeats the file name says nothing: packaged applications often carry
+/// one, such as Paint from the Store, whose `FileDescription` is « mspaint.exe » and whose
+/// `ProductName` is « Paint ». The bare stem counts only as written: « Notepad » for
+/// `notepad.exe` is a name.
+fn display_name(names: VersionNames, path: &str) -> String {
+    let file = Path::new(path);
+    let stem = file
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let says_something = |name: &String| {
+        !name.is_empty()
+            && *name != stem
+            && file
+                .file_name()
+                .is_none_or(|f| !name.eq_ignore_ascii_case(&f.to_string_lossy()))
+    };
+    [names.description, names.product]
+        .into_iter()
+        .flatten()
+        .map(|name| name.trim().to_owned())
+        .find(says_something)
+        .unwrap_or(stem)
+}
+
+/// The names of the executable at `path`, from one read of its version resource.
+fn version_names(path: &str) -> VersionNames {
+    let Some(block) = version_block(path) else {
+        return VersionNames::default();
+    };
+    VersionNames {
+        description: version_string(&block, "FileDescription"),
+        product: version_string(&block, "ProductName"),
+    }
+}
+
+/// The executable's version resource; `None` when it has none.
+fn version_block(path: &str) -> Option<Vec<u8>> {
     let path = HSTRING::from(path);
     // SAFETY: `path` is a NUL-terminated UTF-16 string that outlives the call.
     let size = unsafe { GetFileVersionInfoSizeW(&path, None) };
@@ -40,15 +73,21 @@ pub(super) fn file_description(path: &str) -> Option<String> {
     let mut block = vec![0u8; size as usize];
     // SAFETY: `block` is writable for `size` bytes, the size just reported.
     unsafe { GetFileVersionInfoW(&path, None, size, block.as_mut_ptr().cast()) }.ok()?;
-    let mut languages = translations(&block);
+    Some(block)
+}
+
+/// The string `name` of a version `block`, in the first language it declares that has
+/// one, else US English.
+fn version_string(block: &[u8], name: &str) -> Option<String> {
+    let mut languages = translations(block);
     languages.push((0x0409, 0x04B0));
     languages.iter().find_map(|&(language, codepage)| {
-        let key = format!("\\StringFileInfo\\{language:04x}{codepage:04x}\\FileDescription");
-        let (ptr, len) = query(&block, &key)?;
+        let key = format!("\\StringFileInfo\\{language:04x}{codepage:04x}\\{name}");
+        let (ptr, len) = query(block, &key)?;
         // `ptr` lies inside `block` (VerQueryValueW's contract), but `len` comes from the
         // executable and is checked against the block by `string_at`.
         let offset = (ptr as usize).checked_sub(block.as_ptr() as usize)?;
-        string_at(&block, offset, len as usize)
+        string_at(block, offset, len as usize)
     })
 }
 
@@ -122,14 +161,44 @@ fn query(block: &[u8], sub_block: &str) -> Option<(*const c_void, u32)> {
 mod tests {
     use super::*;
 
+    fn names(description: Option<&str>, product: Option<&str>) -> VersionNames {
+        VersionNames {
+            description: description.map(Into::into),
+            product: product.map(Into::into),
+        }
+    }
+
     #[test]
     fn the_description_wins_over_the_file_name() {
         let notepad = r"C:\a\notepad.exe";
-        assert_eq!(display_name(Some(" Notepad ".into()), notepad), "Notepad");
-        assert_eq!(display_name(None, notepad), "notepad");
         assert_eq!(
-            display_name(Some("  ".into()), r"C:\a\Foo Bar.exe"),
+            display_name(names(Some(" Notepad "), Some("Windows")), notepad),
+            "Notepad"
+        );
+        assert_eq!(display_name(names(None, None), notepad), "notepad");
+        assert_eq!(
+            display_name(names(Some("  "), None), r"C:\a\Foo Bar.exe"),
             "Foo Bar"
+        );
+    }
+
+    #[test]
+    fn a_description_that_repeats_the_file_name_gives_way_to_the_product() {
+        // Paint from the Store: FileDescription "mspaint.exe", ProductName "Paint".
+        let paint = r"C:\Program Files\WindowsApps\Microsoft.Paint_11.2609.441.0_x64__8wekyb3d8bbwe\PaintApp\mspaint.exe";
+        assert_eq!(
+            display_name(names(Some("mspaint.exe"), Some("Paint")), paint),
+            "Paint"
+        );
+        assert_eq!(
+            display_name(names(Some("mspaint"), Some(" Paint ")), paint),
+            "Paint"
+        );
+        assert_eq!(display_name(names(None, Some("Paint")), paint), "Paint");
+        // A product that repeats the file name says nothing either.
+        assert_eq!(
+            display_name(names(Some("mspaint.exe"), Some("mspaint.exe")), paint),
+            "mspaint"
         );
     }
 
@@ -165,6 +234,8 @@ mod tests {
     #[test]
     fn a_system_executable_has_a_description() {
         let explorer = std::env::var("SystemRoot").unwrap() + r"\explorer.exe";
-        assert!(file_description(&explorer).is_some_and(|d| !d.is_empty()));
+        assert!(version_names(&explorer)
+            .description
+            .is_some_and(|d| !d.is_empty()));
     }
 }
