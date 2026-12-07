@@ -246,6 +246,7 @@ Mes choix pour le lot 1, à corriger si besoin :
   - glisser une fenêtre par sa barre de titre vers le bord gauche ou droit la pose en moitié sur un écran horizontal, vers un coin en quart, vers le haut la remplit ;
   - sur un écran vertical, le bord gauche ou droit propose le tiers à hauteur du pointeur ; les coins (le huitième haut et bas) gardent les quarts ;
   - un aperçu montre la place avant le lâcher, avec la même marge que le clavier ;
+  - Ctrl maintenu pendant le glisser affiche des zones de dépôt sur l'écran du pointeur : chaque zone est dessinée là où la fenêtre atterrira, et la survoler montre sa place exacte, marge comprise. Sur un écran horizontal, les zones sont les deux moitiés ; sur un écran vertical, les trois tiers, et les moitiés haute et basse dans une bande de 240 px autour du milieu. Les coins, « Remplir » et les deux tiers restent au clavier. Relâcher le bouton dans une zone y pose la fenêtre ; relâcher Ctrl rend le glisser normal. Pour annuler, relâcher Ctrl, puis appuyer sur Échap : Ctrl+Échap peut ouvrir le menu Démarrer. Maquette : `docs/mockups/drag-zones.md`.
   - cela remplace l'ancrage de Windows tant que Berth tourne ; Windows le retrouve quand Berth s'arrête, même brutalement (processus de garde). Détail : ADR 0011.
 - Plein écran (F11, vidéo) : la barre de cet écran et le dock se masquent, et reviennent à la sortie. Réglage pour le désactiver.
 - Fenêtre agrandie (décidé par le propriétaire le 2026-12-07) :
@@ -341,7 +342,7 @@ Ordre demandé par le propriétaire : les widgets en premier.
 | 4 | Centre de contrôle |
 | 5 | Recherche |
 | 6 | Fenêtres : placement au clavier et à la souris avec marge, fenêtre agrandie sur toute la hauteur sous la barre |
-| 6 bis | Tiers pour les écrans verticaux |
+| 6 bis | Tiers pour les écrans verticaux, zones de dépôt sous Ctrl |
 
 Chaque lot a son plan.
 

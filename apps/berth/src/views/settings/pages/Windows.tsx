@@ -72,6 +72,7 @@ export function Windows({ settings, windows }: { settings: SettingsView; windows
         ))}
       </ul>
       <p className="berth-caption">Glisser une fenêtre vers un bord ou un coin la place aussi.</p>
+      <p className="berth-caption">Ctrl maintenu pendant le glisser affiche les zones où poser la fenêtre.</p>
       <p className="berth-caption">Sur un écran vertical, les tiers s'empilent de haut en bas.</p>
       {named.length > 0 && (
         <p className="berth-caption">

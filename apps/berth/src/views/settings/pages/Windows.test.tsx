@@ -93,3 +93,8 @@ test("a place without a chord is not named", () => {
   render(<Windows settings={settingsWith()} windows={{ taken: ["bottomHalf", "firstThird"] }} />);
   expect(screen.getByText("Déjà utilisés par une autre application : Ctrl Alt D.")).toBeTruthy();
 });
+
+test("the Ctrl drop zones are told", () => {
+  render(<Windows settings={settingsWith()} windows={none} />);
+  expect(screen.getByText("Ctrl maintenu pendant le glisser affiche les zones où poser la fenêtre.")).toBeTruthy();
+});

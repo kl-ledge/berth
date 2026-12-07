@@ -28,7 +28,7 @@ The owner, relayed by Nova, asked for a three-window layout for portrait screens
 
 ### Second request: drop zones under Ctrl (tasks 6 to 9)
 
-The owner, relayed by Nova: while a window is dragged by its title bar, holding Ctrl (at any time during the drag) shows drop zones over the pointer's screen, with the margin. The hovered zone shows the preview; releasing the button in a zone places the window there; releasing Ctrl first hides the zones and gives back the normal edge drag; Esc cancels. The owner chose **spatial** zones: each zone is drawn where the window will land, hovering it shows exactly its final place, and the zones do not overlap. The selection rule was the controller's (Ruling 16); the owner then reduced the set (Ruling 27). Mockup: `docs/mockups/drag-zones.md` (bands, both screens, test points).
+The owner, relayed by Nova: while a window is dragged by its title bar, holding Ctrl (at any time during the drag) shows drop zones over the pointer's screen, with the margin. The hovered zone shows the preview; releasing the button in a zone places the window there; releasing Ctrl first hides the zones and gives back the normal edge drag; Esc cancels (release Ctrl first, Ruling 30). The owner chose **spatial** zones: each zone is drawn where the window will land, hovering it shows exactly its final place, and the zones do not overlap. The selection rule was the controller's (Ruling 16); the owner then reduced the set (Ruling 27). Mockup: `docs/mockups/drag-zones.md` (bands, both screens, test points).
 
 ## Rulings (with their cost if wrong)
 
@@ -94,7 +94,7 @@ Rulings 1 to 8 are the owner's and Nova's decisions; 9 to 14 are the writer's.
 Rulings 15, 16 and 18 are the owner's and the controller's decisions for the second request; 17 and 19 to 26 are the writer's. Rulings 27 to 30 amend them after the owner reduced the set; a superseded Ruling stays, marked so, for the record.
 
 15. **Spatial drop zones under Ctrl** (owner).
-    - Each zone lies inside the frame it gives, margin included, and the zones tile the free zone of the pointer's screen without overlapping: every point of the free zone belongs to exactly one zone (the first-match order of Ruling 16 makes them disjoint by construction).
+    - Each zone lies inside the frame it gives, margin included, and the zones tile the free zone of the pointer's screen without overlapping: every point of the free zone belongs to exactly one zone (the first-match order of Ruling 27 makes them disjoint by construction).
     - The hovered zone is filled, and the preview plate sits on the exact final frame, `place_frame`, as for the edge drag.
     - Why: the owner wants to see where the window lands before letting go, and to aim at that place rather than at a menu of targets.
     - ~~Cost if wrong: the narrow bands (48 and 64 logical px) need some aim; widening them is four constants in `placement/drop.rs`.~~ Superseded by Rulings 27 and 28: one band is left, 240 logical px, one constant.

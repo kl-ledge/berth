@@ -114,5 +114,9 @@ switch ($cmd) {
   'desk' { (New-Object -ComObject Shell.Application).ToggleDesktop(); 'ok' }
   'taskbars' { [W]::Taskbars() } # lecture seule
   'watchbar' { [W]::Watch([int]$a[0]) } # secondes
+  'down' { [W]::keybd_event([Convert]::ToByte($a[0], 16), 0, 0, [UIntPtr]::Zero); 'ok' } # touche enfoncée, code hexa
+  'up' { [W]::keybd_event([Convert]::ToByte($a[0], 16), 0, 2, [UIntPtr]::Zero); 'ok' } # touche relâchée, code hexa
+  'press' { [void][W]::SetCursorPos([int]$a[0], [int]$a[1]); Start-Sleep -Milliseconds 150; [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); 'ok' } # bouton principal enfoncé en x y
+  'release' { [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); 'ok' } # bouton principal relâché là où est le pointeur
   'move' { [void][W]::SetCursorPos([int]$a[0], [int]$a[1]); 'ok' }
 }

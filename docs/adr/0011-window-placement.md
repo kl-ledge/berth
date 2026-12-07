@@ -62,6 +62,7 @@ Five more places, for portrait screens above all (Rulings refer to the lot 6 bis
   - primary, gap 6 (m = 7): avail 3812, widths 1270, 1271, 1271, x = 7, 1284, 2562; first two thirds 2548 wide;
   - portrait, 150 %, m = 15: avail 3732, heights 1244 (r = 0), y = 63, 1322, 2581; two thirds 2503 high. At 150 % an even gap gives a multiple of 3 for m, and 3792 is one too, so the portrait screen has no remainder; an odd gap can give one (gap 1: m = 1, remainder 2).
 - **Fixed-size and maximized windows** (Ruling 6) need no new path: a fixed-size window centres in the third through `place_frame`, a maximized one is restored first (`restore_and_wait`).
+- **`TopHalf` and `BottomHalf`** (Ruling 18) are two more places, appended to `PlaceKey::ALL` (15 in all). They exist for the Ctrl drop zones of a portrait screen and have no chord: `target_rect` gives the half of the free zone along the split axis, minus the margins; the « Fenêtres » page names no key for them.
 - **Ctrl Alt ← → stay left and right halves on a portrait screen** (Ruling 4, reported to Nova). They are the same on every screen and predictable; the thirds are the portrait answer. A portrait half is 1057 px wide at 150 %. If this is wrong, the halves stay narrow columns on a portrait screen, and turning them into top and bottom halves would be one `Orientation` branch in `target_rect`.
 
 ### Mouse
@@ -75,6 +76,19 @@ Five more places, for portrait screens above all (Rulings refer to the lot 6 bis
 - **The drop places on the pointer's screen** (`placement::place_on`). Ruling 9 would pick the screen the window mostly covers, but on a shared edge most of a dragged window hangs over the neighbour: on the owner's machine, the left edge of the primary would place the window on the portrait screen. The drop filters the screens down to the pointer's; the rest of the path is the keyboard's.
 - **Drag or resize** (Ruling 11). `berth_shell::MoveSizeHook` reports the start and end of every move or resize loop (`EVENT_SYSTEM_MOVESIZESTART`/`END`, out of context, Berth's process skipped). A `placement-drag` thread reads the cursor every 16 ms during the loop and posts it to the main thread, which feeds `DragTracker`. As soon as the frame's size changes, the loop is a resize: no preview, nothing at the drop. If the end frame equals the start frame (Escape cancelled), nothing is placed. A cursor reading with the primary button up (`berth_shell::primary_button_down`, swapped buttons honoured) ends the session and hides the preview, so a lost end event never leaves it running.
 - **Preview** (Ruling 12): a `berth_shell::Plate` (empty native window, DWM acrylic with round corners, takes no click and no focus), made at the first drag and reused. It sits just under the dragged window (`Plate::place_below`), on the visible frame of the target, so the margin shows; for a window that cannot be resized, on its own size centred in the place, as the drop puts it (`placement::place_frame`, shared with `plan_move`). It hides at the drop, at a cancel and as soon as the pointer leaves the zone. If DWM refuses the acrylic, the plate keeps DWM's fallback tint (lot 3's finding).
+
+### Drop zones under Ctrl (lot 6 bis)
+
+Holding Ctrl during a title-bar drag shows drop zones over the pointer's screen (Rulings refer to the lot 6 bis plan, `docs/superpowers/plans/2026-12-07-berth-lot-6b-thirds.md`; mockup `docs/mockups/drag-zones.md`). Rulings 16 and 25 are superseded by 27 and 29.
+
+- **Spatial zones** (Rulings 15, 17, 24). Each zone is drawn where the window will land, hovering it shows its exact place (margin included), and the zones tile the free zone without overlapping. `drop_zone(cursor, zone, margin, orientation, dpi_scale)` takes the margin because `b_0` and `b_1`, the edges between thirds, sit on the margin gaps. `drop_zone_at` runs it on the pointer's screen (`screen_at`), never on a shared edge, so there is no dwell under Ctrl.
+- **The reduced set** (Ruling 27, the owner's words: « Garde uniquement /2 sur paysage et /3 et /2 sur portrait »). Landscape: `LeftHalf` and `RightHalf`. Portrait: `TopHalf` and `BottomHalf` in a central band, `FirstThird`, `MiddleThird` and `LastThird` elsewhere. No corners, no `Fill`, no two-thirds.
+- **The halves band** (Ruling 28). `HALVES_BAND_HALF = 120` logical px, so the band is the centre `c` ± 120: ± 150 physical px at 125 %, ± 180 at 150 % (240 logical px high). The cuts are along the split axis only; every cell spans the zone across it (`drop_cells`).
+- **The band wins over the thirds** (Ruling 29). On a small portrait zone it reaches past `b_0` and `b_1`; the first match wins.
+- **Ctrl is read, never taken** (Rulings 20, 21). `berth_shell::ctrl_held` reads `GetAsyncKeyState` (no hook); AltGr, which Windows reports as Ctrl + right Alt, does not count. Ctrl may go down at any moment of the drag, and releasing it returns to the normal edge drag.
+- **Cancelling** (Rulings 22, 30). Berth reads no Esc. The way to cancel is to release Ctrl, then press Esc: Windows ends its move loop and puts the window back, Berth sees the end frame equal the start frame, places nothing and closes the zones. Esc with Ctrl held is Ctrl+Esc, which may open Start; a keyboard hook would prevent it and is rejected (Ruling 20).
+- **The overlay** (Ruling 23). A `berth_shell::ZoneLayer`: a native layered window, `WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST`, painted with `UpdateLayeredWindow` from premultiplied pixels, placed just under the dragged window. `SetWindowRgn` is never used (CLAUDE.md rule 9). It is opened at the first Ctrl, repainted only when the screen or the hovered zone changes (outline: 2 logical px, white at 70 %; hovered fill: white at 15 %), and closed with the session; it dies with the process.
+- **Why not a webview.** A Tauri window would add a page load and a transparent webview per drag, a second source of truth for the zones, and focus and click-through behaviour to tame. The layer takes pixels from `berth-core`'s cells and does nothing else.
 
 ### Windows' snapping
 
@@ -115,12 +129,18 @@ Ruling 20: giving a placed window its earlier size when it is dragged elsewhere;
 - **The session-only switch comes back at sign-out.** That is the safety net above, and also a limit: if Explorer reads the setting only from the profile, turning it off for the session may not be enough (see the bench).
 - **Portrait halves stay columns.** Ctrl Alt ← → give narrow left and right halves on a portrait screen (Ruling 4); the thirds are the way to stacked places.
 - **Two-thirds have no mouse gesture** (lot 6 bis, Ruling 5): only Ctrl Alt R and T place them.
+- **No labels in the Ctrl drop zones**: outlines and a fill only.
+- **Corners, `Fill` and the two-thirds have no Ctrl drop zone** (Ruling 27); they stay on the keyboard, and the edge drag still gives corners and `Fill` once Ctrl is released.
+- **Ctrl+Esc may open Start** (Ruling 30). A Ctrl drag is cancelled by releasing Ctrl, then Esc, with no hook.
+- **AltGr never shows the zones**: Windows reports it as Ctrl + right Alt, and Berth ignores Ctrl then.
+- **A small portrait zone has no middle-third drop zone** (Ruling 29): at 480 × 640 logical px at 100 % the halves band covers it. Ctrl Alt F still reaches it.
+- **A drag that ends on its start frame is a cancel**: nothing is placed, so a drop that would give the window's own frame does nothing.
 - **On a shared edge of a portrait screen, the dwell restarts between thirds.** Each third is its own zone, so moving from one third to another while still on a shared edge waits 400 ms again.
 - **Ctrl Alt R, not E.** Windows reports AltGr as Ctrl + right Alt, so a Ctrl Alt E hotkey fires on AltGr+E, which types « € » on the owner's Belgian AZERTY layout. R has no AltGr character there and sits next to E and T. The bench checks that no AltGr character is lost (scenario 20).
 - A window without a system title bar (some Electron applications) is never placed, by keyboard or mouse. An application whose invisible borders change when it is restored lands a few pixels off. With snapping off, dragging a maximized window by its title bar may not restore it; that is Windows' behaviour.
 - The preview's theme is read when the plate opens; a later change of the system theme is not followed until the next start.
 
-### To measure on the bench (task 11)
+### To measure on the bench (task 11; scenarios 21 to 26 below)
 
 On the owner's machine (primary at 125 %, portrait at 150 %), with a test window made by the bench (resizable, titled « berth-lot6-test ») and a fixed-size one; `bt fg` must name the test window before every key or drag. Measured by the probe (`--window <hwnd>`):
 
@@ -152,6 +172,14 @@ Lot 6 bis (thirds), to run in task 5 of that lot; `bt fg` must still name the te
     - the top: Fill;
     - the shared right edge: a third only after the dwell.
 20. Landscape drags unchanged: the primary's right edge gives the half and the corner quarters, as in scenario 7. AltGr on every placement key (D F G R T U I J K and E): none may lose its character on Belgian AZERTY; in a bench text box, AltGr+E types « € » and AltGr+R types what it typed before Berth.
+
+Ctrl drop zones (lot 6 bis, tasks 5 and 9; bench scenarios 10 to 15 of the plan):
+21. Ctrl drag on the primary: the layer covers `(0, 40, 3840, 2035)`, click-through, with one stroke at x = 1920; the left half's points give `(12, 52, 1902, 2011)` and the right half's `(1926, 52, 1902, 2011)`, corners and top included; release at (1000, 1000): `(12, 52, 1902, 2011)`. AltGr held instead of Ctrl: no layer.
+22. The same on the portrait screen, one point per zone: the three thirds `(-2145, 63, 2130, 1244)`, `(-2145, 1322, 2130, 1244)` (both pieces), `(-2145, 2581, 2130, 1244)`, and the halves band from y = 1764 to 2124; release at `(-1000, 1850)`: `TopHalf (-2145, 63, 2130, 1873)`; at `(-1000, 2050)`: `BottomHalf (-2145, 1951, 2130, 1874)`.
+23. Ctrl released before the button: the layer goes; the right edge of the primary then gives the half as in scenario 7; on the shared edge, the dwell starts again.
+24. Cancelling a Ctrl drag as the spec says: Ctrl released, then Esc: the window back where it was, nothing placed, the layer gone; « cancelled » in the log when an edge zone was active at the Esc (Ruling 30). Esc with Ctrl held (Ctrl+Esc): what opened, if anything, is recorded.
+25. Debug process killed during a Ctrl drag: the layer and the plate go with it; snapping and the native taskbar come back through the guard.
+26. A Ctrl drag of an Explorer window to a third: placed, and nothing else happens (no file copied or selected, no other window, no menu).
 
 Bench results, 2026-12-07 (`docs/recette/lot-6.md`):
 - scenarios 1 to 4, 6, 7, 8 and 11 to 13 passed as written: 12 px at 125 %, 15 px at 150 %, 0 and 30 px at margins 0 and 24;
