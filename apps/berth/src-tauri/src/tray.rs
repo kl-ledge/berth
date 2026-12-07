@@ -1,10 +1,8 @@
 //! The notification area, from berth-shell's [`TrayHost`] to the core, and the clicks back
 //! to the applications.
 //!
-//! [`Icons`] keeps the table from [`TrayKey`] (what the snapshot and the settings name) to
-//! [`TrayIconId`] (what a click needs), and each icon's image as a `data:` URL made once per
-//! distinct PNG, handed out by [`image`] like the media cover. It does not decide which
-//! icons are pinned: the core does.
+//! [`Icons`] keeps the icons and their images, handed out by [`image`] like the media
+//! cover. It does not decide which icons are pinned: the core does.
 //!
 //! Threading: the host's callback runs inside the `WM_COPYDATA` an application sent, which
 //! waits until it returns. The callback therefore only queues the event; a worker thread
@@ -18,16 +16,19 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use berth_core::bar::{tray_name, TrayIcon, TrayKey};
-use berth_shell::{TrayClick, TrayEvent, TrayHost, TrayIconId, TrayIconInfo, WindowHandle};
+use berth_core::bar::TrayKey;
+use berth_shell::{TrayClick, TrayEvent, TrayHost, WindowHandle};
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
 use crate::app::{sync_and_publish_later, Shared};
 use crate::bar::hold::{self, MenuHold};
 use crate::log;
-use crate::png::{png_data_url, png_id};
 use crate::taskbar;
+
+mod icons;
+
+use icons::Icons;
 
 /// A click as the view sends it: `"left"`, `"right"` or `"double"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -48,102 +49,6 @@ impl From<TrayButton> for TrayClick {
             TrayButton::Right => TrayClick::Right,
             TrayButton::Double => TrayClick::Double,
         }
-    }
-}
-
-/// One icon as last reported.
-#[derive(Debug, Clone)]
-struct Entry {
-    key: TrayKey,
-    id: TrayIconId,
-    tip: String,
-    app_name: String,
-    image_id: Option<String>,
-    visible: bool,
-    clickable: bool,
-}
-
-/// The icons present, in arrival order, and the images they use, by image id.
-#[derive(Debug, Default)]
-struct Icons {
-    entries: Vec<Entry>,
-    images: Vec<(String, String)>,
-}
-
-impl Icons {
-    /// Takes one change of the notification area.
-    ///
-    /// An icon is found by its id, else by its key: an application that recreated its
-    /// window keeps its place, and its key now leads to the new window.
-    fn apply(&mut self, event: TrayEvent) {
-        match event {
-            TrayEvent::Upsert(info) => self.upsert(info),
-            TrayEvent::Remove(id) => self.entries.retain(|e| e.id != id),
-        }
-        let entries = &self.entries;
-        self.images
-            .retain(|(id, _)| entries.iter().any(|e| e.image_id.as_ref() == Some(id)));
-    }
-
-    fn upsert(&mut self, info: TrayIconInfo) {
-        let key = TrayKey::new(info.guid.as_deref(), &info.exe_path, info.id.uid);
-        let image_id = info.png.as_deref().map(|png| self.store(png));
-        let at = self
-            .entries
-            .iter()
-            .position(|e| e.id == info.id || e.key == key);
-        self.entries.retain(|e| e.id != info.id && e.key != key);
-        let entry = Entry {
-            key,
-            id: info.id,
-            tip: info.tip,
-            app_name: info.app_name,
-            image_id,
-            visible: info.visible,
-            clickable: info.clickable,
-        };
-        // Every entry before `at` was kept, so `at` is still where the icon stood.
-        match at {
-            Some(at) => self.entries.insert(at, entry),
-            None => self.entries.push(entry),
-        }
-    }
-
-    /// Keeps `png` under its id, encoding it only the first time; returns the id.
-    fn store(&mut self, png: &[u8]) -> String {
-        let id = png_id(png);
-        if !self.images.iter().any(|(known, _)| *known == id) {
-            self.images.push((id.clone(), png_data_url(png)));
-        }
-        id
-    }
-
-    /// The icons the applications show, for `Core::set_tray`. An icon no click can reach
-    /// (no callback message, such as Explorer's own) would be a dead row: it is left out.
-    fn present(&self) -> Vec<TrayIcon> {
-        self.entries
-            .iter()
-            .filter(|e| e.visible && e.clickable)
-            .map(|e| TrayIcon {
-                key: e.key.clone(),
-                tip: e.tip.clone(),
-                name: tray_name(&e.tip, &e.app_name),
-                image_id: e.image_id.clone(),
-            })
-            .collect()
-    }
-
-    /// The icon that `key` names now.
-    fn icon(&self, key: &TrayKey) -> Option<TrayIconId> {
-        self.entries.iter().find(|e| e.key == *key).map(|e| e.id)
-    }
-
-    /// The image with id `id` as a `data:` URL, while an icon uses it.
-    fn image(&self, id: &str) -> Option<String> {
-        self.images
-            .iter()
-            .find(|(known, _)| known == id)
-            .map(|(_, url)| url.clone())
     }
 }
 

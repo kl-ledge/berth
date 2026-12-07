@@ -1,4 +1,5 @@
 use super::*;
+use berth_shell::{TrayIconId, TrayIconInfo};
 use std::sync::atomic::AtomicU64;
 
 const DISCORD: &str = r"C:\Apps\Discord.exe";
@@ -162,4 +163,30 @@ fn only_the_newest_restart_recollects() {
     let second = next_restart(&restarts);
     assert!(!is_newest(&restarts, first));
     assert!(is_newest(&restarts, second));
+}
+
+#[test]
+fn an_icon_met_without_a_callback_stays_out_after_a_re_add_that_gives_one() {
+    // Final acceptance A′: Windows' volume and Security icons reach Berth only as
+    // NIM_MODIFY until an Explorer restart, then as NIM_ADD with their callback.
+    let security = |window, clickable| TrayIconInfo {
+        guid: Some("{AB-CD}".into()),
+        tip: "Sécurité Windows".into(),
+        clickable,
+        ..icon(window, 1, None)
+    };
+    let mut icons = Icons::default();
+    icons.apply(TrayEvent::Upsert(icon(0x10, 2, None)));
+    icons.apply(TrayEvent::Upsert(security(0x30, false)));
+    // Re-added from a new window after the restart, and from the same one.
+    icons.apply(TrayEvent::Upsert(security(0x40, true)));
+    icons.apply(TrayEvent::Upsert(security(0x40, true)));
+    assert_eq!(icons.present().len(), 1);
+    // Removed by its application, then added again: met anew.
+    icons.apply(TrayEvent::Remove(TrayIconId {
+        window: 0x40,
+        uid: 1,
+    }));
+    icons.apply(TrayEvent::Upsert(security(0x40, true)));
+    assert_eq!(icons.present().len(), 2);
 }
