@@ -30,7 +30,7 @@ use shell::{is_explorer, is_shell_class, listed_class, quit_windows};
 
 mod after_close;
 mod group;
-mod shell;
+pub(crate) mod shell;
 
 /// What the user asks of a window in the active-application menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

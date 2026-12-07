@@ -3,7 +3,8 @@
 //! glass, the run log, screen brightness over DDC/CI, for the dock the taskbar's windows and
 //! target icons, and for the search: the installed applications, the Windows Search files
 //! index, launching a result or finding its running window, the clipboard and the global
-//! Alt+Space hotkey; both launch through `launch`.
+//! Alt+Space hotkey; both launch through `launch`. For window placement: another
+//! application's window geometry, moving it, and a set of global hotkeys.
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -53,6 +54,8 @@ mod hidden_window;
 #[cfg(windows)]
 mod hotkey;
 #[cfg(windows)]
+mod hotkeys;
+#[cfg(windows)]
 mod image;
 #[cfg(windows)]
 mod instance;
@@ -89,6 +92,8 @@ mod taskbar;
 mod tray;
 #[cfg(windows)]
 mod window_actions;
+#[cfg(windows)]
+mod window_place;
 #[cfg(windows)]
 mod worker;
 
@@ -132,6 +137,8 @@ pub use guard::{restore, run_guard, spawn_guard, GUARD_ARG};
 #[cfg(windows)]
 pub use hotkey::{Hotkey, HotkeyError};
 #[cfg(windows)]
+pub use hotkeys::{Chord, HotkeySet};
+#[cfg(windows)]
 pub use instance::{announce_exit, wait_for_exit, PreviousExit};
 #[cfg(windows)]
 pub use launch::{launch, Launch};
@@ -169,3 +176,5 @@ pub use window_actions::{
     act, activate, app_windows, is_maximized, is_minimized, sibling_windows, AppWindow,
     WindowAction,
 };
+#[cfg(windows)]
+pub use window_place::{move_window, placeable, window_geometry, WindowGeometry};

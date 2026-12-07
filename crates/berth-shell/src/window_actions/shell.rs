@@ -24,7 +24,7 @@ const SHELL_CLASSES: [&str; 4] = [
 const FOLDER_CLASS: &str = "CabinetWClass";
 
 /// Whether `class` is a window class of the shell itself: the desktop and the taskbars.
-pub(super) fn is_shell_class(class: &str) -> bool {
+pub(crate) fn is_shell_class(class: &str) -> bool {
     SHELL_CLASSES.contains(&class)
 }
 

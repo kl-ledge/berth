@@ -28,13 +28,14 @@ use crate::hidden_window::{self, pump};
 /// Identifier of the one hotkey, unique within the thread's window.
 const HOTKEY_ID: i32 = 1;
 
-/// Why the hotkey could not be registered.
+/// Why a hotkey, or a whole [`crate::HotkeySet`], could not be registered.
 #[derive(Debug, Clone, PartialEq)]
 pub enum HotkeyError {
     /// Another application, or another registration of this process, already holds
     /// Alt+Space (`ERROR_HOTKEY_ALREADY_REGISTERED`).
     Taken,
-    /// Any other failure, with the system's message.
+    /// Any other failure, such as a thread or window that cannot be created, with the
+    /// system's message.
     Failed(String),
 }
 
@@ -42,7 +43,7 @@ impl fmt::Display for HotkeyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             HotkeyError::Taken => write!(f, "Alt+Space is already taken by another application"),
-            HotkeyError::Failed(message) => write!(f, "cannot register Alt+Space: {message}"),
+            HotkeyError::Failed(message) => write!(f, "cannot register a hotkey: {message}"),
         }
     }
 }

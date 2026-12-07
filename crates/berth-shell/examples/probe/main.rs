@@ -45,6 +45,10 @@
 //! With `--dock`: lists the windows the taskbar would show and writes dock icons as PNG
 //! under `%TEMP%\berth-lot3-test`. It only reads windows.
 //!
+//! With `--window <hwnd>`: prints the window's rectangle, visible frame, resizable,
+//! maximized and placeable. `--place <hwnd> <x> <y> <w> <h>` moves it there (see
+//! `place.rs`); it acts on a real window, so only on one the bench created.
+//!
 //! With `--dock-events <seconds>`: prints each `WindowsChanged` while it opens an Explorer
 //! window on `%TEMP%\berth-lot3-test`, checks it is listed, then closes that window only.
 
@@ -63,6 +67,8 @@ mod events;
 mod hide_taskbar;
 #[cfg(windows)]
 mod media;
+#[cfg(windows)]
+mod place;
 #[cfg(windows)]
 mod search;
 #[cfg(windows)]
@@ -99,6 +105,10 @@ fn main() -> std::io::Result<()> {
         dock_events::run()
     } else if std::env::args().any(|arg| arg == "--dock") {
         dock::run()
+    } else if std::env::args().any(|arg| arg == "--window") {
+        place::window()
+    } else if std::env::args().any(|arg| arg == "--place") {
+        place::place()
     } else if std::env::args().any(|arg| arg == "--media") {
         media::run()
     } else {
