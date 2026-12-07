@@ -9,7 +9,9 @@ const LOADING = "…";
 const TITLE = "Système";
 const decimal = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-const caption: CSSProperties = { color: "var(--at-ink2)", fontSize: 12 };
+// 16 px lines instead of the page's 20 px: a small tile holds the title and four rows
+// (CPU, RAM, C:, D:) in its 120 px of content.
+const caption: CSSProperties = { color: "var(--at-ink2)", fontSize: 12, lineHeight: "16px" };
 const ink: CSSProperties = { color: "var(--at-ink)" };
 
 /**
@@ -32,7 +34,7 @@ function Row(props: { label: string; pct: number | null; hot?: boolean }) {
   const { label, pct, hot = false } = props;
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 3 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, lineHeight: "16px", marginBottom: 3 }}>
         <span style={caption}>{label}</span>
         <span style={ink}>{pct === null ? LOADING : `${pct} %`}</span>
       </div>
@@ -85,9 +87,9 @@ function Wide({ data }: { data: SystemData }) {
           {`RAM ${go(data.memUsed)} / ${go(data.memTotal)} Go`}
         </span>
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12 }}>
         {data.disks.map((disk) => (
-          <span key={disk.root} style={warn(isHot(used(disk), disk.total))}>
+          <span key={disk.root} style={{ ...warn(isHot(used(disk), disk.total)), whiteSpace: "nowrap" }}>
             {`${disk.root} ${go(disk.free)} Go libres`}
           </span>
         ))}
@@ -109,8 +111,7 @@ function Waiting({ size }: { size: WidgetSize }) {
 /**
  * The system widget: CPU, memory and drive usage (the system drive, then « D: ») as
  * thin bars when small; the CPU curve over two minutes, memory and each drive's free
- * space when wide. Usage of 90 %
- * or more turns amber.
+ * space when wide. Usage of 90 % or more turns amber.
  * @param props - Tile size and the latest measure (`null` before the first one).
  */
 export function System({ size, data }: WidgetProps<SystemData | null>) {
