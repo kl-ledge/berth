@@ -22,6 +22,21 @@ function atMarker(text, marker, line, before, path) {
   return lines.join("\n");
 }
 
+/** Inserts `mod <name>;` in alphabetical order inside the block of `mod` lines that follows the modules marker (rustfmt keeps that order). */
+function insertMod(text, name) {
+  const lines = text.split("\n");
+  const marker = lines.findIndex((l) => l.includes("// new-widget: modules"));
+  if (marker < 0) throw new Error(`marker "// new-widget: modules" not found in ${SOURCES_MOD}`);
+  let at = marker + 1;
+  while (at < lines.length) {
+    const m = /^(?:pub )?mod (\w+);$/.exec(lines[at]);
+    if (!m || m[1] > name) break;
+    at += 1;
+  }
+  lines.splice(at, 0, `mod ${name};`);
+  return lines.join("\n");
+}
+
 function manifestTs(id, Name) {
   return `import type { WidgetManifest } from "../types";
 import { ${Name} } from "./${Name}";
@@ -133,7 +148,7 @@ export function scaffold(id, opts, files) {
 
   if (opts.source) {
     out[`apps/berth/src-tauri/src/sources/${rustName}.rs`] = rustSource(id, Name);
-    let next = atMarker(mod, "// new-widget: modules", `mod ${rustName};`, false, SOURCES_MOD);
+    let next = insertMod(mod, rustName);
     next = atMarker(next, "// new-widget: sources", `        Arc::new(${rustName}::${Name}Source),`, true, SOURCES_MOD);
     out[SOURCES_MOD] = next;
   }

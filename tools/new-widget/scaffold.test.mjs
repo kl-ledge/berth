@@ -43,9 +43,20 @@ test("--source also adds the Rust source and its registration", () => {
   assert.ok(rust.includes("pub struct WorldClockSource;"));
   const lines = out[MOD_PATH].split("\n");
   const modules = lines.indexOf("// new-widget: modules");
-  assert.equal(lines[modules + 1], "mod world_clock;");
+  assert.deepEqual(lines.slice(modules + 1, modules + 3), ["mod network;", "mod world_clock;"]);
   const sources = lines.findIndex((l) => l.includes("// new-widget: sources"));
   assert.equal(lines[sources - 1].trim(), "Arc::new(world_clock::WorldClockSource),");
+});
+
+test("--source keeps the mod block sorted, at the end and in the middle", () => {
+  const withMods = { ...FILES, [MOD_PATH]: MOD.replace("mod network;", "mod network;\nmod publisher;\nmod system;") };
+  const block = (id) => {
+    const lines = scaffold(id, { source: true }, withMods)[MOD_PATH].split("\n");
+    const start = lines.indexOf("// new-widget: modules") + 1;
+    return lines.slice(start, start + 4);
+  };
+  assert.deepEqual(block("world-clock"), ["mod network;", "mod publisher;", "mod system;", "mod world_clock;"]);
+  assert.deepEqual(block("pomodoro"), ["mod network;", "mod pomodoro;", "mod publisher;", "mod system;"]);
 });
 
 test("refuses a bad or taken id", () => {
