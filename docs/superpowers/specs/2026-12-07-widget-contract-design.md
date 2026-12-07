@@ -24,13 +24,15 @@ Ce design lève la ligne « widgets de tiers » du hors-périmètre de `2026-12-
 - Une tuile dont la sorte n'existe plus (widget retiré d'une version, fork différent) ne casse rien : elle s'affiche comme « Widget indisponible » avec « Retirer ».
 - Les tailles déclarées par le manifest sont respectées partout.
 - Un guide en anglais, `docs/widgets.md`, et une commande `pnpm new-widget <id> [--source]` qui crée le squelette.
+- Deux premiers widgets à source livrés sur ce contrat : **Système** et **Réseau** (§ 8). Ils prouvent le contrat de bout en bout et servent d'exemples au guide.
 
 ## Hors périmètre
 
 - Charger un widget sans recompiler Berth (option B), signature, bac à sable.
 - Des réglages par widget dans la page Réglages (le lieu météo reste un cas à part). Le guide dit comment s'en passer : la source lit sa propre configuration.
 - Migrer météo et musique sur le nouveau contrat : elles gardent leurs champs dédiés (`weather`, `media`) et leurs actions (`mediaCommand`, `mediaArt`). Horloge et calendrier n'ont pas de données et suivent déjà le contrat.
-- Le widget Ledge lui-même (maquette à part, voir « Suite »).
+- Un widget Ledge : mis de côté par le propriétaire le 2026-12-07, à reprendre plus tard.
+- Les six autres idées de la toile de maquettes (horloges du monde, minuteur, notes, agenda, pull requests, depuis le démarrage).
 
 ## À éviter absolument
 
@@ -106,7 +108,29 @@ Ce design lève la ligne « widgets de tiers » du hors-périmètre de `2026-12-
 - Tests de contrat qui tournent pour **chaque** entrée du registre (une boucle, plus un test par widget) : identifiant valide et unique, `sizes` non vide et sous-ensemble des trois, le composant rend sans erreur dans chaque taille déclarée avec `data = select(fixture)`.
 - Test Rust : chaque `Source::kind()` est unique et a un manifest (le script compare la liste des sources au registre, via un fichier `kinds.json` généré par le test TS ou une lecture du registre par regex ; au choix du constructeur).
 - `docs/widgets.md` en anglais : anatomie d'un widget, les deux exemples (horloge sans données, un widget d'exemple avec source), le contrat de taille et de grille, les règles (pas de réseau ni de Tauri dans le paquet, `now` pour le temps, vrais `<button>`), comment tester et faire un rendu, comment le proposer en PR. Le README et l'`AGENTS.md` du paquet renvoient vers lui.
-- Un widget d'exemple avec source, petit et sans dépendance externe, sert de modèle dans le guide (proposition : « Uptime », durée depuis le démarrage de Windows, source qui publie chaque minute). Il est livré dans la galerie.
+- Le guide prend l'horloge comme exemple sans données et **Système** comme exemple avec source (§ 8).
+
+### 8. Widgets Système et Réseau
+
+Deux widgets à source, en **petite et large** seulement (`sizes: ["small", "wide"]` : ils vérifient aussi que les tailles déclarées sont respectées). Les mesures Windows sont lues dans `berth-shell` (où vit le Win32, ADR 0001) ; les sources dans `apps/berth/src-tauri/src/sources/` ne font que les appeler, calculer et publier. Les deux ne mesurent que lorsqu'une tuile de leur sorte existe (`wanted()`).
+
+**Système** (`kind: "system"`) — mesure toutes les 2 s.
+
+- Données publiées : `{ cpu: number /* 0..100, toutes les cœurs */, cpuHistory: number[] /* 60 dernières mesures = 2 min */, memUsed: number, memTotal: number /* octets */, disk: { root: string /* "C:" */, free: number, total: number } | null }`.
+- Sources Windows : `GetSystemTimes` (écart entre deux mesures → %), `GlobalMemoryStatusEx`, `GetDiskFreeSpaceExW` sur le lecteur système (`%SystemDrive%`) seulement. Fonctionnalité `windows` à ajouter : `Win32_System_SystemInformation`.
+- Petite : trois lignes CPU, RAM, lecteur système, chacune avec son pourcentage et une barre. Large : le pourcentage CPU, sa courbe sur 2 min, puis « RAM 19,5 / 32 Go » et « C: 61 Go libres ».
+- Couleurs : barres en bleu (`--info`) ; un disque plein à 90 % ou plus, ou une RAM à 90 % ou plus, passe en ambre (`--warning`).
+- Avant la deuxième mesure, le CPU affiche « … ».
+
+**Réseau** (`kind: "network"`) — mesure chaque seconde.
+
+- Données publiées : `{ link: "wifi" | "wired" | "offline" | "unknown", name: string | null /* nom du réseau */, down: number, up: number /* octets/s */, downHistory: number[], upHistory: number[] /* 60 dernières secondes */ }`.
+- Débit : `GetIfTable2`, différence des compteurs d'octets entre deux mesures, **sommée sur les cartes physiques en service seulement** (`InterfaceAndOperStatusFlags.HardwareInterface`, état `IfOperStatusUp`, ni boucle locale ni cartes virtuelles : le vEthernet de WSL ou Hyper-V doublerait le compte). Un compteur qui recule (carte réinitialisée) donne 0 pour cette mesure. Fonctionnalité `windows` à ajouter : `Win32_NetworkManagement_IpHelper` (et `Win32_NetworkManagement_Ndis` si les types l'exigent).
+- Lien et nom : la même lecture que `berth-shell::status::network`, plus `ConnectionProfile::ProfileName` pour le nom (Wi-Fi : le nom du réseau ; câble : le nom du profil). Pas de mesure de latence (pas de ping) : la maquette la montrait, elle est retirée.
+- Petite : nom du réseau, « ↓ 12,4 » et « ↑ 1,1 », l'unité dessous. Large : nom, deux courbes (descendant en bleu, montant en gris) sur 60 s, puis les deux débits.
+- Unités : Ko/s sous 1 Mo/s, Mo/s au-delà, une décimale, virgule française. Hors ligne : « Hors ligne », débits à 0, courbes plates.
+
+Tests : les calculs (pourcentage CPU entre deux mesures, différence de compteurs avec retour à zéro, choix des cartes, format des unités, seuils d'ambre) sont des fonctions pures testées sans Windows ; les composants ont un test de rendu par taille et par état (première mesure, normal, ambre, hors ligne).
 
 ## Contraintes
 
@@ -121,7 +145,8 @@ Ce design lève la ligne « widgets de tiers » du hors-périmètre de `2026-12-
 - Publication d'une donnée de widget sans resynchroniser les fenêtres ; une par seconde au plus par source (et non 4).
 - L'identifiant de tuile fait partie des actions dès la première version.
 - Option B : seule exigence, le JSON simple à la frontière widget ↔ source.
-- Météo et musique ne migrent pas ; widget d'exemple « Uptime » ; guide en anglais.
+- Météo et musique ne migrent pas ; guide en anglais.
+- Système et Réseau en petite et large seulement ; pas de ping ni de fréquence CPU ; ambre à 90 % ; seules les cartes réseau physiques comptent.
 - Une tuile enregistrée dont la sorte est inconnue garde sa place ; les identifiants relus des réglages ne sont pas revalidés.
 
 ## Laissé au constructeur
@@ -134,10 +159,11 @@ Ce design lève la ligne « widgets de tiers » du hors-périmètre de `2026-12-
 
 Toile « Berth, nouveaux widgets » : https://claude.ai/artifact/UWUo6LEoV2kQKV1yEGdn4F (2026-12-07, à valider par le propriétaire).
 
-- **Ledge** (source : sessions du daemon Ledge sous WSL ; action `open` sur une session) : petite = nombre de sessions qui t'attendent ; large = les sessions, celles qui attendent d'abord ; grande = « À toi » (décisions à trancher, bouton Ouvrir) puis les sessions avec leur outil. États : quelqu'un attend, tout est calme, Ledge ne répond pas.
-- **Propositions**, en petite et large : Système (source), Depuis le démarrage (source, l'exemple du guide), Horloges du monde (sans données), Minuteur (sans données), Notes (source : `notes.md`), Agenda du jour (source : calendrier Windows), Pull requests (source : `gh`), Réseau (source).
+- **Système** et **Réseau** : réalisés dans ce design (§ 8), maquettes en petite et large sur la planche « Autres widgets proposés ».
+- Les autres idées de la planche restent des propositions : Depuis le démarrage, Horloges du monde, Minuteur, Notes, Agenda du jour, Pull requests.
+- La planche « Widget Ledge » est mise de côté (décision du propriétaire, 2026-12-07).
 
 ## Suite (hors de ce design)
 
-- Maquette d'un widget Ledge, premier widget à source « réelle ». À noter : la spec du 2026-12-06 exclut tout lien avec Ledge (décision du propriétaire) ; la maquette ne vaut pas levée de cette règle.
-- Propositions d'autres widgets.
+- Widget Ledge : le propriétaire y réfléchira plus tard. La spec du 2026-12-06 exclut tout lien avec Ledge ; rien ici ne lève cette règle.
+- Les autres widgets proposés, chacun sur le contrat.
