@@ -52,6 +52,19 @@ pub fn init_dpi_awareness() {
 ///
 /// A display whose information cannot be read is left out.
 pub fn monitors() -> Vec<Monitor> {
+    handles().into_iter().filter_map(monitor_for).collect()
+}
+
+/// The handle of the display whose [`Monitor::id`] is `id`; `None` when no attached display
+/// has it (unplugged).
+pub(crate) fn handle_of(id: &str) -> Option<HMONITOR> {
+    handles()
+        .into_iter()
+        .find(|&handle| monitor_for(handle).is_some_and(|m| m.id == id))
+}
+
+/// Every display handle, in the order Windows enumerates them.
+fn handles() -> Vec<HMONITOR> {
     let mut handles: Vec<HMONITOR> = Vec::new();
     // SAFETY: `collect` runs synchronously inside this call and only pushes into `handles`,
     // which outlives the call; the LPARAM carries a pointer to it and nothing else.
@@ -63,11 +76,11 @@ pub fn monitors() -> Vec<Monitor> {
             LPARAM(&mut handles as *mut Vec<HMONITOR> as isize),
         );
     }
-    handles.into_iter().filter_map(monitor_for).collect()
+    handles
 }
 
 /// # Safety
-/// Called only by `EnumDisplayMonitors` from [`monitors`], whose LPARAM points to a live
+/// Called only by `EnumDisplayMonitors` from [`handles`], whose LPARAM points to a live
 /// `Vec<HMONITOR>` not otherwise borrowed during the enumeration.
 unsafe extern "system" fn collect(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
     // SAFETY: see the function's contract above.

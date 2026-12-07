@@ -21,8 +21,8 @@ export interface CardSize {
   height: number;
 }
 
-/** A pictogram of the bar's status group, named after the Settings page it opens. */
-export type StatusTarget = "sound" | "network" | "battery";
+/** A Windows Settings page the control center links to. */
+export type SystemPage = "sound" | "volumeMixer" | "network" | "bluetooth" | "notifications";
 
 /** A click on a notification icon. */
 export type TrayButton = "left" | "right" | "double";
@@ -134,6 +134,11 @@ export const intents = {
   barPanel: (open: boolean) => invoke<void>("bar_panel", { open }),
   /** Whether Windows' acrylic is behind the calling bar window now. */
   barGlass: () => invoke<boolean>("bar_glass"),
+  /**
+   * Closes the panel area of the calling bar window without giving the foreground back:
+   * a Windows Settings page was just opened from it and must come to the front.
+   */
+  foldBarPanelForPage: () => invoke<void>("bar_panel", { open: false, giveBack: false }),
   /** Sets the top bar scale in percent; the core snaps it to steps of 5 within 75..150. */
   setBarPct: (pct: number) => invoke<void>("set_bar_pct", { pct }),
   /** Sets the dock scale in percent; the core snaps it to steps of 5 within 75..150. */
@@ -144,8 +149,23 @@ export const intents = {
   setDockMagnify: (on: boolean) => invoke<void>("set_dock_magnify", { on }),
   /** Chooses whether a fullscreen window hides the bar on its monitor. */
   setFullscreenHidesBar: (on: boolean) => invoke<void>("set_fullscreen_hides_bar", { on }),
-  /** Opens the Windows Settings page of a status pictogram (Sound, Network status, Battery saver). */
-  openStatusSettings: (target: StatusTarget) => invoke<void>("open_status_settings", { target }),
+  /** Sets the default output's volume in percent; over 100 counts as 100. */
+  setVolume: (percent: number) => invoke<void>("set_volume", { percent }),
+  /** Makes the output with endpoint id `id` the default one; an unknown id is ignored. */
+  setAudioOutput: (id: string) => invoke<void>("set_audio_output", { id }),
+  /** Switches the Bluetooth radio on or off. */
+  setBluetooth: (on: boolean) => invoke<void>("set_bluetooth", { on }),
+  /** Switches apps and the system to the dark theme or back. */
+  setDarkMode: (on: boolean) => invoke<void>("set_dark_mode", { on }),
+  /**
+   * Sets the brightness of the calling bar's screen in percent; ignored while that screen
+   * is not read yet or has no DDC/CI. The snapshot brings the new level.
+   */
+  setBrightness: (percent: number) => invoke<void>("set_brightness", { percent }),
+  /** Reads the brightness of the calling bar's screen again; the snapshot brings it. */
+  readBrightness: () => invoke<void>("read_brightness"),
+  /** Opens a Windows Settings page without waiting for it. */
+  openSystemPage: (page: SystemPage) => invoke<void>("open_system_page", { page }),
   /** Pins the notification icon `key` to the bar, or moves it back to the overflow. */
   trayPin: (key: string, pinned: boolean) => invoke<void>("tray_pin", { key, pinned }),
   /** Sends a click to the notification icon `key`, at the cursor; an unknown key is ignored. */

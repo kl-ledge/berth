@@ -89,16 +89,15 @@ button.bb:focus-visible {
   background: var(--at-line2);
 }
 
-/* One button per pictogram, each opening its Settings page; together they keep the
-   mockup's 12 px between pictograms (2 px gap plus 5 px padding on each side). */
+/* One button for the whole group, which opens the control center; its pictograms keep
+   the mockup's 12 px between them. */
 .berth-bar-status {
   display: flex;
   align-items: center;
-  gap: 2px;
 }
 
 .bb.berth-bar-state {
-  padding: 0 5px;
+  gap: 12px;
 }
 
 .berth-bar-clock {
@@ -114,22 +113,27 @@ button.bb:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* The material of every panel drawn in the bar window (the menus, the tray list, the
+   control center), whatever its shape: card, hairline and drop shadow. */
+.berth-panel {
+  --panel-drop: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
+  background: var(--at-card);
+  border: 1px solid var(--at-line2);
+  box-shadow: var(--panel-drop);
+}
+
+/* The light mockup (berth-proto-clair.dc.html) casts a softer, warm shadow. */
+:root:not([data-theme="dark"]) .berth-panel {
+  --panel-drop: 0 20px 40px -12px rgba(37, 30, 20, 0.25);
+}
+
 /* A menu under a bar button: rows are the tile menu's `.berth-mi` (menu.css). */
 .berth-popup {
-  --popup-drop: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
   position: fixed;
   box-sizing: border-box;
   padding: 6px;
   border-radius: 12px;
-  background: var(--at-card);
-  border: 1px solid var(--at-line2);
-  box-shadow: var(--popup-drop);
   outline: none;
-}
-
-/* The light mockup (berth-proto-clair.dc.html) casts a softer, warm shadow. */
-:root:not([data-theme="dark"]) .berth-popup {
-  --popup-drop: 0 20px 40px -12px rgba(37, 30, 20, 0.25);
 }
 
 /* Surfaces, with the tiles' materials (berth.css, ADR 0004). The strip spans its
@@ -159,10 +163,10 @@ button.bb:focus-visible {
     color-mix(in oklab, var(--liquid-base) var(--bar-liquid-tint), transparent);
 }
 
-:root[data-surface="liquid"] .berth-popup {
+:root[data-surface="liquid"] .berth-panel {
   background: var(--liquid-solid);
   border-color: var(--liquid-hairline);
-  box-shadow: var(--liquid-edge), var(--popup-drop);
+  box-shadow: var(--liquid-edge), var(--panel-drop);
 }
 
 /* Windows' transparency effects off: DWM draws the acrylic's flat fallback colour; the

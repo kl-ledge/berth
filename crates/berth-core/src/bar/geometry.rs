@@ -5,7 +5,7 @@ use crate::layout::{MonitorInfo, Rect};
 /// Bar height in logical pixels at 100 %.
 pub const BAR_HEIGHT: f64 = 32.0;
 /// Logical pixels added under the bar while a panel is open.
-pub const PANEL_HEIGHT: f64 = 480.0;
+pub const PANEL_HEIGHT: f64 = 560.0;
 
 /// Bar height in physical pixels for a monitor scale and the user's bar scale
 /// in percent.
@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn open_rect_adds_the_panel_height() {
-        assert_eq!(open_rect(&primary(), 100), r(0, 0, 3840, 640));
-        assert_eq!(open_rect(&portrait(), 100), r(-2160, 0, 2160, 768));
+        assert_eq!(open_rect(&primary(), 100), r(0, 0, 3840, 740));
+        assert_eq!(open_rect(&portrait(), 100), r(-2160, 0, 2160, 888));
     }
 }

@@ -1,4 +1,5 @@
-//! `--status`: volume, network and battery, at start and on every change. It only reads.
+//! `--status`: volume, audio outputs, network, battery, Bluetooth, dark mode and do not
+//! disturb, at start and on every change. It only reads.
 
 pub fn run() -> std::io::Result<()> {
     use std::time::{Duration, Instant};

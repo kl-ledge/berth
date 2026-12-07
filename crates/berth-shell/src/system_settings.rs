@@ -9,15 +9,19 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 use crate::log::log_line;
 
-/// A page of the Windows Settings app that the bar's status group opens.
+/// A page of the Windows Settings app that the control center opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsPage {
     /// Sound (`ms-settings:sound`).
     Sound,
+    /// Volume mixer (`ms-settings:apps-volume`).
+    VolumeMixer,
     /// Network status (`ms-settings:network-status`).
     Network,
-    /// Battery saver (`ms-settings:batterysaver`).
-    Battery,
+    /// Bluetooth and devices (`ms-settings:bluetooth`).
+    Bluetooth,
+    /// Notifications (`ms-settings:notifications`).
+    Notifications,
 }
 
 impl SettingsPage {
@@ -26,8 +30,10 @@ impl SettingsPage {
     pub fn uri(self) -> &'static str {
         match self {
             SettingsPage::Sound => "ms-settings:sound",
+            SettingsPage::VolumeMixer => "ms-settings:apps-volume",
             SettingsPage::Network => "ms-settings:network-status",
-            SettingsPage::Battery => "ms-settings:batterysaver",
+            SettingsPage::Bluetooth => "ms-settings:bluetooth",
+            SettingsPage::Notifications => "ms-settings:notifications",
         }
     }
 }
@@ -66,7 +72,12 @@ mod tests {
     #[test]
     fn each_page_maps_to_its_settings_uri() {
         assert_eq!(SettingsPage::Sound.uri(), "ms-settings:sound");
+        assert_eq!(SettingsPage::VolumeMixer.uri(), "ms-settings:apps-volume");
         assert_eq!(SettingsPage::Network.uri(), "ms-settings:network-status");
-        assert_eq!(SettingsPage::Battery.uri(), "ms-settings:batterysaver");
+        assert_eq!(SettingsPage::Bluetooth.uri(), "ms-settings:bluetooth");
+        assert_eq!(
+            SettingsPage::Notifications.uri(),
+            "ms-settings:notifications"
+        );
     }
 }

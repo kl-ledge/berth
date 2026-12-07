@@ -20,7 +20,9 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::bar::{tray_view, Fullscreen, NetworkView, StatusView, TrayIcon};
+use crate::bar::{
+    tray_view, Fullscreen, MonitorBrightness, NetworkView, StatusView, Toggle, TrayIcon,
+};
 use crate::dock::{normalize, AppKey, RunningApp};
 use crate::layout::{
     fits, grid_of, is_free, nearest_free, primary_of, resolve, Cell, Grid, Instance, InstanceId,
@@ -71,6 +73,7 @@ pub struct Core {
     running: Vec<RunningApp>,
     active_key: Option<AppKey>,
     pinned_icons: HashMap<AppKey, String>,
+    brightness: Vec<MonitorBrightness>,
     app_version: String,
 }
 
@@ -100,12 +103,18 @@ impl Core {
                 volume: None,
                 network: NetworkView::Unknown,
                 battery: None,
+                outputs: Vec::new(),
+                bluetooth: Toggle::Absent,
+                dark_mode: None,
+                dnd: None,
             },
             running: Vec::new(),
             active_key: None,
             pinned_icons: HashMap::new(),
+            brightness: Vec::new(),
             app_version: app_version.to_owned(),
         };
+        core.sync_brightness();
         core.set_place(core.settings.place.clone());
         core
     }
@@ -158,6 +167,7 @@ impl Core {
                 app: self.active_app.clone(),
                 tray: tray_view(&self.tray, &s.tray_pinned),
                 status: self.status.clone(),
+                brightness: self.brightness.clone(),
             },
             dock: self.dock_snapshot(),
             app_version: self.app_version.clone(),
@@ -171,6 +181,7 @@ impl Core {
             let present: Vec<MonitorId> = monitors.iter().map(|m| m.id.clone()).collect();
             self.fullscreen.forget_monitors_except(&present);
             self.monitors = monitors;
+            self.sync_brightness();
         }
     }
 

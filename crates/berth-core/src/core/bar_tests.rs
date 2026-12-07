@@ -1,6 +1,9 @@
 use super::tests::{core_with, mid, monitor};
 use super::*;
-use crate::bar::{NetworkView, Observation, StatusView, TrayIcon, TrayKey, WindowId};
+use crate::bar::{
+    Brightness, MonitorBrightness, NetworkView, Observation, StatusView, Toggle, TrayIcon, TrayKey,
+    WindowId,
+};
 use crate::snapshot::ActiveApp;
 
 fn two_monitors() -> Core {
@@ -75,7 +78,7 @@ fn bar_layout_gives_the_open_rect_below_the_bar() {
         .iter()
         .map(|b| (b.open_rect.y, b.open_rect.h))
         .collect();
-    assert_eq!(open, [(0, 640), (0, 768)]);
+    assert_eq!(open, [(0, 740), (0, 888)]);
 }
 
 #[test]
@@ -139,6 +142,10 @@ fn snapshot_carries_active_app_tray_and_status() {
         volume: None,
         network: NetworkView::Wired,
         battery: None,
+        outputs: vec![],
+        bluetooth: Toggle::On,
+        dark_mode: Some(false),
+        dnd: Some(true),
     };
     c.set_active_app(Some(app.clone()));
     c.set_tray(vec![icon("a")]);
@@ -165,4 +172,67 @@ fn set_bar_pct_snaps_to_steps_of_5() {
         c.set_bar_pct(given);
         assert_eq!(c.settings().bar_pct, want, "given {given}");
     }
+}
+
+fn brightness_of(c: &Core) -> Vec<(MonitorId, Brightness)> {
+    c.snapshot()
+        .bar
+        .brightness
+        .into_iter()
+        .map(|b| (b.monitor, b.brightness))
+        .collect()
+}
+
+#[test]
+fn brightness_starts_reading_for_each_monitor() {
+    let c = two_monitors();
+    assert_eq!(
+        brightness_of(&c),
+        [
+            (mid("a"), Brightness::Reading),
+            (mid("b"), Brightness::Reading)
+        ]
+    );
+}
+
+#[test]
+fn set_brightness_updates_one_monitor_and_ignores_unknown_ones() {
+    let mut c = two_monitors();
+    c.set_brightness(&mid("b"), Brightness::Level { percent: 40 });
+    c.set_brightness(&mid("zzz"), Brightness::Unsupported);
+    assert_eq!(
+        brightness_of(&c),
+        [
+            (mid("a"), Brightness::Reading),
+            (mid("b"), Brightness::Level { percent: 40 })
+        ]
+    );
+}
+
+#[test]
+fn brightness_of_a_monitor_that_left_is_dropped_and_returns_as_reading() {
+    let mut c = two_monitors();
+    c.set_brightness(&mid("b"), Brightness::Level { percent: 40 });
+    c.set_monitors(vec![monitor("a", 3840, 2160, 1.25, true)]);
+    assert_eq!(brightness_of(&c), [(mid("a"), Brightness::Reading)]);
+    c.set_monitors(vec![
+        monitor("a", 3840, 2160, 1.25, true),
+        monitor("b", 2160, 3840, 1.5, false),
+    ]);
+    assert_eq!(brightness_of(&c)[1], (mid("b"), Brightness::Reading));
+}
+
+#[test]
+fn brightness_serializes_with_a_kind_tag() {
+    let json = serde_json::to_value(MonitorBrightness {
+        monitor: mid("a"),
+        brightness: Brightness::Level { percent: 40 },
+    })
+    .unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({"monitor": "a", "brightness": {"kind": "level", "percent": 40}})
+    );
+    let json = serde_json::to_value(Brightness::Reading).unwrap();
+    assert_eq!(json, serde_json::json!({"kind": "reading"}));
 }

@@ -41,11 +41,11 @@ export type MenuFrame = Omit<PopupProps, "label" | "width" | "children">;
  * ones included, which do nothing when chosen), Home and End jump to the ends, Enter and
  * Space choose, Escape and Tab close, ← and → move to the neighbouring menu. The menu
  * holds the focus while it has no item yet; with `focusFirst`, the first item to appear
- * takes it. A press outside it closes it, except on a menu button of the bar
- * (`aria-haspopup="menu"`), whose own click switches or closes, and inside an element
- * marked `data-keeps-popup` (the pinned tray icons while the tray list is open, as they
- * may be dragged onto it). When the focused element leaves the page, the menu takes the
- * focus back. Remount it (new `key`) for each menu.
+ * takes it. A press outside it closes it, except on a bar button with a popup (a menu
+ * or the control center, `aria-haspopup`), whose own click switches or closes, and inside
+ * an element marked `data-keeps-popup` (the pinned tray icons while the tray list is
+ * open, as they may be dragged onto it). When the focused element leaves the page, the
+ * menu takes the focus back. Remount it (new `key`) for each menu.
  * @param props - See {@link PopupProps}.
  * @returns The menu panel.
  */
@@ -82,7 +82,7 @@ export function Popup({ label, left, top, width, focusFirst, onClose, onSwitch, 
     const onPress = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (menu.current?.contains(target) || target.closest('[aria-haspopup="menu"], [data-keeps-popup]')) return;
+      if (menu.current?.contains(target) || target.closest("[aria-haspopup], [data-keeps-popup]")) return;
       onClose();
     };
     document.addEventListener("pointerdown", onPress, true);
@@ -126,7 +126,7 @@ export function Popup({ label, left, top, width, focusFirst, onClose, onSwitch, 
   return (
     <div
       ref={menu}
-      className="berth-popup"
+      className="berth-panel berth-popup"
       role="menu"
       aria-label={label}
       tabIndex={-1}

@@ -42,10 +42,10 @@ impl Coalescer {
         }
         self.due = None;
         let status = read();
-        if self.last == Some(status) {
+        if self.last.as_ref() == Some(&status) {
             return None;
         }
-        self.last = Some(status);
+        self.last = Some(status.clone());
         Some(status)
     }
 }
@@ -60,6 +60,10 @@ mod tests {
             volume: Some((volume, false)),
             network: Network::Wired,
             battery: None,
+            outputs: Vec::new(),
+            bluetooth: None,
+            dark_mode: None,
+            dnd: None,
         }
     }
 

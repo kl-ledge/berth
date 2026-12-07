@@ -74,7 +74,9 @@ pub fn close_panel(label: &str, choice: Choice) -> Option<AppAction> {
         Some(window) if berth_shell::is_own_window(window) => {
             berth_shell::give_foreground(window);
         }
-        Some(window) => berth_shell::activate(window),
+        Some(window) => {
+            berth_shell::activate(window);
+        }
         None => {}
     }
     then

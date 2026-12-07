@@ -76,11 +76,38 @@ export type NetworkView =
   | { kind: "offline" }
   | { kind: "unknown" };
 
-/** The bar's status readouts; absent hardware is `null`. */
+/** One audio output the user can switch to. */
+export interface OutputView {
+  id: string;
+  name: string;
+  /** Whether it is the default output. */
+  current: boolean;
+}
+
+/** A switch that may not exist on the machine. */
+export type Toggle = "absent" | "on" | "off";
+
+/** What is known of one monitor's brightness. */
+export type Brightness = { kind: "reading" } | { kind: "unsupported" } | { kind: "level"; percent: number };
+
+/** The brightness of one connected monitor. */
+export interface MonitorBrightness {
+  monitor: string;
+  brightness: Brightness;
+}
+
+/** The status readouts; absent hardware is `null`, unknown settings too. */
 export interface StatusView {
   volume: { percent: number; muted: boolean } | null;
   network: NetworkView;
   battery: { percent: number; charging: boolean } | null;
+  /** Active audio outputs. */
+  outputs: OutputView[];
+  bluetooth: Toggle;
+  /** Whether apps use the dark theme. */
+  darkMode: boolean | null;
+  /** Whether do-not-disturb is on; read only. */
+  dnd: boolean | null;
 }
 
 /** What the top bar shows. */
@@ -89,6 +116,8 @@ export interface BarView {
   app: ActiveApp | null;
   tray: TrayView;
   status: StatusView;
+  /** One entry per connected monitor, in monitor order. */
+  brightness: MonitorBrightness[];
 }
 
 /** Stable identity of a dock app, what the dock intents take. */

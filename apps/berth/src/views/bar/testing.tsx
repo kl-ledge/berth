@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
 import type { AppWindowItem } from "../../lib/ipc";
-import type { BarView, TrayView } from "../../lib/snapshot";
+import type { BarView, MonitorBrightness, StatusView, TrayView } from "../../lib/snapshot";
 import { BarWindow } from "./BarWindow";
 
 /** The active application of the bar tests. */
@@ -19,6 +19,26 @@ export const TRAY: TrayView = {
     { key: "exe:c:\\tools\\keystone.exe#2", tip: "", name: "Keystone", imageId: null },
   ],
 };
+
+/** Readouts for the control center tests: sound on two outputs, wired network, Bluetooth off. */
+export const CONTROL_STATUS: StatusView = {
+  volume: { percent: 65, muted: false },
+  network: { kind: "wired" },
+  battery: null,
+  outputs: [
+    { id: "out-speakers", name: "Haut-parleurs", current: true },
+    { id: "out-headset", name: "Casque", current: false },
+  ],
+  bluetooth: "off",
+  darkMode: true,
+  dnd: false,
+};
+
+/** Two monitors' brightness for the control center tests; the second one's id needs encoding in a URL. */
+export const CONTROL_BRIGHTNESS: MonitorBrightness[] = [
+  { monitor: "\\\\?\\DISPLAY#1", brightness: { kind: "level", percent: 30 } },
+  { monitor: "\\\\?\\DISPLAY#2", brightness: { kind: "level", percent: 55 } },
+];
 
 /** What the mocked bridge answers; {@link resetFake} restores the defaults. */
 export const fake = {

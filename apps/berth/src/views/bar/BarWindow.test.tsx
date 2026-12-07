@@ -218,20 +218,16 @@ test("bar root zoom follows barPct", async () => {
   await waitFor(() => expect(container.querySelector<HTMLElement>(".berth-bar")?.style.zoom).toBe("1.25"));
 });
 
-test("each status button opens its Settings page", async () => {
-  fake.bar = {
-    ...fake.bar,
-    status: { volume: { percent: 65, muted: false }, network: { kind: "wired" }, battery: { percent: 80, charging: false } },
-  };
+test("the status button opens the control center; a menu button switches to its menu", async () => {
+  fake.bar = { ...fake.bar, status: { ...fake.bar.status, volume: { percent: 65, muted: false }, network: { kind: "wired" } } };
   await renderBar();
-  for (const [name, target] of [
-    ["Son : volume 65 %", "sound"],
-    ["Réseau : par câble", "network"],
-    ["Batterie : 80 %", "battery"],
-  ] as const) {
-    fireEvent.click(screen.getByRole("button", { name }));
-    expect(sent().at(-1)).toEqual(["open_status_settings", { target }]);
-  }
+  fireEvent.click(screen.getByRole("button", { name: /^Centre de contrôle :/ }));
+  expect(screen.getByRole("dialog", { name: "Centre de contrôle" })).toBeTruthy();
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Menu Berth" }));
+  expect(screen.getByRole("dialog", { name: "Centre de contrôle" })).toBeTruthy();
+  await openMenu("Menu Berth");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(sent().filter(([name]) => name === "bar_panel")).toEqual([["bar_panel", { open: true }]]);
 });
 
 test("the tray sits between the menus and the status group", async () => {

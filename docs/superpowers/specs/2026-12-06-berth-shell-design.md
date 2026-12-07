@@ -242,6 +242,13 @@ Lot 2, mesuré au banc pendant les tâches 10 à 15 et à la recette du 2026-12-
 - Les Paramètres rapides (Win+A) s'ouvrent en bas de l'écran même quand la barre native est masquée, loin de la barre du haut : le groupe d'état ouvre plutôt des pages de Paramètres (`ms-settings:`).
 - Une fenêtre ouverte par Berth depuis sa barre (Réglages) arrive au premier plan si elle s'ouvre pendant que la barre le détient encore ; ouverte après la fermeture du menu, qui rend le premier plan à la fenêtre d'avant, elle arrivait derrière.
 - La release n'ouvre aucune console ; la valeur Run `Berth` lance le Berth installé.
+
+Centre de contrôle (lot 4, mesuré le 2026-12-07, `docs/recette/lot-4.md`) :
+- Le panneau est dessiné dans la fenêtre de la barre, qui grandit de 560 px logiques : 3840 × 740 à 125 %, 2160 × 888 à 150 %.
+- La sortie par défaut change par `IPolicyConfig` (non documenté) depuis le fil d'état (MTA) ; la liste suit.
+- Ne pas déranger se lit par WNF ; l'écrire ne change pas le réglage de Windows : la pastille ouvre la page Notifications.
+- Luminosité : les deux écrans de cette machine acceptent DDC/CI (min 0, max 100) ; environ 60 ms par lecture ou écriture, sur un fil à part.
+- Une page des Paramètres ouverte depuis le panneau arrive devant si le panneau se replie sans rendre le premier plan à la fenêtre d'avant.
 - Toujours non vérifié : plein écran exclusif, veille, verrouillage, fin de session réelle, session à distance, processus élevés, écran débranché en cours de route, batterie.
 
 Lot 3 (dock) : à écrire après la recette (`docs/recette/lot-3.md`, tâche 13). Déjà établi au banc : Explorer remonte au-dessus de sa propre réserve une fenêtre d'app bar cachée déjà posée sur sa bande quand on la montre (ADR 0007).
@@ -272,4 +279,4 @@ Découpage en modules, format du fichier de réglages, tests, détail des animat
    - Zone de notification : pas de réordonnancement au lot 3.
    - Clic droit sur une icône : en-tête au nom de l'application, ses fenêtres ouvertes, « Nouvelle fenêtre », « Ajouter un séparateur après » ou « Retirer le séparateur », « Garder dans le dock » ou « Désépingler du dock », « Fermer » si elle a des fenêtres. Clic droit sur le fond du dock : « Réglages du dock… ».
    - Un seul dock, sur l'écran principal.
-- Luminosité : les écrans externes ne se règlent que s'ils acceptent DDC/CI ; à mesurer sur la machine.
+- Luminosité : les écrans externes ne se règlent que s'ils acceptent DDC/CI. **Mesuré le 2026-12-07 (lot 4)** : les deux écrans l'acceptent ; un écran sans DDC/CI affiche « Indisponible ».

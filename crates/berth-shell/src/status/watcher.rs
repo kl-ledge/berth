@@ -1,6 +1,7 @@
 //! The status thread: its window, its message loop and its reads.
 //!
-//! The window exists only to receive `WM_POWERBROADCAST`; it is never shown.
+//! The window exists only to receive `WM_POWERBROADCAST` and `WM_SETTINGCHANGE`; it is
+//! never shown.
 
 use std::sync::{mpsc, Arc};
 use std::thread::{self, JoinHandle};
@@ -15,38 +16,46 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MsgWaitForMultipleObjectsEx,
     PeekMessageW, PostThreadMessageW, RegisterClassW, MSG, MWMO_INPUTAVAILABLE,
     PBT_APMPOWERSTATUSCHANGE, PM_NOREMOVE, PM_REMOVE, QS_ALLINPUT, WM_APP, WM_POWERBROADCAST,
-    WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+    WM_SETTINGCHANGE, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 use super::audio::Audio;
 use super::coalesce::Coalescer;
+use super::control::{self, Control};
 use super::network::{self, NetworkEvents};
-use super::{power, SystemStatus, POLL};
+use super::radio::Radios;
+use super::{power, quiet, theme, SystemStatus, POLL};
 use crate::log::log_line;
 
 /// Thread message: something may have changed.
 const WM_STATUS: u32 = WM_APP + 1;
 /// Thread message: stop.
 const WM_STOP: u32 = WM_APP + 2;
+/// Thread message: controls are waiting on the channel. Only a wake-up: the loop drains the
+/// channel on every turn, so a control whose post failed still runs at the next wake.
+const WM_CONTROL: u32 = WM_APP + 3;
 
 /// The running thread.
 pub(super) struct Watch {
     thread_id: u32,
     thread: Option<JoinHandle<()>>,
+    controls: mpsc::Sender<Control>,
 }
 
 impl Watch {
     /// Starts the thread and waits until it is ready.
     pub(super) fn spawn(on_change: impl Fn(SystemStatus) + Send + 'static) -> Result<Watch> {
         let (ready, started) = mpsc::channel();
+        let (controls, queued) = mpsc::channel();
         let thread = thread::Builder::new()
             .name("berth-shell-status".into())
-            .spawn(move || run(&on_change, &ready))
+            .spawn(move || run(&on_change, &ready, &queued))
             .map_err(|e| Error::new(E_FAIL, e.to_string()))?;
         match started.recv() {
             Ok(Ok(thread_id)) => Ok(Watch {
                 thread_id,
                 thread: Some(thread),
+                controls,
             }),
             Ok(Err(error)) => {
                 let _ = thread.join();
@@ -56,6 +65,15 @@ impl Watch {
                 let _ = thread.join();
                 Err(Error::new(E_FAIL, "status watcher thread ended early"))
             }
+        }
+    }
+}
+
+impl Watch {
+    /// Queues `control` and wakes the thread; dropped when the thread has ended.
+    pub(super) fn control(&self, control: Control) {
+        if self.controls.send(control).is_ok() {
+            post(self.thread_id, WM_CONTROL);
         }
     }
 }
@@ -76,7 +94,11 @@ fn post(thread_id: u32, message: u32) {
 }
 
 /// Body of the thread.
-fn run(on_change: &impl Fn(SystemStatus), ready: &mpsc::Sender<Result<u32>>) {
+fn run(
+    on_change: &impl Fn(SystemStatus),
+    ready: &mpsc::Sender<Result<u32>>,
+    queued: &mpsc::Receiver<Control>,
+) {
     // SAFETY: joins the MTA; paired with CoUninitialize below once every COM object is gone.
     let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     if com.is_err() {
@@ -93,7 +115,7 @@ fn run(on_change: &impl Fn(SystemStatus), ready: &mpsc::Sender<Result<u32>>) {
     let thread_id = unsafe { GetCurrentThreadId() };
     match create_window() {
         Ok(window) => {
-            serve(on_change, ready, thread_id);
+            serve(on_change, ready, queued, thread_id);
             // SAFETY: created on this thread by `create_window`, destroyed once.
             let _ = unsafe { DestroyWindow(window) };
         }
@@ -106,7 +128,12 @@ fn run(on_change: &impl Fn(SystemStatus), ready: &mpsc::Sender<Result<u32>>) {
 }
 
 /// Registers the sources, reports readiness, and serves messages until `WM_STOP`.
-fn serve(on_change: &impl Fn(SystemStatus), ready: &mpsc::Sender<Result<u32>>, thread_id: u32) {
+fn serve(
+    on_change: &impl Fn(SystemStatus),
+    ready: &mpsc::Sender<Result<u32>>,
+    queued: &mpsc::Receiver<Control>,
+    thread_id: u32,
+) {
     let notice: Arc<dyn Fn() + Send + Sync> = Arc::new(move || post(thread_id, WM_STATUS));
     let mut audio = match Audio::new(notice.clone()) {
         Ok(audio) => Some(audio),
@@ -120,6 +147,14 @@ fn serve(on_change: &impl Fn(SystemStatus), ready: &mpsc::Sender<Result<u32>>, t
         NetworkEvents::new(move || notice())
     };
     let _ = ready.send(Ok(thread_id));
+    // After `ready`: asking for radio access waits on Windows, and `spawn` need not.
+    let radios = match Radios::new(notice) {
+        Ok(radios) => Some(radios),
+        Err(error) => {
+            log_line(&format!("status: no radios: {error}"));
+            None
+        }
+    };
 
     let mut coalescer = Coalescer::default();
     let mut next_poll = Instant::now() + POLL;
@@ -150,15 +185,21 @@ fn serve(on_change: &impl Fn(SystemStatus), ready: &mpsc::Sender<Result<u32>>, t
         while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
             match (msg.hwnd.is_invalid(), msg.message) {
                 (true, WM_STOP) => {
+                    drop(radios);
                     drop(events);
                     drop(audio.take());
                     return;
                 }
                 (true, WM_STATUS) => coalescer.notice(Instant::now()),
+                (true, WM_CONTROL) => {}
                 _ => unsafe {
                     DispatchMessageW(&msg);
                 },
             }
+        }
+        for control in queued.try_iter() {
+            control::execute(control, audio.as_mut(), radios.as_ref());
+            coalescer.notice(Instant::now());
         }
         let now = Instant::now();
         if now >= next_poll {
@@ -169,6 +210,10 @@ fn serve(on_change: &impl Fn(SystemStatus), ready: &mpsc::Sender<Result<u32>>, t
             volume: audio.as_mut().and_then(Audio::read),
             network: network::read(),
             battery: power::read(),
+            outputs: audio.as_ref().map(Audio::outputs).unwrap_or_default(),
+            bluetooth: radios.as_ref().and_then(Radios::read),
+            dark_mode: theme::read(),
+            dnd: quiet::read(),
         };
         if let Some(status) = coalescer.settle(now, read) {
             on_change(status);
@@ -176,8 +221,8 @@ fn serve(on_change: &impl Fn(SystemStatus), ready: &mpsc::Sender<Result<u32>>, t
     }
 }
 
-/// Creates the hidden window that receives `WM_POWERBROADCAST`. It is a top-level window
-/// because message-only windows do not receive broadcast messages. Source:
+/// Creates the hidden window that receives `WM_POWERBROADCAST` and `WM_SETTINGCHANGE`. It is
+/// a top-level window because message-only windows do not receive broadcast messages. Source:
 /// <https://learn.microsoft.com/windows/win32/winmsg/window-features#message-only-windows>
 fn create_window() -> Result<HWND> {
     let class = w!("BerthShellStatus");
@@ -222,6 +267,14 @@ unsafe extern "system" fn window_proc(
         // SAFETY: takes no arguments.
         post(unsafe { GetCurrentThreadId() }, WM_STATUS);
         return LRESULT(1);
+    }
+    if msg == WM_SETTINGCHANGE {
+        // Settings broadcasts it with "ImmersiveColorSet" when the theme changes; other
+        // settings cost one extra read. When `theme::set` broadcasts from this thread, the
+        // call lands here synchronously and only posts, so nothing re-enters the loop.
+        // SAFETY: takes no arguments.
+        post(unsafe { GetCurrentThreadId() }, WM_STATUS);
+        return LRESULT(0);
     }
     // SAFETY: forwards the arguments Windows gave us unchanged.
     unsafe { DefWindowProcW(window, msg, wparam, lparam) }

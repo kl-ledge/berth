@@ -42,6 +42,9 @@ pub fn give_back_at_opening(
 pub enum Choice {
     /// Closed without a choice (Escape, a click on the backdrop, a choice handled elsewhere).
     Dismiss,
+    /// A Windows Settings page is opening: the page must come forward, so the previous
+    /// window does not get the foreground.
+    Page,
     /// An action of the application menu, on its target: the active application's window,
     /// when one is known.
     Act(AppAction, Option<WindowHandle>),
@@ -66,6 +69,10 @@ pub fn closing(choice: Choice, bar_in_front: bool, at_opening: Option<WindowHand
     match choice {
         Choice::Dismiss => Closing {
             give_to: back,
+            then: None,
+        },
+        Choice::Page => Closing {
+            give_to: None,
             then: None,
         },
         Choice::Act(action, target) => Closing {
@@ -125,6 +132,17 @@ mod tests {
             closing(Choice::Activate(OTHER), true, Some(APP)),
             Closing {
                 give_to: Some(OTHER),
+                then: None
+            }
+        );
+    }
+
+    #[test]
+    fn a_settings_page_does_not_hand_the_foreground_back() {
+        assert_eq!(
+            closing(Choice::Page, true, Some(APP)),
+            Closing {
+                give_to: None,
                 then: None
             }
         );

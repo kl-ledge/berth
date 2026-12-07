@@ -1,6 +1,6 @@
 # 0005 — Top bar: app bars and the native taskbar
 
-Status: app bars (lot 2 task 4) and the native taskbar (lot 2 task 5) written; neither bench has been run yet.
+Status: app bars (lot 2 task 4) and the native taskbar (lot 2 task 5) written; neither bench has been run yet. The section « The status group opens Settings pages » is superseded by ADR 0008.
 
 ## Context
 
@@ -101,6 +101,8 @@ Scenario (the probe and `bt` move nothing by themselves, but steps 3 and 4 press
    - Measured: with the installed Berth: `taskkill /F` → the guard restores (line 31); `berth.exe --restore` with no marker → taskbar shown, auto-hide off (line 32).
 
 ### The status group opens Settings pages (owner's decision, 2026-12-07)
+
+> Superseded by ADR 0008 (lot 4): the status group is now one button that opens the control center; `open_status_settings` and `SettingsPage::Battery` are gone. The control center's links « Mélangeur de volume » and « Paramètres du son » still open the Windows pages (`ms-settings:apps-volume`, `ms-settings:sound`), and its Réseau chip opens `ms-settings:network-status`. The text below is kept as the record of lot 2.
 
 Until task 12's bench, the status group pressed Win+A for Windows' Quick Settings. At the lot 2 acceptance run (2026-12-07), with every native taskbar hidden, Win+A did open them, but at the bottom of the screen, where the hidden taskbar would be, far from the bar at the top. The owner chose (decision 5 of lot 2): until lot 4's control center, each pictogram of the status group is its own button and opens its Windows Settings page through the shell, without any key sent:
 

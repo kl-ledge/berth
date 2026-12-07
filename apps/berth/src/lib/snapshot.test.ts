@@ -63,12 +63,44 @@ test("isSnapshot rejects a malformed media state", () => {
   }
 });
 
-test("the fixture carries an empty bar with an unknown network", () => {
+const controlFields = { outputs: [], bluetooth: "absent", darkMode: null, dnd: null } as const;
+
+test("the fixture carries an empty bar with an unknown network and a brightness still being read", () => {
   expect(fixture.bar).toEqual({
     app: null,
     tray: { pinned: [], hidden: [] },
-    status: { volume: null, network: { kind: "unknown" }, battery: null },
+    status: { volume: null, network: { kind: "unknown" }, battery: null, ...controlFields },
+    brightness: [{ monitor: "primary", brightness: { kind: "reading" } }],
   });
+});
+
+test("isSnapshot checks the control center's readouts and brightness", () => {
+  const withStatus = (patch: object) => ({
+    ...fixture,
+    bar: { ...fixture.bar, status: { ...fixture.bar.status, ...patch } },
+  });
+  const output = { id: "{0}", name: "Speakers", current: true };
+  expect(isSnapshot(withStatus({ outputs: [output], bluetooth: "on", darkMode: true, dnd: false }))).toBe(true);
+  for (const bad of [
+    { outputs: [{ ...output, current: "yes" }] },
+    { outputs: null },
+    { bluetooth: "maybe" },
+    { darkMode: "dark" },
+    { dnd: 1 },
+  ]) {
+    expect(isSnapshot(withStatus(bad))).toBe(false);
+  }
+  const withBrightness = (brightness: unknown) => ({ ...fixture, bar: { ...fixture.bar, brightness } });
+  const level = { monitor: "a", brightness: { kind: "level", percent: 40 } };
+  expect(isSnapshot(withBrightness([level, { monitor: "b", brightness: { kind: "unsupported" } }]))).toBe(true);
+  for (const bad of [
+    [{ monitor: "a", brightness: { kind: "level" } }],
+    [{ monitor: "a", brightness: { kind: "dim" } }],
+    [{ monitor: 1, brightness: { kind: "reading" } }],
+    "none",
+  ]) {
+    expect(isSnapshot(withBrightness(bad))).toBe(false);
+  }
 });
 
 test("isSnapshot rejects an unknown network kind", () => {
@@ -82,7 +114,13 @@ test("isSnapshot accepts a bar with an app and tray icons", () => {
   const bar = {
     app: { name: "Code", iconId: "i1" },
     tray: { pinned: [icon], hidden: [icon] },
-    status: { volume: { percent: 3, muted: true }, network: { kind: "wifi", bars: 2 }, battery: { percent: 9, charging: false } },
+    status: {
+      volume: { percent: 3, muted: true },
+      network: { kind: "wifi", bars: 2 },
+      battery: { percent: 9, charging: false },
+      ...controlFields,
+    },
+    brightness: [],
   };
   expect(isSnapshot({ ...fixture, bar })).toBe(true);
   expect(isSnapshot({ ...fixture, bar: { ...bar, tray: { pinned: [{ key: 1 }], hidden: [] } } })).toBe(false);

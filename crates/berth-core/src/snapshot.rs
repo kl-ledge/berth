@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::bar::{StatusView, TrayView};
+use crate::bar::{MonitorBrightness, StatusView, TrayView};
 use crate::dock::DockView;
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
@@ -58,6 +58,8 @@ pub struct BarView {
     pub tray: TrayView,
     /// Volume, network and battery.
     pub status: StatusView,
+    /// One entry per connected monitor, in monitor order.
+    pub brightness: Vec<MonitorBrightness>,
 }
 
 /// One widget tile as a view needs it.

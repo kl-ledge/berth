@@ -2,6 +2,7 @@
 //!
 //! Only builds windows; registering the app bar and placing it is [`super`]'s job.
 
+use berth_core::layout::MonitorId;
 use berth_shell::WindowHandle;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
@@ -14,7 +15,9 @@ pub const LABEL_PREFIX: &str = "bar-";
 /// gets no permission.
 const OWNER_LABEL: &str = "owner";
 
-/// Opens bar window `label`, hidden, and returns its handle.
+/// Opens bar window `label` for `monitor`, hidden, and returns its handle. The page gets
+/// the monitor's id in its address (`monitor=`), to pick its own screen's brightness
+/// from the snapshot.
 ///
 /// The window is owned by a hidden window of the app and is given `WS_EX_NOACTIVATE`:
 /// an owned window without `WS_EX_APPWINDOW` has no taskbar button and no Alt+Tab
@@ -29,10 +32,11 @@ const OWNER_LABEL: &str = "owner";
 /// # Errors
 ///
 /// When Tauri cannot create the owner or the window, or read the window's handle.
-pub fn create(app: &AppHandle, label: &str) -> tauri::Result<WindowHandle> {
+pub fn create(app: &AppHandle, label: &str, monitor: &MonitorId) -> tauri::Result<WindowHandle> {
     let owner = owner(app)?;
     let url = format!(
-        "index.html?view=bar{}",
+        "index.html?view=bar&monitor={}{}",
+        query_value(&monitor.0),
         crate::surface::theme_query(crate::surface::bench_theme())
     );
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
@@ -56,7 +60,7 @@ pub fn create(app: &AppHandle, label: &str) -> tauri::Result<WindowHandle> {
             api.prevent_close();
             let label = label.clone();
             // Posted: the event may arrive while the bar registry is borrowed.
-            super::later(&folded, move |_| super::set_panel(&label, false));
+            super::later(&folded, move |_| super::set_panel(&label, false, true));
         }
     });
     Ok(handle)
@@ -86,4 +90,36 @@ pub(crate) fn owner(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         }
     });
     Ok(owner)
+}
+
+/// `value` percent-encoded for a query string: every byte but the unreserved characters
+/// of RFC 3986. A monitor id, a device interface path such as
+/// `\\?\DISPLAY#GSM5B08#5&1a&0&UID4353#{…}`, holds `#` and `&`, which would cut the
+/// value short.
+/// Source: <https://www.rfc-editor.org/rfc/rfc3986#section-2.3>
+fn query_value(value: &str) -> String {
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_monitor_id_is_encoded_for_the_query() {
+        assert_eq!(
+            query_value(r"\\.\DISPLAY1 #2&a"),
+            "%5C%5C.%5CDISPLAY1%20%232%26a"
+        );
+        assert_eq!(query_value("Az09-_.~"), "Az09-_.~");
+        assert_eq!(query_value("é"), "%C3%A9");
+    }
 }

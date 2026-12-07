@@ -1,66 +1,84 @@
-import { intents, type StatusTarget } from "../../lib/ipc";
-import type { NetworkView, StatusView } from "../../lib/snapshot";
-import { send } from "./send";
+import { useRef, type KeyboardEvent, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
+import type { Brightness, StatusView } from "../../lib/snapshot";
+import { ControlCenter, type ClosedBy } from "./control/ControlCenter";
+import { statusButtonLabel } from "./control/labels";
 import { BatteryIcon, NetworkIcon, VolumeIcon } from "./icons";
+import type { OpenMenuState } from "./useOpenMenu";
 
-/** How the label names each network state; an unknown one is left out. */
-const NETWORK: Record<NetworkView["kind"], string | null> = {
-  wired: "par câble",
-  wifi: "Wi-Fi",
-  offline: "hors ligne",
-  unknown: null,
-};
+/** Room between the bar's bottom edge and the panel, at any scale, from the mockup. */
+const PANEL_GAP = 6;
+/** The bar's height at 100 %. */
+const BAR_HEIGHT = 32;
 
-/** The accessible name of each status button; `null` for absent hardware. */
-export interface StatusLabels {
-  /** The volume button. */
-  sound: string | null;
-  /** The network button. */
-  network: string;
-  /** The battery button. */
-  battery: string | null;
+/** What a {@link Status} needs. */
+export interface StatusProps {
+  /** The readouts from the snapshot. */
+  status: StatusView;
+  /** The brightness of this bar's screen. */
+  brightness: Brightness;
+  /** The bar scale in percent, which places the panel under the bar. */
+  pct: number;
+  /** The bar's open menu; the control center is one of them. */
+  menus: OpenMenuState;
 }
 
 /**
- * The status buttons' accessible names: the Settings page each opens and what its
- * pictogram says.
- * @param status - The readouts from the snapshot.
- * @returns For example « Son : volume 65 % », « Réseau : par câble », « Batterie : 80 % ».
+ * The status group: one button with the volume, network and battery pictograms (absent
+ * hardware has none) that opens the control center, like a menu of the bar (↓ too). The
+ * panel is drawn outside the bar's zoom, so its size does not follow the bar scale.
+ * @param props - See {@link StatusProps}.
+ * @returns The status button and, when open, the control center.
  */
-export function statusLabels(status: StatusView): StatusLabels {
-  const network = NETWORK[status.network.kind];
-  return {
-    sound: status.volume ? `Son : ${status.volume.muted ? "volume coupé" : `volume ${status.volume.percent} %`}` : null,
-    network: network ? `Réseau : ${network}` : "Réseau",
-    battery: status.battery ? `Batterie : ${status.battery.percent} %` : null,
+export function Status({ status, brightness, pct, menus }: StatusProps) {
+  const { open, show, close, closeForPage } = menus;
+  const button = useRef<HTMLButtonElement>(null);
+  const panelOpen = open?.menu === "control";
+
+  const toggle = (event: MouseEvent) => {
+    if (panelOpen) close();
+    // A click from the keyboard (Enter, Space) has no pointer position: detail 0.
+    else show("control", event.detail === 0);
   };
-}
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "ArrowDown") return;
+    event.preventDefault();
+    show("control", true);
+  };
+  const onClose = (by: ClosedBy) => {
+    if (by === "page") closeForPage();
+    else close();
+    if (by === "escape") button.current?.focus();
+  };
 
-/**
- * The status group: volume, network and battery pictograms, each a button that opens its
- * Windows Settings page (Sound, Network status, Battery saver), the owner's choice until
- * lot 4's control center. Absent hardware has no pictogram.
- * @param props - `status`: the readouts from the snapshot.
- * @returns The status group.
- */
-export function Status({ status }: { status: StatusView }) {
-  const labels = statusLabels(status);
-  const open = (target: StatusTarget) => () => send("open_status_settings", intents.openStatusSettings(target));
   return (
     <div className="berth-bar-status" role="group" aria-label="État du système">
-      {status.volume && labels.sound ? (
-        <button type="button" className="bb berth-bar-state" aria-label={labels.sound} onClick={open("sound")}>
-          <VolumeIcon muted={status.volume.muted} />
-        </button>
-      ) : null}
-      <button type="button" className="bb berth-bar-state" aria-label={labels.network} onClick={open("network")}>
+      <button
+        ref={button}
+        type="button"
+        className="bb berth-bar-state"
+        aria-label={statusButtonLabel(status)}
+        aria-haspopup="dialog"
+        aria-expanded={panelOpen}
+        onClick={toggle}
+        onKeyDown={onKeyDown}
+      >
+        {status.volume ? <VolumeIcon muted={status.volume.muted} /> : null}
         <NetworkIcon network={status.network} />
+        {status.battery ? <BatteryIcon percent={status.battery.percent} /> : null}
       </button>
-      {status.battery && labels.battery ? (
-        <button type="button" className="bb berth-bar-state" aria-label={labels.battery} onClick={open("battery")}>
-          <BatteryIcon percent={status.battery.percent} />
-        </button>
-      ) : null}
+      {panelOpen
+        ? createPortal(
+            <ControlCenter
+              status={status}
+              brightness={brightness}
+              top={Math.round((BAR_HEIGHT * pct) / 100) + PANEL_GAP}
+              focusFirst={open.focusFirst}
+              onClose={onClose}
+            />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

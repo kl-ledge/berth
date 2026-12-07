@@ -163,7 +163,7 @@ fn create(app: &AppHandle, placement: BarPlacement, surface: Surface) {
         bars.last
     });
     let label = format!("{}{number}", window::LABEL_PREFIX);
-    let handle = match window::create(app, &label) {
+    let handle = match window::create(app, &label, &placement.monitor) {
         Ok(handle) => handle,
         Err(e) => {
             log::line(&format!("bar {label}: {e}"));
@@ -226,6 +226,16 @@ fn destroy(app: &AppHandle, label: &str) {
     if let Some(window) = app.get_webview_window(label) {
         let _ = window.destroy();
     }
+}
+
+/// The monitor of bar window `label`; `None` for any other window. Main thread only.
+pub fn monitor_of(label: &str) -> Option<MonitorId> {
+    BARS.with_borrow(|bars| {
+        bars.windows
+            .iter()
+            .find(|bar| bar.label == label)
+            .map(|bar| bar.placement.monitor.clone())
+    })
 }
 
 /// Posts the handling of an app bar notice for the bar of `monitor` to the main thread.

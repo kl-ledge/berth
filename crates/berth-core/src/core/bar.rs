@@ -2,7 +2,9 @@
 //!
 //! These intents never touch the layout lock: it guards widgets only.
 
-use crate::bar::{bar_rect, open_rect, Observation, StatusView, TrayIcon, TrayKey};
+use crate::bar::{
+    bar_rect, open_rect, Brightness, MonitorBrightness, Observation, StatusView, TrayIcon, TrayKey,
+};
 use crate::layout::{MonitorId, Rect};
 use crate::settings::{BAR_PCT_MAX, BAR_PCT_MIN};
 use crate::snapshot::ActiveApp;
@@ -79,8 +81,38 @@ impl Core {
         }
     }
 
-    /// Stores the volume, network and battery readouts.
+    /// Stores the readouts the status area and the control center show.
     pub fn set_status(&mut self, status: StatusView) {
         self.status = status;
+    }
+}
+
+impl Core {
+    /// Stores what is known of one monitor's brightness; an unknown monitor
+    /// is ignored.
+    pub fn set_brightness(&mut self, monitor: &MonitorId, brightness: Brightness) {
+        if let Some(entry) = self.brightness.iter_mut().find(|b| &b.monitor == monitor) {
+            entry.brightness = brightness;
+        }
+    }
+
+    /// Aligns the brightness list with the connected monitors: entries of
+    /// monitors that left are dropped, new ones start as `Reading`.
+    pub(super) fn sync_brightness(&mut self) {
+        let mut previous = std::mem::take(&mut self.brightness);
+        self.brightness = self
+            .monitors
+            .iter()
+            .map(|m| {
+                let known = previous.iter().position(|b| b.monitor == m.id);
+                match known {
+                    Some(i) => previous.swap_remove(i),
+                    None => MonitorBrightness {
+                        monitor: m.id.clone(),
+                        brightness: Brightness::Reading,
+                    },
+                }
+            })
+            .collect();
     }
 }

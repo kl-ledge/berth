@@ -62,6 +62,20 @@ test("an open panel switches surface with the bar and stays open", async () => {
   expect(screen.getByRole("menu")).toBe(menu);
 });
 
+test("the menus and the control center wear the same panel material in every surface", async () => {
+  await renderBar();
+  expect((await openMenu("Menu Berth")).classList.contains("berth-panel")).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Menu Berth" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Centre de contrôle/ }));
+  const panel = screen.getByRole("dialog", { name: "Centre de contrôle" });
+  for (const surface of ["liquid", "translucent", "opaque"]) {
+    publish(surface);
+    await waitFor(() => expect(document.documentElement.dataset.surface).toBe(surface));
+    expect(screen.getByRole("dialog")).toBe(panel);
+    expect(panel.classList.contains("berth-panel")).toBe(true);
+  }
+});
+
 /** Rust reports whether this bar wears the acrylic, as `dress` does. */
 const reportGlass = (on: boolean) => act(() => windowEvents.get("bar-glass")?.({ payload: on }));
 

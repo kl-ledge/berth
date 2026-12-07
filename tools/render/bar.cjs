@@ -2,8 +2,11 @@
 // Usage: node tools/render/bar.cjs <outDir> [theme=dark|light] [surface=opaque|translucent|liquid]
 // Without a surface: one image of the closed bar at 75, 100 and 150 %, then one per open menu at
 // 100 %, then the notification area: list open, a row dragged towards the bar, a pinned icon dragged
-// towards the list, over a plain ground. With a surface: the closed bar and the open panels at
-// 100 %, named <shot>-<surface>-<theme>.png, over a colourful ground. A browser has no Windows
+// towards the list, over a plain ground; then the control center (cropped to the right 380 px, like
+// tools/render/mockup-cc.cjs): open by the pointer and by the keyboard, its output list unfolded, a
+// long list that scrolls, a screen without DDC/CI, a brightness being read, no output at all, and
+// open at 150 %. With a surface: the closed bar and the open panels (the control center among them)
+// at 100 %, named <shot>-<surface>-<theme>.png, over a colourful ground. A browser has no Windows
 // acrylic: the ground stands in for the blurred wallpaper the acrylic would show.
 const path = require("path");
 const fs = require("fs");
@@ -62,10 +65,40 @@ const longTray = {
     ...Array.from({ length: 11 }, (_, i) => ({ key: `guid:{more-${i}}`, tip: `Application ${i + 1}`, name: `Application ${i + 1}`, imageId: null })),
   ],
 };
+// The control center's readouts, from the mockup's state: wired, Bluetooth on, dark mode on in the
+// dark theme only, volume 65, brightness 80, three outputs with Haut-parleurs current.
+const outputs = [
+  { id: "out-1", name: "Haut-parleurs", current: true },
+  { id: "out-2", name: "Casque", current: false },
+  { id: "out-3", name: "Écran (HDMI)", current: false },
+];
+// Ten outputs with long names, as on the owner's machine (SteelSeries Sonar alone makes several).
+const longOutputs = [
+  { id: "long-0", name: "Haut-parleurs (Realtek(R) Audio)", current: false },
+  ...["Gaming", "Chat", "Media", "Aux", "Microphone", "Stream"].map((role, i) => ({
+    id: `long-${i + 1}`,
+    name: `SteelSeries Sonar - ${role} (SteelSeries Sonar Virtual Audio Device)`,
+    current: i === 0,
+  })),
+  { id: "long-7", name: "Casque (Arctis Nova Pro Wireless)", current: false },
+  { id: "long-8", name: "LG ULTRAGEAR (NVIDIA High Definition Audio)", current: false },
+  { id: "long-9", name: "Écran portrait (AMD High Definition Audio Device)", current: false },
+];
+const LEVEL = { kind: "level", percent: 80 };
 const bar = {
   app: { name: "Terminal", iconId: "icon-1" },
   tray,
-  status: { volume: { percent: 65, muted: false }, network: { kind: "wired" }, battery: { percent: 80, charging: false } },
+  status: {
+    volume: { percent: 65, muted: false },
+    network: { kind: "wired" },
+    battery: { percent: 80, charging: false },
+    outputs,
+    bluetooth: "on",
+    darkMode: theme === "dark",
+    dnd: false,
+  },
+  // The page opens as the bar of the monitor "primary" (`&monitor=primary`).
+  brightness: [{ monitor: "primary", brightness: LEVEL }],
 };
 const windows = [
   { id: 1, title: "paradow@atelier: ~/Workspace/berth", current: true },
@@ -100,9 +133,17 @@ const SHOTS = [
   { name: "tray-list-long", pct: 100, open: "Icônes masquées (16)", long: true },
   { name: "tray-list-long-150", pct: 150, open: "Icônes masquées (16)", long: true },
   { name: "tray-list-long-hover", pct: 100, open: "Icônes masquées (16)", long: true, hoverList: true },
+  { name: "cc", pct: 100, cc: {} },
+  { name: "cc-keyboard", pct: 100, cc: { keyboard: true } },
+  { name: "cc-outputs", pct: 100, cc: { unfold: true } },
+  { name: "cc-outputs-long", pct: 100, cc: { unfold: true, outputs: longOutputs } },
+  { name: "cc-unsupported", pct: 100, cc: { brightness: { kind: "unsupported" } } },
+  { name: "cc-reading", pct: 100, cc: { brightness: { kind: "reading" } } },
+  { name: "cc-no-output", pct: 100, cc: { outputs: [], volume: null } },
+  { name: "cc-150", pct: 150, cc: {} },
 ];
 
-const SURFACE_SHOTS = ["bar-100", "menu-berth", "menu-app", "menu-window", "tray-list"];
+const SURFACE_SHOTS = ["bar-100", "menu-berth", "menu-app", "menu-window", "tray-list", "cc"];
 const shots = surface ? SHOTS.filter((shot) => SURFACE_SHOTS.includes(shot.name)) : SHOTS;
 // A soft stand-in for a blurred wallpaper: bright and dark zones side by side, so that the
 // tints show over both.
@@ -117,11 +158,19 @@ const GROUND = {
   // Headless Chromium hides scrollbars by default; WebView2 shows them.
   const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
   for (const shot of shots) {
-    const height = shot.open ? 440 : Math.round((32 * shot.pct) / 100) + 8;
+    const height = shot.cc ? 640 : shot.open ? 440 : Math.round((32 * shot.pct) / 100) + 8;
     const context = await browser.newContext({ viewport: { width: 1100, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
+    const cc = shot.cc && {
+      status: {
+        ...bar.status,
+        ...(shot.cc.outputs && { outputs: shot.cc.outputs }),
+        ...(shot.cc.volume !== undefined && { volume: shot.cc.volume }),
+      },
+      brightness: [{ monitor: "primary", brightness: shot.cc.brightness ?? LEVEL }],
+    };
     const snapshot = {
       ...fixture,
-      bar: shot.desktop ? { ...bar, app: null } : shot.long ? { ...bar, tray: longTray } : bar,
+      bar: shot.desktop ? { ...bar, app: null } : shot.long ? { ...bar, tray: longTray } : cc ? { ...bar, ...cc } : bar,
       settings: { ...fixture.settings, barPct: shot.pct, surface: surface ?? fixture.settings.surface },
     };
     await context.addInitScript(({ snap, icon, windows, trayImages, glass }) => {
@@ -153,10 +202,10 @@ const GROUND = {
           return fixed;
         }
       };
-    }, { snap: snapshot, icon, windows, trayImages, glass: surface !== undefined && surface !== "opaque" && !shot.open });
+    }, { snap: snapshot, icon, windows, trayImages, glass: surface !== undefined && surface !== "opaque" && !shot.open && !shot.cc });
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
-    await page.goto(`${base}/index.html?view=bar`);
+    await page.goto(`${base}/index.html?view=bar&monitor=primary`);
     // The window is transparent over the desktop; a wallpaper-like ground stands in for it.
     const ground = surface ? GROUND[theme] : theme === "dark" ? "#191612" : "#e1dcd6";
     await page.addStyleTag({ content: `html{background:${ground} !important; min-height:100%}` });
@@ -174,6 +223,20 @@ const GROUND = {
       }
       await page.waitForSelector('[role="menu"] [role^="menuitem"]');
       await page.waitForTimeout(100);
+    }
+    if (shot.cc) {
+      const button = page.locator('[aria-haspopup="dialog"]');
+      if (shot.cc.keyboard) {
+        await button.focus();
+        await page.keyboard.press("ArrowDown");
+      } else {
+        await button.click();
+      }
+      await page.waitForSelector('[role="dialog"]');
+      if (shot.cc.unfold) await page.getByRole("button", { name: /^Sortie audio/ }).click();
+      // The pointer rests off the panel so no hover tints it.
+      if (!shot.cc.keyboard) await page.mouse.move(10, 600);
+      await page.waitForTimeout(200);
     }
     if (shot.hoverList) {
       // The pointer over the list, off the scrollbar: the minimized thumb appears.
@@ -193,7 +256,7 @@ const GROUND = {
       await page.waitForTimeout(100);
     }
     const file = path.join(outDir, `${shot.name}${surface ? `-${surface}` : ""}-${theme}.png`);
-    await page.screenshot({ path: file });
+    await page.screenshot({ path: file, ...(shot.cc && { clip: { x: 1100 - 380, y: 0, width: 380, height } }) });
     console.log(file);
     await context.close();
   }

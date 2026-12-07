@@ -16,6 +16,8 @@ mod appbar;
 #[cfg(windows)]
 mod autostart;
 #[cfg(windows)]
+mod brightness;
+#[cfg(windows)]
 mod click_through;
 #[cfg(windows)]
 mod com;
@@ -82,6 +84,8 @@ pub use appbar::{AppBar, AppBarNotice, Edge};
 #[cfg(windows)]
 pub use autostart::set_autostart;
 #[cfg(windows)]
+pub use brightness::{BrightnessWorker, DdcReading};
+#[cfg(windows)]
 pub use click_through::set_click_through;
 #[cfg(windows)]
 pub use desktop_layer::{hide, make_desktop_tile, place, set_layer, show, show_at, WindowHandle};
@@ -125,7 +129,7 @@ pub use session::{recycle_bin_is_empty, run_session_action, SessionAction};
 #[cfg(windows)]
 pub use shell_icon::{target_icon_png, DOCK_ICON_PX};
 #[cfg(windows)]
-pub use status::{Network, StatusWatcher, SystemStatus};
+pub use status::{AudioOutput, Control, Network, StatusWatcher, SystemStatus};
 #[cfg(windows)]
 pub use system_settings::{open_settings_page, SettingsPage};
 pub use task_windows::{shows_in_taskbar, task_windows, AppIdentity, TaskWindow, WindowTraits};

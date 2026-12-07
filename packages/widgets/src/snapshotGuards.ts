@@ -5,12 +5,15 @@
 
 import type {
   BarView,
+  Brightness,
   Day,
   DockItemView,
   DockView,
   Forecast,
   MediaState,
+  MonitorBrightness,
   NetworkView,
+  OutputView,
   SettingsView,
   Snapshot,
   StatusView,
@@ -102,8 +105,41 @@ function isStatus(value: unknown): value is StatusView {
     (value.battery === null ||
       (isRecord(value.battery) &&
         typeof value.battery.percent === "number" &&
-        typeof value.battery.charging === "boolean"))
+        typeof value.battery.charging === "boolean")) &&
+    Array.isArray(value.outputs) &&
+    value.outputs.every(isOutput) &&
+    (value.bluetooth === "absent" || value.bluetooth === "on" || value.bluetooth === "off") &&
+    isNullableBoolean(value.darkMode) &&
+    isNullableBoolean(value.dnd)
   );
+}
+
+const isNullableBoolean = (value: unknown) => value === null || typeof value === "boolean";
+
+function isOutput(value: unknown): value is OutputView {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    typeof value.current === "boolean"
+  );
+}
+
+function isBrightness(value: unknown): value is Brightness {
+  if (!isRecord(value)) return false;
+  switch (value.kind) {
+    case "reading":
+    case "unsupported":
+      return true;
+    case "level":
+      return typeof value.percent === "number";
+    default:
+      return false;
+  }
+}
+
+function isMonitorBrightness(value: unknown): value is MonitorBrightness {
+  return isRecord(value) && typeof value.monitor === "string" && isBrightness(value.brightness);
 }
 
 function isBar(value: unknown): value is BarView {
@@ -116,7 +152,9 @@ function isBar(value: unknown): value is BarView {
     value.tray.pinned.every(isTrayIcon) &&
     Array.isArray(value.tray.hidden) &&
     value.tray.hidden.every(isTrayIcon) &&
-    isStatus(value.status)
+    isStatus(value.status) &&
+    Array.isArray(value.brightness) &&
+    value.brightness.every(isMonitorBrightness)
   );
 }
 

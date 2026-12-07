@@ -9,8 +9,8 @@ import { send } from "./send";
  */
 export const PANEL_FOLDED_EVENT = "bar-panel-folded";
 
-/** A menu of the bar; `tray` is the list of hidden notification icons. */
-export type BarMenu = "berth" | "app" | "window" | "help" | "tray";
+/** A menu of the bar; `tray` is the list of hidden notification icons, `control` the control center. */
+export type BarMenu = "berth" | "app" | "window" | "help" | "tray" | "control";
 
 /** The menu on screen and how it was opened. */
 export interface OpenMenu {
@@ -34,6 +34,12 @@ export interface OpenMenuState {
    * it does.
    */
   dismiss: () => void;
+  /**
+   * Closes the open menu because it has just opened a Windows Settings page: the panel
+   * folds without giving the foreground back, so the page, not the window that was
+   * active, comes to the front.
+   */
+  closeForPage: () => void;
   /**
    * Keeps the open menu through the window's next loss of the keyboard, once: an
    * application's own menu, opened from the tray list, takes it. When that menu ends,
@@ -78,6 +84,12 @@ export function useOpenMenu(): OpenMenuState {
     dismiss();
   }, [dismiss]);
 
+  const closeForPage = useCallback(() => {
+    if (!panel.current) return;
+    send("bar_panel", intents.foldBarPanelForPage());
+    dismiss();
+  }, [dismiss]);
+
   const hold = useCallback(() => {
     held.current = true;
   }, []);
@@ -107,5 +119,5 @@ export function useOpenMenu(): OpenMenuState {
     };
   }, [close]);
 
-  return { open, show, close, dismiss, hold };
+  return { open, show, close, dismiss, closeForPage, hold };
 }

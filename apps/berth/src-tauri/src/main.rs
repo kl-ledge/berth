@@ -17,6 +17,7 @@
 
 mod app;
 mod bar;
+mod brightness;
 mod commands;
 mod dock;
 mod drag;
@@ -84,7 +85,13 @@ fn main() {
             commands::bar::bar_glass,
             commands::bar::set_bar_pct,
             commands::bar::set_fullscreen_hides_bar,
-            commands::bar::open_status_settings,
+            commands::control::set_volume,
+            commands::control::set_audio_output,
+            commands::control::set_bluetooth,
+            commands::control::set_dark_mode,
+            commands::control::set_brightness,
+            commands::control::read_brightness,
+            commands::control::open_system_page,
             commands::tray::tray_pin,
             commands::tray::tray_click,
             commands::tray::tray_image,

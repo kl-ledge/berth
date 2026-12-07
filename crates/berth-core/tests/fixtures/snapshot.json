@@ -78,8 +78,20 @@
       "network": {
         "kind": "unknown"
       },
-      "battery": null
-    }
+      "battery": null,
+      "outputs": [],
+      "bluetooth": "absent",
+      "darkMode": null,
+      "dnd": null
+    },
+    "brightness": [
+      {
+        "monitor": "primary",
+        "brightness": {
+          "kind": "reading"
+        }
+      }
+    ]
   },
   "dock": {
     "items": [

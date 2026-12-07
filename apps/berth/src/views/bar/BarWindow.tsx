@@ -1,3 +1,5 @@
+import { useState } from "react";
+import type { Brightness, MonitorBrightness } from "../../lib/snapshot";
 import { useRootSurface } from "../../lib/surface";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { Clock } from "./Clock";
@@ -7,6 +9,19 @@ import { Tray } from "./tray/Tray";
 import { useBarGlass } from "./useBarGlass";
 import { useOpenMenu } from "./useOpenMenu";
 import "./bar.css";
+
+/** What a screen's brightness is until Rust has read it. */
+const READING: Brightness = { kind: "reading" };
+
+/**
+ * The brightness of one screen in the snapshot's list; a screen not listed yet is being read.
+ * @param list - One entry per connected monitor.
+ * @param monitor - The bar's monitor id, from its address.
+ * @returns That screen's brightness.
+ */
+function brightnessOf(list: MonitorBrightness[], monitor: string | null): Brightness {
+  return list.find((entry) => entry.monitor === monitor)?.brightness ?? READING;
+}
 
 /** Bar scale before the first snapshot arrives, in percent. */
 const DEFAULT_BAR_PCT = 100;
@@ -25,6 +40,8 @@ export function BarWindow() {
   const menus = useOpenMenu();
   useRootSurface(snapshot?.settings.surface);
   const glass = useBarGlass();
+  // A bar window serves one monitor for its whole life (`index.html?view=bar&monitor=<id>`).
+  const [monitor] = useState(() => new URLSearchParams(window.location.search).get("monitor"));
   const pct = snapshot?.settings.barPct ?? DEFAULT_BAR_PCT;
   return (
     <>
@@ -40,7 +57,7 @@ export function BarWindow() {
             <div className="berth-bar-group">
               <Tray tray={snapshot.bar.tray} pct={pct} menus={menus} />
               <span className="berth-bar-rule" aria-hidden="true" />
-              <Status status={snapshot.bar.status} />
+              <Status status={snapshot.bar.status} brightness={brightnessOf(snapshot.bar.brightness, monitor)} pct={pct} menus={menus} />
               <Clock />
             </div>
           </>

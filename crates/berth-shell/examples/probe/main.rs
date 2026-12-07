@@ -7,8 +7,10 @@
 //! With `--media`: prints what the system media session plays, at start and on every change,
 //! for 20 seconds. It only reads; it sends no command to the player.
 //!
-//! With `--status`: prints the volume, network and battery status at start and on every
-//! change, for 5 seconds. It only reads.
+//! With `--status`: prints the volume, outputs, network, battery, Bluetooth, dark mode and
+//! do-not-disturb status at start and on every change, for 5 seconds. It only reads.
+//!
+//! With `--control`: what the control center reads, printed once (see `control.rs`).
 //!
 //! With `--actions <hwnd> [step...]`: lists the application and windows of `hwnd`, then runs
 //! the window and session actions named (see `actions.rs`). It acts on a real window.
@@ -41,6 +43,7 @@
 mod actions;
 #[cfg(windows)]
 mod appbar;
+mod control;
 #[cfg(windows)]
 mod dock;
 #[cfg(windows)]
@@ -71,6 +74,8 @@ fn main() -> std::io::Result<()> {
         hide_taskbar::run()
     } else if std::env::args().any(|arg| arg == "--tray") {
         tray::run()
+    } else if std::env::args().any(|arg| arg == "--control") {
+        control::run()
     } else if std::env::args().any(|arg| arg == "--status") {
         status::run()
     } else if std::env::args().any(|arg| arg == "--dock-events") {

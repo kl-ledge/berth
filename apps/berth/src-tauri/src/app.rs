@@ -1,7 +1,8 @@
 //! Assembly of the application: settings, monitors, core and system events. The
 //! guard, start with Windows and the marker are in [`crate::lifecycle`]; the native
-//! taskbar and the exit order in [`crate::taskbar`]; the tray, the active application
-//! and the status in [`crate::tray`], [`crate::foreground`] and [`crate::status`].
+//! taskbar and the exit order in [`crate::taskbar`]; the tray, the active application,
+//! the status and the brightness in [`crate::tray`], [`crate::foreground`],
+//! [`crate::status`] and [`crate::brightness`].
 //!
 //! Owns the one [`Core`] behind a mutex. Every intent goes through [`intent`]:
 //! lock, call the core, save, unlock, then post [`sync_and_publish_later`].
@@ -26,6 +27,7 @@ use tauri::{App, AppHandle, Manager};
 
 use crate::bar;
 use crate::bar::hold::{self, Seen};
+use crate::brightness;
 use crate::dock;
 use crate::foreground::{self, ActiveState};
 use crate::front::{self, FrontState};
@@ -132,6 +134,7 @@ pub fn setup(app: &mut App) {
     let guarded = lifecycle::arm_guard();
     taskbar::start(guarded);
     lifecycle::align_autostart(settings.autostart);
+    let monitor_ids: Vec<MonitorId> = monitors.iter().map(|m| m.id.clone()).collect();
     let shared = Shared {
         core: Mutex::new(Core::new(settings, monitors, env!("CARGO_PKG_VERSION"))),
         desktop_in_front: AtomicBool::new(false),
@@ -167,6 +170,7 @@ pub fn setup(app: &mut App) {
     tray::start(app.handle());
     dock::running::start(app.handle());
     status::start(app.handle());
+    brightness::start(app.handle(), monitor_ids);
     let handle = app.handle().clone();
     match EventListener::spawn(move |event| on_event(&handle, event)) {
         // Managed so that it lives as long as the app.
@@ -236,7 +240,13 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
 fn on_event(app: &AppHandle, event: ShellEvent) {
     let shared = app.state::<Shared>();
     match event {
-        ShellEvent::DisplaysChanged => catchup::settle_monitors(app),
+        ShellEvent::DisplaysChanged => {
+            // Places the tiles only once the dock strip is out of the work area.
+            catchup::settle_monitors(app);
+            let ids: Vec<MonitorId> = current_monitors().iter().map(|m| m.id.clone()).collect();
+            // A screen that came back, or changed mode, may answer DDC/CI differently.
+            brightness::read(app, ids);
+        }
         ShellEvent::ForegroundChanged {
             window, own: true, ..
         } => {
