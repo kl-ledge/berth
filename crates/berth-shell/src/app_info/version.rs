@@ -26,10 +26,11 @@ struct VersionNames {
 
 /// The description, else the product name, else the file name without its extension.
 ///
-/// A name that only repeats the file name says nothing: packaged applications often carry
-/// one, such as Paint from the Store, whose `FileDescription` is « mspaint.exe » and whose
-/// `ProductName` is « Paint ». The bare stem counts only as written: « Notepad » for
-/// `notepad.exe` is a name.
+/// A name that repeats the file name with its extension says nothing: packaged
+/// applications often carry one, such as Paint from the Store, whose `FileDescription` is
+/// « mspaint.exe » and whose `ProductName` is « Paint ». A name equal to the stem is kept
+/// (« Notepad » for `Notepad.exe`): the product name is often a generic one, such as
+/// « Microsoft® Windows® Operating System ».
 fn display_name(names: VersionNames, path: &str) -> String {
     let file = Path::new(path);
     let stem = file
@@ -38,7 +39,6 @@ fn display_name(names: VersionNames, path: &str) -> String {
         .unwrap_or_default();
     let says_something = |name: &String| {
         !name.is_empty()
-            && *name != stem
             && file
                 .file_name()
                 .is_none_or(|f| !name.eq_ignore_ascii_case(&f.to_string_lossy()))
@@ -183,15 +183,24 @@ mod tests {
     }
 
     #[test]
+    fn a_description_equal_to_the_stem_is_a_name() {
+        let generic = Some("Microsoft® Windows® Operating System");
+        assert_eq!(
+            display_name(names(Some("Notepad"), generic), r"C:\a\Notepad.exe"),
+            "Notepad"
+        );
+        assert_eq!(
+            display_name(names(Some("mspaint"), Some("Paint")), r"C:\a\mspaint.exe"),
+            "mspaint"
+        );
+    }
+
+    #[test]
     fn a_description_that_repeats_the_file_name_gives_way_to_the_product() {
         // Paint from the Store: FileDescription "mspaint.exe", ProductName "Paint".
         let paint = r"C:\Program Files\WindowsApps\Microsoft.Paint_11.2609.441.0_x64__8wekyb3d8bbwe\PaintApp\mspaint.exe";
         assert_eq!(
             display_name(names(Some("mspaint.exe"), Some("Paint")), paint),
-            "Paint"
-        );
-        assert_eq!(
-            display_name(names(Some("mspaint"), Some(" Paint ")), paint),
             "Paint"
         );
         assert_eq!(display_name(names(None, Some("Paint")), paint), "Paint");
