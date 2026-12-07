@@ -19,6 +19,7 @@
     "allow-weather-set-place",
     "allow-media-command",
     "allow-media-art",
+    "allow-widget-action",
     "allow-open-settings",
     "allow-quit",
     "allow-open-menu",
