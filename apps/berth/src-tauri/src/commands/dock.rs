@@ -9,7 +9,7 @@ use berth_core::dock::AppKey;
 use tauri::AppHandle;
 
 use crate::app;
-use crate::dock::{self, running, ShellRect};
+use crate::dock::{self, running, ReportStamp, ShellRect};
 use crate::foreground::{ActivateRefusal, AppWindowItem};
 use crate::log;
 
@@ -36,14 +36,14 @@ pub async fn dock_icon(app: AppHandle, id: String) -> Option<String> {
 }
 
 /// Fits the glass plate to the dock's shell, `rect` in logical pixels of the dock view,
-/// measured at `at` (ms since the epoch); an invalid rectangle or time is ignored.
+/// stamped `stamp` by the view; an invalid rectangle or stamp is ignored.
 #[tauri::command]
-pub async fn dock_shell(app: AppHandle, rect: ShellRect, at: f64) {
-    if !rect.is_valid() || !at.is_finite() {
+pub async fn dock_shell(app: AppHandle, rect: ShellRect, stamp: ReportStamp) {
+    if !rect.is_valid() || !stamp.is_valid() {
         return;
     }
     let shell = app.clone();
-    if let Err(e) = app.run_on_main_thread(move || dock::set_shell(&shell, rect, at)) {
+    if let Err(e) = app.run_on_main_thread(move || dock::set_shell(&shell, rect, stamp)) {
         log::line(&format!("dock shell: {e}"));
     }
 }

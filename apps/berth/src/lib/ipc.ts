@@ -114,6 +114,18 @@ export interface ShellRect {
 }
 
 /**
+ * Where a shell report stands among the dock view's reports: reports may reach Rust out
+ * of order, and within a session Rust keeps the one counted last; a new session (the view
+ * reloaded) is always heard.
+ */
+export interface ReportStamp {
+  /** Random id of the view's document, drawn once per load. */
+  session: string;
+  /** Count of the document's reports, growing from 1. */
+  seq: number;
+}
+
+/**
  * The only way a view talks to Rust: one function per registered command,
  * with the command's own argument names.
  */
@@ -232,11 +244,8 @@ export const intents = {
   dockClick: (key: AppKey, newInstance: boolean) => invoke<void>("dock_click", { key, newInstance }),
   /** The dock icon with id `id` as a data URL; `null` once no app uses it. */
   dockIcon: (id: string) => invoke<string | null>("dock_icon", { id }),
-  /**
-   * Fits the glass plate behind the dock to its shell, `rect` in logical px of the dock view,
-   * measured at `at` (ms since the epoch): Rust drops a report measured before the one it holds.
-   */
-  dockShell: (rect: ShellRect, at: number) => invoke<void>("dock_shell", { rect, at }),
+  /** Fits the glass plate behind the dock to its shell, `rect` in logical px of the dock view, stamped `stamp`. */
+  dockShell: (rect: ShellRect, stamp: ReportStamp) => invoke<void>("dock_shell", { rect, stamp }),
   /** Whether Windows' acrylic stands behind the dock's shell now. */
   dockGlass: () => invoke<boolean>("dock_glass"),
   /** Pins the app `key` to the dock, or unpins it; rejects with {@link Refusal} for an unknown app. */

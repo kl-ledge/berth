@@ -1,23 +1,32 @@
 import { useEffect } from "react";
-import { intents, type ShellRect } from "../../lib/ipc";
+import { intents, type ReportStamp, type ShellRect } from "../../lib/ipc";
 import { send } from "../bar/send";
+
+/** This document's session: a reloaded view draws another, which Rust always hears. */
+const SESSION = crypto.randomUUID();
+let counted = 0;
+
+/** The stamp of this document's next report. */
+function nextStamp(): ReportStamp {
+  counted += 1;
+  return { session: SESSION, seq: counted };
+}
 
 /**
  * Makes a scheduler that measures the shell and reports its rectangle at the next
  * animation frame: however many times it is called within a frame, it measures once, and
- * it reports only a rectangle that differs from the one reported last, with the time of
- * its measure: reports may reach Rust out of order, and Rust keeps the latest measure.
+ * it reports only a rectangle that differs from the one reported last, with a stamp
+ * ({@link ReportStamp}): reports may reach Rust out of order, and Rust keeps the one
+ * counted last. The count is the document's, shared by every scheduler.
  * @param measure - Reads the shell's rectangle now.
- * @param report - Sends a changed rectangle and the time it was measured at.
+ * @param report - Sends a changed rectangle and its stamp.
  * @param frame - Runs a callback at the next frame; `requestAnimationFrame` by default.
- * @param now - The time in ms, increasing across reloads of the view; since the epoch by default.
  * @returns The scheduler: call it whenever the shell may have moved or changed size.
  */
 export function shellReporter(
   measure: () => ShellRect,
-  report: (rect: ShellRect, at: number) => void,
+  report: (rect: ShellRect, stamp: ReportStamp) => void,
   frame: (callback: () => void) => void = (callback) => requestAnimationFrame(callback),
-  now: () => number = () => performance.timeOrigin + performance.now(),
 ): () => void {
   let pending = false;
   let last: ShellRect | null = null;
@@ -29,7 +38,7 @@ export function shellReporter(
       const rect = measure();
       if (last && sameRect(last, rect)) return;
       last = rect;
-      report(rect, now());
+      report(rect, nextStamp());
     });
   };
 }
@@ -55,7 +64,7 @@ export function useShellRect(shell: HTMLElement | null): void {
         const rect = shell.getBoundingClientRect();
         return { x: rect.left, y: rect.top, width: rect.width, height: rect.height, viewHeight: window.innerHeight };
       },
-      (rect, at) => send("dock_shell", intents.dockShell(rect, at)),
+      (rect, stamp) => send("dock_shell", intents.dockShell(rect, stamp)),
     );
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
     observer?.observe(shell);

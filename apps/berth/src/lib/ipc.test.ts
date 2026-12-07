@@ -42,7 +42,7 @@ test("every dock command has an intent with its own argument names", async () =>
   const calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][] = [
     [() => intents.dockClick(key, true), "dock_click", { key, newInstance: true }],
     [() => intents.dockIcon("0f"), "dock_icon", { id: "0f" }],
-    [() => intents.dockShell(shell, 1000), "dock_shell", { rect: shell, at: 1000 }],
+    [() => intents.dockShell(shell, { session: "s", seq: 1 }), "dock_shell", { rect: shell, stamp: { session: "s", seq: 1 } }],
     [() => intents.dockGlass(), "dock_glass", undefined],
     [() => intents.dockPin(key, true), "dock_pin", { key, pinned: true }],
     [() => intents.dockSeparator(key, false), "dock_separator", { key, on: false }],

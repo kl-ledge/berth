@@ -17,7 +17,7 @@ use berth_shell::{Corners, Plate};
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, Theme};
 
-use super::report::ReportedShell;
+use super::report::{ReportStamp, ReportedShell};
 use super::{tuple, window, DockWindow, DOCK};
 use crate::{log, surface};
 
@@ -145,14 +145,14 @@ impl DockWindow {
     }
 }
 
-/// Records the shell's rectangle the dock view reports under every surface, measured at
-/// `at` (ms), fits the plate to it when there is one, and checks the cursor against it
-/// ([`super::pointer`]). A report measured before the one held is dropped
-/// ([`ReportedShell`]). Main thread only.
-pub fn set_shell(app: &AppHandle, shell: ShellRect, at: f64) {
+/// Records the shell's rectangle the dock view reports under every surface, stamped
+/// `stamp`, fits the plate to it when there is one, and checks the cursor against it
+/// ([`super::pointer`]). A report that comes before the one held is dropped
+/// (`report::ReportedShell`). Main thread only.
+pub fn set_shell(app: &AppHandle, shell: ShellRect, stamp: ReportStamp) {
     DOCK.with_borrow_mut(|dock| {
         if let Some(dock) = dock {
-            if dock.glass.shell.record(shell, at) {
+            if dock.glass.shell.record(shell, stamp) {
                 dock.fit(app);
             }
         }

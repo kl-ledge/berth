@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { ShellRect } from "../../lib/ipc";
+import type { ReportStamp, ShellRect } from "../../lib/ipc";
 import { shellReporter } from "./useShellRect";
 
 test("the shell reports its rect once per frame and only on change", () => {
@@ -35,24 +35,32 @@ test("the shell reports its rect once per frame and only on change", () => {
   expect(reported).toEqual([{ x: 35, y: 0, width: 173, height: 58, viewHeight: 68 }, rect]);
 });
 
-test("each report carries the time of its measure, so that Rust can drop one that comes late", () => {
+test("each report carries its document's session and a count that only grows", () => {
   const frames: (() => void)[] = [];
   const nextFrame = () => frames.splice(0).forEach((run) => run());
   let rect: ShellRect = { x: 35, y: 0, width: 173, height: 58, viewHeight: 68 };
-  let clock = 1000;
-  const times: number[] = [];
-  const schedule = shellReporter(
+  const stamps: ReportStamp[] = [];
+  const first = shellReporter(
     () => rect,
-    (_sent, at) => times.push(at),
+    (_sent, stamp) => stamps.push(stamp),
     (run) => frames.push(run),
-    () => clock,
+  );
+  // A second reporter in the same document, as after the shell element changes.
+  const second = shellReporter(
+    () => rect,
+    (_sent, stamp) => stamps.push(stamp),
+    (run) => frames.push(run),
   );
 
-  schedule();
+  first();
   nextFrame();
-  clock = 1016;
   rect = { ...rect, width: 190 };
-  schedule();
+  first();
+  second();
   nextFrame();
-  expect(times).toEqual([1000, 1016]);
+  expect(stamps).toHaveLength(3);
+  const [a, b, c] = stamps;
+  expect(a?.session).toMatch(/^[0-9a-f-]{36}$/);
+  expect(new Set(stamps.map((stamp) => stamp.session)).size).toBe(1);
+  expect(a && b && c && a.seq < b.seq && b.seq < c.seq).toBe(true);
 });
