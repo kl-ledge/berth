@@ -19,6 +19,7 @@
 //! thread-local that only the main thread reaches, and app bar notices are posted back
 //! to the main thread instead of being handled in place (see [`crate::bar`]).
 
+mod accent;
 mod changes;
 mod glass;
 mod pointer;

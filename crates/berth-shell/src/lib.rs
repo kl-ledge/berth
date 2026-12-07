@@ -11,6 +11,8 @@
 #![warn(missing_docs)]
 
 #[cfg(windows)]
+mod accent;
+#[cfg(windows)]
 mod activation;
 #[cfg(windows)]
 mod app_info;
@@ -92,6 +94,8 @@ mod window_actions;
 #[cfg(windows)]
 mod worker;
 
+#[cfg(windows)]
+pub use accent::{set_accent, Accent};
 #[cfg(windows)]
 pub use activation::set_no_activate;
 #[cfg(windows)]

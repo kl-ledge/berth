@@ -9,6 +9,9 @@
 //! exit. Each change DWM accepts is reported to the view ([`DOCK_GLASS_EVENT`]), whose
 //! shell is see-through only while the acrylic is really behind it.
 //!
+//! On the bench, `BERTH_DOCK_ACCENT` dresses the plate in user32's accent instead
+//! ([`super::accent`]).
+//!
 //! [`plate_wanted`] and [`shell_to_physical`] decide; the rest only applies.
 
 use berth_core::layout::Rect;
@@ -18,7 +21,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, Theme};
 
 use super::report::{ReportStamp, ReportedShell};
-use super::{tuple, window, DockWindow, DOCK};
+use super::{accent, tuple, window, DockWindow, DOCK};
 use crate::{log, surface};
 
 /// Sent to the dock window each time the plate's acrylic goes on or off; the payload is a
@@ -171,7 +174,7 @@ pub fn glass_on() -> bool {
 pub fn retheme(app: &AppHandle) {
     DOCK.with_borrow(|dock| {
         if let Some(plate) = dock.as_ref().and_then(|dock| dock.glass.plate.as_ref()) {
-            surface::wear(plate.handle(), Some(Corners::Round), theme(app));
+            wear(plate.handle(), app);
         }
     });
 }
@@ -182,15 +185,27 @@ fn open(dock: berth_shell::WindowHandle, app: &AppHandle) -> Option<Plate> {
     let plate = Plate::open(dock)
         .map_err(|e| log::line(&format!("dock plate: {e}")))
         .ok()?;
-    let worn = surface::wear(plate.handle(), Some(Corners::Round), theme(app));
+    let worn = wear(plate.handle(), app);
     if worn {
         log::line(&format!(
-            "dock plate: \"{}\" open, acrylic accepted (hwnd {:#x})",
+            "dock plate: \"{}\" open, glass accepted (hwnd {:#x})",
             berth_shell::PLATE_TITLE,
             plate.handle().0
         ));
     }
     worn.then_some(plate)
+}
+
+/// Puts the bench's trial accent on the plate (ADR 0007), else, or when Windows refuses
+/// it, DWM's acrylic; whether either was accepted.
+fn wear(plate: berth_shell::WindowHandle, app: &AppHandle) -> bool {
+    let theme = theme(app);
+    if let Some(trial) = accent::bench_trial() {
+        if accent::wear(plate, trial, theme != Some("light")) {
+            return true;
+        }
+    }
+    surface::wear(plate, Some(Corners::Round), theme)
 }
 
 fn report(app: &AppHandle, on: bool) {
