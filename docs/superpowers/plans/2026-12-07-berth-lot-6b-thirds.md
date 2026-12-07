@@ -394,7 +394,7 @@ test("taken thirds are named", () => {
 
 **Files:**
 - Modify: `docs/superpowers/specs/2026-12-06-berth-shell-design.md`:
-  - « Fenêtres »: in the keyboard bullet, add « tiers (Ctrl Alt D F G) et deux tiers (Ctrl Alt E T), empilés de haut en bas sur un écran vertical, côte à côte sinon ».
+  - « Fenêtres »: in the keyboard bullet, add « tiers (Ctrl Alt D F G) et deux tiers (Ctrl Alt R T), empilés de haut en bas sur un écran vertical, côte à côte sinon ».
   - In the mouse bullet, add: « sur un écran vertical, le bord gauche ou droit propose le tiers à hauteur du pointeur ; les coins (le huitième haut et bas) gardent les quarts ».
   - Replace « Reste à concevoir : grilles autres que moitiés et quarts. » with « Ctrl Alt ← → restent des moitiés gauche et droite sur un écran vertical. Détail : ADR 0011. ».
   - Lots table: a row « 6 bis | Tiers pour les écrans verticaux ».
