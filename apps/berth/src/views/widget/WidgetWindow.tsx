@@ -1,5 +1,5 @@
 import { manifestFor, renderSize, WidgetActionsContext, type WidgetActions } from "@berth/widgets";
-import type { CSSProperties, MouseEvent } from "react";
+import { useMemo, type CSSProperties, type MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
 import { glassRadius, useRootSurface, windowMargin } from "../../lib/surface";
 import { useNow } from "../../lib/useNow";
@@ -7,16 +7,22 @@ import { useSnapshot } from "../../lib/useSnapshot";
 import { UnavailableTile } from "./Unavailable";
 
 
-/** What widgets may ask of the app; each call is fire-and-forget. */
-const actions: WidgetActions = {
-  openWidgetSettings: () => {
-    void intents.openSettings("widgets").catch((error: unknown) => console.error("open_settings failed", error));
-  },
-  mediaCommand: (action) => {
-    void intents.mediaCommand(action).catch((error: unknown) => console.error("media_command failed", error));
-  },
-  mediaArt: (id) => intents.mediaArt(id),
-};
+/** What widgets may ask of the app; each call is fire-and-forget, except `send`, which reports. */
+function actionsFor(kind: string | undefined, id: number): WidgetActions {
+  return {
+    openWidgetSettings: () => {
+      void intents.openSettings("widgets").catch((error: unknown) => console.error("open_settings failed", error));
+    },
+    mediaCommand: (action) => {
+      void intents.mediaCommand(action).catch((error: unknown) => console.error("media_command failed", error));
+    },
+    mediaArt: (artId) => intents.mediaArt(artId),
+    send: (name, payload) =>
+      intents.widgetAction(kind ?? "", id, name, payload ?? null).catch((error: unknown) => {
+        console.error("widget_action failed", error);
+      }),
+  };
+}
 
 /**
  * On a press: closes the tile menu, and starts a drag on a left press anywhere but on a
@@ -52,6 +58,8 @@ export function WidgetWindow({ id }: { id: number }) {
   const now = useNow();
   useRootSurface(snapshot?.settings.surface);
   const tile = snapshot?.tiles.find((candidate) => candidate.id === id);
+  const kind = tile?.kind;
+  const actions = useMemo(() => actionsFor(kind, id), [kind, id]);
   const manifest = tile && manifestFor(tile.kind);
   if (!snapshot || !tile) return null;
   // Zoom scales the margins with the tile, as the window itself is sized; the glass

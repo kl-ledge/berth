@@ -156,6 +156,9 @@ export const intents = {
   mediaCommand: (action: MediaCommand) => invoke<void>("media_command", { action }),
   /** The cover with id `id` as a data URL; `null` once another cover is current. */
   mediaArt: (id: string) => invoke<string | null>("media_art", { id }),
+  /** Sends action `name` of tile `tile`, a widget of kind `kind`, to the widget's source. */
+  widgetAction: (kind: string, tile: number, name: string, payload: unknown) =>
+    invoke<void>("widget_action", { kind, tile, name, payload }),
   /**
    * Shows and focuses the settings window. With `page`, on that page; without, a new
    * window opens on Appearance and an open one keeps its page.

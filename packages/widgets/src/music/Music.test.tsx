@@ -26,7 +26,7 @@ function show(
   mediaCommand = vi.fn<(a: MediaCommand) => void>(),
   mediaArt = vi.fn<(id: string) => Promise<string | null>>(() => Promise.resolve(ART)),
 ) {
-  const actions = { openWidgetSettings: () => undefined, mediaCommand, mediaArt };
+  const actions = { openWidgetSettings: () => undefined, mediaCommand, mediaArt, send: () => Promise.resolve() };
   const ui = (d: MediaState | null) => (
     <WidgetActionsContext.Provider value={actions}>
       <Music size={size} data={d} now={now} />

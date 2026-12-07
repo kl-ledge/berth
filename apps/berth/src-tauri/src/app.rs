@@ -155,6 +155,7 @@ pub fn setup(app: &mut App) {
     };
     app.manage(shared);
     app.manage(Tiles::default());
+    app.manage(crate::sources::Sources(crate::sources::all()));
     app.manage(MenuState::default());
     app.manage(FrontState::default());
     app.manage(ActiveState::default());

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useContext, type ReactNode } from "react";
 import { cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
@@ -9,7 +10,7 @@ const invoke = vi.fn((name: string) => Promise.resolve(name === "get_snapshot" ?
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: [string]) => invoke(...args) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
 
-const systemComponent = vi.fn<(props: { size: string }) => null>(() => null);
+const systemComponent = vi.fn<(props: { size: string }) => ReactNode>(() => null);
 vi.mock("@berth/widgets", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@berth/widgets")>();
   const system = {
@@ -23,7 +24,14 @@ vi.mock("@berth/widgets", async (importOriginal) => {
   return { ...actual, manifestFor: (kind: string) => (kind === "system" ? system : actual.manifestFor(kind)) };
 });
 
+import { WidgetActionsContext } from "@berth/widgets";
 import { WidgetWindow } from "./WidgetWindow";
+
+/** A widget body that sends "ping" with a payload through its actions. */
+function Pinger() {
+  const actions = useContext(WidgetActionsContext);
+  return <button onClick={() => void actions.send("ping", { a: 1 })}>ping</button>;
+}
 
 /** The fixture with its first tile replaced by `tile`, optionally locked. */
 function withTile(tile: Record<string, unknown>, locked = false) {
@@ -36,7 +44,8 @@ function withTile(tile: Record<string, unknown>, locked = false) {
 
 afterEach(() => {
   cleanup();
-  systemComponent.mockClear();
+  systemComponent.mockReset();
+  systemComponent.mockImplementation(() => null);
   snapshot = fixture;
 });
 
@@ -119,4 +128,13 @@ test("the unavailable tile keeps the stored size", async () => {
   await screen.findByText("Widget indisponible");
   const tile = container.querySelector(".berth-tile") as HTMLElement;
   expect([tile.style.width, tile.style.height]).toEqual(["298px", "150px"]);
+});
+
+test("send reaches the widget source with the tile's kind and id", async () => {
+  systemComponent.mockImplementation(() => <Pinger />);
+  snapshot = withTile({ id: 7, kind: "system" });
+  render(<WidgetWindow id={7} />);
+  invoke.mockClear();
+  fireEvent.click(await screen.findByRole("button", { name: "ping" }));
+  expect(invoke).toHaveBeenCalledWith("widget_action", { kind: "system", tile: 7, name: "ping", payload: { a: 1 } });
 });

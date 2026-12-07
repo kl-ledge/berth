@@ -1,0 +1,84 @@
+//! Data sources of widgets: Rust code that feeds a widget kind and handles its actions.
+
+use std::sync::Arc;
+
+use berth_core::layout::InstanceId;
+
+// new-widget: modules
+
+/// What a source publishes through; filled by the sources runner.
+#[allow(dead_code)] // filled by the sources runner
+pub struct Publisher;
+
+/// The Rust side of a widget kind: feeds its data and handles its actions.
+pub trait Source: Send + Sync + 'static {
+    /// The widget kind this source feeds, equal to the manifest's `kind`.
+    fn kind(&self) -> &'static str;
+
+    /// Runs the source; called once at startup on a dedicated OS thread, where
+    /// blocking calls are allowed. Returns only when Berth quits.
+    #[allow(dead_code)] // called by the sources runner
+    fn run(self: Arc<Self>, publisher: Publisher);
+
+    /// Handles an action sent by the tile `tile` of this widget.
+    ///
+    /// # Errors
+    ///
+    /// A message the view logs; the default knows no action.
+    fn action(
+        &self,
+        tile: InstanceId,
+        name: &str,
+        payload: serde_json::Value,
+    ) -> Result<(), String> {
+        let _ = (tile, name, payload);
+        Err("no actions".into())
+    }
+}
+
+/// The sources Berth runs, one per widget kind that has one.
+pub fn all() -> Vec<Arc<dyn Source>> {
+    vec![
+        // new-widget: sources
+    ]
+}
+
+/// The source of widget kind `kind`, if there is one.
+pub fn find<'a>(sources: &'a [Arc<dyn Source>], kind: &str) -> Option<&'a Arc<dyn Source>> {
+    sources.iter().find(|source| source.kind() == kind)
+}
+
+/// Tauri state: the sources, shared with the commands that route actions.
+pub struct Sources(pub Vec<Arc<dyn Source>>);
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use berth_core::layout::InstanceId;
+
+    use super::{find, Publisher, Source};
+
+    struct Fake(&'static str);
+
+    impl Source for Fake {
+        fn kind(&self) -> &'static str {
+            self.0
+        }
+        fn run(self: Arc<Self>, _publisher: Publisher) {}
+    }
+
+    #[test]
+    fn find_matches_a_source_by_its_kind() {
+        let sources: Vec<Arc<dyn Source>> = vec![Arc::new(Fake("a")), Arc::new(Fake("b"))];
+        assert_eq!(find(&sources, "b").map(|s| s.kind()), Some("b"));
+        assert!(find(&sources, "c").is_none());
+    }
+
+    #[test]
+    fn the_default_action_is_refused() {
+        let source = Fake("a");
+        let result = source.action(InstanceId(1), "ping", serde_json::json!({}));
+        assert_eq!(result, Err("no actions".to_string()));
+    }
+}
