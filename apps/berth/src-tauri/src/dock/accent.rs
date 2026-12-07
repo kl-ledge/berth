@@ -6,7 +6,9 @@
 //! Values: `blur` (a blur with no tint), or `acrylic:AA`, the accent's acrylic tinted by
 //! the theme's card colour at opacity `AA`, two hex digits (`acrylic:00` to `acrylic:40`).
 
-use berth_shell::{Accent, WindowHandle};
+use berth_shell::{Accent, Corners, WindowHandle};
+
+use crate::{log, surface};
 
 /// The accent the bench asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,8 +37,8 @@ fn parse(value: Option<&str>) -> Option<Trial> {
     }
 }
 
-/// The accent of `trial` under `theme` (`"dark"` or `"light"`): the tint is the theme's
-/// card colour (`--at-card` in tokens.css), whose tint the shell also wears.
+/// The accent of `trial`, dark or light (`dark`): the tint is the theme's card colour
+/// (`--at-card` in tokens.css), whose tint the shell also wears.
 pub fn accent(trial: Trial, dark: bool) -> Accent {
     match trial {
         Trial::Blur => Accent::Blur,
@@ -53,20 +55,28 @@ pub fn accent(trial: Trial, dark: bool) -> Accent {
     }
 }
 
-/// Puts the bench's accent on the plate; whether Windows took it. Logs the outcome.
-pub fn wear(plate: WindowHandle, trial: Trial, dark: bool) -> bool {
-    match berth_shell::set_accent(plate, Some(accent(trial, dark))) {
-        Ok(()) => {
-            crate::log::line(&format!("dock plate: accent {trial:?} on"));
-            true
-        }
-        Err(e) => {
-            crate::log::line(&format!(
-                "dock plate: accent {trial:?} refused ({e}), acrylic instead"
-            ));
-            false
+/// Dresses the plate under `theme` (the bench's forced one, else the system's): the
+/// bench's accent when one is asked for and Windows takes it, else DWM's acrylic. Takes
+/// the other dress off first, so the two are never on together. Returns the dress worn
+/// (`"accent"` or `"acrylic"`), `None` when DWM refused the acrylic too. Main thread only.
+pub fn dress(plate: WindowHandle, theme: Option<&str>) -> Option<&'static str> {
+    if let Some(trial) = bench_trial() {
+        let _ = berth_shell::set_glass(plate, None);
+        let worn = Some(accent(trial, theme != Some("light")));
+        match berth_shell::set_accent(plate, worn) {
+            Ok(()) => {
+                log::line(&format!("dock plate: accent {trial:?} on"));
+                return Some("accent");
+            }
+            Err(e) => {
+                log::line(&format!(
+                    "dock plate: accent {trial:?} refused ({e}), acrylic instead"
+                ));
+                let _ = berth_shell::set_accent(plate, None);
+            }
         }
     }
+    surface::wear(plate, Some(Corners::Round), theme).then_some("acrylic")
 }
 
 #[cfg(test)]

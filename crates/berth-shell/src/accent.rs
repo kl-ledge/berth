@@ -30,7 +30,7 @@ const WCA_ACCENT_POLICY: u32 = 19;
 const ACCENT_DISABLED: u32 = 0;
 const ACCENT_ENABLE_BLURBEHIND: u32 = 3;
 const ACCENT_ENABLE_ACRYLICBLURBEHIND: u32 = 4;
-/// The flag under which the acrylic accent takes `gradient` as its tint.
+/// The flag commonly used so that the acrylic accent takes `gradient` as its tint.
 const ACCENT_FLAGS_TINTED: u32 = 2;
 
 /// The blur an accent puts behind a window.
@@ -87,8 +87,9 @@ fn policy(accent: Option<Accent>) -> AccentPolicy {
 /// Puts `accent` behind `window`, with DWM's round corners, or takes it off (`None`).
 ///
 /// # Errors
-/// `Unsupported` when user32 has no `SetWindowCompositionAttribute`; the OS error when
-/// the call refuses. The corner preference is asked for only once the accent is on.
+/// `Unsupported` when user32 has no `SetWindowCompositionAttribute`; an error when the
+/// call returns false. The round corners are asked for once the accent is on; DWM
+/// refusing them is no error.
 pub fn set_accent(window: WindowHandle, accent: Option<Accent>) -> io::Result<()> {
     let set = lookup().ok_or_else(|| {
         io::Error::new(
@@ -105,23 +106,28 @@ pub fn set_accent(window: WindowHandle, accent: Option<Accent>) -> io::Result<()
     // SAFETY: `data` and the policy it points to live for the call, with the size
     // given; a stale handle makes the call return false.
     if !unsafe { set(window.hwnd(), &mut data) }.as_bool() {
-        return Err(io::Error::last_os_error());
+        // Not documented to set the last error: say what failed instead.
+        return Err(io::Error::other(
+            "SetWindowCompositionAttribute returned false",
+        ));
     }
     let corner: DWM_WINDOW_CORNER_PREFERENCE = if accent.is_some() {
         DWMWCP_ROUND
     } else {
         DWMWCP_DEFAULT
     };
+    // The accent is on whatever DWM answers here: a refused corner leaves square
+    // corners, which the bench measures, and must not read as a refused accent.
     // SAFETY: DWM reads the preference from a reference that lives for the call.
-    unsafe {
+    let _ = unsafe {
         DwmSetWindowAttribute(
             window.hwnd(),
             DWMWA_WINDOW_CORNER_PREFERENCE,
             std::ptr::from_ref(&corner).cast(),
             size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
         )
-    }
-    .map_err(io::Error::other)
+    };
+    Ok(())
 }
 
 fn lookup() -> Option<SetWindowCompositionAttribute> {

@@ -16,7 +16,7 @@
 
 use berth_core::layout::Rect;
 use berth_core::settings::Surface;
-use berth_shell::{Corners, Plate};
+use berth_shell::Plate;
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, Theme};
 
@@ -174,7 +174,7 @@ pub fn glass_on() -> bool {
 pub fn retheme(app: &AppHandle) {
     DOCK.with_borrow(|dock| {
         if let Some(plate) = dock.as_ref().and_then(|dock| dock.glass.plate.as_ref()) {
-            wear(plate.handle(), app);
+            accent::dress(plate.handle(), theme(app));
         }
     });
 }
@@ -185,27 +185,13 @@ fn open(dock: berth_shell::WindowHandle, app: &AppHandle) -> Option<Plate> {
     let plate = Plate::open(dock)
         .map_err(|e| log::line(&format!("dock plate: {e}")))
         .ok()?;
-    let worn = wear(plate.handle(), app);
-    if worn {
-        log::line(&format!(
-            "dock plate: \"{}\" open, glass accepted (hwnd {:#x})",
-            berth_shell::PLATE_TITLE,
-            plate.handle().0
-        ));
-    }
-    worn.then_some(plate)
-}
-
-/// Puts the bench's trial accent on the plate (ADR 0007), else, or when Windows refuses
-/// it, DWM's acrylic; whether either was accepted.
-fn wear(plate: berth_shell::WindowHandle, app: &AppHandle) -> bool {
-    let theme = theme(app);
-    if let Some(trial) = accent::bench_trial() {
-        if accent::wear(plate, trial, theme != Some("light")) {
-            return true;
-        }
-    }
-    surface::wear(plate, Some(Corners::Round), theme)
+    let dress = accent::dress(plate.handle(), theme(app))?;
+    log::line(&format!(
+        "dock plate: \"{}\" open, {dress} accepted (hwnd {:#x})",
+        berth_shell::PLATE_TITLE,
+        plate.handle().0
+    ));
+    Some(plate)
 }
 
 fn report(app: &AppHandle, on: bool) {
