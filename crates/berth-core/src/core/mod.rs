@@ -142,6 +142,11 @@ impl Core {
         core
     }
 
+    /// Returns the network state the core last stored.
+    pub fn network(&self) -> NetworkView {
+        self.status.network.clone()
+    }
+
     /// Returns the settings to persist.
     pub fn settings(&self) -> &Settings {
         &self.settings
