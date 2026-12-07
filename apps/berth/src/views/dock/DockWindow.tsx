@@ -7,7 +7,7 @@ import { useImages } from "../../lib/useImages";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { send } from "../bar/send";
 import { DockItem, slotKey } from "./DockItem";
-import { magnifiedSize } from "./magnify";
+import { magnifiedSize, pointerRank } from "./magnify";
 import { rankMove } from "./reorder";
 import { useDockDrag } from "./useDockDrag";
 import { useShellRect } from "./useShellRect";
@@ -104,8 +104,8 @@ export function DockWindow() {
   const stop = focusable.some((item) => slotKey(item) === focused) ? focused : focusable[0] && slotKey(focusable[0]);
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    setPointer(((event.clientX - rect.left) / rect.width) * items.length);
+    const slots = Array.from(event.currentTarget.children, (slot) => slot.getBoundingClientRect());
+    setPointer(pointerRank(event.clientX, slots));
   };
   const onPointerLeave = () => {
     // The shell holds the pointer during a drag: the magnifier stays with it.
