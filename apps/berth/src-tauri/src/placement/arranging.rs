@@ -19,27 +19,32 @@ static TAKEN: AtomicBool = AtomicBool::new(false);
 /// Turns Windows' snapping off for the session when it is on, once the marker holds the
 /// way back. Call once at start, after [`taskbar::start`]; `guarded` says whether the
 /// guard runs, without which nothing changes, as for the native taskbar.
-pub fn take_over(guarded: bool) {
+///
+/// Returns whether Windows' snapping is off now, turned off here or already off; `false`
+/// when it stays on or cannot be read, and Berth's drag must then keep out of its way.
+pub fn take_over(guarded: bool) -> bool {
     match berth_shell::window_arranging() {
         Some(true) => {}
         Some(false) => {
             log::line("arranging: Windows' snapping is already off, left alone");
-            return;
+            return true;
         }
         None => {
             log::line("arranging: unreadable, Windows' snapping left as it is");
-            return;
+            return false;
         }
     }
     if !guarded || !taskbar::record_arranging() {
         log::line("arranging: no marker to give it back, Windows' snapping stays on");
-        return;
+        return false;
     }
     if berth_shell::set_window_arranging(false) {
         TAKEN.store(true, Ordering::SeqCst);
         log::line("arranging: Windows' snapping off while Berth runs");
+        true
     } else {
         log::line("arranging: Windows refused, its snapping stays on");
+        false
     }
 }
 

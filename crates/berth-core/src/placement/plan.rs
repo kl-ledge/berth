@@ -43,16 +43,34 @@ pub fn plan_move(
     let monitor = screen_of(state.frame, monitors)
         .map(|i| &monitors[i])
         .or_else(|| primary_of(monitors))?;
-    let zone = free_zone(monitor, dock);
-    let margin = margin_px(gap, monitor.dpi_scale);
-    let mut target = target_rect(key, zone, margin, state.frame);
-    if !state.resizable {
-        target = fixed_in(target, state.frame, zone);
-    }
+    let target = place_frame(key, monitor, dock, gap, state.frame, state.resizable);
     Some(Move {
         restore_first: state.maximized,
         outer: outer_for(target, state.window, state.frame),
     })
+}
+
+/// The visible frame a window whose frame is `frame` takes in `key`'s place on
+/// `monitor`: the place itself, or, for a window that cannot be resized, its own size
+/// centred in the place and bounded by the free zone. [`plan_move`] and the drag's
+/// preview both use it, so the preview shows where the drop puts the window.
+///
+/// `gap` is the margin in logical pixels.
+pub fn place_frame(
+    key: PlaceKey,
+    monitor: &MonitorInfo,
+    dock: Option<Rect>,
+    gap: u16,
+    frame: Rect,
+    resizable: bool,
+) -> Rect {
+    let zone = free_zone(monitor, dock);
+    let target = target_rect(key, zone, margin_px(gap, monitor.dpi_scale), frame);
+    if resizable {
+        target
+    } else {
+        fixed_in(target, frame, zone)
+    }
 }
 
 #[cfg(test)]
@@ -124,6 +142,36 @@ mod tests {
         assert_eq!((mv.outer.w, mv.outer.h), (400, 300));
         // Centred in the left half (12, 52, 1902, 2011).
         assert_eq!((mv.outer.x, mv.outer.y), (763, 907));
+    }
+
+    #[test]
+    fn place_frame_centres_a_fixed_size_window_and_fills_the_place_otherwise() {
+        let frame = Rect {
+            x: 100,
+            y: 100,
+            w: 400,
+            h: 300,
+        };
+        let fixed = place_frame(PlaceKey::LeftHalf, &primary(), Some(DOCK), 10, frame, false);
+        assert_eq!(
+            fixed,
+            Rect {
+                x: 763,
+                y: 907,
+                w: 400,
+                h: 300
+            }
+        );
+        let free = place_frame(PlaceKey::LeftHalf, &primary(), Some(DOCK), 10, frame, true);
+        assert_eq!(
+            free,
+            Rect {
+                x: 12,
+                y: 52,
+                w: 1902,
+                h: 2011
+            }
+        );
     }
 
     #[test]

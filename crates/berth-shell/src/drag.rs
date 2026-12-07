@@ -125,8 +125,9 @@ pub fn monitor_at(point: (i32, i32)) -> Option<String> {
     monitor_for(handle).map(|monitor| monitor.id)
 }
 
-/// Whether the primary mouse button is held now.
-fn primary_button_down() -> bool {
+/// Whether the primary mouse button is held now, swapped buttons honoured: the left one,
+/// or the right one when the user swapped them.
+pub fn primary_button_down() -> bool {
     button_down(false)
 }
 
@@ -140,6 +141,8 @@ pub fn secondary_button_down() -> bool {
 /// GetAsyncKeyState reads the physical buttons: with the buttons swapped, the primary one
 /// is `VK_RBUTTON`. The most significant bit means "down".
 /// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getasynckeystate>
+/// `SM_SWAPBUTTON` is nonzero when the meanings of the left and right buttons are swapped.
+/// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getsystemmetrics>
 fn button_down(secondary: bool) -> bool {
     // SAFETY: both calls take integers only.
     unsafe {

@@ -51,19 +51,21 @@ fn win(key: u16) -> Chord {
     }
 }
 
-/// Every shortcut: the eight Ctrl Alt ones in [`PlaceKey::ALL`]'s order, then Win+←,
-/// Win+→, Win+↑ and Win+↓, which Berth takes over because turning Windows' snapping off
-/// also turns them off.
-pub fn bindings() -> Vec<(Chord, KeyAction)> {
+/// The shortcuts to register: the eight Ctrl Alt ones in [`PlaceKey::ALL`]'s order, then,
+/// when Windows' snapping is off (`snapping_off`), Win+←, Win+→, Win+↑ and Win+↓, which
+/// Berth takes over because turning snapping off also turns them off. While snapping is
+/// on, the Win chords stay Windows'.
+pub fn bindings(snapping_off: bool) -> Vec<(Chord, KeyAction)> {
+    let wins = [
+        (win(0x25), KeyAction::Place(PlaceKey::LeftHalf)),
+        (win(0x27), KeyAction::Place(PlaceKey::RightHalf)),
+        (win(0x26), KeyAction::Maximize),
+        (win(0x28), KeyAction::RestoreOrMinimize),
+    ];
     PlaceKey::ALL
         .iter()
         .map(|&key| (chord(key), KeyAction::Place(key)))
-        .chain([
-            (win(0x25), KeyAction::Place(PlaceKey::LeftHalf)),
-            (win(0x27), KeyAction::Place(PlaceKey::RightHalf)),
-            (win(0x26), KeyAction::Maximize),
-            (win(0x28), KeyAction::RestoreOrMinimize),
-        ])
+        .chain(wins.into_iter().filter(|_| snapping_off))
         .collect()
 }
 
@@ -92,7 +94,7 @@ mod tests {
 
     #[test]
     fn the_ctrl_alt_chords_come_first_in_place_order() {
-        let first: Vec<_> = bindings().into_iter().take(8).collect();
+        let first: Vec<_> = bindings(true).into_iter().take(8).collect();
         let expected: Vec<_> = PlaceKey::ALL
             .iter()
             .map(|&k| (chord(k), KeyAction::Place(k)))
@@ -102,7 +104,7 @@ mod tests {
 
     #[test]
     fn win_arrows_follow_the_ctrl_alt_ones() {
-        let win: Vec<_> = bindings().into_iter().filter(|(c, _)| c.win).collect();
+        let win: Vec<_> = bindings(true).into_iter().filter(|(c, _)| c.win).collect();
         assert!(win.iter().all(|(c, _)| !c.ctrl && !c.alt && !c.shift));
         assert_eq!(
             win.iter().map(|(c, a)| (c.key, *a)).collect::<Vec<_>>(),
@@ -113,12 +115,19 @@ mod tests {
                 (0x28, KeyAction::RestoreOrMinimize),
             ]
         );
-        assert_eq!(bindings().len(), 12);
+        assert_eq!(bindings(true).len(), 12);
+    }
+
+    #[test]
+    fn with_windows_snapping_on_only_the_ctrl_alt_chords_are_bound() {
+        let bound = bindings(false);
+        assert_eq!(bound, bindings(true)[..8].to_vec());
+        assert!(bound.iter().all(|(c, _)| !c.win));
     }
 
     #[test]
     fn a_win_chord_is_named_with_its_arrow() {
-        let labels: Vec<String> = bindings()
+        let labels: Vec<String> = bindings(true)
             .into_iter()
             .filter(|(c, _)| c.win)
             .map(|(c, _)| win_label(c))

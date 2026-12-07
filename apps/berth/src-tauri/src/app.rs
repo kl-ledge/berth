@@ -135,7 +135,7 @@ pub fn setup(app: &mut App) {
     };
     let guarded = lifecycle::arm_guard();
     taskbar::start(guarded);
-    placement::arranging::take_over(guarded);
+    let snapping_off = placement::arranging::take_over(guarded);
     lifecycle::align_autostart(settings.autostart);
     let monitor_ids: Vec<MonitorId> = monitors.iter().map(|m| m.id.clone()).collect();
     let shared = Shared {
@@ -174,7 +174,7 @@ pub fn setup(app: &mut App) {
     status::start(app.handle());
     brightness::start(app.handle(), monitor_ids);
     search::start(app.handle());
-    placement::start(app.handle());
+    placement::start(app.handle(), snapping_off);
     let handle = app.handle().clone();
     match EventListener::spawn(move |event| events::on_event(&handle, event)) {
         // Managed so that it lives as long as the app.

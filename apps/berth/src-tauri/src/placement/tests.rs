@@ -24,7 +24,7 @@ fn win_up_maximizes_and_win_down_restores_then_minimizes() {
 
 #[test]
 fn only_the_ctrl_alt_chords_taken_go_to_the_core() {
-    let bound = bindings();
+    let bound = bindings(true);
     // Ctrl Alt ←, Ctrl Alt K, Win+← and Win+↓; an index past the end is ignored.
     let (places, wins) = split_taken(&bound, &[0, 7, 8, 11, 40]);
     assert_eq!(places, vec![PlaceKey::LeftHalf, PlaceKey::BottomRight]);

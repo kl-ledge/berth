@@ -14,6 +14,7 @@
 pub mod arranging;
 mod drag;
 mod keys;
+mod preview;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -64,9 +65,16 @@ pub fn place_on(app: &AppHandle, window: WindowHandle, key: PlaceKey, screen: Op
 /// then installs the drag's hook ([`drag::start`]). Records in the core the Ctrl Alt ones
 /// that could not be registered (all eight when the set itself fails), then publishes; a
 /// Win one only gets a line in the run log, as the settings page does not list them.
+///
+/// `snapping_off` is [`arranging::take_over`]'s answer. While Windows' snapping is still
+/// on, the drag and the Win chords are left to Windows, as two snapping systems on one
+/// drag would fight; the Ctrl Alt chords are registered in every case.
 /// Blocks while the hotkey thread registers: call it at start, never from a press.
-pub fn start(app: &AppHandle) {
-    let bound = bindings();
+pub fn start(app: &AppHandle, snapping_off: bool) {
+    if !snapping_off {
+        log::line("placement: Windows' snapping is on, the drag and Win+arrows stay Windows'");
+    }
+    let bound = bindings(snapping_off);
     let chords = bound.iter().map(|&(chord, _)| chord).collect();
     let actions: Vec<KeyAction> = bound.iter().map(|&(_, action)| action).collect();
     let handle = app.clone();
@@ -97,7 +105,9 @@ pub fn start(app: &AppHandle) {
             app::sync_and_publish_later(app);
         }
     }
-    drag::start(app);
+    if snapping_off {
+        drag::start(app);
+    }
 }
 
 /// A window moved or changed size (the drag's hook, on its thread). When it is the window
