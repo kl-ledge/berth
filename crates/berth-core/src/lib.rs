@@ -11,6 +11,7 @@ pub mod dock;
 pub mod fs;
 pub mod layout;
 pub mod media;
+pub mod publish_gate;
 pub mod search;
 pub mod settings;
 pub mod snapshot;

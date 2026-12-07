@@ -1,0 +1,95 @@
+//! The handle a source publishes its widget data through.
+
+// No source is registered yet, so nothing calls this module; the first one will.
+#![allow(dead_code)]
+
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use berth_core::layout::WidgetKind;
+use berth_core::publish_gate::{Gate, PublishGate};
+use tauri::{AppHandle, Manager};
+
+use crate::app::{publish_snapshot_later, Shared};
+
+/// At most one publication per this gap and per source.
+const MIN_GAP: Duration = Duration::from_secs(1);
+
+/// How often [`Publisher::wait_wanted`] looks again for a tile of the kind.
+const WANT_STEP: Duration = Duration::from_secs(1);
+
+/// What a source publishes through: stores the data in the core and sends the
+/// snapshot, at most once a second, without resyncing any window.
+#[derive(Clone)]
+pub struct Publisher {
+    app: AppHandle,
+    kind: WidgetKind,
+    gate: Arc<Mutex<PublishGate>>,
+}
+
+impl Publisher {
+    /// A publisher for widget kind `kind`.
+    pub(crate) fn new(app: AppHandle, kind: WidgetKind) -> Publisher {
+        Publisher {
+            app,
+            kind,
+            gate: Arc::new(Mutex::new(PublishGate::new(MIN_GAP))),
+        }
+    }
+
+    /// Keeps `value` as the latest data of the kind (the last one wins) and
+    /// publishes the snapshot, delayed when one just went out.
+    pub fn publish(&self, value: serde_json::Value) {
+        let stored = self
+            .app
+            .state::<Shared>()
+            .lock()
+            .set_widget_data(&self.kind, value);
+        if let Err(berth_core::core::WidgetDataError::TooLarge { bytes }) = stored {
+            crate::log::line(&format!(
+                "source {}: data too large ({bytes} bytes)",
+                self.kind.as_str()
+            ));
+            return;
+        }
+        let offered = self.lock_gate().offer(Instant::now());
+        match offered {
+            Gate::Now => {
+                self.lock_gate().fired(Instant::now());
+                publish_snapshot_later(&self.app);
+            }
+            Gate::After(delay) => {
+                let this = self.clone();
+                let spawned = std::thread::Builder::new()
+                    .name(format!("berth-publish-{}", self.kind.as_str()))
+                    .spawn(move || {
+                        std::thread::sleep(delay);
+                        this.lock_gate().fired(Instant::now());
+                        publish_snapshot_later(&this.app);
+                    });
+                if let Err(e) = spawned {
+                    // Free the gate, or no later publication would ever go out.
+                    self.lock_gate().fired(Instant::now());
+                    crate::log::line(&format!("source {}: {e}", self.kind.as_str()));
+                }
+            }
+            Gate::AlreadyPending => {}
+        }
+    }
+
+    /// Whether at least one tile of the kind is placed.
+    pub fn wanted(&self) -> bool {
+        self.app.state::<Shared>().lock().wants(&self.kind)
+    }
+
+    /// Sleeps, a second at a time, until a tile of the kind is placed.
+    pub fn wait_wanted(&self) {
+        while !self.wanted() {
+            std::thread::sleep(WANT_STEP);
+        }
+    }
+
+    fn lock_gate(&self) -> std::sync::MutexGuard<'_, PublishGate> {
+        self.gate.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}

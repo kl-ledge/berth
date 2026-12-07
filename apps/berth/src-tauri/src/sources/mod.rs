@@ -1,14 +1,15 @@
 //! Data sources of widgets: Rust code that feeds a widget kind and handles its actions.
 
+use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 
-use berth_core::layout::InstanceId;
+use berth_core::layout::{InstanceId, WidgetKind};
+use tauri::{AppHandle, Manager};
 
 // new-widget: modules
+mod publisher;
 
-/// What a source publishes through; filled by the sources runner.
-#[allow(dead_code)] // filled by the sources runner
-pub struct Publisher;
+pub use publisher::Publisher;
 
 /// The Rust side of a widget kind: feeds its data and handles its actions.
 pub trait Source: Send + Sync + 'static {
@@ -17,7 +18,6 @@ pub trait Source: Send + Sync + 'static {
 
     /// Runs the source; called once at startup on a dedicated OS thread, where
     /// blocking calls are allowed. Returns only when Berth quits.
-    #[allow(dead_code)] // called by the sources runner
     fn run(self: Arc<Self>, publisher: Publisher);
 
     /// Handles an action sent by the tile `tile` of this widget.
@@ -50,6 +50,33 @@ pub fn find<'a>(sources: &'a [Arc<dyn Source>], kind: &str) -> Option<&'a Arc<dy
 
 /// Tauri state: the sources, shared with the commands that route actions.
 pub struct Sources(pub Vec<Arc<dyn Source>>);
+
+/// Manages the [`Sources`] state and runs each source on its own OS thread; a
+/// panic ends that source only and is logged.
+pub fn start(app: &AppHandle) {
+    let sources = all();
+    for source in &sources {
+        let Some(kind) = WidgetKind::parse(source.kind()) else {
+            crate::log::line(&format!("source {}: not a widget kind", source.kind()));
+            continue;
+        };
+        let name = source.kind();
+        let publisher = Publisher::new(app.clone(), kind);
+        let source = Arc::clone(source);
+        let spawned = std::thread::Builder::new()
+            .name(format!("berth-source-{name}"))
+            .spawn(move || {
+                let run = std::panic::catch_unwind(AssertUnwindSafe(|| source.run(publisher)));
+                if run.is_err() {
+                    crate::log::line(&format!("source {name}: panicked"));
+                }
+            });
+        if let Err(e) = spawned {
+            crate::log::line(&format!("source {name}: {e}"));
+        }
+    }
+    app.manage(Sources(sources));
+}
 
 #[cfg(test)]
 mod tests {
