@@ -206,7 +206,7 @@ fn release_tray(app: &AppHandle) -> Option<RestoreAction> {
 /// taskbar is given back, then the marker is settled and removed. Safe to call again.
 pub fn stop(app: &AppHandle) {
     let bar_windows = begin_stop();
-    placement::stop_drag();
+    placement::stop();
     bar::close_all(app);
     let removed = (!bar_windows.is_empty()).then_some(RestoreAction::RemoveAppBars {
         windows: bar_windows,
@@ -218,11 +218,12 @@ pub fn stop(app: &AppHandle) {
 /// Clean exit from the event listener's thread when the session ends. The bars and the
 /// tray host belong to the main thread and are not touched: the marker's
 /// `RemoveAppBars` and `RebroadcastTaskbarCreated`, safe from any thread, undo them.
-/// The drag's session and preview, also the main thread's, are closed there by a post.
+/// The drag's session and preview, also the main thread's, are closed there by a post,
+/// with the keyboard hook of Win+← → (a hook ends with the process anyway).
 /// Windows may end the process as soon as this returns, so it finishes everything.
 pub fn session_ending(app: &AppHandle) {
     begin_stop();
-    windows::later(app, "taskbar", |_| placement::stop_drag());
+    windows::later(app, "taskbar", |_| placement::stop());
     finish(Vec::new());
 }
 

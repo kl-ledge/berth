@@ -4,8 +4,9 @@
 //! target icons, and for the search: the installed applications, the Windows Search files
 //! index, launching a result or finding its running window, the clipboard and the global
 //! Alt+Space hotkey; both launch through `launch`. For window placement: another
-//! application's window geometry, moving it, a set of global hotkeys, a hook on windows
-//! being moved or sized, and Windows' own window arrangement (Snap).
+//! application's window geometry, moving it, a set of global hotkeys, a low-level keyboard
+//! hook, a hook on windows being moved or sized, and Windows' own window arrangement
+//! (Snap).
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -62,6 +63,8 @@ mod hotkeys;
 mod image;
 #[cfg(windows)]
 mod instance;
+#[cfg(windows)]
+mod keyboard_hook;
 #[cfg(windows)]
 mod launch;
 #[cfg(windows)]
@@ -149,6 +152,8 @@ pub use hotkey::{Hotkey, HotkeyError};
 pub use hotkeys::{Chord, HotkeySet};
 #[cfg(windows)]
 pub use instance::{announce_exit, wait_for_exit, PreviousExit};
+#[cfg(windows)]
+pub use keyboard_hook::{KeyAnswer, KeyEvent, KeyboardHook, Modifiers, NEUTRAL_KEY};
 #[cfg(windows)]
 pub use launch::{launch, Launch};
 #[cfg(windows)]
