@@ -1,5 +1,5 @@
 //! Other applications' windows being moved or sized: the start and end of each user move
-//! or size loop, and every top-level window's location change.
+//! or size loop, and window location changes.
 //!
 //! One thread installs two out-of-context WinEvent hooks and pumps messages. Out-of-context
 //! events are delivered through the message queue of the thread that installed the hook,
@@ -23,6 +23,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::hidden_window::pump;
+use crate::log::log_line;
 use crate::WindowHandle;
 
 /// What happened to a window, as the hook reports it.
@@ -32,8 +33,9 @@ pub enum MoveSizeEvent {
     Start(WindowHandle),
     /// The user stopped moving or sizing the window (`EVENT_SYSTEM_MOVESIZEEND`).
     End(WindowHandle),
-    /// The window moved or changed size, by the user or not (`EVENT_OBJECT_LOCATIONCHANGE`
-    /// on the window itself).
+    /// A window moved or changed size, by the user or not (`EVENT_OBJECT_LOCATIONCHANGE`
+    /// on a window itself, `OBJID_WINDOW` and `CHILDID_SELF`). It may be a child window,
+    /// not only a top-level one: the consumer checks that it is the window it cares about.
     Moved(WindowHandle),
 }
 
@@ -89,13 +91,20 @@ impl MoveSizeHook {
 impl Drop for MoveSizeHook {
     fn drop(&mut self) {
         // The thread made its message queue before reporting ready, so the post reaches
-        // it; WM_QUIT ends `pump`, and the hooks go with the thread's frame.
+        // it; WM_QUIT ends `pump`, and the hooks go with the thread's frame. A refused post
+        // (a full queue, among others) would leave the thread pumping: joining it would
+        // hang, so it is left to run, detached.
         // Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-postthreadmessagew>
-        // SAFETY: posting a message carries no pointer; a thread already gone makes the
-        // call fail, and it has ended anyway.
-        let _ = unsafe { PostThreadMessageW(self.thread_id, WM_QUIT, WPARAM(0), LPARAM(0)) };
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+        // SAFETY: posting a message carries no pointer.
+        let posted = unsafe { PostThreadMessageW(self.thread_id, WM_QUIT, WPARAM(0), LPARAM(0)) };
+        match (posted, self.thread.take()) {
+            (Ok(()), Some(thread)) => {
+                let _ = thread.join();
+            }
+            (Err(error), _) => log_line(&format!(
+                "move-size: cannot stop the hook thread, left running: {error}"
+            )),
+            (Ok(()), None) => {}
         }
     }
 }

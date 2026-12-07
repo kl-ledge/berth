@@ -29,6 +29,10 @@ pub(super) fn merge_into(
 
 /// A run's own `actions`, then `inherited` ones it does not hold. An inherited action kept
 /// once replaces the run's own of its kind: the other run recorded it before this one.
+///
+/// "First wins" relies on Ruling 13: a run records [`RestoreAction::WindowArranging`] only
+/// while the setting is still on, before it turns it off, so the first one recorded holds
+/// the user's value.
 pub(super) fn own_then_inherited(
     actions: &[RestoreAction],
     inherited: &[RestoreAction],

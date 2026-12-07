@@ -59,7 +59,7 @@ pub enum RestoreAction {
     /// cannot read or parse keeps the guard's safe default (ADR 0003) among its actions.
     ShowNativeTaskbarAsIs,
     /// Set Windows' window arrangement (Snap) back to the value read before Berth turned it
-    /// off. A merged marker holds one at most, the first recorded (see [`write_merged_at`]).
+    /// off. A merged marker holds one at most, the first recorded.
     WindowArranging {
         /// Whether arrangement was on before Berth changed it.
         on: bool,
@@ -69,6 +69,9 @@ pub enum RestoreAction {
 /// What to undo when a marker exists but cannot be read or parsed: let applications give
 /// their icons back to Explorer, then show the native taskbar as it is. The original
 /// auto-hide state is unknown, so it is left alone.
+///
+/// It carries no [`RestoreAction::WindowArranging`]: an unreadable marker cannot say the
+/// user's value, and Berth's write lasts for the session only, so sign-out gives it back.
 pub fn safe_default() -> Vec<RestoreAction> {
     vec![
         RestoreAction::RebroadcastTaskbarCreated,
