@@ -9,14 +9,13 @@
 //! [`super::place_on`] moves the window. A reading with the primary button up ends the
 //! session, in case the loop's end was lost.
 //!
-//! Ctrl held turns the edges off and the drop zones on (`update_zones`); its release gives
-//! the edges back. Esc is Windows' own: it ends the move loop and puts the window back
-//! where it began, so the end frame equals the start and nothing is placed. Berth reads no
-//! Esc and swallows no key.
+//! Ctrl held turns the edges off and the drop zones on (`update_zones`), drawn on the
+//! pointer's screen ([`super::zones`]) above the preview; its release hides them and gives
+//! the edges back. Esc is Windows': it ends the move loop and puts the window back, so the
+//! end frame equals the start and nothing is placed. Berth reads no Esc, swallows no key.
 //!
-//! The session and the preview live on the main thread, like the dock's plate; the hook
-//! callback and the cursor thread only post to it. It decides no geometry: the zones,
-//! the dwell and the target are `berth-core`'s.
+//! The session, the preview and the zones live on the main thread; the hook callback and
+//! the cursor thread only post to it. The zones, the dwell and the target are `berth-core`'s.
 
 mod cursor;
 
@@ -26,11 +25,11 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use berth_core::layout::{MonitorInfo, Rect};
-use berth_core::placement::{cancelled, place_frame, DragTracker, DragZone, PlaceKey};
+use berth_core::placement::{cancelled, place_frame, screen_at, DragTracker, DragZone, PlaceKey};
 use berth_shell::{MoveSizeEvent, MoveSizeHook, WindowHandle};
 use tauri::{AppHandle, Manager};
 
-use super::preview;
+use super::{preview, zones};
 use crate::app::{self, Shared};
 use crate::{log, windows};
 use cursor::{follow_cursor, Reading};
@@ -59,8 +58,32 @@ struct Session {
     zone: Option<DragZone>,
     /// Whether Ctrl was held at the last reading: the drop zones then replace the edges.
     ctrl: bool,
+    /// The pointer's screen while Ctrl is held, whose zones are drawn.
+    screen: Option<usize>,
     /// Cleared when the session ends; the cursor thread then stops.
     alive: Arc<AtomicBool>,
+}
+
+/// What a reading changed, shown on the main thread outside the session's borrow.
+enum Change {
+    /// The session ended without its loop's end: the preview hides, the zones close.
+    Lost(WindowHandle),
+    /// The zone, Ctrl or the pointer's screen changed: where the preview goes and the
+    /// zones to draw, `None` hiding either.
+    Moved {
+        window: WindowHandle,
+        at: Option<Rect>,
+        drawn: Option<Drawn>,
+    },
+}
+
+/// The drop zones of one screen, as [`zones::show`] takes them.
+struct Drawn {
+    monitor: MonitorInfo,
+    index: usize,
+    dock: Option<Rect>,
+    gap: u16,
+    hovered: Option<PlaceKey>,
 }
 
 thread_local! {
@@ -87,13 +110,14 @@ pub fn start(app: &AppHandle) {
     }
 }
 
-/// Ends the session, which stops the cursor thread, and closes the preview. Called at
-/// the exit, on the main thread like the dock's plate.
+/// Ends the session, which stops the cursor thread, and closes the preview and the zones.
+/// Called at the exit, on the main thread.
 pub fn stop() {
     if let Some(session) = SESSION.take() {
         session.alive.store(false, Ordering::Relaxed);
     }
     preview::close();
+    zones::close();
 }
 
 /// On the hook's thread: posts the start and end of a loop to the main thread, and hands
@@ -115,6 +139,7 @@ fn open(app: &AppHandle, window: WindowHandle) {
     if let Some(old) = SESSION.take() {
         old.alive.store(false, Ordering::Relaxed);
         preview::show(app, None, window);
+        zones::close();
     }
     if !berth_shell::placeable(window) {
         return;
@@ -150,14 +175,15 @@ fn open(app: &AppHandle, window: WindowHandle) {
         since: Instant::now(),
         zone: None,
         ctrl: false,
+        screen: None,
         alive,
     }));
 }
 
 /// Feeds a reading to session `id`: to the drop zones while Ctrl is held, to the edges
-/// otherwise. Moves or hides the preview when the zone or Ctrl changed. A reading of an
-/// ended session is dropped. A reading without the primary button held ends the session,
-/// as does a window gone away: its end was lost.
+/// otherwise. When the zone, Ctrl or the pointer's screen changed, moves or hides the
+/// preview and shows or hides that screen's zones. A reading of an ended session is
+/// dropped; one without the primary button held ends the session, as does a window gone.
 fn moved(app: &AppHandle, id: u64, reading: Reading) {
     let Reading { cursor, held, ctrl } = reading;
     let change = SESSION.with_borrow_mut(|session| {
@@ -169,7 +195,7 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
             s.alive.store(false, Ordering::Relaxed);
             let window = s.window;
             *session = None;
-            return Some((None, window));
+            return Some(Change::Lost(window));
         };
         let frame = rect(geometry.frame);
         let zone = if ctrl {
@@ -179,24 +205,60 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
             let now = u64::try_from(s.since.elapsed().as_millis()).unwrap_or(u64::MAX);
             s.tracker.update(cursor, frame, &s.monitors, s.dock, now)
         };
-        if zone == s.zone && ctrl == s.ctrl {
+        let screen = screen_at(cursor, &s.monitors).filter(|_| ctrl);
+        if zone == s.zone && ctrl == s.ctrl && screen == s.screen {
             return None;
         }
         s.zone = zone;
         s.ctrl = ctrl;
+        s.screen = screen;
         let at = zone.and_then(|z| {
             let m = s.monitors.get(z.monitor)?;
             Some(place_frame(z.key, m, s.dock, s.gap, frame, s.resizable))
         });
-        Some((at, s.window))
+        let drawn = screen.and_then(|index| {
+            Some(Drawn {
+                monitor: s.monitors.get(index)?.clone(),
+                index,
+                dock: s.dock,
+                gap: s.gap,
+                hovered: zone.map(|z| z.key),
+            })
+        });
+        Some(Change::Moved {
+            window: s.window,
+            at,
+            drawn,
+        })
     });
-    // Outside the session's borrow: opening the plate runs window procedures.
-    if let Some((at, window)) = change {
-        preview::show(app, at, window);
+    // Outside the session's borrow: opening the plate or the layer runs window procedures.
+    match change {
+        Some(Change::Lost(window)) => {
+            preview::show(app, None, window);
+            zones::close();
+        }
+        Some(Change::Moved { window, at, drawn }) => {
+            let above = match drawn {
+                Some(d) => zones::show(
+                    &d.monitor,
+                    d.index,
+                    d.dock,
+                    d.gap,
+                    d.hovered,
+                    window,
+                ),
+                None => {
+                    zones::hide();
+                    None
+                }
+            };
+            preview::show(app, at, above.unwrap_or(window));
+        }
+        None => {}
     }
 }
 
-/// Ends the session of `window`: hides the preview and places the window when
+/// Ends the session of `window`: hides the preview, closes the zones and places the window when
 /// [`on_drop`] says so. The end of another window's loop leaves the session alone. A loop
 /// cancelled with a zone active, by Esc as Windows reports it, is logged for the bench.
 fn close(app: &AppHandle, window: WindowHandle) {
@@ -209,6 +271,7 @@ fn close(app: &AppHandle, window: WindowHandle) {
     }
     session.alive.store(false, Ordering::Relaxed);
     preview::show(app, None, window);
+    zones::close();
     let Some(zone) = session.zone else {
         return;
     };
@@ -234,39 +297,4 @@ fn rect((x, y, w, h): (i32, i32, i32, i32)) -> Rect {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const F: Rect = Rect {
-        x: 100,
-        y: 100,
-        w: 800,
-        h: 600,
-    };
-    const F_MOVED: Rect = Rect {
-        x: 500,
-        y: 300,
-        w: 800,
-        h: 600,
-    };
-
-    #[test]
-    fn drop_places_only_an_active_unresized_uncancelled_drag() {
-        assert_eq!(
-            on_drop(Some(PlaceKey::LeftHalf), false, F, F_MOVED),
-            Some(PlaceKey::LeftHalf)
-        );
-        assert_eq!(on_drop(Some(PlaceKey::LeftHalf), true, F, F_MOVED), None);
-        assert_eq!(on_drop(Some(PlaceKey::LeftHalf), false, F, F), None);
-        assert_eq!(on_drop(None, false, F, F_MOVED), None);
-    }
-
-    #[test]
-    fn a_drop_zone_released_where_the_drag_began_places_nothing() {
-        assert_eq!(on_drop(Some(PlaceKey::TopHalf), false, F, F), None);
-        assert_eq!(
-            on_drop(Some(PlaceKey::TopHalf), false, F, F_MOVED),
-            Some(PlaceKey::TopHalf)
-        );
-    }
-}
+mod tests;

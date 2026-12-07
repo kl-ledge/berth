@@ -5,10 +5,11 @@
 //! decides where a window may go and what each place covers; `frame` converts
 //! between visible frames and the outer rectangle Windows wants; `plan` ties
 //! them together for one window; `edges` says which place each screen edge
-//! gives a dragged window, `drop` which place a pointer gives under Ctrl, and
-//! `drag` follows one drag. Nothing here touches Windows or Tauri,
-//! and nothing moves a window.
+//! gives a dragged window, `drop` which place a pointer gives under Ctrl, `cells`
+//! cuts the free zone into the pieces drawn under Ctrl, and `drag` follows one
+//! drag. Nothing here touches Windows or Tauri, and nothing moves a window.
 
+mod cells;
 mod drag;
 mod drop;
 mod edges;
@@ -17,6 +18,7 @@ mod plan;
 mod thirds;
 mod zone;
 
+pub use cells::{drop_cells, DropCell};
 pub use drag::{cancelled, DragTracker, SHARED_EDGE_DWELL_MS};
 pub use drop::{drop_zone, drop_zone_at, screen_at};
 pub use edges::{edge_px, zone_at, DragZone};

@@ -1,7 +1,9 @@
 //! The drag's preview: a [`Plate`] on the place the dragged window would take.
 //!
 //! It lives on the main thread, made at the first drag that reaches a zone, then hidden
-//! and shown again. It decides no geometry: [`super::drag`] says where it goes.
+//! and shown again. While Ctrl is held it goes just below the zone layer
+//! ([`super::zones`]), so the outlines show over its acrylic. It decides no geometry:
+//! [`super::drag`] says where it goes and what it stands below.
 
 use std::cell::RefCell;
 

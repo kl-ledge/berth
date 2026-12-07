@@ -5,8 +5,8 @@
 //! index, launching a result or finding its running window, the clipboard and the global
 //! Alt+Space hotkey; both launch through `launch`. For window placement: another
 //! application's window geometry, moving it, a set of global hotkeys, a low-level keyboard
-//! hook, a hook on windows being moved or sized, whether Ctrl is held, and Windows' own
-//! window arrangement (Snap).
+//! hook, a hook on windows being moved or sized, whether Ctrl is held, the layer that shows the
+//! drop zones, and Windows' own window arrangement (Snap).
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -110,6 +110,8 @@ mod window_actions;
 mod window_place;
 #[cfg(windows)]
 mod worker;
+#[cfg(windows)]
+mod zone_layer;
 
 #[cfg(windows)]
 pub use accent::{set_accent, Accent};
@@ -206,3 +208,5 @@ pub use window_actions::{
 };
 #[cfg(windows)]
 pub use window_place::{move_window, placeable, restore_and_wait, window_geometry, WindowGeometry};
+#[cfg(windows)]
+pub use zone_layer::{ZoneLayer, TITLE as ZONES_TITLE};
