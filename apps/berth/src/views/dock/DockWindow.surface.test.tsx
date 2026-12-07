@@ -61,6 +61,7 @@ test("with the acrylic on, the shell reports its rectangle to Rust", async () =>
   await waitFor(() =>
     expect(invoke).toHaveBeenCalledWith("dock_shell", {
       rect: { x: 0, y: 0, width: 0, height: 0, viewHeight: window.innerHeight },
+      at: expect.any(Number),
     }),
   );
 });
@@ -70,6 +71,7 @@ test("under opaque the shell reports its rectangle too: the cursor watch needs i
   await waitFor(() =>
     expect(invoke).toHaveBeenCalledWith("dock_shell", {
       rect: { x: 0, y: 0, width: 0, height: 0, viewHeight: window.innerHeight },
+      at: expect.any(Number),
     }),
   );
 });
@@ -88,6 +90,7 @@ test("after the acrylic goes off, the shell keeps reporting its changes", async 
   await waitFor(() =>
     expect(invoke).toHaveBeenCalledWith("dock_shell", {
       rect: { x: 20, y: 4, width: 203, height: 58, viewHeight: window.innerHeight },
+      at: expect.any(Number),
     }),
   );
 });

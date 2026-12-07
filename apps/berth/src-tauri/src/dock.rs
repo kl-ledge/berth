@@ -22,6 +22,7 @@
 mod changes;
 mod glass;
 mod pointer;
+mod report;
 pub mod running;
 mod window;
 

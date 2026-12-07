@@ -232,8 +232,11 @@ export const intents = {
   dockClick: (key: AppKey, newInstance: boolean) => invoke<void>("dock_click", { key, newInstance }),
   /** The dock icon with id `id` as a data URL; `null` once no app uses it. */
   dockIcon: (id: string) => invoke<string | null>("dock_icon", { id }),
-  /** Fits the glass plate behind the dock to its shell, `rect` in logical px of the dock view. */
-  dockShell: (rect: ShellRect) => invoke<void>("dock_shell", { rect }),
+  /**
+   * Fits the glass plate behind the dock to its shell, `rect` in logical px of the dock view,
+   * measured at `at` (ms since the epoch): Rust drops a report measured before the one it holds.
+   */
+  dockShell: (rect: ShellRect, at: number) => invoke<void>("dock_shell", { rect, at }),
   /** Whether Windows' acrylic stands behind the dock's shell now. */
   dockGlass: () => invoke<boolean>("dock_glass"),
   /** Pins the app `key` to the dock, or unpins it; rejects with {@link Refusal} for an unknown app. */

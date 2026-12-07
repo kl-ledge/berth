@@ -35,15 +35,15 @@ pub async fn dock_icon(app: AppHandle, id: String) -> Option<String> {
     running::icon(&app, &id)
 }
 
-/// Fits the glass plate to the dock's shell, `rect` in logical pixels of the dock view;
-/// an invalid rectangle is ignored.
+/// Fits the glass plate to the dock's shell, `rect` in logical pixels of the dock view,
+/// measured at `at` (ms since the epoch); an invalid rectangle or time is ignored.
 #[tauri::command]
-pub async fn dock_shell(app: AppHandle, rect: ShellRect) {
-    if !rect.is_valid() {
+pub async fn dock_shell(app: AppHandle, rect: ShellRect, at: f64) {
+    if !rect.is_valid() || !at.is_finite() {
         return;
     }
     let shell = app.clone();
-    if let Err(e) = app.run_on_main_thread(move || dock::set_shell(&shell, rect)) {
+    if let Err(e) = app.run_on_main_thread(move || dock::set_shell(&shell, rect, at)) {
         log::line(&format!("dock shell: {e}"));
     }
 }

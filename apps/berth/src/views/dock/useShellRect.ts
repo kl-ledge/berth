@@ -5,16 +5,19 @@ import { send } from "../bar/send";
 /**
  * Makes a scheduler that measures the shell and reports its rectangle at the next
  * animation frame: however many times it is called within a frame, it measures once, and
- * it reports only a rectangle that differs from the one reported last.
+ * it reports only a rectangle that differs from the one reported last, with the time of
+ * its measure: reports may reach Rust out of order, and Rust keeps the latest measure.
  * @param measure - Reads the shell's rectangle now.
- * @param report - Sends a changed rectangle.
+ * @param report - Sends a changed rectangle and the time it was measured at.
  * @param frame - Runs a callback at the next frame; `requestAnimationFrame` by default.
+ * @param now - The time in ms, increasing across reloads of the view; since the epoch by default.
  * @returns The scheduler: call it whenever the shell may have moved or changed size.
  */
 export function shellReporter(
   measure: () => ShellRect,
-  report: (rect: ShellRect) => void,
+  report: (rect: ShellRect, at: number) => void,
   frame: (callback: () => void) => void = (callback) => requestAnimationFrame(callback),
+  now: () => number = () => performance.timeOrigin + performance.now(),
 ): () => void {
   let pending = false;
   let last: ShellRect | null = null;
@@ -26,7 +29,7 @@ export function shellReporter(
       const rect = measure();
       if (last && sameRect(last, rect)) return;
       last = rect;
-      report(rect);
+      report(rect, now());
     });
   };
 }
@@ -52,7 +55,7 @@ export function useShellRect(shell: HTMLElement | null): void {
         const rect = shell.getBoundingClientRect();
         return { x: rect.left, y: rect.top, width: rect.width, height: rect.height, viewHeight: window.innerHeight };
       },
-      (rect) => send("dock_shell", intents.dockShell(rect)),
+      (rect, at) => send("dock_shell", intents.dockShell(rect, at)),
     );
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
     observer?.observe(shell);

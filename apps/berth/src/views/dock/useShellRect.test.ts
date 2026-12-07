@@ -34,3 +34,25 @@ test("the shell reports its rect once per frame and only on change", () => {
   nextFrame();
   expect(reported).toEqual([{ x: 35, y: 0, width: 173, height: 58, viewHeight: 68 }, rect]);
 });
+
+test("each report carries the time of its measure, so that Rust can drop one that comes late", () => {
+  const frames: (() => void)[] = [];
+  const nextFrame = () => frames.splice(0).forEach((run) => run());
+  let rect: ShellRect = { x: 35, y: 0, width: 173, height: 58, viewHeight: 68 };
+  let clock = 1000;
+  const times: number[] = [];
+  const schedule = shellReporter(
+    () => rect,
+    (_sent, at) => times.push(at),
+    (run) => frames.push(run),
+    () => clock,
+  );
+
+  schedule();
+  nextFrame();
+  clock = 1016;
+  rect = { ...rect, width: 190 };
+  schedule();
+  nextFrame();
+  expect(times).toEqual([1000, 1016]);
+});
