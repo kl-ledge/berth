@@ -104,8 +104,14 @@ fn win_with_shift_ctrl_or_alt_is_left_to_windows() {
         Modifiers { alt: true, ..WIN },
     ] {
         let mut arrows = WinArrows::default();
-        assert_eq!(arrows.verdict(down(LEFT, modifiers), placeable), Verdict::Pass);
-        assert_eq!(arrows.verdict(up(LEFT, modifiers), placeable), Verdict::Pass);
+        assert_eq!(
+            arrows.verdict(down(LEFT, modifiers), placeable),
+            Verdict::Pass
+        );
+        assert_eq!(
+            arrows.verdict(up(LEFT, modifiers), placeable),
+            Verdict::Pass
+        );
         assert_eq!(arrows.verdict(up(LWIN, NONE), placeable), Verdict::Pass);
     }
 }
@@ -162,7 +168,10 @@ fn win_released_after_a_swallow_gets_the_neutral_key_once() {
         let mut arrows = WinArrows::default();
         arrows.verdict(down(LEFT, WIN), placeable);
         arrows.verdict(up(LEFT, WIN), placeable);
-        assert_eq!(arrows.verdict(up(win, NONE), placeable), Verdict::PassAfterNeutralKey);
+        assert_eq!(
+            arrows.verdict(up(win, NONE), placeable),
+            Verdict::PassAfterNeutralKey
+        );
         assert_eq!(arrows.verdict(up(win, NONE), placeable), Verdict::Pass);
     }
 }
@@ -224,5 +233,8 @@ fn win_repeats_keep_the_neutral_key_due() {
     let mut arrows = WinArrows::default();
     arrows.verdict(down(LEFT, WIN), placeable);
     assert_eq!(arrows.verdict(down(LWIN, WIN), placeable), Verdict::Pass);
-    assert_eq!(arrows.verdict(up(LWIN, NONE), placeable), Verdict::PassAfterNeutralKey);
+    assert_eq!(
+        arrows.verdict(up(LWIN, NONE), placeable),
+        Verdict::PassAfterNeutralKey
+    );
 }

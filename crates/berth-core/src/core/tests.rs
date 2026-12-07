@@ -321,7 +321,10 @@ fn tiles_stay_above_the_dock_when_the_work_area_reaches_the_bottom() {
     use crate::placement::fixtures::{primary, DOCK};
     // Work (0, 40, 3840, 2120): the dock reserves nothing, its strip starts at y 2075.
     let mut c = core_with(vec![primary()]);
-    while c.add(WidgetKind::from_static("clock"), Size::Small, None).is_ok() {}
+    while c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .is_ok()
+    {}
     let placed = c.placed();
     assert!(!placed.is_empty());
     let lowest = placed.iter().map(|p| p.window.y + p.window.h).max();
