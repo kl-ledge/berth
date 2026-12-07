@@ -26,13 +26,21 @@ import { SearchWindow } from "./SearchWindow";
 /** What `search_open` does; a test replaces it to refuse. */
 let open: () => Promise<void>;
 
+/**
+ * What `search_files` answers. By default it never does: the file search starts 150 ms after
+ * a keystroke, and its rows arriving midway through a test (a slow, loaded run) would move
+ * the arrows' targets. A test that wants the files gives them.
+ */
+let files: (queryId: number) => Promise<Results>;
+
 beforeEach(() => {
   handlers.clear();
   open = () => Promise.resolve();
+  files = () => new Promise(() => undefined);
   invoke.mockReset();
   invoke.mockImplementation((name: string, args?: { queryId: number }) => {
     if (name === "search_query") return Promise.resolve(withoutFiles(args?.queryId ?? 0));
-    if (name === "search_files") return Promise.resolve(withFiles(args?.queryId ?? 0));
+    if (name === "search_files") return files(args?.queryId ?? 0);
     if (name === "search_open") return open();
     if (name === "get_snapshot") return Promise.resolve(fixture);
     if (name === "search_glass") return Promise.resolve(false);
@@ -75,6 +83,7 @@ test("arrows stop at the edges and Enter opens the selected key", async () => {
 
 test("Ctrl+Enter reveals a file", async () => {
   open = () => Promise.reject("failed");
+  files = (queryId) => Promise.resolve(withFiles(queryId));
   const field = await typed("ch");
   await screen.findByRole("option", { name: "chiffres.xlsx" }, { timeout: 1000 });
   fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
