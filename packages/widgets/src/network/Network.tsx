@@ -37,13 +37,14 @@ function Small({ data, top }: { data: NetworkData; top: string }) {
 }
 
 function Wide({ data, top }: { data: NetworkData; top: string }) {
+  const max = Math.max(1, ...data.downHistory, ...data.upHistory);
   return (
     <div className="berth-fill" style={column}>
       <Name text={top} />
       <div style={{ position: "relative", width: 242, height: 52 }}>
-        <Sparkline values={data.downHistory} color="var(--info)" width={242} height={52} />
+        <Sparkline values={data.downHistory} max={max} color="var(--info)" width={242} height={52} />
         <div style={{ position: "absolute", inset: 0 }}>
-          <Sparkline values={data.upHistory} max={Math.max(1, ...data.downHistory)} color="var(--at-ink2)" width={242} height={52} />
+          <Sparkline values={data.upHistory} max={max} color="var(--at-ink2)" width={242} height={52} />
         </div>
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, ...ink }}>

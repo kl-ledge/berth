@@ -62,3 +62,15 @@ test("wide shows two curves and both rates with their unit", () => {
   expect(screen.getByText("↓ 12,4 Mo/s")).toBeTruthy();
   expect(screen.getByText("↑ 1,1 Mo/s")).toBeTruthy();
 });
+
+test("both curves share one scale, so a larger upload is not flattened", () => {
+  const { container } = show(data({ downHistory: [1, 2, 3], upHistory: [10, 50, 100] }), "wide");
+  const [down, up, ...rest] = [...container.querySelectorAll("polyline")];
+  expect(rest).toHaveLength(0);
+  if (!down || !up) throw new Error("two curves expected");
+  expect(down.getAttribute("stroke")).toBe("var(--info)");
+  expect(up.getAttribute("stroke")).toBe("var(--at-ink2)");
+  const ys = (line: Element) => line.getAttribute("points")!.split(" ").map((p) => Number(p.split(",")[1]));
+  expect(new Set(ys(up)).size).toBe(3);
+  expect(Math.min(...ys(down))).toBeGreaterThan(Math.min(...ys(up)));
+});
