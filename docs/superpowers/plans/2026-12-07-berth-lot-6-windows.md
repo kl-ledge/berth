@@ -417,6 +417,7 @@ Expected: FAIL, `placement` module not found.
 }
 #[test] fn dock_hides_while_a_maximized_window_leads_its_screen() { /* observe maximized_on primary → hidden; revealed → shown; maximized_on None → shown */ }
 #[test] fn a_window_maximized_on_another_screen_keeps_the_dock() { /* maximized_on portrait → shown */ }
+#[test] fn dock_strip_follows_dock_pct_even_while_hidden() { /* dock_pct 100 and 150 on the primary at 125 %: dock_strip == dock_reserve(primary, pct); same value while a maximized window hides the dock (Ruling 17) */ }
 #[test] fn strips_clear_only_checks_the_bars() { /* primary work reaching 2160 → true */ }
 #[test] fn tiles_stay_above_the_dock_when_the_work_area_reaches_the_bottom() {
     // primary work (0,40,3840,2120), dock strip at y 2075: no tile window bottom > 2075
