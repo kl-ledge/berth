@@ -136,7 +136,7 @@ mod tests {
     fn inst(id: u32, monitor: &str, col: u16, row: u16, size: Size) -> Instance {
         Instance {
             id: InstanceId(id),
-            kind: WidgetKind::Clock,
+            kind: WidgetKind::from_static("clock"),
             size,
             monitor: MonitorId(monitor.into()),
             cell: Cell { col, row },

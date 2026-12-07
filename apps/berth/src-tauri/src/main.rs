@@ -32,6 +32,7 @@ mod placement;
 mod png;
 mod publish;
 mod search;
+mod sources;
 mod startup;
 mod status;
 mod surface;
@@ -80,6 +81,7 @@ fn main() {
             commands::widgets::weather_set_place,
             commands::widgets::media_command,
             commands::widgets::media_art,
+            commands::widgets::widget_action,
             commands::menu::open_menu,
             commands::menu::show_menu,
             commands::menu::close_menu,

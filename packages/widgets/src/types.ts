@@ -22,5 +22,7 @@ export interface WidgetManifest<D = unknown> {
   sizes: readonly WidgetSize[];
   /** Picks the data this widget renders from the snapshot. */
   select(snapshot: Snapshot): D;
+  /** Validates this widget's raw entry of `snapshot.widgets`; `null` when it does not fit. */
+  parse?(raw: unknown): D | null;
   Component: ComponentType<WidgetProps<D>>;
 }

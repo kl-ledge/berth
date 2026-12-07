@@ -11,6 +11,7 @@ use crate::app;
 use crate::drag;
 use crate::log;
 use crate::media::{self, MediaCommand};
+use crate::sources::{self, Sources};
 use crate::weather_http::WeatherHttp;
 
 /// Why a place search returned nothing usable: the view only says it is offline.
@@ -29,11 +30,8 @@ pub async fn widget_grab(app: AppHandle, id: InstanceId) -> Result<(), Refusal> 
 
 /// Adds a tile at the first free cell of the primary monitor.
 #[tauri::command]
-pub async fn widget_add(
-    app: AppHandle,
-    kind: WidgetKind,
-    size: Size,
-) -> Result<InstanceId, Refusal> {
+pub async fn widget_add(app: AppHandle, kind: String, size: Size) -> Result<InstanceId, Refusal> {
+    let kind = WidgetKind::parse(&kind).ok_or(Refusal::BadKind)?;
     app::intent(&app, |core| core.add(kind, size, None))
 }
 
@@ -118,4 +116,26 @@ pub async fn media_command(app: AppHandle, action: MediaCommand) {
 #[tauri::command]
 pub async fn media_art(app: AppHandle, id: String) -> Option<String> {
     media::art(&app, &id)
+}
+
+/// Routes action `name` of tile `tile`, a widget of kind `kind`, to its source.
+///
+/// # Errors
+///
+/// `no source for <kind>` when the kind has none; otherwise the source's own message.
+#[tauri::command]
+pub async fn widget_action(
+    app: AppHandle,
+    kind: String,
+    tile: InstanceId,
+    name: String,
+    payload: serde_json::Value,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let sources = app.state::<Sources>();
+        let source = sources::find(&sources.0, &kind).ok_or(format!("no source for {kind}"))?;
+        source.action(tile, &name, payload)
+    })
+    .await
+    .map_err(|e| format!("widget action: {e}"))?
 }

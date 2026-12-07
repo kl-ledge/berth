@@ -24,7 +24,6 @@ import type {
   WindowsView,
 } from "./snapshot";
 
-const KINDS: readonly string[] = ["clock", "weather", "music", "calendar"];
 const SIZES: readonly string[] = ["small", "wide", "large"];
 const SURFACES: readonly string[] = ["opaque", "translucent", "liquid"];
 const SKIES: readonly string[] = [
@@ -48,7 +47,7 @@ function isTile(value: unknown): value is TileView {
     isRecord(value) &&
     typeof value.id === "number" &&
     typeof value.kind === "string" &&
-    KINDS.includes(value.kind) &&
+    value.kind.length > 0 &&
     typeof value.size === "string" &&
     SIZES.includes(value.size) &&
     Array.isArray(value.canGrow) &&
@@ -289,6 +288,8 @@ export function isSnapshot(value: unknown): value is Snapshot {
     isDock(value.dock) &&
     isSearch(value.search) &&
     isWindows(value.windows) &&
+    isRecord(value.widgets) &&
+    !Array.isArray(value.widgets) &&
     typeof value.appVersion === "string"
   );
 }

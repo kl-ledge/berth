@@ -74,6 +74,8 @@ mod media;
 #[cfg(windows)]
 mod message;
 #[cfg(windows)]
+mod meters;
+#[cfg(windows)]
 mod monitors;
 #[cfg(windows)]
 mod move_size;
@@ -162,6 +164,8 @@ pub use log::{log_line, LOG_CAP};
 pub use media::{MediaAction, MediaWatcher, NowPlaying, ART_MAX_PX};
 #[cfg(windows)]
 pub use message::{ask, show_message};
+#[cfg(windows)]
+pub use meters::{connection_name, cpu_times, if_counters, memory, system_disk};
 #[cfg(windows)]
 pub use monitors::{init_dpi_awareness, monitors, Monitor};
 #[cfg(windows)]

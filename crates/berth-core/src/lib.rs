@@ -12,6 +12,8 @@ pub mod fs;
 pub mod layout;
 pub mod media;
 pub mod placement;
+pub mod meters;
+pub mod publish_gate;
 pub mod search;
 pub mod settings;
 pub mod snapshot;

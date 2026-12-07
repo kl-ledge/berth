@@ -6,13 +6,17 @@ A widget asks the host through `WidgetActionsContext` (`actions.ts`): open the W
 
 ## Add a widget
 
-1. Create `src/<id>/` with `manifest.ts`, the component, and tests. Follow `clock/` (no data) or `weather/` (a slice of the snapshot).
-2. Add one `entry(...)` line in `src/registry.ts`. Registration is that line.
+The contributor guide is `docs/widgets.md`; `pnpm new-widget <id> [--source]` creates the skeleton.
+
+1. Create `src/<id>/` with `manifest.ts`, the component, and tests. Follow `clock/` (no data) or `system/` (data from a Rust source).
+2. Add one `entry(...)` line (and its import) in `src/registry.ts`. Registration is that line.
 3. Export anything new from `src/index.ts` with TSDoc. Typedoc (`pnpm exec typedoc` at the repo root) treats a missing doc comment as an error.
 
-The manifest fields are `kind`, French `name` and `description`, `sizes` (a subset of `small` | `wide` | `large`), `select`, and `Component`. The component receives `WidgetProps`: `size`, `data`, `now`. Use `now` for the clock; do not call `Date.now()` on a timer of your own.
+The manifest fields are `kind`, French `name` and `description`, `sizes` (a subset of `small` | `wide` | `large`), `select`, optional `parse`, and `Component`. The component receives `WidgetProps`: `size`, `data`, `now`. Use `now` for the clock; do not call `Date.now()` on a timer of your own.
 
-If the widget needs data the snapshot does not carry yet, add that field in `berth-core` and mirror it in `src/snapshot.ts` (same camelCase JSON as `crates/berth-core/tests/fixtures/snapshot.json`). Do not fetch the network from this package. Do not place the tile here: placement is `berth-core::layout`.
+A widget with data reads its own entry of `snapshot.widgets` (`select: (s) => parse(s.widgets["<id>"])`), fed by a Rust source in `apps/berth/src-tauri/src/sources/`; nothing is added to `berth-core`, the snapshot mirror, the guards or the fixture. Actions to that source go through `WidgetActions.send`. Do not fetch the network from this package. Do not place the tile here: placement is `berth-core::layout`.
+
+`src/registry.test.tsx` runs the contract over every registry entry; keep it green.
 
 Grid constants in `Tile.tsx` (`CELL_W` 142, `CELL_H` 150, `GUTTER` 14) match the core's module at 100 %. Change them only together with `crates/berth-core/src/layout/grid.rs`.
 
@@ -23,7 +27,7 @@ Buttons inside a tile are real `<button>` elements. The host must not turn those
 From the repo root (verified):
 
 ```sh
-pnpm --filter @berth/widgets test   # 46 tests
+pnpm --filter @berth/widgets test   # 86 tests
 pnpm -r exec tsc --noEmit
 pnpm exec eslint .
 ```

@@ -175,6 +175,7 @@ pub fn setup(app: &mut App) {
     brightness::start(app.handle(), monitor_ids);
     search::start(app.handle());
     placement::start(app.handle(), snapping_off);
+    crate::sources::start(app.handle());
     let handle = app.handle().clone();
     match EventListener::spawn(move |event| events::on_event(&handle, event)) {
         // Managed so that it lives as long as the app.
@@ -248,6 +249,20 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
     });
     if let Err(e) = posted {
         log::line(&format!("sync: {e}"));
+    }
+}
+
+/// Posts to the main thread: publish the core's current snapshot and nothing else. Unlike
+/// [`sync_and_publish_later`], no bar, dock, search or tile window is synced; widget data
+/// changes only what the views render.
+pub(crate) fn publish_snapshot_later(app: &AppHandle) {
+    let handle = app.clone();
+    let posted = app.run_on_main_thread(move || {
+        let snapshot = handle.state::<Shared>().snapshot();
+        publish(&handle, &snapshot);
+    });
+    if let Err(e) = posted {
+        log::line(&format!("publish snapshot: {e}"));
     }
 }
 

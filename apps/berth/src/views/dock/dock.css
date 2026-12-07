@@ -15,6 +15,7 @@
 }
 
 .berth-dock-shell {
+  --dock-tint: 30%;
   box-sizing: border-box;
   display: flex;
   align-items: flex-end;
@@ -31,18 +32,19 @@
    px (`--glass-radius`) and draws its shadow, so the shell takes that radius, drops its
    own shadow, and keeps its rings inside, on the plate. It is see-through only while Rust
    reports the plate's acrylic (`data-glass`); without it, it stands on a full base (R19).
-   Translucent: card at 70 %. Liquid glass: the tiles' tint (light: card at 80 %; dark:
-   #12100c at 90 %, sheen halved), light top edge, white ring at 26 %. The bar's light
-   tint of 92 % (R20) is not taken: it was raised for the date's secondary ink, a text,
-   and no secondary ink text stands on the shell, only the open-app dot, a graphic that
-   needs 3:1, which the bar's worst measure at 80 % (3.93:1) already gives. */
+   The tiles' and the bar's tints (70 %, 80 to 94 %) are dense for their text's contrast;
+   the shell holds no text, only icons and the open-app dot, so at those tints the plate
+   read as a flat grey (owner, 2026-12-07). The shell takes its own, `--dock-tint`, under
+   both glass surfaces: translucent, the card at that tint; liquid glass, the liquid base
+   (light: the card; dark: #12100c) at that tint with the tiles' sheen, light top edge and
+   white ring at 26 %. The ring and the plate's DWM shadow set it off a light wallpaper. */
 .berth-dock-shell[data-shape="glass"] {
   border-radius: var(--glass-radius, 8px);
   box-shadow: inset 0 0 0 1px var(--at-line2);
 }
 
 :root[data-surface="translucent"] .berth-dock-shell[data-glass="on"] {
-  background: var(--translucent-fill);
+  background: color-mix(in oklab, var(--at-card) var(--dock-tint), transparent);
 }
 
 :root[data-surface="liquid"] .berth-dock-shell {
@@ -53,7 +55,9 @@
 }
 
 :root[data-surface="liquid"] .berth-dock-shell[data-glass="on"] {
-  background: var(--liquid-fill);
+  background:
+    linear-gradient(135deg, var(--liquid-sheen)),
+    color-mix(in oklab, var(--liquid-base) var(--dock-tint), transparent);
   box-shadow:
     inset 0 0 0 1px var(--liquid-line),
     var(--liquid-edge);
