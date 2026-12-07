@@ -34,6 +34,7 @@ Two things in place before this lot stood in the way:
   - a minimized, invisible or cloaked window;
   - a fullscreen window;
   - a window without a full system title bar (`WS_CAPTION`).
+- **Centre** (Ruling 5) keeps the size of the visible frame, reduced if needed to the free zone minus two margins, and puts the window in the middle of the free zone.
 - **Window that cannot be resized** (no `WS_THICKFRAME`, Ruling 6): it keeps its size and is centred in the place, bounded by the free zone.
 - **Which screen** (Ruling 9): the one holding most of the visible frame, else the primary. A key never moves a window to another screen.
 
@@ -90,7 +91,7 @@ Ruling 20: giving a placed window its earlier size when it is dragged elsewhere;
 
 - **Windows' snap layouts menu is lost while Berth runs**, along with the rest of Windows' snapping (the flyout over the maximize button, the snap bar at the top, snap assist), since one setting covers them all.
 - **The Win chords may be refused.** If `RegisterHotKey` refuses Win+arrows, the owner loses them while Berth runs (snapping is off) and `berth.log` says which. Ctrl Alt chords held by another application are named on the page; they still work there, not in Berth.
-- **An unreadable marker gives no snapping back.** The guard treats an unreadable marker as empty and removes it (ADR 0003), so the value it held is lost. Because the switch is for the session only, snapping comes back at the next sign-out and sign-in; until then it can be turned on again in Windows' settings.
+- **An unreadable marker gives no snapping back.** The guard treats an unreadable marker as empty and removes it (ADR 0003), so the value it held is lost. Because the switch is for the session only, snapping should come back at the next sign-out and sign-in, and it can be turned back on in Windows' settings until then. Both are expected, not measured; the bench confirms them (scenario 8).
 - **The session-only switch comes back at sign-out.** That is the safety net above, and also a limit: if Explorer reads the setting only from the profile, turning it off for the session may not be enough (see the bench).
 - A window without a system title bar (some Electron applications) is never placed, by keyboard or mouse. An application whose invisible borders change when it is restored lands a few pixels off. With snapping off, dragging a maximized window by its title bar may not restore it; that is Windows' behaviour.
 - The preview's theme is read when the plate opens; a later change of the system theme is not followed until the next start.
