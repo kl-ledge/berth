@@ -37,23 +37,23 @@ function insertMod(text, name) {
   return lines.join("\n");
 }
 
-function manifestTs(id, Name) {
+function manifestTs(id, Name, withSource) {
   return `import type { WidgetManifest } from "../types";
 import { ${Name} } from "./${Name}";
 
 /** The ${id} widget. */
-export const ${camel(id)}Manifest: WidgetManifest<null> = {
+export const ${camel(id)}Manifest: WidgetManifest<${withSource ? "unknown" : "null"}> = {
   kind: "${id}",
   name: "${title(id)}", // TODO: French name shown in the gallery
   description: "À compléter.", // TODO: one French line shown in the gallery
   sizes: ["small", "wide", "large"],
-  select: () => null,
+  select: ${withSource ? `(s) => s.widgets["${id}"] ?? null` : "() => null"},
   Component: ${Name},
 };
 `;
 }
 
-function componentTsx(Name) {
+function componentTsx(Name, withSource) {
   return `import { Tile } from "../Tile";
 import type { WidgetProps } from "../types";
 
@@ -61,7 +61,7 @@ import type { WidgetProps } from "../types";
  * The ${Name} widget: draws its card in the size the tile has.
  * @param props - Size, data and the current time.
  */
-export function ${Name}({ size }: WidgetProps<null>) {
+export function ${Name}({ size }: WidgetProps<${withSource ? "unknown" : "null"}>) {
   return (
     <Tile size={size}>
       <span style={{ color: "var(--at-ink)" }}>${Name}</span>
@@ -91,10 +91,14 @@ function rustSource(id, Name) {
   return `//! The ${id} widget's source.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use super::{Publisher, Source};
 
-/// Feeds the \`${id}\` widget; replace the body of \`run\` with the real measure.
+/// Pause between two measures.
+const STEP: Duration = Duration::from_secs(2);
+
+/// Feeds the \`${id}\` widget; replace the body of the inner loop with the real measure.
 pub struct ${Name}Source;
 
 impl Source for ${Name}Source {
@@ -103,8 +107,13 @@ impl Source for ${Name}Source {
     }
 
     fn run(self: Arc<Self>, publisher: Publisher) {
-        publisher.wait_wanted();
-        publisher.publish(serde_json::json!({}));
+        loop {
+            publisher.wait_wanted();
+            while publisher.wanted() {
+                publisher.publish(serde_json::json!({}));
+                std::thread::sleep(STEP);
+            }
+        }
     }
 }
 `;
@@ -133,8 +142,8 @@ export function scaffold(id, opts, files) {
   const dir = `packages/widgets/src/${id}`;
   const importLine = `import { ${camel(id)}Manifest } from "./${id}/manifest";`;
   const out = {
-    [`${dir}/manifest.ts`]: manifestTs(id, Name),
-    [`${dir}/${Name}.tsx`]: componentTsx(Name),
+    [`${dir}/manifest.ts`]: manifestTs(id, Name, opts.source),
+    [`${dir}/${Name}.tsx`]: componentTsx(Name, opts.source),
     [`${dir}/${Name}.test.tsx`]: testTsx(id, Name),
   };
 

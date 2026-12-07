@@ -15,6 +15,18 @@ const MIN_GAP: Duration = Duration::from_secs(1);
 /// How often [`Publisher::wait_wanted`] looks again for a tile of the kind.
 const WANT_STEP: Duration = Duration::from_secs(1);
 
+/// Asks the gate what to do with a publication at `now`; a `Now` answer is
+/// recorded as fired under the same lock, so two clones of a publisher on two
+/// threads cannot both be told to publish inside one gap.
+fn offer(gate: &Mutex<PublishGate>, now: Instant) -> Gate {
+    let mut gate = gate.lock().unwrap_or_else(PoisonError::into_inner);
+    let offered = gate.offer(now);
+    if offered == Gate::Now {
+        gate.fired(now);
+    }
+    offered
+}
+
 /// What a source publishes through: stores the data in the core and sends the
 /// snapshot, at most once a second, without resyncing any window.
 #[derive(Clone)]
@@ -49,12 +61,8 @@ impl Publisher {
             ));
             return;
         }
-        let offered = self.lock_gate().offer(Instant::now());
-        match offered {
-            Gate::Now => {
-                self.lock_gate().fired(Instant::now());
-                publish_snapshot_later(&self.app);
-            }
+        match offer(&self.gate, Instant::now()) {
+            Gate::Now => publish_snapshot_later(&self.app),
             Gate::After(delay) => {
                 let this = self.clone();
                 let spawned = std::thread::Builder::new()
@@ -93,5 +101,35 @@ impl Publisher {
 
     fn lock_gate(&self) -> std::sync::MutexGuard<'_, PublishGate> {
         self.gate.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::*;
+
+    #[test]
+    fn two_threads_offering_together_get_one_now() {
+        for _ in 0..200 {
+            let gate = Arc::new(Mutex::new(PublishGate::new(MIN_GAP)));
+            let now = Instant::now();
+            let nows = Arc::new(AtomicUsize::new(0));
+            let threads: Vec<_> = (0..2)
+                .map(|_| {
+                    let (gate, nows) = (Arc::clone(&gate), Arc::clone(&nows));
+                    std::thread::spawn(move || {
+                        if offer(&gate, now) == Gate::Now {
+                            nows.fetch_add(1, Ordering::SeqCst);
+                        }
+                    })
+                })
+                .collect();
+            for t in threads {
+                t.join().expect("thread");
+            }
+            assert_eq!(nows.load(Ordering::SeqCst), 1);
+        }
     }
 }

@@ -34,6 +34,7 @@ test("scaffold adds the folder and one registry line", () => {
   assert.ok(registry.includes("entry(worldClockManifest),"));
   assert.ok(registry.includes('import { worldClockManifest } from "./world-clock/manifest";'));
   assert.equal(Object.keys(out).some((p) => p.includes("src-tauri")), false);
+  assert.ok(out["packages/widgets/src/world-clock/manifest.ts"].includes("select: () => null,"));
 });
 
 test("--source also adds the Rust source and its registration", () => {
@@ -41,6 +42,12 @@ test("--source also adds the Rust source and its registration", () => {
   const rust = out["apps/berth/src-tauri/src/sources/world_clock.rs"];
   assert.ok(rust.includes('"world-clock"'));
   assert.ok(rust.includes("pub struct WorldClockSource;"));
+  assert.ok(rust.includes("loop {\n            publisher.wait_wanted();\n            while publisher.wanted() {"));
+  assert.ok(rust.includes("std::thread::sleep(STEP);"));
+  const manifest = out["packages/widgets/src/world-clock/manifest.ts"];
+  assert.ok(manifest.includes('select: (s) => s.widgets["world-clock"] ?? null,'));
+  assert.ok(manifest.includes("WidgetManifest<unknown>"));
+  assert.ok(out["packages/widgets/src/world-clock/WorldClock.tsx"].includes("WidgetProps<unknown>"));
   const lines = out[MOD_PATH].split("\n");
   const modules = lines.indexOf("// new-widget: modules");
   assert.deepEqual(lines.slice(modules + 1, modules + 3), ["mod network;", "mod world_clock;"]);

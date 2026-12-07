@@ -13,8 +13,6 @@ pnpm new-widget world-clock --source   # the same, plus a Rust source
 
 The command refuses an invalid or taken id, creates `packages/widgets/src/world-clock/` (manifest, component, a render test for every declared size), and adds one line to `packages/widgets/src/registry.ts`. With `--source` it also creates `sources/world_clock.rs` and registers it in `sources/mod.rs`. Then fill in the French `name` and `description` in the manifest and build the component.
 
-Rust formatting: if the new module name sorts after the existing ones, run `cargo fmt --all` (the generated `mod` line sits at the `// new-widget: modules` marker).
-
 ## Anatomy
 
 ```
@@ -76,7 +74,7 @@ System shows CPU, memory and the system drive. Three pieces:
    }
    ```
 
-   Register it with one `Arc::new(system::SystemSource),` line in `sources/mod.rs` (`pnpm new-widget --source` does it).
+   Register it with one `Arc::new(system::SystemSource),` line in `sources/mod.rs` (`pnpm new-widget --source` does it). A Rust test in `sources/mod.rs` checks that every source's `kind()` is a valid widget kind, is unique, and equals the `kind` of a `packages/widgets/src/*/manifest.ts`: a typo on either side fails `cargo test`.
 
 2. **The parser** (`system/parse.ts`) checks the JSON's shape and returns typed data or `null`.
 
@@ -103,7 +101,7 @@ const actions = useContext(WidgetActionsContext);
 void actions.send("open", { id: 42 });
 ```
 
-`send(name, payload?)` reaches `Source::action(tile, name, payload)` for your kind, with the id of the tile that sent it. The default `action` refuses everything; implement it to handle yours. Payloads are plain JSON.
+`send(name, payload?)` returns a promise that rejects with the source's message when the action fails (the view also logs it), so `await` it in a try/catch to show a failure. It reaches `Source::action(tile, name, payload)` for your kind, with the id of the tile that sent it. The default `action` refuses everything; implement it to handle yours. Payloads are plain JSON.
 
 ## Size and grid contract
 
@@ -129,7 +127,7 @@ pnpm --filter @berth/widgets test
 
 `src/registry.test.tsx` runs a contract check over every registered widget: valid unique id, valid `sizes`, and a render in every declared size with `data = select(fixture)`. The fixture has no widget data, so a widget with data must render its empty state without throwing. Add your own tests for each state (loading, normal, error).
 
-To see the real render, build the app and use `node tools/render/shot.cjs <outDir> [dark|light] [pct] [kind] [state]` (it needs Playwright, see `tools/render`).
+To see the real render, build the app and use `node tools/render/shot.cjs <outDir> [dark|light] [pct] [kind] [state]` (it needs Playwright, see `tools/render`). The script cannot inject `snapshot.widgets`, so a widget with data is rendered in its empty state only.
 
 Before opening a PR run `tools/check.sh` (it needs a Windows machine for the Rust part), or at least `pnpm -r exec tsc --noEmit`, `pnpm exec eslint .` and `pnpm -r test`.
 

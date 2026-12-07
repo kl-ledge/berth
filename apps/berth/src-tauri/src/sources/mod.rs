@@ -88,7 +88,7 @@ mod tests {
 
     use berth_core::layout::InstanceId;
 
-    use super::{find, Publisher, Source};
+    use super::{all, find, Publisher, Source};
 
     struct Fake(&'static str);
 
@@ -111,5 +111,45 @@ mod tests {
         let source = Fake("a");
         let result = source.action(InstanceId(1), "ping", serde_json::json!({}));
         assert_eq!(result, Err("no actions".to_string()));
+    }
+
+    /// The kinds named by the manifests under `packages/widgets/src`, found by
+    /// scanning each `manifest.ts` for its `kind: "…"` line.
+    fn manifest_kinds() -> Vec<String> {
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../packages/widgets/src");
+        let mut kinds = Vec::new();
+        for entry in std::fs::read_dir(&dir).expect("packages/widgets/src") {
+            let path = entry.expect("entry").path().join("manifest.ts");
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            for line in text.lines() {
+                let Some(rest) = line.trim().strip_prefix("kind: \"") else {
+                    continue;
+                };
+                kinds.push(rest.split('"').next().expect("closing quote").to_string());
+            }
+        }
+        kinds
+    }
+
+    #[test]
+    fn every_source_kind_is_a_valid_unique_kind_with_a_manifest() {
+        let manifests = manifest_kinds();
+        assert!(manifests.len() >= 5, "found manifests: {manifests:?}");
+        let mut seen = std::collections::HashSet::new();
+        for source in all() {
+            let kind = source.kind();
+            assert!(
+                berth_core::layout::WidgetKind::parse(kind).is_some(),
+                "{kind} is not a widget kind"
+            );
+            assert!(seen.insert(kind), "two sources share the kind {kind}");
+            assert!(
+                manifests.iter().any(|m| m == kind),
+                "no manifest declares kind {kind}"
+            );
+        }
     }
 }
