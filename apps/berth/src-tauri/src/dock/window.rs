@@ -26,19 +26,19 @@ pub const LABEL: &str = "dock";
 /// When Tauri cannot create the owner or the window, or read the window's handle.
 pub fn create(app: &AppHandle) -> tauri::Result<WindowHandle> {
     let owner = crate::bar::owner(app)?;
-    let window =
-        WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html?view=dock".into()))
-            .title("Berth")
-            .owner(&owner)?
-            .transparent(true)
-            .decorations(false)
-            .shadow(false)
-            .resizable(false)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .focused(false)
-            .visible(false)
-            .build()?;
+    let url = url(crate::surface::bench_theme());
+    let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(url.into()))
+        .title("Berth")
+        .owner(&owner)?
+        .transparent(true)
+        .decorations(false)
+        .shadow(false)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focused(false)
+        .visible(false)
+        .build()?;
     let handle = native_handle(&window)?;
     berth_shell::set_no_activate(handle, true);
     let themed = app.clone();
@@ -49,4 +49,20 @@ pub fn create(app: &AppHandle) -> tauri::Result<WindowHandle> {
         _ => {}
     });
     Ok(handle)
+}
+
+/// The dock view's URL, with the bench's forced theme (`theme`) like the bars'.
+fn url(theme: Option<&str>) -> String {
+    format!("index.html?view=dock{}", crate::surface::theme_query(theme))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_forced_theme_reaches_the_dock_view() {
+        assert_eq!(url(Some("light")), "index.html?view=dock&theme=light");
+        assert_eq!(url(None), "index.html?view=dock");
+    }
 }

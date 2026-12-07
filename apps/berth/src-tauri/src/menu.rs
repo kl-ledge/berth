@@ -69,7 +69,7 @@ fn resend(app: &AppHandle, target: &MenuTarget) {
 /// the focus, the menu hides and that window keeps the foreground (see
 /// [`Opening::lost_focus`] for Berth's own windows).
 fn create(app: &AppHandle, target: &MenuTarget) -> tauri::Result<WebviewWindow> {
-    let url = WebviewUrl::App(format!("index.html?view=menu&{}", target.query()).into());
+    let url = WebviewUrl::App(url(target, crate::surface::bench_theme()).into());
     let window = WebviewWindowBuilder::new(app, MENU_LABEL, url)
         .title("Berth")
         .transparent(true)
@@ -97,6 +97,16 @@ fn create(app: &AppHandle, target: &MenuTarget) -> tauri::Result<WebviewWindow> 
         }
     });
     Ok(window)
+}
+
+/// The menu view's URL on `target`, with the bench's forced theme (`theme`) like the
+/// bars' and the dock's.
+fn url(target: &MenuTarget, theme: Option<&str>) -> String {
+    format!(
+        "index.html?view=menu&{}{}",
+        target.query(),
+        crate::surface::theme_query(theme)
+    )
 }
 
 /// Answers the view, which has drawn `drawn` on a card of size `card`: for the latest
@@ -167,4 +177,21 @@ pub fn foreground_changed(app: &AppHandle, own: bool) {
 /// Posts `f` to the main thread.
 pub fn later(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'static) {
     windows::later(app, "menu", f);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_forced_theme_reaches_the_menu_view() {
+        assert_eq!(
+            url(&MenuTarget::DockBackground, Some("light")),
+            "index.html?view=menu&kind=dockBackground&theme=light"
+        );
+        assert_eq!(
+            url(&MenuTarget::DockBackground, None),
+            "index.html?view=menu&kind=dockBackground"
+        );
+    }
 }
