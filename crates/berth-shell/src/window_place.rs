@@ -1,8 +1,12 @@
 //! Another application's window, for Berth's window placement: its geometry with the
-//! visible frame, whether Berth may place it, and moving it without waiting for it.
+//! visible frame, whether Berth may place it, restoring it from maximized, and moving it
+//! without waiting for it.
 //!
 //! It decides no place: the rectangle comes from `berth-core::placement`, and when to
 //! move is the app's business.
+
+use std::thread;
+use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
@@ -94,6 +98,53 @@ pub fn placeable(window: WindowHandle) -> bool {
 /// Source: <https://learn.microsoft.com/windows/win32/winmsg/window-styles>
 fn has_caption(style: u32) -> bool {
     style & WS_CAPTION.0 == WS_CAPTION.0
+}
+
+/// How often [`restore_and_wait`] looks whether the window is restored.
+const RESTORE_POLL: Duration = Duration::from_millis(10);
+
+/// Restores a maximized `window` and waits, at most `bound`, until it is restored;
+/// returns whether it is no longer maximized.
+///
+/// A maximized window's invisible borders differ from its restored ones (9 px on every
+/// side at 125 % against 8/0/8/8), and the restored ones cannot be read before it is
+/// restored, so a placement first restores, then reads the geometry again.
+///
+/// The restore is posted to the window's thread (`ShowWindowAsync`, `SW_RESTORE`, which
+/// activates the window); this thread then polls `IsZoomed` and `GetWindowRect` every
+/// 10 ms, never sending the window a message, so a frozen application costs `bound` and
+/// no more. It waits until the window is no longer maximized and its rectangle has left
+/// the maximized one: the style changes before the window is moved.
+/// Sources: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-showwindowasync>,
+/// <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-iszoomed>
+///
+/// Blocks for up to `bound`: never call it on the main thread.
+pub fn restore_and_wait(window: WindowHandle, bound: Duration) -> bool {
+    let hwnd = window.hwnd();
+    let rect_now = || {
+        let mut rect = RECT::default();
+        // SAFETY: `rect` is a RECT owned by this frame; a stale handle makes the call fail.
+        unsafe { GetWindowRect(hwnd, &mut rect) }
+            .ok()
+            .map(|()| rect_tuple(&rect))
+    };
+    // SAFETY: takes a window handle by value; a stale handle answers false.
+    let zoomed = || unsafe { IsZoomed(hwnd) }.as_bool();
+    let maximized_rect = rect_now();
+    // SAFETY: takes a window handle by value; a stale handle makes the call fail.
+    if !unsafe { ShowWindowAsync(hwnd, SW_RESTORE) }.as_bool() {
+        log_line(&format!("place: cannot restore window {:#x}", window.0));
+    }
+    let deadline = Instant::now() + bound;
+    while Instant::now() < deadline {
+        let rect = rect_now();
+        // A window gone mid-wait has nothing left to wait for.
+        if rect.is_none() || (!zoomed() && rect != maximized_rect) {
+            break;
+        }
+        thread::sleep(RESTORE_POLL);
+    }
+    !zoomed()
 }
 
 /// Moves `window` to `outer`, its `(x, y, width, height)` rectangle as `SetWindowPos`

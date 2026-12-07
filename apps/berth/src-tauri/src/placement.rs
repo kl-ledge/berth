@@ -2,11 +2,12 @@
 //! and the keyboard shortcuts that lead to it.
 //!
 //! [`place`] is the single entry: the shortcuts, the active application's menu and the
-//! drag ([`drag`], through [`place_on`], which names the pointer's screen) all go
-//! through it. The geometry is `berth-core::placement`'s; the Win32 calls are
+//! drag ([`drag`], through [`place_on`], which names the pointer's screen and never
+//! waits) all go through it. The geometry is `berth-core::placement`'s; the Win32 calls are
 //! `berth-shell`'s. It keeps no state of its own besides the registered shortcuts,
-//! the drag's session and whether the window in front was maximized ([`moved`], which
-//! tells the core when a window in front is maximized or restored).
+//! the drag's session and the last window in front seen moving with whether it was
+//! maximized ([`moved`], which tells the core when a window in front is maximized or
+//! restored).
 //!
 //! Lock rule: a press runs on the hotkey thread and takes the core lock only to read the
 //! margin and the dock strip; no Win32 call happens under it.
@@ -16,7 +17,8 @@ mod drag;
 mod keys;
 mod preview;
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
 
 use berth_core::layout::{MonitorId, MonitorInfo, Rect};
 use berth_core::placement::{plan_move, PlaceKey, WindowState};
@@ -27,22 +29,58 @@ use crate::app::{self, Shared};
 use crate::{log, windows};
 use keys::{bindings, KeyAction};
 
+/// How long a placement waits for a maximized window to be restored before placing it
+/// with its maximized geometry.
+const RESTORE_WAIT: Duration = Duration::from_millis(300);
+
 /// Puts `window` in `key`'s place on the screen it mostly sits on.
 ///
 /// Gives up on a window Berth may not place (see [`berth_shell::placeable`]) or that no
-/// longer exists. Never waits for the window's thread, so it may run on the hotkey thread.
+/// longer exists. A maximized window is restored first and its restored geometry read
+/// again, which may block up to [`RESTORE_WAIT`]: call it off the main thread (the hotkey
+/// thread, or a blocking task for the menu). It never sends the window a message, so a
+/// frozen application costs that bound and no more.
 pub fn place(app: &AppHandle, window: WindowHandle, key: PlaceKey) {
-    place_on(app, window, key, None);
+    place_in(app, window, key, None, true);
 }
 
 /// Puts `window` in `key`'s place on `screen`, or, without one, on the screen it mostly
-/// sits on, as [`place`] does. A drag names the pointer's screen: near an edge shared
-/// with another screen, most of the window may hang over the neighbour.
+/// sits on, as [`place`] does, but never waits: a maximized window is planned with its
+/// maximized geometry. The drag calls it on the main thread and names the pointer's
+/// screen: near an edge shared with another screen, most of the window may hang over the
+/// neighbour.
 pub fn place_on(app: &AppHandle, window: WindowHandle, key: PlaceKey, screen: Option<&MonitorId>) {
+    place_in(app, window, key, screen, false);
+}
+
+/// [`place`] and [`place_on`]: `may_wait` says whether a maximized window may be restored
+/// and waited for.
+fn place_in(
+    app: &AppHandle,
+    window: WindowHandle,
+    key: PlaceKey,
+    screen: Option<&MonitorId>,
+    may_wait: bool,
+) {
     if !berth_shell::placeable(window) {
         return;
     }
     let Some(geometry) = berth_shell::window_geometry(window) else {
+        return;
+    };
+    let restore = || {
+        let restored = berth_shell::restore_and_wait(window, RESTORE_WAIT);
+        if !restored {
+            log::line(&format!(
+                "placement: window {:#x} still maximized after {} ms, placed as maximized",
+                window.0,
+                RESTORE_WAIT.as_millis()
+            ));
+        }
+        restored
+    };
+    let reread = || berth_shell::window_geometry(window);
+    let Some(geometry) = planning_geometry(geometry, may_wait, restore, reread) else {
         return;
     };
     let shared = app.state::<Shared>();
@@ -111,21 +149,53 @@ pub fn start(app: &AppHandle, snapping_off: bool) {
 }
 
 /// A window moved or changed size (the drag's hook, on its thread). When it is the window
-/// in front and it is or was maximized, the core hears where it is maximized now
+/// in front and [`should_observe`] says so, the core hears where it is maximized now
 /// ([`crate::bar::observe_foreground`]): maximizing or restoring a window leaves the
 /// foreground where it is, so no foreground event tells. A window that stays restored is
 /// not observed, so a drag posts nothing for it.
 pub(crate) fn moved(app: &AppHandle, window: WindowHandle) {
-    // Not tied to a window: the first move after a foreground switch may post one
-    // harmless extra observation.
-    static MAXIMIZED: AtomicBool = AtomicBool::new(false);
+    // The last window in front seen moving, and whether it was maximized then.
+    static LAST: Mutex<Option<(isize, bool)>> = Mutex::new(None);
     if berth_shell::foreground_window() != Some(window) {
         return;
     }
     let maximized = berth_shell::is_maximized(window);
-    if MAXIMIZED.swap(maximized, Ordering::Relaxed) || maximized {
+    let observe = {
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        let observe = should_observe(*last, window.0, maximized);
+        *last = Some((window.0, maximized));
+        observe
+    };
+    if observe {
         windows::later(app, "placement", crate::bar::observe_foreground);
     }
+}
+
+/// Whether a move of `window`, in front and `maximized` or not, is told to the core,
+/// given the `last` window in front seen moving and whether it was maximized: when the
+/// window is another one, or its maximized state changed. Keyed to the window, as a
+/// window may come to the front already maximized and be restored at its first move.
+fn should_observe(last: Option<(isize, bool)>, window: isize, maximized: bool) -> bool {
+    last != Some((window, maximized))
+}
+
+/// The geometry to plan a placement with, from the window's `geometry` read before.
+///
+/// A maximized window's invisible borders are not its restored ones, so when `may_wait`
+/// it is restored first (`restore`, which says whether it is restored now) and its
+/// geometry read again (`reread`, `None` when the window is gone, which places nothing).
+/// A window still maximized, or one that may not be waited for, is planned with its
+/// maximized geometry, and the move restores it first.
+fn planning_geometry(
+    geometry: WindowGeometry,
+    may_wait: bool,
+    restore: impl FnOnce() -> bool,
+    reread: impl FnOnce() -> Option<WindowGeometry>,
+) -> Option<WindowGeometry> {
+    if !geometry.maximized || !may_wait || !restore() {
+        return Some(geometry);
+    }
+    reread()
 }
 
 /// Ends any drag session and closes its preview, at the exit. Main thread only.

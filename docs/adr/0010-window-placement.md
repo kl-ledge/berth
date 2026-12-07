@@ -27,7 +27,7 @@ Two things in place before this lot stood in the way:
 
 ### What is placed
 
-- **Maximized windows** (Ruling 7) are restored first (`ShowWindowAsync(SW_RESTORE)`), then placed with `SetWindowPos(SWP_ASYNCWINDOWPOS)`. Both go to the window's own thread queue, in that order, so a hung application never blocks Berth. The invisible borders are read before the restore; on standard windows they are the same maximized or not.
+- **Maximized windows** (Ruling 7) are restored first (`ShowWindowAsync(SW_RESTORE)`), then placed with `SetWindowPos(SWP_ASYNCWINDOWPOS)`. Both go to the window's own thread queue, so a hung application never blocks Berth. A maximized window's invisible borders are not its restored ones (at the bench, 125 %: 9 px on every side maximized, 8/0/8/8 restored), and the restored ones cannot be read before the restore. So a shortcut or the application menu restores the window, polls every 10 ms, for 300 ms at most, until it is no longer maximized and has moved, then reads its geometry again and places it (`berth_shell::restore_and_wait`; on the hotkey thread or a blocking task, never the main thread). A window still maximized after the bound is placed with its maximized borders, as before, with a log line. The drag, on the main thread, never waits.
 - **Never placed** (Ruling 8), by keyboard or mouse, in one predicate (`berth_shell::placeable`):
   - Berth's own windows;
   - the shell's (desktop, taskbars);

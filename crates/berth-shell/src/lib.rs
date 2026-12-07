@@ -188,4 +188,4 @@ pub use window_actions::{
     WindowAction,
 };
 #[cfg(windows)]
-pub use window_place::{move_window, placeable, window_geometry, WindowGeometry};
+pub use window_place::{move_window, placeable, restore_and_wait, window_geometry, WindowGeometry};
