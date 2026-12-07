@@ -17,7 +17,7 @@ export function UnavailableTile({ id, kind, size = "small", locked }: { id: numb
       <div style={{ color: "var(--at-ink2)", display: "flex", flexDirection: "column", gap: 6, height: "100%", justifyContent: "center" }}>
         <strong>Widget indisponible</strong>
         <span>{kind}</span>
-        <button type="button" aria-disabled={locked} onClick={remove}>
+        <button type="button" className="berth-button" aria-disabled={locked} onClick={remove}>
           Retirer
         </button>
       </div>

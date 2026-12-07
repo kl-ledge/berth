@@ -1,13 +1,14 @@
-import { manifestFor, renderSize, WidgetActionsContext, type WidgetActions } from "@berth/widgets";
+import { manifestFor, renderSize, WidgetActionsContext, type Snapshot, type WidgetActions, type WidgetManifest, type WidgetSize } from "@berth/widgets";
 import { useMemo, type CSSProperties, type MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
 import { glassRadius, useRootSurface, windowMargin } from "../../lib/surface";
 import { useNow } from "../../lib/useNow";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { UnavailableTile } from "./Unavailable";
+import { WidgetBoundary } from "./WidgetBoundary";
 
 
-/** What widgets may ask of the app; each call is fire-and-forget, except `send`, which reports. */
+/** What widgets may ask of the app; each call is fire-and-forget, except `send`, which rejects with the failure after it is logged. */
 function actionsFor(kind: string | undefined, id: number): WidgetActions {
   return {
     openWidgetSettings: () => {
@@ -20,6 +21,7 @@ function actionsFor(kind: string | undefined, id: number): WidgetActions {
     send: (name, payload) =>
       intents.widgetAction(kind ?? "", id, name, payload ?? null).catch((error: unknown) => {
         console.error("widget_action failed", error);
+        throw error;
       }),
   };
 }
@@ -46,6 +48,11 @@ function openMenu(id: number) {
     event.preventDefault();
     void intents.openMenu({ kind: "tile", id }).catch((error: unknown) => console.error("open_menu failed", error));
   };
+}
+
+/** Runs the manifest's `select` and renders its component, so that both fall under the boundary above. */
+function Widget({ manifest, snapshot, size, now }: { manifest: WidgetManifest<unknown>; snapshot: Snapshot; size: WidgetSize; now: Date }) {
+  return <manifest.Component size={renderSize(manifest.sizes, size)} data={manifest.select(snapshot)} now={now} />;
 }
 
 /**
@@ -79,7 +86,12 @@ export function WidgetWindow({ id }: { id: number }) {
       <div style={place}>
         <WidgetActionsContext.Provider value={actions}>
           {manifest ? (
-            <manifest.Component size={renderSize(manifest.sizes, tile.size)} data={manifest.select(snapshot)} now={now} />
+            <WidgetBoundary
+              key={tile.kind}
+              fallback={<UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />}
+            >
+              <Widget manifest={manifest} snapshot={snapshot} size={tile.size} now={now} />
+            </WidgetBoundary>
           ) : (
             <UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />
           )}

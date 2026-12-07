@@ -60,6 +60,11 @@ body {
   border-color: var(--at-line3);
 }
 
+.berth-button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .berth-button:focus-visible {
   outline: 2px solid var(--at-coral);
   outline-offset: 2px;

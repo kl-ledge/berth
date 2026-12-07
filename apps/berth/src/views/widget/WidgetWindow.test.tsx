@@ -10,6 +10,7 @@ const invoke = vi.fn((name: string) => Promise.resolve(name === "get_snapshot" ?
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: [string]) => invoke(...args) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
 
+const systemSelect = vi.fn<() => null>(() => null);
 const systemComponent = vi.fn<(props: { size: string }) => ReactNode>(() => null);
 vi.mock("@berth/widgets", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@berth/widgets")>();
@@ -18,7 +19,7 @@ vi.mock("@berth/widgets", async (importOriginal) => {
     name: "Système",
     description: "Test",
     sizes: ["small", "wide"],
-    select: () => null,
+    select: () => systemSelect(),
     Component: (props: { size: string }) => systemComponent(props),
   };
   return { ...actual, manifestFor: (kind: string) => (kind === "system" ? system : actual.manifestFor(kind)) };
@@ -46,6 +47,8 @@ afterEach(() => {
   cleanup();
   systemComponent.mockReset();
   systemComponent.mockImplementation(() => null);
+  systemSelect.mockReset();
+  systemSelect.mockImplementation(() => null);
   snapshot = fixture;
 });
 
@@ -110,6 +113,7 @@ test("locked: Retirer is aria-disabled and does nothing", async () => {
   render(<WidgetWindow id={1} />);
   const button = await screen.findByRole("button", { name: "Retirer" });
   expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(button.className).toContain("berth-button");
   invoke.mockClear();
   fireEvent.click(button);
   expect(invoke).not.toHaveBeenCalled();
@@ -137,4 +141,53 @@ test("send reaches the widget source with the tile's kind and id", async () => {
   invoke.mockClear();
   fireEvent.click(await screen.findByRole("button", { name: "ping" }));
   expect(invoke).toHaveBeenCalledWith("widget_action", { kind: "system", tile: 7, name: "ping", payload: { a: 1 } });
+});
+
+test("send rejects with the failure after logging it", async () => {
+  let result: unknown;
+  function Probe() {
+    const actions = useContext(WidgetActionsContext);
+    return <button onClick={() => void actions.send("ping").then(() => (result = "ok"), (e: unknown) => (result = e))}>go</button>;
+  }
+  systemComponent.mockImplementation(() => <Probe />);
+  snapshot = withTile({ id: 7, kind: "system" });
+  const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  invoke.mockImplementation((name: string) =>
+    name === "widget_action" ? Promise.reject(new Error("no actions")) : Promise.resolve(name === "get_snapshot" ? snapshot : undefined),
+  );
+  render(<WidgetWindow id={7} />);
+  fireEvent.click(await screen.findByRole("button", { name: "go" }));
+  await waitFor(() => expect(result).toBeInstanceOf(Error));
+  expect(error).toHaveBeenCalled();
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? snapshot : undefined));
+  error.mockRestore();
+});
+
+test("a widget whose select throws falls back to the unavailable tile, which can still be removed", async () => {
+  systemSelect.mockImplementation(() => {
+    throw new TypeError("undefined is not an object");
+  });
+  snapshot = withTile({ id: 3, kind: "system" });
+  const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const { container } = render(<WidgetWindow id={3} />);
+  await screen.findByText("Widget indisponible");
+  // The frame that carries the tile menu is still there.
+  const event = createEvent.contextMenu(container.firstElementChild as Element);
+  fireEvent(container.firstElementChild as Element, event);
+  expect(event.defaultPrevented).toBe(true);
+  invoke.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
+  expect(invoke).toHaveBeenCalledWith("widget_remove", { id: 3 });
+  error.mockRestore();
+});
+
+test("a widget whose component throws falls back the same way", async () => {
+  systemComponent.mockImplementation(() => {
+    throw new Error("boom");
+  });
+  snapshot = withTile({ id: 3, kind: "system" });
+  const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  render(<WidgetWindow id={3} />);
+  await screen.findByText("Widget indisponible");
+  error.mockRestore();
 });
