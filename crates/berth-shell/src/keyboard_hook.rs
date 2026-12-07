@@ -81,11 +81,11 @@ pub enum KeyAnswer {
 }
 
 /// The neutral key: a virtual-key code Microsoft lists as unassigned, so pressing it has
-/// no effect. AutoHotkey suggests it as its menu mask key for the same reason, and
-/// PowerToys' Keyboard Manager sends a dummy key before it lets go of a held Win.
+/// no effect. The design is AutoHotkey's `#MenuMaskKey`, which suggests `vkE8`: Windows
+/// opens a menu on a Win press and release with no keypress between, so a mask key is
+/// sent as that keypress and the real release still goes through.
 /// Sources: <https://learn.microsoft.com/windows/win32/inputdev/virtual-key-codes>,
-/// <https://www.autohotkey.com/docs/v1/lib/_MenuMaskKey.htm>,
-/// <https://microsoft.github.io/PowerToys/modules/keyboardmanager/keyboardeventhandlers/>
+/// <https://www.autohotkey.com/docs/v1/lib/_MenuMaskKey.htm>
 pub const NEUTRAL_KEY: u16 = 0xE8;
 
 type Callback = Box<dyn FnMut(KeyEvent) -> KeyAnswer>;

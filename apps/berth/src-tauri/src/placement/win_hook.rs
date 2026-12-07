@@ -39,6 +39,9 @@ pub fn start(app: &AppHandle) {
         return;
     }
     let mut arrows = WinArrows::default();
+    // The swallow stays even with the placing thread gone (a panic in a placement): a
+    // press already swallowed must keep its release, or the key would stay down.
+    let mut lost = false;
     let on_key = move |event: KeyEvent| {
         let placeable = || {
             let front = berth_shell::foreground_window();
@@ -48,7 +51,9 @@ pub fn start(app: &AppHandle) {
             Verdict::Pass => KeyAnswer::Pass,
             Verdict::Swallow => KeyAnswer::Swallow,
             Verdict::SwallowAndPlace(key) => {
-                let _ = places.send(key);
+                if places.send(key).is_err() && !std::mem::replace(&mut lost, true) {
+                    log::line("placement: the Win+arrows thread is gone, Win+← → place nothing");
+                }
                 KeyAnswer::Swallow
             }
             Verdict::PassAfterNeutralKey => KeyAnswer::PassAfterNeutralKey,
@@ -60,9 +65,11 @@ pub fn start(app: &AppHandle) {
     }
 }
 
-/// Removes the hook and ends its thread, then the placing thread once it has placed what
-/// it holds. Any thread; at the exit. A crash needs nothing: the hook goes with the
-/// process (see `berth_shell::KeyboardHook`).
+/// Removes the hook and joins its thread, at the exit, from any thread. The placing thread
+/// is not joined: it ends on its own once the hook's sender is gone, after at most the
+/// placement it is running and those still queued (each bounded by the 300 ms restore
+/// wait), and the process may end first, which costs a window not placed. A crash needs
+/// nothing: the hook goes with the process (see `berth_shell::KeyboardHook`).
 pub fn stop() {
     let hook = lock().take();
     drop(hook);

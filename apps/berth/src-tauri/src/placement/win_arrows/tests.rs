@@ -175,3 +175,54 @@ fn win_alone_and_other_keys_pass() {
     assert_eq!(arrows.verdict(up(0x44, WIN), placeable), Verdict::Pass);
     assert_eq!(arrows.verdict(up(LWIN, NONE), placeable), Verdict::Pass);
 }
+
+#[test]
+fn a_plain_arrow_press_and_release_pass_then_win_left_places() {
+    let mut arrows = WinArrows::default();
+    assert_eq!(arrows.verdict(down(LEFT, NONE), placeable), Verdict::Pass);
+    assert_eq!(arrows.verdict(up(LEFT, NONE), placeable), Verdict::Pass);
+    assert_eq!(
+        arrows.verdict(down(LEFT, WIN), placeable),
+        Verdict::SwallowAndPlace(PlaceKey::LeftHalf)
+    );
+}
+
+#[test]
+fn an_arrow_held_before_win_keeps_passing_with_its_key_up() {
+    let mut arrows = WinArrows::default();
+    assert_eq!(arrows.verdict(down(LEFT, NONE), placeable), Verdict::Pass);
+    // Win goes down while ← repeats: the repeats and the release stay the application's.
+    assert_eq!(arrows.verdict(down(LWIN, NONE), placeable), Verdict::Pass);
+    assert_eq!(arrows.verdict(down(LEFT, WIN), placeable), Verdict::Pass);
+    assert_eq!(arrows.verdict(down(LEFT, WIN), placeable), Verdict::Pass);
+    assert_eq!(arrows.verdict(up(LEFT, WIN), placeable), Verdict::Pass);
+    assert_eq!(arrows.verdict(up(LWIN, NONE), placeable), Verdict::Pass);
+}
+
+#[test]
+fn an_arrow_passed_on_an_unplaceable_window_keeps_passing_when_the_front_changes() {
+    let mut arrows = WinArrows::default();
+    assert_eq!(arrows.verdict(down(LEFT, WIN), || false), Verdict::Pass);
+    // A placeable window comes to the front while ← repeats.
+    assert_eq!(arrows.verdict(down(LEFT, WIN), placeable), Verdict::Pass);
+    assert_eq!(arrows.verdict(up(LEFT, WIN), placeable), Verdict::Pass);
+    assert_eq!(arrows.verdict(up(LWIN, NONE), placeable), Verdict::Pass);
+}
+
+#[test]
+fn a_fresh_win_press_clears_a_missed_release() {
+    let mut arrows = WinArrows::default();
+    arrows.verdict(down(LEFT, WIN), placeable);
+    arrows.verdict(up(LEFT, WIN), placeable);
+    // Win's release never reached the hook (secure desktop, say): a new press starts over.
+    assert_eq!(arrows.verdict(down(LWIN, NONE), placeable), Verdict::Pass);
+    assert_eq!(arrows.verdict(up(LWIN, NONE), placeable), Verdict::Pass);
+}
+
+#[test]
+fn win_repeats_keep_the_neutral_key_due() {
+    let mut arrows = WinArrows::default();
+    arrows.verdict(down(LEFT, WIN), placeable);
+    assert_eq!(arrows.verdict(down(LWIN, WIN), placeable), Verdict::Pass);
+    assert_eq!(arrows.verdict(up(LWIN, NONE), placeable), Verdict::PassAfterNeutralKey);
+}
