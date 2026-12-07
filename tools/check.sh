@@ -9,3 +9,4 @@ tools/win/berth-win cargo test --workspace
 pnpm -r exec tsc --noEmit
 pnpm exec eslint .
 pnpm -r test
+node --test "tools/new-widget/*.test.mjs"

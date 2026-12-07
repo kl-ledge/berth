@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { AppKey, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
-export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp";
+export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind";
 
 /** Why a place search failed: the request or its answer did not go through. */
 export type SearchError = "offline";
@@ -156,6 +156,9 @@ export const intents = {
   mediaCommand: (action: MediaCommand) => invoke<void>("media_command", { action }),
   /** The cover with id `id` as a data URL; `null` once another cover is current. */
   mediaArt: (id: string) => invoke<string | null>("media_art", { id }),
+  /** Sends action `name` of tile `tile`, a widget of kind `kind`, to the widget's source. */
+  widgetAction: (kind: string, tile: number, name: string, payload: unknown) =>
+    invoke<void>("widget_action", { kind, tile, name, payload }),
   /**
    * Shows and focuses the settings window. With `page`, on that page; without, a new
    * window opens on Appearance and an open one keeps its page.

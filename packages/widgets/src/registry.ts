@@ -1,7 +1,9 @@
 import { calendarManifest } from "./calendar/manifest";
 import { clockManifest } from "./clock/manifest";
 import { musicManifest } from "./music/manifest";
+import { networkManifest } from "./network/manifest";
 import type { WidgetKind } from "./snapshot";
+import { systemManifest } from "./system/manifest";
 import type { WidgetManifest } from "./types";
 import { weatherManifest } from "./weather/manifest";
 
@@ -16,6 +18,8 @@ export const registry: readonly WidgetManifest[] = [
   entry(weatherManifest),
   entry(musicManifest),
   entry(calendarManifest),
+  entry(systemManifest),
+  entry(networkManifest),
 ];
 
 /**

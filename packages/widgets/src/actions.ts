@@ -17,6 +17,13 @@ export interface WidgetActions {
    * @returns Its data URL, or `null` when the id is no longer the current cover.
    */
   mediaArt(id: string): Promise<string | null>;
+  /**
+   * Sends an action to the Rust source of this widget, bound to the tile that calls it.
+   * @param name - The action's name, as the source knows it.
+   * @param payload - Plain JSON data for the action.
+   * @returns Resolves once the source handled it; rejects with its message.
+   */
+  send(name: string, payload?: unknown): Promise<void>;
 }
 
 /**
@@ -33,4 +40,5 @@ export const WidgetActionsContext = createContext<WidgetActions>({
   openWidgetSettings: () => undefined,
   mediaCommand: () => undefined,
   mediaArt: () => Promise.resolve(null),
+  send: () => Promise.resolve(),
 });

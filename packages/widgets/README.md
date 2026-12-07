@@ -1,8 +1,8 @@
 # @berth/widgets
 
-One folder per widget plus the registry (`src/registry.ts`). Adding a widget = a folder and one registry line.
+One folder per widget plus the registry (`src/registry.ts`). Adding a widget = a folder and one registry line (plus a Rust source if it has data). The contributor guide is `docs/widgets.md`; `pnpm new-widget <id> [--source]` creates the skeleton.
 
-Widgets so far: `clock` (dial, digits, date), `weather` (Open-Meteo forecast in four states: unset, loading, ready or stale, unavailable), `music` (the system media session: cover, title, artist, progress, transport buttons; « Aucune lecture en cours » with disabled buttons when nothing plays) and `calendar` (today, the month, the month on a large grid). Each folder holds a manifest, a component and its tests; the calendar's pure date maths (`monthGrid`, `isoWeek`) lives in `calendar/month.ts`, the weather pictograms in `weather/icons.tsx`; the music buttons in `music/controls.tsx` and its progress bar, which moves on locally between two snapshots while playing (one timer, only while playing), in `music/Progress.tsx`; `music/useArt.ts` fetches the cover once per `artId` and drops a late reply for an id no longer current.
+Widgets so far: `system` (CPU, memory and system drive from the `system` source), `network` (link name and throughput from the `network` source), `clock` (dial, digits, date), `weather` (Open-Meteo forecast in four states: unset, loading, ready or stale, unavailable), `music` (the system media session: cover, title, artist, progress, transport buttons; « Aucune lecture en cours » with disabled buttons when nothing plays) and `calendar` (today, the month, the month on a large grid). Each folder holds a manifest, a component and its tests; the calendar's pure date maths (`monthGrid`, `isoWeek`) lives in `calendar/month.ts`, the weather pictograms in `weather/icons.tsx`; the music buttons in `music/controls.tsx` and its progress bar, which moves on locally between two snapshots while playing (one timer, only while playing), in `music/Progress.tsx`; `music/useArt.ts` fetches the cover once per `artId` and drops a late reply for an id no longer current.
 
 Widgets never import `@tauri-apps`: what they may ask of the app (open the Widgets settings page, send a `MediaCommand` to the player, fetch a cover by its id) comes through `WidgetActionsContext`, provided by the window that hosts them. Their buttons are real `<button>`s, which the host window never turns into a tile drag.
 
@@ -11,7 +11,7 @@ Public interface (`src/index.ts`):
 - `registry`, `manifestFor(kind)`: the list of widget manifests and the lookup by kind.
 - `Tile`, `tileDimensions`, `CELL_W`, `CELL_H`, `GUTTER`: the card every widget is drawn on and the grid metrics.
 - `WidgetManifest`, `WidgetProps`: the types a widget implements.
-- `WidgetActionsContext`, `WidgetActions`, `MediaCommand` (`"playPause" | "next" | "previous"`): the app actions a widget may call (no-op without a provider).
+- `WidgetActionsContext`, `WidgetActions`, `MediaCommand` (`"playPause" | "next" | "previous"`): the app actions a widget may call (no-op without a provider); `send(name, payload)` reaches the widget's own Rust source.
 - `SkyIcon`, `SKY_LABEL`: the weather pictogram of a `Sky` and its French label.
 - `Snapshot` and its parts (`TileView`, `SettingsView`, `WidgetKind`, `WidgetSize`, `WeatherView`, `Forecast`, `Day`, `Sky`, `Place`, `MediaState`, …) and `isSnapshot`: the TypeScript mirror of the Rust snapshot, checked down to each weather state and the media fields.
 
