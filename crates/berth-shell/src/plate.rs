@@ -11,8 +11,9 @@
 //!
 //! It takes no click and no focus: `WS_EX_NOACTIVATE` (no activation, and no taskbar
 //! button), `WS_EX_TRANSPARENT`, and `HTTRANSPARENT` to every hit test. Its title,
-//! [`TITLE`], lets the bench find it. Which glass it wears is [`crate::set_glass`]'s
-//! business, where it stands is its caller's; it never uses `SetWindowRgn`.
+//! [`TITLE`], lets the bench find it. Which glass it wears ([`crate::set_glass`]'s
+//! acrylic, or on the bench [`crate::set_accent`]'s accent) and where it stands are its
+//! caller's business; it never uses `SetWindowRgn`.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

@@ -22,6 +22,7 @@
 //! The window lives in a thread-local that only the main thread reaches, like the bars,
 //! since the main thread owns it.
 
+mod accent;
 mod changes;
 mod glass;
 mod pointer;
