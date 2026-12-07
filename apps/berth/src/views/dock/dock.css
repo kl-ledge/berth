@@ -15,6 +15,7 @@
 }
 
 .berth-dock-shell {
+  --dock-tint: 30%;
   box-sizing: border-box;
   display: flex;
   align-items: flex-end;
@@ -38,7 +39,6 @@
    (light: the card; dark: #12100c) at that tint with the tiles' sheen, light top edge and
    white ring at 26 %. The ring and the plate's DWM shadow set it off a light wallpaper. */
 .berth-dock-shell[data-shape="glass"] {
-  --dock-tint: 30%;
   border-radius: var(--glass-radius, 8px);
   box-shadow: inset 0 0 0 1px var(--at-line2);
 }
