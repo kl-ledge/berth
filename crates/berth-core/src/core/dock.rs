@@ -45,8 +45,7 @@ impl Core {
             reserve: dock_reserve(m, pct),
             rect: dock_rect(m, shell_w, pct),
             hover_rect: hover_rect(m, shell_w, pct),
-            visible: !((self.settings.fullscreen_hides_bar
-                && self.fullscreen.is_fullscreen(&m.id))
+            visible: !(self.dock_hidden_for_fullscreen()
                 || (self.maximized_on.as_ref() == Some(&m.id) && !self.dock_revealed)),
         }
     }
@@ -67,10 +66,19 @@ impl Core {
     /// Whether the pointer must be watched for the reveal, and if so the reveal now:
     /// `Some(revealed)` while the dock is revealed or the window in front is maximized on
     /// the dock's screen, `None` otherwise. A reveal outlives the maximized window that
-    /// asked for it, so it is watched until the pointer ends it.
+    /// asked for it, so it is watched until the pointer ends it. A dock hidden for a
+    /// fullscreen window is not watched, even when that window is also maximized: the
+    /// pointer cannot bring it back.
     pub fn dock_reveal(&self) -> Option<bool> {
-        let watched = self.dock_revealed || self.maximized_on.as_ref() == Some(&self.primary().id);
+        let maximized = self.maximized_on.as_ref() == Some(&self.primary().id);
+        let watched = (self.dock_revealed || maximized) && !self.dock_hidden_for_fullscreen();
         watched.then_some(self.dock_revealed)
+    }
+
+    /// Whether a fullscreen window covers the dock's screen and the setting asks the dock
+    /// to step aside.
+    fn dock_hidden_for_fullscreen(&self) -> bool {
+        self.settings.fullscreen_hides_bar && self.fullscreen.is_fullscreen(&self.primary().id)
     }
 
     /// Replaces the running apps, keeping the order they were first seen in:

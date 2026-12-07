@@ -81,16 +81,18 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
 /// hides a bar or the dock, since a foreground change is observed too and most change
 /// nothing.
 fn observe(app: &AppHandle, window: WindowHandle, covers: Option<String>) {
+    let observation = Observation {
+        window: WindowId(window.0),
+        covers: covers.map(MonitorId),
+        // The window in front, not necessarily the one observed; read before the lock,
+        // as no Win32 call runs under it.
+        maximized_on: bar::maximized_in_front(),
+    };
     let shared = app.state::<Shared>();
     let changed = {
         let mut core = shared.lock();
         let before = (core.bar_layout(), core.dock_layout());
-        core.observe_window(Observation {
-            window: WindowId(window.0),
-            covers: covers.map(MonitorId),
-            // The window in front, not necessarily the one observed.
-            maximized_on: bar::maximized_in_front(),
-        });
+        core.observe_window(observation);
         (core.bar_layout(), core.dock_layout()) != before
     };
     if changed {

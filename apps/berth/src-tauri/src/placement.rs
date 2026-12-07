@@ -106,6 +106,8 @@ pub fn start(app: &AppHandle) {
 /// foreground where it is, so no foreground event tells. A window that stays restored is
 /// not observed, so a drag posts nothing for it.
 pub(crate) fn moved(app: &AppHandle, window: WindowHandle) {
+    // Not tied to a window: the first move after a foreground switch may post one
+    // harmless extra observation.
     static MAXIMIZED: AtomicBool = AtomicBool::new(false);
     if berth_shell::foreground_window() != Some(window) {
         return;

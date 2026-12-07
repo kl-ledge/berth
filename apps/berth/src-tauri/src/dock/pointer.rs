@@ -13,7 +13,8 @@
 //! while the core asks for it (`Core::dock_reveal`): the window in front is maximized on
 //! the dock's screen, or the dock is revealed. It posts only a change of the reveal
 //! ([`reveal_change`]); the main thread records it in the core, which shows or hides the
-//! dock. A dock hidden for a fullscreen window is not watched.
+//! dock. A dock hidden for a fullscreen window is not watched, even when that window is
+//! also maximized (`Core::dock_reveal`).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};

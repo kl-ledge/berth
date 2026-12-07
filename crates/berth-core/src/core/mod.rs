@@ -11,6 +11,8 @@ mod bar_tests;
 mod dock;
 #[cfg(test)]
 mod dock_tests;
+#[cfg(test)]
+mod dock_visibility_tests;
 mod intents;
 mod refresh;
 #[cfg(test)]
