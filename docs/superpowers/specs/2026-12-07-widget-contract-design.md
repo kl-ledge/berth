@@ -130,6 +130,13 @@ Ce design lève la ligne « widgets de tiers » du hors-périmètre de `2026-12-
 - La forme du test qui relie sources Rust et registre TS.
 - Le rendu de la tuile « Widget indisponible », dans le style des tuiles existantes.
 
+## Maquettes des nouveaux widgets
+
+Toile « Berth, nouveaux widgets » : https://claude.ai/artifact/UWUo6LEoV2kQKV1yEGdn4F (2026-12-07, à valider par le propriétaire).
+
+- **Ledge** (source : sessions du daemon Ledge sous WSL ; action `open` sur une session) : petite = nombre de sessions qui t'attendent ; large = les sessions, celles qui attendent d'abord ; grande = « À toi » (décisions à trancher, bouton Ouvrir) puis les sessions avec leur outil. États : quelqu'un attend, tout est calme, Ledge ne répond pas.
+- **Propositions**, en petite et large : Système (source), Depuis le démarrage (source, l'exemple du guide), Horloges du monde (sans données), Minuteur (sans données), Notes (source : `notes.md`), Agenda du jour (source : calendrier Windows), Pull requests (source : `gh`), Réseau (source).
+
 ## Suite (hors de ce design)
 
 - Maquette d'un widget Ledge, premier widget à source « réelle ». À noter : la spec du 2026-12-06 exclut tout lien avec Ledge (décision du propriétaire) ; la maquette ne vaut pas levée de cette règle.
