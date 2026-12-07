@@ -60,7 +60,7 @@ Five more places, for portrait screens above all (Rulings refer to the lot 6 bis
 - **Rounding** (Ruling 3). Along the split axis: `avail = len − 4m`, `base = avail / 3`, `r = avail % 3`; the remainder goes one pixel each to the last thirds (sizes `base`, `base + (r ≥ 2)`, `base + (r ≥ 1)`), as the right half takes its pixel. A two-thirds is the union of its two thirds and the margin between them, so the pieces tile the zone exactly. Across the axis the frame is the whole zone minus 2m. Values:
   - primary, 125 %, m = 12: widths 1264 (r = 0), x = 12, 1288, 2564; two thirds 2540 wide;
   - primary, gap 6 (m = 7): avail 3812, widths 1270, 1271, 1271, x = 7, 1284, 2562; first two thirds 2548 wide;
-  - portrait, 150 %, m = 15: avail 3732, heights 1244 (r = 0), y = 63, 1322, 2581; two thirds 2503 high. At 150 %, m is always a multiple of 3 and so is 3792, so the portrait screen never has a remainder; the remainder cases are on the primary at 125 %.
+  - portrait, 150 %, m = 15: avail 3732, heights 1244 (r = 0), y = 63, 1322, 2581; two thirds 2503 high. At 150 % an even gap gives a multiple of 3 for m, and 3792 is one too, so the portrait screen has no remainder; an odd gap can give one (gap 1: m = 1, remainder 2).
 - **Fixed-size and maximized windows** (Ruling 6) need no new path: a fixed-size window centres in the third through `place_frame`, a maximized one is restored first (`restore_and_wait`).
 - **Ctrl Alt ← → stay left and right halves on a portrait screen** (Ruling 4, reported to Nova). They are the same on every screen and predictable; the thirds are the portrait answer. A portrait half is 1057 px wide at 150 %. If this is wrong, the halves stay narrow columns on a portrait screen, and turning them into top and bottom halves would be one `Orientation` branch in `target_rect`.
 
@@ -114,7 +114,7 @@ Ruling 20: giving a placed window its earlier size when it is dragged elsewhere;
 - **An unreadable marker gives no snapping back.** The guard treats an unreadable marker as empty and removes it (ADR 0003), so the value it held is lost. Because the switch is for the session only, snapping should come back at the next sign-out and sign-in, and it can be turned back on in Windows' settings until then. Both are expected, not measured; the bench confirms them (scenario 8).
 - **The session-only switch comes back at sign-out.** That is the safety net above, and also a limit: if Explorer reads the setting only from the profile, turning it off for the session may not be enough (see the bench).
 - **Portrait halves stay columns.** Ctrl Alt ← → give narrow left and right halves on a portrait screen (Ruling 4); the thirds are the way to stacked places.
-- **Two-thirds have no mouse gesture** (Ruling 5): only Ctrl Alt R and T place them.
+- **Two-thirds have no mouse gesture** (lot 6 bis, Ruling 5): only Ctrl Alt R and T place them.
 - **On a shared edge of a portrait screen, the dwell restarts between thirds.** Each third is its own zone, so moving from one third to another while still on a shared edge waits 400 ms again.
 - **Ctrl Alt R, not E.** Windows reports AltGr as Ctrl + right Alt, so a Ctrl Alt E hotkey fires on AltGr+E, which types « € » on the owner's Belgian AZERTY layout. R has no AltGr character there and sits next to E and T. The bench checks that no AltGr character is lost (scenario 20).
 - A window without a system title bar (some Electron applications) is never placed, by keyboard or mouse. An application whose invisible borders change when it is restored lands a few pixels off. With snapping off, dragging a maximized window by its title bar may not restore it; that is Windows' behaviour.
@@ -143,7 +143,7 @@ On the owner's machine (primary at 125 %, portrait at 150 %), with a test window
 
 Lot 6 bis (thirds), to run in task 5 of that lot; `bt fg` must still name the test window first:
 
-16. Ctrl Alt D F G R T on the primary: the frames of Ruling 3 at m = 12; then gap 6 (m = 7), Ctrl Alt F and G: `(1284, 47, 1271, 2021)` and `(2562, 47, 1271, 2021)`.
+16. Ctrl Alt D F G R T on the primary: the frames of the Rounding list above at m = 12; then gap 6 (m = 7), Ctrl Alt F and G: `(1284, 47, 1271, 2021)` and `(2562, 47, 1271, 2021)`.
 17. The same five on the portrait screen at m = 15.
 18. The fixed-size window, Ctrl Alt D on the portrait screen: centred in the top third. A maximized test window, Ctrl Alt F: restored, then the middle third.
 19. Portrait drag:

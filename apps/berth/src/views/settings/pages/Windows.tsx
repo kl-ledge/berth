@@ -68,8 +68,8 @@ export function Windows({ settings, windows }: { settings: SettingsView; windows
           </li>
         ))}
       </ul>
-      <p className="berth-caption">Sur un écran vertical, les tiers s'empilent de haut en bas.</p>
       <p className="berth-caption">Glisser une fenêtre vers un bord ou un coin la place aussi.</p>
+      <p className="berth-caption">Sur un écran vertical, les tiers s'empilent de haut en bas.</p>
       {windows.taken.length > 0 && (
         <p className="berth-caption">
           Déjà utilisés par une autre application : {windows.taken.map((key) => KEYS[key]).join(", ")}.

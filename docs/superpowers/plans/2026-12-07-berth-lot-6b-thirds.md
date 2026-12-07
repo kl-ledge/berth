@@ -41,7 +41,7 @@ Rulings 1 to 8 are the owner's and Nova's decisions; 9 to 14 are the writer's.
    - two two-thirds: `FirstTwoThirds`, `LastTwoThirds` on Ctrl Alt R, T.
    - They are registered like the other Ctrl Alt chords, sit in `PlaceKey::ALL`, appear on the « Fenêtres » page, and can be reported as taken.
    - Why: macOS's Rectangle uses D F G E T, but Windows reports AltGr as Ctrl + right Alt, so a Ctrl Alt E hotkey fires on AltGr+E, which types « € » on the owner's AZERTY layout. R replaces E: it has no AltGr character on Belgian or French AZERTY, and it sits next to E and T.
-   - Cost if wrong: if R carries an AltGr character on the owner's layout, that character is lost while Berth runs; the bench checks AltGr+R and AltGr+E (task 5, scenario 9).
+   - Cost if wrong: if R carries an AltGr character on the owner's layout, that character is lost while Berth runs; the bench checks AltGr+R and AltGr+E (task 5, scenario 9; ADR 0011 scenario 20).
 3. **Rounding.**
    - Along the split axis: `avail = len − 4m`, `base = avail / 3` (integer division), `r = avail % 3`.
    - The remainder `r` (0, 1 or 2 px) goes one pixel each to the last thirds, as the right half takes it today:
@@ -122,7 +122,7 @@ Rulings 1 to 8 are the owner's and Nova's decisions; 9 to 14 are the writer's.
    - Test: `placement::plan` `maximized_window_on_the_portrait_screen_takes_the_top_third` (task 2).
 5. **AltGr+E and AltGr+R on the owner's layout while Berth runs.**
    - Expected: « € » and whatever AltGr+R gives are typed as before, and no window moves.
-   - Not unit-testable; bench scenario 9 (task 5).
+   - Not unit-testable; bench scenario 9 (task 5; ADR 0011 scenario 20).
 
 ---
 
