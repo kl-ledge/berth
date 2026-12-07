@@ -177,8 +177,8 @@ fn mark_restart() {
 }
 
 /// Ends the sweep: drops the icons no application sent since the restart and whose owner
-/// window is gone, and names in the run log those dropped and those kept that did not
-/// answer Berth's broadcast.
+/// window is gone, and names in the run log those dropped, those kept that did not answer
+/// Berth's broadcast, and those that left the list otherwise (see [`Sweep`]).
 fn finish_sweep(window: HWND) {
     // SAFETY: the timer is this thread's window's; a timer already killed is harmless.
     let _ = unsafe { KillTimer(Some(window), SWEEP_TIMER) };
@@ -187,22 +187,20 @@ fn finish_sweep(window: HWND) {
         |id: &TrayIconId| unsafe { IsWindow(Some(HWND(id.window as *mut _))) }.as_bool();
     let swept = SWEEP.with_borrow_mut(|sweep| sweep.finish(owner_alive));
     let name = |id: &TrayIconId| {
-        ICONS.with_borrow(|icons| {
-            icons.get(id).map_or_else(String::new, |e| {
-                format!(
-                    "{} ({})",
-                    e.info.app_name,
-                    e.info.tip.lines().next().unwrap_or("")
-                )
-            })
-        })
+        ICONS.with_borrow(|icons| icons.get(id).map_or_else(String::new, Entry::name))
     };
     let silent: Vec<String> = swept.silent.iter().map(name).collect();
     let gone: Vec<String> = swept.gone.iter().map(name).collect();
     log_line(&format!(
-        "tray: after the restart, {} icon(s) gone {gone:?}, {} kept without answering Berth {silent:?}",
+        "tray: after the restart, {} icon(s) gone {gone:?}, {} kept without answering Berth \
+         {silent:?}, {} removed or hidden by their application {:?}, {} new without a callback \
+         (not listed) {:?}",
         gone.len(),
-        silent.len()
+        silent.len(),
+        swept.left.len(),
+        swept.left,
+        swept.unclickable.len(),
+        swept.unclickable,
     ));
     for id in swept.gone {
         ICONS.with_borrow_mut(|icons| icons.remove(&id));

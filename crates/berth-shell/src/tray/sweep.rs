@@ -7,6 +7,10 @@
 //! icon seen since the restart is kept even when it does not answer Berth. An application
 //! alive but slow, or one that never answers, keeps its icon too: only a gone owner window
 //! proves the icon dead. Pure: the caller says which owners are alive.
+//!
+//! An icon can also leave Berth's list during a restart without being swept: its
+//! application removes or hides it, or sends it again from a new window without a callback.
+//! Those are named too, so that the run log accounts for every icon the list lost.
 
 use std::collections::HashMap;
 
@@ -29,6 +33,8 @@ pub(super) struct Sweep {
     /// `None` outside a sweep.
     asked: Option<bool>,
     icons: HashMap<TrayIconId, Seen>,
+    left: Vec<String>,
+    unclickable: Vec<String>,
 }
 
 /// What a finished sweep found.
@@ -39,6 +45,11 @@ pub(super) struct Swept {
     /// Icons kept without answering Berth: sent only before Berth asked, or not sent since
     /// the restart by an owner window still alive.
     pub silent: Vec<TrayIconId>,
+    /// Names of the icons their application removed or hid during the sweep.
+    pub left: Vec<String>,
+    /// Names of the icons met during the sweep without a callback, which Berth does not
+    /// list.
+    pub unclickable: Vec<String>,
 }
 
 impl Sweep {
@@ -48,6 +59,8 @@ impl Sweep {
         if self.asked.is_none() {
             self.asked = Some(false);
             self.icons = icons.into_iter().map(|id| (id, Seen::Before)).collect();
+            self.left.clear();
+            self.unclickable.clear();
         }
     }
 
@@ -68,16 +81,30 @@ impl Sweep {
         self.icons.insert(id, now);
     }
 
-    /// Icon `id` was removed by its application.
-    pub(super) fn removed(&mut self, id: TrayIconId) {
-        self.icons.remove(&id);
+    /// Icon `id`, named `name`, was removed or hidden by its application.
+    pub(super) fn left(&mut self, id: TrayIconId, name: String) {
+        if self.asked.is_some() {
+            self.icons.remove(&id);
+            self.left.push(name);
+        }
+    }
+
+    /// An icon named `name` was met for the first time without a callback.
+    pub(super) fn unclickable(&mut self, name: String) {
+        if self.asked.is_some() {
+            self.unclickable.push(name);
+        }
     }
 
     /// Ends the sweep; nothing outside one. `owner_alive` says whether an icon's owner
     /// window still exists.
     pub(super) fn finish(&mut self, owner_alive: impl Fn(&TrayIconId) -> bool) -> Swept {
         self.asked = None;
-        let mut swept = Swept::default();
+        let mut swept = Swept {
+            left: std::mem::take(&mut self.left),
+            unclickable: std::mem::take(&mut self.unclickable),
+            ..Swept::default()
+        };
         for (id, seen) in self.icons.drain() {
             match seen {
                 Seen::Before if !owner_alive(&id) => swept.gone.push(id),
@@ -114,7 +141,8 @@ mod tests {
             sweep.finish(all_gone),
             Swept {
                 gone: vec![id(3)],
-                silent: vec![id(1)]
+                silent: vec![id(1)],
+                ..Swept::default()
             }
         );
     }
@@ -129,7 +157,8 @@ mod tests {
             sweep.finish(alive),
             Swept {
                 gone: vec![TrayIconId { window: 2, uid: 1 }],
-                silent: vec![id(1)]
+                silent: vec![id(1)],
+                ..Swept::default()
             }
         );
     }
@@ -144,10 +173,44 @@ mod tests {
     }
 
     #[test]
-    fn a_removed_icon_is_not_reported() {
+    fn a_removed_icon_is_named_but_not_gone() {
         let mut sweep = Sweep::default();
         sweep.restart([id(1)]);
-        sweep.removed(id(1));
+        sweep.left(id(1), "Discord".into());
+        sweep.asked();
+        assert_eq!(
+            sweep.finish(all_gone),
+            Swept {
+                left: vec!["Discord".into()],
+                ..Swept::default()
+            }
+        );
+    }
+
+    #[test]
+    fn icons_their_application_took_away_are_named() {
+        let mut sweep = Sweep::default();
+        sweep.restart([id(1), id(2)]);
+        sweep.asked();
+        sweep.left(id(1), "Bureau à distance".into());
+        sweep.seen(id(2));
+        sweep.unclickable("Sécurité Windows".into());
+        assert_eq!(
+            sweep.finish(all_gone),
+            Swept {
+                left: vec!["Bureau à distance".into()],
+                unclickable: vec!["Sécurité Windows".into()],
+                ..Swept::default()
+            }
+        );
+    }
+
+    #[test]
+    fn nothing_is_named_outside_a_restart() {
+        let mut sweep = Sweep::default();
+        sweep.left(id(1), "Discord".into());
+        sweep.unclickable("Discord".into());
+        sweep.restart([]);
         sweep.asked();
         assert_eq!(sweep.finish(all_gone), Swept::default());
     }

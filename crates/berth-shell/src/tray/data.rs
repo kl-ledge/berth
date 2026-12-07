@@ -142,6 +142,15 @@ impl Entry {
         }
     }
 
+    /// The icon as the run log names it: its application, then its tooltip's first line.
+    pub(super) fn name(&self) -> String {
+        format!(
+            "{} ({})",
+            self.info.app_name,
+            self.info.tip.lines().next().unwrap_or("")
+        )
+    }
+
     /// Takes the fields `notify` carries and keeps the others. `png` is the image read from
     /// `notify.icon`: `None` when the call gave no icon, `Some(None)` when it could not be
     /// read.

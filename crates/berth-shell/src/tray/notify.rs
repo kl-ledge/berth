@@ -51,24 +51,31 @@ fn record(notify: Notify) -> Option<TrayEvent> {
         uid: notify.uid,
     };
     if notify.command == Command::Remove {
-        SWEEP.with_borrow_mut(|sweep| sweep.removed(id));
-        return ICONS
-            .with_borrow_mut(|icons| icons.remove(&id))
-            .map(|_| TrayEvent::Remove(id));
+        let removed = ICONS.with_borrow_mut(|icons| icons.remove(&id))?;
+        SWEEP.with_borrow_mut(|sweep| sweep.left(id, removed.name()));
+        return Some(TrayEvent::Remove(id));
     }
     SWEEP.with_borrow_mut(|sweep| sweep.seen(id));
     // Win32 reads first, outside any borrow.
     let png = notify.icon.map(|icon| icon_png(HICON(icon as *mut _)));
-    let exe_path = (!ICONS.with_borrow(|icons| icons.contains_key(&id)))
+    let was_visible = ICONS.with_borrow(|icons| icons.get(&id).map(|e| e.info.visible));
+    let exe_path = was_visible
+        .is_none()
         .then(|| window_image_path(id.window))
         .flatten()
         .unwrap_or_default();
     let app_name = executable_name(&exe_path);
-    ICONS.with_borrow_mut(|icons| {
+    let entry = ICONS.with_borrow_mut(|icons| {
         let entry = icons
             .entry(id)
             .or_insert_with(|| Entry::new(id, exe_path, app_name));
         entry.apply(&notify, png);
-        Some(TrayEvent::Upsert(entry.info.clone()))
-    })
+        entry.clone()
+    });
+    SWEEP.with_borrow_mut(|sweep| match was_visible {
+        None if !entry.info.clickable => sweep.unclickable(entry.name()),
+        Some(true) if !entry.info.visible => sweep.left(id, entry.name()),
+        _ => {}
+    });
+    Some(TrayEvent::Upsert(entry.info))
 }
