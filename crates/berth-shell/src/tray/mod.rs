@@ -9,8 +9,10 @@
 
 mod click;
 mod data;
+mod identity;
 mod notify;
 mod relay;
+mod restart;
 mod spy;
 mod sweep;
 mod window;
@@ -167,5 +169,7 @@ impl Drop for TrayHost {
     }
 }
 
+#[cfg(test)]
+mod restart_tests;
 #[cfg(test)]
 mod tests;

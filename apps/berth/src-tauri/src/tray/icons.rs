@@ -31,12 +31,6 @@ impl Icons {
     ///
     /// An icon is found by its id, else by its key: an application that recreated its
     /// window keeps its place, and its key now leads to the new window.
-    ///
-    /// An icon met without a callback stays unclickable until its application removes it,
-    /// even when a later call gives one. Windows' volume and Security icons reach Berth only
-    /// as `NIM_MODIFY` (no callback) until an Explorer restart makes them send `NIM_ADD`
-    /// with one; listing them then would change the list a restart must leave alone (final
-    /// acceptance, A′).
     pub(super) fn apply(&mut self, event: TrayEvent) {
         match event {
             TrayEvent::Upsert(info) => self.upsert(info),
@@ -54,7 +48,6 @@ impl Icons {
             .entries
             .iter()
             .position(|e| e.id == info.id || e.key == key);
-        let met_clickable = at.is_none_or(|at| self.entries[at].clickable);
         self.entries.retain(|e| e.id != info.id && e.key != key);
         let entry = Entry {
             key,
@@ -63,7 +56,7 @@ impl Icons {
             app_name: info.app_name,
             image_id,
             visible: info.visible,
-            clickable: info.clickable && met_clickable,
+            clickable: info.clickable,
         };
         // Every entry before `at` was kept, so `at` is still where the icon stood.
         match at {

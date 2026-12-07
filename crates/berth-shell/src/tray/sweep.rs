@@ -11,9 +11,15 @@
 //! An icon can also leave Berth's list during a restart without being swept: its
 //! application removes or hides it, or sends it again from a new window without a callback.
 //! Those are named too, so that the run log accounts for every icon the list lost.
+//!
+//! Windows' volume and Security icons reach Berth only as `NIM_MODIFY`, without a callback,
+//! while Explorer runs; after a restart they send `NIM_ADD` with one (final acceptance
+//! A′). Such an icon is held out of the list, so that a restart leaves the list as it was.
+//! Outside a restart, an icon that gives its callback late is listed.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
+use super::data::Command;
 use super::TrayIconId;
 
 /// When an icon was last sent, relative to the restart.
@@ -35,6 +41,9 @@ pub(super) struct Sweep {
     icons: HashMap<TrayIconId, Seen>,
     left: Vec<String>,
     unclickable: Vec<String>,
+    /// Identities of the icons known without a callback at the restart.
+    no_callback: HashSet<String>,
+    held: Vec<String>,
 }
 
 /// What a finished sweep found.
@@ -50,18 +59,64 @@ pub(super) struct Swept {
     /// Names of the icons met during the sweep without a callback, which Berth does not
     /// list.
     pub unclickable: Vec<String>,
+    /// Names of the icons held out of the list (see [`Sweep::hold`]).
+    pub held: Vec<String>,
 }
 
 impl Sweep {
-    /// Starts a sweep over `icons`, the icons known at the restart. A sweep under way goes
-    /// on with the icons it already marks.
-    pub(super) fn restart(&mut self, icons: impl IntoIterator<Item = TrayIconId>) {
+    /// Starts a sweep over `icons`, the icons known at the restart; `no_callback` are the
+    /// identities of those without a callback. A sweep under way goes on with what it
+    /// already marks.
+    pub(super) fn restart(
+        &mut self,
+        icons: impl IntoIterator<Item = TrayIconId>,
+        no_callback: impl IntoIterator<Item = String>,
+    ) {
         if self.asked.is_none() {
             self.asked = Some(false);
             self.icons = icons.into_iter().map(|id| (id, Seen::Before)).collect();
+            self.no_callback = no_callback.into_iter().collect();
             self.left.clear();
             self.unclickable.clear();
+            self.held.clear();
         }
+    }
+
+    /// Whether an icon of identity `identity`, named `name`, that just got `command` and
+    /// now has a callback (`has_callback`) is held out of the list: a `NIM_ADD` during a
+    /// restart, giving a callback to an icon known without one.
+    pub(super) fn hold(
+        &mut self,
+        identity: &str,
+        command: Command,
+        has_callback: bool,
+        name: String,
+    ) -> bool {
+        let hold = self.asked.is_some()
+            && command == Command::Add
+            && has_callback
+            && self.no_callback.contains(identity);
+        if hold {
+            push_once(&mut self.held, name);
+        }
+        hold
+    }
+
+    /// The icons among `known` (id, identity, clickable) re-added with a callback before
+    /// the restart was seen: clickable, and sharing their identity with an unclickable one.
+    pub(super) fn early_re_adds(known: &[(TrayIconId, String, bool)]) -> Vec<TrayIconId> {
+        known
+            .iter()
+            .filter(|(_, identity, clickable)| {
+                *clickable && known.iter().any(|(_, i, c)| !c && i == identity)
+            })
+            .map(|(id, _, _)| *id)
+            .collect()
+    }
+
+    /// Whether a sweep is under way.
+    pub(super) fn active(&self) -> bool {
+        self.asked.is_some()
     }
 
     /// Berth asked the applications for their icons.
@@ -85,14 +140,14 @@ impl Sweep {
     pub(super) fn left(&mut self, id: TrayIconId, name: String) {
         if self.asked.is_some() {
             self.icons.remove(&id);
-            self.left.push(name);
+            push_once(&mut self.left, name);
         }
     }
 
     /// An icon named `name` was met for the first time without a callback.
     pub(super) fn unclickable(&mut self, name: String) {
         if self.asked.is_some() {
-            self.unclickable.push(name);
+            push_once(&mut self.unclickable, name);
         }
     }
 
@@ -103,6 +158,7 @@ impl Sweep {
         let mut swept = Swept {
             left: std::mem::take(&mut self.left),
             unclickable: std::mem::take(&mut self.unclickable),
+            held: std::mem::take(&mut self.held),
             ..Swept::default()
         };
         for (id, seen) in self.icons.drain() {
@@ -118,111 +174,13 @@ impl Sweep {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn id(uid: u32) -> TrayIconId {
-        TrayIconId { window: 1, uid }
-    }
-
-    fn all_gone(_: &TrayIconId) -> bool {
-        false
-    }
-
-    #[test]
-    fn an_icon_sent_only_to_explorer_after_the_restart_is_kept() {
-        let mut sweep = Sweep::default();
-        sweep.restart([id(1), id(2), id(3)]);
-        sweep.seen(id(1));
-        sweep.asked();
-        sweep.seen(id(2));
-        assert_eq!(
-            sweep.finish(all_gone),
-            Swept {
-                gone: vec![id(3)],
-                silent: vec![id(1)],
-                ..Swept::default()
-            }
-        );
-    }
-
-    #[test]
-    fn an_unanswered_icon_is_kept_while_its_owner_window_lives() {
-        let mut sweep = Sweep::default();
-        sweep.restart([id(1), TrayIconId { window: 2, uid: 1 }]);
-        sweep.asked();
-        let alive = |icon: &TrayIconId| icon.window == 1;
-        assert_eq!(
-            sweep.finish(alive),
-            Swept {
-                gone: vec![TrayIconId { window: 2, uid: 1 }],
-                silent: vec![id(1)],
-                ..Swept::default()
-            }
-        );
-    }
-
-    #[test]
-    fn an_icon_new_since_the_restart_is_never_gone() {
-        let mut sweep = Sweep::default();
-        sweep.restart([]);
-        sweep.seen(id(7));
-        sweep.asked();
-        assert_eq!(sweep.finish(all_gone).gone, vec![]);
-    }
-
-    #[test]
-    fn a_removed_icon_is_named_but_not_gone() {
-        let mut sweep = Sweep::default();
-        sweep.restart([id(1)]);
-        sweep.left(id(1), "Discord".into());
-        sweep.asked();
-        assert_eq!(
-            sweep.finish(all_gone),
-            Swept {
-                left: vec!["Discord".into()],
-                ..Swept::default()
-            }
-        );
-    }
-
-    #[test]
-    fn icons_their_application_took_away_are_named() {
-        let mut sweep = Sweep::default();
-        sweep.restart([id(1), id(2)]);
-        sweep.asked();
-        sweep.left(id(1), "Bureau à distance".into());
-        sweep.seen(id(2));
-        sweep.unclickable("Sécurité Windows".into());
-        assert_eq!(
-            sweep.finish(all_gone),
-            Swept {
-                left: vec!["Bureau à distance".into()],
-                unclickable: vec!["Sécurité Windows".into()],
-                ..Swept::default()
-            }
-        );
-    }
-
-    #[test]
-    fn nothing_is_named_outside_a_restart() {
-        let mut sweep = Sweep::default();
-        sweep.left(id(1), "Discord".into());
-        sweep.unclickable("Discord".into());
-        sweep.restart([]);
-        sweep.asked();
-        assert_eq!(sweep.finish(all_gone), Swept::default());
-    }
-
-    #[test]
-    fn nothing_is_swept_outside_a_restart() {
-        let mut sweep = Sweep::default();
-        sweep.seen(id(1));
-        assert_eq!(sweep.finish(all_gone), Swept::default());
-        sweep.restart([id(1)]);
-        sweep.asked();
-        assert_eq!(sweep.finish(all_gone).gone, vec![id(1)]);
-        assert_eq!(sweep.finish(all_gone), Swept::default());
+/// Adds `name` to `names` unless it is there: an icon toggled in a loop is named once.
+fn push_once(names: &mut Vec<String>, name: String) {
+    if !names.contains(&name) {
+        names.push(name);
     }
 }
+
+#[cfg(test)]
+#[path = "sweep_tests.rs"]
+mod tests;

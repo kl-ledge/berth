@@ -16,13 +16,14 @@ use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITH
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, DispatchMessageW, GetMessageW, IsWindow, KillTimer, PeekMessageW, PostMessageW,
+    DefWindowProcW, DispatchMessageW, GetMessageW, PeekMessageW, PostMessageW,
     RegisterWindowMessageW, SetTimer, MSG, PM_NOREMOVE, WM_APP, WM_COPYDATA, WM_TIMER,
 };
 
 use super::data::{forwards_posted, CopyData, Entry};
 use super::notify::copy_data;
 use super::relay::explorer_tray;
+use super::restart::{finish_sweep, mark_restart};
 use super::sweep::Sweep;
 use super::window::{self, keep_on_top, TOPMOST_TIMER};
 use super::{click, TrayClick, TrayEvent, TrayIconId};
@@ -34,8 +35,11 @@ pub(super) const WM_REQUESTS: u32 = WM_APP + 1;
 /// How long the applications have to answer Berth's broadcast before the icons not sent
 /// since the restart are dropped.
 const SWEEP_MS: u32 = 5000;
+/// Longest sweep started by Explorer's own broadcast, past Berth's longest wait before
+/// asking (15 s) and its answer time.
+const LONGEST_SWEEP_MS: u32 = 30_000;
 /// The timer that ends a sweep.
-const SWEEP_TIMER: usize = 2;
+pub(super) const SWEEP_TIMER: usize = 2;
 
 /// Thread message: destroy the spy and end the thread.
 pub(super) const WM_STOP: u32 = WM_APP + 2;
@@ -61,6 +65,9 @@ thread_local! {
     pub(super) static SWEEP: RefCell<Sweep> = RefCell::new(Sweep::default());
     /// The spy window now; [`Request::Recollect`] replaces it.
     static SPY: Cell<HWND> = Cell::new(HWND::default());
+    /// Set while the spy broadcasts `TaskbarCreated`: a broadcast reaches the sender's own
+    /// windows during the call.
+    static OWN_BROADCAST: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Body of the tray thread: create the spy, report readiness, ask the applications for
@@ -94,12 +101,12 @@ pub(super) fn run(
                     "missing"
                 }
             ));
-            rebroadcast_taskbar_created();
+            broadcast();
             serve(requests);
             window::destroy(SPY.get());
             ON_EVENT.set(None);
             // With the spy gone, the applications give their icons to Explorer alone.
-            rebroadcast_taskbar_created();
+            broadcast();
             log_line("tray: spy window down");
         }
         Err(e) => {
@@ -159,7 +166,7 @@ fn handle(request: Request) {
             }
             let first = window::is_first(SPY.get());
             SWEEP.with_borrow_mut(Sweep::asked);
-            rebroadcast_taskbar_created();
+            broadcast();
             // SAFETY: the window is this thread's; no callback, so WM_TIMER is posted.
             unsafe { SetTimer(Some(SPY.get()), SWEEP_TIMER, SWEEP_MS, None) };
             log_line(&format!(
@@ -170,42 +177,11 @@ fn handle(request: Request) {
     }
 }
 
-/// Marks the icons known now as from before an Explorer restart (see [`Sweep`]).
-fn mark_restart() {
-    let known: Vec<TrayIconId> = ICONS.with_borrow(|icons| icons.keys().copied().collect());
-    SWEEP.with_borrow_mut(|sweep| sweep.restart(known));
-}
-
-/// Ends the sweep: drops the icons no application sent since the restart and whose owner
-/// window is gone, and names in the run log those dropped, those kept that did not answer
-/// Berth's broadcast, and those that left the list otherwise (see [`Sweep`]).
-fn finish_sweep(window: HWND) {
-    // SAFETY: the timer is this thread's window's; a timer already killed is harmless.
-    let _ = unsafe { KillTimer(Some(window), SWEEP_TIMER) };
-    // SAFETY: `IsWindow` takes any handle by value; a stale one answers false.
-    let owner_alive =
-        |id: &TrayIconId| unsafe { IsWindow(Some(HWND(id.window as *mut _))) }.as_bool();
-    let swept = SWEEP.with_borrow_mut(|sweep| sweep.finish(owner_alive));
-    let name = |id: &TrayIconId| {
-        ICONS.with_borrow(|icons| icons.get(id).map_or_else(String::new, Entry::name))
-    };
-    let silent: Vec<String> = swept.silent.iter().map(name).collect();
-    let gone: Vec<String> = swept.gone.iter().map(name).collect();
-    log_line(&format!(
-        "tray: after the restart, {} icon(s) gone {gone:?}, {} kept without answering Berth \
-         {silent:?}, {} removed or hidden by their application {:?}, {} new without a callback \
-         (not listed) {:?}",
-        gone.len(),
-        silent.len(),
-        swept.left.len(),
-        swept.left,
-        swept.unclickable.len(),
-        swept.unclickable,
-    ));
-    for id in swept.gone {
-        ICONS.with_borrow_mut(|icons| icons.remove(&id));
-        emit(TrayEvent::Remove(id));
-    }
+/// Broadcasts `TaskbarCreated`, which the spy then does not take for Explorer's.
+fn broadcast() {
+    OWN_BROADCAST.set(true);
+    rebroadcast_taskbar_created();
+    OWN_BROADCAST.set(false);
 }
 
 /// Calls the owner's callback, holding no borrow: it may take a while or ask for a click.
@@ -242,6 +218,15 @@ unsafe extern "system" fn window_proc(
         }
         WM_TIMER if wparam.0 == SWEEP_TIMER => {
             finish_sweep(window);
+            LRESULT(0)
+        }
+        // Explorer's own broadcast: the earliest sign of its restart, before the
+        // applications answer it.
+        m if m == TASKBAR_CREATED.get() && !OWN_BROADCAST.get() => {
+            mark_restart();
+            // Ends the sweep should Berth never ask for the icons (no restart seen).
+            // SAFETY: the window is this thread's; no callback, so WM_TIMER is posted.
+            unsafe { SetTimer(Some(window), SWEEP_TIMER, LONGEST_SWEEP_MS, None) };
             LRESULT(0)
         }
         m if forwards_posted(m, TASKBAR_CREATED.get()) => {

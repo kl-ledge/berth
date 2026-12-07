@@ -43,8 +43,10 @@ const POSITION_SIDE_PX: f64 = 16.0;
 /// What a `Shell_NotifyIcon` call asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Command {
-    /// `NIM_ADD`, `NIM_MODIFY` or `NIM_SETVERSION`: the icon exists with these fields.
-    Upsert,
+    /// `NIM_ADD`: the icon is created with these fields.
+    Add,
+    /// `NIM_MODIFY` or `NIM_SETVERSION`: the icon exists with these fields.
+    Modify,
     /// `NIM_DELETE`: the icon is gone.
     Remove,
 }
@@ -84,7 +86,8 @@ pub(super) fn parse_notify(bytes: &[u8]) -> Option<Notify> {
     let field = |at: usize| read_u32(nid, at);
     let message = read_u32(bytes, 4)?;
     let command = match message {
-        m if m == NIM_ADD.0 || m == NIM_MODIFY.0 || m == NIM_SETVERSION.0 => Command::Upsert,
+        m if m == NIM_ADD.0 => Command::Add,
+        m if m == NIM_MODIFY.0 || m == NIM_SETVERSION.0 => Command::Modify,
         m if m == NIM_DELETE.0 => Command::Remove,
         _ => return None,
     };
@@ -120,6 +123,9 @@ pub(super) struct Entry {
     pub callback: Option<u32>,
     /// The click protocol version; 0 until `NIM_SETVERSION`.
     pub version: u32,
+    /// Kept out of Berth's list while it lives, whatever its callback (see
+    /// [`super::sweep::Sweep::hold`]).
+    pub held: bool,
 }
 
 impl Entry {
@@ -139,7 +145,23 @@ impl Entry {
             },
             callback: None,
             version: 0,
+            held: false,
         }
+    }
+
+    /// What names the icon across windows: see [`super::identity::identity`].
+    pub(super) fn identity(&self) -> String {
+        super::identity::identity(
+            self.info.guid.as_deref(),
+            &self.info.exe_path,
+            self.info.id.uid,
+        )
+    }
+
+    /// Keeps the icon out of Berth's list while it lives; its callback stays known.
+    pub(super) fn hold(&mut self) {
+        self.held = true;
+        self.info.clickable = false;
     }
 
     /// The icon as the run log names it: its application, then its tooltip's first line.
@@ -168,7 +190,7 @@ impl Entry {
             self.info.visible = !hidden;
         }
         self.callback = notify.callback.or(self.callback);
-        self.info.clickable = self.callback.is_some();
+        self.info.clickable = self.callback.is_some() && !self.held;
         self.version = notify.version.unwrap_or(self.version);
     }
 }
