@@ -6,10 +6,12 @@
 //! `plan` ties them together for one window. Nothing here touches Windows or
 //! Tauri, and nothing moves a window.
 
+mod drag;
 mod frame;
 mod plan;
 mod zone;
 
+pub use drag::{cancelled, edge_px, zone_at, DragTracker, DragZone, SHARED_EDGE_DWELL_MS};
 pub use frame::{fixed_in, outer_for, screen_of};
 pub use plan::{plan_move, Move, WindowState};
 pub use zone::{free_zone, margin_px, target_rect, PlaceKey};
