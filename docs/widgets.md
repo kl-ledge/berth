@@ -1,0 +1,138 @@
+# Writing a Berth widget
+
+A widget is a folder of TypeScript in `packages/widgets/src/<id>/` and one line in the registry. A widget that needs live data also has a small Rust source in `apps/berth/src-tauri/src/sources/`. You never touch `berth-core`, the snapshot, or the settings code.
+
+Widgets ship with Berth's source: fork the repository or open a pull request, then rebuild. Installing a widget into an already compiled Berth is not supported.
+
+## Quick start
+
+```sh
+pnpm new-widget world-clock            # a widget with no data of its own
+pnpm new-widget world-clock --source   # the same, plus a Rust source
+```
+
+The command refuses an invalid or taken id, creates `packages/widgets/src/world-clock/` (manifest, component, a render test for every declared size), and adds one line to `packages/widgets/src/registry.ts`. With `--source` it also creates `sources/world_clock.rs` and registers it in `sources/mod.rs`. Then fill in the French `name` and `description` in the manifest and build the component.
+
+Rust formatting: if the new module name sorts after the existing ones, run `cargo fmt --all` (the generated `mod` line sits at the `// new-widget: modules` marker).
+
+## Anatomy
+
+```
+packages/widgets/src/<id>/
+  manifest.ts      the WidgetManifest
+  <Name>.tsx       the component
+  <Name>.test.tsx  render tests
+```
+
+The manifest (`WidgetManifest<D>` in `src/types.ts`):
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | The id: `^[a-z][a-z0-9-]{1,31}$`. Saved in the user's settings, so never rename it. With a source, equal to the source's `kind()`. |
+| `name`, `description` | French strings shown in the gallery. |
+| `sizes` | A non-empty subset of `small`, `wide`, `large`. Berth offers only these sizes everywhere. |
+| `select(snapshot)` | Picks the data your component renders from the snapshot. |
+| `parse(raw)` | Optional. Validates the raw JSON of your entry of `snapshot.widgets`; returns `null` when it does not fit. |
+| `Component` | A React component taking `{ size, data, now }`. |
+
+Registration is one `entry(yourManifest),` line (plus its import) in `registry.ts`.
+
+## Example 1: no data (the clock)
+
+The clock needs nothing from Berth, so `select` returns `null`:
+
+```ts
+export const clockManifest: WidgetManifest<null> = {
+  kind: "clock",
+  name: "Horloge",
+  description: "L’heure à aiguilles ; en large et en grand, l’heure en chiffres et la date.",
+  sizes: ["small", "wide", "large"],
+  select: () => null,
+  Component: Clock,
+};
+```
+
+`Clock` draws a `<Tile size={size}>` and reads the time from the `now` prop, which Berth refreshes at every exact minute. Do not start a timer of your own for the time.
+
+## Example 2: with a source (System)
+
+System shows CPU, memory and the system drive. Three pieces:
+
+1. **The source** (`sources/system.rs`) measures every 2 s, only while a System tile exists, and publishes plain JSON:
+
+   ```rust
+   impl Source for SystemSource {
+       fn kind(&self) -> &'static str { "system" }
+       fn run(self: Arc<Self>, publisher: Publisher) {
+           loop {
+               publisher.wait_wanted();            // sleeps until a tile of this kind exists
+               while publisher.wanted() {
+                   // ... measure ...
+                   publisher.publish(serde_json::to_value(&data).unwrap());
+                   std::thread::sleep(STEP);
+               }
+           }
+       }
+   }
+   ```
+
+   Register it with one `Arc::new(system::SystemSource),` line in `sources/mod.rs` (`pnpm new-widget --source` does it).
+
+2. **The parser** (`system/parse.ts`) checks the JSON's shape and returns typed data or `null`.
+
+3. **The manifest** reads its own entry of `snapshot.widgets`, keyed by `kind`:
+
+   ```ts
+   select: (snapshot) => parseSystem(snapshot.widgets.system),
+   parse: parseSystem,
+   ```
+
+   A malformed value makes `select` return `null` for that tile only. The component must then show an empty or loading state (System shows « … »).
+
+### Source lifecycle
+
+- `run` is called once at startup on its own OS thread, whether or not a tile exists. Blocking calls are fine.
+- `publisher.wanted()` is true while at least one tile of your kind exists; `publisher.wait_wanted()` blocks until then. When the last tile goes, stop measuring.
+- The last published value is kept when the last tile is removed, so a tile added later shows it at once. Data does not survive a restart of Berth.
+- A panic ends your source only and is logged; the tile keeps the last value.
+
+### Actions from the widget to its source
+
+```tsx
+const actions = useContext(WidgetActionsContext);
+void actions.send("open", { id: 42 });
+```
+
+`send(name, payload?)` reaches `Source::action(tile, name, payload)` for your kind, with the id of the tile that sent it. The default `action` refuses everything; implement it to handle yours. Payloads are plain JSON.
+
+## Size and grid contract
+
+- A tile is `small` (1 x 1 cell, 142 x 150 px), `wide` (2 x 1) or `large` (2 x 2), at 100 % scale. Wrap your content in `<Tile size={size}>`: it sets the dimensions, radius and surface.
+- Draw for exactly the sizes you declare. Berth never offers another, and renders the largest declared size that fits if a saved tile has one you do not declare.
+- Placement is the core's job, not yours.
+
+## Rules
+
+- No network and no Tauri in the widgets package: nothing under `packages/widgets/src` imports `@tauri-apps/*` or calls `fetch`. Anything that talks to the system or the network lives in a Rust source.
+- Time comes from `now`, not from `Date.now()` on a timer of your own.
+- Every clickable element is a real `<button>`: Berth never turns those into a tile drag.
+- User-visible strings are French; code, identifiers and comments are English.
+- Data crossing to your component is JSON: a source publishes at most 64 KiB serialized per value (larger values are refused and logged), and at most one publication per second per source (the last value wins). Publish a display state, not a log.
+- Configuration of your own: a source reads its own file or environment. There is no per-widget settings page.
+- TSDoc on every export.
+
+## Test and render
+
+```sh
+pnpm --filter @berth/widgets test
+```
+
+`src/registry.test.tsx` runs a contract check over every registered widget: valid unique id, valid `sizes`, and a render in every declared size with `data = select(fixture)`. The fixture has no widget data, so a widget with data must render its empty state without throwing. Add your own tests for each state (loading, normal, error).
+
+To see the real render, build the app and use `node tools/render/shot.cjs <outDir> [dark|light] [pct] [kind] [state]` (it needs Playwright, see `tools/render`).
+
+Before opening a PR run `tools/check.sh` (it needs a Windows machine for the Rust part), or at least `pnpm -r exec tsc --noEmit`, `pnpm exec eslint .` and `pnpm -r test`.
+
+## Propose it
+
+One widget per pull request. In the description, say what you ran and what you could not run (Windows tests, the full gate), and attach a render of each size.

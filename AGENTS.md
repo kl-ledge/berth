@@ -12,9 +12,11 @@ Read [`docs/superpowers/specs/2026-12-06-berth-shell-design.md`](docs/superpower
 crates/berth-core/     state, settings, layout, weather parsing. No Windows, no Tauri.
 crates/berth-shell/    Win32 behind a safe API. Empty on other platforms. All `unsafe` lives here.
 apps/berth/src-tauri/  the app crate `berth`: windows, thin Tauri commands, the only HTTP client.
+  src/sources/         one Rust data source per widget kind (trait `Source`, registered in `mod.rs`).
 apps/berth/src/        React views: tile, menu, settings.
 packages/widgets/      one folder per widget plus the registry. No Tauri imports.
 docs/                  spec, lot plan, ADRs, mockups, acceptance notes (recette/).
+tools/new-widget/      `pnpm new-widget <id> [--source]`: widget skeleton and its tests (`node --test`).
 tools/check.sh         pre-commit gate. Needs the owner's Windows via tools/win/berth-win.
 tools/win/berth-win    one-way sync to the Windows tree, then cargo / pnpm / tauri / run / stop.
 tools/win-test/bt      drives the owner's mouse and keyboard from WSL. Not for unattended runs.

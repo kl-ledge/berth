@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { scaffold } from "./scaffold.mjs";
+
+const REGISTRY = `import { clockManifest } from "./clock/manifest";
+import type { WidgetKind } from "./snapshot";
+import type { WidgetManifest } from "./types";
+
+/** Every widget Berth can place, one line per widget. */
+export const registry: readonly WidgetManifest[] = [
+  entry(clockManifest),
+];
+`;
+const MOD = `// new-widget: modules
+mod network;
+
+pub fn all() -> Vec<Arc<dyn Source>> {
+    vec![
+        Arc::new(network::NetworkSource),
+        // new-widget: sources
+    ]
+}
+`;
+const REGISTRY_PATH = "packages/widgets/src/registry.ts";
+const MOD_PATH = "apps/berth/src-tauri/src/sources/mod.rs";
+const FILES = { [REGISTRY_PATH]: REGISTRY, [MOD_PATH]: MOD };
+
+test("scaffold adds the folder and one registry line", () => {
+  const out = scaffold("world-clock", { source: false }, { [REGISTRY_PATH]: REGISTRY });
+  assert.ok(out["packages/widgets/src/world-clock/manifest.ts"].includes('kind: "world-clock"'));
+  assert.ok(out["packages/widgets/src/world-clock/WorldClock.tsx"]);
+  assert.ok(out["packages/widgets/src/world-clock/WorldClock.test.tsx"]);
+  const registry = out[REGISTRY_PATH];
+  assert.ok(registry.includes("entry(worldClockManifest),"));
+  assert.ok(registry.includes('import { worldClockManifest } from "./world-clock/manifest";'));
+  assert.equal(Object.keys(out).some((p) => p.includes("src-tauri")), false);
+});
+
+test("--source also adds the Rust source and its registration", () => {
+  const out = scaffold("world-clock", { source: true }, FILES);
+  const rust = out["apps/berth/src-tauri/src/sources/world_clock.rs"];
+  assert.ok(rust.includes('"world-clock"'));
+  assert.ok(rust.includes("pub struct WorldClockSource;"));
+  const lines = out[MOD_PATH].split("\n");
+  const modules = lines.indexOf("// new-widget: modules");
+  assert.equal(lines[modules + 1], "mod world_clock;");
+  const sources = lines.findIndex((l) => l.includes("// new-widget: sources"));
+  assert.equal(lines[sources - 1].trim(), "Arc::new(world_clock::WorldClockSource),");
+});
+
+test("refuses a bad or taken id", () => {
+  assert.throws(() => scaffold("Bad", { source: false }, FILES), /invalid/);
+  assert.throws(() => scaffold("a", { source: false }, FILES), /invalid/);
+  assert.throws(() => scaffold("clock", { source: false }, FILES), /already/);
+  assert.throws(() => scaffold("network", { source: true }, FILES), /already/);
+});
