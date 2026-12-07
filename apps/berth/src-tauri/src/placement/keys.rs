@@ -20,6 +20,11 @@ pub fn chord(key: PlaceKey) -> Chord {
         PlaceKey::TopRight => 0x49,
         PlaceKey::BottomLeft => 0x4A,
         PlaceKey::BottomRight => 0x4B,
+        PlaceKey::FirstThird => 0x44,
+        PlaceKey::MiddleThird => 0x46,
+        PlaceKey::LastThird => 0x47,
+        PlaceKey::FirstTwoThirds => 0x52,
+        PlaceKey::LastTwoThirds => 0x54,
     };
     Chord {
         ctrl: true,
@@ -30,7 +35,7 @@ pub fn chord(key: PlaceKey) -> Chord {
     }
 }
 
-/// The shortcuts to register: the eight Ctrl Alt ones, in [`PlaceKey::ALL`]'s order, so
+/// The shortcuts to register: every Ctrl Alt one, in [`PlaceKey::ALL`]'s order, so
 /// a chord's index is its place's.
 pub fn bindings() -> Vec<Chord> {
     PlaceKey::ALL.iter().map(|&key| chord(key)).collect()
@@ -45,7 +50,16 @@ mod tests {
         let chords: Vec<_> = PlaceKey::ALL.iter().map(|&k| chord(k)).collect();
         assert!(chords.iter().all(|c| c.ctrl && c.alt && !c.shift && !c.win));
         let keys: Vec<u16> = chords.iter().map(|c| c.key).collect();
-        assert_eq!(keys, vec![0x25, 0x27, 0x26, 0x28, 0x55, 0x49, 0x4A, 0x4B]);
+        assert_eq!(
+            keys,
+            vec![
+                0x25, 0x27, 0x26, 0x28, 0x55, 0x49, 0x4A, 0x4B, 0x44, 0x46, 0x47, 0x52, 0x54
+            ]
+        );
+        let mut unique = keys.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), keys.len());
     }
 
     #[test]

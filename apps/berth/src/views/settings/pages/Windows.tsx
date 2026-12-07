@@ -12,6 +12,8 @@ const SHORTCUTS: readonly (readonly [label: string, keys: string])[] = [
   ["Remplir", "Ctrl Alt ↑"],
   ["Centrer", "Ctrl Alt ↓"],
   ["Quarts", "Ctrl Alt U I J K"],
+  ["Tiers", "Ctrl Alt D F G"],
+  ["Deux tiers", "Ctrl Alt R T"],
 ];
 
 /** The keys of each place, to name those another application holds. */
@@ -24,6 +26,11 @@ const KEYS: Record<PlaceKey, string> = {
   topRight: "Ctrl Alt I",
   bottomLeft: "Ctrl Alt J",
   bottomRight: "Ctrl Alt K",
+  firstThird: "Ctrl Alt D",
+  middleThird: "Ctrl Alt F",
+  lastThird: "Ctrl Alt G",
+  firstTwoThirds: "Ctrl Alt R",
+  lastTwoThirds: "Ctrl Alt T",
 };
 
 /**
@@ -61,6 +68,7 @@ export function Windows({ settings, windows }: { settings: SettingsView; windows
           </li>
         ))}
       </ul>
+      <p className="berth-caption">Sur un écran vertical, les tiers s'empilent de haut en bas.</p>
       <p className="berth-caption">Glisser une fenêtre vers un bord ou un coin la place aussi.</p>
       {windows.taken.length > 0 && (
         <p className="berth-caption">

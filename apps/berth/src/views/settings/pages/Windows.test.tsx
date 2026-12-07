@@ -63,6 +63,8 @@ test("shortcuts are listed as in the mockup", () => {
     ["Remplir", "Ctrl Alt ↑"],
     ["Centrer", "Ctrl Alt ↓"],
     ["Quarts", "Ctrl Alt U I J K"],
+    ["Tiers", "Ctrl Alt D F G"],
+    ["Deux tiers", "Ctrl Alt R T"],
   ];
   expect(screen.getAllByRole("listitem")).toHaveLength(rows.length);
   for (const [label, keys] of rows) {
@@ -70,10 +72,16 @@ test("shortcuts are listed as in the mockup", () => {
     expect(screen.getByText(keys)).toBeTruthy();
   }
   expect(screen.getByText("Glisser une fenêtre vers un bord ou un coin la place aussi.")).toBeTruthy();
+  expect(screen.getByText("Sur un écran vertical, les tiers s'empilent de haut en bas.")).toBeTruthy();
   expect(screen.queryByText(/Déjà utilisés/)).toBeNull();
 });
 
 test("taken shortcuts are named", () => {
   render(<Windows settings={settingsWith()} windows={{ taken: ["leftHalf", "fill"] }} />);
   expect(screen.getByText("Déjà utilisés par une autre application : Ctrl Alt ←, Ctrl Alt ↑.")).toBeTruthy();
+});
+
+test("taken thirds are named", () => {
+  render(<Windows settings={settingsWith()} windows={{ taken: ["firstThird", "lastTwoThirds"] }} />);
+  expect(screen.getByText("Déjà utilisés par une autre application : Ctrl Alt D, Ctrl Alt T.")).toBeTruthy();
 });

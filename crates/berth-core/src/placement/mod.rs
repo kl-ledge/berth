@@ -4,8 +4,8 @@
 //! `thirds` cuts a zone in thirds along the screen's orientation; `zone`
 //! decides where a window may go and what each place covers; `frame` converts
 //! between visible frames and the outer rectangle Windows wants; `plan` ties
-//! them together for one window. Nothing here touches Windows or
-//! Tauri, and nothing moves a window.
+//! them together for one window. Nothing here touches Windows or Tauri, and
+//! nothing moves a window.
 
 mod drag;
 mod frame;

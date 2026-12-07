@@ -2,6 +2,7 @@
 //! first. Pure; the caller performs the move.
 
 use super::frame::{fixed_in, outer_for, screen_of};
+use super::thirds::Orientation;
 use super::zone::{free_zone, margin_px, target_rect, PlaceKey};
 use crate::layout::{primary_of, MonitorInfo, Rect};
 
@@ -65,7 +66,9 @@ pub fn place_frame(
     resizable: bool,
 ) -> Rect {
     let zone = free_zone(monitor, dock);
-    let target = target_rect(key, zone, margin_px(gap, monitor.dpi_scale), frame);
+    let margin = margin_px(gap, monitor.dpi_scale);
+    let orientation = Orientation::of(monitor.bounds);
+    let target = target_rect(key, zone, margin, orientation, frame);
     if resizable {
         target
     } else {
@@ -210,5 +213,77 @@ mod tests {
             plan_move(PlaceKey::Fill, &state(true, false), &[], None, 10),
             None
         );
+    }
+
+    #[test]
+    fn place_frame_reads_the_orientation_of_the_screen() {
+        let f = Rect {
+            x: -2000,
+            y: 500,
+            w: 800,
+            h: 600,
+        };
+        assert_eq!(
+            place_frame(PlaceKey::FirstThird, &portrait(), Some(DOCK), 10, f, true),
+            Rect {
+                x: -2145,
+                y: 63,
+                w: 2130,
+                h: 1244
+            }
+        );
+        assert_eq!(
+            place_frame(PlaceKey::FirstThird, &primary(), Some(DOCK), 10, f, true),
+            Rect {
+                x: 12,
+                y: 52,
+                w: 1264,
+                h: 2011
+            }
+        );
+    }
+
+    #[test]
+    fn a_fixed_size_window_centres_in_the_third() {
+        let f = Rect {
+            x: -2000,
+            y: 500,
+            w: 800,
+            h: 600,
+        };
+        assert_eq!(
+            place_frame(PlaceKey::FirstThird, &portrait(), Some(DOCK), 10, f, false),
+            Rect {
+                x: -1480,
+                y: 385,
+                w: 800,
+                h: 600
+            }
+        );
+    }
+
+    #[test]
+    fn maximized_window_on_the_portrait_screen_takes_the_top_third() {
+        let st = WindowState {
+            window: Rect {
+                x: -2169,
+                y: 39,
+                w: 2178,
+                h: 3810,
+            },
+            frame: portrait().work,
+            resizable: true,
+            maximized: true,
+        };
+        let ms = [primary(), portrait()];
+        let mv = plan_move(PlaceKey::FirstThird, &st, &ms, Some(DOCK), 10).unwrap();
+        assert!(mv.restore_first);
+        let third = Rect {
+            x: -2145,
+            y: 63,
+            w: 2130,
+            h: 1244,
+        };
+        assert_eq!(mv.outer, outer_for(third, st.window, st.frame));
     }
 }

@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::thirds::{span, Orientation};
 use crate::layout::{MonitorInfo, Rect};
 
 /// A named place on a screen.
@@ -27,11 +28,21 @@ pub enum PlaceKey {
     BottomLeft,
     /// Bottom-right quarter.
     BottomRight,
+    /// Top third on a portrait screen, left third otherwise.
+    FirstThird,
+    /// Middle third.
+    MiddleThird,
+    /// Bottom third on a portrait screen, right third otherwise.
+    LastThird,
+    /// Top two thirds on a portrait screen, left two thirds otherwise.
+    FirstTwoThirds,
+    /// Bottom two thirds on a portrait screen, right two thirds otherwise.
+    LastTwoThirds,
 }
 
 impl PlaceKey {
     /// Every place, in display order.
-    pub const ALL: [PlaceKey; 8] = [
+    pub const ALL: [PlaceKey; 13] = [
         PlaceKey::LeftHalf,
         PlaceKey::RightHalf,
         PlaceKey::Fill,
@@ -40,6 +51,11 @@ impl PlaceKey {
         PlaceKey::TopRight,
         PlaceKey::BottomLeft,
         PlaceKey::BottomRight,
+        PlaceKey::FirstThird,
+        PlaceKey::MiddleThird,
+        PlaceKey::LastThird,
+        PlaceKey::FirstTwoThirds,
+        PlaceKey::LastTwoThirds,
     ];
 }
 
@@ -74,9 +90,16 @@ pub fn free_zone(monitor: &MonitorInfo, dock: Option<Rect>) -> Rect {
 
 /// Visible frame wanted for `key` in `zone` with `margin` around each window.
 ///
-/// `frame` is the window's current visible frame; only `Center` reads it.
-/// Width and height never drop below 1.
-pub fn target_rect(key: PlaceKey, zone: Rect, margin: i32, frame: Rect) -> Rect {
+/// `orientation` is the screen's; only the thirds read it, splitting along
+/// its long side. `frame` is the window's current visible frame; only
+/// `Center` reads it. Width and height never drop below 1.
+pub fn target_rect(
+    key: PlaceKey,
+    zone: Rect,
+    margin: i32,
+    orientation: Orientation,
+    frame: Rect,
+) -> Rect {
     let m = margin;
     let half_w = ((zone.w - 3 * m) / 2).max(1);
     let half_h = ((zone.h - 3 * m) / 2).max(1);
@@ -97,6 +120,11 @@ pub fn target_rect(key: PlaceKey, zone: Rect, margin: i32, frame: Rect) -> Rect 
         PlaceKey::TopRight => rect(right_x, top_y, right_w, half_h),
         PlaceKey::BottomLeft => rect(left_x, bottom_y, half_w, bottom_h),
         PlaceKey::BottomRight => rect(right_x, bottom_y, right_w, bottom_h),
+        PlaceKey::FirstThird => span(zone, m, orientation, 0, 1),
+        PlaceKey::MiddleThird => span(zone, m, orientation, 1, 1),
+        PlaceKey::LastThird => span(zone, m, orientation, 2, 1),
+        PlaceKey::FirstTwoThirds => span(zone, m, orientation, 0, 2),
+        PlaceKey::LastTwoThirds => span(zone, m, orientation, 1, 2),
         PlaceKey::Center => {
             let w = frame.w.clamp(1, full_w);
             let h = frame.h.clamp(1, full_h);
@@ -106,138 +134,4 @@ pub fn target_rect(key: PlaceKey, zone: Rect, margin: i32, frame: Rect) -> Rect 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::fixtures::{portrait, primary, DOCK};
-    use super::*;
-
-    const Z: Rect = Rect {
-        x: 0,
-        y: 40,
-        w: 3840,
-        h: 2035,
-    };
-    const F: Rect = Rect {
-        x: 500,
-        y: 500,
-        w: 800,
-        h: 600,
-    };
-
-    #[test]
-    fn margin_matches_the_trial() {
-        assert_eq!(
-            (
-                margin_px(10, 1.25),
-                margin_px(10, 1.5),
-                margin_px(0, 1.25),
-                margin_px(24, 1.0)
-            ),
-            (12, 15, 0, 24)
-        );
-    }
-
-    #[test]
-    fn free_zone_stops_above_the_dock_on_its_screen_only() {
-        assert_eq!(free_zone(&primary(), Some(DOCK)), Z);
-        assert_eq!(free_zone(&portrait(), Some(DOCK)), portrait().work);
-        assert_eq!(free_zone(&primary(), None), primary().work);
-    }
-
-    #[test]
-    fn halves_fill_and_quarters_on_the_primary() {
-        let r = |x, y, w, h| Rect { x, y, w, h };
-        assert_eq!(
-            target_rect(PlaceKey::LeftHalf, Z, 12, F),
-            r(12, 52, 1902, 2011)
-        );
-        assert_eq!(
-            target_rect(PlaceKey::RightHalf, Z, 12, F),
-            r(1926, 52, 1902, 2011)
-        );
-        assert_eq!(target_rect(PlaceKey::Fill, Z, 12, F), r(12, 52, 3816, 2011));
-        assert_eq!(
-            target_rect(PlaceKey::TopLeft, Z, 12, F),
-            r(12, 52, 1902, 999)
-        );
-        assert_eq!(
-            target_rect(PlaceKey::BottomRight, Z, 12, F),
-            r(1926, 1063, 1902, 1000)
-        );
-        assert_eq!(
-            target_rect(PlaceKey::Center, Z, 12, F),
-            r(1520, 757, 800, 600)
-        );
-    }
-
-    #[test]
-    fn margin_zero_halves_touch() {
-        let l = target_rect(PlaceKey::LeftHalf, Z, 0, Z);
-        let r = target_rect(PlaceKey::RightHalf, Z, 0, Z);
-        assert_eq!((l.x + l.w, r.x, r.x + r.w), (1920, 1920, 3840));
-    }
-
-    #[test]
-    fn left_half_on_the_portrait_screen_at_150() {
-        let z = portrait().work;
-        assert_eq!(
-            target_rect(PlaceKey::LeftHalf, z, margin_px(10, 1.5), z),
-            Rect {
-                x: -2145,
-                y: 63,
-                w: 1057,
-                h: 3762
-            }
-        );
-    }
-
-    #[test]
-    fn center_shrinks_a_window_larger_than_the_zone() {
-        let z = Rect {
-            x: 0,
-            y: 0,
-            w: 1000,
-            h: 800,
-        };
-        assert_eq!(
-            target_rect(
-                PlaceKey::Center,
-                z,
-                10,
-                Rect {
-                    x: 0,
-                    y: 0,
-                    w: 3000,
-                    h: 3000
-                }
-            ),
-            Rect {
-                x: 10,
-                y: 10,
-                w: 980,
-                h: 780
-            }
-        );
-    }
-
-    #[test]
-    fn tiny_zone_never_gives_an_empty_rect() {
-        let z = Rect {
-            x: 0,
-            y: 0,
-            w: 40,
-            h: 30,
-        };
-        for key in PlaceKey::ALL {
-            let r = target_rect(key, z, 30, z);
-            assert!(r.w >= 1 && r.h >= 1, "{key:?}");
-        }
-    }
-
-    #[test]
-    fn place_keys_serialize_in_camel_case() {
-        assert_eq!(
-            serde_json::to_string(&PlaceKey::TopLeft).unwrap(),
-            "\"topLeft\""
-        );
-    }
-}
+mod tests;

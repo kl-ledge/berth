@@ -191,7 +191,12 @@ export type PlaceKey =
   | "topLeft"
   | "topRight"
   | "bottomLeft"
-  | "bottomRight";
+  | "bottomRight"
+  | "firstThird"
+  | "middleThird"
+  | "lastThird"
+  | "firstTwoThirds"
+  | "lastTwoThirds";
 
 /** What the Windows settings page shows. */
 export interface WindowsView {

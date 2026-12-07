@@ -33,8 +33,11 @@ impl Orientation {
 /// the division by three goes one pixel at a time to the last pieces, so the
 /// pieces tile the zone exactly and differ by at most 1 px. Lengths never drop
 /// below 1 px, even on a zone smaller than its margins.
-// Consumed by the planner in the next task.
-#[cfg_attr(not(test), allow(dead_code))]
+///
+/// # Panics
+///
+/// When `count` is 0 or the pieces run past the third third (`first > 2` or
+/// `first + count > 3`).
 pub(crate) fn span(
     zone: Rect,
     margin: i32,
@@ -46,6 +49,10 @@ pub(crate) fn span(
         Orientation::Landscape => (zone.x, zone.w, zone.y, zone.h),
         Orientation::Portrait => (zone.y, zone.h, zone.x, zone.w),
     };
+    assert!(
+        count >= 1 && first + count <= 3,
+        "no such thirds: {count} from {first}"
+    );
     let inner = (len - 4 * margin).max(3);
     let (base, rem) = (inner / 3, inner % 3);
     let lens = [
@@ -217,5 +224,11 @@ mod tests {
                 assert!(f.w >= 1 && f.h >= 1, "{f:?}");
             }
         }
+    }
+
+    #[test]
+    #[should_panic(expected = "no such thirds")]
+    fn an_empty_span_panics() {
+        span(Z, 0, Orientation::Landscape, 1, 0);
     }
 }

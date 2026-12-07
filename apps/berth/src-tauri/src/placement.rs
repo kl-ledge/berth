@@ -107,7 +107,7 @@ fn place_in(
 /// Registers the placement shortcuts and keeps them as managed state, for the app's life,
 /// then installs the drag's hook ([`drag::start`]) and the keyboard hook of Win+← and
 /// Win+→ ([`win_hook::start`]). Records in the core the shortcuts that could not be
-/// registered (all eight when the set itself fails), then publishes.
+/// registered (all of them when the set itself fails), then publishes.
 ///
 /// `snapping_off` is [`arranging::take_over`]'s answer. While Windows' snapping is still
 /// on, the drag and Win+← → are left to Windows, as two snapping systems on one drag
@@ -134,7 +134,7 @@ pub fn start(app: &AppHandle, snapping_off: bool) {
         }
         Err(e) => {
             log::line(&format!("placement: shortcuts: {e}"));
-            // None registered: the Fenêtres page says so for all eight.
+            // None registered: the Fenêtres page says so for every one.
             app.state::<Shared>()
                 .lock()
                 .set_place_keys_taken(PlaceKey::ALL.to_vec());

@@ -91,6 +91,11 @@ const PLACE_KEYS: readonly string[] = [
   "topRight",
   "bottomLeft",
   "bottomRight",
+  "firstThird",
+  "middleThird",
+  "lastThird",
+  "firstTwoThirds",
+  "lastTwoThirds",
 ];
 
 function isWindows(value: unknown): value is WindowsView {

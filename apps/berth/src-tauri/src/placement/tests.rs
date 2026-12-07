@@ -3,10 +3,15 @@ use super::*;
 
 #[test]
 fn the_taken_indices_name_their_places() {
-    // Ctrl Alt ← and Ctrl Alt K; an index past the end is ignored.
+    // Ctrl Alt ←, K, D and T; an index past the end is ignored.
     assert_eq!(
-        taken_places(&[0, 7, 40]),
-        vec![PlaceKey::LeftHalf, PlaceKey::BottomRight]
+        taken_places(&[0, 7, 8, 12, 40]),
+        vec![
+            PlaceKey::LeftHalf,
+            PlaceKey::BottomRight,
+            PlaceKey::FirstThird,
+            PlaceKey::LastTwoThirds,
+        ]
     );
     assert!(taken_places(&[]).is_empty());
 }
