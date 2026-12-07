@@ -86,6 +86,7 @@ fn observe(app: &AppHandle, window: WindowHandle, covers: Option<String>) {
         core.observe_window(Observation {
             window: WindowId(window.0),
             covers: covers.map(MonitorId),
+            maximized_on: None,
         });
         (core.bar_layout(), core.dock_layout()) != before
     };

@@ -19,7 +19,8 @@ use super::{Core, Refusal};
 pub struct DockPlacement {
     /// The monitor the dock belongs to.
     pub monitor: MonitorId,
-    /// The strip the dock reserves, in physical pixels.
+    /// The dock's strip at the bottom of the monitor, in physical pixels: what the free
+    /// zone and the tile grids stop above, shown or not.
     pub reserve: Rect,
     /// The dock at rest: the window's width over the strip. The window itself stands
     /// on [`DockPlacement::hover_rect`]; this is the base that rectangle is raised from.
@@ -28,7 +29,8 @@ pub struct DockPlacement {
     /// with room for the magnified icons and their names (ADR 0007).
     pub hover_rect: Rect,
     /// False while a fullscreen window covers the monitor and the setting
-    /// asks the dock to step aside.
+    /// asks the dock to step aside, or while the window in front is maximized on the
+    /// monitor and the pointer has not revealed the dock.
     pub visible: bool,
 }
 
@@ -43,8 +45,23 @@ impl Core {
             reserve: dock_reserve(m, pct),
             rect: dock_rect(m, shell_w, pct),
             hover_rect: hover_rect(m, shell_w, pct),
-            visible: !(self.settings.fullscreen_hides_bar && self.fullscreen.is_fullscreen(&m.id)),
+            visible: !((self.settings.fullscreen_hides_bar
+                && self.fullscreen.is_fullscreen(&m.id))
+                || (self.maximized_on.as_ref() == Some(&m.id) && !self.dock_revealed)),
         }
+    }
+
+    /// The dock's strip on its monitor ([`DockPlacement::reserve`]), shown or not. It is
+    /// always there today; `None` would mean no dock, and the free zone would be the work
+    /// area.
+    pub fn dock_strip(&self) -> Option<Rect> {
+        Some(self.dock_layout().reserve)
+    }
+
+    /// Records whether the pointer reveals the dock before a maximized window (see
+    /// [`crate::dock::reveal_step`]). Returns true when the value changes.
+    pub fn set_dock_revealed(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.dock_revealed, on) != on
     }
 
     /// Replaces the running apps, keeping the order they were first seen in:

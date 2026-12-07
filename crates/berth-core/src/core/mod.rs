@@ -69,6 +69,8 @@ pub struct Core {
     weather_generation: u64,
     media: Option<MediaState>,
     fullscreen: Fullscreen,
+    maximized_on: Option<MonitorId>,
+    dock_revealed: bool,
     active_app: Option<ActiveApp>,
     tray: Vec<TrayIcon>,
     status: StatusView,
@@ -100,6 +102,8 @@ impl Core {
             weather_generation: 0,
             media: None,
             fullscreen: Fullscreen::default(),
+            maximized_on: None,
+            dock_revealed: false,
             active_app: None,
             tray: Vec::new(),
             status: StatusView {
@@ -135,6 +139,7 @@ impl Core {
             &self.monitors,
             self.settings.widget_pct,
             self.settings.surface,
+            self.dock_strip(),
         )
     }
 
@@ -241,7 +246,7 @@ impl Core {
     }
 
     fn grid(&self, monitor: &MonitorInfo) -> Grid {
-        grid_of(monitor, self.settings.widget_pct)
+        grid_of(monitor, self.settings.widget_pct, self.dock_strip())
     }
 
     /// The instances as shown right now, which is what blocks a new tile.

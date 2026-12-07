@@ -6,6 +6,7 @@ mod entries;
 mod geometry;
 mod restart;
 mod view;
+mod visibility;
 
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +17,7 @@ pub use geometry::{
 };
 pub use restart::{strips_clear, Reading, StripCatchUp};
 pub use view::{dock_view, DockItemView, DockView, RunningApp};
+pub use visibility::reveal_step;
 
 /// Stable identifier of a dock app, persisted in the settings file.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]

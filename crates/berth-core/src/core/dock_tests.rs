@@ -234,8 +234,74 @@ fn fullscreen_primary_hides_the_dock() {
     c.observe_window(Observation {
         window: WindowId(1),
         covers: Some(MonitorId("a".into())),
+        maximized_on: None,
     });
     assert!(!c.dock_layout().visible);
     c.set_fullscreen_hides_bar(false);
     assert!(c.dock_layout().visible);
+}
+
+/// A core on the bench's two screens, the primary at 125 % with its work area reaching
+/// the bottom (the dock no longer reserves its strip).
+fn bench() -> Core {
+    use crate::placement::fixtures::{portrait, primary};
+    core_with(vec![primary(), portrait()])
+}
+
+/// What the shell reports when the window in front is maximized on `on`.
+fn maximized(c: &mut Core, on: Option<&str>) {
+    use crate::bar::{Observation, WindowId};
+    use crate::layout::MonitorId;
+    c.observe_window(Observation {
+        window: WindowId(7),
+        covers: None,
+        maximized_on: on.map(|m| MonitorId(m.into())),
+    });
+}
+
+#[test]
+fn dock_hides_while_a_maximized_window_leads_its_screen() {
+    let mut c = bench();
+    assert!(c.dock_layout().visible);
+    maximized(&mut c, Some("primary"));
+    assert!(!c.dock_layout().visible);
+    assert!(c.set_dock_revealed(true));
+    assert!(!c.set_dock_revealed(true));
+    assert!(c.dock_layout().visible);
+    assert!(c.set_dock_revealed(false));
+    assert!(!c.dock_layout().visible);
+    maximized(&mut c, None);
+    assert!(c.dock_layout().visible);
+}
+
+#[test]
+fn a_window_maximized_on_another_screen_keeps_the_dock() {
+    let mut c = bench();
+    maximized(&mut c, Some("portrait"));
+    assert!(c.dock_layout().visible);
+}
+
+#[test]
+fn dock_strip_follows_dock_pct_even_while_hidden() {
+    use crate::dock::dock_reserve;
+    use crate::layout::Rect;
+    use crate::placement::fixtures::{primary, DOCK};
+    let mut c = bench();
+    assert_eq!(c.dock_strip(), Some(DOCK));
+    assert_eq!(c.dock_strip(), Some(dock_reserve(&primary(), 100)));
+    c.set_dock_pct(150);
+    let wide = dock_reserve(&primary(), 150);
+    assert_eq!(
+        wide,
+        Rect {
+            x: 0,
+            y: 2055,
+            w: 3840,
+            h: 105
+        }
+    );
+    assert_eq!(c.dock_strip(), Some(wide));
+    maximized(&mut c, Some("primary"));
+    assert!(!c.dock_layout().visible);
+    assert_eq!(c.dock_strip(), Some(wide));
 }

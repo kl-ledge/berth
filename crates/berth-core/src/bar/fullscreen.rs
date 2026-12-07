@@ -14,6 +14,10 @@ pub struct Observation {
     /// The monitor it covers entirely, or `None` when it covers none, is
     /// minimised or was destroyed.
     pub covers: Option<MonitorId>,
+    /// The monitor the window in front is maximized on (`IsZoomed`), or `None` when it is
+    /// not maximized. It describes the foreground at the time of the observation, whatever
+    /// `window` is: the latest observation wins.
+    pub maximized_on: Option<MonitorId>,
 }
 
 /// Tracks the fullscreen window of each monitor.
@@ -58,6 +62,7 @@ mod tests {
         Observation {
             window: WindowId(window),
             covers: monitor.map(m),
+            maximized_on: None,
         }
     }
 

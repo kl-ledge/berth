@@ -15,9 +15,10 @@ pub(super) fn monitor(id: &str, w: i32, h: i32, scale: f64, primary: bool) -> Mo
     }
 }
 
-/// 2 columns x 1 row at 100 %: pitch 156x164.
+/// 2 columns x 1 row at 100 %: pitch 156x164. The dock's 68 px strip at the bottom
+/// leaves a 400 x 200 free zone for the grid.
 fn tiny() -> MonitorInfo {
-    monitor("a", 400, 200, 1.0, true)
+    monitor("a", 400, 268, 1.0, true)
 }
 
 pub(super) fn core_with(monitors: Vec<MonitorInfo>) -> Core {
@@ -271,5 +272,20 @@ fn refusal_wire_format_is_camel_case() {
     assert_eq!(
         serde_json::to_string(&Refusal::UnknownInstance).unwrap(),
         "\"unknownInstance\""
+    );
+}
+
+#[test]
+fn tiles_stay_above_the_dock_when_the_work_area_reaches_the_bottom() {
+    use crate::placement::fixtures::{primary, DOCK};
+    // Work (0, 40, 3840, 2120): the dock reserves nothing, its strip starts at y 2075.
+    let mut c = core_with(vec![primary()]);
+    while c.add(WidgetKind::Clock, Size::Small, None).is_ok() {}
+    let placed = c.placed();
+    assert!(!placed.is_empty());
+    let lowest = placed.iter().map(|p| p.window.y + p.window.h).max();
+    assert!(
+        lowest.is_some_and(|b| b <= DOCK.y),
+        "lowest bottom {lowest:?}"
     );
 }

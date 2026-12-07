@@ -17,6 +17,7 @@ fn fullscreen_on(c: &mut Core, window: isize, m: &str) {
     c.observe_window(Observation {
         window: WindowId(window),
         covers: Some(mid(m)),
+        maximized_on: None,
     });
 }
 

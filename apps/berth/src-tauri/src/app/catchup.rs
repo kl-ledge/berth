@@ -60,11 +60,8 @@ pub(crate) fn settle_monitors(app: &AppHandle) {
 /// Whether every work area in `monitors` already leaves out the strips Berth reserves.
 fn clear(app: &AppHandle, monitors: &[MonitorInfo]) -> bool {
     let shared = app.state::<Shared>();
-    let (bar_pct, dock_pct) = {
-        let core = shared.lock();
-        (core.settings().bar_pct, core.settings().dock_pct)
-    };
-    strips_clear(monitors, bar_pct, dock_pct)
+    let bar_pct = shared.lock().settings().bar_pct;
+    strips_clear(monitors, bar_pct)
 }
 
 /// Stores `monitors` and syncs the windows from them.

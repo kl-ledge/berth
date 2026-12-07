@@ -1,31 +1,28 @@
 //! When tiles may move while Berth's strips are being reserved.
 //!
-//! Berth reserves a strip at the top of every monitor (its bar) and one at the bottom of
-//! the primary (its dock). It reads the monitors it starts from before reserving them, and
-//! a restarted Explorer forgets every reservation, so for a while the work area covers the
-//! strips. The tile grid hangs from the top of the work area: tiles placed from such a
-//! reading sit as high as the missing bar strip (bench, widgets at 125 %: y = 1555 instead
-//! of 1595), and stay there, since the reservation is not followed by a display event that
-//! Berth can rely on. This module decides which readings are safe to place from. It does
-//! not reserve a strip or move a window.
+//! Berth reserves a strip at the top of every monitor (its bar); the dock reserves none,
+//! the tile grids stop above it instead. Berth reads the monitors it starts from before
+//! reserving the strips, and a restarted Explorer forgets every reservation, so for a
+//! while the work area covers them. The tile grid hangs from the top of the work area:
+//! tiles placed from such a reading sit as high as the missing bar strip (bench, widgets
+//! at 125 %: y = 1555 instead of 1595), and stay there, since the reservation is not
+//! followed by a display event that Berth can rely on. This module decides which readings
+//! are safe to place from. It does not reserve a strip or move a window.
 
 use crate::bar::bar_rect;
-use crate::layout::{primary_of, MonitorInfo};
-
-use super::dock_reserve;
+use crate::layout::MonitorInfo;
 
 /// Whether every work area in `monitors` already leaves out the strips Berth reserves:
-/// the bar strip at the top of each monitor (`bar_pct`) and the dock strip at the bottom
-/// of the primary (`dock_pct`). The strips come from the monitors' bounds, like the
-/// reservations themselves.
-pub fn strips_clear(monitors: &[MonitorInfo], bar_pct: u16, dock_pct: u16) -> bool {
-    let bars = monitors.iter().all(|m| {
+/// the bar strip at the top of each monitor (`bar_pct`). The strips come from the
+/// monitors' bounds, like the reservations themselves.
+///
+/// The dock reserves nothing: the tile grids stop above its strip by themselves (see
+/// [`crate::placement::free_zone`]), so a work area reaching the bottom of the screen is clear.
+pub fn strips_clear(monitors: &[MonitorInfo], bar_pct: u16) -> bool {
+    monitors.iter().all(|m| {
         let bar = bar_rect(m, bar_pct);
         m.work.y >= bar.y.saturating_add(bar.h)
-    });
-    let dock = primary_of(monitors)
-        .is_some_and(|m| m.work.y.saturating_add(m.work.h) <= dock_reserve(m, dock_pct).y);
-    bars && dock
+    })
 }
 
 /// Which monitor readings may move the tiles while the strips are being reserved.
@@ -99,6 +96,7 @@ impl StripCatchUp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dock::dock_reserve;
     use crate::layout::{grid_of, Cell, MonitorId, Rect, Size};
 
     fn r(x: i32, y: i32, w: i32, h: i32) -> Rect {
@@ -132,7 +130,7 @@ mod tests {
         // top, so the dock strip at the bottom never moves them; the bar strip does.
         let y = |work: Rect| {
             let monitor = &bench(work)[0];
-            grid_of(monitor, 125)
+            grid_of(monitor, 125, Some(dock_reserve(monitor, 100)))
                 .tile_rect(Cell { col: 5, row: 6 }, Size::Small)
                 .y
         };
@@ -143,18 +141,22 @@ mod tests {
     }
 
     #[test]
-    fn the_strips_are_clear_only_once_every_work_area_leaves_them_out() {
-        // Both strips out: work [0, 40, 3840×2035] on the primary.
-        assert!(strips_clear(&bench(r(0, 40, 3840, 2035)), 100, 100));
-        // The dock strip still in.
-        assert!(!strips_clear(&bench(r(0, 40, 3840, 2120)), 100, 100));
+    fn the_strips_are_clear_only_once_every_work_area_leaves_the_bars_out() {
+        // The bar strip out on both screens, with or without a strip at the bottom.
+        assert!(strips_clear(&bench(r(0, 40, 3840, 2035)), 100));
         // The bar strip still in: tiles placed from it sit 40 px too high (1555).
-        assert!(!strips_clear(&bench(r(0, 0, 3840, 2075)), 100, 100));
-        assert!(!strips_clear(&bench(r(0, 0, 3840, 2160)), 100, 100));
+        assert!(!strips_clear(&bench(r(0, 0, 3840, 2075)), 100));
+        assert!(!strips_clear(&bench(r(0, 0, 3840, 2160)), 100));
         // The portrait's bar strip still in.
         let mut portrait_bare = bench(r(0, 40, 3840, 2035));
         portrait_bare[1].work = r(-2160, 0, 2160, 3840);
-        assert!(!strips_clear(&portrait_bare, 100, 100));
+        assert!(!strips_clear(&portrait_bare, 100));
+    }
+
+    #[test]
+    fn strips_clear_only_checks_the_bars() {
+        // The dock reserves nothing: a work area reaching the bottom is clear.
+        assert!(strips_clear(&bench(r(0, 40, 3840, 2120)), 100));
     }
 
     #[test]

@@ -53,8 +53,10 @@ impl Core {
         self.settings.fullscreen_hides_bar = on;
     }
 
-    /// Records what the shell saw of a window.
+    /// Records what the shell saw of a window, and where the window in front is
+    /// maximized.
     pub fn observe_window(&mut self, obs: Observation) {
+        self.maximized_on = obs.maximized_on.clone();
         self.fullscreen.observe(obs);
     }
 

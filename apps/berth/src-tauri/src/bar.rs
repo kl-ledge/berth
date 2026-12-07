@@ -259,6 +259,7 @@ pub(crate) fn observe_foreground(app: &AppHandle) {
     let observation = Observation {
         window: WindowId(window.0),
         covers: berth_shell::fullscreen_monitor(window).map(MonitorId),
+        maximized_on: None,
     };
     app.state::<Shared>().lock().observe_window(observation);
     app::sync_and_publish_later(app);
