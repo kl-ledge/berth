@@ -55,11 +55,7 @@ pub(crate) fn span(
     );
     let inner = (len - 4 * margin).max(3);
     let (base, rem) = (inner / 3, inner % 3);
-    let lens = [
-        base,
-        base + i32::from(rem >= 2),
-        base + i32::from(rem >= 1),
-    ];
+    let lens = [base, base + i32::from(rem >= 2), base + i32::from(rem >= 1)];
     let s0 = start + margin;
     let s1 = s0 + lens[0] + margin;
     let starts = [s0, s1, s1 + lens[1] + margin];
