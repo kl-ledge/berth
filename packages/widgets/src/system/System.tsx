@@ -3,7 +3,7 @@ import { Sparkline } from "../Sparkline";
 import type { WidgetSize } from "../snapshot";
 import { Tile } from "../Tile";
 import type { WidgetProps } from "../types";
-import type { SystemData } from "./parse";
+import type { DiskData, SystemData } from "./parse";
 
 const LOADING = "…";
 const TITLE = "Système";
@@ -27,12 +27,12 @@ const go = (bytes: number) => decimal.format(bytes / 1_000_000_000);
 const percent = (used: number, total: number) => (total > 0 ? Math.round((used * 100) / total) : 0);
 const color = (hot: boolean) => (hot ? "var(--warning)" : "var(--info)");
 
-/** One small-tile row: label, percentage and a 6 px bar; `pct` is `null` while unknown. */
+/** One small-tile row: label, percentage and a 3 px bar; `pct` is `null` while unknown. */
 function Row(props: { label: string; pct: number | null; hot?: boolean }) {
   const { label, pct, hot = false } = props;
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 3 }}>
         <span style={caption}>{label}</span>
         <span style={ink}>{pct === null ? LOADING : `${pct} %`}</span>
       </div>
@@ -42,37 +42,37 @@ function Row(props: { label: string; pct: number | null; hot?: boolean }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct ?? undefined}
-        style={{ height: 6, borderRadius: 3, background: "var(--at-raise)", overflow: "hidden" }}
+        style={{ height: 3, borderRadius: 2, background: "var(--at-raise)", overflow: "hidden" }}
       >
-        <div style={{ width: `${pct ?? 0}%`, height: 6, borderRadius: 3, background: color(hot) }} />
+        <div style={{ width: `${pct ?? 0}%`, height: 3, borderRadius: 2, background: color(hot) }} />
       </div>
     </div>
   );
 }
 
+const used = (disk: DiskData) => disk.total - disk.free;
+
 function Small({ data }: { data: SystemData }) {
-  const { disk } = data;
   return (
     <div className="berth-fill" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
       <div style={caption}>{TITLE}</div>
       <Row label="CPU" pct={data.cpu} />
       <Row label="RAM" pct={percent(data.memUsed, data.memTotal)} hot={isHot(data.memUsed, data.memTotal)} />
-      {disk && (
+      {data.disks.map((disk) => (
         <Row
+          key={disk.root}
           label={disk.root}
-          pct={percent(disk.total - disk.free, disk.total)}
-          hot={isHot(disk.total - disk.free, disk.total)}
+          pct={percent(used(disk), disk.total)}
+          hot={isHot(used(disk), disk.total)}
         />
-      )}
+      ))}
     </div>
   );
 }
 
+const warn = (hot: boolean): CSSProperties => (hot ? { color: "var(--warning)" } : ink);
+
 function Wide({ data }: { data: SystemData }) {
-  const { disk } = data;
-  const ram: CSSProperties = isHot(data.memUsed, data.memTotal) ? { color: "var(--warning)" } : ink;
-  const drive: CSSProperties =
-    disk && isHot(disk.total - disk.free, disk.total) ? { color: "var(--warning)" } : ink;
   return (
     <div className="berth-fill" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
@@ -80,9 +80,17 @@ function Wide({ data }: { data: SystemData }) {
         <span style={ink}>{data.cpu === null ? `CPU ${LOADING}` : `CPU ${data.cpu} %`}</span>
       </div>
       <Sparkline values={data.cpuHistory} max={100} color="var(--info)" width={242} height={44} />
+      <div style={{ fontSize: 12 }}>
+        <span style={warn(isHot(data.memUsed, data.memTotal))}>
+          {`RAM ${go(data.memUsed)} / ${go(data.memTotal)} Go`}
+        </span>
+      </div>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-        <span style={ram}>{`RAM ${go(data.memUsed)} / ${go(data.memTotal)} Go`}</span>
-        {disk && <span style={drive}>{`${disk.root} ${go(disk.free)} Go libres`}</span>}
+        {data.disks.map((disk) => (
+          <span key={disk.root} style={warn(isHot(used(disk), disk.total))}>
+            {`${disk.root} ${go(disk.free)} Go libres`}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -99,8 +107,9 @@ function Waiting({ size }: { size: WidgetSize }) {
 }
 
 /**
- * The system widget: CPU, memory and system-drive usage as three bars when small;
- * the CPU curve over two minutes, memory and free space when wide. Usage of 90 %
+ * The system widget: CPU, memory and drive usage (the system drive, then « D: ») as
+ * thin bars when small; the CPU curve over two minutes, memory and each drive's free
+ * space when wide. Usage of 90 %
  * or more turns amber.
  * @param props - Tile size and the latest measure (`null` before the first one).
  */

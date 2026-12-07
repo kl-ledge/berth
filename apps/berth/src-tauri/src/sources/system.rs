@@ -1,9 +1,9 @@
-//! The System widget's source: CPU, memory and the system drive, every 2 s.
+//! The System widget's source: CPU, memory, the system drive and `D:`, every 2 s.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use berth_core::meters::{cpu_percent, CpuTimes, DiskData, History, SystemData};
+use berth_core::meters::{cpu_percent, drive_roots, CpuTimes, DiskData, History, SystemData};
 
 use super::{Publisher, Source};
 
@@ -23,6 +23,17 @@ fn read_cpu() -> Option<CpuTimes> {
 /// CPU percent between two readings; `None` while either is missing.
 fn cpu_between(prev: Option<CpuTimes>, now: Option<CpuTimes>) -> Option<u8> {
     cpu_percent(prev?, now?)
+}
+
+/// The drives of [`drive_roots`] that answer; a missing `D:` is left out.
+fn read_disks() -> Vec<DiskData> {
+    drive_roots(&berth_shell::system_drive())
+        .into_iter()
+        .filter_map(|root| {
+            let (free, total) = berth_shell::disk_space(&root)?;
+            Some(DiskData { root, free, total })
+        })
+        .collect()
 }
 
 impl Source for SystemSource {
@@ -50,11 +61,7 @@ impl Source for SystemSource {
                     cpu_history: history.to_vec(),
                     mem_used,
                     mem_total,
-                    disk: berth_shell::system_disk().map(|(root, free, total)| DiskData {
-                        root,
-                        free,
-                        total,
-                    }),
+                    disks: read_disks(),
                 };
                 if let Ok(value) = serde_json::to_value(&data) {
                     publisher.publish(value);

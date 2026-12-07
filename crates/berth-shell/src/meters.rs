@@ -45,9 +45,14 @@ pub fn memory() -> Option<(u64, u64)> {
     ))
 }
 
-/// `(root, free, total)` of the system drive; the root is like `"C:"`.
-pub fn system_disk() -> Option<(String, u64, u64)> {
-    let root = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned());
+/// The system drive's root, like `"C:"`.
+pub fn system_drive() -> String {
+    std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned())
+}
+
+/// `(free, total)` bytes of the drive at `root` (like `"D:"`); `None` when the drive does
+/// not exist or cannot be read, such as an optical drive with no disc.
+pub fn disk_space(root: &str) -> Option<(u64, u64)> {
     let path: Vec<u16> = format!("{root}\\").encode_utf16().chain(Some(0)).collect();
     let (mut free, mut total) = (0u64, 0u64);
     // SAFETY: `path` is NUL-terminated and outlives the call; the out pointers are valid.
@@ -60,7 +65,7 @@ pub fn system_disk() -> Option<(String, u64, u64)> {
         )
     }
     .ok()?;
-    Some((root, free, total))
+    Some((free, total))
 }
 
 /// `(luid, rx bytes, tx bytes, hardware, up)` for every row of the interface table, with no
@@ -111,8 +116,10 @@ mod tests {
         assert!(cpu_times().is_some());
         let (used, total) = memory().expect("memory");
         assert!(total > 0 && used <= total);
-        let (root, _, total) = system_disk().expect("disk");
+        let root = system_drive();
+        let (_, total) = disk_space(&root).expect("disk");
         assert!(root.ends_with(':') && total > 0);
+        assert_eq!(disk_space("?:"), None);
         let cards = if_counters();
         let mut luids: Vec<u64> = cards.iter().map(|c| c.0).collect();
         luids.sort_unstable();
