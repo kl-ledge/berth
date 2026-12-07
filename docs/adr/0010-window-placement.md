@@ -1,0 +1,115 @@
+# 0010 — Window placement
+
+Status: written (lot 6, task 10). Nothing here has been measured on the machine yet; the bench scenarios of the acceptance run (task 11) are listed at the end and their results are added once it is done.
+
+## Context
+
+The owner asked Berth to place the window in front: halves, quarters, fill and centre, with an adjustable margin around and between windows, inside the free space between the top bar and the dock. The keyboard does it with Ctrl Alt + arrows and U I J K. A « Fenêtres » settings page holds the margin (spec, « Fenêtres »).
+
+On 2026-12-07 the owner settled two more points:
+
+1. **Mouse placement.** Dragging a window by its title bar to the left or right edge gives a half, to a corner a quarter, to the top edge fills. A preview shows the place before the drop, with the keyboard's margin. This replaces Windows' snapping while Berth runs, and Windows gets it back when Berth stops, even after a crash.
+2. **A maximized window has no margin.** It goes from under the bar to the bottom of the screen. The dock takes no room from it: it stops reserving its strip, hides while the window in front of its screen is maximized, and comes back when the pointer touches the bottom of the screen or when no maximized window is in front any more.
+
+Two things in place before this lot stood in the way:
+
+- **Windows' snapping** (`SPI_GETWINARRANGING`) shows its own preview and its snap layouts on the same gestures, and owns Win+arrows. Two snapping systems on one drag would fight.
+- **The dock was an app bar of the bottom edge** (ADR 0007). It reserved a full-width strip, so a maximized window stopped above it. That is what the second decision undoes.
+
+## Decision
+
+### Free zone and margin
+
+- **The free zone is computed in memory, not read from Windows** (Ruling 1). It is the work area, minus the dock's strip (`dock_reserve`) on the dock's screen (`berth_core::placement::free_zone`). Since the dock reserves nothing, the work area runs from under the bar to the bottom of the screen; another application's bottom app bar still shrinks it, and so is still respected.
+- The zone stops above the dock **while the dock exists, even hidden**, at its real size (`dock_reserve` at the current `dock_pct`) (Ruling 17). Without a dock it is the work area.
+- **The widget tiles use the same zone** (`layout::grid_of(monitor, widget_pct, dock)`), so no row of tiles sits under the dock.
+- **Margin** in physical pixels: `floor(gap × scale)` (`margin_px`). The prototype measured 12 px for 10 at 125 %, 15 at 150 %. The setting `windowGap` goes from 0 to 24, 10 by default (settings schema 5).
+
+### What is placed
+
+- **Maximized windows** (Ruling 7) are restored first (`ShowWindowAsync(SW_RESTORE)`), then placed with `SetWindowPos(SWP_ASYNCWINDOWPOS)`. Both go to the window's own thread queue, in that order, so a hung application never blocks Berth. The invisible borders are read before the restore; on standard windows they are the same maximized or not.
+- **Never placed** (Ruling 8), by keyboard or mouse, in one predicate (`berth_shell::placeable`):
+  - Berth's own windows;
+  - the shell's (desktop, taskbars);
+  - a minimized, invisible or cloaked window;
+  - a fullscreen window;
+  - a window without a full system title bar (`WS_CAPTION`).
+- **Window that cannot be resized** (no `WS_THICKFRAME`, Ruling 6): it keeps its size and is centred in the place, bounded by the free zone.
+- **Which screen** (Ruling 9): the one holding most of the visible frame, else the primary. A key never moves a window to another screen.
+
+### Keyboard
+
+- **Chords** (Ruling 15): the eight Ctrl Alt chords go in one `HotkeySet`, registered with `RegisterHotKey` on a thread of its own, with `MOD_CONTROL | MOD_ALT | MOD_NOREPEAT`. A chord another application holds (some graphics drivers rotate the screen on Ctrl Alt + arrow) is listed in the snapshot (`WindowsView::taken`), and the « Fenêtres » page names it in one line. The others still work. There is no switch to turn them off: the mockup has none. `Hotkey::alt_space` (lot 5) stays as it is, so there are two hotkey threads.
+- **Win+arrows are taken over** (Ruling 18, asked by the owner), because turning snapping off also turns them off. They are registered in the same `HotkeySet`:
+  - Win+← and Win+→: the halves;
+  - Win+↑: maximize (`SW_MAXIMIZE`), like Windows; a maximized window has no margin;
+  - Win+↓: restore a maximized window, else minimize.
+  - A Win chord Windows refuses is one line in `berth.log`; the page does not list it.
+- **The active application's menu** (lot 2, Ruling 14): « Ancrer à gauche / à droite » no longer sends Win+← or Win+→. It places the half through Berth, and the shortcut it shows becomes « Ctrl Alt ← » and « Ctrl Alt → ».
+
+### Mouse
+
+- **Drag zones** (Ruling 10), on the pointer's screen, within `T = round(8 × scale)` px of the edge of the whole screen:
+  - left or right edge: the top quarter of the free zone gives the top quarter, the bottom quarter gives the bottom quarter, between them the half;
+  - top edge, away from the left and right edges: fill;
+  - bottom edge: nothing.
+  - An edge shared with another screen (the pointer crosses it) waits for 400 ms of stillness in the same zone (`SHARED_EDGE_DWELL_MS`); an outer edge acts at once.
+- **The drop places on the pointer's screen** (`placement::place_on`). Ruling 9 would pick the screen the window mostly covers, but on a shared edge most of a dragged window hangs over the neighbour: on the owner's machine, the left edge of the primary would place the window on the portrait screen. The drop filters the screens down to the pointer's; the rest of the path is the keyboard's.
+- **Drag or resize** (Ruling 11). `berth_shell::MoveSizeHook` reports the start and end of every move or resize loop (`EVENT_SYSTEM_MOVESIZESTART`/`END`, out of context, Berth's process skipped). A `placement-drag` thread reads the cursor every 16 ms during the loop and posts it to the main thread, which feeds `DragTracker`. As soon as the frame's size changes, the loop is a resize: no preview, nothing at the drop. If the end frame equals the start frame (Escape cancelled), nothing is placed.
+- **Preview** (Ruling 12): a `berth_shell::Plate` (empty native window, DWM acrylic with round corners, takes no click and no focus), made at the first drag and reused. It sits just under the dragged window (`Plate::place_below`), on the visible frame of the target, so the margin shows. It hides at the drop, at a cancel and as soon as the pointer leaves the zone. If DWM refuses the acrylic, the plate keeps DWM's fallback tint (lot 3's finding).
+
+### Windows' snapping
+
+- **Taken over only under the guard** (Ruling 13). At start, after the guard and its marker exist, Berth reads `SPI_GETWINARRANGING` before changing anything. Only when it is on does Berth first write `RestoreAction::WindowArranging { on: true }` into the guard marker, then turn snapping off. With no guard, or if the marker cannot be written, nothing is turned off and the log says so. When it is already off, nothing is written and nothing is given back.
+- **Session only.** `SPI_SETWINARRANGING(FALSE)` with `SPIF_SENDCHANGE`, without `SPIF_UPDATEINIFILE`: the user's profile is not written. The value goes in both uiParam and pvParam: Microsoft Learn says pvParam carries TRUE or FALSE by value, while other boolean `SPI_SET` actions read uiParam.
+- **Given back** at a clean exit and at the end of the session (before the marker goes), by the guard after a crash, and by the next start or `--restore` from a marker left behind. The action writes the value whatever the state, so it is safe twice. If Windows refuses at exit, the action stays in the marker and `clean_exit` applies it again. A marker holds at most one `WindowArranging`: one inherited from a crashed run replaces the run's own, so a run after a crash never records « off » over the user's value.
+
+### The dock
+
+- **The dock is no longer an app bar** (Ruling 2; this replaces ADR 0007's « App bar of the bottom edge, in the guard marker »). It is an always-on-top window placed by plain `SetWindowPos` (`windows::place`, which moves twice when the scale changes, as before), with no reservation. It leaves the guard marker (`RemoveAppBars`) and the strip check after an Explorer restart. The fullscreen notice still comes from the bars' app bars.
+- **Hidden before a maximized window, back at the bottom edge** (Ruling 3, the owner's choice). The dock hides while the window in front is maximized on its screen, like the fullscreen rule. It comes back:
+  - when that is no longer the case;
+  - when the pointer touches the bottom 2 physical px of the screen, even over the maximized window. It leaves again when the pointer rises above its hover rectangle.
+  - `Core::dock_reveal` tells « hidden for a maximized window » (watched) from « hidden for fullscreen » (not watched); the `dock-cursor` thread runs the pure `reveal_step` and posts only changes. A maximized window being moved is checked again (`placement::moved`, on the drag hook's `Moved` events), so the dock follows it without a second hook.
+  - The other option, a dock that comes back only when the window does, was set aside: a maximized application would make the dock unreachable.
+- **Windows already maximized at start and at exit** (Ruling 19): the work area changes both times (the dock stops reserving, then the native taskbar comes back). Windows fits maximized windows to each new work area itself; Berth does not touch them.
+
+### Out of this lot
+
+Ruling 20: giving a placed window its earlier size when it is dragged elsewhere; grids other than halves and quarters; moving a window to another screen by keyboard.
+
+## Consequences
+
+- **A maximized window covers the bottom of the screen.** It goes from under the bar to the bottom edge; the dock hides in front of it and comes back at the edge. A pointer resting at the bottom of a page brings the dock up, as Windows' and macOS's auto-hide do.
+- **A window not maximized but stuck to the bottom passes under the dock**, as hand-placed windows always did. Berth's own placement stops above the dock.
+- **The guard owns one more value.** Snapping is given back at exit, by the guard after a crash and at the next start; the marker records it before it is turned off, so a crash between the two never loses it.
+- **Two hotkey threads** (`Hotkey::alt_space` and `HotkeySet`), a small duplication accepted to keep the bench-validated Alt+Space untouched.
+- **ADR 0007's app bar consequences are gone**: no strip kept under a fullscreen window, no origin pin needed for the dock (the bars keep theirs, ADR 0005), no lift by Explorer.
+
+### Limits
+
+- **Windows' snap layouts menu is lost while Berth runs**, along with the rest of Windows' snapping (the flyout over the maximize button, the snap bar at the top, snap assist), since one setting covers them all.
+- **The Win chords may be refused.** If `RegisterHotKey` refuses Win+arrows, the owner loses them while Berth runs (snapping is off) and `berth.log` says which. Ctrl Alt chords held by another application are named on the page; they still work there, not in Berth.
+- **An unreadable marker gives no snapping back.** The guard treats an unreadable marker as empty and removes it (ADR 0003), so the value it held is lost. Because the switch is for the session only, snapping comes back at the next sign-out and sign-in; until then it can be turned on again in Windows' settings.
+- **The session-only switch comes back at sign-out.** That is the safety net above, and also a limit: if Explorer reads the setting only from the profile, turning it off for the session may not be enough (see the bench).
+- A window without a system title bar (some Electron applications) is never placed, by keyboard or mouse. An application whose invisible borders change when it is restored lands a few pixels off. With snapping off, dragging a maximized window by its title bar may not restore it; that is Windows' behaviour.
+- The preview's theme is read when the plate opens; a later change of the system theme is not followed until the next start.
+
+### To measure on the bench (task 11)
+
+On the owner's machine (primary at 125 %, portrait at 150 %), with a test window made by the bench (resizable, titled « berth-lot6-test ») and a fixed-size one; `bt fg` must name the test window before every key or drag. Measured by the probe (`--window <hwnd>`):
+
+1. Ctrl Alt ← and → on the primary: frame 12 px from the edges and the dock, equal halves. Margin 0, then 24: 0 and 30 px.
+2. Ctrl Alt ↑ and ↓: fill; centre, size kept.
+3. Ctrl Alt U I J K: four quarters, 12 px apart.
+4. The same on the portrait screen: 15 px.
+5. A maximized window, then Ctrl Alt ←: restored, then placed.
+6. The fixed-size window, then Ctrl Alt U: centred in the quarter.
+7. Drag by the title bar: to the primary's right edge, the preview visible during the drag (capture), then the half; to the top, fill; top-right corner, quarter; the shared left edge, the half only after the dwell; a resize by an edge, nothing.
+8. Snapping off while Berth runs: a drag to the top shows no Windows snap bar. Given back after `berth-win stop`, read by the probe. If the session-only switch is not enough, apply Ruling 13's fallback (`SPIF_UPDATEINIFILE`, and the guard gives the profile value back too) and record it here.
+9. Maximize the test window: its frame runs from under the bar to the bottom of the screen; the dock hides; the pointer at the bottom brings it back and rising sends it away; restoring the window brings it back.
+10. Widget tiles: none under the dock.
+11. The active application's menu on the test window: « Ancrer à gauche » places the half.
+12. Simulated crash (the debug process killed by pid) during a drag, with the preview shown: the preview goes with the process; the guard gives snapping back to its earlier value, and the native taskbar.
+13. A test window maximized before Berth starts: at start it reaches the bottom of the screen; at exit it stops above the native taskbar given back.
+14. Win+← → ↑ ↓ on the test window: halves, maximize, restore then minimize. A refused Win chord is recorded here.

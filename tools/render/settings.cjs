@@ -1,7 +1,8 @@
 // Renders the built settings window with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/settings.cjs <outDir> [theme=dark|light]
 // One image per page, plus the Widgets page scrolled to its gallery and with search results,
-// and the General page with Alt+Space taken by another application.
+// the General page with Alt+Space taken by another application, and the Windows page with
+// two placement shortcuts taken.
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -34,12 +35,19 @@ const SHOTS = [
   { name: "dock", page: "dock" },
   { name: "widgets", page: "widgets" },
   { name: "windows", page: "windows" },
+  { name: "windows-taken", page: "windows", taken: ["leftHalf", "rightHalf"] },
   { name: "widgets-search", page: "widgets", search: "Paris" },
   { name: "widgets-gallery", page: "widgets", scroll: true },
   { name: "general", page: "general" },
   { name: "general-taken", page: "general", hotkey: "taken" },
   { name: "about", page: "about" },
 ];
+
+const snapshotFor = (shot) => {
+  if (shot.hotkey) return { ...snapshot, search: { ...snapshot.search, hotkey: shot.hotkey } };
+  if (shot.taken) return { ...snapshot, windows: { taken: shot.taken } };
+  return snapshot;
+};
 
 (async () => {
   await new Promise((resolve) => server.listen(0, resolve));
@@ -59,7 +67,7 @@ const SHOTS = [
         },
       };
       window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-    }, { snap: shot.hotkey ? { ...snapshot, search: { ...snapshot.search, hotkey: shot.hotkey } } : snapshot, results });
+    }, { snap: snapshotFor(shot), results });
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
     await page.goto(`${base}/index.html?view=settings&page=${shot.page}`);
