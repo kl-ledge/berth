@@ -4,6 +4,8 @@
 //! When the answer is uncertain it is "no window", so that the caller launches the entry as
 //! it would have anyway, rather than bring forward a window of another application.
 
+use crate::launch::FILE_EXPLORER_ID;
+
 /// What identifies an entry of the Applications folder among running windows.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct AppIdentity {
@@ -39,9 +41,6 @@ pub(crate) struct Shape {
     pub shell: bool,
 }
 
-/// AUMID of « Explorateur de fichiers », which every folder window carries too.
-const EXPLORER_AUMID: &str = "Microsoft.Windows.Explorer";
-
 /// The identity of the Applications folder entry `id`, from the properties its shell item
 /// gives: its AUMID, and the target path and arguments of its shortcut.
 ///
@@ -64,7 +63,7 @@ pub(crate) fn identity(
     let target = non_empty(target).filter(|t| plain && t.to_ascii_lowercase().ends_with(".exe"));
     let explorer = aumid
         .as_deref()
-        .is_some_and(|a| a.eq_ignore_ascii_case(EXPLORER_AUMID))
+        .is_some_and(|a| a.eq_ignore_ascii_case(FILE_EXPLORER_ID))
         || target.as_deref().is_some_and(is_explorer);
     if explorer {
         return AppIdentity::default();
@@ -291,7 +290,12 @@ mod tests {
         // executable, yet none is the window it asks for; launching opens a new one.
         let explorer = r"C:\Windows\explorer.exe";
         assert_eq!(
-            identity(EXPLORER_AUMID, some(EXPLORER_AUMID), some(explorer), None),
+            identity(
+                FILE_EXPLORER_ID,
+                some(FILE_EXPLORER_ID),
+                some(explorer),
+                None
+            ),
             AppIdentity::default()
         );
         assert_eq!(

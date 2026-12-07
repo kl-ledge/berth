@@ -20,6 +20,10 @@ use crate::worker::with_timeout;
 /// How long `launch` waits for the shell; a shell still busy past it finishes alone.
 const LAUNCH_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// The Applications folder id of « Explorateur de fichiers », which is also the AUMID that
+/// every folder window carries.
+pub(crate) const FILE_EXPLORER_ID: &str = "Microsoft.Windows.Explorer";
+
 /// What to open.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Launch {
@@ -98,6 +102,12 @@ fn shell_target(target: &Launch) -> io::Result<(String, Option<String>)> {
         return Err(invalid("empty target"));
     }
     Ok(match target {
+        // Through the Applications folder, File Explorer only brings an open folder window
+        // forward (bench of the lot 5 fixes, S14b); `explorer.exe` alone opens a new one,
+        // as Win+E does.
+        Launch::App(id) if id.eq_ignore_ascii_case(FILE_EXPLORER_ID) => {
+            ("explorer.exe".to_owned(), None)
+        }
         // The Applications folder opens any of its entries by parsing name, packaged or
         // not, as the Start menu does.
         Launch::App(id) => (format!(r"shell:AppsFolder\{id}"), None),
@@ -146,6 +156,17 @@ mod tests {
                 None
             )
         );
+    }
+
+    #[test]
+    fn file_explorer_starts_explorer_for_a_new_window() {
+        // Through the Applications folder, Explorer only brings an open folder forward.
+        for id in [FILE_EXPLORER_ID, "microsoft.windows.explorer"] {
+            assert_eq!(
+                shell_target(&Launch::App(id.to_owned())).unwrap(),
+                ("explorer.exe".to_owned(), None)
+            );
+        }
     }
 
     #[test]
