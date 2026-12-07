@@ -7,6 +7,7 @@
 //! Unset, they follow the system theme.
 
 use berth_shell::{Corners, WindowHandle};
+use tauri::{Theme, WebviewWindow};
 
 /// The theme the bench forces, if any.
 pub fn bench_theme() -> Option<&'static str> {
@@ -19,6 +20,19 @@ fn parse_theme(value: Option<&str>) -> Option<&'static str> {
         "light" => Some("light"),
         _ => None,
     }
+}
+
+/// The bench's forced theme, else `window`'s, which follows the system's; `None` without
+/// either.
+pub fn theme(window: Option<WebviewWindow>) -> Option<&'static str> {
+    bench_theme().or_else(|| {
+        let theme = window?.theme().ok()?;
+        Some(if theme == Theme::Dark {
+            "dark"
+        } else {
+            "light"
+        })
+    })
 }
 
 /// URL parameters of a tile or bar view under `theme`; empty without one.

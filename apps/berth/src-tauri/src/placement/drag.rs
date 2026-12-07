@@ -22,7 +22,7 @@ use berth_core::placement::{
     cancelled, free_zone, margin_px, target_rect, DragTracker, DragZone, PlaceKey,
 };
 use berth_shell::{Corners, MoveSizeEvent, MoveSizeHook, Plate, WindowHandle};
-use tauri::{AppHandle, Manager, Theme};
+use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
 use crate::{log, surface, windows};
@@ -78,6 +78,15 @@ pub fn start(app: &AppHandle) {
         }
         Err(e) => log::line(&format!("placement: drag hook: {e}")),
     }
+}
+
+/// Ends the session, which stops the cursor thread, and closes the preview. Called at
+/// the exit, on the main thread like the dock's plate.
+pub fn stop() {
+    if let Some(session) = SESSION.take() {
+        session.alive.store(false, Ordering::Relaxed);
+    }
+    PREVIEW.take();
 }
 
 /// On the hook's thread: posts the start and end of a loop to the main thread. `Moved`
@@ -247,7 +256,11 @@ fn open_preview(app: &AppHandle) -> Option<Plate> {
     let plate = Plate::open(WindowHandle(0))
         .map_err(|e| log::line(&format!("placement preview: {e}")))
         .ok()?;
-    if surface::wear(plate.handle(), Some(Corners::Round), theme(app)) {
+    if surface::wear(
+        plate.handle(),
+        Some(Corners::Round),
+        surface::theme(app.webview_windows().into_values().next()),
+    ) {
         log::line(&format!(
             "placement preview: \"{}\" open, acrylic accepted (hwnd {:#x})",
             berth_shell::PLATE_TITLE,
@@ -257,18 +270,6 @@ fn open_preview(app: &AppHandle) -> Option<Plate> {
         log::line("placement preview: acrylic refused, DWM's fallback tint shows");
     }
     Some(plate)
-}
-
-/// The bench's forced theme, else that of a Berth window, which follows the system's.
-fn theme(app: &AppHandle) -> Option<&'static str> {
-    surface::bench_theme().or_else(|| {
-        let theme = app.webview_windows().into_values().next()?.theme().ok()?;
-        Some(if theme == Theme::Dark {
-            "dark"
-        } else {
-            "light"
-        })
-    })
 }
 
 fn rect((x, y, w, h): (i32, i32, i32, i32)) -> Rect {

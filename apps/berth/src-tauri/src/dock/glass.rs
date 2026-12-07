@@ -15,7 +15,7 @@ use berth_core::layout::Rect;
 use berth_core::settings::Surface;
 use berth_shell::{Corners, Plate};
 use serde::Deserialize;
-use tauri::{AppHandle, Emitter, Manager, Theme};
+use tauri::{AppHandle, Emitter, Manager};
 
 use super::report::{ReportStamp, ReportedShell};
 use super::{tuple, window, DockWindow, DOCK};
@@ -199,16 +199,9 @@ fn report(app: &AppHandle, on: bool) {
     }
 }
 
-/// The bench's forced theme, else the dock window's, which follows the system's.
+/// The theme of the dock window, which follows the system's, or the bench's.
 fn theme(app: &AppHandle) -> Option<&'static str> {
-    surface::bench_theme().or_else(|| {
-        let theme = app.get_webview_window(window::LABEL)?.theme().ok()?;
-        Some(if theme == Theme::Dark {
-            "dark"
-        } else {
-            "light"
-        })
-    })
+    surface::theme(app.get_webview_window(window::LABEL))
 }
 
 /// The dock window's scale: physical pixels per logical pixel of its view.

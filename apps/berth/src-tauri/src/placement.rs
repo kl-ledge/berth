@@ -97,6 +97,11 @@ pub fn start(app: &AppHandle) {
     drag::start(app);
 }
 
+/// Ends any drag session and closes its preview, at the exit. Main thread only.
+pub fn stop_drag() {
+    drag::stop();
+}
+
 /// Carries out a press on the window in front.
 fn press(app: &AppHandle, action: KeyAction) {
     let Some(window) = berth_shell::foreground_window() else {

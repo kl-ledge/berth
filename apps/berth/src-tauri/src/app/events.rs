@@ -61,7 +61,7 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
         }
         ShellEvent::MenuEnded => hold::seen(app, Seen::MenuEnded),
         // Windows may end the process as soon as this returns.
-        ShellEvent::SessionEnding => taskbar::session_ending(),
+        ShellEvent::SessionEnding => taskbar::session_ending(app),
         ShellEvent::WindowObserved { window, covers } => observe(app, window, covers),
         ShellEvent::WindowsChanged => dock::running::refresh(app),
         ShellEvent::ExplorerRestarted => {

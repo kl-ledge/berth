@@ -18,8 +18,9 @@ use tauri::AppHandle;
 use crate::bar;
 use crate::lifecycle;
 use crate::log;
-use crate::placement::arranging;
+use crate::placement::{self, arranging};
 use crate::tray;
+use crate::windows;
 
 /// What this run changed in the session, and whether it is still allowed to record it.
 struct State {
@@ -205,6 +206,7 @@ fn release_tray(app: &AppHandle) -> Option<RestoreAction> {
 /// taskbar is given back, then the marker is settled and removed. Safe to call again.
 pub fn stop(app: &AppHandle) {
     let bar_windows = begin_stop();
+    placement::stop_drag();
     bar::close_all(app);
     let removed = (!bar_windows.is_empty()).then_some(RestoreAction::RemoveAppBars {
         windows: bar_windows,
@@ -216,9 +218,11 @@ pub fn stop(app: &AppHandle) {
 /// Clean exit from the event listener's thread when the session ends. The bars and the
 /// tray host belong to the main thread and are not touched: the marker's
 /// `RemoveAppBars` and `RebroadcastTaskbarCreated`, safe from any thread, undo them.
+/// The drag's session and preview, also the main thread's, are closed there by a post.
 /// Windows may end the process as soon as this returns, so it finishes everything.
-pub fn session_ending() {
+pub fn session_ending(app: &AppHandle) {
     begin_stop();
+    windows::later(app, "taskbar", |_| placement::stop_drag());
     finish(Vec::new());
 }
 
@@ -249,63 +253,4 @@ fn finish(already_undone: Vec<RestoreAction>) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn marker_lists_bars_then_broadcast_then_taskbar() {
-        assert_eq!(
-            marker_actions(&[0x10, 0x20], Some(false), false),
-            vec![
-                RestoreAction::RemoveAppBars {
-                    windows: vec![0x10, 0x20]
-                },
-                RestoreAction::RebroadcastTaskbarCreated,
-                RestoreAction::ShowNativeTaskbar { autohide: false },
-            ]
-        );
-    }
-
-    #[test]
-    fn marker_gives_snapping_back_last_only_when_berth_took_it() {
-        assert_eq!(
-            marker_actions(&[], Some(false), true).last(),
-            Some(&RestoreAction::WindowArranging { on: true })
-        );
-        assert!(!marker_actions(&[], Some(false), false)
-            .iter()
-            .any(|a| matches!(a, RestoreAction::WindowArranging { .. })));
-    }
-
-    #[test]
-    fn marker_keeps_the_original_autohide() {
-        assert_eq!(
-            marker_actions(&[0x10], Some(true), false).last(),
-            Some(&RestoreAction::ShowNativeTaskbar { autohide: true })
-        );
-    }
-
-    #[test]
-    fn marker_without_bars_has_nothing_to_unregister() {
-        assert_eq!(
-            marker_actions(&[], Some(false), false),
-            vec![
-                RestoreAction::RebroadcastTaskbarCreated,
-                RestoreAction::ShowNativeTaskbar { autohide: false },
-            ]
-        );
-    }
-
-    #[test]
-    fn marker_of_a_taskbar_left_alone_shows_none() {
-        assert_eq!(
-            marker_actions(&[0x10], None, false),
-            vec![
-                RestoreAction::RemoveAppBars {
-                    windows: vec![0x10]
-                },
-                RestoreAction::RebroadcastTaskbarCreated,
-            ]
-        );
-    }
-}
+mod tests;
