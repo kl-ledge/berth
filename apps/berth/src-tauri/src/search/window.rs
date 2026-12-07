@@ -6,8 +6,8 @@
 //! It follows the Surface setting at once, as the tiles do (ADR 0004): under glass it
 //! wears Windows' acrylic with DWM's rounded corners and shadow, and the window is the
 //! card alone; opaque, it keeps a margin for the card's own shadow. Each change DWM
-//! accepts is reported to the view ([`SEARCH_GLASS_EVENT`]), which is see-through only
-//! while the acrylic is really behind it.
+//! accepts is reported to the view ([`SEARCH_GLASS_EVENT`]), and the state again at each
+//! opening; the view is see-through only while the acrylic is really behind it.
 //! Closing it on purpose (Escape, Alt+Space, a copied calculation) gives the foreground back
 //! to the window that had it; losing the focus or opening a result leaves the foreground
 //! where it went.
@@ -83,7 +83,8 @@ pub fn toggle(app: &AppHandle) {
 }
 
 /// Records the foreign window in front and the monitor under the cursor, places the
-/// window there at the last card height, tells the view, then shows and focuses it.
+/// window there at the last card height, tells the view its glass and the opening, then
+/// shows and focuses it.
 /// Lists the applications again when the last listing is old. Forgets the newest file
 /// query seen: the view's query ids need only grow within one opening.
 pub fn open(app: &AppHandle) {
@@ -101,6 +102,13 @@ pub fn open(app: &AppHandle) {
     }
     super::rescan_if_stale(app);
     place(app);
+    // The view asks for the glass when it loads and hears of each change. Yet after a start
+    // under glass it was seen without it while Rust had it on (bench of the lot 5 fixes,
+    // R1): the card sat at the opaque margin in a window cut to the card. Telling it again
+    // as the panel shows makes the card match its window, whatever the view missed.
+    if let Err(e) = window.emit_to(SEARCH_LABEL, SEARCH_GLASS_EVENT, glass(app)) {
+        log::line(&format!("search window: {e}"));
+    }
     if let Err(e) = window.emit_to(SEARCH_LABEL, SEARCH_OPEN_EVENT, ()) {
         log::line(&format!("search window: {e}"));
     }
