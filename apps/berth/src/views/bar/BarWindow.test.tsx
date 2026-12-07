@@ -144,6 +144,17 @@ test("app menu sends each action, which closes the panel in Rust before it runs"
   }
 });
 
+test("app menu snaps with Berth's Ctrl Alt arrows, not Win arrows", async () => {
+  await renderBar();
+  await openMenu("Bloc-notes");
+  const left = screen.getByRole("menuitem", { name: "Ancrer à gauche" });
+  const right = screen.getByRole("menuitem", { name: "Ancrer à droite" });
+  expect(left.textContent).toBe("Ancrer à gaucheCtrl Alt ←");
+  expect(right.textContent).toBe("Ancrer à droiteCtrl Alt →");
+  expect(left.getAttribute("aria-keyshortcuts")).toBe("Control+Alt+ArrowLeft");
+  expect(right.getAttribute("aria-keyshortcuts")).toBe("Control+Alt+ArrowRight");
+});
+
 test("app menu offers « Restaurer » for a maximized window", async () => {
   fake.maximized = true;
   await renderBar();

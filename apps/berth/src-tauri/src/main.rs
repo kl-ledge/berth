@@ -28,6 +28,7 @@ mod lifecycle;
 mod log;
 mod media;
 mod menu;
+mod placement;
 mod png;
 mod publish;
 mod search;

@@ -34,6 +34,7 @@ use crate::lifecycle;
 use crate::log;
 use crate::media;
 use crate::menu::MenuState;
+use crate::placement;
 use crate::publish::publish;
 use crate::search;
 use crate::startup::{decide, settings_at_start, Start};
@@ -172,6 +173,7 @@ pub fn setup(app: &mut App) {
     status::start(app.handle());
     brightness::start(app.handle(), monitor_ids);
     search::start(app.handle());
+    placement::start(app.handle());
     let handle = app.handle().clone();
     match EventListener::spawn(move |event| events::on_event(&handle, event)) {
         // Managed so that it lives as long as the app.

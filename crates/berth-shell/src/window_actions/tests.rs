@@ -68,19 +68,14 @@ fn another_process_has_no_window_of_ours() {
 
 #[test]
 fn keystroke_actions_press_then_release_in_reverse_order() {
-    let snap = keystrokes(WindowAction::SnapLeft);
     assert_eq!(
-        snap,
-        [
-            (VK_LWIN, false),
-            (VK_LEFT, false),
-            (VK_LEFT, true),
-            (VK_LWIN, true)
-        ]
+        keystrokes(WindowAction::Fullscreen),
+        [(VK_F11, false), (VK_F11, true)]
     );
-    assert_eq!(keystrokes(WindowAction::Fullscreen)[0], (VK_F11, false));
-    assert_eq!(keystrokes(WindowAction::Help)[0], (VK_F1, false));
-    assert_eq!(keystrokes(WindowAction::SnapRight)[1], (VK_RIGHT, false));
+    assert_eq!(
+        keystrokes(WindowAction::Help),
+        [(VK_F1, false), (VK_F1, true)]
+    );
 }
 
 #[test]

@@ -2,9 +2,8 @@
 //!
 //! Without steps it only prints the window's application and the windows of that
 //! application. Steps run in the order given, 2 seconds apart: `minimize`, `activate`,
-//! `maximize`, `snap-left`, `snap-right`, `fullscreen`, `help`, `close`, `quit-app`,
-//! `recycle-bin`, `restart` (asks first; answer Cancel). Lock, sleep, shut down and
-//! emptying the Recycle Bin have no step.
+//! `maximize`, `fullscreen`, `help`, `close`, `quit-app`, `recycle-bin`, `restart` (asks
+//! first; answer Cancel). Lock, sleep, shut down and emptying the Recycle Bin have no step.
 
 use std::time::Duration;
 
@@ -44,8 +43,6 @@ pub fn run() -> std::io::Result<()> {
             "minimize" => act(window, WindowAction::Minimize),
             "activate" => println!("  granted {}", activate(window)),
             "maximize" => act(window, WindowAction::ToggleMaximize),
-            "snap-left" => act(window, WindowAction::SnapLeft),
-            "snap-right" => act(window, WindowAction::SnapRight),
             "fullscreen" => act(window, WindowAction::Fullscreen),
             "help" => act(window, WindowAction::Help),
             "close" => act(window, WindowAction::Close),

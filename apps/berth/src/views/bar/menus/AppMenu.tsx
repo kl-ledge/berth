@@ -15,7 +15,7 @@ const WIDTH = 230;
 /**
  * Sends `action` for the window in front. Rust closes the panel first, giving that window
  * the foreground back, then runs the action: in that order a minimized window stays
- * minimized and the keystroke actions (F11, F1, Win+arrows) reach it.
+ * minimized and the keystroke actions (F11, F1) reach it.
  * @param action - The action to perform.
  * @param onChosen - Takes the menu off the screen.
  * @returns The item's handler.
@@ -55,8 +55,8 @@ export function AppMenu({ name, onChosen, ...frame }: ChosenFrame & { name: stri
       <MenuItem label="Réduire" onSelect={act("minimize")} />
       <MenuItem label={maximized ? "Restaurer" : "Agrandir"} onSelect={act("toggleMaximize")} />
       <MenuItem label="Plein écran" shortcut="F11" keys="F11" onSelect={act("fullscreen")} />
-      <MenuItem label="Ancrer à gauche" shortcut="Win ←" keys="Meta+ArrowLeft" onSelect={act("snapLeft")} />
-      <MenuItem label="Ancrer à droite" shortcut="Win →" keys="Meta+ArrowRight" onSelect={act("snapRight")} />
+      <MenuItem label="Ancrer à gauche" shortcut="Ctrl Alt ←" keys="Control+Alt+ArrowLeft" onSelect={act("snapLeft")} />
+      <MenuItem label="Ancrer à droite" shortcut="Ctrl Alt →" keys="Control+Alt+ArrowRight" onSelect={act("snapRight")} />
       <MenuRule />
       <MenuItem label="Fermer la fenêtre" shortcut="Alt F4" keys="Alt+F4" onSelect={act("close")} />
       <MenuItem label="Quitter l'application" onSelect={act("quitApp")} />

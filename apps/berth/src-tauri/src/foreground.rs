@@ -13,50 +13,18 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use berth_core::snapshot::ActiveApp;
-use berth_shell::{AppInfo, WindowAction, WindowHandle};
-use serde::{Deserialize, Serialize};
+use berth_shell::{AppInfo, WindowHandle};
+use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use crate::app::{sync_and_publish_later, Shared};
 use crate::bar::{self, Choice};
+use crate::placement;
 use crate::png::{png_data_url, png_id};
 
-/// An action of the active application's menu, as the view sends it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum AppAction {
-    /// Minimize the window.
-    Minimize,
-    /// Maximize it, or restore it when maximized.
-    ToggleMaximize,
-    /// Send F11.
-    Fullscreen,
-    /// Snap it to the left half.
-    SnapLeft,
-    /// Snap it to the right half.
-    SnapRight,
-    /// Close the window.
-    Close,
-    /// Close every window of the application.
-    QuitApp,
-    /// Send F1.
-    Help,
-}
-
-impl From<AppAction> for WindowAction {
-    fn from(action: AppAction) -> WindowAction {
-        match action {
-            AppAction::Minimize => WindowAction::Minimize,
-            AppAction::ToggleMaximize => WindowAction::ToggleMaximize,
-            AppAction::Fullscreen => WindowAction::Fullscreen,
-            AppAction::SnapLeft => WindowAction::SnapLeft,
-            AppAction::SnapRight => WindowAction::SnapRight,
-            AppAction::Close => WindowAction::Close,
-            AppAction::QuitApp => WindowAction::QuitApp,
-            AppAction::Help => WindowAction::Help,
-        }
-    }
-}
+mod action;
+pub use action::AppAction;
+use action::Route;
 
 /// A window of the active application, as its menu lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -248,8 +216,10 @@ fn activation_choice(listed: Option<WindowHandle>) -> Choice {
 /// the main thread.
 fn act(app: &AppHandle, action: AppAction) {
     let window = app.state::<ActiveState>().record().window;
-    if let Some(window) = window {
-        berth_shell::act(window, action.into());
+    match (window, action.route()) {
+        (Some(window), Route::Place(key)) => placement::place(app, window, key),
+        (Some(window), Route::Act(request)) => berth_shell::act(window, request),
+        (None, _) => {}
     }
 }
 

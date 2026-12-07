@@ -1,4 +1,4 @@
-//! Actions on another application's windows: minimize, maximize, snap, close, bring forward,
+//! Actions on another application's windows: minimize, maximize, close, bring forward,
 //! and the list of an application's windows.
 //!
 //! Every request is polite: a message or a keystroke the application can refuse, never a
@@ -9,8 +9,8 @@ use std::mem::size_of;
 
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS,
-    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_F1, VK_F11, VK_LEFT, VK_LWIN, VK_RIGHT,
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+    VIRTUAL_KEY, VK_F1, VK_F11,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
@@ -41,10 +41,6 @@ pub enum WindowAction {
     ToggleMaximize,
     /// Send F11 to the window.
     Fullscreen,
-    /// Send Win+Left: snap the window to the left half of its screen.
-    SnapLeft,
-    /// Send Win+Right: snap the window to the right half of its screen.
-    SnapRight,
     /// Ask this window to close.
     Close,
     /// Ask every window of the owning process to close.
@@ -64,10 +60,10 @@ pub struct AppWindow {
 
 /// Performs `action` on `window`.
 ///
-/// `Fullscreen`, `SnapLeft`, `SnapRight` and `Help` are keystrokes, which go to the
-/// foreground window: they are sent only once Windows has given `window` the foreground
-/// (see [`give_foreground`]) and `window` is indeed the foreground window, so that they
-/// never reach another application. Otherwise nothing is sent and the run log says so.
+/// `Fullscreen` and `Help` are keystrokes, which go to the foreground window: they are
+/// sent only once Windows has given `window` the foreground (see [`give_foreground`]) and
+/// `window` is indeed the foreground window, so that they never reach another
+/// application. Otherwise nothing is sent and the run log says so.
 ///
 /// `Close` then waits (at most 2 s) for the window to go and brings the next window of
 /// its application, else the window below, in front, as Windows does when the user closes
@@ -106,10 +102,7 @@ pub fn act(window: WindowHandle, action: WindowAction) {
                 }
             }
         }
-        WindowAction::Fullscreen
-        | WindowAction::SnapLeft
-        | WindowAction::SnapRight
-        | WindowAction::Help => {
+        WindowAction::Fullscreen | WindowAction::Help => {
             let granted = give_foreground(window);
             if granted && keys_may_go(window.0, foreground_window().map(|w| w.0)) {
                 send_keys(keystrokes(action));
@@ -271,18 +264,6 @@ fn keystrokes(action: WindowAction) -> &'static [Key] {
     match action {
         WindowAction::Fullscreen => &[(VK_F11, false), (VK_F11, true)],
         WindowAction::Help => &[(VK_F1, false), (VK_F1, true)],
-        WindowAction::SnapLeft => &[
-            (VK_LWIN, false),
-            (VK_LEFT, false),
-            (VK_LEFT, true),
-            (VK_LWIN, true),
-        ],
-        WindowAction::SnapRight => &[
-            (VK_LWIN, false),
-            (VK_RIGHT, false),
-            (VK_RIGHT, true),
-            (VK_LWIN, true),
-        ],
         _ => &[],
     }
 }
@@ -291,15 +272,11 @@ pub(crate) fn send_keys(keys: &[Key]) {
     let inputs: Vec<INPUT> = keys
         .iter()
         .map(|&(key, up)| {
-            // Arrow keys are "extended" keys; without the flag the numpad's arrows would
-            // be sent, which Win+Left ignores when NumLock is on.
-            let mut flags = KEYBD_EVENT_FLAGS(0);
-            if key == VK_LEFT || key == VK_RIGHT {
-                flags |= KEYEVENTF_EXTENDEDKEY;
-            }
-            if up {
-                flags |= KEYEVENTF_KEYUP;
-            }
+            let flags = if up {
+                KEYEVENTF_KEYUP
+            } else {
+                KEYBD_EVENT_FLAGS(0)
+            };
             INPUT {
                 r#type: INPUT_KEYBOARD,
                 Anonymous: INPUT_0 {

@@ -101,8 +101,11 @@ fn has_caption(style: u32) -> bool {
 ///
 /// Neither call waits for another thread's window: both requests are queued to that
 /// window's thread, in this order, so a frozen application never blocks the caller. The
-/// window keeps its place in the z-order and is not activated. A refusal is written to the
-/// run log and nothing else happens.
+/// move keeps the window's place in the z-order and does not activate it; the restore
+/// does: `SW_RESTORE` activates the window as it shows it, so with `restore_first` the
+/// window comes to the front. A refusal is written to the run log and nothing else
+/// happens.
+/// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-showwindow>
 pub fn move_window(window: WindowHandle, outer: (i32, i32, i32, i32), restore_first: bool) {
     let hwnd = window.hwnd();
     // ShowWindowAsync posts the show request to the window's thread instead of waiting.
