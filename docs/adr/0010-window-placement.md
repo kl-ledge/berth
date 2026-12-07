@@ -95,6 +95,7 @@ Ruling 20: giving a placed window its earlier size when it is dragged elsewhere;
 
 - **Windows' snap layouts menu is lost while Berth runs**, along with the rest of Windows' snapping (the flyout over the maximize button, the snap bar at the top, snap assist), since one setting covers them all.
 - **Win+← and Win+→ depend on the hook.** If Windows refuses it, or removes it after a timeout, they do nothing while Berth runs (snapping is off); a refusal is one line in `berth.log`, a removal is not seen. Ctrl Alt chords held by another application are named on the page; they still work there, not in Berth.
+- **A missed arrow release costs one press.** When the hook never sees the release of an arrow that went through (focus moved to an elevated window, the secure desktop came up), the next Win+← or Win+→ with that arrow passes through and places nothing; its own release resets the state, so the press after it works. No key is ever left down.
 - **The neutral key may be blocked.** `SendInput` is subject to UIPI and fails silently in front of an elevated window (<https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput>); Start may then open at Win's release. Nothing else is affected: Win's real release always passes.
 - **An unreadable marker gives no snapping back.** The guard treats an unreadable marker as empty and removes it (ADR 0003), so the value it held is lost. Because the switch is for the session only, snapping should come back at the next sign-out and sign-in, and it can be turned back on in Windows' settings until then. Both are expected, not measured; the bench confirms them (scenario 8).
 - **The session-only switch comes back at sign-out.** That is the safety net above, and also a limit: if Explorer reads the setting only from the profile, turning it off for the session may not be enough (see the bench).
@@ -121,3 +122,11 @@ On the owner's machine (primary at 125 %, portrait at 150 %), with a test window
 14. Win+← → ↑ ↓ on the test window: halves, maximize, restore then minimize. A refused Win chord is recorded here.
     Bench result: `RegisterHotKey` refused all four (« placement: Win+← could not be registered »); with snapping off, Win+↑ ↓ still worked and Win+← → did nothing. Task 13 replaces them by the keyboard hook above.
 15. (Task 13) Win+← and Win+→ on the test window, through the hook: halves with the margin; Start does not open at Win's release; held down, one placement; Win+Shift+← moves the window to the other screen as Windows does; Win+↑ ↓ still Windows'. Not measured yet.
+
+Bench results, 2026-12-07 (`docs/recette/lot-6.md`):
+- scenarios 1 to 4, 6, 7, 8 and 11 to 13 passed as written: 12 px at 125 %, 15 px at 150 %, 0 and 30 px at margins 0 and 24;
+- the session-only switch was enough: Explorer showed no snap bar, so Ruling 13's fallback was not applied;
+- the WinEvent hook delivered the start, moves and end of a drag;
+- the guard restored 4 actions after the crash, snapping included;
+- scenarios 5 and 9 each found a defect, fixed after the bench and not yet re-measured;
+- a window that is not DPI-aware lands within 1 px, because Windows rounds its coordinates; a per-monitor v2 window lands on the pixel.
