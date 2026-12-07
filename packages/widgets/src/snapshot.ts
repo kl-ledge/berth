@@ -182,7 +182,10 @@ export interface SearchView {
   hotkey: HotkeyState;
 }
 
-/** A named place a window can be sent to; each has a shortcut. */
+/**
+ * A named place a window can be sent to; most have a shortcut. `topHalf` and
+ * `bottomHalf` are reached only by a Ctrl drag on a portrait screen.
+ */
 export type PlaceKey =
   | "leftHalf"
   | "rightHalf"
@@ -196,7 +199,9 @@ export type PlaceKey =
   | "middleThird"
   | "lastThird"
   | "firstTwoThirds"
-  | "lastTwoThirds";
+  | "lastTwoThirds"
+  | "topHalf"
+  | "bottomHalf";
 
 /** What the Windows settings page shows. */
 export interface WindowsView {

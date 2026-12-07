@@ -19,3 +19,8 @@ test("the five thirds are known place names", () => {
   expect(isSnapshot({ ...fixture, windows: { taken } })).toBe(true);
   expect(isSnapshot({ ...fixture, windows: { taken: ["secondThird"] } })).toBe(false);
 });
+
+test("the top and bottom halves are known place names", () => {
+  expect(isSnapshot({ ...fixture, windows: { taken: ["topHalf", "bottomHalf"] } })).toBe(true);
+  expect(isSnapshot({ ...fixture, windows: { taken: ["leftThird"] } })).toBe(false);
+});

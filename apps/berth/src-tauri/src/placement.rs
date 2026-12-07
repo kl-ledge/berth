@@ -6,7 +6,7 @@
 //! restored, the drag ([`drag`]) through [`place_on`], which names the pointer's screen
 //! and never waits. The geometry is `berth-core::placement`'s; the Win32 calls are
 //! `berth-shell`'s. It keeps no state of its own besides the registered shortcuts, the
-//! keyboard hook of Win+← and Win+→ ([`win_hook`]), the drag's session and the window in
+//! keyboard hook of Win+← and Win+→ ([`win_hook`]), the drag's session and zones, the window in
 //! front ([`front`], which tells the core when a window in front is maximized or
 //! restored).
 //!
@@ -21,6 +21,7 @@ mod keys;
 mod preview;
 mod win_arrows;
 mod win_hook;
+mod zones;
 
 use std::time::Duration;
 
@@ -32,7 +33,7 @@ use tauri::{AppHandle, Manager};
 use crate::app::{self, Shared};
 use crate::log;
 pub(crate) use front::{front_changed, moved};
-use keys::bindings;
+use keys::{bindings, chorded};
 
 /// How long a placement waits for a maximized window to be restored before placing it
 /// with its maximized geometry.
@@ -134,10 +135,8 @@ pub fn start(app: &AppHandle, snapping_off: bool) {
         }
         Err(e) => {
             log::line(&format!("placement: shortcuts: {e}"));
-            // None registered: the Fenêtres page says so for every one.
-            app.state::<Shared>()
-                .lock()
-                .set_place_keys_taken(PlaceKey::ALL.to_vec());
+            // None registered: the Fenêtres page says so for every place with a chord.
+            app.state::<Shared>().lock().set_place_keys_taken(chorded());
             app::sync_and_publish_later(app);
         }
     }

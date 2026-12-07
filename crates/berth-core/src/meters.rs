@@ -100,7 +100,7 @@ impl History {
     }
 }
 
-/// The system drive.
+/// One drive shown by the System widget.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiskData {
@@ -110,6 +110,19 @@ pub struct DiskData {
     pub free: u64,
     /// Total bytes.
     pub total: u64,
+}
+
+/// The second drive the System widget shows, after the system drive.
+pub const DATA_DRIVE: &str = "D:";
+
+/// The roots the System widget reads, in display order: the system drive, then
+/// [`DATA_DRIVE`] unless it is the system drive.
+pub fn drive_roots(system: &str) -> Vec<String> {
+    let mut roots = vec![system.to_owned()];
+    if !system.eq_ignore_ascii_case(DATA_DRIVE) {
+        roots.push(DATA_DRIVE.to_owned());
+    }
+    roots
 }
 
 /// Data published to the System widget.
@@ -124,8 +137,8 @@ pub struct SystemData {
     pub mem_used: u64,
     /// Total memory, bytes.
     pub mem_total: u64,
-    /// The system drive, if it could be read.
-    pub disk: Option<DiskData>,
+    /// The drives that could be read: the system drive first, then `D:`.
+    pub disks: Vec<DiskData>,
 }
 
 /// Kind of connection.
@@ -224,17 +237,23 @@ mod tests {
     }
 
     #[test]
+    fn the_system_drive_comes_first_then_d() {
+        assert_eq!(drive_roots("C:"), vec!["C:", "D:"]);
+        assert_eq!(drive_roots("d:"), vec!["d:"]);
+    }
+
+    #[test]
     fn system_data_json_matches_the_spec() {
         let d = SystemData {
             cpu: None,
             cpu_history: vec![],
             mem_used: 1,
             mem_total: 2,
-            disk: None,
+            disks: vec![],
         };
         assert_eq!(
             serde_json::to_value(&d).unwrap(),
-            serde_json::json!({"cpu": null, "cpuHistory": [], "memUsed": 1, "memTotal": 2, "disk": null})
+            serde_json::json!({"cpu": null, "cpuHistory": [], "memUsed": 1, "memTotal": 2, "disks": []})
         );
     }
 

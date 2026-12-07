@@ -13,7 +13,10 @@ const data = (over: Partial<SystemData> = {}): SystemData => ({
   cpuHistory: [10, 20, 34],
   memUsed: 19.5 * GO,
   memTotal: 32 * GO,
-  disk: { root: "C:", free: 43 * GO, total: 100 * GO },
+  disks: [
+    { root: "C:", free: 43 * GO, total: 100 * GO },
+    { root: "D:", free: 800 * GO, total: 1000 * GO },
+  ],
   ...over,
 });
 
@@ -29,7 +32,7 @@ test("isHot from 90 %", () => {
   expect(isHot(0, 0)).toBe(false);
 });
 
-test("small shows CPU, RAM and the drive with their percentages", () => {
+test("small shows CPU, RAM and both drives with their percentages", () => {
   show(data());
   expect(screen.getByText("Système")).toBeTruthy();
   expect(screen.getByText("CPU")).toBeTruthy();
@@ -38,10 +41,24 @@ test("small shows CPU, RAM and the drive with their percentages", () => {
   expect(screen.getByText("61 %")).toBeTruthy();
   expect(screen.getByText("C:")).toBeTruthy();
   expect(screen.getByText("57 %")).toBeTruthy();
+  expect(screen.getByText("D:")).toBeTruthy();
+  expect(screen.getByText("20 %")).toBeTruthy();
+  expect(screen.getAllByRole("progressbar")).toHaveLength(4);
+});
+
+test("the bars are thin: 3 px", () => {
+  show(data());
+  for (const bar of screen.getAllByRole("progressbar")) expect(bar.style.height).toBe("3px");
+});
+
+test("without a D: drive, only the system drive shows", () => {
+  show(data({ disks: [{ root: "C:", free: 43 * GO, total: 100 * GO }] }));
+  expect(screen.queryByText("D:")).toBeNull();
+  expect(screen.getAllByRole("progressbar")).toHaveLength(3);
 });
 
 test("a drive at 91 % is amber, a drive at 57 % is blue", () => {
-  const { unmount } = show(data({ disk: { root: "C:", free: 9 * GO, total: 100 * GO } }));
+  const { unmount } = show(data({ disks: [{ root: "C:", free: 9 * GO, total: 100 * GO }] }));
   expect(screen.getByRole("progressbar", { name: "C:" }).innerHTML).toContain("var(--warning)");
   unmount();
   show(data());
@@ -64,11 +81,12 @@ test("wide shows the CPU, its curve, the memory and the free space", () => {
   expect(screen.getByText("CPU 34 %")).toBeTruthy();
   expect(screen.getByText("RAM 19,5 / 32,0 Go")).toBeTruthy();
   expect(screen.getByText("C: 43,0 Go libres")).toBeTruthy();
+  expect(screen.getByText("D: 800,0 Go libres")).toBeTruthy();
   expect(container.querySelectorAll('svg[aria-hidden="true"]').length).toBe(1);
 });
 
 test("wide turns the free space amber from 90 % used", () => {
-  show(data({ disk: { root: "C:", free: 5 * GO, total: 100 * GO } }), "wide");
+  show(data({ disks: [{ root: "C:", free: 5 * GO, total: 100 * GO }] }), "wide");
   const line = screen.getByText("C: 5,0 Go libres");
   expect(line.getAttribute("style")).toContain("var(--warning)");
 });

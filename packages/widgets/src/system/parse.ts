@@ -1,4 +1,4 @@
-/** The system drive: its root (« C: »), and free and total bytes. */
+/** One drive: its root (« C: »), and free and total bytes. */
 export interface DiskData {
   root: string;
   free: number;
@@ -15,12 +15,14 @@ export interface SystemData {
   memUsed: number;
   /** Physical memory, in bytes. */
   memTotal: number;
-  /** The system drive, when it could be read. */
-  disk: DiskData | null;
+  /** The drives that could be read: the system drive first, then « D: ». */
+  disks: DiskData[];
 }
 
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+const isDisk = (v: unknown): v is DiskData =>
+  isRecord(v) && typeof v.root === "string" && isNumber(v.free) && isNumber(v.total);
 
 /**
  * Checks the raw entry of the system widget.
@@ -29,13 +31,11 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
  */
 export function parseSystem(raw: unknown): SystemData | null {
   if (!isRecord(raw)) return null;
-  const { cpu, cpuHistory, memUsed, memTotal, disk } = raw;
+  const { cpu, cpuHistory, memUsed, memTotal, disks } = raw;
   if (cpu !== null && !isNumber(cpu)) return null;
   if (!Array.isArray(cpuHistory) || !cpuHistory.every(isNumber)) return null;
   if (!isNumber(memUsed) || !isNumber(memTotal)) return null;
-  if (disk !== null) {
-    if (!isRecord(disk) || typeof disk.root !== "string" || !isNumber(disk.free) || !isNumber(disk.total)) return null;
-    return { cpu, cpuHistory, memUsed, memTotal, disk: { root: disk.root, free: disk.free, total: disk.total } };
-  }
-  return { cpu, cpuHistory, memUsed, memTotal, disk: null };
+  if (!Array.isArray(disks) || !disks.every(isDisk)) return null;
+  const copies = disks.map(({ root, free, total }) => ({ root, free, total }));
+  return { cpu, cpuHistory, memUsed, memTotal, disks: copies };
 }

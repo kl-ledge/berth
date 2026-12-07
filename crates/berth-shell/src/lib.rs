@@ -5,8 +5,8 @@
 //! index, launching a result or finding its running window, the clipboard and the global
 //! Alt+Space hotkey; both launch through `launch`. For window placement: another
 //! application's window geometry, moving it, a set of global hotkeys, a low-level keyboard
-//! hook, a hook on windows being moved or sized, and Windows' own window arrangement
-//! (Snap).
+//! hook, a hook on windows being moved or sized, whether Ctrl is held, the layer that shows the
+//! drop zones, and Windows' own window arrangement (Snap).
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -66,6 +66,8 @@ mod image;
 #[cfg(windows)]
 mod instance;
 #[cfg(windows)]
+mod key_state;
+#[cfg(windows)]
 mod keyboard_hook;
 #[cfg(windows)]
 mod launch;
@@ -108,6 +110,8 @@ mod window_actions;
 mod window_place;
 #[cfg(windows)]
 mod worker;
+#[cfg(windows)]
+mod zone_layer;
 
 #[cfg(windows)]
 pub use accent::{set_accent, Accent};
@@ -159,6 +163,8 @@ pub use hotkeys::{Chord, HotkeySet};
 #[cfg(windows)]
 pub use instance::{announce_exit, wait_for_exit, PreviousExit};
 #[cfg(windows)]
+pub use key_state::ctrl_held;
+#[cfg(windows)]
 pub use keyboard_hook::{KeyAnswer, KeyEvent, KeyboardHook, Modifiers, NEUTRAL_KEY};
 #[cfg(windows)]
 pub use launch::{launch, Launch};
@@ -169,7 +175,7 @@ pub use media::{MediaAction, MediaWatcher, NowPlaying, ART_MAX_PX};
 #[cfg(windows)]
 pub use message::{ask, show_message};
 #[cfg(windows)]
-pub use meters::{connection_name, cpu_times, if_counters, memory, system_disk};
+pub use meters::{connection_name, cpu_times, disk_space, if_counters, memory, system_drive};
 #[cfg(windows)]
 pub use monitors::{init_dpi_awareness, monitors, Monitor};
 #[cfg(windows)]
@@ -202,3 +208,5 @@ pub use window_actions::{
 };
 #[cfg(windows)]
 pub use window_place::{move_window, placeable, restore_and_wait, window_geometry, WindowGeometry};
+#[cfg(windows)]
+pub use zone_layer::{ZoneLayer, TITLE as ZONES_TITLE};

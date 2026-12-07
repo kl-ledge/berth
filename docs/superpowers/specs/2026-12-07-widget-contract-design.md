@@ -116,9 +116,9 @@ Deux widgets à source, en **petite et large** seulement (`sizes: ["small", "wid
 
 **Système** (`kind: "system"`) — mesure toutes les 2 s.
 
-- Données publiées : `{ cpu: number /* 0..100, toutes les cœurs */, cpuHistory: number[] /* 60 dernières mesures = 2 min */, memUsed: number, memTotal: number /* octets */, disk: { root: string /* "C:" */, free: number, total: number } | null }`.
-- Sources Windows : `GetSystemTimes` (écart entre deux mesures → %), `GlobalMemoryStatusEx`, `GetDiskFreeSpaceExW` sur le lecteur système (`%SystemDrive%`) seulement. Fonctionnalité `windows` à ajouter : `Win32_System_SystemInformation`.
-- Petite : trois lignes CPU, RAM, lecteur système, chacune avec son pourcentage et une barre. Large : le pourcentage CPU, sa courbe sur 2 min, puis « RAM 19,5 / 32 Go » et « C: 61 Go libres ».
+- Données publiées : `{ cpu: number /* 0..100, toutes les cœurs */, cpuHistory: number[] /* 60 dernières mesures = 2 min */, memUsed: number, memTotal: number /* octets */, disks: { root: string /* "C:" */, free: number, total: number }[] /* lecteur système, puis « D: » s'il existe */ }`.
+- Sources Windows : `GetSystemTimes` (écart entre deux mesures → %), `GlobalMemoryStatusEx`, `GetDiskFreeSpaceExW` sur le lecteur système (`%SystemDrive%`), puis sur « D: » ; un lecteur absent ou illisible est omis. Fonctionnalité `windows` à ajouter : `Win32_System_SystemInformation`.
+- Petite : une ligne par mesure (CPU, RAM, lecteur système, « D: »), chacune avec son pourcentage et une barre fine de 3 px. Large : le pourcentage CPU, sa courbe sur 2 min, « RAM 19,5 / 32 Go », puis l'espace libre de chaque lecteur (« C: 61 Go libres », « D: 800 Go libres »).
 - Couleurs : barres en bleu (`--info`) ; un disque plein à 90 % ou plus, ou une RAM à 90 % ou plus, passe en ambre (`--warning`).
 - Avant la deuxième mesure, le CPU affiche « … ».
 

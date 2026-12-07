@@ -19,16 +19,18 @@ pub fn edge_px(dpi_scale: f64) -> i32 {
 /// A drop zone under the pointer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DragZone {
-    /// Index of the screen in the slice given to [`zone_at`].
+    /// Index of the screen in the slice given to [`zone_at`] or
+    /// [`drop_zone_at`](super::drop_zone_at).
     pub monitor: usize,
     /// Place the window would take.
     pub key: PlaceKey,
     /// Another screen touches this edge at the pointer, so the zone waits for
     /// [`SHARED_EDGE_DWELL_MS`](super::SHARED_EDGE_DWELL_MS) before acting.
+    /// Always false for a drop zone under Ctrl.
     pub shared_edge: bool,
 }
 
-fn contains(r: Rect, (x, y): (i32, i32)) -> bool {
+pub(super) fn contains(r: Rect, (x, y): (i32, i32)) -> bool {
     x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
 }
 

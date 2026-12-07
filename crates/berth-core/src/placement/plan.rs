@@ -244,6 +244,25 @@ mod tests {
     }
 
     #[test]
+    fn place_frame_gives_the_bottom_half_of_the_portrait_screen() {
+        let f = Rect {
+            x: -2000,
+            y: 500,
+            w: 800,
+            h: 600,
+        };
+        assert_eq!(
+            place_frame(PlaceKey::BottomHalf, &portrait(), Some(DOCK), 10, f, true),
+            Rect {
+                x: -2145,
+                y: 1951,
+                w: 2130,
+                h: 1874
+            }
+        );
+    }
+
+    #[test]
     fn a_fixed_size_window_centres_in_the_third() {
         let f = Rect {
             x: -2000,
