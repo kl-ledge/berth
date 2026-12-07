@@ -27,10 +27,47 @@ test("every bar command has an intent with its own argument names", async () => 
     [() => intents.sessionAction("emptyRecycleBin"), "session_action", { action: "emptyRecycleBin" }],
     [() => intents.recycleBinIsEmpty(), "recycle_bin_is_empty", undefined],
   ];
+  await expectCalls(calls);
+});
+
+test("every dock command has an intent with its own argument names", async () => {
+  const key = "exe:c:\\a.exe";
+  const shell = { x: 35, y: 0, width: 173, height: 58, viewHeight: 68 };
+  const calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][] = [
+    [() => intents.dockClick(key, true), "dock_click", { key, newInstance: true }],
+    [() => intents.dockIcon("0f"), "dock_icon", { id: "0f" }],
+    [() => intents.dockShell(shell), "dock_shell", { rect: shell }],
+    [() => intents.dockGlass(), "dock_glass", undefined],
+    [() => intents.dockPin(key, true), "dock_pin", { key, pinned: true }],
+    [() => intents.dockSeparator(key, false), "dock_separator", { key, on: false }],
+    [() => intents.dockMove(key, 2), "dock_move", { key, to: 2 }],
+    [() => intents.dockWindows(key), "dock_windows", { key }],
+    [() => intents.dockActivateWindow(4), "dock_activate_window", { id: 4 }],
+    [() => intents.dockClose(key), "dock_close", { key }],
+    [() => intents.setDockPct(130), "set_dock_pct", { pct: 130 }],
+    [() => intents.setDockGap(20), "set_dock_gap", { gap: 20 }],
+    [() => intents.setDockMagnify(false), "set_dock_magnify", { on: false }],
+  ];
+  await expectCalls(calls);
+});
+
+test("the menu commands carry their target", async () => {
+  const target = { kind: "dockApp", key: "exe:c:\\a.exe" } as const;
+  const card = { width: 220, height: 160 };
+  await expectCalls([
+    [() => intents.openMenu(target), "open_menu", { target }],
+    [() => intents.openMenu({ kind: "tile", id: 3 }), "open_menu", { target: { kind: "tile", id: 3 } }],
+    [() => intents.showMenu(target, card), "show_menu", { target, card }],
+    [() => intents.closeMenu(), "close_menu", undefined],
+    [() => intents.openSettings("dock"), "open_settings", { page: "dock" }],
+  ]);
+});
+
+async function expectCalls(calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][]) {
   for (const [call, command, args] of calls) {
     invoke.mockClear();
     await call();
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(invoke.mock.calls[0]).toEqual(args === undefined ? [command] : [command, args]);
   }
-});
+}

@@ -4,6 +4,7 @@ import { intents, type SettingsPage } from "../../lib/ipc";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { About } from "./pages/About";
 import { Appearance } from "./pages/Appearance";
+import { Dock } from "./pages/Dock";
 import { General } from "./pages/General";
 import { TopBar } from "./pages/TopBar";
 import { Windows } from "./pages/Windows";
@@ -17,7 +18,7 @@ import "./pages/pages.css";
 /** Event by which Rust switches the open settings window to another page; its payload is the page. */
 export const SETTINGS_PAGE_EVENT = "berth://settings-page";
 
-const PAGES: readonly string[] = ["appearance", "topbar", "widgets", "windows", "general", "about"];
+const PAGES: readonly string[] = ["appearance", "topbar", "dock", "widgets", "windows", "general", "about"];
 
 /**
  * Whether `value` names a settings page.
@@ -58,6 +59,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
         </button>
         {settings && page === "appearance" && <Appearance settings={settings} />}
         {settings && page === "topbar" && <TopBar settings={settings} />}
+        {settings && page === "dock" && <Dock settings={settings} />}
         {settings && page === "widgets" && <Widgets settings={settings} />}
         {settings && page === "windows" && <Windows settings={settings} />}
         {settings && page === "general" && <General settings={settings} />}

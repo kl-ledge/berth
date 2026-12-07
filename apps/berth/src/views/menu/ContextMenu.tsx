@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { intents } from "../../lib/ipc";
 import type { TileView, WidgetSize } from "../../lib/snapshot";
 import "./menu.css";
+import { close, next, send } from "./rows";
 
 /** The segment's choices, in display order. */
 const SIZES: readonly { size: WidgetSize; label: string }[] = [
@@ -12,27 +13,11 @@ const SIZES: readonly { size: WidgetSize; label: string }[] = [
 
 const NO_ROOM = "Pas de place sur cet écran";
 
-/** Sends a command without waiting; a refusal is logged, the menu closes anyway. */
-function send(name: string, call: Promise<unknown>) {
-  call.catch((error: unknown) => console.error(`${name} refused`, error));
-}
-
-function close() {
-  send("close_menu", intents.closeMenu());
-}
-
 /** The focus stops of the menu, top to bottom: the segment's roving size, then each enabled item. */
 function stops(menu: HTMLElement): HTMLElement[] {
   return Array.from(
     menu.querySelectorAll<HTMLElement>('[role="menuitemradio"][tabindex="0"], [role="menuitem"]:not([aria-disabled="true"])'),
   );
-}
-
-/** The element `step` places after `from` in `list`, wrapping around; the first one when `from` is not in it. */
-function next(list: HTMLElement[], from: Element | null, step: number): HTMLElement | undefined {
-  const at = list.findIndex((element) => element === from);
-  if (at < 0) return list[0];
-  return list[(at + step + list.length) % list.length];
 }
 
 /**

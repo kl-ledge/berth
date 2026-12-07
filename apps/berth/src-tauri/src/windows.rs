@@ -58,6 +58,8 @@ pub enum SettingsPage {
     Appearance,
     /// Top bar size.
     TopBar,
+    /// Dock size, spacing and magnification.
+    Dock,
     /// Widget scale, lock, weather place, gallery.
     Widgets,
     /// Behaviour around other windows: fullscreen.
@@ -73,6 +75,7 @@ impl SettingsPage {
         match self {
             SettingsPage::Appearance => "appearance",
             SettingsPage::TopBar => "topbar",
+            SettingsPage::Dock => "dock",
             SettingsPage::Widgets => "widgets",
             SettingsPage::Windows => "windows",
             SettingsPage::General => "general",

@@ -1,6 +1,6 @@
 //! Windows integration for Berth: monitors, reserved space (top app bars), native bar,
 //! desktop layer, notification area, system media session, guard process, start with Windows,
-//! glass and the run log.
+//! glass, the run log, and for the dock the taskbar's windows, target icons and launching.
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -15,6 +15,10 @@ mod app_info;
 mod appbar;
 #[cfg(windows)]
 mod autostart;
+#[cfg(windows)]
+mod click_through;
+#[cfg(windows)]
+mod com;
 #[cfg(windows)]
 mod desktop_layer;
 #[cfg(windows)]
@@ -38,6 +42,8 @@ mod image;
 #[cfg(windows)]
 mod instance;
 #[cfg(windows)]
+mod launch;
+#[cfg(windows)]
 mod log;
 #[cfg(windows)]
 mod media;
@@ -48,13 +54,18 @@ mod monitors;
 #[cfg(windows)]
 mod paths;
 #[cfg(windows)]
+mod plate;
+#[cfg(windows)]
 mod process;
 #[cfg(windows)]
 mod session;
 #[cfg(windows)]
+mod shell_icon;
+#[cfg(windows)]
 mod status;
 #[cfg(windows)]
 mod system_settings;
+mod task_windows;
 #[cfg(windows)]
 mod taskbar;
 #[cfg(windows)]
@@ -67,9 +78,11 @@ pub use activation::set_no_activate;
 #[cfg(windows)]
 pub use app_info::{app_info, AppInfo};
 #[cfg(windows)]
-pub use appbar::{AppBar, AppBarNotice};
+pub use appbar::{AppBar, AppBarNotice, Edge};
 #[cfg(windows)]
 pub use autostart::set_autostart;
+#[cfg(windows)]
+pub use click_through::set_click_through;
 #[cfg(windows)]
 pub use desktop_layer::{hide, make_desktop_tile, place, set_layer, show, show_at, WindowHandle};
 #[cfg(windows)]
@@ -92,6 +105,8 @@ pub use guard::{restore, run_guard, spawn_guard, GUARD_ARG};
 #[cfg(windows)]
 pub use instance::{announce_exit, wait_for_exit, PreviousExit};
 #[cfg(windows)]
+pub use launch::launch;
+#[cfg(windows)]
 pub use log::{log_line, LOG_CAP};
 #[cfg(windows)]
 pub use media::{MediaAction, MediaWatcher, NowPlaying, ART_MAX_PX};
@@ -102,18 +117,24 @@ pub use monitors::{init_dpi_awareness, monitors, Monitor};
 #[cfg(windows)]
 pub use paths::{run_dir, settings_dir};
 #[cfg(windows)]
+pub use plate::{Plate, TITLE as PLATE_TITLE};
+#[cfg(windows)]
 pub use process::ProcessStamp;
 #[cfg(windows)]
 pub use session::{recycle_bin_is_empty, run_session_action, SessionAction};
 #[cfg(windows)]
+pub use shell_icon::{target_icon_png, DOCK_ICON_PX};
+#[cfg(windows)]
 pub use status::{Network, StatusWatcher, SystemStatus};
 #[cfg(windows)]
 pub use system_settings::{open_settings_page, SettingsPage};
+pub use task_windows::{shows_in_taskbar, task_windows, AppIdentity, TaskWindow, WindowTraits};
 #[cfg(windows)]
 pub use taskbar::{restore_native_taskbar, NativeTaskbar};
 #[cfg(windows)]
 pub use tray::{TrayClick, TrayEvent, TrayHost, TrayIconId, TrayIconInfo};
 #[cfg(windows)]
 pub use window_actions::{
-    act, activate, app_windows, is_maximized, sibling_windows, AppWindow, WindowAction,
+    act, activate, app_windows, is_maximized, is_minimized, sibling_windows, AppWindow,
+    WindowAction,
 };

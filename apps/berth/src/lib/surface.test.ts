@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, test } from "vitest";
-import { applyBenchTheme, glassRadius, windowMargin } from "./surface";
+import { applyBenchTheme, glassRadius, shellShape, windowMargin } from "./surface";
 
 test("an opaque card keeps its shadow margin; a glass card's window is the card", () => {
   expect(windowMargin("opaque")).toEqual({ left: 10, top: 6 });
@@ -30,4 +30,11 @@ test("the glass radius undoes the widget zoom, so it stays DWM's 8 px at every s
   expect(glassRadius(100)).toBe("8px");
   expect(glassRadius(150)).toBe(`${800 / 150}px`);
   expect(glassRadius(75)).toBe(`${800 / 75}px`);
+});
+
+test("the dock's shell is the pill unless a glass surface is known", () => {
+  expect(shellShape(undefined)).toBe("pill");
+  expect(shellShape("opaque")).toBe("pill");
+  expect(shellShape("translucent")).toBe("glass");
+  expect(shellShape("liquid")).toBe("glass");
 });

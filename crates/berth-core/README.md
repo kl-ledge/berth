@@ -8,4 +8,8 @@ Public interface: `core::Core` (state, intents, snapshot, weather refresh cycle:
 
 Top bar (`bar`): geometry (`bar_height`, `bar_rect`, `open_rect`), fullscreen memory (`Fullscreen`, `Observation`, `WindowId`: one covering window per monitor), notification area (`TrayKey`, `TrayIcon`, `tray_name`: the tooltip's first non-blank line, else the application's name; `tray_view` into a `TrayView` of pinned and overflow icons) and status (`StatusView` with `VolumeView`, `NetworkView`, `BatteryView`). The matching `Core` intents: `bar_layout` (one `BarPlacement` per monitor, hidden where a window is fullscreen), `set_bar_pct`, `observe_window`, `set_active_app`, `set_tray`, `pin_tray` and `set_status`.
 
+Dock (`dock`): stable identity (`AppKey`), stored entries (`DockEntry`, `default_dock`, `normalize`) and what the dock shows (`RunningApp`, `dock_view` into `DockItemView` items of a `DockView`). The matching `Core` intents: `set_running`, `set_active_key`, `set_pinned_icon`, `dock_pin`, `dock_separator`, `dock_move`, `dock_target`, `set_dock_pct`, `set_dock_gap` and `set_dock_magnify`; they refuse an app that is neither pinned nor running with `Refusal::UnknownApp`.
+
+Dock geometry (`dock::geometry`): `dock_reserve` (the strip at the bottom of the monitor's full bounds, full width), `dock_rect` (the dock window, centred, wider than the shell for the magnifier) and `hover_rect` (the same bottom edge, raised). `work_area_clears_strip` says whether a work area already ends at that strip; `StripCatchUp` holds tile placement until it does, after the strip was lost. `Core::dock_layout` returns the rectangles with the monitor and visibility as a `DockPlacement`.
+
 Test: `tools/win/berth-win cargo test -p berth-core`.

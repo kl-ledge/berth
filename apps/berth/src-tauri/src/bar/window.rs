@@ -1,4 +1,4 @@
-//! Creation of a bar window and of the hidden window that owns every bar.
+//! Creation of a bar window and of the hidden window that owns every bar and the dock.
 //!
 //! Only builds windows; registering the app bar and placing it is [`super`]'s job.
 
@@ -10,7 +10,8 @@ use crate::windows::native_handle;
 /// Start of every bar window's label; the capability `bar-*` matches it.
 pub const LABEL_PREFIX: &str = "bar-";
 
-/// Label of the hidden owner of the bars. Outside `bar-*`, so it gets no permission.
+/// Label of the hidden owner of the bars and the dock. Outside `bar-*` and `dock`, so it
+/// gets no permission.
 const OWNER_LABEL: &str = "owner";
 
 /// Opens bar window `label`, hidden, and returns its handle.
@@ -61,10 +62,10 @@ pub fn create(app: &AppHandle, label: &str) -> tauri::Result<WindowHandle> {
     Ok(handle)
 }
 
-/// The hidden owner of the bars, created on first use and never shown. It refuses to
-/// close: Windows destroys owned windows with their owner, every bar included.
+/// The hidden owner of the bars and the dock, created on first use and never shown. It
+/// refuses to close: Windows destroys owned windows with their owner, every bar included.
 /// Source: <https://learn.microsoft.com/windows/win32/winmsg/window-features#owned-windows>
-fn owner(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+pub(crate) fn owner(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     if let Some(owner) = app.get_webview_window(OWNER_LABEL) {
         return Ok(owner);
     }

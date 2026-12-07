@@ -93,6 +93,52 @@ fn read_icon(info: &ICONINFO) -> Option<Vec<u8>> {
     encode_png(&rgba, width as u32, height as u32)
 }
 
+/// The image of a 32-bit `bitmap` as PNG, at its own size, top row first whatever the
+/// bitmap's own row order (`pixels` asks for top-down rows). `None` when the handle is not
+/// a bitmap or a side exceeds 1024 px. The caller keeps and deletes the bitmap.
+///
+/// Its alpha is taken as premultiplied unless a colour channel exceeds its alpha, which
+/// premultiplied data never does. Microsoft Learn does not document the alpha format of
+/// the bitmap `IShellItemImageFactory::GetImage` returns; with `SIIGBF_ICONONLY`, the
+/// icons of Explorer and of Settings measured straight on Windows 11 (lot 3 probe):
+/// <https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-ishellitemimagefactory-getimage>
+pub(crate) fn bitmap_png(bitmap: HBITMAP) -> Option<Vec<u8>> {
+    let (width, height) = bitmap_size(bitmap)?;
+    // A top-down DIB section may report a negative height.
+    let height = height.abs();
+    if !(1..=1024).contains(&width) || !(1..=1024).contains(&height) {
+        return None;
+    }
+    // SAFETY: a memory DC compatible with the screen, deleted below.
+    let dc = unsafe { CreateCompatibleDC(None) };
+    if dc.is_invalid() {
+        return None;
+    }
+    let read = pixels(dc, bitmap, width, height);
+    // SAFETY: created above, deleted once.
+    let _ = unsafe { DeleteDC(dc) };
+    let mut rgba = read?;
+    to_rgba(&mut rgba, None);
+    unpremultiply(&mut rgba);
+    // Within 1..=1024, checked above.
+    encode_png(&rgba, width as u32, height as u32)
+}
+
+/// Turns premultiplied RGBA into straight RGBA in place; leaves pixels untouched when some
+/// colour channel exceeds its alpha, proof that they were straight already.
+fn unpremultiply(rgba: &mut [u8]) {
+    let px = rgba.as_chunks_mut::<4>().0;
+    if px.iter().any(|p| p[..3].iter().any(|&c| c > p[3])) {
+        return;
+    }
+    for p in px.iter_mut().filter(|p| p[3] != 0 && p[3] != 255) {
+        let a = u32::from(p[3]);
+        for c in &mut p[..3] {
+            *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8;
+        }
+    }
+}
+
 fn bitmap_size(bitmap: HBITMAP) -> Option<(i32, i32)> {
     let mut bm = BITMAP::default();
     // SAFETY: `bm` is a writable BITMAP whose size is passed with it.
@@ -127,7 +173,7 @@ fn pixels(dc: HDC, bitmap: HBITMAP, width: i32, height: i32) -> Option<Vec<u8>> 
     };
     let mut out = vec![0u8; width as usize * height as usize * 4];
     // SAFETY: `out` holds exactly `height` rows of `width` 32-bit pixels, the format
-    // `info` asks for; the bitmap is selected into no DC (GetIconInfo's own copy).
+    // `info` asks for; the bitmap is selected into no DC (a copy or a bitmap handed to us).
     let rows = unsafe {
         GetDIBits(
             dc,
@@ -191,6 +237,20 @@ mod tests {
         let mask = [0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0];
         to_rgba(&mut px, Some(&mask));
         assert_eq!(px, [3, 2, 1, 255, 6, 5, 4, 0]);
+    }
+
+    #[test]
+    fn premultiplied_alpha_is_undone() {
+        let mut px = vec![64, 32, 0, 128, 10, 20, 30, 255, 0, 0, 0, 0];
+        unpremultiply(&mut px);
+        assert_eq!(px, [128, 64, 0, 128, 10, 20, 30, 255, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn straight_alpha_is_left_alone() {
+        let mut px = vec![200, 32, 0, 128, 10, 20, 30, 255];
+        unpremultiply(&mut px);
+        assert_eq!(px, [200, 32, 0, 128, 10, 20, 30, 255]);
     }
 
     #[test]

@@ -181,3 +181,23 @@ fn sibling_windows_include_the_windows_of_the_same_executable() {
         .iter()
         .all(|w| !is_shell_class(&class_name(w.window.hwnd()))));
 }
+
+#[test]
+fn is_minimized_follows_the_window_and_a_stale_one_is_not() {
+    let hwnd = popup(w!("berth-shell minimized"), None, true);
+    let window = WindowHandle(hwnd.0 as isize);
+    let shown = is_minimized(window);
+    // SAFETY: a window of this thread; SW_SHOWMINNOACTIVE minimizes without activating.
+    let _ = unsafe {
+        ShowWindow(
+            hwnd,
+            windows::Win32::UI::WindowsAndMessaging::SW_SHOWMINNOACTIVE,
+        )
+    };
+    let minimized = is_minimized(window);
+    // SAFETY: created on this thread by `popup`.
+    let _ = unsafe { DestroyWindow(hwnd) };
+    assert!(!shown);
+    assert!(minimized);
+    assert!(!is_minimized(window));
+}

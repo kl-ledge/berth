@@ -1,5 +1,7 @@
-/* The tile menu, after the mockup's `.mi` rows (docs/mockups/berth-proto.dc.html).
-   Card 232 × 212 at (8, 0) in its window; the window's margin holds the shadow. */
+/* The context menus, after the mockup's `.mi` rows (docs/mockups/berth-proto.dc.html).
+   The card sits at (8, 0) in its window, which Rust fits to the card plus the margin
+   that holds the shadow: 8 px on each side, 28 px below. The tile menu's card is
+   232 × 212; a dock menu's is 220 wide, as tall as its rows. */
 .berth-menu {
   position: fixed;
   left: 8px;
@@ -91,4 +93,40 @@ button.berth-mi[aria-disabled="true"]:hover {
 
 .berth-seg button:focus-visible {
   box-shadow: 0 0 0 1px var(--at-coral);
+}
+
+/* A dock menu, after the mockup's menu above the dock: 220 wide, the app's name on top. */
+.berth-menu.berth-dock-menu {
+  width: 220px;
+}
+
+.berth-mh {
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--at-ink2);
+}
+
+/* A long list of windows scrolls rather than pushing the actions off the screen. */
+.berth-dock-windows {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+/* The window in front, in a list of windows (the bar's « Fenêtre » menu, a dock menu). */
+.berth-mi-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.berth-mi-dot[data-current="true"] {
+  background: var(--at-coral);
+}
+
+@media (forced-colors: active) {
+  .berth-mi-dot[data-current="true"] {
+    background: CanvasText;
+  }
 }

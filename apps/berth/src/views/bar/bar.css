@@ -139,20 +139,9 @@ button.bb:focus-visible {
    its acrylic, as it would frost the whole grown rectangle (bar/panel.rs). Without it,
    the strip and the panels stand on a full base, since a see-through tint over a white
    window brings the secondary ink under 4.5:1 (R19): translucent panels stay opaque, and
-   liquid ones wear the liquid dress on its full base. */
-:root {
-  --liquid-hairline: var(--liquid-line);
-  --bar-liquid-tint: var(--liquid-tint);
-}
-
-/* The white hairline vanishes on the light full base; the light theme's own line shows.
-   Behind the strip, the light acrylic measured greyer than behind the tiles: at the
-   tiles' 80 % the date's secondary ink measured 3.93:1 (bench, 2026-12-07), so the
-   strip's light tint is raised to 92 %, by the same rule as the tiles (ADR 0004). */
-:root:not([data-theme="dark"]) {
-  --liquid-hairline: var(--at-line2);
-  --bar-liquid-tint: 92%;
-}
+   liquid ones wear the liquid dress on its full base. The strip's hairline and light
+   tint (`--liquid-hairline`, `--bar-liquid-tint`) are in berth.css; the dock shares the
+   hairline only. */
 
 :root[data-surface="translucent"] .berth-bar[data-glass="on"] {
   background: var(--translucent-fill);
@@ -193,23 +182,8 @@ button.bb:focus-visible {
   font-size: 12px;
 }
 
-.berth-mi-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
-}
-
-.berth-mi-dot[data-current="true"] {
-  background: var(--at-coral);
-}
-
 @media (forced-colors: active) {
   button.bb:focus-visible {
     outline-color: Highlight;
-  }
-
-  .berth-mi-dot[data-current="true"] {
-    background: CanvasText;
   }
 }

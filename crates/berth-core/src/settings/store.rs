@@ -242,24 +242,36 @@ mod tests {
     }
 
     #[test]
-    fn v1_file_loads_as_v2_without_being_rewritten() {
+    fn v1_file_loads_as_v3_without_being_rewritten() {
         let (_d, path) = file();
         let text = r#"{"version":1,"widgetPct":120}"#;
         fs::write(&path, text).unwrap();
         match load(&path).unwrap() {
-            LoadOutcome::Loaded(s) => assert_eq!(s.version, 2),
+            LoadOutcome::Loaded(s) => assert_eq!(s.version, 3),
             other => panic!("unexpected {other:?}"),
         }
         assert_eq!(fs::read_to_string(&path).unwrap(), text);
     }
 
     #[test]
-    fn version_3_is_newer() {
+    fn version_4_is_newer() {
         let (_d, path) = file();
-        fs::write(&path, r#"{"version":3}"#).unwrap();
+        fs::write(&path, r#"{"version":4}"#).unwrap();
         assert!(matches!(
             load(&path).unwrap(),
-            LoadOutcome::Newer { found: 3 }
+            LoadOutcome::Newer { found: 4 }
         ));
+    }
+
+    #[test]
+    fn v2_file_loads_as_v3_without_being_rewritten() {
+        let (_d, path) = file();
+        let text = r#"{"version":2,"barPct":120}"#;
+        fs::write(&path, text).unwrap();
+        match load(&path).unwrap() {
+            LoadOutcome::Loaded(s) => assert_eq!(s.version, 3),
+            other => panic!("unexpected {other:?}"),
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
     }
 }

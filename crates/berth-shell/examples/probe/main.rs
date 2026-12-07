@@ -17,7 +17,8 @@
 //! screen's scale (40 px at 125 %, 48 px at 150 %), prints the rectangle granted to each
 //! and every notice for 30 seconds, then releases them. It changes the work area of every
 //! screen while it runs. `--with-tray` also runs the tray spy in the probe's process, as
-//! the app does.
+//! the app does. `--appbar bottom <px>` reserves `<px>` physical pixels at the bottom of the
+//! primary screen only.
 //!
 //! With `--hide-taskbar`: hides the native taskbar for 60 seconds, prints each time it is
 //! hidden again (the `taskbar:` lines of the run log, with the delay since the taskbar
@@ -29,11 +30,21 @@
 //! and writes their images to `%TEMP%\berth-trial\test\tray\`; `--click <exe> left|right`
 //! then clicks the first icon of that executable. While it runs, every application sends
 //! its icons to the probe, which passes them on to Explorer.
+//!
+//! With `--dock`: lists the windows the taskbar would show and writes dock icons as PNG
+//! under `%TEMP%\berth-lot3-test`. It only reads windows.
+//!
+//! With `--dock-events <seconds>`: prints each `WindowsChanged` while it opens an Explorer
+//! window on `%TEMP%\berth-lot3-test`, checks it is listed, then closes that window only.
 
 #[cfg(windows)]
 mod actions;
 #[cfg(windows)]
 mod appbar;
+#[cfg(windows)]
+mod dock;
+#[cfg(windows)]
+mod dock_events;
 #[cfg(windows)]
 mod events;
 #[cfg(windows)]
@@ -62,6 +73,10 @@ fn main() -> std::io::Result<()> {
         tray::run()
     } else if std::env::args().any(|arg| arg == "--status") {
         status::run()
+    } else if std::env::args().any(|arg| arg == "--dock-events") {
+        dock_events::run()
+    } else if std::env::args().any(|arg| arg == "--dock") {
+        dock::run()
     } else if std::env::args().any(|arg| arg == "--media") {
         media::run()
     } else {

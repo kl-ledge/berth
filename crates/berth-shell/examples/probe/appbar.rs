@@ -1,8 +1,9 @@
-//! `--appbar`: a plain app bar at the top of every screen for 30 seconds.
+//! `--appbar [bottom <thickness_px>]`: a plain app bar for 30 seconds, at the top of every
+//! screen (the default), or at the bottom of the primary screen with a fixed thickness.
 
 use std::time::{Duration, Instant};
 
-use berth_shell::{monitors, AppBar, WindowHandle};
+use berth_shell::{monitors, AppBar, Edge, WindowHandle};
 use windows::core::w;
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::CreateSolidBrush;
@@ -21,23 +22,49 @@ pub fn run() -> std::io::Result<()> {
         .transpose()?;
     std::thread::sleep(Duration::from_millis(500));
     let start = Instant::now();
+    let args: Vec<String> = std::env::args().collect();
+    let bottom = args
+        .iter()
+        .position(|arg| arg == "bottom")
+        .map(|at| {
+            args.get(at + 1)
+                .and_then(|px| px.parse::<i32>().ok())
+                .ok_or_else(|| std::io::Error::other("usage: --appbar bottom <thickness_px>"))
+        })
+        .transpose()?;
+    let edge = if bottom.is_some() {
+        Edge::Bottom
+    } else {
+        Edge::Top
+    };
     let mut bars = Vec::new();
-    for (n, monitor) in monitors().into_iter().enumerate() {
-        let (x, y, width, _) = monitor.bounds;
+    for (n, monitor) in monitors()
+        .into_iter()
+        .enumerate()
+        .filter(|(_, m)| bottom.is_none() || m.primary)
+    {
+        let (x, y, width, screen_height) = monitor.bounds;
         // The bar height of `berth-core::bar::bar_height` at 100 %; berth-shell does not
         // depend on berth-core.
-        let height = (32.0 * monitor.dpi_scale).round() as i32;
+        let height = bottom.unwrap_or((32.0 * monitor.dpi_scale).round() as i32);
+        let top = if edge == Edge::Bottom {
+            y + screen_height - height
+        } else {
+            y
+        };
         let window = create(n)?;
-        let bar = AppBar::register(window, move |notice| {
+        let bar = AppBar::register(window, edge, move |notice| {
             println!("{:>6} ms  bar {n}: {notice:?}", start.elapsed().as_millis());
         })?;
-        let granted = bar.set_rect((x, y, width, height));
+        // Shown first: Explorer moves an app bar window shown after `set_rect` to just
+        // above its own reservation (lot 3 bench), which would skew the measures.
         // SAFETY: `window` was just created on this thread.
         let _ = unsafe { ShowWindow(HWND(window.0 as *mut _), SW_SHOWNOACTIVATE) };
+        let granted = bar.set_rect((x, top, width, height));
         println!(
             "bar {n} {window:?} on {}: asked {:?}, granted {granted:?}",
             monitor.device,
-            (x, y, width, height)
+            (x, top, width, height)
         );
         bars.push((window, bar));
     }

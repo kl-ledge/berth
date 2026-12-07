@@ -23,7 +23,7 @@ test("a right click opens the tile menu instead of the webview's", async () => {
   const event = createEvent.contextMenu(tile);
   fireEvent(tile, event);
   expect(event.defaultPrevented).toBe(true);
-  expect(invoke).toHaveBeenCalledWith("open_menu", { id: 1 });
+  expect(invoke).toHaveBeenCalledWith("open_menu", { target: { kind: "tile", id: 1 } });
 });
 
 test("a left press on a tile closes an open menu, which keeps the focus otherwise", async () => {

@@ -10,11 +10,11 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowLongW, IsIconic, IsWindow, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
+    EnumWindows, GetWindowLongW, IsWindow, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
 };
 
 use super::shell::is_shell_class;
-use super::{listed_title, sibling_windows};
+use super::{is_minimized, listed_title, sibling_windows};
 use crate::focus::{foreground_window, give_foreground, is_own_window};
 use crate::fullscreen::{class_name, is_cloaked};
 use crate::WindowHandle;
@@ -65,11 +65,6 @@ pub(super) fn hand_on(closed: WindowHandle, siblings: &[WindowHandle]) {
     if let Some(next) = next_in_front(&others, may_take, window_below()) {
         give_foreground(next);
     }
-}
-
-fn is_minimized(window: WindowHandle) -> bool {
-    // SAFETY: a window handle by value; a stale handle answers false.
-    unsafe { IsIconic(window.hwnd()) }.as_bool()
 }
 
 /// The windows of `closed`'s application, topmost first, `closed` included.

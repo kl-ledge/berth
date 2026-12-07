@@ -14,12 +14,12 @@ use std::path::Path;
 
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
-use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
 use windows::Win32::UI::Shell::{SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON};
 use windows::Win32::UI::WindowsAndMessaging::{
     DestroyIcon, GetWindowTextW, GetWindowThreadProcessId,
 };
 
+use crate::com::Com;
 use crate::image::icon_png;
 use crate::process::image_path;
 use crate::WindowHandle;
@@ -41,7 +41,7 @@ pub struct AppInfo {
 /// Reads the application that owns `window`; `None` when the window is gone or Windows
 /// does not reveal the executable of its process (a protected process).
 pub fn app_info(window: WindowHandle) -> Option<AppInfo> {
-    let _com = Mta::join();
+    let _com = Com::mta();
     let mut pid = 0u32;
     // SAFETY: `pid` is a valid out-pointer; a stale handle leaves it at 0.
     unsafe { GetWindowThreadProcessId(window.hwnd(), Some(&mut pid)) };
@@ -62,32 +62,9 @@ pub fn app_info(window: WindowHandle) -> Option<AppInfo> {
     })
 }
 
-/// The MTA, joined for the length of a call by a thread that had not joined COM.
-struct Mta {
-    joined: bool,
-}
-
-impl Mta {
-    fn join() -> Mta {
-        // SAFETY: no pointers. S_OK and S_FALSE both count once and are balanced in `drop`;
-        // RPC_E_CHANGED_MODE (the thread is in an STA, so COM is ready) is not balanced.
-        let joined = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
-        Mta { joined }
-    }
-}
-
-impl Drop for Mta {
-    fn drop(&mut self) {
-        if self.joined {
-            // SAFETY: balances the successful CoInitializeEx of `join` on this thread.
-            unsafe { CoUninitialize() };
-        }
-    }
-}
-
 /// Whether the executable is the host of Store applications, whose own description says
 /// nothing about the application inside.
-fn is_frame_host(path: &str) -> bool {
+pub(crate) fn is_frame_host(path: &str) -> bool {
     Path::new(path)
         .file_name()
         .is_some_and(|n| n.eq_ignore_ascii_case("ApplicationFrameHost.exe"))

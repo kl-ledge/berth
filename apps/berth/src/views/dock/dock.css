@@ -1,0 +1,218 @@
+/* The dock, after the mockup (docs/mockups/berth-proto.dc.html, berth-proto-clair.dc.html):
+   opaque pill 22 px radius, 1 px hairline, floating 10 px above the bottom edge; padding
+   0 16 13, so the shell is icon + 26 high and icons rise above it when magnified. The
+   widths match `berth-core::dock::geometry::shell_width`, which sizes the window: the
+   hairline is a ring, not a border, and the separator is 9 px wide. */
+.berth-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 10px;
+}
+
+.berth-dock-shell {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 16px 13px;
+  border-radius: 22px;
+  background: var(--at-card);
+  box-shadow:
+    0 0 0 1px var(--at-line2),
+    0 14px 34px -12px rgba(0, 0, 0, 0.75);
+}
+
+/* Surfaces (ADR 0004, 0007), as on the tiles (berth.css). Under a glass surface the shell
+   is a card over a glass plate that Rust fits under it: DWM rounds the plate at 8 logical
+   px (`--glass-radius`) and draws its shadow, so the shell takes that radius, drops its
+   own shadow, and keeps its rings inside, on the plate. It is see-through only while Rust
+   reports the plate's acrylic (`data-glass`); without it, it stands on a full base (R19).
+   Translucent: card at 70 %. Liquid glass: the tiles' tint (light: card at 80 %; dark:
+   #12100c at 90 %, sheen halved), light top edge, white ring at 26 %. The bar's light
+   tint of 92 % (R20) is not taken: it was raised for the date's secondary ink, a text,
+   and no secondary ink text stands on the shell, only the open-app dot, a graphic that
+   needs 3:1, which the bar's worst measure at 80 % (3.93:1) already gives. */
+.berth-dock-shell[data-shape="glass"] {
+  border-radius: var(--glass-radius, 8px);
+  box-shadow: inset 0 0 0 1px var(--at-line2);
+}
+
+:root[data-surface="translucent"] .berth-dock-shell[data-glass="on"] {
+  background: var(--translucent-fill);
+}
+
+:root[data-surface="liquid"] .berth-dock-shell {
+  background: var(--liquid-solid);
+  box-shadow:
+    inset 0 0 0 1px var(--liquid-hairline),
+    var(--liquid-edge);
+}
+
+:root[data-surface="liquid"] .berth-dock-shell[data-glass="on"] {
+  background: var(--liquid-fill);
+  box-shadow:
+    inset 0 0 0 1px var(--liquid-line),
+    var(--liquid-edge);
+}
+
+/* The name's pill stands over the bare desktop, out of the plate: always a full base. */
+:root[data-surface="liquid"] .dk .tip {
+  background: var(--liquid-solid);
+  box-shadow:
+    0 0 0 1px var(--liquid-hairline),
+    var(--liquid-edge);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-surface="translucent"] .berth-dock-shell[data-glass="on"] {
+    background: var(--at-card);
+  }
+
+  :root[data-surface="liquid"] .berth-dock-shell[data-glass="on"] {
+    background: var(--liquid-solid);
+  }
+}
+
+.dk {
+  position: relative;
+  display: flex;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: default;
+  transition:
+    width 0.1s linear,
+    height 0.1s linear;
+}
+
+.dk img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Raised tile with the app's initial, while its icon has not come. */
+.dk-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 24%;
+  background: var(--at-raise);
+  box-shadow: inset 0 0 0 1px var(--at-line2);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* The name above the hovered icon; the window stands tall enough for it (ADR 0007), but only
+   round(1.1 × icon) beyond the shell, so `--tip-shift` (tip.ts) moves it inward at the sides. */
+.dk .tip {
+  position: absolute;
+  left: 50%;
+  top: -34px;
+  transform: translate(calc(-50% + var(--tip-shift, 0px)), 4px);
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: var(--at-card);
+  box-shadow: 0 0 0 1px var(--at-line2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.15s ease,
+    transform 0.2s ease;
+}
+
+.dk:hover .tip {
+  opacity: 1;
+  transform: translate(calc(-50% + var(--tip-shift, 0px)), 0);
+}
+
+/* Open: a 4 px grey dot 9 px under the icon; in front: a 12 × 3 coral line. */
+.dk .dot {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--at-ink2);
+}
+
+.dk[data-on="true"] .dot {
+  width: 12px;
+  height: 3px;
+  margin-left: -6px;
+  background: var(--at-coral);
+}
+
+.sp {
+  flex: none;
+  box-sizing: border-box;
+  width: 9px;
+  height: 30px;
+  margin-bottom: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(var(--at-line2), var(--at-line2)) center / 1px 100% no-repeat;
+  cursor: default;
+}
+
+button.sp:hover {
+  background: linear-gradient(var(--at-coral), var(--at-coral)) center / 1px 100% no-repeat;
+}
+
+/* During a drag (useDockDrag.ts) the neighbours slide aside in 150 ms; the dragged app
+   follows the pointer, above them, and no name shows. Out of a drag nothing animates its
+   place, so the new order from the snapshot does not slide in from the old one. */
+.berth-dock-shell[data-dragging="true"] .dk,
+.berth-dock-shell[data-dragging="true"] .sp {
+  transition:
+    width 0.1s linear,
+    height 0.1s linear,
+    transform 0.15s ease;
+}
+
+.berth-dock-shell[data-dragging="true"] .dk[data-dragging="true"] {
+  z-index: 1;
+  transition:
+    width 0.1s linear,
+    height 0.1s linear;
+}
+
+.berth-dock-shell[data-dragging="true"] .tip {
+  opacity: 0;
+}
+
+.dk:focus,
+.sp:focus {
+  outline: none;
+}
+
+.dk:focus-visible,
+.sp:focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dk,
+  .dk .tip,
+  .berth-dock-shell[data-dragging="true"] .dk,
+  .berth-dock-shell[data-dragging="true"] .sp {
+    transition: none;
+  }
+}

@@ -30,6 +30,7 @@ const server = http.createServer((req, res) => {
 const SHOTS = [
   { name: "appearance", page: "appearance" },
   { name: "topbar", page: "topbar" },
+  { name: "dock", page: "dock" },
   { name: "widgets", page: "widgets" },
   { name: "windows", page: "windows" },
   { name: "widgets-search", page: "widgets", search: "Paris" },

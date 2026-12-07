@@ -14,7 +14,7 @@ export function Windows({ settings }: { settings: SettingsView }) {
     <Page title="Fenêtres" subtitle="">
       <Group>
         <Switch
-          label="Masquer la barre en plein écran"
+          label="Masquer la barre et le dock en plein écran"
           description="F11 ou une vidéo en plein écran prennent tout l'écran."
           checked={settings.fullscreenHidesBar}
           onChange={(on) => send("set_fullscreen_hides_bar", intents.setFullscreenHidesBar(on))}

@@ -6,12 +6,15 @@
 //! the session) runs on a blocking task, never under the core lock.
 //!
 //! Here: the snapshot, the settings window, start with Windows and quitting. The tiles are
-//! in [`widgets`], the bar in [`bar`], the notification area and the active application in
-//! [`tray`], the session in [`session`].
+//! in [`widgets`], the context menus in [`menu`], the bar in [`bar`], the dock in [`dock`],
+//! the notification area and the active application in [`tray`], the session in
+//! [`session`].
 //!
 //! [`app::intent`]: crate::app::intent
 
 pub mod bar;
+pub mod dock;
+pub mod menu;
 pub mod session;
 pub mod tray;
 pub mod widgets;

@@ -178,12 +178,16 @@ pub fn is_maximized(window: WindowHandle) -> bool {
 /// Windows grants the foreground under the conditions documented on [`give_foreground`];
 /// otherwise the window's taskbar button flashes instead.
 pub fn activate(window: WindowHandle) {
-    let hwnd = window.hwnd();
-    // SAFETY: a window handle by value; a stale handle answers false.
-    if unsafe { IsIconic(hwnd) }.as_bool() {
-        show_async(hwnd, SW_RESTORE);
+    if is_minimized(window) {
+        show_async(window.hwnd(), SW_RESTORE);
     }
     give_foreground(window);
+}
+
+/// Whether `window` is minimized; `false` for a window that no longer exists.
+pub fn is_minimized(window: WindowHandle) -> bool {
+    // SAFETY: a window handle by value; a stale handle answers false.
+    unsafe { IsIconic(window.hwnd()) }.as_bool()
 }
 
 struct Collected {

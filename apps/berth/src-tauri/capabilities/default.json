@@ -25,6 +25,9 @@
     "allow-show-menu",
     "allow-close-menu",
     "allow-set-bar-pct",
+    "allow-set-dock-pct",
+    "allow-set-dock-gap",
+    "allow-set-dock-magnify",
     "allow-set-fullscreen-hides-bar"
   ]
 }

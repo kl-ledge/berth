@@ -87,3 +87,31 @@ test("isSnapshot accepts a bar with an app and tray icons", () => {
   expect(isSnapshot({ ...fixture, bar })).toBe(true);
   expect(isSnapshot({ ...fixture, bar: { ...bar, tray: { pinned: [{ key: 1 }], hidden: [] } } })).toBe(false);
 });
+
+test("the fixture carries a dock of two pinned apps, a separator and a running app in front", () => {
+  const { items, ...look } = fixture.dock;
+  expect(look).toEqual({ pct: 100, gap: 12, magnify: true });
+  expect(items.map((i) => (i.kind === "app" ? [i.name, i.pinned, i.running, i.active] : [i.kind, i.removable]))).toEqual([
+    ["Explorateur de fichiers", true, false, false],
+    ["separator", true],
+    ["Bloc-notes", true, false, false],
+    ["separator", false],
+    ["Terminal", false, true, true],
+  ]);
+  expect(fixture.settings).toMatchObject({ dockPct: 100, dockGap: 12, dockMagnify: true });
+});
+
+test("isSnapshot rejects a malformed dock", () => {
+  const app = fixture.dock.items[0];
+  for (const dock of [
+    undefined,
+    { ...fixture.dock, items: [{ kind: "spacer" }] },
+    { ...fixture.dock, items: [{ ...app, pinned: "yes" }] },
+    { ...fixture.dock, items: [{ ...app, iconId: 3 }] },
+    { ...fixture.dock, items: [{ kind: "separator", removable: true, after: 1 }] },
+    { ...fixture.dock, magnify: 1 },
+  ]) {
+    expect(isSnapshot({ ...fixture, dock })).toBe(false);
+  }
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, dockGap: "12" } })).toBe(false);
+});

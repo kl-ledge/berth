@@ -17,6 +17,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use berth_core::bar::{Observation, WindowId};
 use berth_core::core::{Core, Refusal};
+use berth_core::dock::StripCatchUp;
 use berth_core::layout::{primary_of, MonitorId, MonitorInfo, Rect};
 use berth_core::settings;
 use berth_core::snapshot::Snapshot;
@@ -25,6 +26,7 @@ use tauri::{App, AppHandle, Manager};
 
 use crate::bar;
 use crate::bar::hold::{self, Seen};
+use crate::dock;
 use crate::foreground::{self, ActiveState};
 use crate::front::{self, FrontState};
 use crate::lifecycle;
@@ -43,6 +45,8 @@ pub struct Shared {
     core: Mutex<Core>,
     desktop_in_front: AtomicBool,
     settings_path: PathBuf,
+    /// After Explorer restarts, tile placement waits until the dock strip is back.
+    strip_catch_up: Mutex<StripCatchUp>,
 }
 
 impl Shared {
@@ -58,6 +62,13 @@ impl Shared {
 
     pub(crate) fn desktop_in_front(&self) -> bool {
         self.desktop_in_front.load(Ordering::SeqCst)
+    }
+
+    /// The decision that holds tile placement until the dock strip is reserved again.
+    pub(crate) fn strip_catch_up(&self) -> MutexGuard<'_, StripCatchUp> {
+        self.strip_catch_up
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Writes the settings; a failure (such as a sharing violation on the
@@ -125,13 +136,19 @@ pub fn setup(app: &mut App) {
         core: Mutex::new(Core::new(settings, monitors, env!("CARGO_PKG_VERSION"))),
         desktop_in_front: AtomicBool::new(false),
         settings_path,
+        strip_catch_up: Mutex::new(StripCatchUp::default()),
     };
-    let (placed, surface, bars) = {
+    let (placed, surface, bars, dock_placement) = {
         let core = shared.lock();
         if save_now {
             shared.save(&core);
         }
-        (core.placed(), core.settings().surface, core.bar_layout())
+        (
+            core.placed(),
+            core.settings().surface,
+            core.bar_layout(),
+            core.dock_layout(),
+        )
     };
     app.manage(shared);
     app.manage(Tiles::default());
@@ -148,6 +165,7 @@ pub fn setup(app: &mut App) {
     weather_http::spawn_refresh(app.handle().clone());
     media::start(app.handle());
     tray::start(app.handle());
+    dock::running::start(app.handle());
     status::start(app.handle());
     let handle = app.handle().clone();
     match EventListener::spawn(move |event| on_event(&handle, event)) {
@@ -158,6 +176,7 @@ pub fn setup(app: &mut App) {
         Err(e) => log::line(&format!("event listener: {e}")),
     }
     bar::sync_bars(app.handle(), &bars, surface);
+    dock::sync_dock(app.handle(), &dock_placement, surface);
     windows::sync(app.handle(), &placed, surface, false);
     if let Some(page) = settings_at_start(placed.len()) {
         windows::open_settings(app.handle(), Some(page));
@@ -187,18 +206,24 @@ pub fn intent<T>(
     result
 }
 
-/// Posts to the main thread: read the core's current placement, bar layout and
-/// snapshot, then sync the bar and tile windows and publish. Nothing is saved.
+/// Posts to the main thread: read the core's current placement, bar and dock layouts
+/// and snapshot, then sync the bar, dock and tile windows and publish. Nothing is saved.
 pub(crate) fn sync_and_publish_later(app: &AppHandle) {
     let handle = app.clone();
     let posted = app.run_on_main_thread(move || {
         let shared = handle.state::<Shared>();
-        let (placed, bars, snapshot) = {
+        let (placed, bars, dock_placement, snapshot) = {
             let core = shared.lock();
-            (core.placed(), core.bar_layout(), core.snapshot())
+            (
+                core.placed(),
+                core.bar_layout(),
+                core.dock_layout(),
+                core.snapshot(),
+            )
         };
         let surface = snapshot.settings.surface;
         bar::sync_bars(&handle, &bars, surface);
+        dock::sync_dock(&handle, &dock_placement, surface);
         windows::sync(&handle, &placed, surface, shared.desktop_in_front());
         publish(&handle, &snapshot);
     });
@@ -211,10 +236,7 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
 fn on_event(app: &AppHandle, event: ShellEvent) {
     let shared = app.state::<Shared>();
     match event {
-        ShellEvent::DisplaysChanged => {
-            shared.lock().set_monitors(current_monitors());
-            sync_and_publish_later(app);
-        }
+        ShellEvent::DisplaysChanged => catchup::settle_monitors(app),
         ShellEvent::ForegroundChanged {
             window, own: true, ..
         } => {
@@ -240,6 +262,7 @@ fn on_event(app: &AppHandle, event: ShellEvent) {
             menu::later(app, |app| menu::foreground_changed(app, false));
             shared.desktop_in_front.store(desktop, Ordering::SeqCst);
             berth_shell::set_layer(&app.state::<Tiles>().all(), desktop);
+            dock::running::refresh(app);
             // Last: it reads the application's executable.
             foreground::foreign(app, window, desktop);
         }
@@ -247,32 +270,39 @@ fn on_event(app: &AppHandle, event: ShellEvent) {
         // Windows may end the process as soon as this returns.
         ShellEvent::SessionEnding => taskbar::session_ending(),
         ShellEvent::WindowObserved { window, covers } => observe(app, window, covers),
+        ShellEvent::WindowsChanged => dock::running::refresh(app),
         ShellEvent::ExplorerRestarted => {
+            // Before the bars are registered again: a display event in between must
+            // not place the tiles from the work area that still covers the dock.
+            catchup::explorer_restarted(app);
             taskbar::explorer_restarted(app);
             shared.desktop_in_front.store(false, Ordering::SeqCst);
-            sync_and_publish_later(app);
             berth_shell::set_layer(&app.state::<Tiles>().all(), false);
         }
     }
 }
 
 /// Tells the core what `window` covers; syncs and publishes only when that shows or
-/// hides a bar, since a foreground change is observed too and most change nothing.
+/// hides a bar or the dock, since a foreground change is observed too and most change
+/// nothing.
 fn observe(app: &AppHandle, window: WindowHandle, covers: Option<String>) {
     let shared = app.state::<Shared>();
     let changed = {
         let mut core = shared.lock();
-        let before = core.bar_layout();
+        let before = (core.bar_layout(), core.dock_layout());
         core.observe_window(Observation {
             window: WindowId(window.0),
             covers: covers.map(MonitorId),
         });
-        core.bar_layout() != before
+        (core.bar_layout(), core.dock_layout()) != before
     };
     if changed {
         sync_and_publish_later(app);
     }
 }
+
+mod catchup;
+pub(crate) use catchup::settle_monitors;
 
 #[cfg(test)]
 mod tests;

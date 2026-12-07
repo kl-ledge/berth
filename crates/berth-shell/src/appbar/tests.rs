@@ -21,16 +21,25 @@ fn to_rect_turns_size_into_edges() {
 }
 
 #[test]
-fn thickness_is_put_back_below_the_queried_top() {
+fn top_edge_keeps_the_top() {
     // Another bar already holds y 0..40: QUERYPOS moves the top down and keeps the
     // old bottom, leaving 0 px.
     assert_eq!(
-        keep_thickness(rect(0, 40, 3840, 40), 40),
+        keep_thickness(rect(0, 40, 3840, 40), 40, Edge::Top),
         rect(0, 40, 3840, 80)
     );
     assert_eq!(
-        keep_thickness(rect(-2160, 0, 0, 48), 48),
+        keep_thickness(rect(-2160, 0, 0, 48), 48, Edge::Top),
         rect(-2160, 0, 0, 48)
+    );
+}
+
+#[test]
+fn bottom_edge_keeps_the_bottom() {
+    // QUERYPOS leaves the bottom where it is and may move the top up.
+    assert_eq!(
+        keep_thickness(rect(0, 2000, 3840, 2160), 85, Edge::Bottom),
+        rect(0, 2075, 3840, 2160)
     );
 }
 
@@ -54,7 +63,7 @@ fn notices_are_decoded_from_the_callback_arguments() {
 #[ignore = "bench: needs the owner's desktop"]
 fn register_from_another_thread_fails() {
     let window = crate::desktop_layer::tests::test_window(0, (0, 0, 10, 10));
-    let result = std::thread::spawn(move || AppBar::register(window, |_| {}).err())
+    let result = std::thread::spawn(move || AppBar::register(window, Edge::Top, |_| {}).err())
         .join()
         .expect("thread");
     crate::desktop_layer::tests::destroy(window);
@@ -74,7 +83,7 @@ fn the_bar_can_be_dropped_from_inside_its_notice() {
         static DROPPED: Cell<bool> = const { Cell::new(false) };
     }
     let window = crate::desktop_layer::tests::test_window(0, (0, 0, 10, 10));
-    let bar = AppBar::subclass(window, |_| {
+    let bar = AppBar::subclass(window, Edge::Top, |_| {
         let bar = SLOT.with_borrow_mut(Option::take);
         DROPPED.set(bar.is_some());
         drop(bar);
@@ -109,7 +118,7 @@ fn reserving_moves_the_work_area_and_dropping_releases_it() {
     let before = primary();
     let (x, y, width, _) = before.bounds;
     let window = crate::desktop_layer::tests::test_window(0, (x, y, width, 40));
-    let bar = AppBar::register(window, |_| {}).expect("register");
+    let bar = AppBar::register(window, Edge::Top, |_| {}).expect("register");
     let granted = bar.set_rect((x, y, width, 40));
     let reserved = primary().work;
     drop(bar);
@@ -136,7 +145,7 @@ fn moving() -> SET_WINDOW_POS_FLAGS {
 #[test]
 fn a_move_keeps_the_granted_origin_and_a_resize_goes_through() {
     let window = test_window(0, (0, 0, 200, 40));
-    let bar = AppBar::subclass(window, |_| {}).expect("subclass");
+    let bar = AppBar::subclass(window, Edge::Top, |_| {}).expect("subclass");
     bar.state.origin.set(Some((0, 0)));
     // What Windows did after a quick relaunch or a hot resize: it moved the bar down.
     set_window_pos(window, None, (0, 40, 200, 40), moving());
@@ -155,9 +164,28 @@ fn a_move_keeps_the_granted_origin_and_a_resize_goes_through() {
 }
 
 #[test]
+fn place_moves_the_window_and_pins_its_new_origin() {
+    let window = test_window(0, (0, 0, 200, 40));
+    let bar = AppBar::subclass(window, Edge::Bottom, |_| {}).expect("subclass");
+    // The dock: placed at rest, then raised onto its taller hover rectangle.
+    bar.place((100, 2075, 300, 85));
+    let rest = window_rect(window);
+    bar.place((100, 1995, 300, 165));
+    let hover = window_rect(window);
+    // What Explorer did to a bottom bar shown after being placed: it moved it up.
+    set_window_pos(window, None, (100, 1910, 300, 165), moving());
+    let moved = window_rect(window);
+    drop(bar);
+    destroy(window);
+    assert_eq!(rest, (100, 2075, 300, 85));
+    assert_eq!(hover, (100, 1995, 300, 165));
+    assert_eq!(moved, (100, 1995, 300, 165));
+}
+
+#[test]
 fn before_any_grant_a_move_goes_through() {
     let window = test_window(0, (0, 0, 200, 40));
-    let bar = AppBar::subclass(window, |_| {}).expect("subclass");
+    let bar = AppBar::subclass(window, Edge::Top, |_| {}).expect("subclass");
     set_window_pos(window, None, (0, 40, 200, 40), moving());
     let moved = window_rect(window);
     drop(bar);
@@ -170,7 +198,7 @@ fn before_any_grant_a_move_goes_through() {
 fn a_registered_bar_keeps_its_granted_origin_through_moves_and_resizes() {
     let (x, y, width, _) = primary().bounds;
     let window = test_window(0, (x, y, width, 40));
-    let bar = AppBar::register(window, |_| {}).expect("register");
+    let bar = AppBar::register(window, Edge::Top, |_| {}).expect("register");
     let granted = bar.set_rect((x, y, width, 40));
     set_window_pos(window, None, (x, y + 40, width, 40), moving());
     let moved = window_rect(window);

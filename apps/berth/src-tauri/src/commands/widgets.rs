@@ -1,4 +1,4 @@
-//! Commands of the desktop tiles: placement, scale, weather, media and the tile menu.
+//! Commands of the desktop tiles: placement, scale, weather and media.
 
 use berth_core::core::Refusal;
 use berth_core::layout::{InstanceId, Size, WidgetKind};
@@ -11,9 +11,7 @@ use crate::app;
 use crate::drag;
 use crate::log;
 use crate::media::{self, MediaCommand};
-use crate::menu;
 use crate::weather_http::WeatherHttp;
-use crate::windows::Tiles;
 
 /// Why a place search returned nothing usable: the view only says it is offline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -120,31 +118,4 @@ pub async fn media_command(app: AppHandle, action: MediaCommand) {
 #[tauri::command]
 pub async fn media_art(app: AppHandle, id: String) -> Option<String> {
     media::art(&app, &id)
-}
-
-/// Opens the menu of tile `id` at the cursor.
-///
-/// # Errors
-///
-/// [`Refusal::UnknownInstance`] when the tile has no window.
-#[tauri::command]
-pub async fn open_menu(app: AppHandle, id: InstanceId) -> Result<(), Refusal> {
-    app.state::<Tiles>()
-        .handle(id)
-        .ok_or(Refusal::UnknownInstance)?;
-    menu::later(&app, move |app| menu::open(app, id));
-    Ok(())
-}
-
-/// Shows and focuses the menu window; its view calls this once it has drawn tile `id`.
-/// An outdated `id` gets the latest opening sent again instead.
-#[tauri::command]
-pub async fn show_menu(app: AppHandle, id: InstanceId) {
-    menu::later(&app, move |app| menu::show(app, id));
-}
-
-/// Hides the menu window.
-#[tauri::command]
-pub async fn close_menu(app: AppHandle) {
-    menu::later(&app, menu::close);
 }

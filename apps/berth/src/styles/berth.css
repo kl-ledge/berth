@@ -121,6 +121,21 @@ body {
     inset 0 -1px 0 rgba(0, 0, 0, 0.18);
 }
 
+/* The bar's liquid dress (bar.css), and the dock's hairline on its full base (dock.css).
+   The white hairline vanishes on the light full base; the light theme's own line shows. Behind the strip, the light
+   acrylic measured greyer than behind the tiles: at the tiles' 80 % the date's secondary
+   ink measured 3.93:1 (bench, 2026-12-07), so the strip's light tint is raised to 92 %,
+   by the same rule as the tiles (ADR 0004). */
+:root {
+  --liquid-hairline: var(--liquid-line);
+  --bar-liquid-tint: var(--liquid-tint);
+}
+
+:root:not([data-theme="dark"]) {
+  --liquid-hairline: var(--at-line2);
+  --bar-liquid-tint: 92%;
+}
+
 :root[data-surface="translucent"] .berth-tile,
 :root[data-surface="liquid"] .berth-tile {
   /* Set per tile window by the view: DWM's 8 px corner, undone of the widget zoom. */

@@ -17,7 +17,7 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-const hides = () => screen.getByRole("switch", { name: "Masquer la barre en plein écran" });
+const hides = () => screen.getByRole("switch", { name: "Masquer la barre et le dock en plein écran" });
 
 test("fullscreen switch reflects the snapshot and sends set_fullscreen_hides_bar", () => {
   const { rerender } = render(<Windows settings={settingsWith({ fullscreenHidesBar: true })} />);
@@ -30,4 +30,9 @@ test("fullscreen switch reflects the snapshot and sends set_fullscreen_hides_bar
   expect(hides().getAttribute("aria-checked")).toBe("false");
   fireEvent.click(hides());
   expect(callsTo("set_fullscreen_hides_bar")).toEqual([{ on: false }, { on: true }]);
+});
+
+test("Windows page names the bar and the dock", () => {
+  render(<Windows settings={settingsWith()} />);
+  expect(screen.getByText("Masquer la barre et le dock en plein écran")).toBeTruthy();
 });

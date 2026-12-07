@@ -1,37 +1,68 @@
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useState } from "react";
-import { intents } from "../../lib/ipc";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { intents, type MenuTarget } from "../../lib/ipc";
+import type { Snapshot } from "../../lib/snapshot";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { ContextMenu } from "./ContextMenu";
+import { DockBackgroundMenu, DockMenu } from "./DockMenu";
+import { pinnedAppFollows } from "./separator";
+import { isMenuTarget } from "./target";
 
-/** Event by which Rust reopens the menu window on another tile; its payload is the tile id. */
+/** Event by which Rust reopens the menu window on another target; its payload is the {@link MenuTarget}. */
 export const MENU_EVENT = "berth://menu";
 
-/** One opening of the menu: the tile, and a counter that tells two openings of the same tile apart. */
+/** One opening of the menu: the target, and a counter that tells two openings of the same target apart. */
 interface Opening {
-  id: number;
+  target: MenuTarget;
   count: number;
 }
 
+/** The menu of `opening`'s target, and whether it is final as soon as drawn; `null` while it cannot be drawn. */
+function menuOf(snapshot: Snapshot, { target, count }: Opening, onReady: () => void): { menu: ReactNode; instant: boolean } | null {
+  switch (target.kind) {
+    case "tile": {
+      const tile = snapshot.tiles.find((candidate) => candidate.id === target.id);
+      if (!tile) return null;
+      return { menu: <ContextMenu key={count} tile={tile} locked={snapshot.settings.locked} />, instant: true };
+    }
+    case "dockApp": {
+      const app = snapshot.dock.items.find((item) => item.kind === "app" && item.key === target.key);
+      if (app?.kind !== "app") return null;
+      return {
+        menu: <DockMenu key={count} app={app} pinnedFollows={pinnedAppFollows(snapshot.dock.items, app.key)} onReady={onReady} />,
+        instant: false,
+      };
+    }
+    case "dockBackground":
+      return { menu: <DockBackgroundMenu key={count} onReady={onReady} />, instant: false };
+  }
+}
+
 /**
- * The view of the one reusable menu window. Rust opens it hidden on a tile
- * (the URL's `id` first, then {@link MENU_EVENT}); once it listens for openings
- * and has drawn that tile, the view asks to be shown for that id, so the previous
- * tile never flashes. Rust shows only the latest opening and answers an older id
- * with {@link MENU_EVENT} again (an event can be sent before the view listens).
- * @param props - `id` of the tile of the first opening.
+ * The view of the one reusable menu window: the tile menu, a dock app's menu or the
+ * dock's background menu. Rust opens it hidden on a target (the URL's first, then
+ * {@link MENU_EVENT}); once it listens for openings and has drawn that target (a dock
+ * app's menu once its windows are listed), the view asks to be shown for it with its
+ * card's size, so the previous menu never flashes and the window fits the card. Rust
+ * shows only the latest opening and answers an older target with {@link MENU_EVENT}
+ * again (an event can be sent before the view listens).
+ * @param props - `target` of the first opening.
+ * @returns The menu of the latest opening.
  */
-export function MenuWindow({ id }: { id: number }) {
+export function MenuWindow({ target }: { target: MenuTarget }) {
   const snapshot = useSnapshot();
-  const [opening, setOpening] = useState<Opening>({ id, count: 0 });
+  const [opening, setOpening] = useState<Opening>({ target, count: 0 });
   // Rust may answer `show_menu` with an opening event: it must find the listener in place.
   const [listening, setListening] = useState(false);
+  // The opening (its count) whose menu said it is final.
+  const [ready, setReady] = useState(-1);
+  const frame = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let live = true;
     const unlisten = listen<unknown>(MENU_EVENT, (event) => {
       const next = event.payload;
-      if (typeof next === "number") setOpening((current) => ({ id: next, count: current.count + 1 }));
+      if (isMenuTarget(next)) setOpening((current) => ({ target: next, count: current.count + 1 }));
     });
     void unlisten.then(() => {
       if (live) setListening(true);
@@ -42,15 +73,16 @@ export function MenuWindow({ id }: { id: number }) {
     };
   }, []);
 
-  const tile = snapshot?.tiles.find((candidate) => candidate.id === opening.id);
-  const drawn = tile !== undefined;
+  const onReady = useCallback(() => setReady(opening.count), [opening.count]);
+  const drawn = snapshot ? menuOf(snapshot, opening, onReady) : null;
+  const final = drawn !== null && (drawn.instant || ready === opening.count);
 
   useEffect(() => {
-    if (drawn && listening) {
-      void intents.showMenu(opening.id).catch((error: unknown) => console.error("show_menu failed", error));
-    }
-  }, [opening, drawn, listening]);
+    if (!final || !listening) return;
+    const card = frame.current?.firstElementChild?.getBoundingClientRect();
+    const size = { width: Math.ceil(card?.width ?? 0), height: Math.ceil(card?.height ?? 0) };
+    void intents.showMenu(opening.target, size).catch((error: unknown) => console.error("show_menu failed", error));
+  }, [opening, final, listening]);
 
-  if (!snapshot || !tile) return null;
-  return <ContextMenu key={opening.count} tile={tile} locked={snapshot.settings.locked} />;
+  return <div ref={frame}>{drawn?.menu}</div>;
 }

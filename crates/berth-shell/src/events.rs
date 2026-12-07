@@ -1,10 +1,12 @@
 //! System event listener: display changes, foreground changes, fullscreen windows, other
-//! processes' popup menus closing, Explorer restarts and the end of the Windows session.
+//! processes' popup menus closing, changes of the window list, Explorer restarts and the
+//! end of the Windows session.
 //!
 //! One thread owns a hidden window and WinEvent hooks and turns what they receive into
 //! [`ShellEvent`]s. It decides nothing: reacting to an event is the caller's job.
 
 mod win_events;
+mod windows_changed;
 
 use std::cell::{Cell, RefCell};
 use std::io;
@@ -72,6 +74,10 @@ pub enum ShellEvent {
     /// Explorer's taskbar window changed, so that the broadcasts of Berth itself and of a
     /// change of the primary screen's scale are ignored.
     ExplorerRestarted,
+    /// A top-level window was shown, hidden, cloaked, uncloaked or destroyed: the list of
+    /// [`crate::task_windows`] may have changed. Bursts are coalesced: one event 150 ms
+    /// after the last change. Windows of this process do not count.
+    WindowsChanged,
     /// The Windows session is ending (log off, restart, shut down). Delivered from inside
     /// `WM_ENDSESSION`: Windows may end the process as soon as the callback returns, so
     /// the callback must finish its clean-up before returning.
@@ -163,6 +169,7 @@ fn listen(on_event: Callback, ready: mpsc::Sender<io::Result<isize>>) {
             return;
         }
     };
+    windows_changed::set_listener(window);
     let hooks = match Hooks::install() {
         Ok(hooks) => hooks,
         Err(error) => {
@@ -266,6 +273,7 @@ unsafe extern "system" fn window_proc(
             let _ = unsafe { KillTimer(Some(window), DEBOUNCE_TIMER) };
             emit(ShellEvent::DisplaysChanged);
         }
+        WM_TIMER if wparam.0 == windows_changed::TIMER => windows_changed::on_timer(window),
         // Top-level windows get WM_QUERYENDSESSION (DefWindowProcW agrees) then
         // WM_ENDSESSION, whose wparam is TRUE when the session really ends.
         // Source: <https://learn.microsoft.com/windows/win32/shutdown/wm-endsession>

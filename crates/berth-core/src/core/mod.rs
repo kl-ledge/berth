@@ -2,19 +2,26 @@
 //!
 //! `Core` is pure: it never touches disk, Windows or Tauri. The app wraps it,
 //! saves `settings()` after an intent and publishes `snapshot()`. Intents that
-//! move or add tiles live in `intents`, the weather refresh cycle in `refresh`.
+//! move or add tiles live in `intents`, the weather refresh cycle in `refresh`,
+//! the top bar in `bar` and the dock in `dock`.
 
 mod bar;
 #[cfg(test)]
 mod bar_tests;
+mod dock;
+#[cfg(test)]
+mod dock_tests;
 mod intents;
 mod refresh;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::bar::{tray_view, Fullscreen, NetworkView, StatusView, TrayIcon};
+use crate::dock::{normalize, AppKey, RunningApp};
 use crate::layout::{
     fits, grid_of, is_free, nearest_free, primary_of, resolve, Cell, Grid, Instance, InstanceId,
     MonitorId, MonitorInfo, Placed, Size,
@@ -26,6 +33,7 @@ use crate::weather::WeatherView;
 
 pub use crate::snapshot::ActiveApp;
 pub use bar::BarPlacement;
+pub use dock::DockPlacement;
 pub use refresh::WeatherRequest;
 
 const SIZES: [Size; 3] = [Size::Small, Size::Wide, Size::Large];
@@ -43,6 +51,9 @@ pub enum Refusal {
     /// No instance has this identifier.
     #[error("unknown widget instance")]
     UnknownInstance,
+    /// The app is neither pinned nor running.
+    #[error("unknown app")]
+    UnknownApp,
 }
 
 /// The state holder views render from and send intents to.
@@ -57,6 +68,9 @@ pub struct Core {
     active_app: Option<ActiveApp>,
     tray: Vec<TrayIcon>,
     status: StatusView,
+    running: Vec<RunningApp>,
+    active_key: Option<AppKey>,
+    pinned_icons: HashMap<AppKey, String>,
     app_version: String,
 }
 
@@ -71,8 +85,10 @@ impl Core {
     /// When `monitors` is empty: a desktop always has at least one monitor.
     pub fn new(settings: Settings, monitors: Vec<MonitorInfo>, app_version: &str) -> Core {
         assert!(!monitors.is_empty(), "Core needs at least one monitor");
+        let mut settings = settings.clamped();
+        settings.dock = normalize(std::mem::take(&mut settings.dock));
         let mut core = Core {
-            settings: settings.clamped(),
+            settings,
             monitors,
             weather: WeatherView::Unset,
             weather_generation: 0,
@@ -85,6 +101,9 @@ impl Core {
                 network: NetworkView::Unknown,
                 battery: None,
             },
+            running: Vec::new(),
+            active_key: None,
+            pinned_icons: HashMap::new(),
             app_version: app_version.to_owned(),
         };
         core.set_place(core.settings.place.clone());
@@ -128,6 +147,9 @@ impl Core {
                 place: s.place.clone(),
                 bar_pct: s.bar_pct,
                 fullscreen_hides_bar: s.fullscreen_hides_bar,
+                dock_pct: s.dock_pct,
+                dock_gap: s.dock_gap,
+                dock_magnify: s.dock_magnify,
             },
             tiles,
             weather: self.weather.clone(),
@@ -137,6 +159,7 @@ impl Core {
                 tray: tray_view(&self.tray, &s.tray_pinned),
                 status: self.status.clone(),
             },
+            dock: self.dock_snapshot(),
             app_version: self.app_version.clone(),
         }
     }

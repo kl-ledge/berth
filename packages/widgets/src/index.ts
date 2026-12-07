@@ -4,3 +4,4 @@ export type { WidgetManifest, WidgetProps } from "./types";
 export { WidgetActionsContext, type WidgetActions, type MediaCommand } from "./actions";
 export { SKY_LABEL, SkyIcon } from "./weather/icons";
 export * from "./snapshot";
+export { isSnapshot } from "./snapshotGuards";

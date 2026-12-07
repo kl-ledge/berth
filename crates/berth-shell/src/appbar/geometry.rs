@@ -2,6 +2,8 @@
 
 use windows::Win32::Foundation::RECT;
 
+use super::Edge;
+
 /// (x, y, width, height) as a RECT.
 pub(super) fn to_rect(rect: (i32, i32, i32, i32)) -> RECT {
     let (x, y, width, height) = rect;
@@ -13,19 +15,27 @@ pub(super) fn to_rect(rect: (i32, i32, i32, i32)) -> RECT {
     }
 }
 
-/// The rectangle `ABM_QUERYPOS` returned, with the bar's `height` put back below its top.
-pub(super) fn keep_thickness(queried: RECT, height: i32) -> RECT {
-    RECT {
-        bottom: queried.top + height,
-        ..queried
+/// The rectangle `ABM_QUERYPOS` returned, with the bar's `thickness` put back on the
+/// side of `edge`: below the top for [`Edge::Top`], above the bottom for [`Edge::Bottom`].
+pub(super) fn keep_thickness(queried: RECT, thickness: i32, edge: Edge) -> RECT {
+    match edge {
+        Edge::Top => RECT {
+            bottom: queried.top + thickness,
+            ..queried
+        },
+        Edge::Bottom => RECT {
+            top: queried.bottom - thickness,
+            ..queried
+        },
     }
 }
 
-/// Where a coming move of the bar window must land: the origin the system granted, once
-/// there is one. Windows moves a top-edge bar out of the space it reserves (on its first
-/// show and when its own reservation grows, lot 2 acceptance run), and nothing else may
-/// move a bar: its size may change (a panel), never its origin. `None` leaves the change
-/// as asked (no move, or nothing granted yet).
-pub(super) fn pinned_origin(moves: bool, granted: Option<(i32, i32)>) -> Option<(i32, i32)> {
-    granted.filter(|_| moves)
+/// Where a coming move of the bar window must land: the origin it was last placed on,
+/// once there is one. Windows moves a bar out of the space it reserves: a top-edge bar on
+/// its first show and when its own reservation grows (lot 2 acceptance run), a bottom-edge
+/// one on its first show (lot 3 bench); and nothing but `AppBar::place` may move a bar:
+/// its size may change (a panel), never its origin. `None` leaves the change as asked (no
+/// move, or nothing placed yet).
+pub(super) fn pinned_origin(moves: bool, placed: Option<(i32, i32)>) -> Option<(i32, i32)> {
+    placed.filter(|_| moves)
 }

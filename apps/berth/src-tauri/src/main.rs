@@ -18,6 +18,7 @@
 mod app;
 mod bar;
 mod commands;
+mod dock;
 mod drag;
 mod foreground;
 mod front;
@@ -76,9 +77,9 @@ fn main() {
             commands::widgets::weather_set_place,
             commands::widgets::media_command,
             commands::widgets::media_art,
-            commands::widgets::open_menu,
-            commands::widgets::show_menu,
-            commands::widgets::close_menu,
+            commands::menu::open_menu,
+            commands::menu::show_menu,
+            commands::menu::close_menu,
             commands::bar::bar_panel,
             commands::bar::bar_glass,
             commands::bar::set_bar_pct,
@@ -92,6 +93,19 @@ fn main() {
             commands::tray::app_windows,
             commands::tray::app_maximized,
             commands::tray::app_activate,
+            commands::dock::dock_click,
+            commands::dock::dock_icon,
+            commands::dock::dock_shell,
+            commands::dock::dock_glass,
+            commands::dock::dock_pin,
+            commands::dock::dock_separator,
+            commands::dock::dock_move,
+            commands::dock::dock_windows,
+            commands::dock::dock_activate_window,
+            commands::dock::dock_close,
+            commands::dock::set_dock_pct,
+            commands::dock::set_dock_gap,
+            commands::dock::set_dock_magnify,
             commands::session::session_action,
             commands::session::recycle_bin_is_empty,
         ])

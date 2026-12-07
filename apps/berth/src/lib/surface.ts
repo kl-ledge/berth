@@ -47,3 +47,13 @@ export function applyBenchTheme(search: string, root: HTMLElement): boolean {
 export function glassRadius(widgetPct: number): string {
   return `${800 / widgetPct}px`;
 }
+
+/**
+ * The dock shell's shape under `surface`: DWM's 8 px glass card over the plate under a
+ * glass surface, else the 22 px pill, also before the first snapshot says which.
+ * @param surface - The surface from the snapshot, or `undefined` until the first one.
+ * @returns The shell's `data-shape`.
+ */
+export function shellShape(surface: Surface | undefined): "glass" | "pill" {
+  return surface === "translucent" || surface === "liquid" ? "glass" : "pill";
+}

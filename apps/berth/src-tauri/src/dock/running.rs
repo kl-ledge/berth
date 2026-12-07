@@ -1,0 +1,246 @@
+//! The applications the dock shows as open, from berth-shell's window list to the core,
+//! and the icons the dock view fetches.
+//!
+//! [`refresh`] groups the taskbar windows by [`AppKey`], reads the name and icon of a key it
+//! has not seen yet, and gives the core the running apps and the key in front. [`Running`]
+//! keeps what was read, each icon as a `data:` URL handed out by [`icon`] like the tray's,
+//! and the icons of the pinned apps, read at start and when an app is pinned. The window
+//! ids of the dock's window list come from the last [`Running::list`], never a raw handle.
+//! It decides neither the dock's order nor what a click does: the core and
+//! [`actions`] do.
+//!
+//! Threading: [`refresh`] and [`refresh_pinned`] only post a job to one worker thread
+//! and return, so the shell's event listener, which also drives the bars, never waits on a
+//! slow icon. The worker ([`worker`]) merges the jobs queued behind the first, which also runs
+//! the pinned and running reads one at a time. The [`RunningState`] lock and the core lock
+//! are never nested, and neither is held while another application's name or icon is read.
+
+mod actions;
+mod pinned;
+mod worker;
+
+use std::collections::HashMap;
+use std::sync::mpsc::Sender;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use berth_core::dock::{AppKey, RunningApp};
+use berth_shell::{AppIdentity, TaskWindow, WindowHandle, DOCK_ICON_PX};
+use tauri::{AppHandle, Manager};
+
+use crate::app::{sync_and_publish_later, Shared};
+use crate::png::{png_data_url, png_id};
+use actions::active_key;
+pub use actions::{click, close, listed_window, windows};
+use worker::Job;
+pub use worker::{refresh, refresh_pinned, start};
+
+/// The taskbar windows of one application, topmost first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Group {
+    key: AppKey,
+    /// What launching the application opens.
+    target: String,
+    windows: Vec<WindowHandle>,
+}
+
+/// The dock's key for an application.
+fn app_key(app: &AppIdentity) -> AppKey {
+    match app {
+        AppIdentity::Exe(path) => AppKey::exe(path),
+        AppIdentity::Aumid(id) => AppKey::aumid(id),
+    }
+}
+
+/// What launching an application opens: its executable, or the shell's entry for a Store
+/// application. Source: <https://learn.microsoft.com/windows/uwp/launch-resume/launch-default-app>
+fn launch_target(app: &AppIdentity) -> String {
+    match app {
+        AppIdentity::Exe(path) => path.clone(),
+        AppIdentity::Aumid(id) => format!("shell:AppsFolder\\{id}"),
+    }
+}
+
+/// Groups `windows` by application, in the order each application first appears.
+fn group(windows: &[TaskWindow]) -> Vec<Group> {
+    let mut groups: Vec<Group> = Vec::new();
+    for w in windows {
+        let key = app_key(&w.app);
+        match groups.iter_mut().find(|g| g.key == key) {
+            Some(g) => g.windows.push(w.window),
+            None => groups.push(Group {
+                key,
+                target: launch_target(&w.app),
+                windows: vec![w.window],
+            }),
+        }
+    }
+    groups
+}
+
+/// What was read of a running application.
+#[derive(Debug, Clone)]
+struct Known {
+    name: String,
+    icon_id: Option<String>,
+}
+
+/// What the dock knows beside the core: names, icons and the window list it handed out.
+#[derive(Debug, Default)]
+struct Running {
+    /// The running applications already read.
+    known: HashMap<AppKey, Known>,
+    /// The icon id of each pinned application.
+    pinned: HashMap<AppKey, String>,
+    /// Image id to `data:` URL, for every id `known` or `pinned` uses.
+    images: HashMap<String, String>,
+    /// The foreign window last seen in front.
+    front: Option<WindowHandle>,
+    /// What the core was last given.
+    given: Option<(Vec<RunningApp>, Option<AppKey>)>,
+    /// The last window list: ids and their windows.
+    listed: Vec<(u32, WindowHandle)>,
+    /// The id the next listed window gets; ids are never reused.
+    next_id: u32,
+}
+
+impl Running {
+    /// The groups whose application has not been read yet.
+    fn unknown<'a>(&'a self, groups: &'a [Group]) -> impl Iterator<Item = &'a Group> + 'a {
+        groups.iter().filter(|g| !self.known.contains_key(&g.key))
+    }
+
+    /// Records what was read of the application `key`.
+    fn learn(&mut self, key: AppKey, name: String, png: Option<&[u8]>) {
+        let icon_id = png.map(|png| self.store(png));
+        self.known.insert(key, Known { name, icon_id });
+    }
+
+    /// Forgets the applications no longer in `groups`, and the icons no one uses.
+    fn forget_gone(&mut self, groups: &[Group]) {
+        self.known
+            .retain(|key, _| groups.iter().any(|g| g.key == *key));
+        self.prune_images();
+    }
+
+    /// The running apps for the core, in the order of `groups`.
+    fn apps(&self, groups: &[Group]) -> Vec<RunningApp> {
+        groups
+            .iter()
+            .map(|g| {
+                let known = self.known.get(&g.key);
+                RunningApp {
+                    key: g.key.clone(),
+                    name: known.map_or_else(|| g.target.clone(), |k| k.name.clone()),
+                    target: g.target.clone(),
+                    icon_id: known.and_then(|k| k.icon_id.clone()),
+                    windows: u32::try_from(g.windows.len()).unwrap_or(u32::MAX),
+                }
+            })
+            .collect()
+    }
+
+    /// Keeps `png` under its id, encoding it only the first time; returns the id.
+    fn store(&mut self, png: &[u8]) -> String {
+        let id = png_id(png);
+        self.images
+            .entry(id.clone())
+            .or_insert_with(|| png_data_url(png));
+        id
+    }
+
+    fn prune_images(&mut self) {
+        let used = |id: &String| {
+            self.known.values().any(|k| k.icon_id.as_ref() == Some(id))
+                || self.pinned.values().any(|p| p == id)
+        };
+        let unused: Vec<String> = self.images.keys().filter(|id| !used(id)).cloned().collect();
+        for id in unused {
+            self.images.remove(&id);
+        }
+    }
+
+    /// The image with id `id` as a `data:` URL, while an app uses it.
+    fn image(&self, id: &str) -> Option<String> {
+        self.images.get(id).cloned()
+    }
+
+    /// Replaces the window list with `windows`, giving each a new id.
+    fn list(&mut self, windows: &[WindowHandle]) -> Vec<u32> {
+        self.listed = windows
+            .iter()
+            .map(|&window| {
+                self.next_id = self.next_id.wrapping_add(1);
+                (self.next_id, window)
+            })
+            .collect();
+        self.listed.iter().map(|&(id, _)| id).collect()
+    }
+
+    /// The window `id` names in the last list.
+    fn listed(&self, id: u32) -> Option<WindowHandle> {
+        self.listed.iter().find(|&&(i, _)| i == id).map(|&(_, w)| w)
+    }
+}
+
+/// The [`Running`] record and the worker's queue, as managed state.
+pub struct RunningState {
+    running: Mutex<Running>,
+    jobs: Sender<Job>,
+}
+
+impl RunningState {
+    fn running(&self) -> MutexGuard<'_, Running> {
+        self.running.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Reads the taskbar windows, and the name and icon of each application not seen yet,
+/// then gives the core the running apps and the key in front; publishes when they changed.
+/// Worker only. An application whose name cannot be read is not remembered, so that the
+/// next reading tries again.
+pub(super) fn read_running(app: &AppHandle) {
+    let state = app.state::<RunningState>();
+    let groups = group(&berth_shell::task_windows());
+    let front = berth_shell::foreground_window();
+    let unknown: Vec<Group> = state.running().unknown(&groups).cloned().collect();
+    let read: Vec<(AppKey, String, Option<Vec<u8>>)> = unknown
+        .into_iter()
+        .filter_map(|g| {
+            let info = g.windows.first().and_then(|&w| berth_shell::app_info(w))?;
+            let png = berth_shell::target_icon_png(&g.target, DOCK_ICON_PX).or(info.icon_png);
+            Some((g.key, info.name, png))
+        })
+        .collect();
+    let given = {
+        let mut running = state.running();
+        for (key, name, png) in read {
+            running.learn(key, name, png.as_deref());
+        }
+        running.forget_gone(&groups);
+        // A Berth window in front leaves the application before it the active one.
+        if let Some(window) = front.filter(|&w| !berth_shell::is_own_window(w)) {
+            running.front = Some(window);
+        }
+        let given = (running.apps(&groups), active_key(&groups, running.front));
+        if running.given.as_ref() == Some(&given) {
+            return;
+        }
+        running.given = Some(given.clone());
+        given
+    };
+    {
+        let shared = app.state::<Shared>();
+        let mut core = shared.lock();
+        core.set_running(given.0);
+        core.set_active_key(given.1);
+    }
+    sync_and_publish_later(app);
+}
+
+/// The dock icon with id `id` as a `data:` URL; `None` once no app uses it.
+pub fn icon(app: &AppHandle, id: &str) -> Option<String> {
+    app.try_state::<RunningState>()?.running().image(id)
+}
+
+#[cfg(test)]
+mod tests;

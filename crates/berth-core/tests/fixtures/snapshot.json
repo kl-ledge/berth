@@ -6,7 +6,10 @@
     "autostart": true,
     "place": null,
     "barPct": 100,
-    "fullscreenHidesBar": true
+    "fullscreenHidesBar": true,
+    "dockPct": 100,
+    "dockGap": 12,
+    "dockMagnify": true
   },
   "tiles": [
     {
@@ -77,6 +80,53 @@
       },
       "battery": null
     }
+  },
+  "dock": {
+    "items": [
+      {
+        "kind": "app",
+        "key": "exe:c:\\windows\\explorer.exe",
+        "name": "Explorateur de fichiers",
+        "iconId": null,
+        "pinned": true,
+        "running": false,
+        "active": false,
+        "separatorAfter": true
+      },
+      {
+        "kind": "separator",
+        "removable": true,
+        "after": "exe:c:\\windows\\explorer.exe"
+      },
+      {
+        "kind": "app",
+        "key": "exe:c:\\windows\\notepad.exe",
+        "name": "Bloc-notes",
+        "iconId": null,
+        "pinned": true,
+        "running": false,
+        "active": false,
+        "separatorAfter": false
+      },
+      {
+        "kind": "separator",
+        "removable": false,
+        "after": null
+      },
+      {
+        "kind": "app",
+        "key": "aumid:microsoft.windowsterminal_8wekyb3d8bbwe!app",
+        "name": "Terminal",
+        "iconId": "icon-terminal",
+        "pinned": false,
+        "running": true,
+        "active": true,
+        "separatorAfter": false
+      }
+    ],
+    "pct": 100,
+    "gap": 12,
+    "magnify": true
   },
   "appVersion": "0.1.0"
 }

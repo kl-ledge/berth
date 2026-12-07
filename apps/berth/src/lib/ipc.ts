@@ -1,14 +1,25 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
+import type { AppKey, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
-export type Refusal = "noRoom" | "locked" | "unknownInstance";
+export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp";
 
 /** Why a place search failed: the request or its answer did not go through. */
 export type SearchError = "offline";
 
 /** A page of the settings window. */
-export type SettingsPage = "appearance" | "topbar" | "widgets" | "windows" | "general" | "about";
+export type SettingsPage = "appearance" | "topbar" | "dock" | "widgets" | "windows" | "general" | "about";
+
+/** What the one menu window opens on: a desktop tile, a dock app, or the dock's background. */
+export type MenuTarget = { kind: "tile"; id: number } | { kind: "dockApp"; key: AppKey } | { kind: "dockBackground" };
+
+/** The size of a menu's card, in CSS pixels, which the menu window is fitted to. */
+export interface CardSize {
+  /** Width of the card. */
+  width: number;
+  /** Height of the card. */
+  height: number;
+}
 
 /** A pictogram of the bar's status group, named after the Settings page it opens. */
 export type StatusTarget = "sound" | "network" | "battery";
@@ -30,9 +41,9 @@ export type AppAction =
 /** An action of the session menu; restart and shut down ask first. */
 export type SessionAction = "openRecycleBin" | "emptyRecycleBin" | "lock" | "sleep" | "restart" | "shutDown";
 
-/** A window of the active application, as its menu lists it. */
+/** A window of an application, as the active application's menu or the dock lists it. */
 export interface AppWindowItem {
-  /** Id to pass to {@link intents.appActivate}, valid until the next list. */
+  /** Id to pass to {@link intents.appActivate} or {@link intents.dockActivateWindow}, valid until the next list. */
   id: number;
   /** The window's title. */
   title: string;
@@ -40,8 +51,29 @@ export interface AppWindowItem {
   current: boolean;
 }
 
-/** Why `appActivate` did nothing: the id is from an older list, or another application is in front. */
+/**
+ * Why `appActivate` or `dockActivateWindow` did nothing: the id is from an older list, or
+ * (for `appActivate`) another application is in front.
+ */
 export type ActivateRefusal = "staleWindow";
+
+/**
+ * The dock shell's rectangle in logical px from the dock view's top-left, with the view's
+ * height at the measure: Rust anchors it on the window's bottom edge, which stays put
+ * while the window grows upwards under the pointer.
+ */
+export interface ShellRect {
+  /** Left edge. */
+  x: number;
+  /** Top edge. */
+  y: number;
+  /** Width. */
+  width: number;
+  /** Height. */
+  height: number;
+  /** Height of the whole dock view. */
+  viewHeight: number;
+}
 
 /**
  * The only way a view talks to Rust: one function per registered command,
@@ -83,13 +115,16 @@ export const intents = {
   closeSettings: () => invoke<void>("close_settings"),
   /** Quits Berth. */
   quit: () => invoke<void>("quit"),
-  /** Opens the tile menu of tile `id` at the cursor; rejects with {@link Refusal} for an unknown tile. */
-  openMenu: (id: number) => invoke<void>("open_menu", { id }),
   /**
-   * Shows and focuses the menu window once the menu view has drawn tile `id`; Rust answers
-   * an outdated id by sending the latest opening again.
+   * Opens the menu of `target` at the cursor; rejects with {@link Refusal} `"unknownInstance"`
+   * for an unknown tile, `"unknownApp"` for an app neither pinned nor running.
    */
-  showMenu: (id: number) => invoke<void>("show_menu", { id }),
+  openMenu: (target: MenuTarget) => invoke<void>("open_menu", { target }),
+  /**
+   * Fits the menu window to `card`, then shows and focuses it, once the menu view has drawn
+   * `target`; Rust answers an outdated target by sending the latest opening again.
+   */
+  showMenu: (target: MenuTarget, card: CardSize) => invoke<void>("show_menu", { target, card }),
   /** Hides the menu window. */
   closeMenu: () => invoke<void>("close_menu"),
   /**
@@ -101,6 +136,12 @@ export const intents = {
   barGlass: () => invoke<boolean>("bar_glass"),
   /** Sets the top bar scale in percent; the core snaps it to steps of 5 within 75..150. */
   setBarPct: (pct: number) => invoke<void>("set_bar_pct", { pct }),
+  /** Sets the dock scale in percent; the core snaps it to steps of 5 within 75..150. */
+  setDockPct: (pct: number) => invoke<void>("set_dock_pct", { pct }),
+  /** Sets the gap between dock icons in pixels; the core clamps it to 4..24. */
+  setDockGap: (gap: number) => invoke<void>("set_dock_gap", { gap }),
+  /** Turns the dock magnification under the pointer on or off. */
+  setDockMagnify: (on: boolean) => invoke<void>("set_dock_magnify", { on }),
   /** Chooses whether a fullscreen window hides the bar on its monitor. */
   setFullscreenHidesBar: (on: boolean) => invoke<void>("set_fullscreen_hides_bar", { on }),
   /** Opens the Windows Settings page of a status pictogram (Sound, Network status, Battery saver). */
@@ -125,4 +166,28 @@ export const intents = {
   sessionAction: (action: SessionAction) => invoke<void>("session_action", { action }),
   /** Whether the Recycle Bin is empty; `true` when Windows cannot say. */
   recycleBinIsEmpty: () => invoke<boolean>("recycle_bin_is_empty"),
+  /**
+   * Clicks the dock app `key`: launches it without a window, brings its topmost window
+   * forward, or minimizes it when it is in front; `newInstance` always launches. Rejects with
+   * {@link Refusal} `"unknownApp"` when the app is neither pinned nor running.
+   */
+  dockClick: (key: AppKey, newInstance: boolean) => invoke<void>("dock_click", { key, newInstance }),
+  /** The dock icon with id `id` as a data URL; `null` once no app uses it. */
+  dockIcon: (id: string) => invoke<string | null>("dock_icon", { id }),
+  /** Fits the glass plate behind the dock to its shell, `rect` in logical px of the dock view. */
+  dockShell: (rect: ShellRect) => invoke<void>("dock_shell", { rect }),
+  /** Whether Windows' acrylic stands behind the dock's shell now. */
+  dockGlass: () => invoke<boolean>("dock_glass"),
+  /** Pins the app `key` to the dock, or unpins it; rejects with {@link Refusal} for an unknown app. */
+  dockPin: (key: AppKey, pinned: boolean) => invoke<void>("dock_pin", { key, pinned }),
+  /** Adds or removes the separator after the pinned app `key`; rejects with {@link Refusal} when it is not pinned. */
+  dockSeparator: (key: AppKey, on: boolean) => invoke<void>("dock_separator", { key, on }),
+  /** Moves the app `key` to rank `to` among the pinned apps, pinning it if needed. */
+  dockMove: (key: AppKey, to: number) => invoke<void>("dock_move", { key, to }),
+  /** Lists the windows of the app `key`; the ids are valid until the next call. */
+  dockWindows: (key: AppKey) => invoke<AppWindowItem[]>("dock_windows", { key }),
+  /** Brings forward window `id` of the last dock list; rejects with {@link ActivateRefusal} for a stale id. */
+  dockActivateWindow: (id: number) => invoke<void>("dock_activate_window", { id }),
+  /** Asks every window of the app `key` to close. */
+  dockClose: (key: AppKey) => invoke<void>("dock_close", { key }),
 };

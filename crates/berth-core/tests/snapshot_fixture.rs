@@ -7,6 +7,7 @@
 use std::path::PathBuf;
 
 use berth_core::core::Core;
+use berth_core::dock::{AppKey, DockEntry, RunningApp};
 use berth_core::layout::{MonitorId, MonitorInfo, Rect};
 use berth_core::settings::Settings;
 
@@ -14,8 +15,18 @@ fn fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/snapshot.json")
 }
 
+fn pinned(key: &str, name: &str, target: &str) -> DockEntry {
+    DockEntry::App {
+        key: AppKey(key.into()),
+        name: name.into(),
+        target: target.into(),
+    }
+}
+
+/// First-run settings, plus a dock of two pinned apps split by a separator and
+/// one unpinned running app in front.
 #[test]
-fn first_run_snapshot_matches_fixture() {
+fn snapshot_matches_fixture() {
     let id = MonitorId("primary".into());
     let monitor = MonitorInfo {
         id: id.clone(),
@@ -34,7 +45,30 @@ fn first_run_snapshot_matches_fixture() {
         dpi_scale: 1.25,
         primary: true,
     };
-    let core = Core::new(Settings::first_run(&id), vec![monitor], "0.1.0");
+    let mut settings = Settings::first_run(&id);
+    settings.dock = vec![
+        pinned(
+            "exe:c:\\windows\\explorer.exe",
+            "Explorateur de fichiers",
+            "C:\\Windows\\explorer.exe",
+        ),
+        DockEntry::Separator,
+        pinned(
+            "exe:c:\\windows\\notepad.exe",
+            "Bloc-notes",
+            "C:\\Windows\\notepad.exe",
+        ),
+    ];
+    let mut core = Core::new(settings, vec![monitor], "0.1.0");
+    let terminal = AppKey("aumid:microsoft.windowsterminal_8wekyb3d8bbwe!app".into());
+    core.set_running(vec![RunningApp {
+        key: terminal.clone(),
+        name: "Terminal".into(),
+        target: "shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App".into(),
+        icon_id: Some("icon-terminal".into()),
+        windows: 1,
+    }]);
+    core.set_active_key(Some(terminal));
     let got = serde_json::to_string_pretty(&core.snapshot()).unwrap() + "\n";
     let path = fixture_path();
 

@@ -37,7 +37,7 @@ function onPress(id: number) {
 function openMenu(id: number) {
   return (event: MouseEvent) => {
     event.preventDefault();
-    void intents.openMenu(id).catch((error: unknown) => console.error("open_menu failed", error));
+    void intents.openMenu({ kind: "tile", id }).catch((error: unknown) => console.error("open_menu failed", error));
   };
 }
 

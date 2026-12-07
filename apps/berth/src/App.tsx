@@ -1,5 +1,7 @@
 import { BarWindow } from "./views/bar/BarWindow";
+import { DockWindow } from "./views/dock/DockWindow";
 import { MenuWindow } from "./views/menu/MenuWindow";
+import { targetFromParams } from "./views/menu/target";
 import { isSettingsPage, SettingsWindow } from "./views/settings/SettingsWindow";
 import { WidgetWindow } from "./views/widget/WidgetWindow";
 
@@ -16,8 +18,12 @@ export function App() {
   if (params.get("view") === "bar") {
     return <BarWindow />;
   }
+  if (params.get("view") === "dock") {
+    return <DockWindow />;
+  }
   if (params.get("view") === "menu") {
-    return <MenuWindow id={Number(params.get("id"))} />;
+    const target = targetFromParams(params);
+    return target ? <MenuWindow target={target} /> : <div />;
   }
   if (params.get("view") === "settings") {
     const page = params.get("page");

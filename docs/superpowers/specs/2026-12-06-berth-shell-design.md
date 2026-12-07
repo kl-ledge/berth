@@ -99,6 +99,7 @@ Barre du haut (lot 2, R19, ADR 0004) :
 ## Dock (validé)
 
 - Coque pleine en pilule : carte opaque, liseré de 1 px, 58 px de haut, rayon 22, flottante à 10 px du bas, centrée.
+- Le dock suit le réglage Surfaces (décision du propriétaire, 2026-12-07). En opaque : la pilule ci-dessus. Sous translucide et verre liquide : une plaque de verre, seconde fenêtre native de la taille de la coque qui porte l'acrylique de DWM derrière la fenêtre du dock, coque au rayon 8 (ADR 0007).
 - Icônes réelles des applications, 32 px, 12 px d'écart.
 - **Loupe** : l'icône sous la souris monte à environ 52 px, ses voisines en dégradé sur 2,6 rangs ; elles dépassent au-dessus de la coque, qui garde sa hauteur. Le nom s'affiche au-dessus de l'icône survolée.
 - Application active : trait corail (12 × 3 px) sous l'icône. Autres applications ouvertes : point gris de 4 px.
@@ -243,6 +244,8 @@ Lot 2, mesuré au banc pendant les tâches 10 à 15 et à la recette du 2026-12-
 - La release n'ouvre aucune console ; la valeur Run `Berth` lance le Berth installé.
 - Toujours non vérifié : plein écran exclusif, veille, verrouillage, fin de session réelle, session à distance, processus élevés, écran débranché en cours de route, batterie.
 
+Lot 3 (dock) : à écrire après la recette (`docs/recette/lot-3.md`, tâche 13). Déjà établi au banc : Explorer remonte au-dessus de sa propre réserve une fenêtre d'app bar cachée déjà posée sur sa bande quand on la montre (ADR 0007).
+
 ## Lots
 
 Ordre demandé par le propriétaire : les widgets en premier.
@@ -264,5 +267,9 @@ Découpage en modules, format du fichier de réglages, tests, détail des animat
 ## Ouvert (au propriétaire)
 
 4. Comportement au redémarrage d'Explorer. **Tranché le 2026-12-06 : A**, reprise silencieuse (lot 2).
-5. Réordonner les icônes du dock et de la barre par glisser, et le contenu du clic droit du dock.
+5. Réordonner les icônes du dock et de la barre par glisser, et le contenu du clic droit du dock. **Tranché le 2026-12-06 : 1A, 2A, 3A, 4A** (lot 3).
+   - Dock : oui, par glisser le long du dock ; glisser une application ouverte non épinglée dans la partie épinglée l'épingle à cet endroit ; glisser hors du dock ne retire rien.
+   - Zone de notification : pas de réordonnancement au lot 3.
+   - Clic droit sur une icône : en-tête au nom de l'application, ses fenêtres ouvertes, « Nouvelle fenêtre », « Ajouter un séparateur après » ou « Retirer le séparateur », « Garder dans le dock » ou « Désépingler du dock », « Fermer » si elle a des fenêtres. Clic droit sur le fond du dock : « Réglages du dock… ».
+   - Un seul dock, sur l'écran principal.
 - Luminosité : les écrans externes ne se règlent que s'ils acceptent DDC/CI ; à mesurer sur la machine.

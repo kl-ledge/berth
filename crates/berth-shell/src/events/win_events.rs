@@ -2,6 +2,9 @@
 //! processes' popup menus closing, and what makes a window enter or leave fullscreen
 //! (moving, being minimised, hidden, cloaked or destroyed, Windows saying so).
 //!
+//! Also notes top-level windows appearing and disappearing, for
+//! [`ShellEvent::WindowsChanged`].
+//!
 //! Turns them into [`ShellEvent`]s through [`emit`]; which monitor a window covers is
 //! [`crate::fullscreen`]'s to say.
 
@@ -11,12 +14,14 @@ use std::io;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CHILDID_SELF, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE,
-    EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MENUPOPUPEND,
-    EVENT_SYSTEM_MINIMIZESTART, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS,
+    GetAncestor, GetDesktopWindow, IsWindowVisible, CHILDID_SELF, EVENT_OBJECT_CLOAKED,
+    EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE,
+    EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MENUPOPUPEND,
+    EVENT_SYSTEM_MINIMIZESTART, GA_PARENT, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT,
+    WINEVENT_SKIPOWNPROCESS,
 };
 
-use super::emit;
+use super::{emit, windows_changed};
 use crate::focus::foreground_window;
 use crate::foreground::foreground_event;
 use crate::fullscreen::{covered_monitor, log_cover, Tracker};
@@ -63,6 +68,9 @@ impl Hooks {
             EVENT_OBJECT_CLOAKED,
             EVENT_OBJECT_LOCATIONCHANGE,
             EVENT_SYSTEM_MENUPOPUPEND,
+            EVENT_OBJECT_SHOW,
+            EVENT_OBJECT_UNCLOAKED,
+            EVENT_OBJECT_NAMECHANGE,
         ] {
             match hook(event, skip_own) {
                 Ok(installed) => hooks.0.push(installed),
@@ -163,6 +171,39 @@ fn releases(event: u32, whole_window: bool) -> bool {
     }
 }
 
+/// Whether `event` on a whole window may change the list of windows the taskbar shows.
+///
+/// Out-of-context events arrive after the fact: a window hidden, cloaked or destroyed may be
+/// gone by then, so those count for a window `listed` at the last report, without asking
+/// Windows. A window shown, uncloaked or renamed counts when it is a visible top-level
+/// window (`candidate`, asked only then); a rename only for a window not listed yet, one
+/// whose title may just have made it listable, so title churn of listed windows costs
+/// nothing.
+fn changes_list(
+    event: u32,
+    whole_window: bool,
+    listed: bool,
+    candidate: impl FnOnce() -> bool,
+) -> bool {
+    if !whole_window {
+        return false;
+    }
+    match event {
+        EVENT_OBJECT_HIDE | EVENT_OBJECT_CLOAKED | EVENT_OBJECT_DESTROY => listed,
+        EVENT_OBJECT_SHOW | EVENT_OBJECT_UNCLOAKED => candidate(),
+        EVENT_OBJECT_NAMECHANGE => !listed && candidate(),
+        _ => false,
+    }
+}
+
+/// Whether `window` is a visible top-level window; a stale handle answers false.
+fn is_candidate(window: HWND) -> bool {
+    // SAFETY: window handles by value; a stale one yields a null parent and false.
+    unsafe {
+        IsWindowVisible(window).as_bool() && GetAncestor(window, GA_PARENT) == GetDesktopWindow()
+    }
+}
+
 /// # Safety
 /// Called by Windows on the listener thread, through its message loop.
 unsafe extern "system" fn on_event(
@@ -180,6 +221,10 @@ unsafe extern "system" fn on_event(
     // The object and location events also fire for carets, cursors and controls; only
     // the window itself matters.
     let whole_window = object == OBJID_WINDOW.0 && child == CHILDID_SELF as i32;
+    let listed = whole_window && windows_changed::was_listed(window);
+    if changes_list(event, whole_window, listed, || is_candidate(window)) {
+        windows_changed::notice();
+    }
     match event {
         EVENT_SYSTEM_FOREGROUND => {
             let event = foreground_event(window);
@@ -204,9 +249,51 @@ unsafe extern "system" fn on_event(
 
 #[cfg(test)]
 mod tests {
-    use windows::Win32::UI::WindowsAndMessaging::EVENT_OBJECT_SHOW;
-
     use super::*;
+
+    #[test]
+    fn a_listed_window_that_goes_counts_without_asking_windows() {
+        for event in [
+            EVENT_OBJECT_HIDE,
+            EVENT_OBJECT_CLOAKED,
+            EVENT_OBJECT_DESTROY,
+        ] {
+            assert!(changes_list(event, true, true, || panic!("not asked")));
+            assert!(!changes_list(event, true, false, || panic!("not asked")));
+            assert!(!changes_list(event, false, true, || true));
+        }
+    }
+
+    #[test]
+    fn a_window_shown_counts_when_it_is_a_candidate() {
+        for event in [EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED] {
+            assert!(changes_list(event, true, false, || true));
+            assert!(changes_list(event, true, true, || true));
+            assert!(!changes_list(event, true, false, || false));
+            assert!(!changes_list(event, false, false, || true));
+        }
+    }
+
+    #[test]
+    fn a_rename_counts_only_for_a_window_not_listed_yet() {
+        assert!(changes_list(EVENT_OBJECT_NAMECHANGE, true, false, || true));
+        assert!(!changes_list(EVENT_OBJECT_NAMECHANGE, true, false, || {
+            false
+        }));
+        assert!(!changes_list(
+            EVENT_OBJECT_NAMECHANGE,
+            true,
+            true,
+            || panic!("not asked")
+        ));
+        assert!(!changes_list(
+            EVENT_OBJECT_LOCATIONCHANGE,
+            true,
+            false,
+            || true
+        ));
+        assert!(!changes_list(EVENT_SYSTEM_FOREGROUND, true, false, || true));
+    }
 
     #[test]
     fn hidden_and_cloaked_windows_release_like_destroyed_ones() {

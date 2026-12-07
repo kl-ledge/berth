@@ -1,0 +1,170 @@
+use super::actions::{decide, Click, Front};
+use super::worker::{Job, Jobs};
+use super::*;
+
+const CHROME: &str = r"C:\Program Files\Google\Chrome\Application\chrome.exe";
+const CALC: &str = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App";
+
+fn exe(window: isize, path: &str) -> TaskWindow {
+    TaskWindow {
+        window: WindowHandle(window),
+        pid: 100,
+        app: AppIdentity::Exe(path.into()),
+    }
+}
+
+fn aumid(window: isize, id: &str) -> TaskWindow {
+    TaskWindow {
+        window: WindowHandle(window),
+        pid: 200,
+        app: AppIdentity::Aumid(id.into()),
+    }
+}
+
+#[test]
+fn windows_group_by_app_key() {
+    let groups = group(&[exe(1, CHROME), exe(2, r"C:\a.exe"), exe(3, CHROME)]);
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[0].key, AppKey::exe(CHROME));
+    assert_eq!(groups[0].target, CHROME);
+    assert_eq!(groups[0].windows, vec![WindowHandle(1), WindowHandle(3)]);
+
+    let mut running = Running::default();
+    running.learn(AppKey::exe(CHROME), "Google Chrome".into(), None);
+    let apps = running.apps(&groups);
+    assert_eq!(apps[0].name, "Google Chrome");
+    assert_eq!(apps[0].windows, 2);
+    assert_eq!(apps[0].target, CHROME);
+}
+
+#[test]
+fn exe_and_aumid_make_distinct_keys() {
+    let groups = group(&[exe(1, CHROME), aumid(2, CALC)]);
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[1].key, AppKey::aumid(CALC));
+    assert_eq!(groups[1].target, format!("shell:AppsFolder\\{CALC}"));
+    assert_ne!(groups[0].key, groups[1].key);
+}
+
+#[test]
+fn known_keys_are_not_read_again() {
+    let mut running = Running::default();
+    let groups = group(&[exe(1, CHROME), aumid(2, CALC)]);
+    let missing: Vec<AppKey> = running.unknown(&groups).map(|g| g.key.clone()).collect();
+    assert_eq!(missing, vec![AppKey::exe(CHROME), AppKey::aumid(CALC)]);
+
+    running.learn(AppKey::exe(CHROME), "Chrome".into(), Some(b"png"));
+    let missing: Vec<AppKey> = running.unknown(&groups).map(|g| g.key.clone()).collect();
+    assert_eq!(missing, vec![AppKey::aumid(CALC)]);
+
+    let icon_id = running.apps(&groups)[0].icon_id.clone().unwrap();
+    assert_eq!(running.image(&icon_id), Some(png_data_url(b"png")));
+}
+
+#[test]
+fn icons_go_with_the_last_app_using_them() {
+    let mut running = Running::default();
+    running.learn(AppKey::exe(CHROME), "Chrome".into(), Some(b"png"));
+    let id = png_id(b"png");
+    running.forget_gone(&group(&[exe(1, CHROME)]));
+    assert!(running.image(&id).is_some());
+    running.forget_gone(&[]);
+    assert_eq!(running.image(&id), None);
+    assert_eq!(running.unknown(&group(&[exe(1, CHROME)])).count(), 1);
+}
+
+#[test]
+fn a_pinned_icon_outlives_its_running_app() {
+    let mut running = Running::default();
+    running.learn(AppKey::exe(CHROME), "Chrome".into(), Some(b"png"));
+    let pinned = vec![(AppKey::exe(CHROME), CHROME.to_string())];
+    // Known while running: its icon is taken over, nothing to read.
+    assert!(running.pinned_missing(&pinned).is_empty());
+    running.forget_gone(&[]);
+    assert_eq!(running.image(&png_id(b"png")), Some(png_data_url(b"png")));
+    // Unpinned: its icon goes, and a new pin reads it again.
+    assert!(running.pinned_missing(&[]).is_empty());
+    assert_eq!(running.image(&png_id(b"png")), None);
+    assert_eq!(running.pinned_missing(&pinned), pinned);
+}
+
+#[test]
+fn active_key_is_the_front_window_s() {
+    let groups = group(&[exe(1, CHROME), aumid(2, CALC)]);
+    assert_eq!(
+        active_key(&groups, Some(WindowHandle(2))),
+        Some(AppKey::aumid(CALC))
+    );
+    assert_eq!(active_key(&groups, Some(WindowHandle(9))), None);
+    assert_eq!(active_key(&groups, None), None);
+}
+
+#[test]
+fn click_decision() {
+    let (a, b, other) = (WindowHandle(1), WindowHandle(2), WindowHandle(9));
+    let shown = |window| {
+        Some(Front {
+            window,
+            minimized: false,
+        })
+    };
+    assert_eq!(decide(&[], None, false), Click::Launch);
+    assert_eq!(decide(&[a, b], shown(other), false), Click::Activate(a));
+    assert_eq!(decide(&[a, b], None, false), Click::Activate(a));
+    assert_eq!(decide(&[a, b], shown(b), false), Click::Minimize(b));
+    assert_eq!(decide(&[a, b], shown(b), true), Click::Launch);
+}
+
+#[test]
+fn a_minimized_window_still_in_front_is_restored_not_minimized_again() {
+    let (a, b) = (WindowHandle(1), WindowHandle(2));
+    let minimized = |window| {
+        Some(Front {
+            window,
+            minimized: true,
+        })
+    };
+    assert_eq!(decide(&[a], minimized(a), false), Click::Activate(a));
+    assert_eq!(decide(&[a, b], minimized(b), false), Click::Activate(b));
+    assert_eq!(
+        decide(&[a], minimized(WindowHandle(9)), false),
+        Click::Activate(a)
+    );
+}
+
+#[test]
+fn listed_ids_are_fresh() {
+    let mut running = Running::default();
+    let first = running.list(&[WindowHandle(1), WindowHandle(2)]);
+    assert_eq!(running.listed(first[1]), Some(WindowHandle(2)));
+    let second = running.list(&[WindowHandle(1)]);
+    assert_ne!(first[0], second[0]);
+    assert_eq!(running.listed(first[0]), None);
+    assert_eq!(running.listed(second[0]), Some(WindowHandle(1)));
+}
+
+#[test]
+fn queued_jobs_make_one_turn() {
+    let burst = [Job::Running, Job::Running, Job::Pinned, Job::Running];
+    assert_eq!(
+        Jobs::coalesce(Job::Running, burst),
+        Jobs {
+            pinned: true,
+            running: true
+        }
+    );
+    assert_eq!(
+        Jobs::coalesce(Job::Running, []),
+        Jobs {
+            pinned: false,
+            running: true
+        }
+    );
+    assert_eq!(
+        Jobs::coalesce(Job::Pinned, [Job::Pinned]),
+        Jobs {
+            pinned: true,
+            running: false
+        }
+    );
+}

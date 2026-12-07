@@ -5,7 +5,8 @@
 //! [`changes::bar_changes`], and dresses them for the Surface setting ([`glass`]);
 //! [`set_panel`] grows a bar downwards while one of its panels is open ([`area`]). Neither decides a placement.
 //! Hiding the native taskbar is not this module's business; [`session`] gives the bars'
-//! handles, registers them again after Explorer and closes them all at the exit.
+//! handles, registers them again after Explorer and closes them all at the exit, and does
+//! the same for the dock ([`crate::dock`]).
 //!
 //! An [`AppBar`] is neither `Send` nor `Sync` and must stay on its window's thread, the
 //! main thread, so the windows live in a thread-local [`Bars`] that only the main thread
@@ -28,7 +29,7 @@ use berth_core::bar::{Observation, WindowId};
 use berth_core::core::BarPlacement;
 use berth_core::layout::{MonitorId, Rect};
 use berth_core::settings::Surface;
-use berth_shell::{AppBar, AppBarNotice, WindowHandle};
+use berth_shell::{AppBar, AppBarNotice, Edge, WindowHandle};
 use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
@@ -38,7 +39,8 @@ pub use area::{close_panel, set_panel};
 use changes::{bar_changes, BarChange};
 pub use glass::glass_of;
 pub use panel::Choice;
-pub use session::{close_all, reregister_all};
+pub use session::{close_all, handles, reregister_all};
+pub(crate) use window::owner;
 
 thread_local! {
     /// The bar windows; main thread only (see the module docs).
@@ -110,8 +112,8 @@ impl BarWindow {
 }
 
 /// Opens, moves, hides and closes bar windows so that they match `layout`, dresses them
-/// for `surface`, then hands their handles to the guard marker. Main thread only; called
-/// by `app::sync_and_publish_later`.
+/// for `surface`, then hands the app bar handles, the dock's included, to the guard
+/// marker. Main thread only; called by `app::sync_and_publish_later`.
 pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
     let previous: Vec<BarPlacement> =
         BARS.with_borrow(|bars| bars.windows.iter().map(|b| b.placement.clone()).collect());
@@ -170,7 +172,7 @@ fn create(app: &AppHandle, placement: BarPlacement, surface: Surface) {
     };
     let notices = app.clone();
     let monitor = placement.monitor.clone();
-    let appbar = match AppBar::register(handle, move |notice| {
+    let appbar = match AppBar::register(handle, Edge::Top, move |notice| {
         notice_later(&notices, monitor.clone(), notice)
     }) {
         Ok(appbar) => appbar,
@@ -240,7 +242,7 @@ fn notice_later(app: &AppHandle, monitor: MonitorId, notice: AppBarNotice) {
 
 /// Records what the foreground window covers. The notice does not say which window or
 /// which screen; the foreground window is the one that just went fullscreen or left it.
-fn observe_foreground(app: &AppHandle) {
+pub(crate) fn observe_foreground(app: &AppHandle) {
     let Some(window) = berth_shell::foreground_window() else {
         return;
     };

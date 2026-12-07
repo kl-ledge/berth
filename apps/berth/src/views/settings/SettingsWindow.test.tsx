@@ -34,20 +34,20 @@ test("sidebar switches pages and marks the current one", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(heading()).toBe("Apparence"));
   expect(current()).toEqual(["Apparence"]);
-  for (const [label, title] of [["Barre du haut", "Barre du haut"], ["Widgets", "Widgets"], ["Fenêtres", "Fenêtres"], ["Général", "Général"], ["À propos", "À propos"], ["Apparence", "Apparence"]]) {
+  for (const [label, title] of [["Barre du haut", "Barre du haut"], ["Dock", "Dock"], ["Widgets", "Widgets"], ["Fenêtres", "Fenêtres"], ["Général", "Général"], ["À propos", "À propos"], ["Apparence", "Apparence"]]) {
     fireEvent.click(screen.getByRole("button", { name: label }));
     expect(heading()).toBe(title);
     expect(current()).toEqual([label]);
   }
 });
 
-test("sidebar lists pages in the mockup order without Dock", async () => {
+test("sidebar lists pages in the mockup order, Dock after Barre du haut", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(heading()).toBe("Apparence"));
   const labels = within(screen.getByRole("navigation", { name: "Pages des réglages" }))
     .getAllByRole("button")
     .map((b) => b.textContent);
-  expect(labels).toEqual(["Apparence", "Barre du haut", "Widgets", "Fenêtres", "Général", "À propos"]);
+  expect(labels).toEqual(["Apparence", "Barre du haut", "Dock", "Widgets", "Fenêtres", "Général", "À propos"]);
 });
 
 test("starts on the page of its URL", async () => {

@@ -27,7 +27,8 @@ struct State {
     /// The auto-hide state read before hiding, as written in the marker; `None` when the
     /// marker could not be written and the taskbar was left alone.
     autohide_was: Option<bool>,
-    /// Raw handles of the registered bar windows, as last written in the marker.
+    /// Raw handles of the registered app bar windows (bars, then the dock), as last
+    /// written in the marker.
     bar_windows: Vec<isize>,
     /// Set by the exit: the marker is no longer written, so that a bar change late in
     /// the exit cannot bring back a marker the exit removed.
@@ -112,8 +113,9 @@ pub fn start(guarded: bool) {
     }
 }
 
-/// Records the bar windows registered now, rewriting the marker when they changed.
-/// Called by [`bar::sync_bars`] after each pass; does nothing once the exit began.
+/// Records the app bar windows registered now (bars, then the dock), rewriting the
+/// marker when they changed. Called by [`bar::sync_bars`] and `dock::sync_dock` after
+/// each pass; does nothing once the exit began.
 pub fn bar_windows_now(windows: Vec<isize>) {
     let mut state = state();
     if state.stopping || state.bar_windows == windows {
@@ -135,14 +137,19 @@ fn write(state: &State) -> bool {
     }
 }
 
-/// Answers an Explorer restart (decision A of the plan), besides the tiles that
-/// [`crate::app`] resyncs: hides the new taskbars, registers the bars again on the main
-/// thread, then has the notification area collected again.
+/// Answers an Explorer restart (decision A of the plan): hides the new taskbars,
+/// registers the bars and the dock again on the main thread, then places the tiles
+/// once that reservation is visible ([`crate::app::settle_monitors`]). The notification
+/// area is collected again afterwards. Tiles are not placed here, before the work area
+/// returns.
 pub fn explorer_restarted(app: &AppHandle) {
     if let Some(taskbar) = &state().taskbar {
         taskbar.hide_again();
     }
-    bar::later(app, |_| bar::reregister_all());
+    bar::later(app, |app| {
+        bar::reregister_all();
+        crate::app::settle_monitors(app);
+    });
     tray::mark_restart(app);
     tray::recollect_later(app);
 }

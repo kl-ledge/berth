@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "dock",
+  "description": "The dock window: it reads the snapshot, listens to Berth's events, sends the dock's commands (its shell's rectangle included, for the glass plate) and opens or closes the dock menus.",
+  "windows": ["dock"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-snapshot",
+    "allow-dock-click",
+    "allow-dock-icon",
+    "allow-dock-shell",
+    "allow-dock-glass",
+    "allow-dock-pin",
+    "allow-dock-separator",
+    "allow-dock-move",
+    "allow-dock-windows",
+    "allow-dock-activate-window",
+    "allow-dock-close",
+    "allow-open-menu",
+    "allow-close-menu"
+  ]
+}

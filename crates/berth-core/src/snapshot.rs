@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::bar::{StatusView, TrayView};
+use crate::dock::DockView;
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
 use crate::settings::{Place, Surface};
@@ -29,6 +30,12 @@ pub struct SettingsView {
     pub bar_pct: u16,
     /// Whether a fullscreen window hides the bar on its monitor.
     pub fullscreen_hides_bar: bool,
+    /// Dock scale in percent.
+    pub dock_pct: u16,
+    /// Gap between dock icons in pixels.
+    pub dock_gap: u16,
+    /// Whether dock icons grow under the pointer.
+    pub dock_magnify: bool,
 }
 
 /// The application in front, as the bar names it.
@@ -81,6 +88,8 @@ pub struct Snapshot {
     pub media: Option<MediaState>,
     /// Top bar state.
     pub bar: BarView,
+    /// Dock state.
+    pub dock: DockView,
     /// Berth version string.
     pub app_version: String,
 }

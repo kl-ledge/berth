@@ -24,25 +24,34 @@ beforeEach(() => {
   handlers.clear();
   listenGate = Promise.resolve();
   invoke.mockReset();
-  invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? fixture : undefined));
+  invoke.mockImplementation((name: string) => {
+    if (name === "get_snapshot") return Promise.resolve(fixture);
+    return Promise.resolve(name === "dock_windows" ? [] : undefined);
+  });
 });
 
 afterEach(cleanup);
 
 const showCalls = () => invoke.mock.calls.filter((call) => call[0] === "show_menu");
 const shows = () => showCalls().length;
+/** The targets the view asked to be shown for, in order. */
+const shownTargets = () => showCalls().map((call) => (call[1] as { target: unknown }).target);
+const tile = (id: number) => ({ kind: "tile", id }) as const;
+const TERMINAL = "aumid:microsoft.windowsterminal_8wekyb3d8bbwe!app";
+const NOTEPAD = "exe:c:\\windows\\notepad.exe";
 
 test("shows itself once the tile of its URL is drawn", async () => {
-  render(<MenuWindow id={3} />);
+  render(<MenuWindow target={tile(3)} />);
   await waitFor(() => expect(shows()).toBe(1));
-  expect(showCalls()[0]).toEqual(["show_menu", { id: 3 }]);
+  // jsdom lays nothing out: the card measures 0 × 0 here, its real size in the webview.
+  expect(showCalls()[0]).toEqual(["show_menu", { target: tile(3), card: { width: 0, height: 0 } }]);
   expect(screen.getByRole("menuitemradio", { name: "Large" }).getAttribute("aria-checked")).toBe("true");
 });
 
 test("asks to be shown only once it listens for openings", async () => {
   let ready: () => void = () => undefined;
   listenGate = new Promise<void>((resolve) => (ready = resolve));
-  render(<MenuWindow id={3} />);
+  render(<MenuWindow target={tile(3)} />);
   await waitFor(() => expect(invoke).toHaveBeenCalledWith("get_snapshot"));
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(shows()).toBe(0);
@@ -53,18 +62,20 @@ test("asks to be shown only once it listens for openings", async () => {
 test("an opening lost during the first load is answered by Rust's re-emit, then shown", async () => {
   // Rust had a second right-click (tile 1) while the view still loaded tile 3: it answers
   // show_menu(3) by sending the pending id again instead of showing.
-  invoke.mockImplementation((name: string, args?: { id: number }) => {
+  invoke.mockImplementation((name: string, args?: { target: { id?: number } }) => {
     if (name === "get_snapshot") return Promise.resolve(fixture);
-    if (name === "show_menu" && args?.id === 3) setTimeout(() => act(() => handlers.get("berth://menu")?.({ payload: 1 })), 0);
+    if (name === "show_menu" && args?.target.id === 3) {
+      setTimeout(() => act(() => handlers.get("berth://menu")?.({ payload: tile(1) })), 0);
+    }
     return Promise.resolve(undefined);
   });
-  render(<MenuWindow id={3} />);
-  await waitFor(() => expect(showCalls().map((call) => call[1])).toEqual([{ id: 3 }, { id: 1 }]));
+  render(<MenuWindow target={tile(3)} />);
+  await waitFor(() => expect(shownTargets()).toEqual([tile(3), tile(1)]));
   expect(screen.getByRole("menuitemradio", { name: "Petite" }).getAttribute("aria-checked")).toBe("true");
 });
 
 test("an opening for another tile redraws before showing again", async () => {
-  render(<MenuWindow id={3} />);
+  render(<MenuWindow target={tile(3)} />);
   await waitFor(() => expect(shows()).toBe(1));
   invoke.mockClear();
   const checkedWhenShown: (string | null)[] = [];
@@ -74,14 +85,63 @@ test("an opening for another tile redraws before showing again", async () => {
     }
     return Promise.resolve(undefined);
   });
-  act(() => handlers.get("berth://menu")?.({ payload: 1 }));
+  act(() => handlers.get("berth://menu")?.({ payload: tile(1) }));
   // Tile 1 is small: the menu already says so when it is shown.
   await waitFor(() => expect(checkedWhenShown).toEqual(["true"]));
 });
 
 test("opening the same tile again shows it again", async () => {
-  render(<MenuWindow id={3} />);
+  render(<MenuWindow target={tile(3)} />);
   await waitFor(() => expect(shows()).toBe(1));
-  act(() => handlers.get("berth://menu")?.({ payload: 3 }));
+  act(() => handlers.get("berth://menu")?.({ payload: tile(3) }));
   await waitFor(() => expect(shows()).toBe(2));
+});
+
+test("tile menu still shows its six rows", async () => {
+  render(<MenuWindow target={tile(3)} />);
+  await screen.findByRole("menu", { name: "Menu du widget" });
+  expect(screen.getByRole("group", { name: "Taille" })).toBeTruthy();
+  expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
+    "Ajouter un widget…",
+    "Retirer ce widget",
+    "Verrouiller la disposition",
+    "Réglages…",
+    "Quitter Berth",
+  ]);
+});
+
+test("a malformed opening event is ignored", async () => {
+  render(<MenuWindow target={tile(3)} />);
+  await waitFor(() => expect(shows()).toBe(1));
+  act(() => handlers.get("berth://menu")?.({ payload: 1 }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(shows()).toBe(1);
+});
+
+test("a dock app's menu is shown once its windows are listed", async () => {
+  let list: (windows: unknown) => void = () => undefined;
+  invoke.mockImplementation((name: string) => {
+    if (name === "get_snapshot") return Promise.resolve(fixture);
+    if (name === "dock_windows") return new Promise((resolve) => (list = resolve));
+    return Promise.resolve(undefined);
+  });
+  render(<MenuWindow target={{ kind: "dockApp", key: TERMINAL }} />);
+  await screen.findByRole("menu", { name: "Terminal" });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(shows()).toBe(0);
+  await act(async () => list([{ id: 5, title: "PowerShell", current: true }]));
+  await waitFor(() => expect(shownTargets()).toEqual([{ kind: "dockApp", key: TERMINAL }]));
+  expect(screen.getByRole("menuitemradio", { name: "PowerShell" })).toBeTruthy();
+});
+
+test("an opening on another dock app redraws, then shows again", async () => {
+  render(<MenuWindow target={{ kind: "dockApp", key: TERMINAL }} />);
+  await waitFor(() => expect(shows()).toBe(1));
+  act(() => handlers.get("berth://menu")?.({ payload: { kind: "dockApp", key: NOTEPAD } }));
+  await waitFor(() => expect(shows()).toBe(2));
+  expect(screen.getByRole("menu", { name: "Bloc-notes" })).toBeTruthy();
+  act(() => handlers.get("berth://menu")?.({ payload: { kind: "dockBackground" } }));
+  await waitFor(() => expect(shows()).toBe(3));
+  expect(shownTargets()[2]).toEqual({ kind: "dockBackground" });
+  expect(screen.getByRole("menuitem", { name: "Réglages du dock…" })).toBeTruthy();
 });

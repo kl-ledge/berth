@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::bar::TrayKey;
+use crate::dock::{default_dock, DockEntry};
 use crate::layout::{Cell, Instance, InstanceId, MonitorId, Size, WidgetKind};
 use crate::SETTINGS_VERSION;
 
@@ -16,6 +17,15 @@ pub const WIDGET_PCT_MAX: u16 = 150;
 pub const BAR_PCT_MIN: u16 = 75;
 /// Largest allowed top bar scale, in percent.
 pub const BAR_PCT_MAX: u16 = 150;
+
+/// Smallest allowed dock scale, in percent.
+pub const DOCK_PCT_MIN: u16 = 75;
+/// Largest allowed dock scale, in percent.
+pub const DOCK_PCT_MAX: u16 = 150;
+/// Smallest allowed gap between dock icons, in pixels.
+pub const DOCK_GAP_MIN: u16 = 4;
+/// Largest allowed gap between dock icons, in pixels.
+pub const DOCK_GAP_MAX: u16 = 24;
 
 /// Errors raised while reading, writing or migrating settings.
 #[derive(Debug, thiserror::Error)]
@@ -91,6 +101,14 @@ pub struct Settings {
     pub fullscreen_hides_bar: bool,
     /// Tray icons pinned to the bar, in bar order.
     pub tray_pinned: Vec<TrayKey>,
+    /// Dock scale in percent, within `75..=150`.
+    pub dock_pct: u16,
+    /// Gap between dock icons in pixels, within `4..=24`.
+    pub dock_gap: u16,
+    /// Whether dock icons grow under the pointer.
+    pub dock_magnify: bool,
+    /// Pinned dock entries, in dock order.
+    pub dock: Vec<DockEntry>,
 }
 
 impl Default for Settings {
@@ -107,6 +125,10 @@ impl Default for Settings {
             bar_pct: 100,
             fullscreen_hides_bar: true,
             tray_pinned: Vec::new(),
+            dock_pct: 100,
+            dock_gap: 12,
+            dock_magnify: true,
+            dock: default_dock(),
         }
     }
 }
@@ -139,10 +161,12 @@ impl Settings {
         }
     }
 
-    /// Returns the settings with `widget_pct` and `bar_pct` brought into `75..=150`.
+    /// Returns the settings with the scale and gap fields brought into their ranges.
     pub fn clamped(mut self) -> Settings {
         self.widget_pct = self.widget_pct.clamp(WIDGET_PCT_MIN, WIDGET_PCT_MAX);
         self.bar_pct = self.bar_pct.clamp(BAR_PCT_MIN, BAR_PCT_MAX);
+        self.dock_pct = self.dock_pct.clamp(DOCK_PCT_MIN, DOCK_PCT_MAX);
+        self.dock_gap = self.dock_gap.clamp(DOCK_GAP_MIN, DOCK_GAP_MAX);
         self
     }
 }
@@ -211,5 +235,43 @@ mod tests {
         assert_eq!(json["barPct"], 100);
         assert_eq!(json["fullscreenHidesBar"], true);
         assert_eq!(json["trayPinned"], serde_json::json!(["a"]));
+    }
+
+    #[test]
+    fn defaults_have_a_dock_with_file_explorer() {
+        let s = Settings::default();
+        assert_eq!((s.dock_pct, s.dock_gap, s.dock_magnify), (100, 12, true));
+        assert_eq!(s.dock, default_dock());
+    }
+
+    #[test]
+    fn dock_pct_and_gap_are_clamped() {
+        let mut low = Settings::default();
+        (low.dock_pct, low.dock_gap) = (20, 0);
+        let mut high = Settings::default();
+        (high.dock_pct, high.dock_gap) = (400, 99);
+        let (low, high) = (low.clamped(), high.clamped());
+        assert_eq!((low.dock_pct, low.dock_gap), (75, 4));
+        assert_eq!((high.dock_pct, high.dock_gap), (150, 24));
+    }
+
+    #[test]
+    fn wire_format_names_dock_fields_in_camel_case() {
+        let mut s = Settings::default();
+        s.dock.push(DockEntry::Separator);
+        let json = serde_json::to_value(s).unwrap();
+        assert_eq!(json["dockPct"], 100);
+        assert_eq!(json["dockGap"], 12);
+        assert_eq!(json["dockMagnify"], true);
+        assert_eq!(
+            json["dock"][0],
+            serde_json::json!({
+                "kind": "app",
+                "key": "exe:c:\\windows\\explorer.exe",
+                "name": "Explorateur de fichiers",
+                "target": "C:\\Windows\\explorer.exe"
+            })
+        );
+        assert_eq!(json["dock"][1], serde_json::json!({"kind": "separator"}));
     }
 }

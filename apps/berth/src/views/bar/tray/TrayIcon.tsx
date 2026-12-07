@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { intents, type TrayButton } from "../../../lib/ipc";
 import type { TrayIcon } from "../../../lib/snapshot";
+import { useImages } from "../../../lib/useImages";
 import { send } from "../send";
 import type { TrayDragState, TrayZone } from "./useTrayDrag";
 
@@ -22,31 +23,11 @@ export function trayName(icon: TrayIcon): string {
  * @returns The images received so far.
  */
 export function useTrayImages(icons: readonly TrayIcon[]): ReadonlyMap<string, string | null> {
-  const [images, setImages] = useState<ReadonlyMap<string, string | null>>(new Map());
-  const asked = useRef(new Set<string>());
-  // A string dependency: the snapshot brings new icon objects with the same ids.
-  const ids = icons.flatMap((icon) => (icon.imageId === null ? [] : [icon.imageId])).join("\n");
-
-  useEffect(() => {
-    const current = new Set(ids === "" ? [] : ids.split("\n"));
-    for (const id of asked.current) if (!current.has(id)) asked.current.delete(id);
-    setImages((previous) => {
-      const kept = [...previous].filter(([id]) => current.has(id));
-      return kept.length === previous.size ? previous : new Map(kept);
-    });
-    for (const id of current) {
-      if (asked.current.has(id)) continue;
-      asked.current.add(id);
-      intents.trayImage(id).then(
-        (url) => {
-          if (asked.current.has(id)) setImages((previous) => new Map(previous).set(id, url));
-        },
-        (error: unknown) => console.error("tray_image failed", error),
-      );
-    }
-  }, [ids]);
-
-  return images;
+  return useImages(
+    icons.map((icon) => icon.imageId),
+    intents.trayImage,
+    "tray_image",
+  );
 }
 
 /**

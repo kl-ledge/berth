@@ -2,6 +2,7 @@
  * TypeScript mirror of the snapshot the Rust core publishes
  * (`crates/berth-core/src/snapshot.rs`). Keep it in step with the
  * blessed fixture `crates/berth-core/tests/fixtures/snapshot.json`.
+ * The runtime check, `isSnapshot`, lives in `./snapshotGuards`.
  */
 
 /** The kinds of widget a tile can show. */
@@ -33,6 +34,12 @@ export interface SettingsView {
   barPct: number;
   /** Whether a fullscreen window hides the bar on its monitor. */
   fullscreenHidesBar: boolean;
+  /** Dock scale in percent, within 75..150, by steps of 5. */
+  dockPct: number;
+  /** Gap between dock icons in pixels, within 4..24. */
+  dockGap: number;
+  /** Whether dock icons grow under the pointer. */
+  dockMagnify: boolean;
 }
 
 /** The application in front, as the bar names it. */
@@ -82,6 +89,52 @@ export interface BarView {
   app: ActiveApp | null;
   tray: TrayView;
   status: StatusView;
+}
+
+/** Stable identity of a dock app, what the dock intents take. */
+export type AppKey = string;
+
+/**
+ * One slot of the dock: an app (pinned, running or both) or a separator.
+ * The separator that is not `removable` is the automatic one before the
+ * running apps that are not pinned; it follows no app (`after` is `null`).
+ */
+export type DockItemView =
+  | {
+      kind: "app";
+      /** Stable identity, what the dock intents take. */
+      key: AppKey;
+      /** Name shown to the user. */
+      name: string;
+      /** Identifier of the rendered icon, `null` until one exists. */
+      iconId: string | null;
+      /** Whether the app is pinned to the dock. */
+      pinned: boolean;
+      /** Whether the app has an open window. */
+      running: boolean;
+      /** Whether the app is in front. */
+      active: boolean;
+      /** Whether a user separator follows it. */
+      separatorAfter: boolean;
+    }
+  | {
+      kind: "separator";
+      /** `false` for the automatic separator before unpinned running apps. */
+      removable: boolean;
+      /** The pinned app it follows; `null` for the automatic one. */
+      after: AppKey | null;
+    };
+
+/** What the dock shows and how. */
+export interface DockView {
+  /** Slots from left to right. */
+  items: DockItemView[];
+  /** Dock scale in percent. */
+  pct: number;
+  /** Gap between icons in pixels. */
+  gap: number;
+  /** Whether icons grow under the pointer. */
+  magnify: boolean;
 }
 
 /** One placed widget instance. */
@@ -157,173 +210,6 @@ export interface Snapshot {
   weather: WeatherView;
   media: MediaState | null;
   bar: BarView;
+  dock: DockView;
   appVersion: string;
-}
-
-const KINDS: readonly string[] = ["clock", "weather", "music", "calendar"];
-const SIZES: readonly string[] = ["small", "wide", "large"];
-const SURFACES: readonly string[] = ["opaque", "translucent", "liquid"];
-const SKIES: readonly string[] = [
-  "clear",
-  "partlyCloudy",
-  "cloudy",
-  "fog",
-  "drizzle",
-  "rain",
-  "snow",
-  "showers",
-  "thunder",
-];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function isTile(value: unknown): value is TileView {
-  return (
-    isRecord(value) &&
-    typeof value.id === "number" &&
-    typeof value.kind === "string" &&
-    KINDS.includes(value.kind) &&
-    typeof value.size === "string" &&
-    SIZES.includes(value.size) &&
-    Array.isArray(value.canGrow) &&
-    value.canGrow.every((s) => typeof s === "string" && SIZES.includes(s))
-  );
-}
-
-function isSettings(value: unknown): value is SettingsView {
-  return (
-    isRecord(value) &&
-    typeof value.surface === "string" &&
-    SURFACES.includes(value.surface) &&
-    typeof value.widgetPct === "number" &&
-    typeof value.locked === "boolean" &&
-    typeof value.autostart === "boolean" &&
-    (value.place === null || isRecord(value.place)) &&
-    typeof value.barPct === "number" &&
-    typeof value.fullscreenHidesBar === "boolean"
-  );
-}
-
-const isNullableString = (value: unknown) => value === null || typeof value === "string";
-
-function isTrayIcon(value: unknown): value is TrayIcon {
-  return (
-    isRecord(value) &&
-    typeof value.key === "string" &&
-    typeof value.tip === "string" &&
-    isNullableString(value.imageId)
-  );
-}
-
-function isNetwork(value: unknown): value is NetworkView {
-  if (!isRecord(value)) return false;
-  switch (value.kind) {
-    case "wired":
-    case "offline":
-    case "unknown":
-      return true;
-    case "wifi":
-      return typeof value.bars === "number";
-    default:
-      return false;
-  }
-}
-
-function isStatus(value: unknown): value is StatusView {
-  return (
-    isRecord(value) &&
-    (value.volume === null ||
-      (isRecord(value.volume) && typeof value.volume.percent === "number" && typeof value.volume.muted === "boolean")) &&
-    isNetwork(value.network) &&
-    (value.battery === null ||
-      (isRecord(value.battery) &&
-        typeof value.battery.percent === "number" &&
-        typeof value.battery.charging === "boolean"))
-  );
-}
-
-function isBar(value: unknown): value is BarView {
-  return (
-    isRecord(value) &&
-    (value.app === null ||
-      (isRecord(value.app) && typeof value.app.name === "string" && isNullableString(value.app.iconId))) &&
-    isRecord(value.tray) &&
-    Array.isArray(value.tray.pinned) &&
-    value.tray.pinned.every(isTrayIcon) &&
-    Array.isArray(value.tray.hidden) &&
-    value.tray.hidden.every(isTrayIcon) &&
-    isStatus(value.status)
-  );
-}
-
-const isSky = (value: unknown) => typeof value === "string" && SKIES.includes(value);
-
-function isDay(value: unknown): value is Day {
-  return (
-    isRecord(value) &&
-    typeof value.weekday === "number" &&
-    typeof value.min === "number" &&
-    typeof value.max === "number" &&
-    isSky(value.sky)
-  );
-}
-
-function isForecast(value: unknown): value is Forecast {
-  return (
-    isRecord(value) &&
-    typeof value.temperature === "number" &&
-    isSky(value.sky) &&
-    typeof value.todayMin === "number" &&
-    typeof value.todayMax === "number" &&
-    Array.isArray(value.days) &&
-    value.days.every(isDay) &&
-    typeof value.fetchedAtMs === "number"
-  );
-}
-
-function isWeather(value: unknown): value is WeatherView {
-  if (!isRecord(value)) return false;
-  switch (value.state) {
-    case "unset":
-      return true;
-    case "loading":
-    case "unavailable":
-      return typeof value.place === "string";
-    case "ready":
-      return typeof value.place === "string" && typeof value.stale === "boolean" && isForecast(value.forecast);
-    default:
-      return false;
-  }
-}
-
-function isMedia(value: unknown): value is MediaState {
-  return (
-    isRecord(value) &&
-    typeof value.title === "string" &&
-    typeof value.artist === "string" &&
-    typeof value.playing === "boolean" &&
-    typeof value.positionMs === "number" &&
-    typeof value.durationMs === "number" &&
-    (value.artId === null || typeof value.artId === "string")
-  );
-}
-
-/**
- * Checks that a value coming over IPC has the shape of a {@link Snapshot}.
- * @param value - Anything received from the Rust side.
- * @returns Whether `value` can be used as a snapshot.
- */
-export function isSnapshot(value: unknown): value is Snapshot {
-  return (
-    isRecord(value) &&
-    isSettings(value.settings) &&
-    Array.isArray(value.tiles) &&
-    value.tiles.every(isTile) &&
-    isWeather(value.weather) &&
-    (value.media === null || isMedia(value.media)) &&
-    isBar(value.bar) &&
-    typeof value.appVersion === "string"
-  );
 }
