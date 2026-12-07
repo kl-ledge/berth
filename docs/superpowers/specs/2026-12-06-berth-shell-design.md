@@ -241,9 +241,16 @@ Mes choix pour le lot 1, à corriger si besoin :
 ## Fenêtres (demande du propriétaire)
 
 - Placement au clavier dans la zone libre entre la barre et le dock, avec une marge réglable (0 à 24 px, 10 par défaut) autour et entre les fenêtres : moitiés (Ctrl Alt ← →), remplir (Ctrl Alt ↑), centrer (Ctrl Alt ↓), quarts (Ctrl Alt U I J K). Page « Fenêtres » des réglages.
+- Placement à la souris (décidé par le propriétaire le 2026-12-07) :
+  - glisser une fenêtre par sa barre de titre vers le bord gauche ou droit la pose en moitié, vers un coin en quart, vers le haut la remplit ;
+  - un aperçu montre la place avant le lâcher, avec la même marge que le clavier ;
+  - cela remplace l'ancrage de Windows tant que Berth tourne ; Windows le retrouve quand Berth s'arrête, même brutalement (processus de garde). Détail : ADR 0010.
 - Plein écran (F11, vidéo) : la barre de cet écran et le dock se masquent, et reviennent à la sortie. Réglage pour le désactiver.
-- Fenêtre agrandie : elle s'arrête sous la barre et au-dessus du dock, la barre ne recouvre jamais le haut d'une page.
-- Reste à concevoir : placement à la souris (glisser vers un bord), grilles autres que moitiés et quarts.
+- Fenêtre agrandie (décidé par le propriétaire le 2026-12-07) :
+  - pas de marge : elle va de sous la barre jusqu'en bas de l'écran, et la barre ne recouvre jamais le haut d'une page ;
+  - le dock ne lui retire pas de place : il ne réserve plus sa bande et se masque tant que la fenêtre au premier plan de son écran est agrandie ;
+  - il revient quand le pointeur touche le bas de l'écran, ou quand plus aucune fenêtre agrandie n'est au premier plan.
+- Reste à concevoir : grilles autres que moitiés et quarts.
 
 ## Version d'essai
 
@@ -331,6 +338,7 @@ Ordre demandé par le propriétaire : les widgets en premier.
 | 3 | Dock |
 | 4 | Centre de contrôle |
 | 5 | Recherche |
+| 6 | Fenêtres : placement au clavier et à la souris avec marge, fenêtre agrandie sur toute la hauteur sous la barre |
 
 Chaque lot a son plan.
 
