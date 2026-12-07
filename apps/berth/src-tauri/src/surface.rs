@@ -1,12 +1,12 @@
-//! A tile window's surface: Windows' glass on or off as the Surface setting asks
-//! (ADR 0004), and the bench's forced theme.
+//! A tile or bar window's surface: Windows' glass on or off as the Surface setting asks
+//! (ADR 0004), and the bench's forced theme. Which windows wear glass, and when, is the
+//! caller's decision.
 //!
-//! `BERTH_THEME_TRIAL=dark|light` forces the theme of the tiles, inside Berth only:
-//! a bench tool for captures in both themes without touching Windows' theme. Unset,
-//! tiles follow the system theme.
+//! `BERTH_THEME_TRIAL=dark|light` forces the theme of the tiles and bars, inside Berth
+//! only: a bench tool for captures in both themes without touching Windows' theme.
+//! Unset, they follow the system theme.
 
-use berth_core::settings::Surface;
-use berth_shell::WindowHandle;
+use berth_shell::{Corners, WindowHandle};
 
 /// The theme the bench forces, if any.
 pub fn bench_theme() -> Option<&'static str> {
@@ -21,23 +21,27 @@ fn parse_theme(value: Option<&str>) -> Option<&'static str> {
     }
 }
 
-/// URL parameters of a tile view under `theme`; empty without one.
-pub fn tile_query(theme: Option<&str>) -> String {
+/// URL parameters of a tile or bar view under `theme`; empty without one.
+pub fn theme_query(theme: Option<&str>) -> String {
     theme
         .map(|theme| format!("&theme={theme}"))
         .unwrap_or_default()
 }
 
-/// Puts on or takes off the glass of `surface` on a tile window, and the bench's
-/// forced theme. Logs what fails. Main thread only.
-pub fn wear(window: WindowHandle, surface: Surface, theme: Option<&str>) {
+/// Puts on glass with `corners`, or takes it off (`None`), and the bench's forced theme.
+/// Logs what fails and returns whether DWM accepted the glass. Main thread only.
+pub fn wear(window: WindowHandle, glass: Option<Corners>, theme: Option<&str>) -> bool {
     if let Some(theme) = theme {
         if let Err(e) = berth_shell::set_dark_frame(window, theme == "dark") {
             crate::log::line(&format!("surface theme: {e}"));
         }
     }
-    if let Err(e) = berth_shell::set_glass(window, surface.is_glass()) {
-        crate::log::line(&format!("surface {surface:?}: {e}"));
+    match berth_shell::set_glass(window, glass) {
+        Ok(()) => true,
+        Err(e) => {
+            crate::log::line(&format!("surface {glass:?}: {e}"));
+            false
+        }
     }
 }
 
@@ -54,8 +58,8 @@ mod tests {
     }
 
     #[test]
-    fn a_forced_theme_reaches_the_tile_view() {
-        assert_eq!(tile_query(Some("light")), "&theme=light");
-        assert_eq!(tile_query(None), "");
+    fn a_forced_theme_reaches_the_view() {
+        assert_eq!(theme_query(Some("light")), "&theme=light");
+        assert_eq!(theme_query(None), "");
     }
 }

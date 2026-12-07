@@ -1,18 +1,21 @@
 //! Process identity: a process id plus its creation time, which, unlike the id alone,
 //! Windows never hands to another process.
 //!
-//! Reads only; it never ends or signals a process.
+//! Also reads a process's executable path. Reads only; it never ends or signals a process.
 
 use std::io;
 
 use serde::{Deserialize, Serialize};
+use windows::core::PWSTR;
 use windows::Win32::Foundation::{
-    CloseHandle, ERROR_INVALID_PARAMETER, FILETIME, HANDLE, WAIT_FAILED, WAIT_OBJECT_0,
+    CloseHandle, ERROR_INVALID_PARAMETER, FILETIME, HANDLE, HWND, WAIT_FAILED, WAIT_OBJECT_0,
 };
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, GetProcessTimes, OpenProcess, WaitForSingleObject, INFINITE,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+    GetCurrentProcess, GetProcessTimes, OpenProcess, QueryFullProcessImageNameW,
+    WaitForSingleObject, INFINITE, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    PROCESS_SYNCHRONIZE,
 };
+use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
 
 /// One process, for as long as the machine runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,6 +61,38 @@ pub fn seen(pid: u32) -> Seen {
         Ok(None) => Seen::Gone,
         Err(_) => Seen::Unknown,
     }
+}
+
+/// Full path of the executable of process `pid`; `None` when Windows does not say (the
+/// process is gone, or protected).
+pub(crate) fn image_path(pid: u32) -> Option<String> {
+    // Query rights only: SYNCHRONIZE, which `Opened` asks for, is refused for more processes.
+    // SAFETY: plain call; the handle is closed below.
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
+    let mut path = [0u16; 1024];
+    let mut len = path.len() as u32;
+    // SAFETY: `path` is writable for `len` units; the call sets `len` to the units written.
+    let read = unsafe {
+        QueryFullProcessImageNameW(
+            process,
+            PROCESS_NAME_WIN32,
+            PWSTR(path.as_mut_ptr()),
+            &mut len,
+        )
+    };
+    // SAFETY: opened above, closed once.
+    let _ = unsafe { CloseHandle(process) };
+    read.ok()?;
+    Some(String::from_utf16_lossy(&path[..len as usize]))
+}
+
+/// Full path of the executable of the process that owns `window` (a raw `HWND`); `None`
+/// when the window is gone or Windows does not say.
+pub(crate) fn window_image_path(window: isize) -> Option<String> {
+    let mut pid = 0u32;
+    // SAFETY: `pid` is a valid out-pointer; a stale handle leaves it at 0.
+    unsafe { GetWindowThreadProcessId(HWND(window as *mut _), Some(&mut pid)) };
+    (pid != 0).then(|| image_path(pid)).flatten()
 }
 
 /// How waiting on a process ended.
@@ -159,6 +194,13 @@ mod tests {
                 created: me.created
             }
         );
+    }
+
+    #[test]
+    fn the_image_path_of_this_process_is_its_executable() {
+        let exe = std::env::current_exe().unwrap();
+        let path = image_path(std::process::id()).unwrap();
+        assert!(path.eq_ignore_ascii_case(&exe.to_string_lossy()), "{path}");
     }
 
     #[test]

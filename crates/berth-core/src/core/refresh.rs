@@ -104,6 +104,12 @@ mod tests {
     fn core(place: Option<Place>) -> Core {
         let monitor = MonitorInfo {
             id: MonitorId("a".into()),
+            bounds: Rect {
+                x: 0,
+                y: 0,
+                w: 1920,
+                h: 1000,
+            },
             work: Rect {
                 x: 0,
                 y: 0,

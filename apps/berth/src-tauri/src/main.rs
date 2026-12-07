@@ -3,23 +3,36 @@
 //! Windows are created by code, not by configuration, so the process must
 //! stay alive while none exists. Started as `berth --guard <pid> <created>`, the same
 //! executable is Berth's guard process instead, before Tauri runs: no window,
-//! no single-instance check. A debug build runs under its own identifier
-//! ([`startup::identifier`]), beside an installed Berth.
+//! no single-instance check. Started as `berth --restore`, it gives the native taskbar
+//! back and exits, also before Tauri runs: it applies the marker of a Berth that no
+//! longer runs (with the auto-hide state from before Berth), shows the taskbar with
+//! auto-hide off when there is no marker, and does nothing while a Berth still runs
+//! ([`lifecycle::restore_request`]). A Berth started while another quits waits for that
+//! exit to end before the single-instance check ([`lifecycle::wait_for_previous_exit`]),
+//! so that the relaunch is not handed to the quitting one and lost. A debug build runs
+//! under its own identifier ([`startup::identifier`]), beside an installed Berth.
 
 #![warn(missing_docs)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod bar;
 mod commands;
 mod drag;
+mod foreground;
 mod front;
+mod grants;
 mod lifecycle;
 mod log;
 mod media;
 mod menu;
+mod png;
 mod publish;
 mod startup;
+mod status;
 mod surface;
+mod taskbar;
+mod tray;
 mod weather_http;
 mod windows;
 
@@ -30,8 +43,13 @@ fn main() {
     if let Some(parent) = startup::guard_parent(&args) {
         berth_shell::run_guard(parent);
     }
+    if startup::restores(&args) {
+        lifecycle::restore_on_request();
+        return;
+    }
     let mut context = tauri::generate_context!();
     let identifier = startup::identifier(&context.config().identifier, cfg!(debug_assertions));
+    lifecycle::wait_for_previous_exit(&identifier);
     context.config_mut().identifier = identifier;
     let built = tauri::Builder::default()
         // First, so that a second launch stops before anything else starts.
@@ -43,24 +61,39 @@ fn main() {
         }))
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
-            commands::widget_grab,
-            commands::widget_add,
-            commands::widget_remove,
-            commands::widget_resize,
-            commands::set_locked,
-            commands::set_surface,
-            commands::set_widget_pct,
             commands::set_autostart,
-            commands::weather_search,
-            commands::weather_set_place,
-            commands::media_command,
-            commands::media_art,
             commands::open_settings,
             commands::close_settings,
             commands::quit,
-            commands::open_menu,
-            commands::show_menu,
-            commands::close_menu,
+            commands::widgets::widget_grab,
+            commands::widgets::widget_add,
+            commands::widgets::widget_remove,
+            commands::widgets::widget_resize,
+            commands::widgets::set_locked,
+            commands::widgets::set_surface,
+            commands::widgets::set_widget_pct,
+            commands::widgets::weather_search,
+            commands::widgets::weather_set_place,
+            commands::widgets::media_command,
+            commands::widgets::media_art,
+            commands::widgets::open_menu,
+            commands::widgets::show_menu,
+            commands::widgets::close_menu,
+            commands::bar::bar_panel,
+            commands::bar::bar_glass,
+            commands::bar::set_bar_pct,
+            commands::bar::set_fullscreen_hides_bar,
+            commands::bar::open_status_settings,
+            commands::tray::tray_pin,
+            commands::tray::tray_click,
+            commands::tray::tray_image,
+            commands::tray::app_icon,
+            commands::tray::app_action,
+            commands::tray::app_windows,
+            commands::tray::app_maximized,
+            commands::tray::app_activate,
+            commands::session::session_action,
+            commands::session::recycle_bin_is_empty,
         ])
         .setup(|app| {
             app::setup(app);
@@ -74,10 +107,14 @@ fn main() {
             return;
         }
     };
-    app.run(|_app, event| match event {
+    app.run(|app, event| match event {
         // `code` is None when the last window closed, Some on an explicit exit.
         RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
-        RunEvent::Exit => lifecycle::clean_exit(),
+        RunEvent::ExitRequested { .. } => lifecycle::announce_exit(&app.config().identifier),
+        RunEvent::Exit => {
+            lifecycle::announce_exit(&app.config().identifier);
+            taskbar::stop(app);
+        }
         _ => {}
     });
 }

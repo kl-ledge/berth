@@ -112,6 +112,13 @@ test("remove sends widget_remove with the tile id", () => {
   expect(invoke.mock.calls).toEqual([["widget_remove", { id: 7 }], ["close_menu"]]);
 });
 
+test("tile menu still offers Réglages… and Quitter Berth", () => {
+  render(<ContextMenu tile={tile} locked={false} />);
+  expect(screen.getByRole("menuitem", { name: "Réglages…" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Quitter Berth" }));
+  expect(invoke.mock.calls).toEqual([["quit"], ["close_menu"]]);
+});
+
 test("the other rows send their command, then close", () => {
   render(<ContextMenu tile={tile} locked={false} />);
   fireEvent.click(screen.getByRole("menuitem", { name: "Ajouter un widget…" }));

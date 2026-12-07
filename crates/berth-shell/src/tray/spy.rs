@@ -1,0 +1,259 @@
+//! The spy window: its thread, its window procedure and what it passes on to Explorer.
+//!
+//! Everything here runs on the tray thread. The window procedure may be entered again
+//! while it waits on Explorer (a thread that sends a message still serves the messages
+//! sent to it), so no `RefCell` borrow is held across [`forward`] or the event callback.
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::io;
+use std::rc::Rc;
+use std::sync::mpsc::{Receiver, Sender};
+
+use windows::core::w;
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
+use windows::Win32::System::DataExchange::COPYDATASTRUCT;
+use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::UI::WindowsAndMessaging::{
+    DefWindowProcW, DispatchMessageW, GetMessageW, IsWindow, KillTimer, PeekMessageW, PostMessageW,
+    RegisterWindowMessageW, SetTimer, MSG, PM_NOREMOVE, WM_APP, WM_COPYDATA, WM_TIMER,
+};
+
+use super::data::{forwards_posted, CopyData, Entry};
+use super::notify::copy_data;
+use super::relay::explorer_tray;
+use super::sweep::Sweep;
+use super::window::{self, keep_on_top, TOPMOST_TIMER};
+use super::{click, TrayClick, TrayEvent, TrayIconId};
+use crate::log::log_line;
+use crate::taskbar::rebroadcast_taskbar_created;
+
+/// Thread message: requests wait in the channel.
+pub(super) const WM_REQUESTS: u32 = WM_APP + 1;
+/// How long the applications have to answer Berth's broadcast before the icons not sent
+/// since the restart are dropped.
+const SWEEP_MS: u32 = 5000;
+/// The timer that ends a sweep.
+const SWEEP_TIMER: usize = 2;
+
+/// Thread message: destroy the spy and end the thread.
+pub(super) const WM_STOP: u32 = WM_APP + 2;
+
+/// What the owner of the [`super::TrayHost`] asks the tray thread to do.
+pub(super) enum Request {
+    /// Send a click to an icon.
+    Click(TrayIconId, TrayClick, (i32, i32)),
+    /// Explorer restarted: mark the icons known now (see [`Sweep`]).
+    MarkRestart,
+    /// Ask the applications for their icons again, then drop those not sent since the
+    /// restart.
+    Recollect,
+}
+
+/// The owner's event callback, shared so that it can be called without holding a borrow.
+type OnEvent = Rc<dyn Fn(TrayEvent)>;
+
+thread_local! {
+    pub(super) static ICONS: RefCell<HashMap<TrayIconId, Entry>> = RefCell::new(HashMap::new());
+    static ON_EVENT: RefCell<Option<OnEvent>> = const { RefCell::new(None) };
+    static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
+    pub(super) static SWEEP: RefCell<Sweep> = RefCell::new(Sweep::default());
+    /// The spy window now; [`Request::Recollect`] replaces it.
+    static SPY: Cell<HWND> = Cell::new(HWND::default());
+}
+
+/// Body of the tray thread: create the spy, report readiness, ask the applications for
+/// their icons, serve messages until [`WM_STOP`], then give the icons back to Explorer.
+pub(super) fn run(
+    on_event: Box<dyn Fn(TrayEvent) + Send>,
+    requests: &Receiver<Request>,
+    ready: &Sender<io::Result<u32>>,
+) {
+    // Icons are encoded by WinRT on this thread; the MTA needs no message pumping for it.
+    // SAFETY: called once on this thread, balanced by CoUninitialize below when it succeeded.
+    let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
+    let mut msg = MSG::default();
+    // A thread has no message queue until it calls a message function; PostThreadMessageW
+    // fails before that.
+    // SAFETY: `msg` is a valid MSG owned by this frame.
+    let _ = unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE) };
+    // SAFETY: a static string.
+    TASKBAR_CREATED.set(unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) });
+    match window::create(Some(window_proc)) {
+        Ok(window) => {
+            SPY.set(window);
+            ON_EVENT.set(Some(Rc::from(on_event as Box<dyn Fn(TrayEvent)>)));
+            // SAFETY: takes no arguments.
+            let _ = ready.send(Ok(unsafe { GetCurrentThreadId() }));
+            log_line(&format!(
+                "tray: spy window up, Explorer tray {}",
+                if explorer_tray().is_some() {
+                    "found"
+                } else {
+                    "missing"
+                }
+            ));
+            rebroadcast_taskbar_created();
+            serve(requests);
+            window::destroy(SPY.get());
+            ON_EVENT.set(None);
+            // With the spy gone, the applications give their icons to Explorer alone.
+            rebroadcast_taskbar_created();
+            log_line("tray: spy window down");
+        }
+        Err(e) => {
+            let _ = ready.send(Err(e));
+        }
+    }
+    if com {
+        // SAFETY: no WinRT object outlives the calls that made them on this thread.
+        unsafe { CoUninitialize() };
+    }
+}
+
+/// Runs the message loop until [`WM_STOP`], `WM_QUIT` or an error.
+fn serve(requests: &Receiver<Request>) {
+    let mut msg = MSG::default();
+    loop {
+        // SAFETY: `msg` is a valid MSG owned by this frame. GetMessageW returns -1 on
+        // error, which must end the loop rather than spin.
+        let got = unsafe { GetMessageW(&mut msg, None, 0, 0) }.0;
+        if got == 0 || got == -1 {
+            return;
+        }
+        match (msg.hwnd.is_invalid(), msg.message) {
+            (true, WM_STOP) => return,
+            (true, WM_REQUESTS) => requests.try_iter().for_each(handle),
+            // SAFETY: `msg` was just filled by GetMessageW.
+            _ => unsafe {
+                DispatchMessageW(&msg);
+            },
+        }
+    }
+}
+
+fn handle(request: Request) {
+    match request {
+        Request::Click(id, what, at) => {
+            let target = ICONS.with_borrow(|icons| {
+                icons
+                    .get(&id)
+                    .and_then(|e| e.callback.map(|callback| (callback, e.version)))
+            });
+            match target {
+                Some((callback, version)) => {
+                    click::send(id.window, id.uid, callback, version, what, at)
+                }
+                None => log_line(&format!("tray: no callback to click {id:?} with")),
+            }
+        }
+        Request::MarkRestart => mark_restart(),
+        Request::Recollect => {
+            mark_restart();
+            // A new window stands above Explorer's new taskbar, so that the applications'
+            // answers to the broadcast reach the spy.
+            match window::recreate(SPY.get(), Some(window_proc)) {
+                Ok(new) => SPY.set(new),
+                Err(e) => log_line(&format!("tray: spy window not made again: {e}")),
+            }
+            let first = window::is_first(SPY.get());
+            SWEEP.with_borrow_mut(Sweep::asked);
+            rebroadcast_taskbar_created();
+            // SAFETY: the window is this thread's; no callback, so WM_TIMER is posted.
+            unsafe { SetTimer(Some(SPY.get()), SWEEP_TIMER, SWEEP_MS, None) };
+            log_line(&format!(
+                "tray: icons asked for again, spy {} the first Shell_TrayWnd",
+                if first { "is" } else { "is not" }
+            ));
+        }
+    }
+}
+
+/// Marks the icons known now as from before an Explorer restart (see [`Sweep`]).
+fn mark_restart() {
+    let known: Vec<TrayIconId> = ICONS.with_borrow(|icons| icons.keys().copied().collect());
+    SWEEP.with_borrow_mut(|sweep| sweep.restart(known));
+}
+
+/// Ends the sweep: drops the icons no application sent since the restart and whose owner
+/// window is gone, and names in the run log those dropped and those kept that did not
+/// answer Berth's broadcast.
+fn finish_sweep(window: HWND) {
+    // SAFETY: the timer is this thread's window's; a timer already killed is harmless.
+    let _ = unsafe { KillTimer(Some(window), SWEEP_TIMER) };
+    // SAFETY: `IsWindow` takes any handle by value; a stale one answers false.
+    let owner_alive =
+        |id: &TrayIconId| unsafe { IsWindow(Some(HWND(id.window as *mut _))) }.as_bool();
+    let swept = SWEEP.with_borrow_mut(|sweep| sweep.finish(owner_alive));
+    let name = |id: &TrayIconId| {
+        ICONS.with_borrow(|icons| {
+            icons.get(id).map_or_else(String::new, |e| {
+                format!(
+                    "{} ({})",
+                    e.info.app_name,
+                    e.info.tip.lines().next().unwrap_or("")
+                )
+            })
+        })
+    };
+    let silent: Vec<String> = swept.silent.iter().map(name).collect();
+    let gone: Vec<String> = swept.gone.iter().map(name).collect();
+    log_line(&format!(
+        "tray: after the restart, {} icon(s) gone {gone:?}, {} kept without answering Berth {silent:?}",
+        gone.len(),
+        silent.len()
+    ));
+    for id in swept.gone {
+        ICONS.with_borrow_mut(|icons| icons.remove(&id));
+        emit(TrayEvent::Remove(id));
+    }
+}
+
+/// Calls the owner's callback, holding no borrow: it may take a while or ask for a click.
+pub(super) fn emit(event: TrayEvent) {
+    if let Some(on_event) = ON_EVENT.with_borrow(Clone::clone) {
+        on_event(event);
+    }
+}
+
+/// # Safety
+/// Called by Windows on the tray thread for the spy window. For `WM_COPYDATA`, `lparam`
+/// points to a `COPYDATASTRUCT` valid for the call.
+unsafe extern "system" fn window_proc(
+    window: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    match msg {
+        WM_COPYDATA if lparam.0 != 0 => {
+            // SAFETY: see the function's contract.
+            let data = unsafe { &*(lparam.0 as *const COPYDATASTRUCT) };
+            let bytes: &[u8] = if data.lpData.is_null() {
+                &[]
+            } else {
+                // SAFETY: the system copied `cbData` bytes to `lpData` for this call.
+                unsafe { std::slice::from_raw_parts(data.lpData.cast(), data.cbData as usize) }
+            };
+            LRESULT(copy_data(CopyData::of(data.dwData), bytes, wparam, lparam))
+        }
+        WM_TIMER if wparam.0 == TOPMOST_TIMER => {
+            keep_on_top(window);
+            LRESULT(0)
+        }
+        WM_TIMER if wparam.0 == SWEEP_TIMER => {
+            finish_sweep(window);
+            LRESULT(0)
+        }
+        m if forwards_posted(m, TASKBAR_CREATED.get()) => {
+            if let Some(tray) = explorer_tray() {
+                // SAFETY: integers only, passed on as received.
+                let _ = unsafe { PostMessageW(Some(tray), m, wparam, lparam) };
+            }
+            LRESULT(0)
+        }
+        // SAFETY: forwards the arguments Windows gave us unchanged.
+        _ => unsafe { DefWindowProcW(window, msg, wparam, lparam) },
+    }
+}

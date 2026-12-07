@@ -32,7 +32,7 @@ test("autostart switch reflects the snapshot and sends set_autostart", () => {
 
 test("says Windows takes over, and quits", () => {
   render(<General settings={settingsWith()} />);
-  expect(screen.getByText("Si Berth s'arrête, Windows reprend la main.")).toBeTruthy();
+  expect(screen.getByText("Si Berth s'arrête, même brutalement, la barre des tâches de Windows revient.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Quitter Berth" }));
   expect(callsTo("quit")).toHaveLength(1);
 });

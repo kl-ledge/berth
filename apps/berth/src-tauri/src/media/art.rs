@@ -4,11 +4,10 @@
 //! encoded as a `data:` URL once per distinct image and handed out by [`Covers::art`] while
 //! its id is current, for the `media_art` command.
 
-use std::hash::{DefaultHasher, Hash, Hasher};
-
-use base64::Engine;
 use berth_core::media::MediaState;
 use berth_shell::NowPlaying;
+
+use crate::png::{png_data_url, png_id};
 
 /// The current cover: its id and its data URL.
 struct Art {
@@ -42,16 +41,13 @@ impl Covers {
             self.art = None;
             return;
         };
-        let mut hasher = DefaultHasher::new();
-        png.hash(&mut hasher);
-        let id = format!("{:016x}", hasher.finish());
+        let id = png_id(png);
         if self.art.as_ref().is_some_and(|art| art.id == id) {
             return;
         }
-        let encoded = base64::engine::general_purpose::STANDARD.encode(png);
         self.art = Some(Art {
             id,
-            url: format!("data:image/png;base64,{encoded}"),
+            url: png_data_url(png),
         });
     }
 
@@ -89,6 +85,12 @@ mod tests {
         let state = covers.state_of(playing(Some(b"\x89PNG cover bytes")));
         let monitor = MonitorInfo {
             id: MonitorId("m".into()),
+            bounds: Rect {
+                x: 0,
+                y: 0,
+                w: 1920,
+                h: 1080,
+            },
             work: Rect {
                 x: 0,
                 y: 0,

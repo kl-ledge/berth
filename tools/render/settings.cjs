@@ -29,7 +29,9 @@ const server = http.createServer((req, res) => {
 
 const SHOTS = [
   { name: "appearance", page: "appearance" },
+  { name: "topbar", page: "topbar" },
   { name: "widgets", page: "widgets" },
+  { name: "windows", page: "windows" },
   { name: "widgets-search", page: "widgets", search: "Paris" },
   { name: "widgets-gallery", page: "widgets", scroll: true },
   { name: "general", page: "general" },

@@ -1,5 +1,7 @@
 //! Assembly of the application: settings, monitors, core and system events. The
-//! guard, start with Windows and the clean exit are in [`crate::lifecycle`].
+//! guard, start with Windows and the marker are in [`crate::lifecycle`]; the native
+//! taskbar and the exit order in [`crate::taskbar`]; the tray, the active application
+//! and the status in [`crate::tray`], [`crate::foreground`] and [`crate::status`].
 //!
 //! Owns the one [`Core`] behind a mutex. Every intent goes through [`intent`]:
 //! lock, call the core, save, unlock, then post [`sync_and_publish_later`].
@@ -13,13 +15,17 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use berth_core::bar::{Observation, WindowId};
 use berth_core::core::{Core, Refusal};
 use berth_core::layout::{primary_of, MonitorId, MonitorInfo, Rect};
 use berth_core::settings;
 use berth_core::snapshot::Snapshot;
-use berth_shell::{EventListener, ShellEvent};
+use berth_shell::{EventListener, ShellEvent, WindowHandle};
 use tauri::{App, AppHandle, Manager};
 
+use crate::bar;
+use crate::bar::hold::{self, Seen};
+use crate::foreground::{self, ActiveState};
 use crate::front::{self, FrontState};
 use crate::lifecycle;
 use crate::log;
@@ -27,8 +33,10 @@ use crate::media;
 use crate::menu::{self, MenuState};
 use crate::publish::publish;
 use crate::startup::{decide, settings_at_start, Start};
+use crate::taskbar;
 use crate::weather_http::{self, WeatherHttp};
 use crate::windows::{self, Tiles};
+use crate::{status, tray};
 
 /// State shared by commands, the event listener and drags.
 pub struct Shared {
@@ -66,6 +74,12 @@ pub fn monitor_info(m: &berth_shell::Monitor) -> MonitorInfo {
     let (x, y, w, h) = m.work;
     MonitorInfo {
         id: MonitorId(m.id.clone()),
+        bounds: Rect {
+            x: m.bounds.0,
+            y: m.bounds.1,
+            w: m.bounds.2,
+            h: m.bounds.3,
+        },
         work: Rect { x, y, w, h },
         dpi_scale: m.dpi_scale,
         primary: m.primary,
@@ -88,7 +102,7 @@ pub fn setup(app: &mut App) {
     let monitors = current_monitors();
     let Some(primary) = primary_of(&monitors).map(|m| m.id.clone()) else {
         log::line("start: no monitor found, exiting");
-        app.handle().exit(0);
+        lifecycle::exit(app.handle());
         return;
     };
     let settings_path = berth_shell::settings_dir().join("settings.json");
@@ -100,36 +114,41 @@ pub fn setup(app: &mut App) {
         Start::Run { settings, save } => (settings, save),
         Start::Exit { message } => {
             berth_shell::show_message("Berth", &message);
-            app.handle().exit(0);
+            lifecycle::exit(app.handle());
             return;
         }
     };
-    lifecycle::arm_guard();
+    let guarded = lifecycle::arm_guard();
+    taskbar::start(guarded);
     lifecycle::align_autostart(settings.autostart);
     let shared = Shared {
         core: Mutex::new(Core::new(settings, monitors, env!("CARGO_PKG_VERSION"))),
         desktop_in_front: AtomicBool::new(false),
         settings_path,
     };
-    let (placed, surface) = {
+    let (placed, surface, bars) = {
         let core = shared.lock();
         if save_now {
             shared.save(&core);
         }
-        (core.placed(), core.settings().surface)
+        (core.placed(), core.settings().surface, core.bar_layout())
     };
     app.manage(shared);
     app.manage(Tiles::default());
     app.manage(MenuState::default());
     app.manage(FrontState::default());
+    app.manage(ActiveState::default());
     if let Some(window) = berth_shell::foreground_window() {
         if !berth_shell::is_own_window(window) {
             front::foreign_later(app.handle(), window);
+            foreground::start(app.handle(), window);
         }
     }
     app.manage(WeatherHttp::new());
     weather_http::spawn_refresh(app.handle().clone());
     media::start(app.handle());
+    tray::start(app.handle());
+    status::start(app.handle());
     let handle = app.handle().clone();
     match EventListener::spawn(move |event| on_event(&handle, event)) {
         // Managed so that it lives as long as the app.
@@ -138,6 +157,7 @@ pub fn setup(app: &mut App) {
         }
         Err(e) => log::line(&format!("event listener: {e}")),
     }
+    bar::sync_bars(app.handle(), &bars, surface);
     windows::sync(app.handle(), &placed, surface, false);
     if let Some(page) = settings_at_start(placed.len()) {
         windows::open_settings(app.handle(), Some(page));
@@ -167,17 +187,18 @@ pub fn intent<T>(
     result
 }
 
-/// Posts to the main thread: read the core's current placement and snapshot,
-/// then sync the windows and publish. Nothing is saved.
+/// Posts to the main thread: read the core's current placement, bar layout and
+/// snapshot, then sync the bar and tile windows and publish. Nothing is saved.
 pub(crate) fn sync_and_publish_later(app: &AppHandle) {
     let handle = app.clone();
     let posted = app.run_on_main_thread(move || {
         let shared = handle.state::<Shared>();
-        let (placed, snapshot) = {
+        let (placed, bars, snapshot) = {
             let core = shared.lock();
-            (core.placed(), core.snapshot())
+            (core.placed(), core.bar_layout(), core.snapshot())
         };
         let surface = snapshot.settings.surface;
+        bar::sync_bars(&handle, &bars, surface);
         windows::sync(&handle, &placed, surface, shared.desktop_in_front());
         publish(&handle, &snapshot);
     });
@@ -196,18 +217,38 @@ fn on_event(app: &AppHandle, event: ShellEvent) {
         }
         ShellEvent::ForegroundChanged {
             window, own: true, ..
-        } => front::own_later(app, window, berth_shell::secondary_button_down()),
-        ShellEvent::ForegroundChanged {
-            window, desktop, ..
         } => {
+            hold::seen(
+                app,
+                Seen::Foreground {
+                    own: true,
+                    pid: None,
+                },
+            );
+            front::own_later(app, window, berth_shell::secondary_button_down());
+        }
+        ShellEvent::ForegroundChanged {
+            window,
+            desktop,
+            fullscreen_on,
+            ..
+        } => {
+            let pid = berth_shell::window_process(window);
+            hold::seen(app, Seen::Foreground { own: false, pid });
+            observe(app, window, fullscreen_on);
             front::foreign_later(app, window);
             menu::later(app, |app| menu::foreground_changed(app, false));
             shared.desktop_in_front.store(desktop, Ordering::SeqCst);
             berth_shell::set_layer(&app.state::<Tiles>().all(), desktop);
+            // Last: it reads the application's executable.
+            foreground::foreign(app, window, desktop);
         }
+        ShellEvent::MenuEnded => hold::seen(app, Seen::MenuEnded),
         // Windows may end the process as soon as this returns.
-        ShellEvent::SessionEnding => lifecycle::clean_exit(),
+        ShellEvent::SessionEnding => taskbar::session_ending(),
+        ShellEvent::WindowObserved { window, covers } => observe(app, window, covers),
         ShellEvent::ExplorerRestarted => {
+            taskbar::explorer_restarted(app);
             shared.desktop_in_front.store(false, Ordering::SeqCst);
             sync_and_publish_later(app);
             berth_shell::set_layer(&app.state::<Tiles>().all(), false);
@@ -215,39 +256,23 @@ fn on_event(app: &AppHandle, event: ShellEvent) {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use berth_core::layout::{MonitorId, MonitorInfo, Rect};
-
-    use super::*;
-
-    #[test]
-    fn shell_monitor_becomes_core_monitor() {
-        assert_eq!(
-            monitor_info(&shell_monitor(1.5)),
-            MonitorInfo {
-                id: MonitorId("portrait".into()),
-                work: Rect {
-                    x: -2160,
-                    y: 0,
-                    w: 2160,
-                    h: 3792
-                },
-                dpi_scale: 1.5,
-                primary: false,
-            }
-        );
-    }
-
-    /// The portrait screen of the bench, at `scale`.
-    fn shell_monitor(scale: f64) -> berth_shell::Monitor {
-        berth_shell::Monitor {
-            id: "portrait".into(),
-            device: r"\\.\DISPLAY2".into(),
-            bounds: (-2160, 0, 2160, 3840),
-            work: (-2160, 0, 2160, 3792),
-            dpi_scale: scale,
-            primary: false,
-        }
+/// Tells the core what `window` covers; syncs and publishes only when that shows or
+/// hides a bar, since a foreground change is observed too and most change nothing.
+fn observe(app: &AppHandle, window: WindowHandle, covers: Option<String>) {
+    let shared = app.state::<Shared>();
+    let changed = {
+        let mut core = shared.lock();
+        let before = core.bar_layout();
+        core.observe_window(Observation {
+            window: WindowId(window.0),
+            covers: covers.map(MonitorId),
+        });
+        core.bar_layout() != before
+    };
+    if changed {
+        sync_and_publish_later(app);
     }
 }
+
+#[cfg(test)]
+mod tests;

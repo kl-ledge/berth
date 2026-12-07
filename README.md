@@ -8,15 +8,22 @@ Berth is a personal desktop shell for Windows 11, built with Tauri 2, Rust and R
 
 The widgets are tiles on a grid. A tile can be dragged at any time and snaps to the grid. It can sit on any monitor and comes in three sizes. A right-click menu and a settings window manage them. A guard process restores Windows if Berth dies, and Berth can start with Windows.
 
+Lot 2, done, adds the top bar and hides the native taskbar:
+- one bar per monitor, reserved as an app bar, sized in percent (75 to 150 %), hidden on a monitor that shows a fullscreen window;
+- the Berth menu (settings, Recycle Bin, lock, sleep, restart, shut down, quit), the active application's menu, its windows and its help;
+- the notification area: pinned icons in the bar, the rest in a scrolling list, pin and unpin by dragging, clicks forwarded to the application;
+- the status group (volume, network, battery), which opens the matching Settings page until lot 4's control center;
+- the native taskbar hidden while Berth runs and given back on quit, by the guard, by `--restore` and at the next start.
+
 The UI is in French; code and code docs are in English.
 
 ## Repository layout
 
 ```
-crates/berth-shell     Windows only, no Tauri: monitors, desktop layer, media session, guard, autostart, glass. All `unsafe` and Win32 live here.
-crates/berth-core      state, settings (typed, versioned), widget layout. No Windows, no Tauri.
-apps/berth/src-tauri   the app: wires shell and core to one window per tile, thin Tauri commands
-apps/berth/src         React views: tile, tile menu, settings window
+crates/berth-shell     Windows only, no Tauri: monitors, desktop layer, app bars, native taskbar, tray spy, session actions, media session, guard, autostart, glass. All `unsafe` and Win32 live here.
+crates/berth-core      state, settings (typed, versioned), widget layout, bar model. No Windows, no Tauri.
+apps/berth/src-tauri   the app: wires shell and core to one window per tile and per bar, thin Tauri commands
+apps/berth/src         React views: top bar and its menus, tile, tile menu, settings window
 packages/widgets       one folder per widget plus the registry
 docs/                  spec, plan, ADRs, mockups, acceptance runs (recette)
 tools/                 check gate, Windows build wrapper, bench, render scripts
@@ -54,19 +61,23 @@ A debug build has its own identity, decided at compile time, so a bench runs bes
 - Docs build without warnings:
   - `tools/win/berth-win cargo doc --workspace --no-deps`;
   - `pnpm exec typedoc`, which writes to `target/typedoc` and treats warnings as errors.
-- Renders of the views with a mocked Tauri bridge, after `pnpm build`: `node tools/render/shot.cjs` and `node tools/render/settings.cjs <outDir> [dark|light]`.
+- Renders of the views with a mocked Tauri bridge, after `pnpm build`: `node tools/render/shot.cjs`, `node tools/render/settings.cjs <outDir> [dark|light]` and `node tools/render/bar.cjs <outDir> [dark|light]`.
 - Windows behaviour is checked on the owner's machine with `tools/win-test/bt` (windows, foreground, captures, clicks, keys, drags). Two rules apply:
   - always check `bt fg` before sending keys;
   - a bench build runs beside an installed Berth (its own identity, see above); `berth-win stop` leaves the installed one running, and `bt wins berth` lists both, told apart by pid.
+- After a bench run, stop the debug app with `berth-win stop`, then run the debug `berth.exe --restore` to give the native taskbar back.
 
 ## Documents
 
 - Spec: [`docs/superpowers/specs/2026-12-06-berth-shell-design.md`](docs/superpowers/specs/2026-12-06-berth-shell-design.md)
 - Lot 1 plan: [`docs/superpowers/plans/2026-12-06-berth-lot-1-core-widgets.md`](docs/superpowers/plans/2026-12-06-berth-lot-1-core-widgets.md)
+- Lot 2 plan: [`docs/superpowers/plans/2026-12-06-berth-lot-2-top-bar-tray.md`](docs/superpowers/plans/2026-12-06-berth-lot-2-top-bar-tray.md)
 - ADRs, in `docs/adr/`:
   - 0001: state in Rust, one window per widget;
   - 0002: desktop layer as a bottom window;
   - 0003: guard process;
-  - 0004: translucent surfaces.
-- Lot 1 acceptance run: [`docs/recette/lot-1.md`](docs/recette/lot-1.md)
+  - 0004: translucent surfaces;
+  - 0005: top bar as app bars, native taskbar hidden, status group opening Settings pages;
+  - 0006: tray spy window.
+- Acceptance runs: [`docs/recette/lot-1.md`](docs/recette/lot-1.md), [`docs/recette/lot-2.md`](docs/recette/lot-2.md)
 - Mockups: `docs/mockups/`

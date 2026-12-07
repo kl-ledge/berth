@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Berth windows: tiles, settings and menu may call Berth's commands and listen to its events.",
-  "windows": ["tile-*", "settings", "menu"],
+  "description": "Berth windows: tiles, settings, menu and bars may call Berth's shared commands and listen to its events. Bar-only commands are in bar.json.",
+  "windows": ["tile-*", "settings", "menu", "bar-*"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
@@ -23,6 +23,8 @@
     "allow-quit",
     "allow-open-menu",
     "allow-show-menu",
-    "allow-close-menu"
+    "allow-close-menu",
+    "allow-set-bar-pct",
+    "allow-set-fullscreen-hides-bar"
   ]
 }

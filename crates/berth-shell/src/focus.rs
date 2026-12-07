@@ -18,11 +18,16 @@ pub fn foreground_window() -> Option<WindowHandle> {
 
 /// Whether `window` is a live window of this process.
 pub fn is_own_window(window: WindowHandle) -> bool {
+    window_process(window) == Some(std::process::id())
+}
+
+/// The id of the process that owns `window`; `None` for a window that no longer exists.
+pub fn window_process(window: WindowHandle) -> Option<u32> {
     let mut pid = 0u32;
     // SAFETY: `pid` is a valid out-pointer; a stale handle makes the call return 0 and
-    // leaves `pid` at 0, which is never this process.
+    // leaves `pid` at 0, which is no process.
     unsafe { GetWindowThreadProcessId(window.hwnd(), Some(&mut pid)) };
-    pid == std::process::id()
+    (pid != 0).then_some(pid)
 }
 
 /// Gives the foreground to `window`; returns whether Windows accepted. A window that no
@@ -57,6 +62,15 @@ mod tests {
         let own = is_own_window(window);
         destroy(window);
         assert!(own);
+    }
+
+    #[test]
+    fn a_window_names_its_process_and_a_stale_one_none() {
+        let window = test_window(0, (0, 0, 10, 10));
+        let pid = window_process(window);
+        destroy(window);
+        assert_eq!(pid, Some(std::process::id()));
+        assert_eq!(window_process(window), None);
     }
 
     #[test]

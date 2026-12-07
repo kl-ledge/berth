@@ -1,21 +1,22 @@
 //! The cover: read from the session's thumbnail, scaled down, encoded as PNG.
 //!
-//! Decoding, scaling and encoding go through WinRT's `Windows.Graphics.Imaging` (WIC): it
-//! reads every format players hand out (JPEG, PNG, BMP, GIF…), scales with Fant
-//! interpolation, needs no extra crate, and runs here on the watcher thread, away from the
-//! app. A cover is read again only when [`ArtSlot`] asks for it: a new track or a properties
-//! notice, never a playback or timeline event.
+//! Decoding and scaling go through WinRT's `Windows.Graphics.Imaging` (WIC), and so does the
+//! encoding, shared in [`crate::image`]: it reads every format players hand out (JPEG, PNG,
+//! BMP, GIF…), scales with Fant interpolation, needs no extra crate, and runs here on the
+//! watcher thread, away from the app. A cover is read again only when [`ArtSlot`] asks for
+//! it: a new track or a properties notice, never a playback or timeline event.
 
 use windows::core::{Interface, Result};
 use windows::Graphics::Imaging::{
-    BitmapAlphaMode, BitmapDecoder, BitmapEncoder, BitmapInterpolationMode, BitmapPixelFormat,
-    BitmapTransform, ColorManagementMode, ExifOrientationMode,
+    BitmapAlphaMode, BitmapDecoder, BitmapInterpolationMode, BitmapPixelFormat, BitmapTransform,
+    ColorManagementMode, ExifOrientationMode,
 };
 use windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties as Properties;
-use windows::Storage::Streams::{DataReader, IRandomAccessStream, InMemoryRandomAccessStream};
-use windows::Win32::Foundation::E_INVALIDARG;
+use windows::Storage::Streams::IRandomAccessStream;
+use windows::Win32::Foundation::{E_FAIL, E_INVALIDARG};
 
 use super::ART_MAX_PX;
+use crate::image::encode_png;
 
 /// Reads a track's cover may take: players publish the thumbnail after the title.
 const ART_TRIES: u32 = 5;
@@ -90,7 +91,7 @@ pub(super) fn png_within(stream: &IRandomAccessStream, max: u32) -> Result<Vec<u
     transform.SetInterpolationMode(BitmapInterpolationMode::Fant)?;
     let pixels = decoder
         .GetPixelDataTransformedAsync(
-            BitmapPixelFormat::Bgra8,
+            BitmapPixelFormat::Rgba8,
             BitmapAlphaMode::Straight,
             &transform,
             ExifOrientationMode::IgnoreExifOrientation,
@@ -98,29 +99,7 @@ pub(super) fn png_within(stream: &IRandomAccessStream, max: u32) -> Result<Vec<u
         )?
         .join()?
         .DetachPixelData()?;
-    encode_png(&pixels, width, height)
-}
-
-/// Encodes straight-alpha BGRA pixels as PNG.
-fn encode_png(bgra: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
-    let out = InMemoryRandomAccessStream::new()?;
-    let encoder = BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId()?, &out)?.join()?;
-    encoder.SetPixelData(
-        BitmapPixelFormat::Bgra8,
-        BitmapAlphaMode::Straight,
-        width,
-        height,
-        96.0,
-        96.0,
-        bgra,
-    )?;
-    encoder.FlushAsync()?.join()?;
-    let size = u32::try_from(out.Size()?).map_err(|_| windows::core::Error::from(E_INVALIDARG))?;
-    let reader = DataReader::CreateDataReader(&out.GetInputStreamAt(0)?)?;
-    reader.LoadAsync(size)?.join()?;
-    let mut png = vec![0; size as usize];
-    reader.ReadBytes(&mut png)?;
-    Ok(png)
+    encode_png(&pixels, width, height).ok_or_else(|| E_FAIL.into())
 }
 
 /// The size of a `width` × `height` image scaled down to fit `max` × `max`, keeping its
@@ -202,7 +181,7 @@ mod tests {
     fn png_stream(width: u32, height: u32) -> IRandomAccessStream {
         let pixels = vec![0x80; (width * height * 4) as usize];
         let png = encode_png(&pixels, width, height).unwrap();
-        let stream = InMemoryRandomAccessStream::new().unwrap();
+        let stream = windows::Storage::Streams::InMemoryRandomAccessStream::new().unwrap();
         let writer = windows::Storage::Streams::DataWriter::CreateDataWriter(&stream).unwrap();
         writer.WriteBytes(&png).unwrap();
         writer.StoreAsync().unwrap().join().unwrap();
@@ -231,7 +210,7 @@ mod tests {
 
     #[test]
     fn a_stream_without_an_image_is_an_error() {
-        let stream = InMemoryRandomAccessStream::new().unwrap();
+        let stream = windows::Storage::Streams::InMemoryRandomAccessStream::new().unwrap();
         assert!(png_within(&stream.cast().unwrap(), ART_MAX_PX).is_err());
     }
 }

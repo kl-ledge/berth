@@ -11,8 +11,8 @@ use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowLongPtrW, GetWindowThreadProcessId, IsWindowVisible, SetWindowLongPtrW, SetWindowPos,
     ShowWindow, GWL_EXSTYLE, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOPMOST, SET_WINDOW_POS_FLAGS,
-    SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
-    SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    SWP_ASYNCWINDOWPOS, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+    SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW,
 };
 
@@ -77,6 +77,24 @@ pub fn show(window: WindowHandle) {
         None,
         (0, 0, 0, 0),
         SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER,
+    );
+}
+
+/// Shows `window` like [`show`], then puts it on `rect` again: on its first show Windows
+/// may move a window out of the space an app bar reserves, the window's own included
+/// (lot 2 acceptance run: a bar placed at y = 0 became visible at y = 40).
+pub fn show_at(window: WindowHandle, rect: (i32, i32, i32, i32)) {
+    show(window);
+    place(window, rect);
+}
+
+/// Hides `window` without moving it in the z-order; its size and position are kept.
+pub fn hide(window: WindowHandle) {
+    set_window_pos(
+        window,
+        None,
+        (0, 0, 0, 0),
+        SWP_HIDEWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER,
     );
 }
 
@@ -223,6 +241,31 @@ pub(crate) mod tests {
         destroy(window);
         assert!(visible.as_bool());
         assert_eq!(after, before);
+    }
+
+    #[test]
+    fn show_at_shows_the_window_on_its_rectangle() {
+        let window = test_window(0, (0, 0, 10, 10));
+        show_at(window, (130, 150, 200, 60));
+        let mut r = RECT::default();
+        // SAFETY: `r` is a valid out-pointer; the window is alive.
+        unsafe { GetWindowRect(window.hwnd(), &mut r) }.expect("rect");
+        // SAFETY: the window is alive.
+        let visible = unsafe { IsWindowVisible(window.hwnd()) };
+        destroy(window);
+        assert!(visible.as_bool());
+        assert_eq!(crate::monitors::rect_tuple(&r), (130, 150, 200, 60));
+    }
+
+    #[test]
+    fn hide_makes_a_shown_window_invisible() {
+        let window = test_window(0, (0, 0, 10, 10));
+        show(window);
+        hide(window);
+        // SAFETY: the window is alive.
+        let visible = unsafe { IsWindowVisible(window.hwnd()) };
+        destroy(window);
+        assert!(!visible.as_bool());
     }
 
     #[test]

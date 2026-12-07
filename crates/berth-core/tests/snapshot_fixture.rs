@@ -19,6 +19,12 @@ fn first_run_snapshot_matches_fixture() {
     let id = MonitorId("primary".into());
     let monitor = MonitorInfo {
         id: id.clone(),
+        bounds: Rect {
+            x: 0,
+            y: 0,
+            w: 3840,
+            h: 2025,
+        },
         work: Rect {
             x: 0,
             y: 0,

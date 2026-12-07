@@ -45,7 +45,7 @@ export function Appearance({ settings }: { settings: SettingsView }) {
           );
         })}
       </div>
-      <p className="berth-caption">S'applique aux widgets.</p>
+      <p className="berth-caption">S'applique aux widgets et à la barre du haut.</p>
     </Page>
   );
 }

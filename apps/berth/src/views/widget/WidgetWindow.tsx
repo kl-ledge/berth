@@ -1,7 +1,7 @@
 import { manifestFor, WidgetActionsContext, type WidgetActions } from "@berth/widgets";
-import { useEffect, type CSSProperties, type MouseEvent } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
-import { glassRadius, windowMargin } from "../../lib/surface";
+import { glassRadius, useRootSurface, windowMargin } from "../../lib/surface";
 import { useNow } from "../../lib/useNow";
 import { useSnapshot } from "../../lib/useSnapshot";
 
@@ -49,11 +49,7 @@ function openMenu(id: number) {
 export function WidgetWindow({ id }: { id: number }) {
   const snapshot = useSnapshot();
   const now = useNow();
-  const surface = snapshot?.settings.surface;
-  // The glass rules of berth.css key off the root, which a tile window has to itself.
-  useEffect(() => {
-    if (surface) document.documentElement.dataset.surface = surface;
-  }, [surface]);
+  useRootSurface(snapshot?.settings.surface);
   const tile = snapshot?.tiles.find((candidate) => candidate.id === id);
   const manifest = tile && manifestFor(tile.kind);
   if (!snapshot || !tile || !manifest) return null;

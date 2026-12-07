@@ -1,0 +1,215 @@
+/* The top bar and its menus, after the mockup (docs/mockups/berth-proto.dc.html):
+   strip 32 px at 100 %, padding 0 8, the Surface setting's material, 1 px bottom hairline;
+   buttons 24 px high, padding 0 8, radius 8, gap 6; 2 px between buttons. */
+.berth-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--at-card);
+  border-bottom: 1px solid var(--at-line2);
+}
+
+/* The window's area under the bar while a menu is open; a click there closes it. */
+.berth-bar-backdrop {
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.berth-bar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bb {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  cursor: default;
+}
+
+button.bb:hover,
+button.bb[aria-expanded="true"] {
+  background: var(--at-raise);
+}
+
+button.bb:focus {
+  outline: none;
+}
+
+button.bb:focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: -2px;
+}
+
+.berth-bar-app {
+  font-weight: 600;
+  min-width: 0;
+}
+
+.berth-bar-app > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.berth-bar-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.berth-bar-rule {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  margin: 0 6px;
+  background: var(--at-line2);
+}
+
+/* One button per pictogram, each opening its Settings page; together they keep the
+   mockup's 12 px between pictograms (2 px gap plus 5 px padding on each side). */
+.berth-bar-status {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.bb.berth-bar-state {
+  padding: 0 5px;
+}
+
+.berth-bar-clock {
+  gap: 8px;
+}
+
+.berth-bar-date {
+  color: var(--at-ink2);
+}
+
+.berth-bar-time {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A menu under a bar button: rows are the tile menu's `.berth-mi` (menu.css). */
+.berth-popup {
+  --popup-drop: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
+  position: fixed;
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--at-card);
+  border: 1px solid var(--at-line2);
+  box-shadow: var(--popup-drop);
+  outline: none;
+}
+
+/* The light mockup (berth-proto-clair.dc.html) casts a softer, warm shadow. */
+:root:not([data-theme="dark"]) .berth-popup {
+  --popup-drop: 0 20px 40px -12px rgba(37, 30, 20, 0.25);
+}
+
+/* Surfaces, with the tiles' materials (berth.css, ADR 0004). The strip spans its
+   screen's top edge: square corners (DWM is told not to round them) and only the bottom
+   hairline, as in the mockups' surface switch. It is see-through only while Rust reports
+   the acrylic behind it (`data-glass`): an open panel grows the window, which then drops
+   its acrylic, as it would frost the whole grown rectangle (bar/panel.rs). Without it,
+   the strip and the panels stand on a full base, since a see-through tint over a white
+   window brings the secondary ink under 4.5:1 (R19): translucent panels stay opaque, and
+   liquid ones wear the liquid dress on its full base. */
+:root {
+  --liquid-hairline: var(--liquid-line);
+  --bar-liquid-tint: var(--liquid-tint);
+}
+
+/* The white hairline vanishes on the light full base; the light theme's own line shows.
+   Behind the strip, the light acrylic measured greyer than behind the tiles: at the
+   tiles' 80 % the date's secondary ink measured 3.93:1 (bench, 2026-12-07), so the
+   strip's light tint is raised to 92 %, by the same rule as the tiles (ADR 0004). */
+:root:not([data-theme="dark"]) {
+  --liquid-hairline: var(--at-line2);
+  --bar-liquid-tint: 92%;
+}
+
+:root[data-surface="translucent"] .berth-bar[data-glass="on"] {
+  background: var(--translucent-fill);
+}
+
+:root[data-surface="liquid"] .berth-bar {
+  background: var(--liquid-solid);
+  border-bottom-color: var(--liquid-hairline);
+  box-shadow: var(--liquid-edge);
+}
+
+:root[data-surface="liquid"] .berth-bar[data-glass="on"] {
+  background:
+    linear-gradient(135deg, var(--liquid-sheen)),
+    color-mix(in oklab, var(--liquid-base) var(--bar-liquid-tint), transparent);
+}
+
+:root[data-surface="liquid"] .berth-popup {
+  background: var(--liquid-solid);
+  border-color: var(--liquid-hairline);
+  box-shadow: var(--liquid-edge), var(--popup-drop);
+}
+
+/* Windows' transparency effects off: DWM draws the acrylic's flat fallback colour; the
+   strip stands on its full base too, whatever is behind it. */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-surface="translucent"] .berth-bar[data-glass="on"] {
+    background: var(--at-card);
+  }
+
+  :root[data-surface="liquid"] .berth-bar[data-glass="on"] {
+    background: var(--liquid-solid);
+  }
+}
+
+.berth-mi-key {
+  color: var(--at-ink2);
+  font-size: 12px;
+}
+
+.berth-mi-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.berth-mi-dot[data-current="true"] {
+  background: var(--at-coral);
+}
+
+@media (forced-colors: active) {
+  button.bb:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .berth-mi-dot[data-current="true"] {
+    background: CanvasText;
+  }
+}

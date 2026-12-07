@@ -1,0 +1,265 @@
+//! The top bar windows: one window per monitor, labelled `bar-<n>`, registered as an app
+//! bar that reserves the top of its screen.
+//!
+//! [`sync_bars`] makes the windows match `Core::bar_layout()`, through the pure
+//! [`changes::bar_changes`], and dresses them for the Surface setting ([`glass`]);
+//! [`set_panel`] grows a bar downwards while one of its panels is open ([`area`]). Neither decides a placement.
+//! Hiding the native taskbar is not this module's business; [`session`] gives the bars'
+//! handles, registers them again after Explorer and closes them all at the exit.
+//!
+//! An [`AppBar`] is neither `Send` nor `Sync` and must stay on its window's thread, the
+//! main thread, so the windows live in a thread-local [`Bars`] that only the main thread
+//! reaches. Windows delivers app bar notices inside a window procedure, possibly during a
+//! call made while that registry is borrowed (`SHAppBarMessage` waits on Explorer and
+//! dispatches the messages sent meanwhile), so a notice is posted back to the main thread
+//! instead of being handled in place.
+
+mod area;
+mod changes;
+mod glass;
+pub mod hold;
+mod panel;
+mod session;
+mod window;
+
+use std::cell::RefCell;
+
+use berth_core::bar::{Observation, WindowId};
+use berth_core::core::BarPlacement;
+use berth_core::layout::{MonitorId, Rect};
+use berth_core::settings::Surface;
+use berth_shell::{AppBar, AppBarNotice, WindowHandle};
+use tauri::{AppHandle, Manager};
+
+use crate::app::{self, Shared};
+use crate::windows::place;
+use crate::{log, surface};
+pub use area::{close_panel, set_panel};
+use changes::{bar_changes, BarChange};
+pub use glass::glass_of;
+pub use panel::Choice;
+pub use session::{close_all, reregister_all};
+
+thread_local! {
+    /// The bar windows; main thread only (see the module docs).
+    static BARS: RefCell<Bars> = RefCell::default();
+}
+
+/// The open bar windows, one per monitor.
+#[derive(Default)]
+pub struct Bars {
+    windows: Vec<BarWindow>,
+    /// Number of the last window opened; labels count up because monitor identifiers
+    /// are not valid window labels.
+    last: u32,
+}
+
+/// One monitor's bar.
+struct BarWindow {
+    label: String,
+    handle: WindowHandle,
+    appbar: AppBar,
+    /// The placement applied last; its `rect` is the one last asked of the system.
+    placement: BarPlacement,
+    /// What the system granted for `placement.rect`: (x, y, width, height).
+    granted: (i32, i32, i32, i32),
+    /// Set while a panel is open.
+    panel: Option<Panel>,
+    /// The Surface setting the bar follows.
+    surface: Surface,
+    /// Whether the window wears the acrylic now, as DWM accepted it.
+    glass: bool,
+    /// Where the glass state is reported to the bar's view.
+    app: AppHandle,
+}
+
+/// An open panel.
+struct Panel {
+    /// The window that had the foreground when the panel opened, Berth's own included.
+    give_back: Option<WindowHandle>,
+}
+
+impl Bars {
+    fn get_mut(&mut self, monitor: &MonitorId) -> Option<&mut BarWindow> {
+        self.windows
+            .iter_mut()
+            .find(|bar| bar.placement.monitor == *monitor)
+    }
+}
+
+impl BarWindow {
+    /// Asks the system for `placement.rect` and puts the window on what it grants.
+    fn reserve(&mut self) {
+        let wanted = tuple(self.placement.rect);
+        self.granted = self.appbar.set_rect(wanted);
+        log::line(&format!(
+            "bar: {} set_rect {wanted:?} granted {:?}",
+            self.label, self.granted
+        ));
+        place(self.handle, self.window_rect());
+    }
+
+    /// The window's rectangle: what was granted, extended downwards while a panel is open.
+    fn window_rect(&self) -> (i32, i32, i32, i32) {
+        let (x, y, w, h) = self.granted;
+        match self.panel {
+            Some(_) => (x, y, w, self.placement.open_rect.h),
+            None => (x, y, w, h),
+        }
+    }
+}
+
+/// Opens, moves, hides and closes bar windows so that they match `layout`, dresses them
+/// for `surface`, then hands their handles to the guard marker. Main thread only; called
+/// by `app::sync_and_publish_later`.
+pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
+    let previous: Vec<BarPlacement> =
+        BARS.with_borrow(|bars| bars.windows.iter().map(|b| b.placement.clone()).collect());
+    for change in bar_changes(&previous, layout) {
+        match change {
+            BarChange::Create(placement) => create(app, placement, surface),
+            BarChange::Close(monitor) => close(app, &monitor),
+            BarChange::Reserve { monitor, rect } => BARS.with_borrow_mut(|bars| {
+                if let Some(bar) = bars.get_mut(&monitor) {
+                    bar.placement.rect = rect;
+                    bar.reserve();
+                }
+            }),
+            BarChange::Show(monitor) => BARS.with_borrow_mut(|bars| {
+                if let Some(bar) = bars.get_mut(&monitor) {
+                    berth_shell::show_at(bar.handle, bar.window_rect());
+                }
+            }),
+            // A fullscreen window now has the foreground: the panel folds without
+            // taking it back for the window it was opened over.
+            BarChange::Hide(monitor) => BARS.with_borrow_mut(|bars| {
+                if let Some(bar) = bars.get_mut(&monitor) {
+                    bar.fold();
+                    berth_shell::hide(bar.handle);
+                }
+            }),
+        }
+    }
+    BARS.with_borrow_mut(|bars| {
+        for placement in layout {
+            if let Some(bar) = bars.get_mut(&placement.monitor) {
+                bar.placement = placement.clone();
+            }
+        }
+        for bar in &mut bars.windows {
+            bar.follow(surface);
+        }
+    });
+    crate::taskbar::bar_windows_now(session::handles());
+}
+
+/// Opens the bar of a new monitor, registers it, reserves its rectangle, dresses it for
+/// `surface` and shows it if `placement` is visible.
+fn create(app: &AppHandle, placement: BarPlacement, surface: Surface) {
+    let number = BARS.with_borrow_mut(|bars| {
+        bars.last += 1;
+        bars.last
+    });
+    let label = format!("{}{number}", window::LABEL_PREFIX);
+    let handle = match window::create(app, &label) {
+        Ok(handle) => handle,
+        Err(e) => {
+            log::line(&format!("bar {label}: {e}"));
+            return;
+        }
+    };
+    let notices = app.clone();
+    let monitor = placement.monitor.clone();
+    let appbar = match AppBar::register(handle, move |notice| {
+        notice_later(&notices, monitor.clone(), notice)
+    }) {
+        Ok(appbar) => appbar,
+        Err(e) => {
+            log::line(&format!("bar {label}: {e}"));
+            destroy(app, &label);
+            return;
+        }
+    };
+    let visible = placement.visible;
+    let mut bar = BarWindow {
+        label,
+        handle,
+        appbar,
+        placement,
+        granted: (0, 0, 0, 0),
+        panel: None,
+        surface,
+        glass: false,
+        app: app.clone(),
+    };
+    // An opaque bar is left as Tauri made it, unless the bench forces a theme.
+    if let Some(theme) = surface::bench_theme() {
+        surface::wear(handle, None, Some(theme));
+    }
+    bar.dress();
+    bar.reserve();
+    if visible {
+        berth_shell::show_at(handle, bar.window_rect());
+    }
+    BARS.with_borrow_mut(|bars| bars.windows.push(bar));
+}
+
+/// Closes the bar of `monitor`: the app bar goes first (`ABM_REMOVE`), then its window.
+fn close(app: &AppHandle, monitor: &MonitorId) {
+    let bar = BARS.with_borrow_mut(|bars| {
+        let at = bars
+            .windows
+            .iter()
+            .position(|bar| bar.placement.monitor == *monitor)?;
+        Some(bars.windows.remove(at))
+    });
+    if let Some(bar) = bar {
+        let label = bar.label.clone();
+        drop(bar);
+        destroy(app, &label);
+    }
+}
+
+fn destroy(app: &AppHandle, label: &str) {
+    if let Some(window) = app.get_webview_window(label) {
+        let _ = window.destroy();
+    }
+}
+
+/// Posts the handling of an app bar notice for the bar of `monitor` to the main thread.
+fn notice_later(app: &AppHandle, monitor: MonitorId, notice: AppBarNotice) {
+    later(app, move |app| match notice {
+        AppBarNotice::PosChanged => BARS.with_borrow_mut(|bars| {
+            if let Some(bar) = bars.get_mut(&monitor) {
+                bar.reserve();
+            }
+        }),
+        AppBarNotice::FullscreenApp { .. } => observe_foreground(app),
+    });
+}
+
+/// Records what the foreground window covers. The notice does not say which window or
+/// which screen; the foreground window is the one that just went fullscreen or left it.
+fn observe_foreground(app: &AppHandle) {
+    let Some(window) = berth_shell::foreground_window() else {
+        return;
+    };
+    let observation = Observation {
+        window: WindowId(window.0),
+        covers: berth_shell::fullscreen_monitor(window).map(MonitorId),
+    };
+    app.state::<Shared>().lock().observe_window(observation);
+    app::sync_and_publish_later(app);
+}
+
+/// Runs `f` on the main thread.
+pub fn later(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'static) {
+    let handle = app.clone();
+    if let Err(e) = app.run_on_main_thread(move || f(&handle)) {
+        log::line(&format!("bar: {e}"));
+    }
+}
+
+fn tuple(rect: Rect) -> (i32, i32, i32, i32) {
+    (rect.x, rect.y, rect.w, rect.h)
+}

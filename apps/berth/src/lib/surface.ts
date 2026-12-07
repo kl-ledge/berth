@@ -1,4 +1,16 @@
+import { useEffect } from "react";
 import type { Surface } from "./snapshot";
+
+/**
+ * Puts the window's surface on the root as `data-surface`, which the surface rules of
+ * `berth.css` key off; each tile and bar window has its own root. Follows later changes.
+ * @param surface - The surface from the snapshot, or `undefined` until the first one.
+ */
+export function useRootSurface(surface: Surface | undefined): void {
+  useEffect(() => {
+    if (surface) document.documentElement.dataset.surface = surface;
+  }, [surface]);
+}
 
 /**
  * Where the card sits in its tile window, at 100 % scale (logical px). Mirrors
@@ -12,8 +24,8 @@ export function windowMargin(surface: Surface): { left: number; top: number } {
 }
 
 /**
- * Bench tool: reads the `theme` URL parameter that the app adds to a tile window under
- * `BERTH_THEME_TRIAL`, and puts it on the root as `data-theme`.
+ * Bench tool: reads the `theme` URL parameter that the app adds to a tile or bar window
+ * under `BERTH_THEME_TRIAL`, and puts it on the root as `data-theme`.
  * @param search - The window's query string.
  * @param root - The document root.
  * @returns Whether the theme was forced, in which case the system theme must not be followed.

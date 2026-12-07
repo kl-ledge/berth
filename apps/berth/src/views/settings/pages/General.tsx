@@ -19,7 +19,7 @@ export function General({ settings }: { settings: SettingsView }) {
           onChange={(on) => send("set_autostart", intents.setAutostart(on))}
         />
       </Group>
-      <p className="berth-caption">Si Berth s'arrête, Windows reprend la main.</p>
+      <p className="berth-caption">Si Berth s'arrête, même brutalement, la barre des tâches de Windows revient.</p>
       <div>
         <button type="button" className="berth-button" onClick={() => send("quit", intents.quit())}>
           Quitter Berth

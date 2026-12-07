@@ -8,7 +8,8 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::schema::{migrate, Settings, SettingsError};
+use super::migrate::migrate;
+use super::schema::{Settings, SettingsError};
 use crate::SETTINGS_VERSION;
 
 /// What `load` found on disk.
@@ -238,5 +239,27 @@ mod tests {
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
         assert_eq!(names, vec!["settings.json".to_string()]);
+    }
+
+    #[test]
+    fn v1_file_loads_as_v2_without_being_rewritten() {
+        let (_d, path) = file();
+        let text = r#"{"version":1,"widgetPct":120}"#;
+        fs::write(&path, text).unwrap();
+        match load(&path).unwrap() {
+            LoadOutcome::Loaded(s) => assert_eq!(s.version, 2),
+            other => panic!("unexpected {other:?}"),
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    }
+
+    #[test]
+    fn version_3_is_newer() {
+        let (_d, path) = file();
+        fs::write(&path, r#"{"version":3}"#).unwrap();
+        assert!(matches!(
+            load(&path).unwrap(),
+            LoadOutcome::Newer { found: 3 }
+        ));
     }
 }

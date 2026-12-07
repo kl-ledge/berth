@@ -5,6 +5,7 @@
 
 #![warn(missing_docs)]
 
+pub mod bar;
 pub mod core;
 pub mod layout;
 pub mod media;
@@ -13,14 +14,14 @@ pub mod snapshot;
 pub mod weather;
 
 /// Version of the settings file schema written by this build.
-pub const SETTINGS_VERSION: u32 = 1;
+pub const SETTINGS_VERSION: u32 = 2;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn settings_version_is_one() {
-        assert_eq!(SETTINGS_VERSION, 1);
+    fn settings_version_is_two() {
+        assert_eq!(SETTINGS_VERSION, 2);
     }
 }

@@ -17,7 +17,7 @@ pub const LOG_CAP: u64 = 1024 * 1024;
 
 /// Appends `message` to the run log.
 pub fn log_line(message: &str) {
-    let dir = run_dir();
+    let dir = log_dir();
     let _ = fs::create_dir_all(&dir);
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -27,6 +27,16 @@ pub fn log_line(message: &str) {
         &format!("{secs} {message}\n"),
         LOG_CAP,
     );
+}
+
+/// Where the run log is: `run_dir()`, except in this crate's tests, which write to a
+/// folder of their own under the temporary folder.
+fn log_dir() -> PathBuf {
+    if cfg!(test) {
+        std::env::temp_dir().join("berth-shell-tests")
+    } else {
+        run_dir()
+    }
 }
 
 /// Appends `line` to `path` in a single write, so that the app and the guard never
@@ -50,6 +60,13 @@ fn rotated(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tests_never_write_the_real_run_log() {
+        // A test that makes the marker unreadable logs it; the owner's run log must not
+        // get those lines (bench: "marker unreadable … os error 32" from test runs).
+        assert_ne!(log_dir(), run_dir());
+    }
 
     fn read(path: &Path) -> String {
         fs::read_to_string(path).unwrap_or_default()

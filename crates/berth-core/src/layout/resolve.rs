@@ -12,6 +12,8 @@ use crate::settings::Surface;
 pub struct MonitorInfo {
     /// Stable identifier.
     pub id: MonitorId,
+    /// Whole screen in physical pixels.
+    pub bounds: Rect,
     /// Work area in physical pixels.
     pub work: Rect,
     /// Monitor scale (1.25 for 125 %).
@@ -109,6 +111,12 @@ mod tests {
     fn mon(id: &str, scale: f64, primary: bool) -> MonitorInfo {
         MonitorInfo {
             id: MonitorId(id.into()),
+            bounds: Rect {
+                x: 0,
+                y: 0,
+                w: 1920,
+                h: 1000,
+            },
             work: Rect {
                 x: 0,
                 y: 0,

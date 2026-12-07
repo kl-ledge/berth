@@ -5,10 +5,10 @@
 //! per-monitor DPI aware (see [`init_dpi_awareness`]).
 
 use windows::core::{BOOL, PCWSTR};
-use windows::Win32::Foundation::{LPARAM, RECT};
+use windows::Win32::Foundation::{LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
-    EnumDisplayDevicesW, EnumDisplayMonitors, GetMonitorInfoW, DISPLAY_DEVICEW,
-    DISPLAY_DEVICE_ACTIVE, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
+    EnumDisplayDevicesW, EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint, DISPLAY_DEVICEW,
+    DISPLAY_DEVICE_ACTIVE, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
 };
 use windows::Win32::UI::HiDpi::{
     GetDpiForMonitor, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
@@ -105,6 +105,18 @@ pub(crate) fn monitor_for(handle: HMONITOR) -> Option<Monitor> {
         dpi_scale,
         primary: info.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0,
     })
+}
+
+/// The scale of the screen under `point` (physical pixels), or of the nearest one; 1 when
+/// Windows does not say.
+pub(crate) fn scale_at(point: (i32, i32)) -> f64 {
+    let point = POINT {
+        x: point.0,
+        y: point.1,
+    };
+    // SAFETY: no pointer arguments.
+    let monitor = unsafe { MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST) };
+    monitor_for(monitor).map_or(1.0, |m| m.dpi_scale)
 }
 
 /// Device interface path of the active monitor attached to a GDI display device.

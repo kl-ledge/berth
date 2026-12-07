@@ -4,6 +4,9 @@
 //! saves `settings()` after an intent and publishes `snapshot()`. Intents that
 //! move or add tiles live in `intents`, the weather refresh cycle in `refresh`.
 
+mod bar;
+#[cfg(test)]
+mod bar_tests;
 mod intents;
 mod refresh;
 #[cfg(test)]
@@ -11,15 +14,18 @@ mod tests;
 
 use serde::{Deserialize, Serialize};
 
+use crate::bar::{tray_view, Fullscreen, NetworkView, StatusView, TrayIcon};
 use crate::layout::{
     fits, grid_of, is_free, nearest_free, primary_of, resolve, Cell, Grid, Instance, InstanceId,
     MonitorId, MonitorInfo, Placed, Size,
 };
 use crate::media::MediaState;
 use crate::settings::{Settings, Surface, WIDGET_PCT_MAX, WIDGET_PCT_MIN};
-use crate::snapshot::{SettingsView, Snapshot, TileView};
+use crate::snapshot::{BarView, SettingsView, Snapshot, TileView};
 use crate::weather::WeatherView;
 
+pub use crate::snapshot::ActiveApp;
+pub use bar::BarPlacement;
 pub use refresh::WeatherRequest;
 
 const SIZES: [Size; 3] = [Size::Small, Size::Wide, Size::Large];
@@ -47,6 +53,10 @@ pub struct Core {
     weather: WeatherView,
     weather_generation: u64,
     media: Option<MediaState>,
+    fullscreen: Fullscreen,
+    active_app: Option<ActiveApp>,
+    tray: Vec<TrayIcon>,
+    status: StatusView,
     app_version: String,
 }
 
@@ -67,6 +77,14 @@ impl Core {
             weather: WeatherView::Unset,
             weather_generation: 0,
             media: None,
+            fullscreen: Fullscreen::default(),
+            active_app: None,
+            tray: Vec::new(),
+            status: StatusView {
+                volume: None,
+                network: NetworkView::Unknown,
+                battery: None,
+            },
             app_version: app_version.to_owned(),
         };
         core.set_place(core.settings.place.clone());
@@ -108,10 +126,17 @@ impl Core {
                 locked: s.locked,
                 autostart: s.autostart,
                 place: s.place.clone(),
+                bar_pct: s.bar_pct,
+                fullscreen_hides_bar: s.fullscreen_hides_bar,
             },
             tiles,
             weather: self.weather.clone(),
             media: self.media.clone(),
+            bar: BarView {
+                app: self.active_app.clone(),
+                tray: tray_view(&self.tray, &s.tray_pinned),
+                status: self.status.clone(),
+            },
             app_version: self.app_version.clone(),
         }
     }
@@ -120,6 +145,8 @@ impl Core {
     /// known monitors stay, so tiles are never dropped by a transient event.
     pub fn set_monitors(&mut self, monitors: Vec<MonitorInfo>) {
         if !monitors.is_empty() {
+            let present: Vec<MonitorId> = monitors.iter().map(|m| m.id.clone()).collect();
+            self.fullscreen.forget_monitors_except(&present);
             self.monitors = monitors;
         }
     }

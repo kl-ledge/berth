@@ -1,25 +1,19 @@
-//! Tauri commands: each validates its arguments, calls the core through
-//! [`app::intent`] and returns the result.
-//!
-//! Intents are `async` so that they run off the main thread: the window work
-//! they trigger is posted to it, never waited for.
+//! Commands of the desktop tiles: placement, scale, weather, media and the tile menu.
 
 use berth_core::core::Refusal;
 use berth_core::layout::{InstanceId, Size, WidgetKind};
 use berth_core::settings::{Place, Surface};
-use berth_core::snapshot::Snapshot;
 use berth_shell::MediaWatcher;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use crate::app::{self, Shared};
+use crate::app;
 use crate::drag;
-use crate::lifecycle;
 use crate::log;
 use crate::media::{self, MediaCommand};
 use crate::menu;
 use crate::weather_http::WeatherHttp;
-use crate::windows::{self, SettingsPage, Tiles};
+use crate::windows::Tiles;
 
 /// Why a place search returned nothing usable: the view only says it is offline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -27,12 +21,6 @@ use crate::windows::{self, SettingsPage, Tiles};
 pub enum SearchError {
     /// The request failed or its answer could not be read.
     Offline,
-}
-
-/// Returns the current snapshot, for a view's first paint.
-#[tauri::command]
-pub async fn get_snapshot(app: AppHandle) -> Snapshot {
-    app.state::<Shared>().snapshot()
 }
 
 /// Starts dragging tile `id` with the cursor.
@@ -90,17 +78,6 @@ pub async fn set_widget_pct(app: AppHandle, pct: u16) -> Result<(), Refusal> {
     })
 }
 
-/// Turns start-with-Windows on or off, in the settings and in the registry.
-#[tauri::command]
-pub async fn set_autostart(app: AppHandle, on: bool) -> Result<(), Refusal> {
-    app::intent(&app, |core| {
-        core.set_autostart(on);
-        Ok(())
-    })?;
-    lifecycle::align_autostart(on);
-    Ok(())
-}
-
 /// Looks up places matching `query`; a blank query matches nothing.
 ///
 /// # Errors
@@ -143,28 +120,6 @@ pub async fn media_command(app: AppHandle, action: MediaCommand) {
 #[tauri::command]
 pub async fn media_art(app: AppHandle, id: String) -> Option<String> {
     media::art(&app, &id)
-}
-
-/// Shows and focuses the settings window; on `page` when given, else a new window
-/// opens on Appearance and an open one keeps its page.
-#[tauri::command]
-pub async fn open_settings(app: AppHandle, page: Option<SettingsPage>) {
-    windows::open_settings_later(&app, page);
-}
-
-/// Hides the settings window; it keeps its page for the next opening.
-#[tauri::command]
-pub async fn close_settings(app: AppHandle) {
-    let handle = app.clone();
-    if let Err(e) = app.run_on_main_thread(move || windows::close_settings(&handle)) {
-        log::line(&format!("settings window: {e}"));
-    }
-}
-
-/// Quits Berth; the exit itself runs [`lifecycle::clean_exit`].
-#[tauri::command]
-pub async fn quit(app: AppHandle) {
-    app.exit(0);
 }
 
 /// Opens the menu of tile `id` at the cursor.

@@ -1,0 +1,115 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { Mock } from "vitest";
+import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
+import type { AppWindowItem } from "../../lib/ipc";
+import type { BarView, TrayView } from "../../lib/snapshot";
+import { BarWindow } from "./BarWindow";
+
+/** The active application of the bar tests. */
+export const NOTEPAD: BarView["app"] = { name: "Bloc-notes", iconId: "icon-1" };
+
+/** The icon the mocked `app_icon` answers. */
+export const ICON = "data:image/png;base64,AAAA";
+
+/** Notification icons for the tray tests: Discord pinned; Steam and a nameless icon hidden. */
+export const TRAY: TrayView = {
+  pinned: [{ key: "guid:{d15c0}", tip: "Discord", name: "Discord", imageId: "img-discord" }],
+  hidden: [
+    { key: "guid:{57ea}", tip: "Steam\nConnecté", name: "Steam", imageId: "img-steam" },
+    { key: "exe:c:\\tools\\keystone.exe#2", tip: "", name: "Keystone", imageId: null },
+  ],
+};
+
+/** What the mocked bridge answers; {@link resetFake} restores the defaults. */
+export const fake = {
+  bar: { ...(fixture.bar as BarView), app: NOTEPAD } as BarView,
+  pct: 100,
+  binEmpty: false,
+  windows: [] as AppWindowItem[],
+  /** Replaces the window list's answer, for a list that is still loading. */
+  windowsReply: null as (() => Promise<AppWindowItem[]>) | null,
+  /** What `tray_image` answers per image id; a missing id answers `null`. */
+  trayImages: {} as Record<string, string>,
+  /** What `bar_glass` answers: whether Rust put the acrylic behind this bar. */
+  glass: false,
+  /** What `app_maximized` answers: whether the window in front is maximized. */
+  maximized: false,
+};
+
+/**
+ * A snapshot of the fixture with `bar` and the fake bar scale.
+ * @param bar - The bar to show.
+ * @returns The snapshot, as Rust would send it.
+ */
+export function snapshotOf(bar: BarView) {
+  return { ...fixture, bar, settings: { ...fixture.settings, barPct: fake.pct } };
+}
+
+/**
+ * Restores the defaults of {@link fake} and makes `invoke` answer from it.
+ * @param invoke - The mocked `invoke` of `@tauri-apps/api/core`.
+ */
+export function resetFake(invoke: Mock): void {
+  Object.assign(fake, {
+    bar: { ...(fixture.bar as BarView), app: NOTEPAD },
+    pct: 100,
+    binEmpty: false,
+    windows: [],
+    windowsReply: null,
+    trayImages: {},
+    glass: false,
+    maximized: false,
+  });
+  invoke.mockReset();
+  invoke.mockImplementation((name: string, args?: { id?: string }) => {
+    switch (name) {
+      case "get_snapshot":
+        return Promise.resolve(snapshotOf(fake.bar));
+      case "recycle_bin_is_empty":
+        return Promise.resolve(fake.binEmpty);
+      case "app_windows":
+        return fake.windowsReply ? fake.windowsReply() : Promise.resolve(fake.windows);
+      case "app_icon":
+        return Promise.resolve(ICON);
+      case "bar_glass":
+        return Promise.resolve(fake.glass);
+      case "app_maximized":
+        return Promise.resolve(fake.maximized);
+      case "tray_image":
+        return Promise.resolve(fake.trayImages[args?.id ?? ""] ?? null);
+      default:
+        return Promise.resolve(undefined);
+    }
+  });
+}
+
+/** Reads that change nothing, left out of {@link sentBy}. */
+const READS = new Set(["get_snapshot", "bar_glass", "app_maximized"]);
+
+/**
+ * The commands sent so far, with their arguments, without the reads (snapshot, glass,
+ * maximized state).
+ * @param invoke - The mocked `invoke`.
+ * @returns The calls, oldest first.
+ */
+export const sentBy = (invoke: Mock) => invoke.mock.calls.filter((call) => !READS.has(call[0] as string));
+
+/**
+ * Renders the bar and waits for its first snapshot.
+ * @returns The render result.
+ */
+export async function renderBar() {
+  const view = render(<BarWindow />);
+  await screen.findByRole("button", { name: "Menu Berth" });
+  return view;
+}
+
+/**
+ * Opens a menu of the bar by clicking its button.
+ * @param name - The button's accessible name.
+ * @returns The menu.
+ */
+export async function openMenu(name: string | RegExp) {
+  fireEvent.click(screen.getByRole("button", { name }));
+  return screen.findByRole("menu");
+}

@@ -22,6 +22,9 @@ use windows::Win32::System::Threading::{
 use crate::log::log_line;
 use crate::paths::run_dir;
 use crate::process::{current_process, seen, wait_for_exit, ProcessStamp, Waited};
+use crate::taskbar::{
+    rebroadcast_taskbar_created, remove_app_bars, restore_native_taskbar, show_native_taskbar,
+};
 use marker::{actions_at, clear_at, Claim, RestoreAction};
 
 /// Command-line flag that starts the executable as the guard of the process whose id
@@ -29,12 +32,20 @@ use marker::{actions_at, clear_at, Claim, RestoreAction};
 pub const GUARD_ARG: &str = "--guard";
 
 /// Applies `actions` in order and returns how many were applied.
+///
+/// Safe to call twice with the same list (the next start and the crashed run's guard may
+/// both apply it): every [`RestoreAction`] can be repeated.
 pub fn restore(actions: &[RestoreAction]) -> usize {
     actions.iter().map(apply).count()
 }
 
 fn apply(action: &RestoreAction) {
-    match *action {}
+    match action {
+        RestoreAction::ShowNativeTaskbar { autohide } => restore_native_taskbar(*autohide),
+        RestoreAction::RemoveAppBars { windows } => remove_app_bars(windows),
+        RestoreAction::RebroadcastTaskbarCreated => rebroadcast_taskbar_created(),
+        RestoreAction::ShowNativeTaskbarAsIs => show_native_taskbar(),
+    }
 }
 
 /// Starts this executable again as the guard of the calling process, detached from it:
@@ -96,7 +107,7 @@ fn settle(path: &Path, parent: ProcessStamp) -> String {
     match actions_at(path, parent, seen, Claim::Mine) {
         Some(actions) => {
             let restored = restore(&actions);
-            if let Err(e) = clear_at(path, parent, seen, Claim::Mine) {
+            if let Err(e) = clear_at(path, parent, seen, Claim::Mine, &actions) {
                 log_line(&format!("guard: cannot remove the marker: {e}"));
             }
             format!("guard: parent exited, restored {restored} action(s)")

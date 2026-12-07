@@ -39,3 +39,8 @@ test("an available surface sends set_surface", () => {
   fireEvent.click(card(/^Opaque/));
   expect(callsTo("set_surface")).toEqual([{ surface: "opaque" }]);
 });
+
+test("the caption says the surface reaches the top bar too", () => {
+  render(<Appearance settings={settingsWith({ surface: "opaque" })} />);
+  expect(screen.getByText("S'applique aux widgets et à la barre du haut.")).toBeTruthy();
+});

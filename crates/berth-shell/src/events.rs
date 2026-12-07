@@ -1,8 +1,10 @@
-//! System event listener: display changes, foreground changes, Explorer restarts and
-//! the end of the Windows session.
+//! System event listener: display changes, foreground changes, fullscreen windows, other
+//! processes' popup menus closing, Explorer restarts and the end of the Windows session.
 //!
-//! One thread owns a hidden window and a WinEvent hook and turns what they receive
-//! into [`ShellEvent`]s. It decides nothing: reacting to an event is the caller's job.
+//! One thread owns a hidden window and WinEvent hooks and turns what they receive into
+//! [`ShellEvent`]s. It decides nothing: reacting to an event is the caller's job.
+
+mod win_events;
 
 use std::cell::{Cell, RefCell};
 use std::io;
@@ -14,17 +16,18 @@ use windows::Win32::Foundation::{
     ERROR_CLASS_ALREADY_EXISTS, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, KillTimer,
-    PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetTimer,
-    TranslateMessage, EVENT_SYSTEM_FOREGROUND, MSG, SPI_SETWORKAREA, WINEVENT_OUTOFCONTEXT,
-    WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_ENDSESSION, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSW,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DeregisterShellHookWindow, DestroyWindow, DispatchMessageW,
+    GetMessageW, KillTimer, PostMessageW, PostQuitMessage, RegisterClassW, RegisterShellHookWindow,
+    RegisterWindowMessageW, SetTimer, TranslateMessage, MSG, SPI_SETWORKAREA, WM_CLOSE, WM_DESTROY,
+    WM_DISPLAYCHANGE, WM_ENDSESSION, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSW, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
-use crate::foreground::foreground_event;
+use crate::explorer::{explorer_tray, is_restart};
+use crate::log::log_line;
 use crate::WindowHandle;
+use win_events::Hooks;
 
 /// Something in the Windows session that Berth may need to react to.
 #[derive(Debug, Clone, PartialEq)]
@@ -44,12 +47,30 @@ pub enum ShellEvent {
         /// Identifier of the monitor the window covers entirely, if any; always `None` for
         /// the desktop, the shell and this process's own windows.
         ///
-        /// Sampled once, when the foreground changes: a window that goes fullscreen while
-        /// already in front (F11, a video's fullscreen button) is not tracked. Lot 2 adds
-        /// that tracking.
+        /// Sampled once, when the foreground changes; [`ShellEvent::WindowObserved`] follows
+        /// a window that goes fullscreen while already in front.
         fullscreen_on: Option<String>,
     },
-    /// Explorer started again and recreated its taskbar.
+    /// What one window covers now; sent only when it differs from the last observation.
+    ///
+    /// Sent for the foreground window when it comes to the foreground, moves or is resized,
+    /// and when Windows says it enters or leaves fullscreen; with `covers: None` for a
+    /// window that covered a monitor and is minimised or destroyed. When such a window goes,
+    /// the other windows last seen covering a monitor, and the foreground window, are
+    /// observed again. Focus moving to another window says nothing about this one.
+    WindowObserved {
+        /// The window observed; it may be gone by the time the event is handled.
+        window: WindowHandle,
+        /// Identifier of the monitor it covers entirely, as in `fullscreen_on`; `None` when
+        /// it covers none, is minimised, hidden or destroyed.
+        covers: Option<String>,
+    },
+    /// A popup menu of another process closed (`EVENT_SYSTEM_MENUPOPUPEND`), such as the
+    /// menu an application shows for its notification icon. A submenu closing sends it too.
+    MenuEnded,
+    /// Explorer started again and recreated its taskbar: sent on `TaskbarCreated` only when
+    /// Explorer's taskbar window changed, so that the broadcasts of Berth itself and of a
+    /// change of the primary screen's scale are ignored.
     ExplorerRestarted,
     /// The Windows session is ending (log off, restart, shut down). Delivered from inside
     /// `WM_ENDSESSION`: Windows may end the process as soon as the callback returns, so
@@ -68,6 +89,8 @@ type Callback = Box<dyn Fn(ShellEvent)>;
 thread_local! {
     static CALLBACK: RefCell<Option<Callback>> = const { RefCell::new(None) };
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
+    static SHELL_HOOK: Cell<u32> = const { Cell::new(0) };
+    static EXPLORER_TRAY: Cell<Option<isize>> = const { Cell::new(None) };
 }
 
 const DEBOUNCE_TIMER: usize = 1;
@@ -82,7 +105,8 @@ impl EventListener {
     /// thread, which would then wait for itself.
     ///
     /// # Errors
-    /// Fails when the thread, its window or its hook cannot be created.
+    /// Fails when the thread, its window or its foreground hook cannot be created; the
+    /// fullscreen hooks are best effort, logged when refused.
     ///
     /// # Panics
     /// A panic inside `on_event` cannot unwind through Windows' callbacks and aborts
@@ -130,6 +154,8 @@ impl Drop for EventListener {
 /// Body of the listener thread: set up, report readiness, pump messages until WM_CLOSE.
 fn listen(on_event: Callback, ready: mpsc::Sender<io::Result<isize>>) {
     CALLBACK.set(Some(on_event));
+    // Read before any TaskbarCreated can arrive, so the first one is compared to it.
+    EXPLORER_TRAY.set(explorer_tray());
     let window = match create_window() {
         Ok(window) => window,
         Err(error) => {
@@ -137,31 +163,18 @@ fn listen(on_event: Callback, ready: mpsc::Sender<io::Result<isize>>) {
             return;
         }
     };
-    // WINEVENT_OUTOFCONTEXT delivers the event on this thread, through its message loop.
-    // Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setwineventhook>
-    // SAFETY: `on_foreground` matches WINEVENTPROC and lives for the whole program.
-    let hook = unsafe {
-        SetWinEventHook(
-            EVENT_SYSTEM_FOREGROUND,
-            EVENT_SYSTEM_FOREGROUND,
-            None,
-            Some(on_foreground),
-            0,
-            0,
-            WINEVENT_OUTOFCONTEXT,
-        )
+    let hooks = match Hooks::install() {
+        Ok(hooks) => hooks,
+        Err(error) => {
+            // SAFETY: `window` was created on this thread and is not used afterwards.
+            let _ = unsafe { DestroyWindow(window) };
+            let _ = ready.send(Err(error));
+            return;
+        }
     };
-    if hook.is_invalid() {
-        let error = io::Error::last_os_error();
-        // SAFETY: `window` was created on this thread and is not used afterwards.
-        let _ = unsafe { DestroyWindow(window) };
-        let _ = ready.send(Err(error));
-        return;
-    }
     let _ = ready.send(Ok(window.0 as isize));
     pump();
-    // SAFETY: `hook` was returned by SetWinEventHook above and is unhooked once.
-    let _ = unsafe { UnhookWinEvent(hook) };
+    drop(hooks);
 }
 
 /// Runs the message loop until WM_QUIT or an error.
@@ -210,7 +223,10 @@ fn create_window() -> io::Result<HWND> {
         // Explorer broadcasts this registered message after it recreates the taskbar.
         // Source: <https://learn.microsoft.com/windows/win32/shell/taskbar#taskbar-creation-notification>
         TASKBAR_CREATED.set(RegisterWindowMessageW(w!("TaskbarCreated")));
-        Ok(CreateWindowExW(
+        // The shell hook messages arrive as this registered message.
+        // Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-registershellhookwindow>
+        SHELL_HOOK.set(RegisterWindowMessageW(w!("SHELLHOOK")));
+        let window = CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             class,
             w!("Berth shell events"),
@@ -223,7 +239,14 @@ fn create_window() -> io::Result<HWND> {
             None,
             Some(instance),
             None,
-        )?)
+        )?;
+        // Best effort, like the fullscreen hooks: without it only the shell's own fullscreen
+        // notices are missed, and the listener must keep running (see `Hooks::install`).
+        if !RegisterShellHookWindow(window).as_bool() {
+            let error = io::Error::last_os_error();
+            log_line(&format!("events: shell hook window refused: {error}"));
+        }
+        Ok(window)
     }
 }
 
@@ -248,10 +271,20 @@ unsafe extern "system" fn window_proc(
         // Source: <https://learn.microsoft.com/windows/win32/shutdown/wm-endsession>
         WM_ENDSESSION if wparam.0 != 0 => emit(ShellEvent::SessionEnding),
         WM_DESTROY => {
-            // SAFETY: ends this thread's message loop; no memory involved.
-            unsafe { PostQuitMessage(0) };
+            // SAFETY: `window` is this thread's, still alive during WM_DESTROY; ending the
+            // message loop involves no memory.
+            unsafe {
+                let _ = DeregisterShellHookWindow(window);
+                PostQuitMessage(0);
+            }
         }
-        m if m != 0 && m == TASKBAR_CREATED.get() => emit(ShellEvent::ExplorerRestarted),
+        m if m != 0 && m == TASKBAR_CREATED.get() => {
+            let now = explorer_tray();
+            if is_restart(EXPLORER_TRAY.replace(now), now) {
+                emit(ShellEvent::ExplorerRestarted);
+            }
+        }
+        m if m != 0 && m == SHELL_HOOK.get() => win_events::on_shell_hook(wparam.0, lparam.0),
         // SAFETY: forwards the arguments Windows gave us unchanged.
         _ => return unsafe { DefWindowProcW(window, msg, wparam, lparam) },
     }
@@ -264,22 +297,6 @@ fn arm_debounce(window: HWND) {
     // SAFETY: `window` is the listener's own window, on its thread; no callback is given,
     // so the timer arrives as WM_TIMER.
     unsafe { SetTimer(Some(window), DEBOUNCE_TIMER, DEBOUNCE_MS, None) };
-}
-
-/// # Safety
-/// Called by Windows on the listener thread, through its message loop.
-unsafe extern "system" fn on_foreground(
-    _: HWINEVENTHOOK,
-    _: u32,
-    window: HWND,
-    _: i32,
-    _: i32,
-    _: u32,
-    _: u32,
-) {
-    if !window.is_invalid() {
-        emit(foreground_event(window));
-    }
 }
 
 fn emit(event: ShellEvent) {

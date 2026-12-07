@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { callsTo, invoke, snapshot } from "./testing";
 
@@ -34,11 +34,20 @@ test("sidebar switches pages and marks the current one", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(heading()).toBe("Apparence"));
   expect(current()).toEqual(["Apparence"]);
-  for (const [label, title] of [["Widgets", "Widgets"], ["Général", "Général"], ["À propos", "À propos"], ["Apparence", "Apparence"]]) {
+  for (const [label, title] of [["Barre du haut", "Barre du haut"], ["Widgets", "Widgets"], ["Fenêtres", "Fenêtres"], ["Général", "Général"], ["À propos", "À propos"], ["Apparence", "Apparence"]]) {
     fireEvent.click(screen.getByRole("button", { name: label }));
     expect(heading()).toBe(title);
     expect(current()).toEqual([label]);
   }
+});
+
+test("sidebar lists pages in the mockup order without Dock", async () => {
+  render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  const labels = within(screen.getByRole("navigation", { name: "Pages des réglages" }))
+    .getAllByRole("button")
+    .map((b) => b.textContent);
+  expect(labels).toEqual(["Apparence", "Barre du haut", "Widgets", "Fenêtres", "Général", "À propos"]);
 });
 
 test("starts on the page of its URL", async () => {

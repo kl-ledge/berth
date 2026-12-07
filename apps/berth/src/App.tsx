@@ -1,3 +1,4 @@
+import { BarWindow } from "./views/bar/BarWindow";
 import { MenuWindow } from "./views/menu/MenuWindow";
 import { isSettingsPage, SettingsWindow } from "./views/settings/SettingsWindow";
 import { WidgetWindow } from "./views/widget/WidgetWindow";
@@ -11,6 +12,9 @@ const params = new URLSearchParams(window.location.search);
 export function App() {
   if (params.get("view") === "widget") {
     return <WidgetWindow id={Number(params.get("id"))} />;
+  }
+  if (params.get("view") === "bar") {
+    return <BarWindow />;
   }
   if (params.get("view") === "menu") {
     return <MenuWindow id={Number(params.get("id"))} />;

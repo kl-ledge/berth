@@ -100,7 +100,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 - The snapshot JSON is the contract with the views. `crates/berth-core/tests/fixtures/snapshot.json` is shared. `BERTH_BLESS=1` rewrites it and is a reviewed change, not a silent update.
 - Do not claim the shell or the Tauri app is tested if you only ran Linux `cargo test -p berth-shell` (0 tests) or could not compile `berth`.
 - A view change is checked against a real render before it is shown. `node tools/render/shot.cjs` and `node tools/render/settings.cjs` need `pnpm --filter @berth/app build` and a Playwright install; `shot.cjs` currently requires Playwright at a hardcoded path on the owner's machine, so it does not run elsewhere.
-- Windows behavior is checked with `tools/win-test/bt` on the owner's machine, then by the owner. The bench moves their pointer and keyboard. Warn them first. Run `bt fg` before `bt key`. Put the foreground window back afterwards. A debug build is a separate app (`dev.berth.app.dev`, folders `Berth-dev`); `berth-win stop` must leave an installed Berth running. Acceptance notes live in `docs/recette/`.
+- Windows behavior is checked with `tools/win-test/bt` on the owner's machine, then by the owner. The bench moves their pointer and keyboard. Warn them first. Run `bt fg` before `bt key`. Put the foreground window back afterwards. A debug build is a separate app (`dev.berth.app.dev`, folders `Berth-dev`); To stop a bench run: `tools/win/berth-win stop` (debug build only, never the installed Berth), then the same debug exe with `--restore`. Acceptance notes live in `docs/recette/`.
 
 ## Security
 

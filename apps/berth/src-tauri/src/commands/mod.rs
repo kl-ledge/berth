@@ -1,0 +1,65 @@
+//! Tauri commands: each validates its arguments, calls the core (through [`app::intent`])
+//! or the module that owns the state, and returns the result.
+//!
+//! Commands are `async` so that they run off the main thread: the window work they trigger
+//! is posted to it, never waited for. One that may block (another application's windows,
+//! the session) runs on a blocking task, never under the core lock.
+//!
+//! Here: the snapshot, the settings window, start with Windows and quitting. The tiles are
+//! in [`widgets`], the bar in [`bar`], the notification area and the active application in
+//! [`tray`], the session in [`session`].
+//!
+//! [`app::intent`]: crate::app::intent
+
+pub mod bar;
+pub mod session;
+pub mod tray;
+pub mod widgets;
+
+use berth_core::core::Refusal;
+use berth_core::snapshot::Snapshot;
+use tauri::{AppHandle, Manager};
+
+use crate::app::{self, Shared};
+use crate::lifecycle;
+use crate::log;
+use crate::windows::{self, SettingsPage};
+
+/// Returns the current snapshot, for a view's first paint.
+#[tauri::command]
+pub async fn get_snapshot(app: AppHandle) -> Snapshot {
+    app.state::<Shared>().snapshot()
+}
+
+/// Turns start-with-Windows on or off, in the settings and in the registry.
+#[tauri::command]
+pub async fn set_autostart(app: AppHandle, on: bool) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_autostart(on);
+        Ok(())
+    })?;
+    lifecycle::align_autostart(on);
+    Ok(())
+}
+
+/// Shows and focuses the settings window; on `page` when given, else a new window
+/// opens on Appearance and an open one keeps its page.
+#[tauri::command]
+pub async fn open_settings(app: AppHandle, page: Option<SettingsPage>) {
+    windows::open_settings_later(&app, page);
+}
+
+/// Hides the settings window; it keeps its page for the next opening.
+#[tauri::command]
+pub async fn close_settings(app: AppHandle) {
+    let handle = app.clone();
+    if let Err(e) = app.run_on_main_thread(move || windows::close_settings(&handle)) {
+        log::line(&format!("settings window: {e}"));
+    }
+}
+
+/// Quits Berth; the exit itself runs [`lifecycle::clean_exit`].
+#[tauri::command]
+pub async fn quit(app: AppHandle) {
+    lifecycle::exit(&app);
+}

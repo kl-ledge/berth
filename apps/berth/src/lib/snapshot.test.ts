@@ -62,3 +62,28 @@ test("isSnapshot rejects a malformed media state", () => {
     expect(isSnapshot({ ...fixture, media: bad })).toBe(false);
   }
 });
+
+test("the fixture carries an empty bar with an unknown network", () => {
+  expect(fixture.bar).toEqual({
+    app: null,
+    tray: { pinned: [], hidden: [] },
+    status: { volume: null, network: { kind: "unknown" }, battery: null },
+  });
+});
+
+test("isSnapshot rejects an unknown network kind", () => {
+  const status = { ...fixture.bar.status, network: { kind: "satellite" } };
+  expect(isSnapshot({ ...fixture, bar: { ...fixture.bar, status } })).toBe(false);
+  expect(isSnapshot({ ...fixture, bar: { ...fixture.bar, status: { ...fixture.bar.status, network: { kind: "wifi" } } } })).toBe(false);
+});
+
+test("isSnapshot accepts a bar with an app and tray icons", () => {
+  const icon = { key: "guid:{a}", tip: "A", name: "A", imageId: null };
+  const bar = {
+    app: { name: "Code", iconId: "i1" },
+    tray: { pinned: [icon], hidden: [icon] },
+    status: { volume: { percent: 3, muted: true }, network: { kind: "wifi", bars: 2 }, battery: { percent: 9, charging: false } },
+  };
+  expect(isSnapshot({ ...fixture, bar })).toBe(true);
+  expect(isSnapshot({ ...fixture, bar: { ...bar, tray: { pinned: [{ key: 1 }], hidden: [] } } })).toBe(false);
+});

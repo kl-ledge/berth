@@ -1,26 +1,72 @@
 //! The guard marker, `run_dir()/guard.json`: what to undo, and which Berth process it
 //! belongs to.
 //!
-//! Format: `{ "version": 1, "owner": { "pid": …, "created": … }, "actions": [] }`,
+//! Format: `{ "version": 1, "owner": { "pid": …, "created": … }, "actions": [ … ] }`,
 //! written atomically. A marker is only ever acted on by its owner (clean exit), by
 //! the owner's guard, or at a start once its owner no longer runs; any other marker is
 //! left alone, so that two Berth runs overlapping for a moment never undo each other.
+//! A run that writes its marker over another run's takes that run's actions with it,
+//! so that none is lost; an older run never writes over a newer run that still runs.
 
-use std::fs;
+mod file;
+
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
 use crate::log::log_line;
 use crate::paths::run_dir;
 use crate::process::{current_process, seen, ProcessStamp, Seen};
+pub(crate) use file::write_at;
+use file::{read_at, remove_at, Read};
 
 /// One change to the Windows session that must be undone when Berth ends.
 ///
-/// Lot 1 changes nothing yet, so there is no action; lot 2 adds the native taskbar's.
+/// Serialized with its name in an `"action"` field, names and fields in camelCase:
+/// `{ "action": "showNativeTaskbar", "autohide": false }`.
+///
+/// Every action is safe to apply twice, because the same list may be applied by the next
+/// start and by the crashed run's guard: showing a taskbar already shown, removing an app
+/// bar already removed (or whose window is gone) and a second broadcast change nothing
+/// more.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RestoreAction {}
+#[serde(
+    tag = "action",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum RestoreAction {
+    /// Show the native taskbar again, with its auto-hide state as it was before Berth.
+    ShowNativeTaskbar {
+        /// Whether the taskbar auto-hid before Berth hid it.
+        autohide: bool,
+    },
+    /// Unregister these app bar windows (raw `HWND` values), so that a window destroyed
+    /// without `ABM_REMOVE` does not keep its reserved space.
+    RemoveAppBars {
+        /// The registered bar windows.
+        windows: Vec<isize>,
+    },
+    /// Broadcast `TaskbarCreated`, so that applications add their notification icons
+    /// to Explorer again.
+    RebroadcastTaskbarCreated,
+    /// Show the native taskbar again without changing its auto-hide state. Written only
+    /// as an inherited stand-in for an unreadable marker: a writer that meets a marker it
+    /// cannot read or parse keeps the guard's safe default (ADR 0003) among its actions.
+    ShowNativeTaskbarAsIs,
+}
+
+/// What to undo when a marker exists but cannot be read or parsed: let applications give
+/// their icons back to Explorer, then show the native taskbar as it is. The original
+/// auto-hide state is unknown, so it is left alone.
+pub fn safe_default() -> Vec<RestoreAction> {
+    vec![
+        RestoreAction::RebroadcastTaskbarCreated,
+        RestoreAction::ShowNativeTaskbarAsIs,
+    ]
+}
 
 /// Marker format version; a marker of any other version counts as unreadable.
 const MARKER_VERSION: u32 = 1;
@@ -37,8 +83,10 @@ struct Marker {
 pub(crate) enum Claim {
     /// Written by `me`.
     Mine,
-    /// Written by another process that still runs, or may (Windows would not say).
+    /// Written by another process that still runs.
     Live,
+    /// Written by another process Windows will not report on: it may still run.
+    Unknown,
     /// Written by a process that no longer runs: its id names nothing, or a process
     /// created at another time.
     Left,
@@ -51,7 +99,7 @@ pub(crate) fn claim(owner: ProcessStamp, me: ProcessStamp, owner_now: Seen) -> C
     }
     match owner_now {
         Seen::Running { created } if created == owner.created => Claim::Live,
-        Seen::Unknown => Claim::Live,
+        Seen::Unknown => Claim::Unknown,
         Seen::Running { .. } | Seen::Gone => Claim::Left,
     }
 }
@@ -64,12 +112,25 @@ fn me() -> io::Result<ProcessStamp> {
     current_process()
 }
 
-/// Writes this process's marker with `actions`, replacing any previous one atomically.
+/// Actions taken over from other runs' markers by this process, kept on each write.
+static INHERITED: Mutex<Vec<RestoreAction>> = Mutex::new(Vec::new());
+
+/// Writes this process's marker with `actions`, atomically.
+///
+/// It never drops another run's actions: a marker of an older Berth still quitting, of
+/// a Berth Windows will not report on, or of one that ended, has its actions kept after
+/// `actions`, on this write and on every later one of this process. A previous marker
+/// of this process is replaced. A marker of a newer Berth that still runs is left
+/// untouched and nothing is written; the run log says so.
 ///
 /// # Errors
 /// Fails when this process's times cannot be read or the file cannot be written.
 pub fn write_marker(actions: &[RestoreAction]) -> io::Result<()> {
-    write_at(&marker_path(), me()?, actions)
+    let mut inherited = INHERITED.lock().unwrap_or_else(PoisonError::into_inner);
+    if !write_merged_at(&marker_path(), me()?, seen, actions, &mut inherited)? {
+        log_line("guard: a newer Berth owns the marker; this run's marker was not written");
+    }
+    Ok(())
 }
 
 /// Actions of this process's own marker; `None` when the marker is missing or another
@@ -79,12 +140,16 @@ pub fn own_marker() -> Option<Vec<RestoreAction>> {
     actions_at(&marker_path(), me, seen, Claim::Mine)
 }
 
-/// Removes the marker if this process owns it; succeeds when there is none.
+/// Removes the marker if this process owns it and it still holds `read`, the actions
+/// [`own_marker`] returned and the caller applied; succeeds when there is none.
+///
+/// A marker that holds other actions is left: it changed since it was read, or it could
+/// not be read and `read` is the safe default, so it is left for the next start.
 ///
 /// # Errors
 /// Fails when this process's times cannot be read, or the file cannot be removed.
-pub fn clear_marker() -> io::Result<()> {
-    clear_at(&marker_path(), me()?, seen, Claim::Mine)
+pub fn clear_marker(read: &[RestoreAction]) -> io::Result<()> {
+    clear_at(&marker_path(), me()?, seen, Claim::Mine, read)
 }
 
 /// Actions of a marker left by a Berth that no longer runs (it ended without a clean
@@ -95,63 +160,117 @@ pub fn pending_marker() -> Option<Vec<RestoreAction>> {
     actions_at(&marker_path(), me, seen, Claim::Left)
 }
 
-/// Removes a marker left by a Berth that no longer runs; leaves any other.
+/// Actions `berth --restore` applies: those of a marker left by a Berth that no longer
+/// runs, or of one whose owner Windows will not report on (every action is idempotent, and
+/// refusing would leave the taskbar hidden). `None` when there is no marker, or when its
+/// owner is known to run.
+pub fn restorable_marker() -> Option<Vec<RestoreAction>> {
+    restorable_at(&marker_path(), me().ok()?, seen)
+}
+
+/// Removes the marker [`restorable_marker`] returned, if it still holds `read`; leaves any
+/// other (see [`clear_marker`]).
 ///
 /// # Errors
 /// Fails when this process's times cannot be read, or the file cannot be removed.
-pub fn clear_pending_marker() -> io::Result<()> {
-    clear_at(&marker_path(), me()?, seen, Claim::Left)
+pub fn clear_restorable_marker(read: &[RestoreAction]) -> io::Result<()> {
+    clear_restorable_at(&marker_path(), me()?, seen, read)
 }
 
-/// What the file at `path` holds. An unreadable marker is removed here and reported
-/// as such.
-enum Read {
-    Missing,
-    Unreadable,
-    Found(Marker),
+/// [`restorable_marker`] for the marker at `path`.
+pub(crate) fn restorable_at(
+    path: &Path,
+    me: ProcessStamp,
+    look: impl Fn(u32) -> Seen,
+) -> Option<Vec<RestoreAction>> {
+    actions_at(path, me, &look, Claim::Left).or_else(|| actions_at(path, me, &look, Claim::Unknown))
 }
 
-fn read_at(path: &Path) -> Read {
-    let bytes = match fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Read::Missing,
-        Err(_) => Vec::new(),
-    };
-    match serde_json::from_slice::<Marker>(&bytes) {
-        Ok(marker) if marker.version == MARKER_VERSION => Read::Found(marker),
-        _ => {
-            if let Err(e) = remove_at(path) {
-                log_line(&format!("guard: cannot remove an unreadable marker: {e}"));
+/// [`clear_restorable_marker`] for the marker at `path`.
+pub(crate) fn clear_restorable_at(
+    path: &Path,
+    me: ProcessStamp,
+    look: impl Fn(u32) -> Seen,
+    read: &[RestoreAction],
+) -> io::Result<()> {
+    clear_at(path, me, &look, Claim::Left, read)?;
+    clear_at(path, me, &look, Claim::Unknown, read)
+}
+
+/// Whether a marker file exists, whoever it belongs to and whether it can be read.
+pub fn marker_exists() -> bool {
+    marker_path().exists()
+}
+
+/// Removes a marker left by a Berth that no longer runs, if it still holds `read`, the
+/// actions [`pending_marker`] returned and the caller applied; leaves any other (see
+/// [`clear_marker`]).
+///
+/// # Errors
+/// Fails when this process's times cannot be read, or the file cannot be removed.
+pub fn clear_pending_marker(read: &[RestoreAction]) -> io::Result<()> {
+    clear_at(&marker_path(), me()?, seen, Claim::Left, read)
+}
+
+/// Writes `me`'s marker at `path` with `actions`, then the actions of other runs;
+/// returns whether it wrote.
+///
+/// A marker of a Berth started after `me` that still runs is left untouched and nothing
+/// is written (`false`): `me` is the older run, still exiting, and inheriting the newer
+/// run's actions would let `me`'s clean exit undo the newer run's changes while it runs,
+/// then delete its marker.
+///
+/// A marker found there that is not `me`'s (its owner still runs, may run, or is gone)
+/// has its actions added to `inherited`, which the caller keeps for the whole run: a
+/// later write by `me` replaces `me`'s own actions but keeps them. A marker that cannot
+/// be read or parsed may have been another run's: [`safe_default`] is inherited instead.
+/// Inherited actions come last, without duplicates: they were recorded first, so an inherited
+/// [`RestoreAction::ShowNativeTaskbar`] holds the state from before any Berth changed it,
+/// and applying it last makes it the one that stays.
+pub(crate) fn write_merged_at(
+    path: &Path,
+    me: ProcessStamp,
+    look: impl Fn(u32) -> Seen,
+    actions: &[RestoreAction],
+    inherited: &mut Vec<RestoreAction>,
+) -> io::Result<bool> {
+    match read_at(path) {
+        Read::Found(m) => {
+            let owner_now = look(m.owner.pid);
+            if is_newer_live(m.owner, me, owner_now) {
+                return Ok(false);
             }
-            Read::Unreadable
+            if claim(m.owner, me, owner_now) != Claim::Mine {
+                merge_into(inherited, m.actions);
+            }
+        }
+        Read::Unreadable => merge_into(inherited, safe_default()),
+        Read::Missing => {}
+    }
+    let mut all = actions.to_vec();
+    merge_into(&mut all, inherited.iter().cloned());
+    write_at(path, me, &all).map(|()| true)
+}
+
+/// Whether the marker of `owner` belongs to a Berth started after `me` that still runs.
+/// An owner Windows will not report on is not known to run, so it is not one.
+fn is_newer_live(owner: ProcessStamp, me: ProcessStamp, owner_now: Seen) -> bool {
+    owner.created > me.created
+        && matches!(owner_now, Seen::Running { created } if created == owner.created)
+}
+
+/// Appends to `list` each action of `more` it does not hold yet, in order.
+fn merge_into(list: &mut Vec<RestoreAction>, more: impl IntoIterator<Item = RestoreAction>) {
+    for action in more {
+        if !list.contains(&action) {
+            list.push(action);
         }
     }
 }
 
-pub(crate) fn write_at(
-    path: &Path,
-    owner: ProcessStamp,
-    actions: &[RestoreAction],
-) -> io::Result<()> {
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    let marker = Marker {
-        version: MARKER_VERSION,
-        owner,
-        actions: actions.to_vec(),
-    };
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let tmp = PathBuf::from(tmp);
-    fs::write(&tmp, serde_json::to_vec(&marker)?)?;
-    fs::rename(&tmp, path).inspect_err(|_| {
-        let _ = fs::remove_file(&tmp);
-    })
-}
-
-/// Actions of the marker at `path` when `me` has the claim `want` on it. An unreadable
-/// marker counts as empty, whatever is wanted, and is removed.
+/// Actions of the marker at `path` when `me` has the claim `want` on it. A marker that
+/// cannot be read or parsed yields [`safe_default`], whatever is wanted, so that the
+/// taskbar still comes back; an unparsable one is removed, an unreadable one left.
 pub(crate) fn actions_at(
     path: &Path,
     me: ProcessStamp,
@@ -160,177 +279,31 @@ pub(crate) fn actions_at(
 ) -> Option<Vec<RestoreAction>> {
     match read_at(path) {
         Read::Missing => None,
-        Read::Unreadable => Some(Vec::new()),
+        Read::Unreadable => Some(safe_default()),
         Read::Found(m) => (claim(m.owner, me, look(m.owner.pid)) == want).then_some(m.actions),
     }
 }
 
-/// Removes the marker at `path` when `me` has the claim `want` on it. The check and the
-/// removal are two steps; a marker written between them by a starting Berth is the
-/// accepted race of ADR 0003.
+/// Removes the marker at `path` when `me` has the claim `want` on it and it holds `read`,
+/// the actions applied from it. A marker read as [`safe_default`] but readable now keeps
+/// its real actions for the next start. The check and the removal are two steps; a
+/// marker written between them by a starting Berth is the accepted race of ADR 0003.
 pub(crate) fn clear_at(
     path: &Path,
     me: ProcessStamp,
     look: impl Fn(u32) -> Seen,
     want: Claim,
+    read: &[RestoreAction],
 ) -> io::Result<()> {
     match read_at(path) {
-        Read::Found(m) if claim(m.owner, me, look(m.owner.pid)) == want => remove_at(path),
+        Read::Found(m) if claim(m.owner, me, look(m.owner.pid)) == want && m.actions == read => {
+            remove_at(path)
+        }
         _ => Ok(()),
     }
 }
 
-fn remove_at(path: &Path) -> io::Result<()> {
-    match fs::remove_file(path) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
-        result => result,
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const A: ProcessStamp = ProcessStamp {
-        pid: 100,
-        created: 7,
-    };
-    const B: ProcessStamp = ProcessStamp {
-        pid: 200,
-        created: 9,
-    };
-
-    fn running(stamp: ProcessStamp) -> impl Fn(u32) -> Seen {
-        move |pid| {
-            if pid == stamp.pid {
-                Seen::Running {
-                    created: stamp.created,
-                }
-            } else {
-                Seen::Gone
-            }
-        }
-    }
-
-    fn marker() -> (tempfile::TempDir, PathBuf) {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("run").join("guard.json");
-        (dir, path)
-    }
-
-    #[test]
-    fn own_marker_is_mine() {
-        assert_eq!(claim(A, A, Seen::Running { created: 7 }), Claim::Mine);
-    }
-
-    #[test]
-    fn marker_of_a_running_process_is_live() {
-        assert_eq!(claim(A, B, Seen::Running { created: 7 }), Claim::Live);
-    }
-
-    #[test]
-    fn marker_whose_owner_cannot_be_checked_counts_as_live() {
-        assert_eq!(claim(A, B, Seen::Unknown), Claim::Live);
-    }
-
-    #[test]
-    fn marker_of_a_dead_process_is_left() {
-        assert_eq!(claim(A, B, Seen::Gone), Claim::Left);
-    }
-
-    #[test]
-    fn marker_whose_pid_was_reused_is_left() {
-        assert_eq!(claim(A, B, Seen::Running { created: 8 }), Claim::Left);
-    }
-
-    #[test]
-    fn same_pid_created_at_another_time_is_not_mine() {
-        let reused = ProcessStamp {
-            pid: A.pid,
-            created: 8,
-        };
-        assert_eq!(claim(A, reused, Seen::Running { created: 8 }), Claim::Left);
-    }
-
-    #[test]
-    fn marker_round_trips() {
-        let (_d, path) = marker();
-        assert_eq!(actions_at(&path, A, running(A), Claim::Mine), None);
-        write_at(&path, A, &[]).unwrap();
-        let written: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-        assert_eq!(
-            written,
-            serde_json::json!({
-                "version": 1,
-                "owner": { "pid": 100, "created": 7 },
-                "actions": []
-            })
-        );
-        assert_eq!(
-            actions_at(&path, A, running(A), Claim::Mine),
-            Some(Vec::new())
-        );
-        assert!(!path.with_extension("json.tmp").exists());
-    }
-
-    #[test]
-    fn clear_marker_is_idempotent() {
-        let (_d, path) = marker();
-        write_at(&path, A, &[]).unwrap();
-        clear_at(&path, A, running(A), Claim::Mine).unwrap();
-        clear_at(&path, A, running(A), Claim::Mine).unwrap();
-        assert!(!path.exists());
-        assert_eq!(actions_at(&path, A, running(A), Claim::Mine), None);
-    }
-
-    #[test]
-    fn a_live_process_marker_is_neither_cleared_nor_pending_for_another() {
-        let (_d, path) = marker();
-        write_at(&path, A, &[]).unwrap();
-        clear_at(&path, B, running(A), Claim::Mine).unwrap();
-        clear_at(&path, B, running(A), Claim::Left).unwrap();
-        assert!(path.exists());
-        assert_eq!(actions_at(&path, B, running(A), Claim::Left), None);
-    }
-
-    #[test]
-    fn a_dead_process_marker_is_pending_and_cleared_at_start() {
-        let (_d, path) = marker();
-        write_at(&path, A, &[]).unwrap();
-        assert_eq!(
-            actions_at(&path, B, running(B), Claim::Left),
-            Some(Vec::new())
-        );
-        clear_at(&path, B, running(B), Claim::Left).unwrap();
-        assert!(!path.exists());
-    }
-
-    #[test]
-    fn unreadable_marker_counts_as_empty_and_is_removed() {
-        let (_d, path) = marker();
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, b"{ not json").unwrap();
-        assert_eq!(
-            actions_at(&path, A, running(A), Claim::Left),
-            Some(Vec::new())
-        );
-        assert!(!path.exists());
-    }
-
-    #[test]
-    fn marker_without_owner_or_of_another_version_counts_as_empty_and_is_removed() {
-        let (_d, path) = marker();
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        for text in [
-            r#"{ "version": 1, "actions": [] }"#,
-            r#"{ "version": 2, "owner": { "pid": 1, "created": 1 }, "actions": [] }"#,
-        ] {
-            fs::write(&path, text).unwrap();
-            assert_eq!(
-                actions_at(&path, A, running(A), Claim::Left),
-                Some(Vec::new())
-            );
-            assert!(!path.exists());
-        }
-    }
-}
+mod read_tests;
+#[cfg(test)]
+mod tests;

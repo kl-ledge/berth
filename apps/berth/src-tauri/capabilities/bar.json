@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "bar",
+  "description": "Commands only the top bars use: their panel and its glass, the notification area, the active application, the session and the status group's Settings pages.",
+  "windows": ["bar-*"],
+  "permissions": [
+    "allow-bar-panel",
+    "allow-bar-glass",
+    "allow-open-status-settings",
+    "allow-tray-pin",
+    "allow-tray-click",
+    "allow-tray-image",
+    "allow-app-icon",
+    "allow-app-action",
+    "allow-app-windows",
+    "allow-app-activate",
+    "allow-app-maximized",
+    "allow-session-action",
+    "allow-recycle-bin-is-empty"
+  ]
+}

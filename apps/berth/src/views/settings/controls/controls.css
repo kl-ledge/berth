@@ -67,7 +67,7 @@
 .berth-rg::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(to right, var(--at-coral) var(--p), var(--at-raise) var(--p));
+  background: linear-gradient(to right, var(--at-coral) var(--p), var(--at-line3) var(--p));
 }
 
 .berth-rg::-webkit-slider-thumb {

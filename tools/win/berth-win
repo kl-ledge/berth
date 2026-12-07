@@ -26,11 +26,20 @@ sync_tree() {
 # Quote one argument for PowerShell (single quotes, doubled inside).
 ps_quote() { printf "'%s'" "${1//\'/\'\'}"; }
 
+# The PowerShell that stops the berth.exe processes living under TARGET. The prefix
+# always ends in exactly one backslash, and is quoted as a whole: a backslash before a
+# closing single quote is literal in PowerShell, but a quote inside the path is not.
+stop_command() {
+  local prefix
+  prefix="$(ps_quote "${TARGET%"${TARGET##*[!\\]}"}\\")"
+  printf '%s' "Get-Process berth -ErrorAction SilentlyContinue | Where-Object { \$_.Path -and \$_.Path.StartsWith($prefix, 'OrdinalIgnoreCase') } | ForEach-Object { Stop-Process -Id \$_.Id -Force; 'stopped ' + \$_.Id + ' ' + \$_.Path }"
+}
+
 ps_run() {
   local cmd="$1" rc
   cd /mnt/c/Users/Desan || exit 1
   # The exit code goes through a marker line: piping through tr would hide it.
-  "$PS" -NoProfile -Command "Set-Location '$WIN_DEST'; \$env:CARGO_TARGET_DIR='$TARGET'; $cmd; exit \$LASTEXITCODE" | tr -d '\r'
+  "$PS" -NoProfile -Command "Set-Location '$WIN_DEST'; \$env:CARGO_TARGET_DIR=$(ps_quote "$TARGET"); $cmd; exit \$LASTEXITCODE" | tr -d '\r'
   rc=${PIPESTATUS[0]}
   return "$rc"
 }
@@ -66,6 +75,6 @@ case "$sub" in
   stop)
     # Only the bench build under TARGET (the app and its guard): the installed Berth is
     # also a berth.exe, and keeps running.
-    ps_run "Get-Process berth -ErrorAction SilentlyContinue | Where-Object { \$_.Path -and \$_.Path.StartsWith('$TARGET\\', 'OrdinalIgnoreCase') } | ForEach-Object { Stop-Process -Id \$_.Id -Force; 'stopped ' + \$_.Id + ' ' + \$_.Path }" ;;
+    ps_run "$(stop_command)" ;;
   *) echo "usage: berth-win sync | cargo|pnpm|tauri <args…> | run [args…] | stop" >&2; exit 2 ;;
 esac

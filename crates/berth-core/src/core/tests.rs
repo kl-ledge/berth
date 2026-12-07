@@ -1,13 +1,14 @@
 use super::*;
 use crate::layout::{Instance, Rect, WidgetKind};
 
-fn mid(s: &str) -> MonitorId {
+pub(super) fn mid(s: &str) -> MonitorId {
     MonitorId(s.into())
 }
 
-fn monitor(id: &str, w: i32, h: i32, scale: f64, primary: bool) -> MonitorInfo {
+pub(super) fn monitor(id: &str, w: i32, h: i32, scale: f64, primary: bool) -> MonitorInfo {
     MonitorInfo {
         id: mid(id),
+        bounds: Rect { x: 0, y: 0, w, h },
         work: Rect { x: 0, y: 0, w, h },
         dpi_scale: scale,
         primary,
@@ -19,7 +20,7 @@ fn tiny() -> MonitorInfo {
     monitor("a", 400, 200, 1.0, true)
 }
 
-fn core_with(monitors: Vec<MonitorInfo>) -> Core {
+pub(super) fn core_with(monitors: Vec<MonitorInfo>) -> Core {
     Core::new(Settings::default(), monitors, "0.1.0")
 }
 

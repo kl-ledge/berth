@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::bar::{StatusView, TrayView};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
 use crate::settings::{Place, Surface};
@@ -24,6 +25,32 @@ pub struct SettingsView {
     pub autostart: bool,
     /// Weather location, when chosen.
     pub place: Option<Place>,
+    /// Top bar scale in percent.
+    pub bar_pct: u16,
+    /// Whether a fullscreen window hides the bar on its monitor.
+    pub fullscreen_hides_bar: bool,
+}
+
+/// The application in front, as the bar names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveApp {
+    /// Name shown in the bar.
+    pub name: String,
+    /// Identifier of the rendered icon, when one has been produced.
+    pub icon_id: Option<String>,
+}
+
+/// What the top bar shows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BarView {
+    /// The application in front; `None` means the desktop.
+    pub app: Option<ActiveApp>,
+    /// Notification area icons, split for display.
+    pub tray: TrayView,
+    /// Volume, network and battery.
+    pub status: StatusView,
 }
 
 /// One widget tile as a view needs it.
@@ -52,6 +79,8 @@ pub struct Snapshot {
     pub weather: WeatherView,
     /// Now-playing state, when a media session exists.
     pub media: Option<MediaState>,
+    /// Top bar state.
+    pub bar: BarView,
     /// Berth version string.
     pub app_version: String,
 }

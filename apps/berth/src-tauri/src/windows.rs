@@ -11,7 +11,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use berth_core::layout::{InstanceId, Placed};
 use berth_core::settings::Surface;
-use berth_shell::WindowHandle;
+use berth_shell::{Corners, WindowHandle};
 use serde::{Deserialize, Serialize};
 
 use crate::surface;
@@ -56,8 +56,12 @@ pub enum SettingsPage {
     /// Surfaces.
     #[default]
     Appearance,
+    /// Top bar size.
+    TopBar,
     /// Widget scale, lock, weather place, gallery.
     Widgets,
+    /// Behaviour around other windows: fullscreen.
+    Windows,
     /// Start with Windows, quit.
     General,
     /// Version.
@@ -68,7 +72,9 @@ impl SettingsPage {
     fn as_str(self) -> &'static str {
         match self {
             SettingsPage::Appearance => "appearance",
+            SettingsPage::TopBar => "topbar",
             SettingsPage::Widgets => "widgets",
+            SettingsPage::Windows => "windows",
             SettingsPage::General => "general",
             SettingsPage::About => "about",
         }
@@ -106,7 +112,7 @@ pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_fro
         match open {
             Some((handle, worn)) => {
                 if worn != surface {
-                    surface::wear(handle, surface, theme);
+                    surface::wear(handle, tile_glass(surface), theme);
                     tiles.map().insert(id, (handle, surface));
                 }
                 place(handle, rect);
@@ -144,7 +150,7 @@ fn create_tile(
     let url = format!(
         "index.html?view=widget&id={}{}",
         id.0,
-        surface::tile_query(theme)
+        surface::theme_query(theme)
     );
     let url = WebviewUrl::App(url.into());
     let window = WebviewWindowBuilder::new(app, tile_label(id), url)
@@ -161,12 +167,17 @@ fn create_tile(
     berth_shell::make_desktop_tile(handle);
     // An opaque tile is left as Tauri made it, so that it is drawn as it always was.
     if surface.is_glass() || theme.is_some() {
-        surface::wear(handle, surface, theme);
+        surface::wear(handle, tile_glass(surface), theme);
     }
     place(handle, rect);
     berth_shell::show(handle);
     berth_shell::set_layer(&[handle], desktop_in_front);
     Ok(handle)
+}
+
+/// The glass a tile wears under `surface`: DWM's rounded corner (ADR 0004).
+fn tile_glass(surface: Surface) -> Option<Corners> {
+    surface.is_glass().then_some(Corners::Round)
 }
 
 /// The native handle of a Tauri window.
@@ -284,6 +295,21 @@ mod tests {
             settings_opening(true, Some(SettingsPage::Widgets)),
             SettingsOpening::Show(Some(SettingsPage::Widgets))
         );
+    }
+
+    #[test]
+    fn page_names_match_the_strings_the_views_use() {
+        for (page, name) in [
+            (SettingsPage::TopBar, "topbar"),
+            (SettingsPage::Windows, "windows"),
+        ] {
+            assert_eq!(page.as_str(), name);
+            assert_eq!(serde_json::to_string(&page).unwrap(), format!("\"{name}\""));
+            assert_eq!(
+                serde_json::from_str::<SettingsPage>(&format!("\"{name}\"")).unwrap(),
+                page
+            );
+        }
     }
 
     #[test]

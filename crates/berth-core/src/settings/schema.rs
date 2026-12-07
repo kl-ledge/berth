@@ -1,9 +1,10 @@
-//! Settings types, defaults, clamping, first-run layout and migration.
+//! Settings types, defaults, clamping and first-run layout.
 //!
 //! Disk access lives in `store`; this module is pure data.
 
 use serde::{Deserialize, Serialize};
 
+use crate::bar::TrayKey;
 use crate::layout::{Cell, Instance, InstanceId, MonitorId, Size, WidgetKind};
 use crate::SETTINGS_VERSION;
 
@@ -11,6 +12,10 @@ use crate::SETTINGS_VERSION;
 pub const WIDGET_PCT_MIN: u16 = 75;
 /// Largest allowed widget scale, in percent.
 pub const WIDGET_PCT_MAX: u16 = 150;
+/// Smallest allowed top bar scale, in percent.
+pub const BAR_PCT_MIN: u16 = 75;
+/// Largest allowed top bar scale, in percent.
+pub const BAR_PCT_MAX: u16 = 150;
 
 /// Errors raised while reading, writing or migrating settings.
 #[derive(Debug, thiserror::Error)]
@@ -80,6 +85,12 @@ pub struct Settings {
     pub instances: Vec<Instance>,
     /// Identifier the next added instance receives.
     pub next_id: u32,
+    /// Top bar scale in percent, within `75..=150`.
+    pub bar_pct: u16,
+    /// Whether the top bar hides while a window is fullscreen.
+    pub fullscreen_hides_bar: bool,
+    /// Tray icons pinned to the bar, in bar order.
+    pub tray_pinned: Vec<TrayKey>,
 }
 
 impl Default for Settings {
@@ -93,6 +104,9 @@ impl Default for Settings {
             place: None,
             instances: Vec::new(),
             next_id: 1,
+            bar_pct: 100,
+            fullscreen_hides_bar: true,
+            tray_pinned: Vec::new(),
         }
     }
 }
@@ -125,24 +139,11 @@ impl Settings {
         }
     }
 
-    /// Returns the settings with `widget_pct` brought into `75..=150`.
+    /// Returns the settings with `widget_pct` and `bar_pct` brought into `75..=150`.
     pub fn clamped(mut self) -> Settings {
         self.widget_pct = self.widget_pct.clamp(WIDGET_PCT_MIN, WIDGET_PCT_MAX);
+        self.bar_pct = self.bar_pct.clamp(BAR_PCT_MIN, BAR_PCT_MAX);
         self
-    }
-}
-
-/// Upgrades a settings document written at schema version `from` to the
-/// current [`Settings`], clamping out-of-range values.
-///
-/// # Errors
-///
-/// [`SettingsError::UnsupportedVersion`] when no migration exists for `from`,
-/// [`SettingsError::Json`] when the document does not match the schema.
-pub fn migrate(value: serde_json::Value, from: u32) -> Result<Settings, SettingsError> {
-    match from {
-        1 => Ok(serde_json::from_value::<Settings>(value)?.clamped()),
-        other => Err(SettingsError::UnsupportedVersion(other)),
     }
 }
 
@@ -180,19 +181,6 @@ mod tests {
     }
 
     #[test]
-    fn widget_pct_is_clamped() {
-        let low = migrate(serde_json::json!({"version":1,"widgetPct":20}), 1).unwrap();
-        let high = migrate(serde_json::json!({"version":1,"widgetPct":400}), 1).unwrap();
-        assert_eq!((low.widget_pct, high.widget_pct), (75, 150));
-    }
-
-    #[test]
-    fn unknown_version_has_no_migration() {
-        let err = migrate(serde_json::json!({}), 0).unwrap_err();
-        assert!(matches!(err, SettingsError::UnsupportedVersion(0)));
-    }
-
-    #[test]
     fn wire_format_is_camel_case() {
         let json = serde_json::to_value(Settings::default()).unwrap();
         assert_eq!(json["widgetPct"], 100);
@@ -205,5 +193,23 @@ mod tests {
         assert!(!Surface::Opaque.is_glass());
         assert!(Surface::Translucent.is_glass());
         assert!(Surface::Liquid.is_glass());
+    }
+
+    #[test]
+    fn defaults_have_bar_at_100_and_fullscreen_hiding() {
+        let s = Settings::default();
+        assert_eq!(s.bar_pct, 100);
+        assert!(s.fullscreen_hides_bar);
+        assert!(s.tray_pinned.is_empty());
+    }
+
+    #[test]
+    fn wire_format_names_bar_fields_in_camel_case() {
+        let mut s = Settings::default();
+        s.tray_pinned.push(TrayKey("a".into()));
+        let json = serde_json::to_value(s).unwrap();
+        assert_eq!(json["barPct"], 100);
+        assert_eq!(json["fullscreenHidesBar"], true);
+        assert_eq!(json["trayPinned"], serde_json::json!(["a"]));
     }
 }

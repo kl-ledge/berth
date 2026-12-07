@@ -1,5 +1,5 @@
-//! What to run as (app or guard) and with what, given the command line and what the
-//! settings file held.
+//! What to run as (app, guard or restore) and with what, given the command line and
+//! what the settings file held.
 //!
 //! Pure: no file, window or log access. `app::setup` acts on the decisions.
 
@@ -96,6 +96,15 @@ pub fn identifier(base: &str, debug_build: bool) -> String {
     }
 }
 
+/// Command-line flag that gives the native taskbar back and exits: the bench's stop
+/// command and the owner's last resort.
+pub const RESTORE_ARG: &str = "--restore";
+
+/// Whether the command line is `--restore` alone.
+pub fn restores(args: &[String]) -> bool {
+    matches!(args, [_, flag] if flag == RESTORE_ARG)
+}
+
 /// The settings page to open at start with `tiles` tiles placed: with none, the
 /// widget gallery, so that a desktop emptied by hand can be filled again.
 pub fn settings_at_start(tiles: usize) -> Option<SettingsPage> {
@@ -161,6 +170,23 @@ mod tests {
     #[test]
     fn a_debug_build_gets_an_identifier_of_its_own() {
         assert_eq!(identifier("dev.berth.app", true), "dev.berth.app.dev");
+    }
+
+    #[test]
+    fn restore_flag_alone_restores_the_native_taskbar() {
+        assert!(restores(&args(&["berth.exe", "--restore"])));
+    }
+
+    #[test]
+    fn other_command_lines_do_not_restore() {
+        for line in [
+            &["berth.exe"][..],
+            &["berth.exe", "--restore", "x"],
+            &["berth.exe", "restore"],
+            &["berth.exe", "--guard", "4242", "1"],
+        ] {
+            assert!(!restores(&args(line)));
+        }
     }
 
     #[test]

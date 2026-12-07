@@ -29,6 +29,59 @@ export interface SettingsView {
   locked: boolean;
   autostart: boolean;
   place: Place | null;
+  /** Top bar scale in percent, within 75..150. */
+  barPct: number;
+  /** Whether a fullscreen window hides the bar on its monitor. */
+  fullscreenHidesBar: boolean;
+}
+
+/** The application in front, as the bar names it. */
+export interface ActiveApp {
+  name: string;
+  /** Identifier of the rendered icon, `null` until one exists. */
+  iconId: string | null;
+}
+
+/** One icon of the notification area. */
+export interface TrayIcon {
+  /** Stable identity, also what `pin_tray` takes. */
+  key: string;
+  /** The application's tooltip as it sent it, possibly over several lines. */
+  tip: string;
+  /** The name to show: the tooltip's first line, else the application's name; may be empty. */
+  name: string;
+  /** Identifier of the rendered image, `null` until one exists. */
+  imageId: string | null;
+}
+
+/** The notification area icons split for display. */
+export interface TrayView {
+  /** Shown in the bar, in the user's order. */
+  pinned: TrayIcon[];
+  /** Kept in the overflow, in arrival order. */
+  hidden: TrayIcon[];
+}
+
+/** Network connectivity. */
+export type NetworkView =
+  | { kind: "wired" }
+  | { kind: "wifi"; bars: number }
+  | { kind: "offline" }
+  | { kind: "unknown" };
+
+/** The bar's status readouts; absent hardware is `null`. */
+export interface StatusView {
+  volume: { percent: number; muted: boolean } | null;
+  network: NetworkView;
+  battery: { percent: number; charging: boolean } | null;
+}
+
+/** What the top bar shows. */
+export interface BarView {
+  /** The application in front; `null` means the desktop. */
+  app: ActiveApp | null;
+  tray: TrayView;
+  status: StatusView;
 }
 
 /** One placed widget instance. */
@@ -103,6 +156,7 @@ export interface Snapshot {
   tiles: TileView[];
   weather: WeatherView;
   media: MediaState | null;
+  bar: BarView;
   appVersion: string;
 }
 
@@ -146,7 +200,61 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.widgetPct === "number" &&
     typeof value.locked === "boolean" &&
     typeof value.autostart === "boolean" &&
-    (value.place === null || isRecord(value.place))
+    (value.place === null || isRecord(value.place)) &&
+    typeof value.barPct === "number" &&
+    typeof value.fullscreenHidesBar === "boolean"
+  );
+}
+
+const isNullableString = (value: unknown) => value === null || typeof value === "string";
+
+function isTrayIcon(value: unknown): value is TrayIcon {
+  return (
+    isRecord(value) &&
+    typeof value.key === "string" &&
+    typeof value.tip === "string" &&
+    isNullableString(value.imageId)
+  );
+}
+
+function isNetwork(value: unknown): value is NetworkView {
+  if (!isRecord(value)) return false;
+  switch (value.kind) {
+    case "wired":
+    case "offline":
+    case "unknown":
+      return true;
+    case "wifi":
+      return typeof value.bars === "number";
+    default:
+      return false;
+  }
+}
+
+function isStatus(value: unknown): value is StatusView {
+  return (
+    isRecord(value) &&
+    (value.volume === null ||
+      (isRecord(value.volume) && typeof value.volume.percent === "number" && typeof value.volume.muted === "boolean")) &&
+    isNetwork(value.network) &&
+    (value.battery === null ||
+      (isRecord(value.battery) &&
+        typeof value.battery.percent === "number" &&
+        typeof value.battery.charging === "boolean"))
+  );
+}
+
+function isBar(value: unknown): value is BarView {
+  return (
+    isRecord(value) &&
+    (value.app === null ||
+      (isRecord(value.app) && typeof value.app.name === "string" && isNullableString(value.app.iconId))) &&
+    isRecord(value.tray) &&
+    Array.isArray(value.tray.pinned) &&
+    value.tray.pinned.every(isTrayIcon) &&
+    Array.isArray(value.tray.hidden) &&
+    value.tray.hidden.every(isTrayIcon) &&
+    isStatus(value.status)
   );
 }
 
@@ -215,6 +323,7 @@ export function isSnapshot(value: unknown): value is Snapshot {
     value.tiles.every(isTile) &&
     isWeather(value.weather) &&
     (value.media === null || isMedia(value.media)) &&
+    isBar(value.bar) &&
     typeof value.appVersion === "string"
   );
 }

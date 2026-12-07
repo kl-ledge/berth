@@ -4,7 +4,9 @@
     "widgetPct": 100,
     "locked": false,
     "autostart": true,
-    "place": null
+    "place": null,
+    "barPct": 100,
+    "fullscreenHidesBar": true
   },
   "tiles": [
     {
@@ -62,5 +64,19 @@
     "state": "unset"
   },
   "media": null,
+  "bar": {
+    "app": null,
+    "tray": {
+      "pinned": [],
+      "hidden": []
+    },
+    "status": {
+      "volume": null,
+      "network": {
+        "kind": "unknown"
+      },
+      "battery": null
+    }
+  },
   "appVersion": "0.1.0"
 }

@@ -5,6 +5,8 @@ import { useSnapshot } from "../../lib/useSnapshot";
 import { About } from "./pages/About";
 import { Appearance } from "./pages/Appearance";
 import { General } from "./pages/General";
+import { TopBar } from "./pages/TopBar";
+import { Windows } from "./pages/Windows";
 import { Widgets } from "./pages/Widgets";
 import { send } from "./pages/send";
 import { Sidebar } from "./Sidebar";
@@ -15,7 +17,7 @@ import "./pages/pages.css";
 /** Event by which Rust switches the open settings window to another page; its payload is the page. */
 export const SETTINGS_PAGE_EVENT = "berth://settings-page";
 
-const PAGES: readonly string[] = ["appearance", "widgets", "general", "about"];
+const PAGES: readonly string[] = ["appearance", "topbar", "widgets", "windows", "general", "about"];
 
 /**
  * Whether `value` names a settings page.
@@ -55,7 +57,9 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
           </svg>
         </button>
         {settings && page === "appearance" && <Appearance settings={settings} />}
+        {settings && page === "topbar" && <TopBar settings={settings} />}
         {settings && page === "widgets" && <Widgets settings={settings} />}
+        {settings && page === "windows" && <Windows settings={settings} />}
         {settings && page === "general" && <General settings={settings} />}
         {snapshot && page === "about" && <About version={snapshot.appVersion} />}
       </main>
