@@ -1,0 +1,70 @@
+//! Pure geometry for placing a window on a screen: keyboard places, drag
+//! zones and mouse placement all resolve to the rectangles computed here.
+//!
+//! `zone` decides where a window may go and what each place covers; `frame`
+//! converts between visible frames and the outer rectangle Windows wants;
+//! `plan` ties them together for one window. Nothing here touches Windows or
+//! Tauri, and nothing moves a window.
+
+mod frame;
+mod plan;
+mod zone;
+
+pub use frame::{fixed_in, outer_for, screen_of};
+pub use plan::{plan_move, Move, WindowState};
+pub use zone::{free_zone, margin_px, target_rect, PlaceKey};
+
+#[cfg(test)]
+pub(crate) mod fixtures {
+    use crate::layout::{MonitorId, MonitorInfo, Rect};
+
+    /// Primary screen at 125 %, dock strip not reserved in `work`.
+    pub fn primary() -> MonitorInfo {
+        MonitorInfo {
+            id: MonitorId("primary".into()),
+            bounds: Rect {
+                x: 0,
+                y: 0,
+                w: 3840,
+                h: 2160,
+            },
+            work: Rect {
+                x: 0,
+                y: 40,
+                w: 3840,
+                h: 2120,
+            },
+            dpi_scale: 1.25,
+            primary: true,
+        }
+    }
+
+    /// Portrait screen at 150 % left of the primary.
+    pub fn portrait() -> MonitorInfo {
+        MonitorInfo {
+            id: MonitorId("portrait".into()),
+            bounds: Rect {
+                x: -2160,
+                y: 0,
+                w: 2160,
+                h: 3840,
+            },
+            work: Rect {
+                x: -2160,
+                y: 48,
+                w: 2160,
+                h: 3792,
+            },
+            dpi_scale: 1.5,
+            primary: false,
+        }
+    }
+
+    /// Dock strip along the bottom of the primary screen.
+    pub const DOCK: Rect = Rect {
+        x: 0,
+        y: 2075,
+        w: 3840,
+        h: 85,
+    };
+}
