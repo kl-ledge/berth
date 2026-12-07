@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** five new places, three thirds and two two-thirds, stacked on a portrait screen and side by side on a landscape one. They are reached by Ctrl Alt D F G R T, and on a portrait screen by dragging a window to its left or right edge. Then (tasks 6 to 9), holding Ctrl during a drag shows spatial drop zones on the pointer's screen, which also give a portrait screen its top and bottom halves.
+**Goal:** five new places, three thirds and two two-thirds, stacked on a portrait screen and side by side on a landscape one. They are reached by Ctrl Alt D F G R T, and on a portrait screen by dragging a window to its left or right edge. Then (tasks 6 to 9), holding Ctrl during a drag shows spatial drop zones on the pointer's screen: the two halves on a landscape screen, the three thirds and the top and bottom halves on a portrait one (Ruling 27).
 
 **Architecture:** the lot 6 pattern, nothing new.
 - `berth-core::placement` (pure) gets the geometry:
@@ -28,7 +28,7 @@ The owner, relayed by Nova, asked for a three-window layout for portrait screens
 
 ### Second request: drop zones under Ctrl (tasks 6 to 9)
 
-The owner, relayed by Nova: while a window is dragged by its title bar, holding Ctrl (at any time during the drag) shows drop zones over the pointer's screen, with the margin. The hovered zone shows the preview; releasing the button in a zone places the window there; releasing Ctrl first hides the zones and gives back the normal edge drag; Esc cancels. The owner chose **spatial** zones: each zone is drawn where the window will land, hovering it shows exactly its final place, and the zones do not overlap. The selection rule is the controller's (Ruling 16). Mockup: `docs/mockups/drag-zones.md` (bands, both screens, test points).
+The owner, relayed by Nova: while a window is dragged by its title bar, holding Ctrl (at any time during the drag) shows drop zones over the pointer's screen, with the margin. The hovered zone shows the preview; releasing the button in a zone places the window there; releasing Ctrl first hides the zones and gives back the normal edge drag; Esc cancels. The owner chose **spatial** zones: each zone is drawn where the window will land, hovering it shows exactly its final place, and the zones do not overlap. The selection rule was the controller's (Ruling 16); the owner then reduced the set (Ruling 27). Mockup: `docs/mockups/drag-zones.md` (bands, both screens, test points).
 
 ## Rulings (with their cost if wrong)
 
@@ -91,14 +91,14 @@ Rulings 1 to 8 are the owner's and Nova's decisions; 9 to 14 are the writer's.
     - The mockup has no such rows. Cost: the page drifts from the mockup by two rows and one line.
 14. **The snapshot guard learns the five names in the same task as the chords.** Otherwise one refused chord would put an unknown name in `windows.taken`, and `isSnapshot` would reject the whole snapshot.
 
-Rulings 15, 16 and 18 are the owner's and the controller's decisions for the second request; 17 and 19 to 26 are the writer's.
+Rulings 15, 16 and 18 are the owner's and the controller's decisions for the second request; 17 and 19 to 26 are the writer's. Rulings 27 to 30 amend them after the owner reduced the set; a superseded Ruling stays, marked so, for the record.
 
 15. **Spatial drop zones under Ctrl** (owner).
     - Each zone lies inside the frame it gives, margin included, and the zones tile the free zone of the pointer's screen without overlapping: every point of the free zone belongs to exactly one zone (the first-match order of Ruling 16 makes them disjoint by construction).
     - The hovered zone is filled, and the preview plate sits on the exact final frame, `place_frame`, as for the edge drag.
     - Why: the owner wants to see where the window lands before letting go, and to aim at that place rather than at a menu of targets.
-    - Cost if wrong: the narrow bands (48 and 64 logical px) need some aim; widening them is four constants in `placement/drop.rs`.
-16. **The selection rule** (controller). `u` runs along the split axis (x on landscape, y on portrait), `v` across it; physical px = `round(logical × scale)`. First match wins:
+    - ~~Cost if wrong: the narrow bands (48 and 64 logical px) need some aim; widening them is four constants in `placement/drop.rs`.~~ Superseded by Rulings 27 and 28: one band is left, 240 logical px, one constant.
+16. **Superseded by Ruling 27 (corners, `Fill` and the two-thirds bands are gone).** **The selection rule** (controller). `u` runs along the split axis (x on landscape, y on portrait), `v` across it; physical px = `round(logical × scale)`. First match wins:
     1. outside the free zone: `None`;
     2. within C = 120 of a vertical **and** a horizontal edge: that corner's quarter;
     3. within T = 48 of the top: `Fill`, both orientations;
@@ -109,7 +109,7 @@ Rulings 15, 16 and 18 are the owner's and the controller's decisions for the sec
     - The writer's reading of « within » and of `|u − c| < 32`: half-open intervals, `x < zone.x + C`, `x >= zone.x + zone.w − C`, `c − H <= u < c + H`. Each band is then exactly 2H (or C, T, 2W) pixels, as the controller's « 64 px wide » says; the literal `|u − c| < 32` would give 63.
     - The gap centre lies inside its band at every margin: m ≤ ⌊24 × scale⌋ (gap at most 24), so m / 2 < W.
     - Cost if wrong: a one-pixel shift at a band edge; the mockup's test points pin every edge.
-17. **`drop_zone` takes the margin.** The signature is `drop_zone(cursor, zone, margin, orientation, dpi_scale)`, one argument more than the controller's sketch, because Ruling 16 step 5 places `b_k` on the margin gap, which moves with the margin (at m = 12 on the primary, `b_0` = 1282 against 1280 without it). Cost: one argument; the callers already hold `margin_px`.
+17. **`drop_zone` takes the margin.** Still holds under Ruling 27: `b_0` and `b_1` remain the centres of the margin gaps, now as the edges between thirds on a portrait screen. The signature is `drop_zone(cursor, zone, margin, orientation, dpi_scale)`, one argument more than the controller's sketch, because Ruling 16 step 5 places `b_k` on the margin gap, which moves with the margin (at m = 12 on the primary, `b_0` = 1282 against 1280 without it). Cost: one argument; the callers already hold `margin_px`.
 18. **Two new places, `TopHalf` and `BottomHalf`** (controller).
     - Appended to `PlaceKey::ALL` after the thirds (indices 13 and 14), with no keyboard chord. Serialized `topHalf`, `bottomHalf`.
     - Frames: the free zone's height split as the left and right halves split its width: `half_h = (h − 3m) / 2`, the remainder to the bottom half; full width minus 2m. They ignore the orientation, like the other halves; only `drop_zone` on a portrait screen gives them.
@@ -130,7 +130,7 @@ Rulings 15, 16 and 18 are the owner's and the controller's decisions for the sec
     - A drop with Ctrl held places the window in the hovered zone; outside the free zone (on the bar, on the dock strip) nothing is placed.
     - A resize loop never shows zones (same rule as the edges).
     - Cost if wrong: with Ctrl, crossing to the neighbour screen changes the target at once; the zones follow the pointer, so this is seen.
-22. **Esc: Berth adds nothing.** Windows ends its move loop on Esc and puts the window back; Berth receives the end, `cancelled(start, end)` holds, nothing is placed, and the session's end closes the zones and hides the preview. Berth logs « placement drag: cancelled » when a zone was active, so the bench can see it.
+22. **Esc: Berth adds nothing.** Amended by Ruling 30: the way to cancel is to release Ctrl, then press Esc. Windows ends its move loop on Esc and puts the window back; Berth receives the end, `cancelled(start, end)` holds, nothing is placed, and the session's end closes the zones and hides the preview. Berth logs « placement drag: cancelled » when a zone was active, so the bench can see it.
     - Esc while Ctrl is held is Ctrl+Esc, the Start shortcut. Berth reads neither key and intercepts nothing; the bench records what opens (bench scenario 13).
     - A drag that ends exactly on its start frame still counts as cancelled (lot 6).
     - Cost if wrong: if Ctrl+Esc opens a Start menu, cancelling with Ctrl held opens it too; the fix would be a keyboard hook, which Ruling 20 rejects.
@@ -141,15 +141,26 @@ Rulings 15, 16 and 18 are the owner's and the controller's decisions for the sec
     - Z-order: the dragged window, then the layer, then the plate (placed below the layer), so the outlines show over the acrylic.
     - Life: opened at the first Ctrl of a session, hidden when Ctrl goes up, destroyed at the session's end (including a lost end), at exit (`drag::stop`), and by Windows with the process: a crash takes it along, as it takes the plate.
     - Cost if wrong: no labels; if the owner wants text in the zones, a webview replaces the layer. The buffer is the free zone's size (31 MB at 3840 × 2035), painted again only when the screen or the hovered zone changes.
-24. **The cells of the drawing are pure.** `berth-core` cuts the free zone along every band edge into rectangles (`drop_cells`), each uniform for `drop_zone`, and says which sides border another zone or the zone's edge. The app only paints them. The stroke is 2 logical px inside each cell (`round(2 × scale)`), white at 70 % alpha; the hovered zone's cells are filled white at 15 %. Cost if wrong: faint outlines on a light wallpaper; the colours are two constants in `placement/zones.rs`.
-25. **The smallest supported zone is 640 × 480 logical px** (and 480 × 640 on portrait), gap 0 to 24. There the bands keep their order along `u` (Ruling 16), which the tests check. Below it, the first-match order still gives one place per point, but a band may vanish. Cost if wrong: on a smaller zone, some place cannot be reached by Ctrl drag (the keyboard still reaches it).
+24. **The cells of the drawing are pure.** Amended by Ruling 27: the cuts are along `u` only (landscape: `c`; portrait: `b_0`, `c − H`, `c`, `c + H`, `b_1`, sorted and clipped to the zone), so each cell spans the whole zone across the axis. `berth-core` cuts the free zone along every band edge into rectangles (`drop_cells`), each uniform for `drop_zone`, and says which sides border another zone or the zone's edge. The app only paints them. The stroke is 2 logical px inside each cell (`round(2 × scale)`), white at 70 % alpha; the hovered zone's cells are filled white at 15 %. Cost if wrong: faint outlines on a light wallpaper; the colours are two constants in `placement/zones.rs`.
+25. **Superseded by Ruling 29 (the bands no longer keep their order on the smallest zone).** **The smallest supported zone is 640 × 480 logical px** (and 480 × 640 on portrait), gap 0 to 24. There the bands keep their order along `u` (Ruling 16), which the tests check. Below it, the first-match order still gives one place per point, but a band may vanish. Cost if wrong: on a smaller zone, some place cannot be reached by Ctrl drag (the keyboard still reaches it).
 26. **« Fenêtres » page: one more caption**, under the drag caption: « Ctrl maintenu pendant le glisser affiche les zones où poser la fenêtre. » Not in the settings mockup. No setting (Ruling 8 holds).
+27. **Ruling: reduced drop-zone set — owner's decision** (« Garde uniquement /2 sur paysage et /3 et /2 sur portrait »), replacing Ruling 16. `drop_zone(cursor, zone, margin, orientation, dpi_scale)`, bounds half-open:
+    1. outside the free zone: `None`;
+    2. landscape, `u = x`: `u < c` gives `LeftHalf`, otherwise `RightHalf`, with `c = start + len / 2`; the two cover the whole free zone;
+    3. portrait, `u = y`: `c − H <= u < c + H`, `H = px(HALVES_BAND_HALF)` (Ruling 28), gives `TopHalf` when `u < c`, `BottomHalf` otherwise;
+    4. portrait, elsewhere: `u < b_0` gives `FirstThird`, `u < b_1` `MiddleThird`, otherwise `LastThird`; `b_0`, `b_1` unchanged (end of third k + `margin / 2`, which is the owner's page's `floor(m / 2)`).
+    - Corners, `Fill`, the two-thirds and `Center` are keyboard-only. Dragging without Ctrl does not change.
+    - The test table is the owner's page's 22 points (`owner_test_points`), verbatim.
+    - Cost if wrong: the quarters, `Fill` and the two-thirds lose their mouse gesture under Ctrl (the edge drag still gives the quarters and `Fill`; the keyboard gives all of them); bringing a zone back means a step in `drop_zone`, a constant and test points.
+28. **The portrait halves band is 240 logical px** (owner): `HALVES_BAND_HALF = 120` logical, ± 180 physical at 150 %, ± 150 at 125 %. It is the only drop-zone constant, in `placement/drop.rs`, and its `///` says it is the owner's to tune. Cost if wrong: one constant and six test points.
+29. **The halves band wins over the thirds** (controller). On a small portrait zone the band reaches past `b_0` and `b_1`; the first match wins, so the halves take that ground. The order test of Ruling 25 is replaced by two properties at gaps 0, 10 and 24, on 640 × 480 and 480 × 640 logical px at 100 % and on both real screens: every point of the zone gives `Some(key)`, and lies in that key's frame grown by the margin. Cost if wrong: on a very small portrait zone (480 × 640 at 100 %, any gap) the middle third cannot be reached by mouse; it stays reachable by Ctrl Alt F.
+30. **Cancelling a Ctrl drag: release Ctrl, then press Esc** (lead's decision). Esc with Ctrl held is Ctrl+Esc, which may open Start; Berth adds no keyboard hook to prevent it (Ruling 20 holds). The spec says so. Once Ctrl is up the drag is an ordinary edge drag, so the « placement drag: cancelled » log line appears only when an edge zone is active at the Esc (Ruling 22's log needs an active zone). Cost if wrong: a user who presses Esc with Ctrl held may see Start open; the window is still put back.
 
 ## Decisions questioned
 
 - **Ctrl Alt E (Ruling 2), resolved by the controller:** AltGr+E is « € » on the owner's AZERTY layout and Windows reports AltGr as Ctrl + right Alt, so E is replaced by R (Ruling 2 rewritten); the bench still checks AltGr+E and AltGr+R.
-- **`drop_zone`'s signature (Ruling 17), for the controller:** it takes the margin, one argument more than the sketch, because step 5 of the rule centres the two-thirds bands on the margin gap.
-- **Esc with Ctrl held is Ctrl+Esc (Ruling 22), for the controller:** Berth intercepts neither key; if the bench shows a Start menu opening, cancelling a Ctrl drag means releasing Ctrl first, or the lot needs a keyboard hook after all.
+- **`drop_zone`'s signature (Ruling 17), for the controller:** it takes the margin, one argument more than the sketch, because `b_0` and `b_1` sit on the margin gaps (step 5 of Ruling 16 then, step 4 of Ruling 27 now).
+- **Esc with Ctrl held is Ctrl+Esc (Ruling 22), resolved by the lead (Ruling 30):** cancelling a Ctrl drag means releasing Ctrl first, then Esc; no keyboard hook.
 
 ## Global Constraints
 
@@ -185,8 +196,8 @@ Rulings 15, 16 and 18 are the owner's and the controller's decisions for the sec
    - Expected: « € » and whatever AltGr+R gives are typed as before, and no window moves.
    - Not unit-testable; bench scenario 9 (task 5; ADR 0011 scenario 20).
 6. **The pointer on every band edge of the drop zones, on both screens.**
-   - Expected: the place of the mockup's test tables on each side of every edge; the corner beats the top band, which beats the halves and the two-thirds.
-   - Tests: `placement::drop` `primary_test_points` and `portrait_test_points` (task 6).
+   - Expected: the place of the owner's 22 points on each side of every edge (Ruling 27); on portrait, the halves band beats the thirds (Ruling 29).
+   - Tests: `placement::drop` `owner_test_points` and `every_point_gives_a_place_whose_frame_holds_it` (task 6, amended).
 7. **Two places without a chord.**
    - Expected: the thirteen chords keep their indices; a refused chord still names its place; `topHalf` in a snapshot is accepted and named nowhere.
    - Tests: `keys` `two_halves_have_no_chord_and_the_others_keep_their_index`, `snapshotGuards.test.ts` `the top and bottom halves are known place names`, `Windows.test.tsx` `a place without a chord is not named` (task 6).
@@ -520,6 +531,8 @@ ADR scenarios to add (the bench runs them in task 5):
 
 ### Task 6: Spatial drop zones and the top and bottom halves, pure
 
+> **Amended after the commit (Rulings 27 to 29).** `drop.rs` now implements the reduced set: the constants `CORNER`, `TOP`, `HALVES` and `TWO_THIRDS` are gone, replaced by `HALVES_BAND_HALF = 120`; `Bands` keeps `c`, `half` (H), `b0`, `b1`. The tests below are history: `drop/tests.rs` holds `bands_in_physical_pixels` (H at 100, 125 and 150 %: 120, 150, 180; `b_0`, `b_1`, `c` as below), `owner_test_points` (the 22 points of `docs/mockups/drag-zones.md`), `every_point_gives_a_place_whose_frame_holds_it` (Ruling 29) and `drop_zone_at_reads_the_pointer_screen`. `landscape_never_gives_a_top_or_bottom_half` and `bands_keep_their_order_on_the_smallest_zone` are dropped.
+
 **Files:**
 - Modify: `crates/berth-core/src/placement/zone.rs`:
   - `TopHalf`, `BottomHalf` appended, `ALL: [PlaceKey; 15]` (Ruling 18);
@@ -767,10 +780,10 @@ test("a place without a chord is not named", () => {
 - Modify: `apps/berth/src-tauri/src/placement/drag.rs` (show, hide and close the zones; the plate goes below the layer), `placement/preview.rs` (nothing but its `//!`, which names the layer above it).
 
 **Interfaces:**
-- Consumes: `bands` and `drop_zone` (task 6), `screen_at` (task 7), `Plate` and the preview (lot 6).
+- Consumes: `bands` (`c`, `half`, `b0`, `b1`) and `drop_zone` (task 6, as amended by Ruling 27), `screen_at` (task 7), `Plate` and the preview (lot 6).
 - Produces:
   - `#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub struct DropCell { pub rect: Rect, pub key: PlaceKey, pub top: bool, pub right: bool, pub bottom: bool, pub left: bool }`: a rectangle of the free zone where `drop_zone` gives `key` everywhere; a side is `true` when it borders another place or the zone's edge (a side to stroke).
-  - `pub fn drop_cells(zone: Rect, margin: i32, orientation: Orientation, dpi_scale: f64) -> Vec<DropCell>`: the zone cut along every edge of `bands` on both axes (corner and top widths from each edge, `c ± H`, `c`, `b_k ± W`), each cell keyed by `drop_zone` at its top-left pixel (Ruling 24).
+  - `pub fn drop_cells(zone: Rect, margin: i32, orientation: Orientation, dpi_scale: f64) -> Vec<DropCell>`: the zone cut along the split axis only (Ruling 24 as amended): landscape at `c`, two cells; portrait at `b_0`, `c − H`, `c`, `c + H`, `b_1`, sorted, deduplicated and kept only strictly inside the zone (on a small zone the halves band passes `b_0` and `b_1`, Ruling 29), six cells on the owner's portrait screen. Each cell spans the zone across the axis and is keyed by `drop_zone` at its top-left pixel. Sides across the axis are always `true` (the zone's edge); a side along the axis is `true` when the neighbour has another key or is the zone's edge.
   - `berth_shell::ZoneLayer` (main thread only, not `Send`):
     - `pub fn open() -> io::Result<ZoneLayer>`: a hidden, unowned `WS_POPUP` window, extended styles `WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST`, title `"Berth zones"` for the bench;
     - `pub fn handle(&self) -> WindowHandle`;
@@ -798,18 +811,31 @@ fn screens() -> [(Rect, i32, Orientation, f64); 2] {
     // for each cell and each of its four corner pixels (x, y), (x + w − 1, y), (x, y + h − 1),
     // (x + w − 1, y + h − 1): drop_zone(..) == Some(cell.key)
 }
+#[test] fn cells_follow_the_bands() {
+    use PlaceKey::*;
+    let land = drop_cells(Z, 12, Orientation::Landscape, 1.25);
+    assert_eq!(land.iter().map(|c| (c.rect, c.key)).collect::<Vec<_>>(), vec![
+        (Rect { x: 0, y: 40, w: 1920, h: 2035 }, PlaceKey::LeftHalf),
+        (Rect { x: 1920, y: 40, w: 1920, h: 2035 }, PlaceKey::RightHalf),
+    ]);
+    let port = drop_cells(P, 15, Orientation::Portrait, 1.5);
+    let cuts: Vec<(i32, PlaceKey)> = port.iter().map(|c| (c.rect.y, c.key)).collect();
+    assert_eq!(cuts, vec![(48, FirstThird), (1314, MiddleThird), (1764, TopHalf),
+                          (1944, BottomHalf), (2124, MiddleThird), (2573, LastThird)]);
+}
 #[test] fn strokes_mark_where_the_place_changes() {
     let cells = drop_cells(Z, 12, Orientation::Landscape, 1.25);
     let at = |x, y| *cells.iter().find(|c| contains(c.rect, (x, y))).unwrap();
-    let corner = at(0, 40);                           // the corner, above the top band's cut
-    assert_eq!((corner.key, corner.top, corner.right, corner.bottom, corner.left), (PlaceKey::TopLeft, true, true, false, true));
-    let low = at(0, 189);                             // the corner, below the cut
-    assert_eq!((low.key, low.top, low.right, low.bottom), (PlaceKey::TopLeft, false, true, true));
-    let side = at(100, 1000);                         // first third, corner column
-    assert_eq!((side.key, side.left, side.right), (PlaceKey::FirstThird, true, false));
-    assert!(at(1919, 1000).right);                    // left half against right half
-    assert!(at(1879, 1000).right);                    // middle third against left half
-    // portrait: the cell holding (-1000, 1943) has bottom == true (top half against bottom half)
+    let left = at(0, 40);
+    assert_eq!((left.key, left.top, left.right, left.bottom, left.left), (PlaceKey::LeftHalf, true, true, true, true));
+    let cells = drop_cells(P, 15, Orientation::Portrait, 1.5);
+    let at = |x, y| *cells.iter().find(|c| contains(c.rect, (x, y))).unwrap();
+    assert!(at(-1000, 1943).bottom);                  // top half against bottom half
+    assert!(at(-1000, 1500).top && at(-1000, 1500).bottom); // middle third between first third and top half
+}
+#[test] fn small_portrait_zone_has_no_middle_third_cell() {
+    // Ruling 29: on (0, 0, 480, 640) at 100 %, gap 0, 10 and 24, the halves band covers b_0 and b_1:
+    // the keys are [FirstThird, TopHalf, BottomHalf, LastThird], and the cells still tile the zone.
 }
 ```
 
@@ -830,14 +856,15 @@ fn screens() -> [(Rect, i32, Orientation, f64); 2] {
 #[test] fn paint_strokes_the_borders_and_fills_the_hovered_place() {
     let z = Rect { x: 0, y: 40, w: 3840, h: 2035 };
     let cells = drop_cells(z, 12, Orientation::Landscape, 1.25);
-    let px = paint(&cells, z, Some(PlaceKey::FirstThird), 1.25);
+    let px = paint(&cells, z, Some(PlaceKey::LeftHalf), 1.25);
     let at = |x: i32, y: i32| px[((y - z.y) * z.w + (x - z.x)) as usize];
     assert_eq!(px.len(), 3840 * 2035);
     assert_eq!(at(1919, 1000), OUTLINE);   // stroke, 3 px inside the left half
-    assert_eq!(at(1916, 1000), 0);         // past the stroke, not hovered
-    assert_eq!(at(1000, 1000), FILL);      // inside the hovered first third
+    assert_eq!(at(1916, 1000), FILL);      // past the stroke, inside the hovered left half
+    assert_eq!(at(1920, 1000), OUTLINE);   // stroke, 3 px inside the right half
+    assert_eq!(at(1923, 1000), 0);         // past the stroke, not hovered
     assert_eq!(at(0, 1000), OUTLINE);      // the zone's edge
-    assert_eq!(at(149, 1000), FILL);       // no stroke between two cells of the same place
+    assert_eq!(at(1000, 1000), FILL);      // inside the hovered left half
 }
 ```
 
@@ -857,14 +884,14 @@ fn screens() -> [(Rect, i32, Orientation, f64); 2] {
 
 **Files:**
 - Modify: `docs/superpowers/specs/2026-12-06-berth-shell-design.md`:
-  - « Fenêtres », mouse bullet, add: « Ctrl maintenu pendant le glisser affiche des zones de dépôt sur l'écran du pointeur : chaque zone est dessinée là où la fenêtre atterrira, et la survoler montre sa place exacte, marge comprise. Relâcher le bouton dans une zone y pose la fenêtre ; relâcher Ctrl rend le glisser normal ; Échap annule. Sur un écran vertical, la bande du milieu donne les moitiés haute et basse. Maquette : `docs/mockups/drag-zones.md`. »
+  - « Fenêtres », mouse bullet, add: « Ctrl maintenu pendant le glisser affiche des zones de dépôt sur l'écran du pointeur : chaque zone est dessinée là où la fenêtre atterrira, et la survoler montre sa place exacte, marge comprise. Sur un écran horizontal, les zones sont les deux moitiés ; sur un écran vertical, les trois tiers, et les moitiés haute et basse dans une bande de 240 px autour du milieu. Les coins, « Remplir » et les deux tiers restent au clavier. Relâcher le bouton dans une zone y pose la fenêtre ; relâcher Ctrl rend le glisser normal. Pour annuler, relâcher Ctrl, puis appuyer sur Échap : Ctrl+Échap peut ouvrir le menu Démarrer. Maquette : `docs/mockups/drag-zones.md`. »
   - Lots table, row 6 bis: « Tiers pour les écrans verticaux, zones de dépôt sous Ctrl ».
 - Modify: `docs/adr/0011-window-placement.md`:
-  - a new « ### Drop zones under Ctrl (lot 6 bis) » under Decision: Rulings 15 to 25, the bands with their 125 % and 150 % values, the overlay choice (Ruling 23) and why not a webview;
+  - a new « ### Drop zones under Ctrl (lot 6 bis) » under Decision: Rulings 15, 17 to 24 as amended, and 26 to 30 (the reduced set, the owner's words, `HALVES_BAND_HALF = 120` with ± 150 at 125 % and ± 180 at 150 %, the halves band winning over the thirds, cancelling by releasing Ctrl then Esc), the overlay choice (Ruling 23) and why not a webview; Rulings 16 and 25 named as superseded in one line;
   - « What is placed »: `TopHalf` and `BottomHalf`, without a chord;
-  - « Limits »: no labels in the zones; Ctrl+Esc is the Start shortcut (Ruling 22); AltGr never shows the zones; bands may vanish below 640 × 480 logical px; a drag that ends on its start frame is a cancel;
+  - « Limits »: no labels in the zones; corners, `Fill` and the two-thirds have no Ctrl drop zone (Ruling 27); Ctrl+Esc may open Start, so a Ctrl drag is cancelled by releasing Ctrl then Esc, with no hook (Ruling 30); AltGr never shows the zones; on a small portrait zone (480 × 640 logical px at 100 %) the middle third has no drop zone, Ctrl Alt F still reaches it (Ruling 29); a drag that ends on its start frame is a cancel;
   - « To measure on the bench »: scenarios 21 to 26 below.
-- Modify: `crates/berth-core/README.md` (`drop_zone`, `drop_zone_at`, `screen_at`, `drop_cells`, the two halves), `crates/berth-shell/README.md` (`ctrl_held`, `ZoneLayer`), `apps/berth/README.md` (placement: Ctrl drop zones, `placement/zones.rs`).
+- Modify: `crates/berth-core/README.md` (`drop_zone`: the reduced set, halves on landscape, thirds and halves on portrait; `drop_zone_at`, `screen_at`, `drop_cells`, the two halves), `crates/berth-shell/README.md` (`ctrl_held`, `ZoneLayer`), `apps/berth/README.md` (placement: Ctrl drop zones, `placement/zones.rs`).
 - Modify: `apps/berth/src/views/settings/pages/Windows.tsx`, `Windows.test.tsx` (Ruling 26).
 - Modify: `tools/win-test/bt.ps1` (four commands for a held Ctrl drag). `CLAUDE.md`'s list of bench commands is the owner's: `docs/recette/lot-6b.md` lists the new ones instead.
 
@@ -890,10 +917,10 @@ test("the Ctrl drop zones are told", () => {
 - [ ] **Step 5: Commit.** `docs: drop zones in the spec, ADR 0011, the READMEs and the bench tool`
 
 ADR scenarios to add (the bench runs them in task 5, scenarios 10 to 15):
-21. Ctrl drag on the primary: the layer covers `(0, 40, 3840, 2035)`, click-through; for one point of each zone kind of the mockup's table, the plate sits on the frame given there; release in the left two-thirds band: `(12, 52, 2540, 2011)`. AltGr held instead of Ctrl: no layer.
-22. The same on the portrait screen; release at `(-1000, 1900)`: `TopHalf (-2145, 63, 2130, 1873)`; at `(-1000, 1960)`: `BottomHalf (-2145, 1951, 2130, 1874)`.
+21. Ctrl drag on the primary: the layer covers `(0, 40, 3840, 2035)`, click-through, with one stroke at x = 1920; the left half's points give `(12, 52, 1902, 2011)` and the right half's `(1926, 52, 1902, 2011)`, corners and top included; release at (1000, 1000): `(12, 52, 1902, 2011)`. AltGr held instead of Ctrl: no layer.
+22. The same on the portrait screen, one point per zone: the three thirds `(-2145, 63, 2130, 1244)`, `(-2145, 1322, 2130, 1244)` (both pieces), `(-2145, 2581, 2130, 1244)`, and the halves band from y = 1764 to 2124; release at `(-1000, 1850)`: `TopHalf (-2145, 63, 2130, 1873)`; at `(-1000, 2050)`: `BottomHalf (-2145, 1951, 2130, 1874)`.
 23. Ctrl released before the button: the layer goes; the right edge of the primary then gives the half as in scenario 7; on the shared edge, the dwell starts again.
-24. Esc during a Ctrl drag: the window back where it was, nothing placed, the layer gone, « cancelled » in the log; what Ctrl+Esc opened, if anything, is recorded.
+24. Cancelling a Ctrl drag as the spec says: Ctrl released, then Esc: the window back where it was, nothing placed, the layer gone; « cancelled » in the log when an edge zone was active at the Esc (Ruling 30). Esc with Ctrl held (Ctrl+Esc): what opened, if anything, is recorded.
 25. Debug process killed during a Ctrl drag: the layer and the plate go with it; snapping and the native taskbar come back through the guard.
 26. A Ctrl drag of an Explorer window to a third: placed, and nothing else happens (no file copied or selected, no other window, no menu).
 
@@ -948,14 +975,23 @@ This task keeps its number, which the Rulings and the ADR cite, but runs after t
    - If any of the five chords is refused, capture the « Fenêtres » page naming it.
 10. Ctrl drag on the primary (`bt press` on the test window's title bar, `bt move` to (1000, 1000), `bt down 11`):
     - `bt wins` shows « Berth zones » on `(0, 40, 3840, 2035)`, with its extended styles; capture it once;
-    - `bt move` to one point of each zone kind of the mockup's primary table, and read the plate's rectangle each time: (0, 40), (3690, 40), (0, 1925), (3839, 2074), (1000, 60), (1900, 1000), (1940, 1000), (1282, 1000), (2558, 1000), (1000, 1000), (1600, 1000), (3000, 1000) give the « Cadre final allumé » of their zone;
-    - `bt release` at (1282, 1000): the window's frame is `(12, 52, 2540, 2011)`; then `bt up 11`;
+    - `bt move` to each point, and read the plate's rectangle each time: (1000, 1000), (1919, 1000), (0, 40) and (100, 2000) give the left half `(12, 52, 1902, 2011)`; (1920, 1000), (3000, 1000), (1920, 60) and (3839, 2074) give the right half `(1926, 52, 1902, 2011)` (no corner, no `Fill`, no two-thirds: Ruling 27);
+    - `bt release` at (1000, 1000): the window's frame is `(12, 52, 1902, 2011)`; then `bt up 11`;
     - AltGr instead of Ctrl (`bt down A5`, `bt down 11`): no layer; release both.
-11. The same on the portrait screen at the mockup's portrait points; release at (-1000, 1900): `(-2145, 63, 2130, 1873)`; again, release at (-1000, 1960): `(-2145, 1951, 2130, 1874)`.
+11. The same on the portrait screen, at one point of each zone and on both sides of every band edge of the mockup's table:
+    - (-2160, 48), (-1000, 900) and (-1000, 1313): the top third `(-2145, 63, 2130, 1244)`;
+    - (-1000, 1314), (-1000, 1763), (-1000, 2124) and (-1000, 2572): the middle third `(-2145, 1322, 2130, 1244)`;
+    - (-1000, 1764) and (-1000, 1943): the top half `(-2145, 63, 2130, 1873)`;
+    - (-1000, 1944) and (-1000, 2123): the bottom half `(-2145, 1951, 2130, 1874)`;
+    - (-1000, 2573) and (-1, 3839): the bottom third `(-2145, 2581, 2130, 1244)`;
+    - release at (-1000, 1850): `(-2145, 63, 2130, 1873)`; again, release at (-1000, 2050): `(-2145, 1951, 2130, 1874)`.
 12. Ctrl released first: zones shown over (1920, 1000), `bt up 11`: the layer is gone; `bt move` to (3836, 1000): the edge preview, the half; release: `(1926, 52, 1902, 2011)`. Then the same at the shared edge (x = −3, y = 1900) with Ctrl released there: nothing for 400 ms, then the middle third.
-13. Esc: zones shown, `bt key 1B` with Ctrl still down (this is Ctrl+Esc): the window is back on its start frame, nothing placed, the layer gone, « placement drag: cancelled » in the log. Record what opened, if anything (Start, Berth's or Windows'), and close it. Then `bt release`, `bt up 11`.
+13. Cancel as the spec says (Ruling 30):
+    - zones shown over (1000, 1000), `bt up 11` (the layer goes), `bt key 1B`: the window is back on its start frame, nothing placed; no log line, since no edge zone is active there. Then `bt release`.
+    - Again, but `bt move` to (3836, 1000) after `bt up 11` (the edge half is active), then `bt key 1B`: back on its start frame, nothing placed, « placement drag: cancelled » in the log. Then `bt release`.
+    - Once, `bt key 1B` with Ctrl still down (Ctrl+Esc): the window back, nothing placed, the layer gone. Record what opened, if anything (Start, Berth's or Windows'), and close it. Then `bt release`, `bt up 11`.
 14. Crash: zones shown, the debug process killed by its pid: no window of that pid remains (`bt wins`), the dragged window stays usable, snapping and the native taskbar come back through the guard. Then `bt release`, `bt up 11`, and `tools/win/berth-win run` again for what follows.
-15. Explorer: a window opened by the bench (`explorer.exe` on `%TEMP%\berth-trial\test`, its hwnd noted: the pid is the shell's, so the guard checks the hwnd), Ctrl drag to (1000, 1000), release: placed in the left third; no file copied, moved or selected, no other window or menu opened. Close it.
+15. Explorer: a window opened by the bench (`explorer.exe` on `%TEMP%\berth-trial\test`, its hwnd noted: the pid is the shell's, so the guard checks the hwnd), Ctrl drag to (1000, 1000), release: placed in the left half `(12, 52, 1902, 2011)` (Ruling 27); no file copied, moved or selected, no other window or menu opened. Close it.
 
 After every scenario from 10 on, whatever happened: `bt release` and `bt up 11` (and `bt up A5` after AltGr). A Ctrl left down would turn the owner's next keys into shortcuts.
 
