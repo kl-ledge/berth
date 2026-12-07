@@ -54,7 +54,9 @@ fn add_places_at_first_free_cell_on_primary() {
         monitor("b", 1920, 1000, 1.0, false),
         monitor("a", 1920, 1000, 1.0, true),
     ]);
-    let id = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let id = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     let i = &c.settings().instances[0];
     assert_eq!(
         (i.id, i.monitor.clone(), i.cell),
@@ -65,8 +67,12 @@ fn add_places_at_first_free_cell_on_primary() {
 #[test]
 fn add_same_kind_twice_gives_two_ids() {
     let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
-    let b = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
+    let b = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     assert_ne!(a, b);
     assert_eq!(cell_of(&c, b), cell(1, 0));
 }
@@ -74,10 +80,12 @@ fn add_same_kind_twice_gives_two_ids() {
 #[test]
 fn add_is_refused_when_grid_full() {
     let mut c = core_with(vec![tiny()]);
-    c.add(WidgetKind::Clock, Size::Small, None).unwrap();
-    c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    c.add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
+    c.add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     assert_eq!(
-        c.add(WidgetKind::Clock, Size::Small, None),
+        c.add(WidgetKind::from_static("clock"), Size::Small, None),
         Err(Refusal::NoRoom)
     );
     assert_eq!(c.settings().instances.len(), 2);
@@ -87,8 +95,12 @@ fn add_is_refused_when_grid_full() {
 #[test]
 fn drop_at_snaps_and_avoids_occupied_cells() {
     let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
-    let b = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
+    let b = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     // Cell (0,0) is a's; dropping b on it lands on the nearest free cell.
     let got = c.drop_at(b, &mid("a"), (24, 12)).unwrap();
     assert_eq!(got, cell(1, 0));
@@ -103,7 +115,9 @@ fn drop_at_can_change_monitor() {
         monitor("a", 1920, 1000, 1.0, true),
         monitor("b", 1920, 1000, 1.0, false),
     ]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     c.drop_at(a, &mid("b"), (24 + 156, 12)).unwrap();
     let i = &c.settings().instances[0];
     assert_eq!((i.monitor.clone(), i.cell), (mid("b"), cell(1, 0)));
@@ -112,7 +126,9 @@ fn drop_at_can_change_monitor() {
 #[test]
 fn drop_at_unknown_monitor_means_primary() {
     let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     c.drop_at(a, &mid("nope"), (24 + 156, 12)).unwrap();
     assert_eq!(c.settings().instances[0].monitor, mid("a"));
 }
@@ -120,7 +136,9 @@ fn drop_at_unknown_monitor_means_primary() {
 #[test]
 fn drop_at_pins_nearest_rounding_on_trial_grid() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     // Origin (30, 55), pitch 195: the midpoint between cols 0 and 1 is x=127.5,
     // between cols 1 and 2 it is 322.5.
     assert_eq!(c.drop_at(a, &mid("a"), (322, 55)).unwrap(), cell(1, 0));
@@ -133,7 +151,9 @@ fn drop_window_at_adds_the_target_monitors_shadow_margin() {
         monitor("a", 3840, 2025, 1.25, true),
         monitor("p", 2160, 3840, 1.5, false),
     ]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     // At 1.25 the margin is (13, 8): window x 309 puts the tile at 322, x 310 at 323.
     assert_eq!(
         c.drop_window_at(a, &mid("a"), (309, 7)).unwrap(),
@@ -152,7 +172,9 @@ fn drop_window_at_adds_the_target_monitors_shadow_margin() {
 #[test]
 fn drop_window_at_adds_no_margin_under_a_glass_surface() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     c.set_surface(Surface::Translucent);
     // The window is the card: x 322 is the tile's own corner, x 323 rounds to col 2.
     assert_eq!(
@@ -168,7 +190,8 @@ fn drop_window_at_adds_no_margin_under_a_glass_surface() {
 #[test]
 fn set_surface_changes_the_windows_not_the_cells() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
-    c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    c.add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     let opaque = c.placed()[0].clone();
     c.set_surface(Surface::Liquid);
     let glass = c.placed()[0].clone();
@@ -182,7 +205,9 @@ fn set_surface_changes_the_windows_not_the_cells() {
 #[test]
 fn drop_window_at_unknown_monitor_uses_the_primary_margin() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     assert_eq!(
         c.drop_window_at(a, &mid("gone"), (310, 7)).unwrap(),
         cell(2, 0)
@@ -192,7 +217,9 @@ fn drop_window_at_unknown_monitor_uses_the_primary_margin() {
 #[test]
 fn resize_keeps_cell_when_it_fits() {
     let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     c.resize(a, Size::Large).unwrap();
     assert_eq!(
         (c.settings().instances[0].size, cell_of(&c, a)),
@@ -203,8 +230,11 @@ fn resize_keeps_cell_when_it_fits() {
 #[test]
 fn resize_moves_to_nearest_free_cell_otherwise() {
     let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
-    c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
+    c.add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     c.resize(a, Size::Wide).unwrap();
     assert_eq!(cell_of(&c, a), cell(0, 1));
 }
@@ -212,7 +242,9 @@ fn resize_moves_to_nearest_free_cell_otherwise() {
 #[test]
 fn resize_without_room_is_refused_and_changes_nothing() {
     let mut c = core_with(vec![tiny()]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     let before = c.settings().clone();
     assert_eq!(c.resize(a, Size::Large), Err(Refusal::NoRoom));
     assert_eq!(c.settings(), &before);
@@ -221,12 +253,16 @@ fn resize_without_room_is_refused_and_changes_nothing() {
 #[test]
 fn locked_refuses_move_resize_remove_but_not_add() {
     let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     c.set_locked(true);
     assert_eq!(c.remove(a), Err(Refusal::Locked));
     assert_eq!(c.resize(a, Size::Wide), Err(Refusal::Locked));
     assert_eq!(c.drop_at(a, &mid("a"), (0, 0)), Err(Refusal::Locked));
-    assert!(c.add(WidgetKind::Weather, Size::Small, None).is_ok());
+    assert!(c
+        .add(WidgetKind::from_static("weather"), Size::Small, None)
+        .is_ok());
 }
 
 #[test]
@@ -242,7 +278,9 @@ fn unknown_instance_is_refused() {
 #[test]
 fn remove_deletes_the_instance() {
     let mut c = core_with(vec![tiny()]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     c.remove(a).unwrap();
     assert!(c.settings().instances.is_empty());
 }
@@ -250,13 +288,16 @@ fn remove_deletes_the_instance() {
 #[test]
 fn can_grow_lists_only_sizes_with_room() {
     let mut c = core_with(vec![tiny()]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     // 2 x 1 grid: Large never fits, Wide does.
     assert_eq!(
         c.snapshot().tiles[0].can_grow,
         vec![Size::Small, Size::Wide]
     );
-    c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    c.add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     let tiles = c.snapshot().tiles;
     assert_eq!(tiles[0].id, a);
     assert_eq!(tiles[0].can_grow, vec![Size::Small]);

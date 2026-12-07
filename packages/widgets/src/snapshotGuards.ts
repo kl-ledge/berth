@@ -23,7 +23,6 @@ import type {
   WeatherView,
 } from "./snapshot";
 
-const KINDS: readonly string[] = ["clock", "weather", "music", "calendar"];
 const SIZES: readonly string[] = ["small", "wide", "large"];
 const SURFACES: readonly string[] = ["opaque", "translucent", "liquid"];
 const SKIES: readonly string[] = [
@@ -47,7 +46,7 @@ function isTile(value: unknown): value is TileView {
     isRecord(value) &&
     typeof value.id === "number" &&
     typeof value.kind === "string" &&
-    KINDS.includes(value.kind) &&
+    value.kind.length > 0 &&
     typeof value.size === "string" &&
     SIZES.includes(value.size) &&
     Array.isArray(value.canGrow) &&

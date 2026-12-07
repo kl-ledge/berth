@@ -7,7 +7,9 @@ use crate::layout::{Instance, WidgetKind};
 #[test]
 fn set_widget_pct_clamps_and_keeps_cells() {
     let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
-    let a = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     c.set_widget_pct(10);
     assert_eq!(c.settings().widget_pct, 75);
     c.set_widget_pct(999);
@@ -19,7 +21,8 @@ fn set_widget_pct_clamps_and_keeps_cells() {
 fn bigger_widgets_omit_tiles_without_room_but_keep_them_stored() {
     let mut c = core_with(vec![monitor("a", 600, 400, 1.0, true)]);
     for _ in 0..3 {
-        c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+        c.add(WidgetKind::from_static("clock"), Size::Small, None)
+            .unwrap();
     }
     let stored = c.settings().instances.clone();
     c.set_widget_pct(150);
@@ -39,7 +42,7 @@ fn displaced_core() -> Core {
     let mut s = Settings::default();
     let mk = |id, size, col, row| Instance {
         id: InstanceId(id),
-        kind: WidgetKind::Clock,
+        kind: WidgetKind::from_static("clock"),
         size,
         monitor: mid("a"),
         cell: cell(col, row),
@@ -75,7 +78,7 @@ fn resizing_an_orphan_adopts_the_monitor_it_is_shown_on() {
     let a = monitor("a", 1920, 1000, 1.0, true);
     let mk = |id, size, monitor: &str, col, row| Instance {
         id: InstanceId(id),
-        kind: WidgetKind::Clock,
+        kind: WidgetKind::from_static("clock"),
         size,
         monitor: mid(monitor),
         cell: cell(col, row),
@@ -104,7 +107,7 @@ fn dropping_an_orphan_stores_the_target_monitor() {
     let s = Settings {
         instances: vec![Instance {
             id: InstanceId(1),
-            kind: WidgetKind::Clock,
+            kind: WidgetKind::from_static("clock"),
             size: Size::Small,
             monitor: mid("gone"),
             cell: cell(3, 0),
@@ -123,7 +126,9 @@ fn tiles_return_to_their_monitor_when_it_comes_back() {
     let a = monitor("a", 1920, 1000, 1.0, true);
     let b = monitor("b", 1920, 1000, 1.0, false);
     let mut c = core_with(vec![a.clone(), b.clone()]);
-    let id = c.add(WidgetKind::Clock, Size::Small, None).unwrap();
+    let id = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
     c.drop_at(id, &mid("b"), (24 + 156, 12)).unwrap();
     let stored = c.settings().instances.clone();
     c.set_monitors(vec![a.clone()]);

@@ -17,18 +17,35 @@ pub struct MonitorId(pub String);
 #[serde(transparent)]
 pub struct InstanceId(pub u32);
 
-/// The kind of widget an instance shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum WidgetKind {
-    /// Clock.
-    Clock,
-    /// Weather.
-    Weather,
-    /// Now-playing music.
-    Music,
-    /// Calendar.
-    Calendar,
+/// The kind of widget an instance shows: a lowercase id the front-end registry knows.
+///
+/// Rust does not list the kinds; it only checks the shape of a new one.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct WidgetKind(String);
+
+impl WidgetKind {
+    /// Parses `s` as a kind id (`^[a-z][a-z0-9-]{1,31}$`); `None` when it has another shape.
+    pub fn parse(s: &str) -> Option<WidgetKind> {
+        let mut chars = s.chars();
+        let valid = (2..=32).contains(&s.len())
+            && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+            && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+        valid.then(|| WidgetKind(s.to_owned()))
+    }
+
+    /// Builds a kind from a constant.
+    ///
+    /// # Panics
+    /// When `s` is not a valid kind id; reserved for constants.
+    pub fn from_static(s: &'static str) -> WidgetKind {
+        WidgetKind::parse(s).unwrap_or_else(|| panic!("invalid widget kind {s:?}"))
+    }
+
+    /// The id as a string.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 /// A widget placed on a monitor's grid.
@@ -136,7 +153,7 @@ mod tests {
     fn at(id: u32, monitor: &str, col: u16, row: u16, size: Size) -> Instance {
         Instance {
             id: InstanceId(id),
-            kind: WidgetKind::Clock,
+            kind: WidgetKind::from_static("clock"),
             size,
             monitor: mon(monitor),
             cell: Cell { col, row },
@@ -240,5 +257,22 @@ mod tests {
         );
         assert!(is_free(&items, &mon("a"), c(0, 0), Size::Large, None));
         assert!(!is_free(&items, &mon("b"), c(1, 1), Size::Small, None));
+    }
+
+    #[test]
+    fn kind_accepts_lowercase_ids_and_rejects_the_rest() {
+        assert!(WidgetKind::parse("system").is_some());
+        assert!(WidgetKind::parse("world-clock2").is_some());
+        for bad in ["", "a", "System", "9lives", "-x", "a_b", &"a".repeat(33)] {
+            assert!(WidgetKind::parse(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn kind_json_is_the_bare_string() {
+        let k = WidgetKind::from_static("clock");
+        assert_eq!(serde_json::to_string(&k).unwrap(), "\"clock\"");
+        let read: WidgetKind = serde_json::from_str("\"notes\"").unwrap(); // unknown kinds still load
+        assert_eq!(read.as_str(), "notes");
     }
 }

@@ -58,6 +58,9 @@ pub enum Refusal {
     /// The app is neither pinned nor running.
     #[error("unknown app")]
     UnknownApp,
+    /// The widget kind is not a valid id.
+    #[error("invalid widget kind")]
+    BadKind,
 }
 
 /// The state holder views render from and send intents to.
@@ -146,7 +149,7 @@ impl Core {
             .iter()
             .map(|p| TileView {
                 id: p.instance.id,
-                kind: p.instance.kind,
+                kind: p.instance.kind.clone(),
                 size: p.instance.size,
                 can_grow: self.sizes_with_room(p.instance.id),
             })

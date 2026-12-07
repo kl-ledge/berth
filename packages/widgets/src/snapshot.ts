@@ -5,8 +5,8 @@
  * The runtime check, `isSnapshot`, lives in `./snapshotGuards`.
  */
 
-/** The kinds of widget a tile can show. */
-export type WidgetKind = "clock" | "weather" | "music" | "calendar";
+/** The id of a widget kind; the registry lists the ones the app can render. */
+export type WidgetKind = string;
 
 /** The three tile sizes: 1 cell, 2 × 1 cells, 2 × 2 cells. */
 export type WidgetSize = "small" | "wide" | "large";

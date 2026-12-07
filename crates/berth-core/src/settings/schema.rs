@@ -140,16 +140,16 @@ impl Settings {
     /// Default settings with the five starter tiles on the `primary` monitor.
     pub fn first_run(primary: &MonitorId) -> Settings {
         let tiles = [
-            (WidgetKind::Clock, Size::Small, 0, 0),
-            (WidgetKind::Calendar, Size::Small, 1, 0),
-            (WidgetKind::Weather, Size::Wide, 0, 1),
-            (WidgetKind::Music, Size::Wide, 0, 2),
-            (WidgetKind::Calendar, Size::Wide, 0, 3),
+            (WidgetKind::from_static("clock"), Size::Small, 0, 0),
+            (WidgetKind::from_static("calendar"), Size::Small, 1, 0),
+            (WidgetKind::from_static("weather"), Size::Wide, 0, 1),
+            (WidgetKind::from_static("music"), Size::Wide, 0, 2),
+            (WidgetKind::from_static("calendar"), Size::Wide, 0, 3),
         ];
         let instances: Vec<Instance> = tiles
-            .iter()
+            .into_iter()
             .zip(1u32..)
-            .map(|(&(kind, size, col, row), id)| Instance {
+            .map(|((kind, size, col, row), id)| Instance {
                 id: InstanceId(id),
                 kind,
                 size,
@@ -188,16 +188,16 @@ mod tests {
         let got: Vec<_> = s
             .instances
             .iter()
-            .map(|i| (i.id.0, i.kind, i.size, i.cell.col, i.cell.row))
+            .map(|i| (i.id.0, i.kind.clone(), i.size, i.cell.col, i.cell.row))
             .collect();
         assert_eq!(
             got,
             vec![
-                (1, WidgetKind::Clock, Size::Small, 0, 0),
-                (2, WidgetKind::Calendar, Size::Small, 1, 0),
-                (3, WidgetKind::Weather, Size::Wide, 0, 1),
-                (4, WidgetKind::Music, Size::Wide, 0, 2),
-                (5, WidgetKind::Calendar, Size::Wide, 0, 3),
+                (1, WidgetKind::from_static("clock"), Size::Small, 0, 0),
+                (2, WidgetKind::from_static("calendar"), Size::Small, 1, 0),
+                (3, WidgetKind::from_static("weather"), Size::Wide, 0, 1),
+                (4, WidgetKind::from_static("music"), Size::Wide, 0, 2),
+                (5, WidgetKind::from_static("calendar"), Size::Wide, 0, 3),
             ]
         );
         assert!(s.instances.iter().all(|i| i.monitor == primary()));

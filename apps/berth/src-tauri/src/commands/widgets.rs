@@ -29,11 +29,8 @@ pub async fn widget_grab(app: AppHandle, id: InstanceId) -> Result<(), Refusal> 
 
 /// Adds a tile at the first free cell of the primary monitor.
 #[tauri::command]
-pub async fn widget_add(
-    app: AppHandle,
-    kind: WidgetKind,
-    size: Size,
-) -> Result<InstanceId, Refusal> {
+pub async fn widget_add(app: AppHandle, kind: String, size: Size) -> Result<InstanceId, Refusal> {
+    let kind = WidgetKind::parse(&kind).ok_or(Refusal::BadKind)?;
     app::intent(&app, |core| core.add(kind, size, None))
 }
 

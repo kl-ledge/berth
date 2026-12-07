@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { AppKey, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
-export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp";
+export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind";
 
 /** Why a place search failed: the request or its answer did not go through. */
 export type SearchError = "offline";
