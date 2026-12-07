@@ -209,9 +209,8 @@ mod tests {
     fn a_resize_offers_no_drop_zone() {
         let mut t = DragTracker::new(F);
         let wider = Rect { w: 900, ..F };
-        let zones = |t: &mut DragTracker, frame| {
-            t.update_zones((1000, 1000), frame, &ms(), Some(DOCK), 10)
-        };
+        let zones =
+            |t: &mut DragTracker, frame| t.update_zones((1000, 1000), frame, &ms(), Some(DOCK), 10);
         assert_eq!(zones(&mut t, wider), None);
         assert_eq!(zones(&mut t, F_MOVED), None); // for good
     }

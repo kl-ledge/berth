@@ -102,10 +102,8 @@ fn every_point_gives_a_place_whose_frame_holds_it() {
                     let key = drop_zone((x, y), zone, m, orientation, scale);
                     let key = key.unwrap_or_else(|| panic!("({x}, {y}) gave no place"));
                     let f = target_rect(key, zone, m, orientation, zone);
-                    let inside = x >= f.x - m
-                        && x < f.x + f.w + m
-                        && y >= f.y - m
-                        && y < f.y + f.h + m;
+                    let inside =
+                        x >= f.x - m && x < f.x + f.w + m && y >= f.y - m && y < f.y + f.h + m;
                     assert!(inside, "({x}, {y}) gave {key:?}, frame {f:?}, margin {m}");
                 }
             }

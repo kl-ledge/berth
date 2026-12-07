@@ -239,14 +239,7 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
         }
         Some(Change::Moved { window, at, drawn }) => {
             let above = match drawn {
-                Some(d) => zones::show(
-                    &d.monitor,
-                    d.index,
-                    d.dock,
-                    d.gap,
-                    d.hovered,
-                    window,
-                ),
+                Some(d) => zones::show(&d.monitor, d.index, d.dock, d.gap, d.hovered, window),
                 None => {
                     zones::hide();
                     None

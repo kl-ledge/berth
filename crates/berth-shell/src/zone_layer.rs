@@ -167,14 +167,7 @@ impl ZoneLayer {
                 return Err(io::Error::last_os_error());
             }
             let mut bits: *mut c_void = ptr::null_mut();
-            let section = CreateDIBSection(
-                Some(dc),
-                &info,
-                DIB_RGB_COLORS,
-                &mut bits,
-                None,
-                0,
-            );
+            let section = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0);
             let bitmap = match section {
                 Ok(bitmap) if !bits.is_null() => bitmap,
                 Ok(bitmap) => {

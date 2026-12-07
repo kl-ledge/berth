@@ -136,9 +136,7 @@ pub fn start(app: &AppHandle, snapping_off: bool) {
         Err(e) => {
             log::line(&format!("placement: shortcuts: {e}"));
             // None registered: the Fenêtres page says so for every place with a chord.
-            app.state::<Shared>()
-                .lock()
-                .set_place_keys_taken(chorded());
+            app.state::<Shared>().lock().set_place_keys_taken(chorded());
             app::sync_and_publish_later(app);
         }
     }
