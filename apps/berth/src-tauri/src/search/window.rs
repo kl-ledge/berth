@@ -104,8 +104,8 @@ pub fn open(app: &AppHandle) {
     place(app);
     // The view asks for the glass when it loads and hears of each change. Yet after a start
     // under glass it was seen without it while Rust had it on (bench of the lot 5 fixes,
-    // R1): the card sat at the opaque margin in a window cut to the card. Telling it again
-    // as the panel shows makes the card match its window, whatever the view missed.
+    // R1), likely an event sent before the page had its handler (see `app::setup`).
+    // Telling it again as the panel shows makes the card match its window regardless.
     if let Err(e) = window.emit_to(SEARCH_LABEL, SEARCH_GLASS_EVENT, glass(app)) {
         log::line(&format!("search window: {e}"));
     }

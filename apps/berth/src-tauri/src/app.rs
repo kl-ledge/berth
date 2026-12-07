@@ -182,7 +182,12 @@ pub fn setup(app: &mut App) {
     }
     bar::sync_bars(app.handle(), &bars, surface);
     dock::sync_dock(app.handle(), &dock_placement, surface);
-    search::window::follow(app.handle(), surface);
+    // Posted, not run here: Tauri queues the script that gives the search page its event
+    // handler until setup returns, while the page may already have asked for the glass
+    // during the WebView2 creations above; an event sent now would find no handler.
+    search::window::later(app.handle(), move |app| {
+        search::window::follow(app, surface)
+    });
     // The monitors read above predate the strips just reserved.
     catchup::strips_reserving(app.handle());
     settle_monitors(app.handle());
