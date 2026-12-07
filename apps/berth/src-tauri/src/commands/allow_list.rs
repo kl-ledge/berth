@@ -21,8 +21,12 @@ fn registered() -> BTreeSet<String> {
 
 fn allowed() -> BTreeSet<String> {
     let build = include_str!("../../build.rs");
-    build
-        .split('"')
+    let start = build
+        .find(".commands(&[")
+        .expect("commands list in build.rs");
+    let list = &build[start..];
+    let list = &list[..list.find(']').expect("end of the commands list")];
+    list.split('"')
         .skip(1)
         .step_by(2)
         .map(String::from)
