@@ -2,6 +2,9 @@
   "name": "berth-workspace",
   "private": true,
   "type": "module",
+  "scripts": {
+    "new-widget": "node tools/new-widget/new-widget.mjs"
+  },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
     "eslint": "^9.0.0",

@@ -144,5 +144,6 @@
   "search": {
     "hotkey": "off"
   },
+  "widgets": {},
   "appVersion": "0.1.0"
 }

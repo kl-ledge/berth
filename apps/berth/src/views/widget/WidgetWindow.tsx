@@ -1,21 +1,30 @@
-import { manifestFor, WidgetActionsContext, type WidgetActions } from "@berth/widgets";
-import type { CSSProperties, MouseEvent } from "react";
+import { manifestFor, renderSize, WidgetActionsContext, type Snapshot, type WidgetActions, type WidgetManifest, type WidgetSize } from "@berth/widgets";
+import { useMemo, type CSSProperties, type MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
 import { glassRadius, useRootSurface, windowMargin } from "../../lib/surface";
 import { useNow } from "../../lib/useNow";
 import { useSnapshot } from "../../lib/useSnapshot";
+import { UnavailableTile } from "./Unavailable";
+import { WidgetBoundary } from "./WidgetBoundary";
 
 
-/** What widgets may ask of the app; each call is fire-and-forget. */
-const actions: WidgetActions = {
-  openWidgetSettings: () => {
-    void intents.openSettings("widgets").catch((error: unknown) => console.error("open_settings failed", error));
-  },
-  mediaCommand: (action) => {
-    void intents.mediaCommand(action).catch((error: unknown) => console.error("media_command failed", error));
-  },
-  mediaArt: (id) => intents.mediaArt(id),
-};
+/** What widgets may ask of the app; each call is fire-and-forget, except `send`, which rejects with the failure after it is logged. */
+function actionsFor(kind: string | undefined, id: number): WidgetActions {
+  return {
+    openWidgetSettings: () => {
+      void intents.openSettings("widgets").catch((error: unknown) => console.error("open_settings failed", error));
+    },
+    mediaCommand: (action) => {
+      void intents.mediaCommand(action).catch((error: unknown) => console.error("media_command failed", error));
+    },
+    mediaArt: (artId) => intents.mediaArt(artId),
+    send: (name, payload) =>
+      intents.widgetAction(kind ?? "", id, name, payload ?? null).catch((error: unknown) => {
+        console.error("widget_action failed", error);
+        throw error;
+      }),
+  };
+}
 
 /**
  * On a press: closes the tile menu, and starts a drag on a left press anywhere but on a
@@ -41,6 +50,11 @@ function openMenu(id: number) {
   };
 }
 
+/** Runs the manifest's `select` and renders its component, so that both fall under the boundary above. */
+function Widget({ manifest, snapshot, size, now }: { manifest: WidgetManifest<unknown>; snapshot: Snapshot; size: WidgetSize; now: Date }) {
+  return <manifest.Component size={renderSize(manifest.sizes, size)} data={manifest.select(snapshot)} now={now} />;
+}
+
 /**
  * The view of one tile window: finds the tile in the snapshot, scales it by
  * the widget scale and renders its widget from the registry.
@@ -51,8 +65,10 @@ export function WidgetWindow({ id }: { id: number }) {
   const now = useNow();
   useRootSurface(snapshot?.settings.surface);
   const tile = snapshot?.tiles.find((candidate) => candidate.id === id);
+  const kind = tile?.kind;
+  const actions = useMemo(() => actionsFor(kind, id), [kind, id]);
   const manifest = tile && manifestFor(tile.kind);
-  if (!snapshot || !tile || !manifest) return null;
+  if (!snapshot || !tile) return null;
   // Zoom scales the margins with the tile, as the window itself is sized; the glass
   // radius undoes it, since DWM's corner does not follow the widget scale.
   const pct = snapshot.settings.widgetPct;
@@ -69,7 +85,16 @@ export function WidgetWindow({ id }: { id: number }) {
     <div style={frame} onMouseDown={onPress(id)} onContextMenu={openMenu(id)}>
       <div style={place}>
         <WidgetActionsContext.Provider value={actions}>
-          <manifest.Component size={tile.size} data={manifest.select(snapshot)} now={now} />
+          {manifest ? (
+            <WidgetBoundary
+              key={tile.kind}
+              fallback={<UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />}
+            >
+              <Widget manifest={manifest} snapshot={snapshot} size={tile.size} now={now} />
+            </WidgetBoundary>
+          ) : (
+            <UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />
+          )}
         </WidgetActionsContext.Provider>
       </div>
     </div>

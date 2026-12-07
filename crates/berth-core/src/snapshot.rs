@@ -3,6 +3,8 @@
 //! Views render it and send intents back; they keep no state of their own.
 //! The JSON shape is the contract with the TypeScript side.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::bar::{MonitorBrightness, StatusView, TrayView};
@@ -116,6 +118,8 @@ pub struct Snapshot {
     pub dock: DockView,
     /// Search state.
     pub search: SearchView,
+    /// Per-widget data, by kind; each widget owns the shape of its entry.
+    pub widgets: BTreeMap<WidgetKind, serde_json::Value>,
     /// Berth version string.
     pub app_version: String,
 }

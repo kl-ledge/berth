@@ -33,7 +33,7 @@ afterEach(cleanup);
 test("unset invites to choose a city", () => {
   const openWidgetSettings = vi.fn();
   render(
-    <WidgetActionsContext.Provider value={{ openWidgetSettings, mediaCommand: () => undefined, mediaArt: () => Promise.resolve(null) }}>
+    <WidgetActionsContext.Provider value={{ openWidgetSettings, mediaCommand: () => undefined, mediaArt: () => Promise.resolve(null), send: () => Promise.resolve() }}>
       <Weather size="small" data={{ state: "unset" }} now={now} />
     </WidgetActionsContext.Provider>,
   );
