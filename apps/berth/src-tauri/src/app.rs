@@ -252,7 +252,6 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
 /// Posts to the main thread: publish the core's current snapshot and nothing else. Unlike
 /// [`sync_and_publish_later`], no bar, dock, search or tile window is synced; widget data
 /// changes only what the views render.
-#[allow(dead_code)] // first called by a source's publisher, none registered yet
 pub(crate) fn publish_snapshot_later(app: &AppHandle) {
     let handle = app.clone();
     let posted = app.run_on_main_thread(move || {

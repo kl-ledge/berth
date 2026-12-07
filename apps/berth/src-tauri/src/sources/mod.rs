@@ -7,7 +7,9 @@ use berth_core::layout::{InstanceId, WidgetKind};
 use tauri::{AppHandle, Manager};
 
 // new-widget: modules
+mod network;
 mod publisher;
+mod system;
 
 pub use publisher::Publisher;
 
@@ -39,6 +41,8 @@ pub trait Source: Send + Sync + 'static {
 /// The sources Berth runs, one per widget kind that has one.
 pub fn all() -> Vec<Arc<dyn Source>> {
     vec![
+        Arc::new(system::SystemSource),
+        Arc::new(network::NetworkSource),
         // new-widget: sources
     ]
 }

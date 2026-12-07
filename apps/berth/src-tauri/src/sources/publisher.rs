@@ -1,8 +1,5 @@
 //! The handle a source publishes its widget data through.
 
-// No source is registered yet, so nothing calls this module; the first one will.
-#![allow(dead_code)]
-
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -75,6 +72,11 @@ impl Publisher {
             }
             Gate::AlreadyPending => {}
         }
+    }
+
+    /// The app handle, for sources that read the core's state.
+    pub(crate) fn app(&self) -> &AppHandle {
+        &self.app
     }
 
     /// Whether at least one tile of the kind is placed.
