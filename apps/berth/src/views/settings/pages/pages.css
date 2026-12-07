@@ -188,3 +188,17 @@
 .berth-about-version {
   color: var(--at-ink2);
 }
+
+/* The Windows page's list of shortcuts: label left, keys right (mockup `winKeys`). */
+.berth-keys {
+  margin: 0;
+  padding: 6px 14px;
+  list-style: none;
+}
+
+.berth-keys li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+}

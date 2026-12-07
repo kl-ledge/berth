@@ -8,7 +8,8 @@
 //! Here: the snapshot, the settings window, start with Windows and quitting. The tiles are
 //! in [`widgets`], the context menus in [`menu`], the bar in [`bar`], the control center in
 //! [`control`], the dock in [`dock`], the notification area and the active application in
-//! [`tray`], the session in [`session`], the search panel in [`search`].
+//! [`tray`], the session in [`session`], the search panel in [`search`], the window placement in
+//! [`placement`].
 //!
 //! [`app::intent`]: crate::app::intent
 
@@ -16,6 +17,7 @@ pub mod bar;
 pub mod control;
 pub mod dock;
 pub mod menu;
+pub mod placement;
 pub mod search;
 pub mod session;
 pub mod tray;

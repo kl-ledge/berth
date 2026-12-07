@@ -21,6 +21,7 @@ import type {
   TileView,
   TrayIcon,
   WeatherView,
+  WindowsView,
 } from "./snapshot";
 
 const KINDS: readonly string[] = ["clock", "weather", "music", "calendar"];
@@ -69,7 +70,8 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.dockPct === "number" &&
     typeof value.dockGap === "number" &&
     typeof value.dockMagnify === "boolean" &&
-    typeof value.searchHotkey === "boolean"
+    typeof value.searchHotkey === "boolean" &&
+    typeof value.windowGap === "number"
   );
 }
 
@@ -78,6 +80,25 @@ const HOTKEY_STATES: readonly string[] = ["active", "taken", "off"];
 function isSearch(value: unknown): value is SearchView {
   return (
     isRecord(value) && typeof value.hotkey === "string" && HOTKEY_STATES.includes(value.hotkey)
+  );
+}
+
+const PLACE_KEYS: readonly string[] = [
+  "leftHalf",
+  "rightHalf",
+  "fill",
+  "center",
+  "topLeft",
+  "topRight",
+  "bottomLeft",
+  "bottomRight",
+];
+
+function isWindows(value: unknown): value is WindowsView {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.taken) &&
+    value.taken.every((key) => typeof key === "string" && PLACE_KEYS.includes(key))
   );
 }
 
@@ -267,6 +288,7 @@ export function isSnapshot(value: unknown): value is Snapshot {
     isBar(value.bar) &&
     isDock(value.dock) &&
     isSearch(value.search) &&
+    isWindows(value.windows) &&
     typeof value.appVersion === "string"
   );
 }

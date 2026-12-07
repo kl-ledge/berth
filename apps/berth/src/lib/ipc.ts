@@ -197,6 +197,8 @@ export const intents = {
   setDockGap: (gap: number) => invoke<void>("set_dock_gap", { gap }),
   /** Turns the dock magnification under the pointer on or off. */
   setDockMagnify: (on: boolean) => invoke<void>("set_dock_magnify", { on }),
+  /** Sets the margin around windows placed by Berth in pixels; the core clamps it to 0..24. */
+  setWindowGap: (gap: number) => invoke<void>("set_window_gap", { gap }),
   /** Chooses whether a fullscreen window hides the bar on its monitor. */
   setFullscreenHidesBar: (on: boolean) => invoke<void>("set_fullscreen_hides_bar", { on }),
   /** Sets the default output's volume in percent; over 100 counts as 100. */

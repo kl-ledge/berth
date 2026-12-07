@@ -10,7 +10,8 @@
     "dockPct": 100,
     "dockGap": 12,
     "dockMagnify": true,
-    "searchHotkey": true
+    "searchHotkey": true,
+    "windowGap": 10
   },
   "tiles": [
     {
@@ -143,6 +144,9 @@
   },
   "search": {
     "hotkey": "off"
+  },
+  "windows": {
+    "taken": []
   },
   "appVersion": "0.1.0"
 }

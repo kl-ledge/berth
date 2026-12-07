@@ -15,7 +15,8 @@ use crate::SETTINGS_VERSION;
 ///
 /// - 1 → 2: the top bar (`barPct`, `fullscreenHidesBar`, `trayPinned`);
 /// - 2 → 3: the dock (`dockPct`, `dockGap`, `dockMagnify`, `dock`);
-/// - 3 → 4: the search shortcut (`searchHotkey`, on).
+/// - 3 → 4: the search shortcut (`searchHotkey`, on);
+/// - 4 → 5: the window margin (`windowGap`, 10).
 ///
 /// # Errors
 ///
@@ -59,7 +60,7 @@ mod tests {
     #[test]
     fn v1_document_migrates_with_bar_defaults() {
         let s = migrate(serde_json::json!({"version":1,"widgetPct":120}), 1).unwrap();
-        assert_eq!(s.version, 4);
+        assert_eq!(s.version, 5);
         assert_eq!(s.widget_pct, 120);
         assert_eq!(s.bar_pct, 100);
         assert!(s.fullscreen_hides_bar);
@@ -69,7 +70,7 @@ mod tests {
     #[test]
     fn v2_document_migrates_with_dock_defaults() {
         let s = migrate(serde_json::json!({"version":2,"barPct":120}), 2).unwrap();
-        assert_eq!(s.version, 4);
+        assert_eq!(s.version, 5);
         assert_eq!(s.bar_pct, 120);
         assert_eq!(s.dock, crate::dock::default_dock());
     }
@@ -92,11 +93,14 @@ mod tests {
             );
             assert_eq!(s.dock, crate::dock::default_dock(), "from {from}");
         }
-        assert!(s.search_hotkey, "from {from}");
+        if from < 4 {
+            assert!(s.search_hotkey, "from {from}");
+        }
+        assert_eq!(s.window_gap, 10, "from {from}");
     }
 
     #[test]
-    fn v1_v2_and_v3_documents_reach_v4_with_every_new_default() {
+    fn v1_to_v4_documents_reach_v5_with_every_new_default() {
         let documents = [
             (1, serde_json::json!({"version":1,"widgetPct":120})),
             (
@@ -107,10 +111,14 @@ mod tests {
                 3,
                 serde_json::json!({"version":3,"widgetPct":120,"barPct":110,"dockPct":130}),
             ),
+            (
+                4,
+                serde_json::json!({"version":4,"widgetPct":120,"barPct":110,"dockPct":130}),
+            ),
         ];
         for (from, document) in documents {
             let s = migrate(document, from).unwrap();
-            assert_eq!(s.version, 4, "from {from}");
+            assert_eq!(s.version, 5, "from {from}");
             assert_eq!(s.widget_pct, 120, "from {from}");
             assert_new_defaults(&s, from);
         }
@@ -119,7 +127,7 @@ mod tests {
     #[test]
     fn v3_to_v4_turns_the_search_shortcut_on() {
         let s = migrate(serde_json::json!({"version":3,"barPct":110}), 3).unwrap();
-        assert_eq!((s.version, s.bar_pct, s.search_hotkey), (4, 110, true));
+        assert_eq!((s.version, s.bar_pct, s.search_hotkey), (5, 110, true));
     }
 
     #[test]
@@ -143,6 +151,25 @@ mod tests {
         let mut v3 = document;
         v3["version"] = 3.into();
         let s = migrate(v3, 3).unwrap();
-        assert_eq!((s.version, s.dock_pct, s.search_hotkey), (4, 130, false));
+        assert_eq!((s.version, s.dock_pct, s.search_hotkey), (5, 130, false));
+    }
+
+    #[test]
+    fn v4_to_v5_adds_the_window_gap() {
+        let s = migrate(
+            serde_json::json!({"version":4,"dockGap":8,"searchHotkey":false}),
+            4,
+        )
+        .unwrap();
+        assert_eq!(
+            (s.version, s.window_gap, s.dock_gap, s.search_hotkey),
+            (5, 10, 8, false)
+        );
+    }
+
+    #[test]
+    fn window_gap_is_clamped() {
+        let high = migrate(serde_json::json!({"version":5,"windowGap":99}), 5).unwrap();
+        assert_eq!(high.window_gap, 24);
     }
 }

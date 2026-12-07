@@ -42,6 +42,8 @@ export interface SettingsView {
   dockMagnify: boolean;
   /** Whether Berth registers its global search shortcut. */
   searchHotkey: boolean;
+  /** Margin around windows placed by Berth in pixels, within 0..24. */
+  windowGap: number;
 }
 
 /** The application in front, as the bar names it. */
@@ -180,6 +182,23 @@ export interface SearchView {
   hotkey: HotkeyState;
 }
 
+/** A named place a window can be sent to; each has a shortcut. */
+export type PlaceKey =
+  | "leftHalf"
+  | "rightHalf"
+  | "fill"
+  | "center"
+  | "topLeft"
+  | "topRight"
+  | "bottomLeft"
+  | "bottomRight";
+
+/** What the Windows settings page shows. */
+export interface WindowsView {
+  /** Placement shortcuts another application already holds. */
+  taken: PlaceKey[];
+}
+
 /** One placed widget instance. */
 export interface TileView {
   id: number;
@@ -255,5 +274,6 @@ export interface Snapshot {
   bar: BarView;
   dock: DockView;
   search: SearchView;
+  windows: WindowsView;
   appVersion: string;
 }

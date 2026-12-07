@@ -9,6 +9,7 @@ use crate::bar::{MonitorBrightness, StatusView, TrayView};
 use crate::dock::DockView;
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
+use crate::placement::PlaceKey;
 use crate::settings::{Place, Surface};
 use crate::weather::WeatherView;
 
@@ -38,6 +39,8 @@ pub struct SettingsView {
     pub dock_magnify: bool,
     /// Whether Berth registers its global search shortcut.
     pub search_hotkey: bool,
+    /// Margin around windows placed by Berth in pixels.
+    pub window_gap: u16,
 }
 
 /// Whether the search shortcut is registered.
@@ -58,6 +61,14 @@ pub enum HotkeyState {
 pub struct SearchView {
     /// State of the global shortcut.
     pub hotkey: HotkeyState,
+}
+
+/// What the Windows settings page shows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowsView {
+    /// Placement shortcuts another application already holds.
+    pub taken: Vec<PlaceKey>,
 }
 
 /// The application in front, as the bar names it.
@@ -116,6 +127,8 @@ pub struct Snapshot {
     pub dock: DockView,
     /// Search state.
     pub search: SearchView,
+    /// Window placement state.
+    pub windows: WindowsView,
     /// Berth version string.
     pub app_version: String,
 }

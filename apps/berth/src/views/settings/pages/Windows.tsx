@@ -1,17 +1,50 @@
 import { intents } from "../../../lib/ipc";
-import type { SettingsView } from "../../../lib/snapshot";
+import type { PlaceKey, SettingsView, WindowsView } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
+import { Range } from "../controls/Range";
 import { Switch } from "../controls/Switch";
 import { Page } from "../Page";
 import { send } from "./send";
 
+/** The shortcuts as the page lists them: what they do, and their keys. */
+const SHORTCUTS: readonly (readonly [label: string, keys: string])[] = [
+  ["Moitié gauche, moitié droite", "Ctrl Alt ← →"],
+  ["Remplir", "Ctrl Alt ↑"],
+  ["Centrer", "Ctrl Alt ↓"],
+  ["Quarts", "Ctrl Alt U I J K"],
+];
+
+/** The keys of each place, to name those another application holds. */
+const KEYS: Record<PlaceKey, string> = {
+  leftHalf: "Ctrl Alt ←",
+  rightHalf: "Ctrl Alt →",
+  fill: "Ctrl Alt ↑",
+  center: "Ctrl Alt ↓",
+  topLeft: "Ctrl Alt U",
+  topRight: "Ctrl Alt I",
+  bottomLeft: "Ctrl Alt J",
+  bottomRight: "Ctrl Alt K",
+};
+
 /**
- * The Windows page: how Berth behaves around other windows.
- * @param props - `settings` of the snapshot.
+ * The Windows page: the margin around placed windows, fullscreen behaviour and the
+ * placement shortcuts.
+ * @param props - `settings` and `windows` of the snapshot.
  */
-export function Windows({ settings }: { settings: SettingsView }) {
+export function Windows({ settings, windows }: { settings: SettingsView; windows: WindowsView }) {
   return (
-    <Page title="Fenêtres" subtitle="">
+    <Page title="Fenêtres" subtitle="Placement au clavier et à la souris, avec la même respiration que le dock.">
+      <Group>
+        <Range
+          label="Marge autour des fenêtres"
+          value={settings.windowGap}
+          min={0}
+          max={24}
+          step={2}
+          unit="px"
+          onCommit={(gap) => send("set_window_gap", intents.setWindowGap(gap))}
+        />
+      </Group>
       <Group>
         <Switch
           label="Masquer la barre et le dock en plein écran"
@@ -20,6 +53,20 @@ export function Windows({ settings }: { settings: SettingsView }) {
           onChange={(on) => send("set_fullscreen_hides_bar", intents.setFullscreenHidesBar(on))}
         />
       </Group>
+      <ul className="berth-group berth-keys">
+        {SHORTCUTS.map(([label, keys]) => (
+          <li key={label}>
+            <span>{label}</span>
+            <span className="berth-caption">{keys}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="berth-caption">Glisser une fenêtre vers un bord ou un coin la place aussi.</p>
+      {windows.taken.length > 0 && (
+        <p className="berth-caption">
+          Déjà utilisés par une autre application : {windows.taken.map((key) => KEYS[key]).join(", ")}.
+        </p>
+      )}
     </Page>
   );
 }

@@ -17,6 +17,7 @@ mod refresh;
 mod scale_tests;
 #[cfg(test)]
 mod tests;
+mod windows;
 
 use std::collections::HashMap;
 
@@ -31,8 +32,11 @@ use crate::layout::{
     MonitorId, MonitorInfo, Placed, Size,
 };
 use crate::media::MediaState;
+use crate::placement::PlaceKey;
 use crate::settings::{Settings, Surface, WIDGET_PCT_MAX, WIDGET_PCT_MIN};
-use crate::snapshot::{BarView, HotkeyState, SearchView, SettingsView, Snapshot, TileView};
+use crate::snapshot::{
+    BarView, HotkeyState, SearchView, SettingsView, Snapshot, TileView, WindowsView,
+};
 use crate::weather::WeatherView;
 
 pub use crate::snapshot::ActiveApp;
@@ -79,6 +83,7 @@ pub struct Core {
     pinned_icons: HashMap<AppKey, String>,
     brightness: Vec<MonitorBrightness>,
     hotkey: HotkeyState,
+    place_keys_taken: Vec<PlaceKey>,
     app_version: String,
 }
 
@@ -120,6 +125,7 @@ impl Core {
             pinned_icons: HashMap::new(),
             brightness: Vec::new(),
             hotkey: HotkeyState::Off,
+            place_keys_taken: Vec::new(),
             app_version: app_version.to_owned(),
         };
         core.sync_brightness();
@@ -169,6 +175,7 @@ impl Core {
                 dock_gap: s.dock_gap,
                 dock_magnify: s.dock_magnify,
                 search_hotkey: s.search_hotkey,
+                window_gap: s.window_gap,
             },
             tiles,
             weather: self.weather.clone(),
@@ -182,6 +189,9 @@ impl Core {
             dock: self.dock_snapshot(),
             search: SearchView {
                 hotkey: self.hotkey,
+            },
+            windows: WindowsView {
+                taken: self.place_keys_taken.clone(),
             },
             app_version: self.app_version.clone(),
         }

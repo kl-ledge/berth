@@ -27,6 +27,13 @@ pub const DOCK_GAP_MIN: u16 = 4;
 /// Largest allowed gap between dock icons, in pixels.
 pub const DOCK_GAP_MAX: u16 = 24;
 
+/// Smallest allowed margin around placed windows, in pixels.
+pub const WINDOW_GAP_MIN: u16 = 0;
+/// Largest allowed margin around placed windows, in pixels.
+pub const WINDOW_GAP_MAX: u16 = 24;
+/// Margin around placed windows by default, in pixels.
+pub const WINDOW_GAP_DEFAULT: u16 = 10;
+
 /// Errors raised while reading, writing or migrating settings.
 #[derive(Debug, thiserror::Error)]
 pub enum SettingsError {
@@ -111,6 +118,8 @@ pub struct Settings {
     pub dock: Vec<DockEntry>,
     /// Whether Berth registers its global search shortcut.
     pub search_hotkey: bool,
+    /// Margin around windows placed by Berth in pixels, within `0..=24`.
+    pub window_gap: u16,
 }
 
 impl Default for Settings {
@@ -132,6 +141,7 @@ impl Default for Settings {
             dock_magnify: true,
             dock: default_dock(),
             search_hotkey: true,
+            window_gap: WINDOW_GAP_DEFAULT,
         }
     }
 }
@@ -170,6 +180,7 @@ impl Settings {
         self.bar_pct = self.bar_pct.clamp(BAR_PCT_MIN, BAR_PCT_MAX);
         self.dock_pct = self.dock_pct.clamp(DOCK_PCT_MIN, DOCK_PCT_MAX);
         self.dock_gap = self.dock_gap.clamp(DOCK_GAP_MIN, DOCK_GAP_MAX);
+        self.window_gap = self.window_gap.clamp(WINDOW_GAP_MIN, WINDOW_GAP_MAX);
         self
     }
 }
