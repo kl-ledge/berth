@@ -4,7 +4,7 @@ Date : 2026-12-07, de 12:19 à 12:52, sur la machine du propriétaire.
 
 **Passage interrompu.** Pendant le scénario C7, mon clic, qui visait la barre de titre d'une fenêtre de test (q2), est tombé sur la fenêtre Chrome du propriétaire, placée au-dessus. « Quitter l'application » a donc fermé Chrome (fenêtre 0x6912be, pid 29768, plus aucun processus `chrome` ensuite). Le script affichait la fenêtre au premier plan mais ne s'arrêtait pas quand ce n'était pas la fenêtre de test. C'est une faute du banc, pas un défaut de Berth : Berth a fait ce qu'on lui demandait. J'ai arrêté le banc ici pour prévenir tout de suite. Pour rouvrir la session : lancer Chrome, puis Ctrl+Maj+T (ou Historique › Récemment fermés). Je n'ai pas relancé Chrome moi-même : il a plusieurs profils.
 
-Build : la release installée de `integration/lots-2-5` à f88676d (`C:\Users\Desan\AppData\Local\Berth\berth.exe`). L'installeur est `Berth_0.1.0_x64-setup-integration.exe`, 4 202 169 octets, sha256 `e4bb684f24458467497088c4e8ea30144e63e49ba1b2116dd51269e9f80dbb37`.
+Build : la release installée de `integration/lots-2-5` à f88676d (`%LOCALAPPDATA%\Berth\berth.exe`). L'installeur est `Berth_0.1.0_x64-setup-integration.exe`, 4 202 169 octets, sha256 `e4bb684f24458467497088c4e8ea30144e63e49ba1b2116dd51269e9f80dbb37`.
 
 Installation : la version précédente (27860 et sa garde 23004) a été arrêtée, puis `--restore` (code 0), puis l'installeur `/S` (code 0). Berth est relancé (38216, garde 29608). Réglages sauvés dans `%TEMP%\berth-int2-backup\settings.json` (version 4, surface translucide). Presse-papiers sauvé dans `clipboard.txt` à côté ; il n'a pas été modifié.
 

@@ -2,7 +2,7 @@
 
 Date : 2026-12-07, de 09:37 à 09:58, sur la machine du propriétaire.
 
-Build : la release installée de la branche `integration/lots-2-5` (`C:\Users\Desan\AppData\Local\Berth\berth.exe`, installeur `Berth_0.1.0_x64-setup-integration.exe`, voir `.superpowers/integration-report.md`). Aucun build de debug.
+Build : la release installée de la branche `integration/lots-2-5` (`%LOCALAPPDATA%\Berth\berth.exe`, installeur `Berth_0.1.0_x64-setup-integration.exe`, voir `.superpowers/integration-report.md`). Aucun build de debug.
 
 Machine :
 - Écran principal `DISPLAY2` : 3840 × 2160 à 125 %. Écran portrait `DISPLAY1` : 2160 × 3840 à 150 %, à x = −2160. Aucune échelle changée.
@@ -56,7 +56,7 @@ Captures : `captures/integration/`, découpées aux surfaces de Berth.
 | D3 | « Quitter Berth » puis relance à 0,89 s | Pas de bande vide, barre non décalée | `quit: clean exit`, nouvelle garde ; barres à y = 0, réserves correctes. À 1 s, la barre n'est pas encore là ; ensuite elle est à sa place | `int-d-quick-bar-1s.png`, `int-d-quick-bar-after.png`, `int-d-quick-bar-portrait-after.png` |
 | D4 | « Quitter Berth » puis relance à 0,38 et 0,40 s | Berth repart | **Échec (lot 2, relance rapide).** Les deux fois, la nouvelle instance est absorbée par l'ancienne qui se termine : aucun `berth.exe` ensuite, barre native rendue. Le journal s'arrête à `guard: parent exited cleanly` | — (journal, `Win32_Process`) |
 | D5 | `berth.exe --restore` pendant que Berth tourne | Rien | Code 0 ; `restore: a running Berth owns the marker; quit it first, nothing done` ; état inchangé | — (journal) |
-| D6 | Démarrage automatique | Valeur Run `Berth` = l'exe installé | `"C:\Users\Desan\AppData\Local\Berth\berth.exe"` (lue seulement) | — (registre) |
+| D6 | Démarrage automatique | Valeur Run `Berth` = l'exe installé | `"%LOCALAPPDATA%\Berth\berth.exe"` (lue seulement) | — (registre) |
 | E1 | Réglages depuis le menu de la tuile météo | Réglages au premier plan | « Réglages… » du menu de la tuile : `fg` = « Réglages de Berth » | `int-e-tilemenu.png`, `int-e1-reglages-from-tile.png` |
 | E2 | Échap sur le menu d'une tuile | Le menu se ferme | Menu caché après Échap | — (`bt wins`) |
 | E3 | Glisser une tuile couverte en partie par l'Explorateur de test | La tuile suit, passe devant, s'accroche | Tuile musique glissée par sa partie visible : dessinée au-dessus de l'Explorateur pendant le glisser, posée en (5, 6) ; disposition remise ensuite (`drop … Ok(Cell …)`) | `int-e3-before.png`, `int-e3-mid.png`, `int-e3-after.png` |

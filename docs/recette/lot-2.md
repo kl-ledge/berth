@@ -16,9 +16,9 @@ Commandes au banc : `tools/win-test/bt` et des scripts PowerShell (rectangles de
 ## Builds recettés
 
 - **Build de debug du banc** (identité `dev.berth.app.dev`) : lignes 1 à 24. Il a été reconstruit après chaque correction trouvée pendant la recette.
-- **Release installée** : lignes 25 à 32 au premier passage, lignes 34 à 37 au tour de corrections, sur `C:\Users\Desan\AppData\Local\Berth\berth.exe`.
+- **Release installée** : lignes 25 à 32 au premier passage, lignes 34 à 37 au tour de corrections, sur `%LOCALAPPDATA%\Berth\berth.exe`.
   - Construite depuis `9b1f7e2`, la tête du code après le tour de corrections ; les commits de documentation qui suivent ne touchent pas au code.
-  - Installeur : `C:\Users\Desan\Downloads\Berth_0.1.0_x64-setup-lot2.exe`, 3 889 318 octets, sha256 `1b092da6…68cd8e`.
+  - Installeur : `%USERPROFILE%\Downloads\Berth_0.1.0_x64-setup-lot2.exe`, 3 889 318 octets, sha256 `1b092da6…68cd8e`.
   - Le premier passage (lignes 25 à 32) a tourné sur la release de `a8fd4c8` (installeur de 3 882 159 octets), remplacée au tour de corrections.
   - La seule alerte de Tauri porte sur l'identifiant `dev.berth.app` (conflit sous macOS, sans effet sous Windows).
   - Avec l'accord du propriétaire, le banc a lancé l'installeur (`/S`, code 0). Il a remplacé le Berth 0.1.0 du lot 1.
@@ -65,7 +65,7 @@ Captures : `captures/lot-2/`. Les lignes sans capture nomment la preuve relevée
 | 25 | « Redémarrer… » (release) | Une confirmation au premier plan ; Annuler ne fait rien | Boîte « Berth », « Redémarrer maintenant ? », au premier plan ; Échap l'a fermée, rien n'a redémarré | `l2-22-restart-confirm.png` |
 | 26 | Installation (release) | `/S` remplace le Berth installé | Code 0 ; `berth.exe` 14 867 968 octets, daté de la construction | sans capture ; preuve : taille et date du fichier |
 | 27 | Pas de console (release) | `windows_subsystem` : aucune console | Enfants du processus : la garde et WebView2, aucun `conhost` | sans capture ; preuve : `Win32_Process` |
-| 28 | Démarrage par la valeur Run (release) | `Berth` = chemin installé ; lancé par cette commande, Berth démarre | Run `Berth` = `"C:\Users\Desan\AppData\Local\Berth\berth.exe"` ; lancé par cette commande : barres, réserves, garde, tuiles | sans capture ; preuve : registre, `bt wins`, journal |
+| 28 | Démarrage par la valeur Run (release) | `Berth` = chemin installé ; lancé par cette commande, Berth démarre | Run `Berth` = `"%LOCALAPPDATA%\Berth\berth.exe"` ; lancé par cette commande : barres, réserves, garde, tuiles | sans capture ; preuve : registre, `bt wins`, journal |
 | 29 | Réglages du propriétaire (release) | Version 1 lue et migrée vers la version 2 ; fichier non réécrit tant que rien ne change | Tuiles, surface et ville du propriétaire en place ; `settings.json` toujours en version 1 sur le disque (écrit au premier changement) ; copie de sauvegarde gardée hors du dépôt | sans capture ; preuve : fichier de réglages |
 | 30 | Quitter puis relancer (release) | Comme la ligne 16 | « Quitter Berth » : `guard: parent exited cleanly` ; relancé 0,6 s après : barres à y = 0, réserves correctes | sans capture ; preuve : journal, `bt wins`, `bt mon` |
 | 31 | Processus tué (release) | La garde rend la barre native | `taskkill /F` : `guard: parent exited, restored 3 action(s)` en moins de 3 s ; état de référence revenu | sans capture ; preuve : journal, `bt mon` |

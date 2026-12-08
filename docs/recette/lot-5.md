@@ -10,7 +10,7 @@ Machine :
 
 ## Build recetté
 
-- **La release installée de la branche d'intégration `integration/lots-2-5`** : `C:\Users\Desan\AppData\Local\Berth\berth.exe`.
+- **La release installée de la branche d'intégration `integration/lots-2-5`** : `%LOCALAPPDATA%\Berth\berth.exe`.
   - Elle réunit les lots 2 à 5. Dans cette intégration, le schéma de réglages du lot 5 est en v4 (le lot 3 garde la v3).
   - Ce n'est pas un build de debug de `feat/lot-5` seule.
 - Le Berth installé n'a pas été arrêté pour ces scénarios ; seul le scénario 10 l'a été, au banc d'intégration.

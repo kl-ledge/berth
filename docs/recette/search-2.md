@@ -2,7 +2,7 @@
 
 Date : 2026-12-07, de 14:50 à 14:53, sur la machine du propriétaire, avec son accord (« Tu as mon go vasy »). Il était présent : le banc a été court, et seules ses propres fenêtres de test ont été touchées.
 
-Build : la release de `integration/search-2` à `9d0efa5` (`C:\Users\Desan\AppData\Local\Temp\berth-int-target\release\berth.exe`), lancée depuis son dossier de build. Barrière verte avant le banc. Le Berth installé (`main` à `5c30ee2`) a seulement été arrêté pendant le banc : il n'a été ni remplacé ni réinstallé.
+Build : la release de `integration/search-2` à `9d0efa5` (`%TEMP%\berth-int-target\release\berth.exe`), lancée depuis son dossier de build. Barrière verte avant le banc. Le Berth installé (`main` à `5c30ee2`) a seulement été arrêté pendant le banc : il n'a été ni remplacé ni réinstallé.
 
 Machine : la même que dans `fixes-lots-2-3-5.md`. Aucune échelle, aucun fond d'écran, aucun thème de Windows changé. Win+D n'a pas été utilisé, et Explorer n'a pas été redémarré.
 
