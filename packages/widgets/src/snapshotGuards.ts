@@ -15,6 +15,7 @@ import type {
   SettingsView,
   Snapshot,
   TileView,
+  UpdateView,
   WeatherView,
   WindowsView,
 } from "./snapshot";
@@ -182,6 +183,21 @@ function isMedia(value: unknown): value is MediaState {
   );
 }
 
+function isUpdate(value: unknown): value is UpdateView {
+  if (!isRecord(value)) return false;
+  switch (value.state) {
+    case "idle":
+    case "checking":
+    case "failed":
+      return true;
+    case "downloading":
+    case "ready":
+      return typeof value.version === "string";
+    default:
+      return false;
+  }
+}
+
 /**
  * Checks that a value coming over IPC has the shape of a {@link Snapshot}.
  * @param value - Anything received from the Rust side.
@@ -201,6 +217,7 @@ export function isSnapshot(value: unknown): value is Snapshot {
     isWindows(value.windows) &&
     isRecord(value.widgets) &&
     !Array.isArray(value.widgets) &&
-    typeof value.appVersion === "string"
+    typeof value.appVersion === "string" &&
+    isUpdate(value.update)
   );
 }

@@ -149,5 +149,8 @@
     "taken": []
   },
   "widgets": {},
-  "appVersion": "0.1.0"
+  "appVersion": "0.1.0",
+  "update": {
+    "state": "idle"
+  }
 }

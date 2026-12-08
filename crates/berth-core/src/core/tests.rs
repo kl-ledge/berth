@@ -39,6 +39,18 @@ pub(super) fn cell_of(core: &Core, id: InstanceId) -> Cell {
 }
 
 #[test]
+fn update_state_reaches_the_snapshot() {
+    let mut core = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
+    assert_eq!(core.snapshot().update, crate::update::UpdateView::Idle);
+    let ready = crate::update::UpdateView::Ready {
+        version: "0.3.0".into(),
+    };
+    core.set_update(ready.clone());
+    assert_eq!(core.snapshot().update, ready);
+    assert_eq!(core.update(), &ready);
+}
+
+#[test]
 fn search_hotkey_setting_and_state_reach_the_snapshot() {
     let mut core = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
     assert_eq!(core.snapshot().search.hotkey, HotkeyState::Off);

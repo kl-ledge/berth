@@ -17,6 +17,7 @@ pub mod publish_gate;
 pub mod search;
 pub mod settings;
 pub mod snapshot;
+pub mod update;
 pub mod weather;
 
 /// Version of the settings file schema written by this build.

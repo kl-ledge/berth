@@ -24,3 +24,21 @@ test("the top and bottom halves are known place names", () => {
   expect(isSnapshot({ ...fixture, windows: { taken: ["topHalf", "bottomHalf"] } })).toBe(true);
   expect(isSnapshot({ ...fixture, windows: { taken: ["leftThird"] } })).toBe(false);
 });
+
+test("the five update states pass the check", () => {
+  for (const update of [
+    { state: "idle" },
+    { state: "checking" },
+    { state: "downloading", version: "0.3.0" },
+    { state: "ready", version: "0.3.0" },
+    { state: "failed" },
+  ]) {
+    expect(isSnapshot({ ...fixture, update })).toBe(true);
+  }
+});
+
+test("a missing or malformed update state fails the check", () => {
+  expect(isSnapshot({ ...fixture, update: undefined })).toBe(false);
+  expect(isSnapshot({ ...fixture, update: { state: "ready" } })).toBe(false);
+  expect(isSnapshot({ ...fixture, update: { state: "installing" } })).toBe(false);
+});

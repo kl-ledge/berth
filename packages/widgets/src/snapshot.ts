@@ -275,6 +275,17 @@ export interface MediaState {
   artId: string | null;
 }
 
+/**
+ * Where Berth's own update stands: nothing pending, asking the release feed,
+ * a newer version downloading, one ready to install, or the last try failed.
+ */
+export type UpdateView =
+  | { state: "idle" }
+  | { state: "checking" }
+  | { state: "downloading"; version: string }
+  | { state: "ready"; version: string }
+  | { state: "failed" };
+
 /** Everything a view renders from. */
 export interface Snapshot {
   settings: SettingsView;
@@ -288,4 +299,5 @@ export interface Snapshot {
   /** Per-widget data by kind; each widget owns the shape of its entry. */
   widgets: Record<string, unknown>;
   appVersion: string;
+  update: UpdateView;
 }

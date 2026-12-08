@@ -13,6 +13,7 @@ use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
 use crate::placement::PlaceKey;
 use crate::settings::{Place, Surface};
+use crate::update::UpdateView;
 use crate::weather::WeatherView;
 
 /// The user settings the views may display.
@@ -135,4 +136,6 @@ pub struct Snapshot {
     pub widgets: BTreeMap<WidgetKind, serde_json::Value>,
     /// Berth version string.
     pub app_version: String,
+    /// Where Berth's own update stands.
+    pub update: UpdateView,
 }
