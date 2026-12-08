@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { intents } from "../../../lib/ipc";
 import type { OutputView, StatusView } from "../../../lib/snapshot";
+import { volumeLevel } from "../glyphs";
 import { VolumeIcon } from "../icons";
 import { send } from "../send";
 import { Glyph } from "./Chip";
@@ -104,7 +105,7 @@ export function SoundModule({ status, onClose }: SoundModuleProps) {
         labelId={titleId}
         value={volume?.percent ?? 0}
         disabled={volume === null || outputs.length === 0}
-        icon={<VolumeIcon muted={volume?.muted ?? false} />}
+        icon={<VolumeIcon level={volume ? volumeLevel(volume) : "silent"} />}
         onInput={(percent) => send("set_volume", intents.setVolume(percent))}
       />
       {expanded ? (

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { intents } from "../../lib/ipc";
 import type { ActiveApp } from "../../lib/snapshot";
 import { BerthLogo } from "./icons";
+import { PixelImage } from "./PixelImage";
 import { AppMenu } from "./menus/AppMenu";
 import { BerthMenu } from "./menus/BerthMenu";
 import { HelpMenu } from "./menus/HelpMenu";
@@ -132,7 +133,7 @@ export function LeftMenus({ app, pct, menus }: LeftMenusProps) {
       {app ? (
         <>
           <button {...trigger("app")} className="bb berth-bar-app">
-            {icon ? <img className="berth-bar-icon" src={icon} alt="" /> : null}
+            {icon ? <PixelImage src={icon} zoom={pct / 100} /> : null}
             <span>{app.name}</span>
           </button>
           <button {...trigger("window")}>Fenêtre</button>

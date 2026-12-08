@@ -80,6 +80,35 @@ test("the pictograms follow the readouts; no battery, no battery pictogram", asy
   expect(screen.getByRole("button", { name: /, batterie 80 %$/ }).querySelector('[data-icon="battery"]')).not.toBeNull();
 });
 
+test("the speaker follows the volume level, from no wave to three", async () => {
+  const levels: string[] = [];
+  for (const percent of [0, 20, 50, 90]) {
+    fake.bar = { ...fake.bar, status: { ...CONTROL_STATUS, volume: { percent, muted: false } } };
+    await renderBar();
+    const speaker = screen.getByRole("group", { name: "État du système" }).querySelector('[data-icon="volume"]');
+    levels.push(`${speaker?.getAttribute("data-level")}:${speaker?.querySelectorAll('[data-part="wave"]').length}`);
+    cleanup();
+  }
+  expect(levels).toEqual(["silent:0", "low:1", "medium:2", "high:3"]);
+});
+
+test("the pictograms cover whole device pixels: at 125 % with the bar at 110 %, 22 of them", async () => {
+  Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: 1.25 });
+  fake.pct = 110;
+  try {
+    await renderBar();
+    const icons = screen.getByRole("group", { name: "État du système" }).querySelectorAll("svg");
+    expect(icons.length).toBeGreaterThan(0);
+    for (const icon of icons) {
+      expect(icon.getAttribute("viewBox")).toBe("0 0 22 22");
+      // 22 device pixels over 1.25 × 1.1 device pixels per CSS pixel of the zoomed bar.
+      expect(Number(icon.getAttribute("width"))).toBeCloseTo(22 / 1.375, 6);
+    }
+  } finally {
+    Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: 1 });
+  }
+});
+
 test("a Settings page opened from the panel folds it without giving the foreground back", async () => {
   await renderBar();
   for (const name of ["Mélangeur de volume", "Réseau"]) {

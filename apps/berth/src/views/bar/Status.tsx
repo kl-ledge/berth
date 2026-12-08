@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { Brightness, StatusView } from "../../lib/snapshot";
 import { ControlCenter, type ClosedBy } from "./control/ControlCenter";
 import { statusButtonLabel } from "./control/labels";
+import { volumeLevel } from "./glyphs";
 import { BatteryIcon, NetworkIcon, VolumeIcon } from "./icons";
 import type { OpenMenuState } from "./useOpenMenu";
 
@@ -63,9 +64,9 @@ export function Status({ status, brightness, pct, menus }: StatusProps) {
         onClick={toggle}
         onKeyDown={onKeyDown}
       >
-        {status.volume ? <VolumeIcon muted={status.volume.muted} /> : null}
-        <NetworkIcon network={status.network} />
-        {status.battery ? <BatteryIcon percent={status.battery.percent} /> : null}
+        {status.volume ? <VolumeIcon level={volumeLevel(status.volume)} zoom={pct / 100} /> : null}
+        <NetworkIcon network={status.network} zoom={pct / 100} />
+        {status.battery ? <BatteryIcon percent={status.battery.percent} zoom={pct / 100} /> : null}
       </button>
       {panelOpen
         ? createPortal(

@@ -1,17 +1,72 @@
+import { useRef } from "react";
+import { pixelGrid } from "../../lib/pixels";
 import type { NetworkView } from "../../lib/snapshot";
+import { useDevicePixelRatio } from "../../lib/useDevicePixelRatio";
+import { usePixelSnap } from "../../lib/usePixelSnap";
+import { batteryGlyph, networkGlyph, volumeGlyph, type Glyph, type VolumeLevel } from "./glyphs";
 
-/** Stroke attributes shared by the status pictograms: 16 px, 1.8 stroke, as in the mockup. */
-const STROKE = {
-  width: 16,
-  height: 16,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.8,
-  strokeLinecap: "round",
-  strokeLinejoin: "round",
-  "aria-hidden": true,
-} as const;
+/** The status pictograms' side in CSS pixels, before any scale, as in the mockup. */
+const ICON_SIZE = 16;
+/** How faint a Wi-Fi bar the signal does not reach is, as Windows draws it. */
+const DIM_OPACITY = 0.3;
+
+/** What every status pictogram takes besides its readout. */
+interface ScaleProps {
+  /**
+   * The CSS `zoom` of the surface it is drawn on: the bar scale over 100 inside the bar,
+   * 1 in a panel drawn outside the bar's zoom. Default 1.
+   */
+  zoom?: number;
+}
+
+/**
+ * A glyph on a box of whole device pixels: the screen's ratio times `zoom` gives the
+ * device pixels per CSS pixel, the box is sized so it covers a whole number of them, the
+ * view box counts them one by one, and the content moves by less than a pixel to start on
+ * one (`usePixelSnap`).
+ * @param props - `glyph`: draws the pictogram on its grid; `zoom`: see {@link ScaleProps};
+ * `level`: a `data-level` for the speaker.
+ * @returns The decorative pictogram.
+ */
+function Pictogram({ glyph, zoom = 1, level }: { glyph: (grid: ReturnType<typeof pixelGrid>) => Glyph; level?: string } & ScaleProps) {
+  const grid = pixelGrid(ICON_SIZE, useDevicePixelRatio() * zoom);
+  const svg = useRef<SVGSVGElement>(null);
+  const content = useRef<SVGGElement>(null);
+  // The view box counts device pixels, so the shift goes in as is.
+  usePixelSnap(svg, (x, y) => content.current?.setAttribute("transform", `translate(${x} ${y})`));
+  const { name, parts } = glyph(grid);
+  return (
+    <svg
+      ref={svg}
+      aria-hidden="true"
+      data-icon={name}
+      data-level={level}
+      width={grid.css}
+      height={grid.css}
+      viewBox={`0 0 ${grid.px} ${grid.px}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={grid.stroke}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      overflow="visible"
+      style={{ flex: "none" }}
+    >
+      <g ref={content}>
+        {parts.map((part, i) => (
+          <path
+            key={i}
+            d={part.d}
+            data-part={part.role}
+            fill={part.fill ? "currentColor" : undefined}
+            stroke={part.fill ? "none" : undefined}
+            opacity={part.dim ? DIM_OPACITY : undefined}
+          />
+        ))}
+      </g>
+    </svg>
+  );
+}
 
 /**
  * Berth's logo: three coral blocks, 16 px.
@@ -28,52 +83,29 @@ export function BerthLogo() {
 }
 
 /**
- * The speaker, crossed out when muted.
- * @param props - `muted`: whether the sound is off.
+ * The speaker, with one to three waves by level, none at 0, crossed out when muted.
+ * @param props - `level`: from `volumeLevel`; `zoom`: see {@link ScaleProps}.
  * @returns The decorative pictogram.
  */
-export function VolumeIcon({ muted }: { muted: boolean }) {
-  return (
-    <svg {...STROKE} data-icon={muted ? "muted" : "volume"}>
-      <path d="M4 10v4h4l5 4V6l-5 4z" />
-      <path d={muted ? "M17 10l4 4M21 10l-4 4" : "M17 9a4 4 0 010 6"} />
-    </svg>
-  );
-}
-
-/** The path of each network pictogram; an unknown state wears the wired one. */
-const NETWORK_PATHS: Record<NetworkView["kind"], string> = {
-  wired: "M9 3h6v5H9zM4 16h5v5H4zM15 16h5v5h-5zM12 8v4M6.5 16v-4h11v4",
-  wifi: "M2.5 9a14 14 0 0119 0M5.5 12.5a9.5 9.5 0 0113 0M8.5 16a5 5 0 017 0M12 19.5h.01",
-  offline: "M2.5 9a14 14 0 0119 0M5.5 12.5a9.5 9.5 0 0113 0M8.5 16a5 5 0 017 0M12 19.5h.01M3 3l18 18",
-  unknown: "M9 3h6v5H9zM4 16h5v5H4zM15 16h5v5h-5zM12 8v4M6.5 16v-4h11v4",
-};
-
-/**
- * The network's pictogram: cable, Wi-Fi, or Wi-Fi struck out when offline.
- * @param props - `network`: the connectivity to draw.
- * @returns The decorative pictogram.
- */
-export function NetworkIcon({ network }: { network: NetworkView }) {
-  const kind = network.kind === "unknown" ? "wired" : network.kind;
-  return (
-    <svg {...STROKE} data-icon={kind}>
-      <path d={NETWORK_PATHS[network.kind]} />
-    </svg>
-  );
+export function VolumeIcon({ level, zoom }: { level: VolumeLevel } & ScaleProps) {
+  return <Pictogram glyph={(grid) => volumeGlyph(level, grid)} zoom={zoom} level={level} />;
 }
 
 /**
- * The battery, filled to its charge.
- * @param props - `percent`: the charge, 0 to 100.
+ * The network's pictogram: cable, Wi-Fi by signal strength, or a faint Wi-Fi struck out
+ * when offline. An unknown state wears the cable.
+ * @param props - `network`: the connectivity to draw; `zoom`: see {@link ScaleProps}.
  * @returns The decorative pictogram.
  */
-export function BatteryIcon({ percent }: { percent: number }) {
-  const fill = (Math.min(100, Math.max(0, percent)) / 100) * 11;
-  return (
-    <svg {...STROKE} data-icon="battery">
-      <path d="M3 8h15v8H3zM21 11v2" />
-      {fill > 0 ? <rect x="5" y="10" width={fill} height="4" rx="0.5" fill="currentColor" stroke="none" /> : null}
-    </svg>
-  );
+export function NetworkIcon({ network, zoom }: { network: NetworkView } & ScaleProps) {
+  return <Pictogram glyph={(grid) => networkGlyph(network, grid)} zoom={zoom} />;
+}
+
+/**
+ * The battery, filled to its charge in whole pixels.
+ * @param props - `percent`: the charge, 0 to 100; `zoom`: see {@link ScaleProps}.
+ * @returns The decorative pictogram.
+ */
+export function BatteryIcon({ percent, zoom }: { percent: number } & ScaleProps) {
+  return <Pictogram glyph={(grid) => batteryGlyph(percent, grid)} zoom={zoom} />;
 }
