@@ -67,7 +67,7 @@ const AIRCRAFT = {
     total: 4,
     aircraft: [
       plane("BAW876", "British Airways", "Bruxelles", "Londres", 11300, 880, 105, 2.4, 40),
-      plane("RYR4TK", "Ryanair", "Charleroi", "Dublin", 3650, 620, 250, 6.1, 200),
+      plane("RYR4TK", "Ryanair", "Beauvais", "Dublin", 3650, 620, 250, 6.1, 200),
       plane("EJU52QP", "easyJet", null, null, 1900, 480, 75, 8.7, 300),
       plane("DLH9AC", "Lufthansa", "Francfort", "Londres", 10650, 840, 290, 9.4, 120),
     ],

@@ -24,7 +24,7 @@ Commandes au banc : `tools/win-test/bt` et des scripts PowerShell (rectangles de
   - Avec l'accord du propriétaire, le banc a lancé l'installeur (`/S`, code 0). Il a remplacé le Berth 0.1.0 du lot 1.
 - Un premier installeur, construit depuis `3b752a8` avant les cinq corrections, a été installé puis remplacé. Il n'est plus en service.
 
-Réglages : ceux du propriétaire, en version 1 (translucide, widgets à 125 %, Courcelles). Ils ont été sauvegardés avant l'installation. Ceux du build de debug ont aussi été sauvegardés : pendant la recette, le propriétaire a retiré ses tuiles et épinglages de debug, et cinq tuiles ont été remises.
+Réglages : ceux du propriétaire, en version 1 (translucide, widgets à 125 %, sa ville). Ils ont été sauvegardés avant l'installation. Ceux du build de debug ont aussi été sauvegardés : pendant la recette, le propriétaire a retiré ses tuiles et épinglages de debug, et cinq tuiles ont été remises.
 
 ## Résultats
 

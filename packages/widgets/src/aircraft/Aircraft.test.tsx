@@ -28,7 +28,7 @@ const sky: AircraftView = {
   radiusKm: 10,
   aircraft: [
     plane("BAW876", 2.4),
-    plane("RYR4TK", 6.1, { airline: "Ryanair", origin: "Charleroi", destination: "Dublin" }),
+    plane("RYR4TK", 6.1, { airline: "Ryanair", origin: "Beauvais", destination: "Dublin" }),
     plane("EJU52QP", 8.7, { airline: "easyJet", origin: null, destination: null }),
     plane("DLH9AC", 9.4),
   ],
@@ -72,7 +72,7 @@ test("wide lists the three nearest with route, altitude, speed and airline", () 
   expect(screen.getByText("Au-dessus · 4 avions")).toBeTruthy();
   expect(screen.getByText("rayon 10 km")).toBeTruthy();
   expect(screen.getByText("Bruxelles → Londres")).toBeTruthy();
-  expect(screen.getByText("Charleroi → Dublin")).toBeTruthy();
+  expect(screen.getByText("Beauvais → Dublin")).toBeTruthy();
   expect(screen.getByText("11\u202f300 m · 880 km/h · British Airways", exact)).toBeTruthy();
   expect(screen.getByText("easyJet")).toBeTruthy();
   expect(screen.queryByText("DLH9AC")).toBeNull();
