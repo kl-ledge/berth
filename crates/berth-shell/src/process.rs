@@ -86,13 +86,21 @@ pub(crate) fn image_path(pid: u32) -> Option<String> {
     Some(String::from_utf16_lossy(&path[..len as usize]))
 }
 
+/// Process id of the owner of `window` (a raw `HWND`); `None` when the window is gone.
+///
+/// One `GetWindowThreadProcessId`. It does not open the process.
+pub(crate) fn window_pid(window: isize) -> Option<u32> {
+    let mut pid = 0u32;
+    // SAFETY: `pid` is a valid out-pointer; a stale handle leaves it at 0.
+    // https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getwindowthreadprocessid
+    unsafe { GetWindowThreadProcessId(HWND(window as *mut _), Some(&mut pid)) };
+    (pid != 0).then_some(pid)
+}
+
 /// Full path of the executable of the process that owns `window` (a raw `HWND`); `None`
 /// when the window is gone or Windows does not say.
 pub(crate) fn window_image_path(window: isize) -> Option<String> {
-    let mut pid = 0u32;
-    // SAFETY: `pid` is a valid out-pointer; a stale handle leaves it at 0.
-    unsafe { GetWindowThreadProcessId(HWND(window as *mut _), Some(&mut pid)) };
-    (pid != 0).then(|| image_path(pid)).flatten()
+    window_pid(window).and_then(image_path)
 }
 
 /// How waiting on a process ended.

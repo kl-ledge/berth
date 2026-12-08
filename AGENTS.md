@@ -45,7 +45,7 @@ Run the narrowest command that covers the change. `tools/check.sh` is the full g
 | Command | Where it works |
 |---|---|
 | `cargo fmt --all -- --check` | any OS. Verified. |
-| `cargo test -p berth-core` | any OS. Verified: 82 unit tests + `tests/snapshot_fixture.rs`. |
+| `cargo test -p berth-core` | any OS. Verified: 327 unit tests + `tests/snapshot_fixture.rs`. |
 | `cargo clippy -p berth-core --all-targets -- -D warnings` | any OS. Verified. |
 | `cargo doc -p berth-core --no-deps` | any OS. Verified, no warnings. |
 | `cargo test -p berth-shell` and `cargo clippy -p berth-shell --all-targets -- -D warnings` | Linux compiles the empty crate and runs 0 tests. That is not shell coverage. |

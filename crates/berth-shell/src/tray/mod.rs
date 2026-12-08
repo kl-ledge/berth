@@ -9,13 +9,16 @@
 
 mod click;
 mod data;
-mod identity;
+mod entry;
 mod notify;
 mod relay;
 mod restart;
 mod spy;
-mod sweep;
 mod window;
+
+/// An icon, named as its application names it: its window and its identifier.
+#[doc(inline)]
+pub use berth_core::bar::IconId as TrayIconId;
 
 use std::io;
 use std::sync::mpsc::{self, Sender};
@@ -25,15 +28,6 @@ use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::PostThreadMessageW;
 
 use spy::{Request, WM_REQUESTS, WM_STOP};
-
-/// An icon, named as its application names it: its window and its identifier.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct TrayIconId {
-    /// The application window that receives the icon's clicks (a raw `HWND`).
-    pub window: isize,
-    /// The application's identifier of the icon (`uID`).
-    pub uid: u32,
-}
 
 /// What is known of an icon.
 #[derive(Debug, Clone, PartialEq, Eq)]

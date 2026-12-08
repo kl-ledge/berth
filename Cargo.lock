@@ -278,6 +278,7 @@ dependencies = [
 name = "berth-shell"
 version = "0.1.0"
 dependencies = [
+ "berth-core",
  "serde",
  "serde_json",
  "tempfile",

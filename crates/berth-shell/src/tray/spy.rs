@@ -9,7 +9,9 @@ use std::collections::HashMap;
 use std::io;
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender};
+use std::time::Instant;
 
+use berth_core::bar::{Sweep, RESTART_CALL_LOG_CAP};
 use windows::core::w;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
@@ -23,9 +25,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use super::data::{forwards_posted, CopyData, Entry};
 use super::notify::copy_data;
 use super::relay::explorer_tray;
-use super::restart::{finish_sweep, mark_restart};
-use super::sweep::Sweep;
-use super::window::{self, keep_on_top, TOPMOST_TIMER};
+use super::restart::{finish_sweep, mark_restart, prune_gone};
+use super::window::{self, keep_on_top, PRUNE_TIMER, TOPMOST_TIMER};
 use super::{click, TrayClick, TrayEvent, TrayIconId};
 use crate::log::log_line;
 use crate::taskbar::rebroadcast_taskbar_created;
@@ -63,6 +64,12 @@ thread_local! {
     static ON_EVENT: RefCell<Option<OnEvent>> = const { RefCell::new(None) };
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
     pub(super) static SWEEP: RefCell<Sweep> = RefCell::new(Sweep::default());
+    /// Lines of `tray: restart call` still allowed in the sweep under way.
+    static TRACE_LEFT: Cell<usize> = const { Cell::new(0) };
+    /// When the sweep under way started, for the `+{ms}` of a restart-trace line.
+    static SWEEP_AT: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// Clock of this thread: icon ages are milliseconds since the first read.
+    static TRAY_CLOCK: Instant = Instant::now();
     /// The spy window now; [`Request::Recollect`] replaces it.
     static SPY: Cell<HWND> = Cell::new(HWND::default());
     /// Set while the spy broadcasts `TaskbarCreated`: a broadcast reaches the sender's own
@@ -184,6 +191,39 @@ fn broadcast() {
     OWN_BROADCAST.set(false);
 }
 
+/// Milliseconds since this thread's clock started (its first read).
+pub(super) fn now_ms() -> u64 {
+    TRAY_CLOCK.with(|start| u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX))
+}
+
+/// Starts the restart trace for a sweep that just began: 200 lines, timed from now.
+pub(super) fn begin_restart_trace() {
+    TRACE_LEFT.set(RESTART_CALL_LOG_CAP);
+    SWEEP_AT.set(Some(Instant::now()));
+}
+
+/// Milliseconds since [`begin_restart_trace`], or 0 when no sweep was traced.
+pub(super) fn restart_trace_elapsed_ms() -> u64 {
+    SWEEP_AT.with(|at| {
+        at.get()
+            .map(|start| u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX))
+            .unwrap_or(0)
+    })
+}
+
+/// Takes one of the sweep's trace lines. False once the 200 lines of one sweep are used.
+pub(super) fn take_restart_trace_line() -> bool {
+    TRACE_LEFT.with(|left| {
+        let remaining = left.get();
+        if remaining == 0 {
+            false
+        } else {
+            left.set(remaining - 1);
+            true
+        }
+    })
+}
+
 /// Calls the owner's callback, holding no borrow: it may take a while or ask for a click.
 pub(super) fn emit(event: TrayEvent) {
     if let Some(on_event) = ON_EVENT.with_borrow(Clone::clone) {
@@ -218,6 +258,10 @@ unsafe extern "system" fn window_proc(
         }
         WM_TIMER if wparam.0 == SWEEP_TIMER => {
             finish_sweep(window);
+            LRESULT(0)
+        }
+        WM_TIMER if wparam.0 == PRUNE_TIMER => {
+            prune_gone();
             LRESULT(0)
         }
         // Explorer's own broadcast: the earliest sign of its restart, before the

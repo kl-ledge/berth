@@ -20,6 +20,11 @@ use crate::hidden_window;
 const TOPMOST_MS: u32 = 100;
 /// The timer that puts the spy back on top.
 pub(super) const TOPMOST_TIMER: usize = 1;
+/// How often an icon whose owner window is gone is dropped. The bench allows 90 s, so a
+/// minute leaves a margin and stays quiet while a sweep is running.
+const PRUNE_MS: u32 = 60_000;
+/// The timer that drops those icons. Distinct from [`TOPMOST_TIMER`] and the sweep timer.
+pub(super) const PRUNE_TIMER: usize = 3;
 
 /// Registers the class `Shell_TrayWnd` in this process and creates the spy: a tool window
 /// (out of Alt+Tab), topmost, never shown, put back on top by [`TOPMOST_TIMER`].
@@ -32,7 +37,10 @@ pub(super) fn create(window_proc: WNDPROC) -> io::Result<HWND> {
         WS_POPUP,
     )?;
     // SAFETY: the window is this thread's; no callback, so WM_TIMER is posted.
-    unsafe { SetTimer(Some(window), TOPMOST_TIMER, TOPMOST_MS, None) };
+    unsafe {
+        SetTimer(Some(window), TOPMOST_TIMER, TOPMOST_MS, None);
+        SetTimer(Some(window), PRUNE_TIMER, PRUNE_MS, None);
+    }
     keep_on_top(window);
     Ok(window)
 }
@@ -42,6 +50,7 @@ pub(super) fn destroy(window: HWND) {
     // SAFETY: the timer and the window are this thread's and released once.
     unsafe {
         let _ = KillTimer(Some(window), TOPMOST_TIMER);
+        let _ = KillTimer(Some(window), PRUNE_TIMER);
         let _ = DestroyWindow(window);
     }
 }
