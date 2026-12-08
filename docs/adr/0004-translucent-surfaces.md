@@ -118,3 +118,11 @@ Status: decided by the owner on 2026-12-08 (« Oui, comme le dock », then « D�
 - **Measured** (debug build, translucent, dark, Wallpaper Engine running). External test first: the accent put on the installed bar from another process gave 0 flat frames out of 300; taken off, 107 and 121 out of 150. With the change: 0 flat frames out of 150 on bar 1 (twice), on bar 2 and on a tile, and again after a bar menu opened and closed (the glass comes off and goes back on). The blur is real (the wallpaper's colours show through it), not the black rectangle the 2026-12-06 trial saw on a tile.
 - **Consequences.** The rejection of « blur (accent) » above stands for that first trial only. The accent has almost no DWM shadow (`docs/recette/dock-accent.md`): translucent tiles lose most of theirs. The accent is undocumented and may change with a Windows update; the acrylic fallback stays. Not measured: light theme, liquid, transparency effects off, energy saver.
 
+## 2026-12-08: a denser light tint behind the translucent strip
+
+Status: decided by the owner on 2026-12-08 (« Oui, dans la 0.3.1 »), measured on the machine the same day.
+
+- **Context.** Under the accent blur (section above), the light theme's translucent strip kept the tiles' card at 70 %. Over the owner's wallpaper, the date's secondary ink measured 2.83 to 2.86:1, under the acrylic's 3.25 to 3.43:1.
+- **Decision.** In light only, the translucent strip wears the card at 80 % (`--bar-translucent-fill` in `berth.css`), the tint the light liquid tiles already use. Dark, the tiles and the panels do not change. 80 % is the lowest step tried that clears 3:1 with some room. The strip stays visibly see-through, like the tiles, rather than going to the liquid strip's 92 %.
+- **Measured** (debug build with `BERTH_THEME_TRIAL=light`, translucent, Wallpaper Engine running, owner's wallpaper; secondary ink taken as the fourth darkest pixel of the date, background as the median, ten captures a second apart). Bar 1 (125 %): 70 % gives 2.83 to 2.86:1, 80 % gives 3.58 to 3.61:1. Bar 2 (150 %, portrait) at 80 %: 3.52:1. The clock (primary ink) at 80 %: 10.83:1.
+- **Consequences.** The light strip is a little more solid than the light translucent tiles. Over a brighter wallpaper the date stays above these figures, since the tint is light; over a darker one it is not measured.

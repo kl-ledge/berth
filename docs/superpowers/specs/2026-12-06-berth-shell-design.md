@@ -81,6 +81,7 @@ Barre du haut (lot 2, R19, ADR 0004) :
 - La bande suit le réglage à chaud sur chaque écran : même acrylique, coins carrés (elle borde le haut de l'écran), seul le liseré du bas, comme dans les maquettes. En clair, le liseré du verre liquide prend la ligne du thème : le blanc à 26 % ne se voit pas sur un fond clair.
 - Les panneaux et menus de la barre sont dessinés dans la fenêtre de la barre, qui s'agrandit vers le bas quand l'un s'ouvre. L'acrylique couvrirait tout ce rectangle agrandi : la fenêtre la retire tant qu'un panneau est ouvert et la remet une fois repliée. Sans rien de flouté derrière, une teinte transparente au-dessus d'une fenêtre blanche fait tomber l'encre 2 sous 4,5:1 (panneau à 88 % : 3,55:1 en sombre). Donc : panneaux translucides opaques, panneaux de verre liquide dans la parure du verre liquide (reflet, bord, liseré) sur un fond plein, et la bande sur ce même fond plein tant que l'acrylique n'est pas revenue (Rust publie l'état de l'acrylique de chaque barre).
 - Translucide au repos garde la carte à 70 % : l'encre 2 de la date et du chevron reste sous 4,5:1 sur un fond d'écran clair en sombre, comme les tuiles du lot 1 (3,22:1 sombre, 3,98:1 clair).
+- En thème clair, la bande translucide passe à la carte à 80 % (comme les tuiles en verre liquide clair) : sous le flou du dock, la date était à 2,83:1 ; elle mesure 3,52 à 3,61:1 (ADR 0004).
 
 ## Barre du haut
 
