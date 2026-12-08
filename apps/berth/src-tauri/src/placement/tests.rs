@@ -3,7 +3,7 @@ use super::*;
 
 #[test]
 fn the_taken_indices_name_their_places() {
-    // Ctrl Alt ←, K, D and T; an index past the end is ignored.
+    // Ctrl Alt ←, K, D and Y; an index past the end is ignored.
     assert_eq!(
         taken_places(&[0, 7, 8, 12, 40]),
         vec![

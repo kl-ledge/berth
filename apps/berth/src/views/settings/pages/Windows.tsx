@@ -13,7 +13,7 @@ const SHORTCUTS: readonly (readonly [label: string, keys: string])[] = [
   ["Centrer", "Ctrl Alt ↓"],
   ["Quarts", "Ctrl Alt U I J K"],
   ["Tiers", "Ctrl Alt D F G"],
-  ["Deux tiers", "Ctrl Alt R T"],
+  ["Deux tiers", "Ctrl Alt R Y"],
 ];
 
 /** The keys of each place, to name those another application holds; `null` for a place with no chord. */
@@ -30,7 +30,7 @@ const KEYS: Record<PlaceKey, string | null> = {
   middleThird: "Ctrl Alt F",
   lastThird: "Ctrl Alt G",
   firstTwoThirds: "Ctrl Alt R",
-  lastTwoThirds: "Ctrl Alt T",
+  lastTwoThirds: "Ctrl Alt Y",
   topHalf: null,
   bottomHalf: null,
 };

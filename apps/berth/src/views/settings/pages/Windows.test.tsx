@@ -64,7 +64,7 @@ test("shortcuts are listed as in the mockup", () => {
     ["Centrer", "Ctrl Alt ↓"],
     ["Quarts", "Ctrl Alt U I J K"],
     ["Tiers", "Ctrl Alt D F G"],
-    ["Deux tiers", "Ctrl Alt R T"],
+    ["Deux tiers", "Ctrl Alt R Y"],
   ];
   expect(screen.getAllByRole("listitem")).toHaveLength(rows.length);
   for (const [label, keys] of rows) {
@@ -83,7 +83,7 @@ test("taken shortcuts are named", () => {
 
 test("taken thirds are named", () => {
   render(<Windows settings={settingsWith()} windows={{ taken: ["firstThird", "lastTwoThirds"] }} />);
-  expect(screen.getByText("Déjà utilisés par une autre application : Ctrl Alt D, Ctrl Alt T.")).toBeTruthy();
+  expect(screen.getByText("Déjà utilisés par une autre application : Ctrl Alt D, Ctrl Alt Y.")).toBeTruthy();
 });
 
 test("a place without a chord is not named", () => {

@@ -56,7 +56,7 @@ Two things in place before this lot stood in the way:
 Five more places, for portrait screens above all (Rulings refer to the lot 6 bis plan):
 
 - **Orientation** (Rulings 1 and 9). Thirds follow the screen's orientation, read from the monitor's bounds (`Orientation::of`, portrait when taller than wide; a square screen is landscape), not from the free zone, which changes shape with the dock or an app bar. On a portrait screen they are stacked and « first » is the top one; on a landscape screen they sit side by side and « first » is the left one. `target_rect` takes the orientation; halves, quarters, Fill and Centre ignore it.
-- **Chords** (Ruling 2): Ctrl Alt D F G for the first, middle and last third; Ctrl Alt R T for the first two thirds and the last two. They are appended to `PlaceKey::ALL` (so the existing chord indices do not move), registered with the others, shown on the « Fenêtres » page and reported when taken. No settings change (schema stays 5).
+- **Chords** (Ruling 2): Ctrl Alt D F G for the first, middle and last third; Ctrl Alt R Y for the first two thirds and the last two. The last two were on T until issue #26: another application on the owner's machine holds Ctrl Alt T, so Windows refused it. Y is the key beside T, above G and H, as R sits above D and F; AltGr+Y types nothing on Belgian AZERTY (E stays free: AltGr+E is « € »). They are appended to `PlaceKey::ALL` (so the existing chord indices do not move), registered with the others, shown on the « Fenêtres » page and reported when taken. No settings change (schema stays 5).
 - **Rounding** (Ruling 3). Along the split axis: `avail = len − 4m`, `base = avail / 3`, `r = avail % 3`; the remainder goes one pixel each to the last thirds (sizes `base`, `base + (r ≥ 2)`, `base + (r ≥ 1)`), as the right half takes its pixel. A two-thirds is the union of its two thirds and the margin between them, so the pieces tile the zone exactly. Across the axis the frame is the whole zone minus 2m. Values:
   - primary, 125 %, m = 12: widths 1264 (r = 0), x = 12, 1288, 2564; two thirds 2540 wide;
   - primary, gap 6 (m = 7): avail 3812, widths 1270, 1271, 1271, x = 7, 1284, 2562; first two thirds 2548 wide;
@@ -163,7 +163,7 @@ On the owner's machine (primary at 125 %, portrait at 150 %), with a test window
 
 Lot 6 bis (thirds), to run in task 5 of that lot; `bt fg` must still name the test window first:
 
-16. Ctrl Alt D F G R T on the primary: the frames of the Rounding list above at m = 12; then gap 6 (m = 7), Ctrl Alt F and G: `(1284, 47, 1271, 2021)` and `(2562, 47, 1271, 2021)`.
+16. Ctrl Alt D F G R Y on the primary: the frames of the Rounding list above at m = 12; then gap 6 (m = 7), Ctrl Alt F and G: `(1284, 47, 1271, 2021)` and `(2562, 47, 1271, 2021)`.
 17. The same five on the portrait screen at m = 15.
 18. The fixed-size window, Ctrl Alt D on the portrait screen: centred in the top third. A maximized test window, Ctrl Alt F: restored, then the middle third.
 19. Portrait drag:
@@ -171,7 +171,7 @@ Lot 6 bis (thirds), to run in task 5 of that lot; `bt fg` must still name the te
     - the two corners: the quarters;
     - the top: Fill;
     - the shared right edge: a third only after the dwell.
-20. Landscape drags unchanged: the primary's right edge gives the half and the corner quarters, as in scenario 7. AltGr on every placement key (D F G R T U I J K and E): none may lose its character on Belgian AZERTY; in a bench text box, AltGr+E types « € » and AltGr+R types what it typed before Berth.
+20. Landscape drags unchanged: the primary's right edge gives the half and the corner quarters, as in scenario 7. AltGr on every placement key (D F G R Y U I J K and E): none may lose its character on Belgian AZERTY; in a bench text box, AltGr+E types « € » and AltGr+R types what it typed before Berth.
 
 Ctrl drop zones (lot 6 bis, tasks 5 and 9; bench scenarios 10 to 15 of the plan):
 21. Ctrl drag on the primary: the layer covers `(0, 40, 3840, 2035)`, click-through, with one stroke at x = 1920; the left half's points give `(12, 52, 1902, 2011)` and the right half's `(1926, 52, 1902, 2011)`, corners and top included; release at (1000, 1000): `(12, 52, 1902, 2011)`. AltGr held instead of Ctrl: no layer.
