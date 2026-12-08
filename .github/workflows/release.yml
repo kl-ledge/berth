@@ -88,8 +88,8 @@ jobs:
       - name: JavaScript tests
         run: pnpm -r test
 
-      - name: Widget scaffold tests
-        run: node --test "tools/new-widget/*.test.mjs"
+      - name: Tool tests
+        run: node --test "tools/new-widget/*.test.mjs" "tools/version/*.test.mjs"
 
       # Same command as `tools/win/berth-win tauri build`: per-user NSIS, from apps/berth.
       - name: Build the installer
