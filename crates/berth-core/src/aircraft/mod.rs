@@ -1,4 +1,4 @@
-//! The aircraft widget's data, and the pure half of its two clients: the
+//! The aircraft widget's data and settings, and the pure half of its two clients: the
 //! adsb.lol positions around the house and the adsbdb.com routes by callsign.
 //!
 //! Nothing here touches the network; the app fetches the URLs built here,
@@ -15,7 +15,10 @@ use serde::{Deserialize, Serialize};
 
 pub use adsb::{parse_point, point_url, Contact};
 pub use cities::city_fr;
-pub use config::{AircraftConfig, Home, DEFAULT_RADIUS_KM};
+pub use config::{
+    clean_key, AircraftSettings, AircraftSettingsView, Coords, Home, DEFAULT_RADIUS_KM, RADIUS_KM_MAX,
+    RADIUS_KM_MIN,
+};
 pub use geo::{bearing_deg, distance_km, round_coord};
 pub use route::{airline_prefix, airline_url, parse_airline, parse_route, route_url, Route};
 
@@ -51,7 +54,7 @@ pub struct Plane {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum AircraftView {
-    /// Neither `aircraft.json` nor a weather place gives a position.
+    /// The settings give no position: no weather place to follow, or no house entered.
     Unset,
     /// The first answer is on its way.
     Loading,

@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::aircraft::AircraftSettings;
 use crate::bar::TrayKey;
 use crate::dock::{default_dock, DockEntry};
 use crate::layout::{Cell, Instance, InstanceId, MonitorId, Size, WidgetKind};
@@ -120,6 +121,8 @@ pub struct Settings {
     pub search_hotkey: bool,
     /// Margin around windows placed by Berth in pixels, within `0..=24`.
     pub window_gap: u16,
+    /// The aircraft widget's position, radius and adsb.lol key.
+    pub aircraft: AircraftSettings,
 }
 
 impl Default for Settings {
@@ -142,6 +145,7 @@ impl Default for Settings {
             dock: default_dock(),
             search_hotkey: true,
             window_gap: WINDOW_GAP_DEFAULT,
+            aircraft: AircraftSettings::default(),
         }
     }
 }
@@ -174,13 +178,14 @@ impl Settings {
         }
     }
 
-    /// Returns the settings with the scale and gap fields brought into their ranges.
+    /// Returns the settings with the scale, gap and aircraft fields brought into their ranges.
     pub fn clamped(mut self) -> Settings {
         self.widget_pct = self.widget_pct.clamp(WIDGET_PCT_MIN, WIDGET_PCT_MAX);
         self.bar_pct = self.bar_pct.clamp(BAR_PCT_MIN, BAR_PCT_MAX);
         self.dock_pct = self.dock_pct.clamp(DOCK_PCT_MIN, DOCK_PCT_MAX);
         self.dock_gap = self.dock_gap.clamp(DOCK_GAP_MIN, DOCK_GAP_MAX);
         self.window_gap = self.window_gap.clamp(WINDOW_GAP_MIN, WINDOW_GAP_MAX);
+        self.aircraft = self.aircraft.clamped();
         self
     }
 }

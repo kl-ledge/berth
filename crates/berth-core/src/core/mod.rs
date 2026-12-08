@@ -5,6 +5,7 @@
 //! move or add tiles live in `intents`, the weather refresh cycle in `refresh`,
 //! the top bar in `bar` and the dock in `dock`.
 
+mod aircraft;
 mod bar;
 #[cfg(test)]
 mod bar_tests;
@@ -234,6 +235,7 @@ impl Core {
                 dock_magnify: s.dock_magnify,
                 search_hotkey: s.search_hotkey,
                 window_gap: s.window_gap,
+                aircraft: s.aircraft.view(),
             },
             tiles,
             weather: self.weather.clone(),

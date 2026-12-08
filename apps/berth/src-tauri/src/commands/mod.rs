@@ -10,10 +10,11 @@
 //! in [`widgets`], the context menus in [`menu`], the bar in [`bar`], the control center in
 //! [`control`], the dock in [`dock`], the notification area and the active application in
 //! [`tray`], the session in [`session`], the search panel in [`search`], the window placement in
-//! [`placement`].
+//! [`placement`], the aircraft settings in [`aircraft`].
 //!
 //! [`app::intent`]: crate::app::intent
 
+pub mod aircraft;
 pub mod bar;
 pub mod control;
 pub mod dock;

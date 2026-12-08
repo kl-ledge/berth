@@ -29,6 +29,8 @@ fn page_names_match_the_strings_the_views_use() {
     for (page, name) in [
         (SettingsPage::TopBar, "topbar"),
         (SettingsPage::Windows, "windows"),
+        (SettingsPage::Weather, "weather"),
+        (SettingsPage::Aircraft, "aircraft"),
     ] {
         assert_eq!(page.as_str(), name);
         assert_eq!(serde_json::to_string(&page).unwrap(), format!("\"{name}\""));

@@ -11,7 +11,13 @@
     "dockGap": 12,
     "dockMagnify": true,
     "searchHotkey": true,
-    "windowGap": 10
+    "windowGap": 10,
+    "aircraft": {
+      "followWeather": true,
+      "position": null,
+      "radiusKm": 10,
+      "hasKey": false
+    }
   },
   "tiles": [
     {

@@ -202,3 +202,12 @@
   justify-content: space-between;
   height: 30px;
 }
+
+/* A text field under its label, as in the weather city row (the Aircraft page). */
+.berth-field-gap {
+  margin-top: 8px;
+}
+
+.berth-field[aria-invalid="true"] {
+  border-color: var(--at-coral);
+}

@@ -204,7 +204,7 @@ function Body({ size, data, now }: WidgetProps<AircraftView | null>) {
             </svg>
           }
           title="Position non réglée"
-          line="Lieu Météo ou aircraft.json"
+          line="Dans Réglages › Avions"
         />
       );
     case "unavailable":

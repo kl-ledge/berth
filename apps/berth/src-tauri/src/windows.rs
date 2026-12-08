@@ -60,8 +60,12 @@ pub enum SettingsPage {
     TopBar,
     /// Dock size, spacing and magnification.
     Dock,
-    /// Widget scale, lock, weather place, gallery.
+    /// Widget scale, lock, gallery.
     Widgets,
+    /// The weather widget's place.
+    Weather,
+    /// The aircraft widget's position, radius and key.
+    Aircraft,
     /// Behaviour around other windows: fullscreen.
     Windows,
     /// Start with Windows, quit.
@@ -77,6 +81,8 @@ impl SettingsPage {
             SettingsPage::TopBar => "topbar",
             SettingsPage::Dock => "dock",
             SettingsPage::Widgets => "widgets",
+            SettingsPage::Weather => "weather",
+            SettingsPage::Aircraft => "aircraft",
             SettingsPage::Windows => "windows",
             SettingsPage::General => "general",
             SettingsPage::About => "about",

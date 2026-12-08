@@ -1,8 +1,9 @@
 //! The Aircraft widget's source: the aircraft within the radius of the house,
 //! with their routes, while a tile of it is placed.
 //!
-//! The position comes from `aircraft.json` next to `settings.json`, else from
-//! the weather place (`berth_core::aircraft::AircraftConfig`). The pace is
+//! The position, radius and key come from the settings (the aircraft settings
+//! page, or the weather place it follows); a change there is applied within a
+//! second. The pace is
 //! `berth_core::aircraft::schedule`: a minute with aircraft near, three
 //! without, within the daily quota. Nothing is sent while no tile exists.
 
@@ -13,7 +14,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use berth_core::aircraft::schedule::{next_delay, Budget};
 use berth_core::aircraft::{
     airline_prefix, airline_url, parse_airline, parse_point, parse_route, point_url, ready,
-    route_url, AircraftConfig, AircraftView, Contact, Home, Route, SHOWN,
+    route_url, AircraftView, Contact, Home, Route, SHOWN,
 };
 use tauri::Manager;
 
@@ -87,12 +88,11 @@ impl Lookups {
     }
 }
 
-/// Reads `aircraft.json`; a missing file is the empty configuration.
-fn config() -> AircraftConfig {
-    let path = berth_shell::settings_dir().join("aircraft.json");
-    std::fs::read_to_string(path)
-        .map(|text| AircraftConfig::parse(&text))
-        .unwrap_or_default()
+/// The position, radius and quota to use, and the adsb.lol key.
+fn settings(publisher: &Publisher) -> (Option<Home>, Option<String>) {
+    let core = publisher.app().state::<Shared>();
+    let core = core.lock();
+    (core.aircraft_home(), core.aircraft_key())
 }
 
 fn now_ms() -> u64 {
@@ -102,10 +102,10 @@ fn now_ms() -> u64 {
 }
 
 /// Sleeps up to `delay`, a second at a time, and returns early when the last
-/// tile goes.
-fn sleep_while_wanted(publisher: &Publisher, delay: Duration) {
+/// tile goes or the settings change.
+fn sleep_while_wanted(publisher: &Publisher, delay: Duration, used: &(Option<Home>, Option<String>)) {
     let until = Instant::now() + delay;
-    while publisher.wanted() && Instant::now() < until {
+    while publisher.wanted() && Instant::now() < until && settings(publisher) == *used {
         std::thread::sleep(Duration::from_secs(1).min(until.saturating_duration_since(Instant::now())));
     }
 }
@@ -201,19 +201,18 @@ impl Source for AircraftSource {
         loop {
             publisher.wait_wanted();
             while publisher.wanted() {
-                let config = config();
-                let place = publisher.app().state::<Shared>().lock().settings().place.clone();
-                let Some(home) = config.home(place.as_ref()) else {
+                let used = settings(&publisher);
+                let Some(home) = used.0.clone() else {
                     publish(&publisher, &AircraftView::Unset);
-                    sleep_while_wanted(&publisher, UNSET_STEP);
+                    sleep_while_wanted(&publisher, UNSET_STEP, &used);
                     continue;
                 };
                 if !shown_any {
                     publish(&publisher, &AircraftView::Loading);
                     shown_any = true;
                 }
-                let delay = refresh(&publisher, &http, &mut lookups, &mut pace, &home, config.key());
-                sleep_while_wanted(&publisher, delay);
+                let delay = refresh(&publisher, &http, &mut lookups, &mut pace, &home, used.1.as_deref());
+                sleep_while_wanted(&publisher, delay, &used);
             }
         }
     }

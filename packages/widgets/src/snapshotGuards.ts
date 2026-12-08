@@ -62,7 +62,21 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.dockGap === "number" &&
     typeof value.dockMagnify === "boolean" &&
     typeof value.searchHotkey === "boolean" &&
-    typeof value.windowGap === "number"
+    typeof value.windowGap === "number" &&
+    isAircraftSettings(value.aircraft)
+  );
+}
+
+const isCoords = (value: unknown) =>
+  isRecord(value) && typeof value.latitude === "number" && typeof value.longitude === "number";
+
+function isAircraftSettings(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.followWeather === "boolean" &&
+    (value.position === null || isCoords(value.position)) &&
+    typeof value.radiusKm === "number" &&
+    typeof value.hasKey === "boolean"
   );
 }
 

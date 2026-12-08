@@ -44,6 +44,26 @@ export interface SettingsView {
   searchHotkey: boolean;
   /** Margin around windows placed by Berth in pixels, within 0..24. */
   windowGap: number;
+  /** The aircraft widget's settings; the adsb.lol key itself never reaches the views. */
+  aircraft: AircraftSettingsView;
+}
+
+/** A point on the Earth, in degrees. */
+export interface Coords {
+  latitude: number;
+  longitude: number;
+}
+
+/** The aircraft widget's settings (mirror of the Rust `AircraftSettingsView`). */
+export interface AircraftSettingsView {
+  /** Whether the weather place is searched around instead of `position`. */
+  followWeather: boolean;
+  /** The house, when entered; kept while the weather place is followed. */
+  position: Coords | null;
+  /** Radius in km, within 2..30. */
+  radiusKm: number;
+  /** Whether an adsb.lol key is set. */
+  hasKey: boolean;
 }
 
 /** The application in front, as the bar names it. */

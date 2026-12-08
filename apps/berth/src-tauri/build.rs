@@ -67,6 +67,8 @@ fn main() {
             "search_icon",
             "set_search_hotkey",
             "set_window_gap",
+            "set_aircraft",
+            "set_aircraft_key",
         ]),
     ))
     .expect("failed to run the Tauri build script");

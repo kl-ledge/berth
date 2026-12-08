@@ -1,35 +1,81 @@
-//! The widget's own configuration, `aircraft.json` next to `settings.json`,
-//! and the position it searches around.
+//! The aircraft widget's settings, kept in `settings.json` and set from its
+//! settings page, and the position they search around.
 //!
-//! Every field is optional. Without a position in the file the weather place
-//! stands in; a value out of range is ignored, never a panic.
+//! A value out of range is clamped or dropped as the settings are read, never
+//! a panic. The adsb.lol key never leaves the core for the views: the snapshot
+//! only says whether one is set ([`AircraftSettingsView`]).
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::settings::Place;
 
-/// Radius searched when the file does not set one, in km.
-pub const DEFAULT_RADIUS_KM: f64 = 10.0;
-const RADIUS_KM: std::ops::RangeInclusive<f64> = 1.0..=50.0;
+/// Radius searched by default, in km.
+pub const DEFAULT_RADIUS_KM: u16 = 10;
+/// Smallest radius the settings page offers, in km.
+pub const RADIUS_KM_MIN: u16 = 2;
+/// Largest radius the settings page offers, in km.
+pub const RADIUS_KM_MAX: u16 = 30;
 /// Requests a day without a key: adsb.lol allows 500 per IP, some are kept
-/// for a restart of Berth that forgets the count.
-const DEFAULT_DAILY_QUOTA: u32 = 450;
-const DAILY_QUOTA: std::ops::RangeInclusive<u32> = 50..=360_000;
+/// for a restart of Berth, which forgets the count.
+const QUOTA_WITHOUT_KEY: u32 = 450;
+/// Requests a day with a free adsb.lol key (1 000), with the same margin.
+const QUOTA_WITH_KEY: u32 = 950;
 
-/// What `aircraft.json` may set.
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+/// A point on the Earth, in degrees.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Coords {
+    /// Latitude, within `-90..=90`.
+    pub latitude: f64,
+    /// Longitude, within `-180..=180`.
+    pub longitude: f64,
+}
+
+impl Coords {
+    /// Whether both values are finite and in range.
+    pub fn is_valid(self) -> bool {
+        (-90.0..=90.0).contains(&self.latitude) && (-180.0..=180.0).contains(&self.longitude)
+    }
+}
+
+/// What the aircraft settings page sets.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct AircraftConfig {
-    /// Latitude of the house, in degrees.
-    pub latitude: Option<f64>,
-    /// Longitude of the house, in degrees.
-    pub longitude: Option<f64>,
-    /// Radius in km, within `1..=50`.
-    pub radius_km: Option<f64>,
-    /// adsb.lol API key, sent as `x-api-key`.
+pub struct AircraftSettings {
+    /// Whether to search around the weather place instead of [`Self::position`].
+    pub follow_weather: bool,
+    /// The house, kept while the weather place is followed so it comes back.
+    pub position: Option<Coords>,
+    /// Radius in km, within [`RADIUS_KM_MIN`]`..=`[`RADIUS_KM_MAX`].
+    pub radius_km: u16,
+    /// adsb.lol API key, sent as `x-api-key`; never blank.
     pub api_key: Option<String>,
-    /// Requests a day the key allows, within `50..=360000`.
-    pub daily_quota: Option<u32>,
+}
+
+impl Default for AircraftSettings {
+    fn default() -> Self {
+        AircraftSettings {
+            follow_weather: true,
+            position: None,
+            radius_km: DEFAULT_RADIUS_KM,
+            api_key: None,
+        }
+    }
+}
+
+/// The aircraft settings as the snapshot shows them: the key reduced to
+/// whether one is set.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AircraftSettingsView {
+    /// Whether the weather place is followed.
+    pub follow_weather: bool,
+    /// The house's position, when entered.
+    pub position: Option<Coords>,
+    /// Radius in km.
+    pub radius_km: u16,
+    /// Whether an adsb.lol key is set.
+    pub has_key: bool,
 }
 
 /// Where and how far to look, and how much the quota allows.
@@ -45,46 +91,54 @@ pub struct Home {
     pub daily_quota: u32,
 }
 
-impl AircraftConfig {
-    /// Reads the file's text. A file that does not parse is the empty
-    /// configuration, so the weather place still applies.
-    pub fn parse(text: &str) -> AircraftConfig {
-        serde_json::from_str(text).unwrap_or_default()
-    }
-
-    /// The key to send, when one is set and not blank.
-    pub fn key(&self) -> Option<&str> {
-        self.api_key.as_deref().map(str::trim).filter(|k| !k.is_empty())
-    }
-
-    /// The position and limits to use: the file's position when it has a valid
-    /// one, else `place`'s; `None` when neither gives one.
-    pub fn home(&self, place: Option<&Place>) -> Option<Home> {
-        let own = match (self.latitude, self.longitude) {
-            (Some(lat), Some(lon)) if valid(lat, lon) => Some((lat, lon)),
-            _ => None,
-        };
-        let (latitude, longitude) =
-            own.or_else(|| place.map(|p| (p.latitude, p.longitude)).filter(|&(a, o)| valid(a, o)))?;
-        let radius_km = self
-            .radius_km
-            .filter(|r| RADIUS_KM.contains(r))
-            .unwrap_or(DEFAULT_RADIUS_KM);
-        let daily_quota = self
-            .daily_quota
-            .filter(|q| self.key().is_some() && DAILY_QUOTA.contains(q))
-            .unwrap_or(DEFAULT_DAILY_QUOTA);
-        Some(Home {
-            latitude,
-            longitude,
-            radius_km,
-            daily_quota,
-        })
-    }
+/// A key trimmed, or `None` when blank.
+pub fn clean_key(key: Option<String>) -> Option<String> {
+    key.map(|k| k.trim().to_owned()).filter(|k| !k.is_empty())
 }
 
-fn valid(lat: f64, lon: f64) -> bool {
-    (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)
+impl AircraftSettings {
+    /// The settings with the radius in range, an invalid position dropped and a
+    /// blank key removed.
+    pub fn clamped(mut self) -> AircraftSettings {
+        self.radius_km = self.radius_km.clamp(RADIUS_KM_MIN, RADIUS_KM_MAX);
+        self.position = self.position.filter(|p| p.is_valid());
+        self.api_key = clean_key(self.api_key);
+        self
+    }
+
+    /// What the snapshot shows of these settings.
+    pub fn view(&self) -> AircraftSettingsView {
+        AircraftSettingsView {
+            follow_weather: self.follow_weather,
+            position: self.position,
+            radius_km: self.radius_km,
+            has_key: self.api_key.is_some(),
+        }
+    }
+
+    /// The position and limits to use: `place` while the weather place is
+    /// followed, else the house's position; `None` when that one is missing.
+    pub fn home(&self, place: Option<&Place>) -> Option<Home> {
+        let at = if self.follow_weather {
+            place.map(|p| Coords {
+                latitude: p.latitude,
+                longitude: p.longitude,
+            })
+        } else {
+            self.position
+        };
+        let at = at.filter(|p| p.is_valid())?;
+        Some(Home {
+            latitude: at.latitude,
+            longitude: at.longitude,
+            radius_km: f64::from(self.radius_km),
+            daily_quota: if self.api_key.is_some() {
+                QUOTA_WITH_KEY
+            } else {
+                QUOTA_WITHOUT_KEY
+            },
+        })
+    }
 }
 
 #[cfg(test)]
@@ -93,56 +147,92 @@ mod tests {
 
     fn place() -> Place {
         Place {
-            name: "Bruxelles".into(),
-            region: "Belgique".into(),
-            latitude: 50.85,
-            longitude: 4.35,
+            name: "Lyon".into(),
+            region: "Auvergne-Rhône-Alpes".into(),
+            latitude: 45.76,
+            longitude: 4.84,
         }
     }
 
+    const HOUSE: Coords = Coords {
+        latitude: 45.7,
+        longitude: 4.9,
+    };
+
     #[test]
-    fn the_file_position_wins_over_the_weather_place() {
-        let config = AircraftConfig::parse(r#"{"latitude": 50.9, "longitude": 4.48, "radiusKm": 5}"#);
+    fn by_default_the_weather_place_and_ten_km_apply() {
+        let home = AircraftSettings::default().home(Some(&place())).unwrap();
         assert_eq!(
-            config.home(Some(&place())),
-            Some(Home {
-                latitude: 50.9,
-                longitude: 4.48,
-                radius_km: 5.0,
+            home,
+            Home {
+                latitude: 45.76,
+                longitude: 4.84,
+                radius_km: 10.0,
                 daily_quota: 450,
+            }
+        );
+        assert_eq!(AircraftSettings::default().home(None), None);
+    }
+
+    #[test]
+    fn the_house_is_used_once_the_weather_place_is_not_followed() {
+        let settings = AircraftSettings {
+            follow_weather: false,
+            position: Some(HOUSE),
+            ..AircraftSettings::default()
+        };
+        let home = settings.home(Some(&place())).unwrap();
+        assert_eq!((home.latitude, home.longitude), (45.7, 4.9));
+        let unset = AircraftSettings {
+            follow_weather: false,
+            ..AircraftSettings::default()
+        };
+        assert_eq!(unset.home(Some(&place())), None);
+    }
+
+    #[test]
+    fn a_key_raises_the_quota() {
+        let settings = AircraftSettings {
+            api_key: Some("k".into()),
+            ..AircraftSettings::default()
+        };
+        assert_eq!(settings.home(Some(&place())).unwrap().daily_quota, 950);
+    }
+
+    #[test]
+    fn clamping_fixes_the_radius_the_position_and_the_key() {
+        let settings = AircraftSettings {
+            follow_weather: false,
+            position: Some(Coords {
+                latitude: 95.0,
+                longitude: 4.0,
+            }),
+            radius_km: 99,
+            api_key: Some("   ".into()),
+        }
+        .clamped();
+        assert_eq!(settings.radius_km, 30);
+        assert_eq!(settings.position, None);
+        assert_eq!(settings.api_key, None);
+        assert_eq!(AircraftSettings { radius_km: 0, ..AircraftSettings::default() }.clamped().radius_km, 2);
+        assert_eq!(clean_key(Some(" abc ".into())).as_deref(), Some("abc"));
+    }
+
+    #[test]
+    fn the_view_hides_the_key() {
+        let settings = AircraftSettings {
+            api_key: Some("secret".into()),
+            ..AircraftSettings::default()
+        };
+        let json = serde_json::to_value(settings.view()).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "followWeather": true,
+                "position": null,
+                "radiusKm": 10,
+                "hasKey": true
             })
         );
-    }
-
-    #[test]
-    fn without_a_file_the_weather_place_and_ten_km_apply() {
-        let home = AircraftConfig::default().home(Some(&place())).unwrap();
-        assert_eq!((home.latitude, home.longitude, home.radius_km), (50.85, 4.35, 10.0));
-    }
-
-    #[test]
-    fn without_a_file_or_a_place_there_is_no_home() {
-        assert_eq!(AircraftConfig::default().home(None), None);
-    }
-
-    #[test]
-    fn a_broken_file_or_bad_values_fall_back() {
-        assert_eq!(AircraftConfig::parse("{oops"), AircraftConfig::default());
-        let config = AircraftConfig::parse(r#"{"latitude": 95, "longitude": 4, "radiusKm": 500}"#);
-        let home = config.home(Some(&place())).unwrap();
-        assert_eq!((home.latitude, home.radius_km), (50.85, 10.0));
-        assert_eq!(AircraftConfig::parse(r#"{"latitude": 50.9}"#).home(None), None);
-    }
-
-    #[test]
-    fn the_quota_rises_only_with_a_key() {
-        let without = AircraftConfig::parse(r#"{"dailyQuota": 7200}"#);
-        assert_eq!(without.home(Some(&place())).unwrap().daily_quota, 450);
-        let with = AircraftConfig::parse(r#"{"apiKey": " k ", "dailyQuota": 7200}"#);
-        assert_eq!(with.key(), Some("k"));
-        assert_eq!(with.home(Some(&place())).unwrap().daily_quota, 7200);
-        let blank = AircraftConfig::parse(r#"{"apiKey": "  ", "dailyQuota": 7200}"#);
-        assert_eq!(blank.key(), None);
-        assert_eq!(blank.home(Some(&place())).unwrap().daily_quota, 450);
     }
 }

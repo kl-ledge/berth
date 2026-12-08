@@ -16,7 +16,8 @@ use crate::SETTINGS_VERSION;
 /// - 1 → 2: the top bar (`barPct`, `fullscreenHidesBar`, `trayPinned`);
 /// - 2 → 3: the dock (`dockPct`, `dockGap`, `dockMagnify`, `dock`);
 /// - 3 → 4: the search shortcut (`searchHotkey`, on);
-/// - 4 → 5: the window margin (`windowGap`, 10).
+/// - 4 → 5: the window margin (`windowGap`, 10);
+/// - 5 → 6: the aircraft widget (`aircraft`: the weather place followed, 10 km, no key).
 ///
 /// # Errors
 ///
@@ -60,7 +61,7 @@ mod tests {
     #[test]
     fn v1_document_migrates_with_bar_defaults() {
         let s = migrate(serde_json::json!({"version":1,"widgetPct":120}), 1).unwrap();
-        assert_eq!(s.version, 5);
+        assert_eq!(s.version, 6);
         assert_eq!(s.widget_pct, 120);
         assert_eq!(s.bar_pct, 100);
         assert!(s.fullscreen_hides_bar);
@@ -70,7 +71,7 @@ mod tests {
     #[test]
     fn v2_document_migrates_with_dock_defaults() {
         let s = migrate(serde_json::json!({"version":2,"barPct":120}), 2).unwrap();
-        assert_eq!(s.version, 5);
+        assert_eq!(s.version, 6);
         assert_eq!(s.bar_pct, 120);
         assert_eq!(s.dock, crate::dock::default_dock());
     }
@@ -118,7 +119,7 @@ mod tests {
         ];
         for (from, document) in documents {
             let s = migrate(document, from).unwrap();
-            assert_eq!(s.version, 5, "from {from}");
+            assert_eq!(s.version, 6, "from {from}");
             assert_eq!(s.widget_pct, 120, "from {from}");
             assert_new_defaults(&s, from);
         }
@@ -165,6 +166,24 @@ mod tests {
             (s.version, s.window_gap, s.dock_gap, s.search_hotkey),
             (5, 10, 8, false)
         );
+    }
+
+    #[test]
+    fn v5_to_v6_adds_the_aircraft_settings() {
+        let s = migrate(serde_json::json!({"version":5,"windowGap":6}), 5).unwrap();
+        assert_eq!((s.version, s.window_gap), (6, 6));
+        assert_eq!(s.aircraft, crate::aircraft::AircraftSettings::default());
+    }
+
+    #[test]
+    fn aircraft_settings_are_clamped() {
+        let s = migrate(
+            serde_json::json!({"version":6,"aircraft":{"radiusKm":500,"apiKey":" "}}),
+            6,
+        )
+        .unwrap();
+        assert_eq!((s.aircraft.radius_km, s.aircraft.api_key), (30, None));
+        assert!(s.aircraft.follow_weather);
     }
 
     #[test]

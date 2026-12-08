@@ -100,7 +100,7 @@ test("an empty sky says so", () => {
 test("unset asks for a position", () => {
   show({ state: "unset" });
   expect(screen.getByText("Position non réglée")).toBeTruthy();
-  expect(screen.getByText("Lieu Météo ou aircraft.json")).toBeTruthy();
+  expect(screen.getByText("Dans Réglages › Avions")).toBeTruthy();
 });
 
 test("unavailable says when it tries again", () => {

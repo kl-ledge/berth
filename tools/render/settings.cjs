@@ -1,6 +1,7 @@
 // Renders the built settings window with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/settings.cjs <outDir> [theme=dark|light]
-// One image per page, plus the Widgets page scrolled to its gallery and with search results,
+// One image per page, plus the Widgets page scrolled to its gallery, the Weather page with search
+// results, the Aircraft page with the house's position entered,
 // the General page with Alt+Space taken by another application, and the Windows page with
 // two placement shortcuts taken.
 const path = require("path");
@@ -34,7 +35,10 @@ const SHOTS = [
   { name: "widgets", page: "widgets" },
   { name: "windows", page: "windows" },
   { name: "windows-taken", page: "windows", taken: ["leftHalf", "rightHalf"] },
-  { name: "widgets-search", page: "widgets", search: "Paris" },
+  { name: "weather", page: "weather" },
+  { name: "weather-search", page: "weather", search: "Paris" },
+  { name: "aircraft", page: "aircraft" },
+  { name: "aircraft-house", page: "aircraft", aircraft: { followWeather: false, position: { latitude: 45.764, longitude: 4.8357 }, radiusKm: 10, hasKey: false } },
   { name: "widgets-gallery", page: "widgets", scroll: true },
   { name: "general", page: "general" },
   { name: "general-taken", page: "general", hotkey: "taken" },
@@ -42,6 +46,7 @@ const SHOTS = [
 ];
 
 const snapshotFor = (shot) => {
+  if (shot.aircraft) return { ...snapshot, settings: { ...snapshot.settings, aircraft: shot.aircraft } };
   if (shot.hotkey) return { ...snapshot, search: { ...snapshot.search, hotkey: shot.hotkey } };
   if (shot.taken) return { ...snapshot, windows: { taken: shot.taken } };
   return snapshot;

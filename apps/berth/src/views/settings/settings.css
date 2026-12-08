@@ -204,3 +204,27 @@
 .berth-row-label {
   display: block;
 }
+
+/* « Configuration » under Widgets: one smaller, indented entry per widget that has settings. */
+.berth-nv-section {
+  padding: 6px 10px 2px 30px;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  color: var(--at-ink2);
+}
+
+.berth-nv-sub {
+  height: 30px;
+  padding-left: 30px;
+  font-size: 13px;
+}
+
+.berth-nv-sub svg {
+  width: 14px;
+  height: 14px;
+}
+
+.berth-nv-sub + .berth-nv:not(.berth-nv-sub) {
+  margin-top: 6px;
+}

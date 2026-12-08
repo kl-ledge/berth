@@ -44,6 +44,8 @@ pub struct SettingsView {
     pub search_hotkey: bool,
     /// Margin around windows placed by Berth in pixels.
     pub window_gap: u16,
+    /// The aircraft widget's settings, without its key.
+    pub aircraft: crate::aircraft::AircraftSettingsView,
 }
 
 /// Whether the search shortcut is registered.

@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppKey, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
+import type { AppKey, Coords, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
 export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind";
@@ -8,7 +8,7 @@ export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "
 export type SearchError = "offline";
 
 /** A page of the settings window. */
-export type SettingsPage = "appearance" | "topbar" | "dock" | "widgets" | "windows" | "general" | "about";
+export type SettingsPage = "appearance" | "topbar" | "dock" | "widgets" | "weather" | "aircraft" | "windows" | "general" | "about";
 
 /** What the one menu window opens on: a desktop tile, a dock app, or the dock's background. */
 export type MenuTarget = { kind: "tile"; id: number } | { kind: "dockApp"; key: AppKey } | { kind: "dockBackground" };
@@ -207,6 +207,11 @@ export const intents = {
   setDockMagnify: (on: boolean) => invoke<void>("set_dock_magnify", { on }),
   /** Sets the margin around windows placed by Berth in pixels; the core clamps it to 0..24. */
   setWindowGap: (gap: number) => invoke<void>("set_window_gap", { gap }),
+  /** Sets whether the aircraft widget follows the weather place, the house's position and the radius in km. */
+  setAircraft: (followWeather: boolean, position: Coords | null, radiusKm: number) =>
+    invoke<void>("set_aircraft", { followWeather, position, radiusKm }),
+  /** Sets the adsb.lol key; `null` or blank removes it. */
+  setAircraftKey: (key: string | null) => invoke<void>("set_aircraft_key", { key }),
   /** Chooses whether a fullscreen window hides the bar on its monitor. */
   setFullscreenHidesBar: (on: boolean) => invoke<void>("set_fullscreen_hides_bar", { on }),
   /** Sets the default output's volume in percent; over 100 counts as 100. */
