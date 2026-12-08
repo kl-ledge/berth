@@ -25,8 +25,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use super::data::{forwards_posted, CopyData, Entry};
 use super::notify::copy_data;
 use super::relay::explorer_tray;
-use super::restart::{finish_sweep, mark_restart};
-use super::window::{self, keep_on_top, TOPMOST_TIMER};
+use super::restart::{finish_sweep, mark_restart, prune_gone};
+use super::window::{self, keep_on_top, PRUNE_TIMER, TOPMOST_TIMER};
 use super::{click, TrayClick, TrayEvent, TrayIconId};
 use crate::log::log_line;
 use crate::taskbar::rebroadcast_taskbar_created;
@@ -251,6 +251,10 @@ unsafe extern "system" fn window_proc(
         }
         WM_TIMER if wparam.0 == SWEEP_TIMER => {
             finish_sweep(window);
+            LRESULT(0)
+        }
+        WM_TIMER if wparam.0 == PRUNE_TIMER => {
+            prune_gone();
             LRESULT(0)
         }
         // Explorer's own broadcast: the earliest sign of its restart, before the

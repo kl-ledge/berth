@@ -19,6 +19,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::rules::stale;
 use super::{IconId, TrayCommand};
 
 /// Where a call sits in a sweep, for the restart trace.
@@ -190,14 +191,17 @@ impl Sweep {
             held: std::mem::take(&mut self.held),
             ..Swept::default()
         };
-        for (id, seen) in self.icons.drain() {
-            match seen {
-                Seen::Before if !owner_alive(&id) => swept.gone.push(id),
-                Seen::Before | Seen::AfterRestart => swept.silent.push(id),
-                Seen::AfterAsking => {}
+        let icons = std::mem::take(&mut self.icons);
+        let before = icons
+            .iter()
+            .filter_map(|(id, seen)| (*seen == Seen::Before).then_some(*id));
+        swept.gone = stale(before, &owner_alive);
+        let gone: HashSet<IconId> = swept.gone.iter().copied().collect();
+        for (id, seen) in icons {
+            if matches!(seen, Seen::Before | Seen::AfterRestart) && !gone.contains(&id) {
+                swept.silent.push(id);
             }
         }
-        swept.gone.sort_by_key(|id| (id.window, id.uid));
         swept.silent.sort_by_key(|id| (id.window, id.uid));
         swept
     }

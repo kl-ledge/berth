@@ -4,7 +4,7 @@
 //! No window and no process. The shell measures both and passes them in.
 
 use super::sweep::Phase;
-use super::TrayCommand;
+use super::{IconId, TrayCommand};
 use crate::bar::TrayKey;
 
 /// Restart-trace lines kept for one sweep. The run log's own cap is the shell's
@@ -42,6 +42,19 @@ pub struct RestartCall<'a> {
     pub hidden: Option<bool>,
     /// Where the call sat in the sweep.
     pub phase: Phase,
+}
+
+/// Icons of `ids` whose owner window is gone, sorted by window then `uID`.
+///
+/// `owner_alive` is the caller's measurement. The sweep and the periodic purge share
+/// this rule, so an icon is dropped for the same reason in both places.
+pub fn stale(
+    ids: impl IntoIterator<Item = IconId>,
+    owner_alive: impl Fn(&IconId) -> bool,
+) -> Vec<IconId> {
+    let mut gone: Vec<IconId> = ids.into_iter().filter(|id| !owner_alive(id)).collect();
+    gone.sort_by_key(|id| (id.window, id.uid));
+    gone
 }
 
 /// One restart-trace line for `call`, `elapsed_ms` after the sweep began.

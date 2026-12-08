@@ -9,7 +9,9 @@
 mod rules;
 mod sweep;
 
-pub use rules::{identity, restart_call_line, reuses_entry, RestartCall, RESTART_CALL_LOG_CAP};
+pub use rules::{
+    identity, restart_call_line, reuses_entry, stale, RestartCall, RESTART_CALL_LOG_CAP,
+};
 pub use sweep::{Phase, Sweep, Swept};
 
 /// An icon, named as its application names it: its window and its identifier.

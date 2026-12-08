@@ -1,7 +1,7 @@
 //! An Explorer restart seen by the spy: the icons marked when it starts, and the sweep that
 //! ends it (see [`Sweep`]). Runs on the tray thread.
 
-use berth_core::bar::Sweep;
+use berth_core::bar::{stale, Sweep};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsWindow, KillTimer};
 
@@ -76,4 +76,35 @@ pub(super) fn finish_sweep(window: HWND) {
         ICONS.with_borrow_mut(|icons| icons.remove(&id));
         emit(TrayEvent::Remove(id));
     }
+}
+
+/// Drops icons whose owner window is gone, unless a sweep is under way (the sweep
+/// decides that itself). Runs on the tray thread, from the prune timer.
+pub(super) fn prune_gone() {
+    if SWEEP.with_borrow(|sweep| sweep.active()) {
+        return;
+    }
+    let ids: Vec<TrayIconId> = ICONS.with_borrow(|icons| icons.keys().copied().collect());
+    // SAFETY: `IsWindow` takes any handle by value; a stale one answers false.
+    let owner_alive =
+        |id: &TrayIconId| unsafe { IsWindow(Some(HWND(id.window as *mut _))) }.as_bool();
+    let gone = stale(ids, owner_alive);
+    if gone.is_empty() {
+        return;
+    }
+    let mut names = Vec::with_capacity(gone.len());
+    for id in &gone {
+        let name = ICONS.with_borrow_mut(|icons| {
+            icons
+                .remove(id)
+                .map(|entry| entry.name())
+                .unwrap_or_default()
+        });
+        names.push(name);
+        emit(TrayEvent::Remove(*id));
+    }
+    log_line(&format!(
+        "tray: dropped {} icon(s) whose owner window is gone {names:?}",
+        gone.len()
+    ));
 }

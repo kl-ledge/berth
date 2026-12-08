@@ -1,6 +1,6 @@
 //! Tests of the identity and reuse rules, and of an early re-add.
 
-use super::{identity, restart_call_line, reuses_entry, RestartCall};
+use super::{identity, restart_call_line, reuses_entry, stale, RestartCall};
 use crate::bar::{IconId, Phase, Sweep, TrayCommand};
 
 const EXE: &str = r"C:\Apps\App.exe";
@@ -16,6 +16,21 @@ fn identity_prefers_the_guid_and_ignores_case() {
         identity(None, &EXE.to_uppercase(), 1)
     );
     assert_ne!(identity(None, EXE, 1), identity(None, EXE, 2));
+}
+
+#[test]
+fn stale_icons_are_those_whose_owner_window_is_gone() {
+    let ids = [
+        IconId { window: 2, uid: 1 },
+        IconId { window: 1, uid: 3 },
+        IconId { window: 1, uid: 1 },
+    ];
+    let alive = |id: &IconId| id.uid == 3;
+    assert_eq!(
+        stale(ids, alive),
+        vec![IconId { window: 1, uid: 1 }, IconId { window: 2, uid: 1 },]
+    );
+    assert_eq!(stale(ids, |_| true), vec![]);
 }
 
 #[test]
