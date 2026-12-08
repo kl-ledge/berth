@@ -126,7 +126,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 - Settings and the guard marker are per-user files. Debug builds use `Berth-dev` so a bench does not touch an installed Berth. Keep that split.
 - `unsafe` stays in `berth-shell` with a `# Safety` comment. Do not add it to silence a compiler error elsewhere.
 - Crates and npm packages are private (`publish = false`, `"private": true`). Do not publish them.
-- Do not commit `.berth-win.env`, credentials, or captures that contain someone else's screen beyond the recette shots already in `docs/`.
+- Do not commit `.berth-win.env` or credentials. Captures stay local: `.gitignore` keeps the images under `docs/` and `tools/render/` out of git, and an image asset added elsewhere is tracked, so check it shows no one's screen.
 
 ## Commits and pull requests
 
