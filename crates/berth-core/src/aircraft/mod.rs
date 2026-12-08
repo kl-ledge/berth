@@ -16,8 +16,8 @@ use serde::{Deserialize, Serialize};
 pub use adsb::{parse_point, point_url, Contact};
 pub use cities::city_fr;
 pub use config::{
-    clean_key, AircraftSettings, AircraftSettingsView, Coords, Home, DEFAULT_RADIUS_KM, RADIUS_KM_MAX,
-    RADIUS_KM_MIN,
+    clean_key, AircraftSettings, AircraftSettingsView, Coords, Home, DEFAULT_RADIUS_KM,
+    RADIUS_KM_MAX, RADIUS_KM_MIN,
 };
 pub use geo::{bearing_deg, distance_km, round_coord};
 pub use route::{airline_prefix, airline_url, parse_airline, parse_route, route_url, Route};
@@ -143,7 +143,11 @@ mod tests {
 
     #[test]
     fn ready_joins_routes_and_falls_back_to_the_airline() {
-        let contacts = [contact("BAW876", 1.0), contact("EJU52QP", 2.0), contact("OO-ABC", 3.0)];
+        let contacts = [
+            contact("BAW876", 1.0),
+            contact("EJU52QP", 2.0),
+            contact("OO-ABC", 3.0),
+        ];
         let asked = std::cell::RefCell::new(Vec::new());
         let view = ready(
             &contacts,
@@ -158,7 +162,10 @@ mod tests {
             },
             |prefix| (prefix == "EJU").then(|| "easyJet Europe".to_owned()),
         );
-        let AircraftView::Ready { aircraft, total, .. } = view else {
+        let AircraftView::Ready {
+            aircraft, total, ..
+        } = view
+        else {
             panic!("not ready");
         };
         assert_eq!(total, 3);
@@ -173,7 +180,9 @@ mod tests {
     #[test]
     fn ready_sends_at_most_the_shown_count_but_counts_all() {
         let contacts: Vec<_> = (0..12).map(|i| contact("OO-ABC", f64::from(i))).collect();
-        let AircraftView::Ready { aircraft, total, .. } = ready(&contacts, 10.0, |_| None, |_| None)
+        let AircraftView::Ready {
+            aircraft, total, ..
+        } = ready(&contacts, 10.0, |_| None, |_| None)
         else {
             panic!("not ready");
         };

@@ -111,7 +111,10 @@ mod tests {
 
     #[test]
     fn retry_after_and_the_budget_can_only_lengthen_the_delay() {
-        assert_eq!(next_delay(true, 1, Some(3600 * S), Duration::ZERO), 3600 * S);
+        assert_eq!(
+            next_delay(true, 1, Some(3600 * S), Duration::ZERO),
+            3600 * S
+        );
         assert_eq!(next_delay(true, 0, Some(5 * S), Duration::ZERO), 60 * S);
         assert_eq!(next_delay(true, 0, None, 200 * S), 200 * S);
     }

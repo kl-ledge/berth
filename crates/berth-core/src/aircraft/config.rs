@@ -214,7 +214,15 @@ mod tests {
         assert_eq!(settings.radius_km, 30);
         assert_eq!(settings.position, None);
         assert_eq!(settings.api_key, None);
-        assert_eq!(AircraftSettings { radius_km: 0, ..AircraftSettings::default() }.clamped().radius_km, 2);
+        assert_eq!(
+            AircraftSettings {
+                radius_km: 0,
+                ..AircraftSettings::default()
+            }
+            .clamped()
+            .radius_km,
+            2
+        );
         assert_eq!(clean_key(Some(" abc ".into())).as_deref(), Some("abc"));
     }
 

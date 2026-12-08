@@ -191,8 +191,14 @@ mod tests {
     #[test]
     fn an_airline_answer_gives_its_name() {
         let json = r#"{"response":[{"name":"easyJet Europe","icao":"EJU"}]}"#;
-        assert_eq!(parse_airline(json).unwrap().as_deref(), Some("easyJet Europe"));
-        assert_eq!(parse_airline(r#"{"response":"unknown airline"}"#).unwrap(), None);
+        assert_eq!(
+            parse_airline(json).unwrap().as_deref(),
+            Some("easyJet Europe")
+        );
+        assert_eq!(
+            parse_airline(r#"{"response":"unknown airline"}"#).unwrap(),
+            None
+        );
         assert!(parse_airline("nope").is_err());
     }
 }

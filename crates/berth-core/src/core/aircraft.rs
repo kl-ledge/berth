@@ -85,6 +85,9 @@ mod tests {
         assert_eq!(c.aircraft_home(), None);
         c.set_aircraft(false, Some(HOUSE), 10);
         let home = c.aircraft_home().unwrap();
-        assert_eq!((home.latitude, home.longitude, home.radius_km), (45.7, 4.9, 10.0));
+        assert_eq!(
+            (home.latitude, home.longitude, home.radius_km),
+            (45.7, 4.9, 10.0)
+        );
     }
 }

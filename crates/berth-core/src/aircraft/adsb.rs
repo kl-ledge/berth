@@ -219,8 +219,9 @@ mod tests {
 
     #[test]
     fn geometric_altitude_and_true_heading_stand_in_when_alone() {
-        let json =
-            body(r#"{"hex":"a","flight":"X1","alt_geom":1000,"true_heading":-10,"lat":50.91,"lon":4.48}"#);
+        let json = body(
+            r#"{"hex":"a","flight":"X1","alt_geom":1000,"true_heading":-10,"lat":50.91,"lon":4.48}"#,
+        );
         let contact = &parse_point(&json, HOME.0, HOME.1, 10.0).unwrap()[0];
         assert_eq!(contact.altitude_m, 300);
         assert_eq!(contact.track, Some(350));

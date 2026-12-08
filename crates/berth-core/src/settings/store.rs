@@ -238,12 +238,12 @@ mod tests {
     }
 
     #[test]
-    fn version_6_is_newer() {
+    fn version_7_is_newer() {
         let (_d, path) = file();
-        fs::write(&path, r#"{"version":6}"#).unwrap();
+        fs::write(&path, r#"{"version":7}"#).unwrap();
         assert!(matches!(
             load(&path).unwrap(),
-            LoadOutcome::Newer { found: 6 }
+            LoadOutcome::Newer { found: 7 }
         ));
     }
 

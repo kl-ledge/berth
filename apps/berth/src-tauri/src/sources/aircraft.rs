@@ -68,7 +68,10 @@ impl Lookups {
             if self.airlines.contains_key(prefix) {
                 continue;
             }
-            match http.get(&airline_url(prefix), None).map(|body| parse_airline(&body)) {
+            match http
+                .get(&airline_url(prefix), None)
+                .map(|body| parse_airline(&body))
+            {
                 Ok(Ok(name)) => {
                     self.airlines.insert(prefix.to_owned(), name);
                 }
@@ -103,10 +106,16 @@ fn now_ms() -> u64 {
 
 /// Sleeps up to `delay`, a second at a time, and returns early when the last
 /// tile goes or the settings change.
-fn sleep_while_wanted(publisher: &Publisher, delay: Duration, used: &(Option<Home>, Option<String>)) {
+fn sleep_while_wanted(
+    publisher: &Publisher,
+    delay: Duration,
+    used: &(Option<Home>, Option<String>),
+) {
     let until = Instant::now() + delay;
     while publisher.wanted() && Instant::now() < until && settings(publisher) == *used {
-        std::thread::sleep(Duration::from_secs(1).min(until.saturating_duration_since(Instant::now())));
+        std::thread::sleep(
+            Duration::from_secs(1).min(until.saturating_duration_since(Instant::now())),
+        );
     }
 }
 
@@ -132,7 +141,11 @@ impl Pace {
     /// The budget for `daily`, made anew when the quota changed.
     fn budget(&mut self, daily: u32) -> &mut Budget {
         let now = self.seconds();
-        if self.budget.as_ref().is_none_or(|(quota, _)| *quota != daily) {
+        if self
+            .budget
+            .as_ref()
+            .is_none_or(|(quota, _)| *quota != daily)
+        {
             self.budget = Some((daily, Budget::new(daily, now)));
         }
         &mut self.budget.as_mut().expect("just set").1
@@ -153,11 +166,9 @@ fn refresh(
     if pace.budget(home.daily_quota).take(now) {
         let url = point_url(home.latitude, home.longitude, home.radius_km);
         let contacts = http.get(&url, key).and_then(|body| {
-            parse_point(&body, home.latitude, home.longitude, home.radius_km).map_err(|e| {
-                Failure {
-                    message: e.to_string(),
-                    retry_after: None,
-                }
+            parse_point(&body, home.latitude, home.longitude, home.radius_km).map_err(|e| Failure {
+                message: e.to_string(),
+                retry_after: None,
             })
         });
         match contacts {
@@ -174,7 +185,8 @@ fn refresh(
             }
         }
     }
-    let wait = pace.budget(home.daily_quota).wait(pace.seconds());
+    let after = pace.seconds();
+    let wait = pace.budget(home.daily_quota).wait(after);
     let delay = next_delay(pace.near, pace.failures, retry_after, wait);
     if pace.failures > 0 {
         let retry_at_ms = now_ms().saturating_add(u64::try_from(delay.as_millis()).unwrap_or(0));
@@ -211,7 +223,14 @@ impl Source for AircraftSource {
                     publish(&publisher, &AircraftView::Loading);
                     shown_any = true;
                 }
-                let delay = refresh(&publisher, &http, &mut lookups, &mut pace, &home, used.1.as_deref());
+                let delay = refresh(
+                    &publisher,
+                    &http,
+                    &mut lookups,
+                    &mut pace,
+                    &home,
+                    used.1.as_deref(),
+                );
                 sleep_while_wanted(&publisher, delay, &used);
             }
         }

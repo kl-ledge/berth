@@ -128,7 +128,7 @@ mod tests {
     #[test]
     fn v3_to_v4_turns_the_search_shortcut_on() {
         let s = migrate(serde_json::json!({"version":3,"barPct":110}), 3).unwrap();
-        assert_eq!((s.version, s.bar_pct, s.search_hotkey), (5, 110, true));
+        assert_eq!((s.version, s.bar_pct, s.search_hotkey), (6, 110, true));
     }
 
     #[test]
@@ -152,7 +152,7 @@ mod tests {
         let mut v3 = document;
         v3["version"] = 3.into();
         let s = migrate(v3, 3).unwrap();
-        assert_eq!((s.version, s.dock_pct, s.search_hotkey), (5, 130, false));
+        assert_eq!((s.version, s.dock_pct, s.search_hotkey), (6, 130, false));
     }
 
     #[test]
@@ -164,7 +164,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             (s.version, s.window_gap, s.dock_gap, s.search_hotkey),
-            (5, 10, 8, false)
+            (6, 10, 8, false)
         );
     }
 
