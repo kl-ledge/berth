@@ -20,7 +20,7 @@ tools/new-widget/      `pnpm new-widget <id> [--source]`: widget skeleton and it
 tools/check.sh         pre-commit gate. Needs the owner's Windows via tools/win/berth-win.
 tools/win/berth-win    one-way sync to the Windows tree, then cargo / pnpm / tauri / run / stop.
 tools/win-test/bt      drives the owner's mouse and keyboard from WSL. Not for unattended runs.
-tools/render/          PNG renders of a built view. Playwright path is hardcoded to one machine.
+tools/render/          PNG renders of a built view, with Playwright (a dev dependency).
 .github/workflows/     ci.yml: Linux checks on pull requests and pushes to main. release.yml: the Windows check gate, then the NSIS installer. Tag or manual run, not pull requests.
 ```
 
@@ -104,7 +104,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 - Pure logic (geometry, placement, settings, migrations, weather parsing, menu placement, foreground decisions): a failing test first, in the same module (`#[cfg(test)] mod tests`) or a `*.test.ts` beside the source.
 - The snapshot JSON is the contract with the views. `crates/berth-core/tests/fixtures/snapshot.json` is shared. `BERTH_BLESS=1` rewrites it and is a reviewed change, not a silent update.
 - Do not claim the shell or the Tauri app is tested if you only ran Linux `cargo test -p berth-shell` (0 tests) or could not compile `berth`.
-- A view change is checked against a real render before it is shown. `node tools/render/shot.cjs` and `node tools/render/settings.cjs` need `pnpm --filter @berth/app build` and a Playwright install; `shot.cjs` currently requires Playwright at a hardcoded path on the owner's machine, so it does not run elsewhere.
+- A view change is checked against a real render before it is shown. `node tools/render/shot.cjs` and `node tools/render/settings.cjs` need `pnpm --filter @berth/app build` and Chromium for Playwright (`pnpm exec playwright install chromium`, once).
 - Windows behavior is checked with `tools/win-test/bt` on the owner's machine, then by the owner. The bench moves their pointer and keyboard. Warn them first. Run `bt fg` before `bt key`. Put the foreground window back afterwards. A debug build is a separate app (`dev.berth.app.dev`, folders `Berth-dev`); To stop a bench run: `tools/win/berth-win stop` (debug build only, never the installed Berth), then the same debug exe with `--restore`. Acceptance notes live in `docs/recette/`.
 
 ## Security

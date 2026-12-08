@@ -40,4 +40,4 @@ Renders, after `pnpm --filter @berth/app build`:
 node tools/render/shot.cjs <outDir> [dark|light] [pct] [kind] [state]
 ```
 
-`shot.cjs` loads Playwright from a hardcoded path on the owner's machine, so it will not run in a fresh checkout.
+Playwright is a root dev dependency. A fresh checkout needs Chromium once: `pnpm exec playwright install chromium`.
