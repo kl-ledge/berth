@@ -105,7 +105,8 @@ fn record(notify: Notify) -> (Option<TrayEvent>, Option<RestartCall>) {
     let fresh = was_visible.is_none().then(|| {
         let owner_pid = now_pid.or_else(|| window_pid(id.window)).unwrap_or(0);
         let exe_path = window_image_path(id.window).unwrap_or_default();
-        (owner_pid, exe_path, executable_name(&exe_path))
+        let app_name = executable_name(&exe_path);
+        (owner_pid, exe_path, app_name)
     });
     // The closure runs only when the key is vacant, which is when `fresh` was measured.
     // A missing measurement still inserts an empty entry: this runs inside the spy's
