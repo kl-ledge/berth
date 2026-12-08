@@ -57,23 +57,20 @@ pub fn dock_reserve(monitor: &MonitorInfo, dock_pct: u16) -> Rect {
     }
 }
 
-/// The dock window: centred in the reserved strip, wide enough for the shell
-/// plus the room magnified icons need on each side.
-pub fn dock_rect(monitor: &MonitorInfo, shell_w: f64, dock_pct: u16) -> Rect {
-    let reserve = dock_reserve(monitor, dock_pct);
-    let room = (1.1 * icon_logical(dock_pct)).round();
-    let w = physical(shell_w + 2.0 * room, monitor);
-    Rect {
-        x: reserve.x + (reserve.w - w) / 2,
-        w,
-        ..reserve
-    }
+/// The dock window at rest: the whole strip.
+///
+/// The view centres the shell in the window. A window sized to the shell moved and grew
+/// with every icon, and DWM showed one frame of the old picture at the new origin, half
+/// the growth aside (issue #36, ADR 0013). Spanning the strip, the window does not move
+/// when the dock changes; clicks off the shell pass through it (ADR 0007).
+pub fn dock_rect(monitor: &MonitorInfo, dock_pct: u16) -> Rect {
+    dock_reserve(monitor, dock_pct)
 }
 
 /// The zone that reveals the dock: the dock window raised by the height a
 /// magnified icon reaches, with the same bottom edge.
-pub fn hover_rect(monitor: &MonitorInfo, shell_w: f64, dock_pct: u16) -> Rect {
-    let rect = dock_rect(monitor, shell_w, dock_pct);
+pub fn hover_rect(monitor: &MonitorInfo, dock_pct: u16) -> Rect {
+    let rect = dock_rect(monitor, dock_pct);
     let rise = physical((0.62 * icon_logical(dock_pct)).round() + 44.0, monitor);
     Rect {
         y: rect.y - rise,
@@ -156,15 +153,15 @@ mod tests {
     }
 
     #[test]
-    fn dock_rect_is_centred_with_magnify_room() {
-        let r = dock_rect(&primary(), 173.0, 100);
-        assert_eq!((r.x, r.y, r.w, r.h), ((3840 - 304) / 2, 2075, 304, 85));
+    fn dock_rect_spans_the_strip() {
+        assert_eq!(dock_rect(&primary(), 100), dock_reserve(&primary(), 100));
+        assert_eq!(dock_rect(&primary(), 150), r(0, 2055, 3840, 105));
     }
 
     #[test]
     fn hover_rect_rises_and_keeps_the_bottom() {
-        let d = dock_rect(&primary(), 173.0, 100);
-        let h = hover_rect(&primary(), 173.0, 100);
+        let d = dock_rect(&primary(), 100);
+        let h = hover_rect(&primary(), 100);
         assert_eq!((h.x, h.w), (d.x, d.w));
         assert_eq!(h.y, d.y - 80);
         assert_eq!(h.y + h.h, d.y + d.h);

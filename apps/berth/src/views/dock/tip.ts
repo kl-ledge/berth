@@ -5,8 +5,8 @@ const EDGE = 4;
 
 /**
  * How far to move a name pill from the centre of its icon so that it stays inside the
- * window. The dock window leaves only round(1.1 × icon) beyond the shell, less than half
- * of a long name, so the pills of the end icons shift inward instead of being cut.
+ * window. The dock window spans the screen (ADR 0013), so a pill shifts inward only when a
+ * wide dock brings an end icon near the screen's side, instead of being cut.
  * @param center - The icon's centre, in px from the window's left side.
  * @param width - The pill's width.
  * @param viewport - The window's width.
