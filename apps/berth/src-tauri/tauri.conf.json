@@ -34,8 +34,7 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
-    "windows": { "nsis": { "installMode": "currentUser" } },
-    "createUpdaterArtifacts": true
+    "windows": { "nsis": { "installMode": "currentUser" } }
   },
   "plugins": {
     "updater": {
