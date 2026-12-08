@@ -30,6 +30,7 @@ Release and installer:
 - It produces `%TEMP%\berth-target\release\bundle\nsis\Berth_<version>_x64-setup.exe`, a per-user NSIS installer of about 3.6 MiB.
 - The installer puts `berth.exe` and `uninstall.exe` in `%LOCALAPPDATA%\Berth`. That folder also holds the `run\` folder (log and guard marker).
 - The only build warning is Tauri's note that the identifier `dev.berth.app` ends with `.app`, which matters on macOS only.
+- A tag `v<version>` matching `tauri.conf.json` publishes that installer from `.github/workflows/release.yml`. The installer is not code-signed. The workflow does not run on pull requests.
 
 API docs: `pnpm exec typedoc` at the repository root (`typedoc.json`, entry points `packages/widgets/src/index.ts` and `src/lib/*.ts`, warnings are errors). Rust docs: `tools/win/berth-win cargo doc --workspace --no-deps`.
 

@@ -27,6 +27,7 @@ apps/berth/src         React views: top bar and its menus, tile, tile menu, sett
 packages/widgets       one folder per widget plus the registry
 docs/                  spec, plan, ADRs, mockups, acceptance runs (recette)
 tools/                 check gate, Windows build wrapper, bench, render scripts
+.github/workflows/     release.yml: the check gate, then the NSIS installer
 ```
 
 Agent instructions are in `AGENTS.md`, with a shorter file next to each crate and package. `CLAUDE.md` points there.
@@ -44,6 +45,8 @@ tools/win/berth-win tauri build                    # release + NSIS installer
 ```
 
 The installer is written to `%TEMP%\berth-target\release\bundle\nsis\Berth_<version>_x64-setup.exe`. It installs per user into `%LOCALAPPDATA%\Berth`.
+
+Pushing a tag `vX.Y.Z` that matches `version` in `apps/berth/src-tauri/tauri.conf.json` runs [`.github/workflows/release.yml`](.github/workflows/release.yml) on `windows-latest`. It runs the same checks as `tools/check.sh` (directly, without `berth-win`), then `pnpm exec tauri build` in `apps/berth`, and attaches `Berth_<version>_x64-setup.exe` to that GitHub release. A manual run of the workflow builds the same installer and uploads it as an artifact, and does not publish a release. The installer is not code-signed. The workflow does not run on pull requests, and it does not run the ignored bench tests.
 
 At runtime:
 - settings are in `%APPDATA%\Berth\settings.json`;

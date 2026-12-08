@@ -1,0 +1,118 @@
+# Windows release for the shell.
+#
+# tools/check.sh runs its cargo steps through tools/win/berth-win, which only
+# mirrors this tree onto the owner's Windows machine from WSL. A GitHub-hosted
+# windows-latest runner is already Windows, so the same commands run here
+# directly. berth and berth-shell do not build on Linux; this workflow does not try.
+#
+# Node 22.23.5 and pnpm 10.33.4 are the versions recorded as verified. The repo
+# does not pin them in package.json; the workflow does, so a release does not
+# float onto another major. Rust stays on the stable channel in rust-toolchain.toml.
+#
+# A tag vX.Y.Z must match "version" in apps/berth/src-tauri/tauri.conf.json.
+# workflow_dispatch builds the same installer and uploads it as an artifact,
+# and does not publish a release. Pull requests do not run this workflow.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Check and build the NSIS installer
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.33.4
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.23.5
+          cache: pnpm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Require the tag to match tauri.conf.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version="$(node -p "require('./apps/berth/src-tauri/tauri.conf.json').version")"
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$tag" != "$version" ]; then
+            printf 'Tag %s does not match tauri.conf.json version %s.\n' "$GITHUB_REF_NAME" "$version" >&2
+            exit 1
+          fi
+
+      # The order is tools/check.sh. Ignored bench tests stay ignored.
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Typecheck
+        run: pnpm -r exec tsc --noEmit
+
+      - name: Lint
+        run: pnpm exec eslint .
+
+      - name: JavaScript tests
+        run: pnpm -r test
+
+      - name: Widget scaffold tests
+        run: node --test "tools/new-widget/*.test.mjs"
+
+      # Same command as `tools/win/berth-win tauri build`: per-user NSIS, from apps/berth.
+      - name: Build the installer
+        working-directory: apps/berth
+        run: pnpm exec tauri build
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: berth-nsis
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Berth ${{ github.ref_name }}
+          files: target/release/bundle/nsis/*-setup.exe
+          fail_on_unmatched_files: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          body: |
+            Per-user NSIS installer for Windows x64. It installs into `%LOCALAPPDATA%\Berth`.
+
+            Built on `windows-latest` after the same checks as `tools/check.sh`: cargo fmt, clippy `-D warnings`, `cargo test --workspace`, tsc, ESLint, Vitest, and the new-widget tests. Ignored bench tests are not run. The installer is not code-signed.
