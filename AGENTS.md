@@ -25,7 +25,7 @@ tools/render/          PNG renders of a built view, with Playwright (a dev depen
 .github/workflows/     ci.yml: Linux checks on pull requests and pushes to main. release.yml: the Windows check gate, then the NSIS installer. Tag or manual run, not pull requests.
 ```
 
-Workspace: Cargo resolver 2, edition 2021, version `0.1.0`, `license = "UNLICENSED"`, `publish = false`. pnpm workspace: `apps/*`, `packages/*`. Toolchain file: `rust-toolchain.toml` (`stable`). Linux CI is `.github/workflows/ci.yml` (pull requests and pushes to `main`). Release CI is `.github/workflows/release.yml` (Windows only, tag or manual run; it does not run on pull requests). No formatter config beyond stock rustfmt, no Prettier. Git hooks come from lefthook (`lefthook.yml`), installed by the root `prepare` script on `pnpm install`: `pre-commit` runs `cargo fmt --all -- --check` when a `.rs` file is staged and `cargo` is on `PATH` (it is skipped otherwise, as in WSL), ESLint on the staged `*.ts`/`*.tsx` files, and `pnpm -r exec tsc --noEmit` when one is staged. Nothing in the hooks needs Windows; `tools/check.sh` is still the full gate. `LEFTHOOK=0` skips the hooks for one command. Dependabot (`.github/dependabot.yml`) proposes weekly updates; `deny.toml` is checked by the `deny` job of `ci.yml`.
+Workspace: Cargo resolver 2, edition 2021, version `0.1.0`, `license = "UNLICENSED"`, `publish = false`. pnpm workspace: `apps/*`, `packages/*`. Toolchain file: `rust-toolchain.toml` (`stable`). Linux CI is `.github/workflows/ci.yml` (pull requests and pushes to `main`). Release CI is `.github/workflows/release.yml` (Windows only, tag or manual run; it does not run on pull requests). No formatter config beyond stock rustfmt, no Prettier. Git hooks come from lefthook (`lefthook.yml`), installed by the root `prepare` script on `pnpm install`: `pre-commit` runs `cargo fmt --all -- --check` when a `.rs` file is staged and `cargo` is on `PATH` (it is skipped otherwise, as in WSL), ESLint on the staged `*.ts`/`*.tsx` files, and `pnpm -r exec tsc --noEmit` when one is staged; `commit-msg` runs commitlint (`commitlint.config.js`). Nothing in the hooks needs Windows; `tools/check.sh` is still the full gate. `LEFTHOOK=0` skips the hooks for one command. Dependabot (`.github/dependabot.yml`) proposes weekly updates; `deny.toml` is checked by the `deny` job of `ci.yml`.
 
 ## Setup
 
@@ -121,7 +121,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 
 ## Commits and pull requests
 
-History uses Conventional Commits in English, lowercase type, no scope: `feat:`, `docs:`, `chore:`. Match that. Subject line says what changed.
+History uses Conventional Commits in English, lowercase type, no scope: `feat:`, `docs:`, `chore:`. Match that. Subject line says what changed. The `commit-msg` hook enforces it with commitlint (`@commitlint/config-conventional`, plus `scope-empty` as an error; `subject-case` is off so a subject may open on a proper noun; subjects starting with `Merge ` are ignored). Older commits with a scope (`fix(placement): …`) predate the rule and would now be rejected.
 
 Fill `.github/pull_request_template.md`. Linux CI (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `main`. Release CI is `.github/workflows/release.yml` (Windows, tag or manual run); it does not run on pull requests. In the PR body, say what you ran and what you could not run (Windows tests, `tools/check.sh`, the bench, the release workflow). Do not claim the full gate passed if `berth-win` never ran.
 

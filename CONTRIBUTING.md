@@ -11,7 +11,7 @@ pnpm exec playwright install chromium   # once, for tools/render
 
 Node 22 (`.nvmrc`) and pnpm from `packageManager` (Corepack). Rust follows `rust-toolchain.toml`.
 
-`pnpm install` also installs the git hooks from `lefthook.yml` (root `prepare` script). The `pre-commit` hook checks rustfmt when `cargo` is on `PATH`, then ESLint and `tsc` when TypeScript files are staged. It runs only Linux checks; `tools/check.sh` stays the full gate. In an emergency, skip the hooks for one command with `LEFTHOOK=0 git commit …`, and run the checks before pushing.
+`pnpm install` also installs the git hooks from `lefthook.yml` (root `prepare` script). The `pre-commit` hook checks rustfmt when `cargo` is on `PATH`, then ESLint and `tsc` when TypeScript files are staged. The `commit-msg` hook runs commitlint on the message. It runs only Linux checks; `tools/check.sh` stays the full gate. In an emergency, skip the hooks for one command with `LEFTHOOK=0 git commit …`, and run the checks before pushing.
 
 ## What runs where
 
@@ -32,7 +32,7 @@ Useful commands: `bt mon` (monitors), `bt wins <process>` (windows of a process)
 
 ## Pull requests
 
-- Conventional Commits in English, lowercase type, no scope (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`).
+- Conventional Commits in English, lowercase type, no scope (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`). commitlint checks it in the `commit-msg` hook; `pnpm exec commitlint --from origin/main` checks a whole branch.
 - One concern per pull request.
 - Fill the template: what ran, and what did not (Windows tests, `tools/check.sh`, the bench).
 - A reviewer reads every pull request; wait for the review before merging.

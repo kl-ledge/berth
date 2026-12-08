@@ -17,3 +17,8 @@ pre-commit:
     tsc:
       glob: "*.{ts,tsx}"
       run: pnpm -r exec tsc --noEmit
+
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit {1}
