@@ -10,6 +10,7 @@ use std::io;
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender};
 
+use berth_core::bar::Sweep;
 use windows::core::w;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
@@ -24,7 +25,6 @@ use super::data::{forwards_posted, CopyData, Entry};
 use super::notify::copy_data;
 use super::relay::explorer_tray;
 use super::restart::{finish_sweep, mark_restart};
-use super::sweep::Sweep;
 use super::window::{self, keep_on_top, TOPMOST_TIMER};
 use super::{click, TrayClick, TrayEvent, TrayIconId};
 use crate::log::log_line;

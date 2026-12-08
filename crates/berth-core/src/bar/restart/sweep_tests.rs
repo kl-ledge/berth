@@ -1,12 +1,15 @@
 //! Tests of [`super::Sweep`].
 
-use super::*;
+use super::{Sweep, Swept};
+use crate::bar::{identity, IconId, TrayCommand};
 
-fn id(uid: u32) -> TrayIconId {
-    TrayIconId { window: 1, uid }
+const EXE: &str = r"C:\Apps\App.exe";
+
+fn id(uid: u32) -> IconId {
+    IconId { window: 1, uid }
 }
 
-fn all_gone(_: &TrayIconId) -> bool {
+fn all_gone(_: &IconId) -> bool {
     false
 }
 
@@ -30,13 +33,13 @@ fn an_icon_sent_only_to_explorer_after_the_restart_is_kept() {
 #[test]
 fn an_unanswered_icon_is_kept_while_its_owner_window_lives() {
     let mut sweep = Sweep::default();
-    sweep.restart([id(1), TrayIconId { window: 2, uid: 1 }], []);
+    sweep.restart([id(1), IconId { window: 2, uid: 1 }], []);
     sweep.asked();
-    let alive = |icon: &TrayIconId| icon.window == 1;
+    let alive = |icon: &IconId| icon.window == 1;
     assert_eq!(
         sweep.finish(alive),
         Swept {
-            gone: vec![TrayIconId { window: 2, uid: 1 }],
+            gone: vec![IconId { window: 2, uid: 1 }],
             silent: vec![id(1)],
             ..Swept::default()
         }
@@ -117,4 +120,23 @@ fn nothing_is_swept_outside_a_restart() {
     sweep.asked();
     assert_eq!(sweep.finish(all_gone).gone, vec![id(1)]);
     assert_eq!(sweep.finish(all_gone), Swept::default());
+}
+
+#[test]
+fn only_an_add_with_a_callback_during_a_restart_of_an_icon_that_had_none_is_held() {
+    let had_none = identity(None, EXE, 7);
+    let had_one = identity(None, EXE, 8);
+    let known = IconId { window: 1, uid: 7 };
+    let mut sweep = Sweep::default();
+    assert!(!sweep.hold(&had_none, TrayCommand::Add, true, "App".into()));
+    sweep.restart([known], [had_none.clone()]);
+    assert!(sweep.hold(&had_none, TrayCommand::Add, true, "App".into()));
+    assert!(!sweep.hold(&had_none, TrayCommand::Modify, true, "App".into()));
+    assert!(!sweep.hold(&had_none, TrayCommand::Add, false, "App".into()));
+    assert!(!sweep.hold(&had_one, TrayCommand::Add, true, "App".into()));
+    sweep.asked();
+    assert!(sweep.hold(&had_none, TrayCommand::Add, true, "App".into()));
+    let swept = sweep.finish(|_| true);
+    assert_eq!(swept.held, vec!["App".to_owned()]);
+    assert!(!sweep.hold(&had_none, TrayCommand::Add, true, "App".into()));
 }

@@ -19,8 +19,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::data::Command;
-use super::TrayIconId;
+use super::{IconId, TrayCommand};
 
 /// When an icon was last sent, relative to the restart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,10 +34,10 @@ enum Seen {
 
 /// The icons of a restart being swept.
 #[derive(Debug, Default)]
-pub(super) struct Sweep {
+pub struct Sweep {
     /// `None` outside a sweep.
     asked: Option<bool>,
-    icons: HashMap<TrayIconId, Seen>,
+    icons: HashMap<IconId, Seen>,
     left: Vec<String>,
     unclickable: Vec<String>,
     /// Identities of the icons known without a callback at the restart.
@@ -48,12 +47,12 @@ pub(super) struct Sweep {
 
 /// What a finished sweep found.
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct Swept {
+pub struct Swept {
     /// Icons not sent since the restart whose owner window is gone.
-    pub gone: Vec<TrayIconId>,
+    pub gone: Vec<IconId>,
     /// Icons kept without answering Berth: sent only before Berth asked, or not sent since
     /// the restart by an owner window still alive.
-    pub silent: Vec<TrayIconId>,
+    pub silent: Vec<IconId>,
     /// Names of the icons their application removed or hid during the sweep.
     pub left: Vec<String>,
     /// Names of the icons met during the sweep without a callback, which Berth does not
@@ -67,9 +66,9 @@ impl Sweep {
     /// Starts a sweep over `icons`, the icons known at the restart; `no_callback` are the
     /// identities of those without a callback. A sweep under way goes on with what it
     /// already marks.
-    pub(super) fn restart(
+    pub fn restart(
         &mut self,
-        icons: impl IntoIterator<Item = TrayIconId>,
+        icons: impl IntoIterator<Item = IconId>,
         no_callback: impl IntoIterator<Item = String>,
     ) {
         if self.asked.is_none() {
@@ -85,15 +84,15 @@ impl Sweep {
     /// Whether an icon of identity `identity`, named `name`, that just got `command` and
     /// now has a callback (`has_callback`) is held out of the list: a `NIM_ADD` during a
     /// restart, giving a callback to an icon known without one.
-    pub(super) fn hold(
+    pub fn hold(
         &mut self,
         identity: &str,
-        command: Command,
+        command: TrayCommand,
         has_callback: bool,
         name: String,
     ) -> bool {
         let hold = self.asked.is_some()
-            && command == Command::Add
+            && command == TrayCommand::Add
             && has_callback
             && self.no_callback.contains(identity);
         if hold {
@@ -104,30 +103,33 @@ impl Sweep {
 
     /// The icons among `known` (id, identity, clickable) re-added with a callback before
     /// the restart was seen: clickable, and sharing their identity with an unclickable one.
-    pub(super) fn early_re_adds(known: &[(TrayIconId, String, bool)]) -> Vec<TrayIconId> {
+    pub fn early_re_adds(known: &[(IconId, String, bool)]) -> Vec<IconId> {
         known
             .iter()
             .filter(|(_, identity, clickable)| {
-                *clickable && known.iter().any(|(_, i, c)| !c && i == identity)
+                *clickable
+                    && known
+                        .iter()
+                        .any(|(_, other, other_clickable)| !other_clickable && other == identity)
             })
             .map(|(id, _, _)| *id)
             .collect()
     }
 
     /// Whether a sweep is under way.
-    pub(super) fn active(&self) -> bool {
+    pub fn active(&self) -> bool {
         self.asked.is_some()
     }
 
     /// Berth asked the applications for their icons.
-    pub(super) fn asked(&mut self) {
+    pub fn asked(&mut self) {
         if self.asked.is_some() {
             self.asked = Some(true);
         }
     }
 
     /// An application sent icon `id`.
-    pub(super) fn seen(&mut self, id: TrayIconId) {
+    pub fn seen(&mut self, id: IconId) {
         let now = match self.asked {
             None => return,
             Some(false) => Seen::AfterRestart,
@@ -137,7 +139,7 @@ impl Sweep {
     }
 
     /// Icon `id`, named `name`, was removed or hidden by its application.
-    pub(super) fn left(&mut self, id: TrayIconId, name: String) {
+    pub fn left(&mut self, id: IconId, name: String) {
         if self.asked.is_some() {
             self.icons.remove(&id);
             push_once(&mut self.left, name);
@@ -145,7 +147,7 @@ impl Sweep {
     }
 
     /// An icon named `name` was met for the first time without a callback.
-    pub(super) fn unclickable(&mut self, name: String) {
+    pub fn unclickable(&mut self, name: String) {
         if self.asked.is_some() {
             push_once(&mut self.unclickable, name);
         }
@@ -153,7 +155,7 @@ impl Sweep {
 
     /// Ends the sweep; nothing outside one. `owner_alive` says whether an icon's owner
     /// window still exists.
-    pub(super) fn finish(&mut self, owner_alive: impl Fn(&TrayIconId) -> bool) -> Swept {
+    pub fn finish(&mut self, owner_alive: impl Fn(&IconId) -> bool) -> Swept {
         self.asked = None;
         let mut swept = Swept {
             left: std::mem::take(&mut self.left),

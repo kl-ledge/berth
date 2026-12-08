@@ -1,12 +1,12 @@
 //! An Explorer restart seen by the spy: the icons marked when it starts, and the sweep that
 //! ends it (see [`Sweep`]). Runs on the tray thread.
 
+use berth_core::bar::Sweep;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsWindow, KillTimer};
 
 use super::data::{Command, Entry};
 use super::spy::{emit, ICONS, SWEEP, SWEEP_TIMER};
-use super::sweep::Sweep;
 use super::{TrayEvent, TrayIconId};
 use crate::log::log_line;
 

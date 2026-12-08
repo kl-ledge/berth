@@ -12,6 +12,8 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::WM_USER;
 
+pub(super) use berth_core::bar::TrayCommand as Command;
+
 use super::{TrayIconId, TrayIconInfo};
 
 /// First field of every payload the shell sends the tray (`0x34753423`).
@@ -39,17 +41,6 @@ pub(super) const NOTIFY_LEN: usize = HEADER + GUID + 16;
 pub(super) const POSITION_LEN: usize = 40;
 /// Side of the square answered to an icon position request, at 100 % scale.
 const POSITION_SIDE_PX: f64 = 16.0;
-
-/// What a `Shell_NotifyIcon` call asks for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Command {
-    /// `NIM_ADD`: the icon is created with these fields.
-    Add,
-    /// `NIM_MODIFY` or `NIM_SETVERSION`: the icon exists with these fields.
-    Modify,
-    /// `NIM_DELETE`: the icon is gone.
-    Remove,
-}
 
 /// One `Shell_NotifyIcon` call. A field is `Some` only when its flag was set: the others
 /// keep the value the icon already had.
@@ -149,9 +140,9 @@ impl Entry {
         }
     }
 
-    /// What names the icon across windows: see [`super::identity::identity`].
+    /// What names the icon across windows: see [`berth_core::bar::identity`].
     pub(super) fn identity(&self) -> String {
-        super::identity::identity(
+        berth_core::bar::identity(
             self.info.guid.as_deref(),
             &self.info.exe_path,
             self.info.id.uid,

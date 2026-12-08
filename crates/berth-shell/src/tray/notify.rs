@@ -1,13 +1,13 @@
 //! The icon messages the spy receives: read, recorded in the kept icons, passed on to
 //! Explorer, then reported. Runs on the tray thread, inside the spy's window procedure.
 
+use berth_core::bar::reuses_entry;
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{HICON, WM_COPYDATA};
 
 use super::data::{
     icon_position_reply, parse_icon_position, parse_notify, Command, CopyData, Entry, Notify,
 };
-use super::identity::reuses_entry;
 use super::relay::{explorer_tray, forward};
 use super::spy::{emit, ICONS, SWEEP};
 use super::{TrayEvent, TrayIconId};
