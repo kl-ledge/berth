@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
 import type { AppWindowItem } from "../../lib/ipc";
-import type { BarView, MonitorBrightness, StatusView, TrayView } from "../../lib/snapshot";
+import type { BarView, MonitorBrightness, StatusView, TrayView, UpdateView } from "../../lib/snapshot";
 import { BarWindow } from "./BarWindow";
 
 /** The active application of the bar tests. */
@@ -54,6 +54,8 @@ export const fake = {
   glass: false,
   /** What `app_maximized` answers: whether the window in front is maximized. */
   maximized: false,
+  /** Where Berth's own update stands. */
+  update: { state: "idle" } as UpdateView,
 };
 
 /**
@@ -62,7 +64,7 @@ export const fake = {
  * @returns The snapshot, as Rust would send it.
  */
 export function snapshotOf(bar: BarView) {
-  return { ...fixture, bar, settings: { ...fixture.settings, barPct: fake.pct } };
+  return { ...fixture, bar, settings: { ...fixture.settings, barPct: fake.pct }, update: fake.update };
 }
 
 /**
@@ -79,6 +81,7 @@ export function resetFake(invoke: Mock): void {
     trayImages: {},
     glass: false,
     maximized: false,
+    update: { state: "idle" },
   });
   invoke.mockReset();
   invoke.mockImplementation((name: string, args?: { id?: string }) => {

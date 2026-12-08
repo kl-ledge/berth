@@ -5,7 +5,8 @@
 //! is posted to it, never waited for. One that may block (another application's windows,
 //! the session) runs on a blocking task, never under the core lock.
 //!
-//! Here: the snapshot, the settings window, start with Windows and quitting. The tiles are
+//! Here: the snapshot, the settings window, start with Windows, quitting and installing
+//! Berth's own update. The tiles are
 //! in [`widgets`], the context menus in [`menu`], the bar in [`bar`], the control center in
 //! [`control`], the dock in [`dock`], the notification area and the active application in
 //! [`tray`], the session in [`session`], the search panel in [`search`], the window placement in
@@ -31,8 +32,8 @@ use berth_core::snapshot::Snapshot;
 use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
-use crate::lifecycle;
 use crate::windows::{self, SettingsPage};
+use crate::{lifecycle, update};
 
 /// Returns the current snapshot, for a view's first paint.
 #[tauri::command]
@@ -62,6 +63,13 @@ pub async fn open_settings(app: AppHandle, page: Option<SettingsPage>) {
 #[tauri::command]
 pub async fn close_settings(app: AppHandle) {
     windows::later(&app, "settings window", windows::close_settings);
+}
+
+/// Installs the downloaded update: Berth stops as it does to quit, then the installer
+/// starts the new version. Does nothing when no update is ready.
+#[tauri::command]
+pub async fn install_update(app: AppHandle) {
+    update::install_later(&app);
 }
 
 /// Quits Berth; the exit itself runs [`lifecycle::clean_exit`].

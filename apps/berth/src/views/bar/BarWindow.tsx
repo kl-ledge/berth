@@ -53,7 +53,7 @@ export function BarWindow() {
       <div className="berth-bar" data-glass={glass ? "on" : undefined} style={{ zoom: pct / 100 }}>
         {snapshot ? (
           <>
-            <LeftMenus app={snapshot.bar.app} pct={pct} menus={menus} />
+            <LeftMenus app={snapshot.bar.app} pct={pct} menus={menus} update={snapshot.update} />
             <div className="berth-bar-group">
               <Tray tray={snapshot.bar.tray} pct={pct} menus={menus} />
               <span className="berth-bar-rule" aria-hidden="true" />

@@ -1,20 +1,28 @@
 import { useEffect, useState } from "react";
 import { intents, type SessionAction } from "../../../lib/ipc";
+import type { UpdateView } from "../../../lib/snapshot";
 import { send } from "../send";
 import { MenuItem, MenuRule, Popup, type MenuFrame } from "./Popup";
 
 /** Width of the Berth menu, from the mockup. */
 const WIDTH = 250;
 
+/** What a {@link BerthMenu} needs. */
+export interface BerthMenuProps extends MenuFrame {
+  /** Where Berth's own update stands. */
+  update: UpdateView;
+}
+
 /**
  * The menu of Berth's logo: about, settings, search, the Recycle Bin, the session and quitting.
- * « Vider la Corbeille… » stays grey until Windows says the bin holds something. The
- * entries that open a Berth window (Réglages, Rechercher) close the menu once that window is
- * open; the others close it first.
- * @param props - Where the menu sits and how it closes; see {@link MenuFrame}.
+ * Once an update is downloaded, « Mise à jour prête » and its version follow the settings;
+ * choosing it quits Berth and installs. « Vider la Corbeille… » stays grey until Windows
+ * says the bin holds something. The entries that open a Berth window (Réglages, Rechercher)
+ * close the menu once that window is open; the others close it first.
+ * @param props - Where the menu sits, how it closes and the update; see {@link BerthMenuProps}.
  * @returns The Berth menu.
  */
-export function BerthMenu(props: MenuFrame) {
+export function BerthMenu({ update, ...props }: BerthMenuProps) {
   const { onClose } = props;
   const [binEmpty, setBinEmpty] = useState(true);
 
@@ -49,6 +57,16 @@ export function BerthMenu(props: MenuFrame) {
       <MenuItem label="À propos de Berth" onSelect={openThenClose("open_settings", () => intents.openSettings("about"))} />
       <MenuItem label="Réglages de Berth…" onSelect={openThenClose("open_settings", () => intents.openSettings())} />
       <MenuRule />
+      {update.state === "ready" ? (
+        <>
+          <MenuItem
+            label="Mise à jour prête"
+            shortcut={update.version}
+            onSelect={pick("install_update", () => intents.installUpdate())}
+          />
+          <MenuRule />
+        </>
+      ) : null}
       <MenuItem label="Rechercher" shortcut="Alt Espace" keys="Alt+Space" onSelect={openThenClose("open_search", () => intents.openSearch())} />
       <MenuRule />
       <MenuItem label="Ouvrir la Corbeille" onSelect={session("openRecycleBin")} />

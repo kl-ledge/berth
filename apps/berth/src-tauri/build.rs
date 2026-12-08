@@ -19,6 +19,7 @@ fn main() {
             "open_settings",
             "close_settings",
             "quit",
+            "install_update",
             "open_menu",
             "show_menu",
             "close_menu",

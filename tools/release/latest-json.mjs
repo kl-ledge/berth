@@ -1,0 +1,74 @@
+// `node tools/release/latest-json.mjs <nsis dir> <download base URL>`: writes latest.json, the
+// update manifest tauri-plugin-updater reads, next to the signed NSIS installer of the version
+// in apps/berth/src-tauri/tauri.conf.json. The base URL is where the release serves its assets,
+// such as https://github.com/kl-ledge/berth-releases/releases/download/v0.3.0. See ADR 0014.
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+
+/**
+ * The update manifest for one Windows x64 installer.
+ * @param {{version: string, pubDate: Date, signature: string, url: string}} release
+ * @returns {object} The latest.json content.
+ */
+export function updateManifest({ version, pubDate, signature, url }) {
+  if (!VERSION.test(version)) throw new Error(`bad version: ${version}`);
+  const sig = signature.trim();
+  if (sig === "") throw new Error("empty signature");
+  if (!url.startsWith("https://")) throw new Error(`the installer URL must be https: ${url}`);
+  return {
+    version,
+    notes: `Berth ${version}`,
+    pub_date: pubDate.toISOString(),
+    platforms: { "windows-x86_64": { signature: sig, url } },
+  };
+}
+
+/**
+ * Finds the installer of `version` and its signature among the files of the NSIS bundle folder,
+ * which may still hold an older build's.
+ * @param {string[]} files - File names in the folder.
+ * @param {string} version - The version being released.
+ * @returns {{exe: string, sig: string}}
+ */
+export function pickInstaller(files, version) {
+  const exe = files.find((f) => f.endsWith("-setup.exe") && f.includes(`_${version}_`));
+  if (!exe) throw new Error(`no installer for ${version}`);
+  const sig = `${exe}.sig`;
+  if (!files.includes(sig)) throw new Error(`no signature for ${exe}`);
+  return { exe, sig };
+}
+
+/**
+ * @param {string} base - The release's download URL, with or without a final slash.
+ * @param {string} file - The asset's file name.
+ * @returns {string} The asset's URL.
+ */
+export function assetUrl(base, file) {
+  return `${base.replace(/\/+$/, "")}/${encodeURIComponent(file)}`;
+}
+
+function main([dir, base]) {
+  if (!dir || !base) {
+    console.error("usage: node tools/release/latest-json.mjs <nsis dir> <download base URL>");
+    process.exit(2);
+  }
+  const root = resolve(fileURLToPath(import.meta.url), "../../..");
+  const conf = JSON.parse(readFileSync(join(root, "apps/berth/src-tauri/tauri.conf.json"), "utf8"));
+  const { exe, sig } = pickInstaller(readdirSync(dir), conf.version);
+  const manifest = updateManifest({
+    version: conf.version,
+    pubDate: new Date(),
+    signature: readFileSync(join(dir, sig), "utf8"),
+    url: assetUrl(base, exe),
+  });
+  const out = join(dir, "latest.json");
+  writeFileSync(out, `${JSON.stringify(manifest, null, 2)}\n`);
+  console.log(`wrote ${out} for ${exe}`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2));
+}

@@ -169,6 +169,11 @@ export const intents = {
   /** Quits Berth. */
   quit: () => invoke<void>("quit"),
   /**
+   * Installs the downloaded update: Berth quits, the installer runs, then starts the new
+   * version. Does nothing when no update is ready.
+   */
+  installUpdate: () => invoke<void>("install_update"),
+  /**
    * Opens the menu of `target` at the cursor; rejects with {@link Refusal} `"unknownInstance"`
    * for an unknown tile, `"unknownApp"` for an app neither pinned nor running.
    */

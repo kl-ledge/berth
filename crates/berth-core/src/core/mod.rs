@@ -39,6 +39,7 @@ use crate::settings::{Settings, Surface, WIDGET_PCT_MAX, WIDGET_PCT_MIN};
 use crate::snapshot::{
     BarView, HotkeyState, SearchView, SettingsView, Snapshot, TileView, WindowsView,
 };
+use crate::update::UpdateView;
 use crate::weather::WeatherView;
 
 pub use crate::snapshot::ActiveApp;
@@ -105,6 +106,7 @@ pub struct Core {
     place_keys_taken: Vec<PlaceKey>,
     widget_data: BTreeMap<WidgetKind, serde_json::Value>,
     app_version: String,
+    update: UpdateView,
 }
 
 impl Core {
@@ -148,6 +150,7 @@ impl Core {
             place_keys_taken: Vec::new(),
             widget_data: BTreeMap::new(),
             app_version: app_version.to_owned(),
+            update: UpdateView::Idle,
         };
         core.sync_brightness();
         core.set_place(core.settings.place.clone());
@@ -250,6 +253,7 @@ impl Core {
             },
             widgets: self.widget_data.clone(),
             app_version: self.app_version.clone(),
+            update: self.update.clone(),
         }
     }
 
@@ -292,6 +296,16 @@ impl Core {
     /// Turns start-with-Windows on or off.
     pub fn set_autostart(&mut self, on: bool) {
         self.settings.autostart = on;
+    }
+
+    /// Where Berth's own update stands.
+    pub fn update(&self) -> &UpdateView {
+        &self.update
+    }
+
+    /// Stores where Berth's own update stands, to publish.
+    pub fn set_update(&mut self, update: UpdateView) {
+        self.update = update;
     }
 
     /// Stores the now-playing state to publish.

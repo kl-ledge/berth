@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "bar",
-  "description": "Commands only the top bars use: their panel and its glass, the notification area, the active application, the session and the control center.",
+  "description": "Commands only the top bars use: their panel and its glass, the notification area, the active application, the session, the control center and installing Berth's update from the Berth menu.",
   "windows": ["bar-*"],
   "permissions": [
     "allow-bar-panel",
     "allow-bar-glass",
+    "allow-install-update",
     "allow-set-volume",
     "allow-set-audio-output",
     "allow-set-bluetooth",
