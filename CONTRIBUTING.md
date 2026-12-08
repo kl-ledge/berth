@@ -36,6 +36,15 @@ Windows behaviour is checked with `tools/win-test/bt` on the owner's machine. It
 
 Useful commands: `bt mon` (monitors), `bt wins <process>` (windows of a process), `bt fg` (foreground window), `bt shot <name> x y w h` (capture), `bt click x y`, `bt drag x1 y1 x2 y2`, `bt key <hex codes>`.
 
+## Releasing
+
+1. On an up-to-date `main`, run `pnpm release-version <x.y.z>` (above the current version; a `-rc.1` suffix makes a GitHub pre-release).
+2. Read the new section of `CHANGELOG.md` and fix any line that would not make sense to a reader.
+3. Commit `chore: release vX.Y.Z` and get it onto `main`.
+4. `git tag -a vX.Y.Z -m "Berth X.Y.Z"` on that commit, then `git push origin vX.Y.Z`. The tag runs `release.yml`, which checks that it matches `tauri.conf.json`, builds the installer on Windows and publishes the GitHub release.
+
+Never edit a version by hand: `pnpm release-version --check` (in CI) fails when the files disagree.
+
 ## Pull requests
 
 - Conventional Commits in English, lowercase type, no scope (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`). commitlint checks it in the `commit-msg` hook; `pnpm exec commitlint --from origin/main` checks a whole branch.

@@ -52,8 +52,10 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      # --locked fails if Cargo.lock is stale for any workspace crate, including the
+      # versions that `pnpm release-version` writes there.
       - name: Clippy
-        run: cargo clippy -p berth-core --all-targets -- -D warnings
+        run: cargo clippy -p berth-core --all-targets --locked -- -D warnings
 
       - name: Test
         run: cargo test -p berth-core
@@ -67,8 +69,11 @@ jobs:
       - name: JavaScript tests
         run: pnpm -r test
 
-      - name: Widget scaffold tests
-        run: node --test "tools/new-widget/*.test.mjs"
+      - name: Tool tests
+        run: node --test "tools/new-widget/*.test.mjs" "tools/version/*.test.mjs"
+
+      - name: Version spots agree
+        run: pnpm release-version --check
 
       - name: TypeDoc
         run: pnpm exec typedoc
