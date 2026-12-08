@@ -27,7 +27,7 @@ apps/berth/src         React views: top bar and its menus, tile, tile menu, sett
 packages/widgets       one folder per widget plus the registry
 docs/                  spec, plan, ADRs, mockups, acceptance runs (recette)
 tools/                 check gate, Windows build wrapper, bench, render scripts
-.github/workflows/     release.yml: the check gate, then the NSIS installer
+.github/workflows/     ci.yml: Linux checks and cargo-deny on pull requests; release.yml: the check gate, then the NSIS installer
 ```
 
 Agent instructions are in `AGENTS.md`, with a shorter file next to each crate and package. `CLAUDE.md` points there.

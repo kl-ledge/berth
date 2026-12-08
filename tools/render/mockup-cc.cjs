@@ -7,9 +7,7 @@
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
-const { chromium } = require(
-  "/home/paradow/Workspace/harness-assistant/node_modules/.pnpm/playwright@1.64.1/node_modules/playwright",
-);
+const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "../..");
 const [outDir, theme = "dark"] = process.argv.slice(2);

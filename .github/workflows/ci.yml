@@ -72,3 +72,14 @@ jobs:
 
       - name: TypeDoc
         run: pnpm exec typedoc
+
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Advisories, licences, bans and sources
+        uses: EmbarkStudios/cargo-deny-action@v2

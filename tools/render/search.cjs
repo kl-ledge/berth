@@ -12,9 +12,7 @@
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
-const { chromium } = require(
-  "/home/paradow/Workspace/harness-assistant/node_modules/.pnpm/playwright@1.64.1/node_modules/playwright",
-);
+const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));

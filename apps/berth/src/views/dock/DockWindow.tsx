@@ -1,6 +1,7 @@
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { intents } from "../../lib/ipc";
+import type { DockItemView } from "../../lib/snapshot";
 import { glassRadius, shellShape, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useImages } from "../../lib/useImages";
@@ -17,6 +18,8 @@ import "./dock.css";
 const ICON = 32;
 /** What the shell adds to the icon's height: 13 px under it, 13 above. */
 const SHELL_EXTRA = 26;
+/** The items before the first snapshot: one array, so effects keyed on `items` do not rerun each render. */
+const NO_ITEMS: DockItemView[] = [];
 /** Sent by Rust to the dock window each time the plate's acrylic goes on or off. */
 export const DOCK_GLASS_EVENT = "dock-glass";
 /** Sent by Rust when a dock menu is shown (`true`) or hidden (`false`). */
@@ -70,7 +73,7 @@ export function DockWindow() {
   const [pointer, setPointer] = useState<number | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
   const describe = useId();
-  const items = snapshot?.dock.items ?? [];
+  const items = snapshot?.dock.items ?? NO_ITEMS;
   const images = useImages(
     items.map((item) => (item.kind === "app" ? item.iconId : null)),
     intents.dockIcon,

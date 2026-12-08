@@ -27,7 +27,7 @@ Buttons inside a tile are real `<button>` elements. The host must not turn those
 From the repo root (verified):
 
 ```sh
-pnpm --filter @berth/widgets test   # 86 tests
+pnpm --filter @berth/widgets test   # 91 tests
 pnpm -r exec tsc --noEmit
 pnpm exec eslint .
 ```
@@ -40,4 +40,4 @@ Renders, after `pnpm --filter @berth/app build`:
 node tools/render/shot.cjs <outDir> [dark|light] [pct] [kind] [state]
 ```
 
-`shot.cjs` loads Playwright from a hardcoded path on the owner's machine, so it will not run in a fresh checkout.
+Playwright is a root dev dependency. A fresh checkout needs Chromium once: `pnpm exec playwright install chromium`.

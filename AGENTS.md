@@ -20,11 +20,11 @@ tools/new-widget/      `pnpm new-widget <id> [--source]`: widget skeleton and it
 tools/check.sh         pre-commit gate. Needs the owner's Windows via tools/win/berth-win.
 tools/win/berth-win    one-way sync to the Windows tree, then cargo / pnpm / tauri / run / stop.
 tools/win-test/bt      drives the owner's mouse and keyboard from WSL. Not for unattended runs.
-tools/render/          PNG renders of a built view. Playwright path is hardcoded to one machine.
+tools/render/          PNG renders of a built view, with Playwright (a dev dependency).
 .github/workflows/     ci.yml: Linux checks on pull requests and pushes to main. release.yml: the Windows check gate, then the NSIS installer. Tag or manual run, not pull requests.
 ```
 
-Workspace: Cargo resolver 2, edition 2021, version `0.1.0`, `license = "UNLICENSED"`, `publish = false`. pnpm workspace: `apps/*`, `packages/*`. Toolchain file: `rust-toolchain.toml` (`stable`). Linux CI is `.github/workflows/ci.yml` (pull requests and pushes to `main`). Release CI is `.github/workflows/release.yml` (Windows only, tag or manual run; it does not run on pull requests). No formatter config beyond stock rustfmt, no Prettier, no husky, no Dependabot.
+Workspace: Cargo resolver 2, edition 2021, version `0.1.0`, `license = "UNLICENSED"`, `publish = false`. pnpm workspace: `apps/*`, `packages/*`. Toolchain file: `rust-toolchain.toml` (`stable`). Linux CI is `.github/workflows/ci.yml` (pull requests and pushes to `main`). Release CI is `.github/workflows/release.yml` (Windows only, tag or manual run; it does not run on pull requests). No formatter config beyond stock rustfmt, no Prettier, no husky. Dependabot (`.github/dependabot.yml`) proposes weekly updates; `deny.toml` is checked by the `deny` job of `ci.yml`.
 
 ## Setup
 
@@ -36,7 +36,7 @@ pnpm install --frozen-lockfile
 
 Verified with Node v22.23.5 and pnpm 10.33.4. `package.json` pins `packageManager` to `pnpm@10.33.4` and `engines.node` to `>=22`. `.nvmrc` is `22`. Lockfile is v9. Rust comes from `rust-toolchain.toml` (`stable`); verified `rustc 1.100.1`.
 
-Rust for `berth` and the real `berth-shell` tests runs on the owner's Windows, not on a bare Linux checkout. `tools/win/berth-win` mirrors the tree to `BERTH_WIN_DEST` (default `/mnt/c/Users/Desan/Workspace/berth`) and runs the command with `CARGO_TARGET_DIR` at `BERTH_WIN_TARGET` (default `%TEMP%\berth-target`). An untracked `.berth-win.env` at the worktree root may set those two variables. It is not listed in `.gitignore`; do not commit it.
+Rust for `berth` and the real `berth-shell` tests runs on the owner's Windows, not on a bare Linux checkout. `tools/win/berth-win` mirrors the tree to `BERTH_WIN_DEST` (default `/mnt/c/Users/Desan/Workspace/berth`) and runs the command with `CARGO_TARGET_DIR` at `BERTH_WIN_TARGET` (default `%TEMP%\berth-target`). An untracked `.berth-win.env` at the worktree root may set those two variables. `.gitignore` lists it; do not commit it.
 
 ## Commands
 
@@ -45,13 +45,13 @@ Run the narrowest command that covers the change. `tools/check.sh` is the full g
 | Command | Where it works |
 |---|---|
 | `cargo fmt --all -- --check` | any OS. Verified. |
-| `cargo test -p berth-core` | any OS. Verified: 327 unit tests + `tests/snapshot_fixture.rs`. |
+| `cargo test -p berth-core` | any OS. Verified: 327 unit tests + `tests/snapshot_fixture.rs` + `tests/sky_labels_fixture.rs`. |
 | `cargo clippy -p berth-core --all-targets -- -D warnings` | any OS. Verified. |
 | `cargo doc -p berth-core --no-deps` | any OS. Verified, no warnings. |
-| `cargo test -p berth-shell` and `cargo clippy -p berth-shell --all-targets -- -D warnings` | Linux compiles the empty crate and runs 0 tests. That is not shell coverage. |
+| `cargo test -p berth-shell` and `cargo clippy -p berth-shell --all-targets -- -D warnings` | Windows only. On Linux the crate does not compile: `lib.rs` declares `mod task_windows` without `cfg(windows)`. |
 | `pnpm -r exec tsc --noEmit` | any OS, from the root. Verified. |
 | `pnpm exec eslint .` | any OS. Verified. Ignores `docs/`, `tools/`, `dist/`, `target/`. |
-| `pnpm -r test` | Vitest. Verified: `@berth/widgets` 86, `@berth/app` 269. |
+| `pnpm -r test` | Vitest. Verified: `@berth/widgets` 91, `@berth/app` 272. |
 | `pnpm --filter @berth/widgets test` / `pnpm --filter @berth/app test` | same tests, one package. Verified. |
 | `pnpm exec typedoc` | writes `target/typedoc`, warnings are errors. Verified. |
 | `pnpm --filter @berth/app dev` | Vite on port 1420 (`strictPort`). Verified: HTTP 200. This is the webview only, not the shell. |
@@ -67,7 +67,7 @@ Run the narrowest command that covers the change. `tools/check.sh` is the full g
 
 `cargo check -p berth` and `cargo doc --workspace --no-deps` fail on Linux: Tauri's Linux webview needs `gdk-3.0`, and `apps/berth/src-tauri` calls `berth-shell` items that exist only under `#[cfg(windows)]`. Do not install GTK to force a Linux build. The product is Windows-only.
 
-There is no root `package.json` script for lint or test. ESLint config is `eslint.config.js` (flat config, `js` recommended, `typescript-eslint` recommended, `tsdoc/syntax` = error). TypeScript base is `tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `noUnusedLocals`, `noUnusedParameters`. No `vitest.config`: DOM tests opt in with `// @vitest-environment jsdom` on the first line.
+There is no root `package.json` script for lint or test. ESLint config is `eslint.config.js` (flat config, `js` recommended, `typescript-eslint` recommended, `tsdoc/syntax` = error, `react` recommended, and `react-hooks` `rules-of-hooks` and `exhaustive-deps` as errors). TypeScript base is `tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `noUnusedLocals`, `noUnusedParameters`. No `vitest.config`: DOM tests opt in with `// @vitest-environment jsdom` on the first line.
 
 ## Architecture
 
@@ -97,14 +97,14 @@ Match the surrounding file. Observed, and already enforced where noted:
 - A comment says why. A Windows constraint cites the measurement or the docs (the existing style is a Learn URL or an ADR). No paraphrasing comments, no commented-out code, no banner comments, no `TODO` without a ticket.
 - An architecture decision goes to `docs/adr/NNNN-english-title.md` (context, decision, consequences). The next number is 0012. Keep ADRs in English, like the ones already there.
 - Each crate and package already has a short `README.md`. Update it when the public interface changes.
-- User-visible French is inline. There is no i18n catalog. `index.html` is `lang="fr"`. Weather labels also live in Rust: `berth-core::weather::sky_label`.
+- User-visible French is inline. There is no i18n catalog. `index.html` is `lang="fr"`. Weather labels also live in Rust: `berth-core::weather::sky_label`. `crates/berth-core/tests/fixtures/sky-labels.json` holds them, written by a Rust test and compared with `SKY_LABEL` by Vitest.
 
 ## Testing
 
 - Pure logic (geometry, placement, settings, migrations, weather parsing, menu placement, foreground decisions): a failing test first, in the same module (`#[cfg(test)] mod tests`) or a `*.test.ts` beside the source.
 - The snapshot JSON is the contract with the views. `crates/berth-core/tests/fixtures/snapshot.json` is shared. `BERTH_BLESS=1` rewrites it and is a reviewed change, not a silent update.
-- Do not claim the shell or the Tauri app is tested if you only ran Linux `cargo test -p berth-shell` (0 tests) or could not compile `berth`.
-- A view change is checked against a real render before it is shown. `node tools/render/shot.cjs` and `node tools/render/settings.cjs` need `pnpm --filter @berth/app build` and a Playwright install; `shot.cjs` currently requires Playwright at a hardcoded path on the owner's machine, so it does not run elsewhere.
+- Do not claim the shell or the Tauri app is tested if `berth-shell` and `berth` were not built and tested on Windows.
+- A view change is checked against a real render before it is shown. `node tools/render/shot.cjs` and `node tools/render/settings.cjs` need `pnpm --filter @berth/app build` and Chromium for Playwright (`pnpm exec playwright install chromium`, once).
 - Windows behavior is checked with `tools/win-test/bt` on the owner's machine, then by the owner. The bench moves their pointer and keyboard. Warn them first. Run `bt fg` before `bt key`. Put the foreground window back afterwards. A debug build is a separate app (`dev.berth.app.dev`, folders `Berth-dev`); To stop a bench run: `tools/win/berth-win stop` (debug build only, never the installed Berth), then the same debug exe with `--restore`. Acceptance notes live in `docs/recette/`.
 
 ## Security
@@ -122,7 +122,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 
 History uses Conventional Commits in English, lowercase type, no scope: `feat:`, `docs:`, `chore:`. Match that. Subject line says what changed.
 
-There is no PR template. Linux CI (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `main`. Release CI is `.github/workflows/release.yml` (Windows, tag or manual run); it does not run on pull requests. In the PR body, say what you ran and what you could not run (Windows tests, `tools/check.sh`, the bench, the release workflow). Do not claim the full gate passed if `berth-win` never ran.
+Fill `.github/pull_request_template.md`. Linux CI (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `main`. Release CI is `.github/workflows/release.yml` (Windows, tag or manual run); it does not run on pull requests. In the PR body, say what you ran and what you could not run (Windows tests, `tools/check.sh`, the bench, the release workflow). Do not claim the full gate passed if `berth-win` never ran.
 
 One concern per PR. Do not mix a drive-by reformat or a refactor into a behavior change.
 

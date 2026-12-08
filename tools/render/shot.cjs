@@ -4,9 +4,7 @@
 // for music: playing (default), paused, noart, empty, long.
 const path = require("path");
 const fs = require("fs");
-const { chromium } = require(
-  "/home/paradow/Workspace/harness-assistant/node_modules/.pnpm/playwright@1.64.1/node_modules/playwright",
-);
+const { chromium } = require("playwright");
 
 const http = require("http");
 const root = path.resolve(__dirname, "../..");
