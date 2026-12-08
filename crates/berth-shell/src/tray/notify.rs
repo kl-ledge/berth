@@ -107,12 +107,15 @@ fn record(notify: Notify) -> (Option<TrayEvent>, Option<RestartCall>) {
         let exe_path = window_image_path(id.window).unwrap_or_default();
         (owner_pid, exe_path, executable_name(&exe_path))
     });
+    // The closure runs only when the key is vacant, which is when `fresh` was measured.
+    // A missing measurement still inserts an empty entry: this runs inside the spy's
+    // window procedure, and a panic there aborts the process.
+    let (owner_pid, exe_path, app_name) =
+        fresh.unwrap_or_else(|| (0, String::new(), String::new()));
     let mut entry = ICONS.with_borrow_mut(|icons| {
-        let entry = icons.entry(id).or_insert_with(|| {
-            let (owner_pid, exe_path, app_name) =
-                fresh.expect("an icon with no entry was measured before the insert");
-            Entry::new(id, exe_path, app_name, owner_pid, now)
-        });
+        let entry = icons
+            .entry(id)
+            .or_insert_with(|| Entry::new(id, exe_path, app_name, owner_pid, now));
         entry.apply(&notify, png);
         if notify.command == Command::Add && notify.callback.is_some() {
             entry.added_ms = Some(now);
