@@ -53,3 +53,9 @@ test("the asset URL joins the release download base and the file name", () => {
     "https://github.com/kl-ledge/berth/releases/download/v0.3.0/Berth_0.3.0_x64-setup.exe",
   );
 });
+
+test("an installer name outside letters, digits, dot, underscore and dash is refused", () => {
+  for (const exe of ["My Berth_0.3.0_x64-setup.exe", "Berth_0.3.0_x64%2F-setup.exe", "Bérth_0.3.0_x64-setup.exe"]) {
+    assert.throws(() => pickInstaller([exe, `${exe}.sig`], "0.3.0"), /installer name/);
+  }
+});
