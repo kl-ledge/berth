@@ -138,6 +138,8 @@ function scratch() {
   g("init", "-q", "-b", "main");
   g("config", "user.email", "test@example.invalid");
   g("config", "user.name", "test");
+  // Windows runners set core.autocrlf: a checkout would rewrite the copies in CRLF.
+  g("config", "core.autocrlf", "false");
   g("add", ".");
   g("commit", "-q", "-m", "feat: first");
   return { dir, g, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
