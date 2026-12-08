@@ -73,8 +73,10 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      # --locked, unlike tools/check.sh: a release must build from the committed
+      # Cargo.lock, including the versions that `pnpm release-version` writes there.
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Test
         run: cargo test --workspace
@@ -90,6 +92,9 @@ jobs:
 
       - name: Tool tests
         run: node --test "tools/new-widget/*.test.mjs" "tools/version/*.test.mjs"
+
+      - name: Version spots agree
+        run: pnpm release-version --check
 
       # Same command as `tools/win/berth-win tauri build`: per-user NSIS, from apps/berth.
       - name: Build the installer
