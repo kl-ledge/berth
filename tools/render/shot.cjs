@@ -1,7 +1,8 @@
 // Renders a built widget view with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/shot.cjs <outDir> [theme=dark|light] [pct=100] [kind=clock] [state]
 // `state` for weather: unset (default), loading, ready, stale, unavailable (the mockup's values);
-// for music: playing (default), paused, noart, empty, long.
+// for music: playing (default), paused, noart, empty, long;
+// for aircraft: ready (default), empty, unset, loading, unavailable (the mockup's values).
 const path = require("path");
 const fs = require("fs");
 const { chromium } = require("playwright");
@@ -56,6 +57,28 @@ const MUSIC = {
   },
 };
 if (!(musicState in MUSIC)) throw new Error(`unknown music state ${musicState}`);
+const aircraftState = kind === "aircraft" ? stateArg || "ready" : null;
+const plane = (callsign, airline, origin, destination, altitudeM, speedKmh, track, distanceKm, bearing) =>
+  ({ callsign, airline, origin, destination, altitudeM, speedKmh, track, distanceKm, bearing });
+const AIRCRAFT = {
+  ready: {
+    state: "ready",
+    radiusKm: 10,
+    total: 4,
+    aircraft: [
+      plane("BAW876", "British Airways", "Bruxelles", "Londres", 11300, 880, 105, 2.4, 40),
+      plane("RYR4TK", "Ryanair", "Charleroi", "Dublin", 3650, 620, 250, 6.1, 200),
+      plane("EJU52QP", "easyJet", null, null, 1900, 480, 75, 8.7, 300),
+      plane("DLH9AC", "Lufthansa", "Francfort", "Londres", 10650, 840, 290, 9.4, 120),
+    ],
+  },
+  empty: { state: "ready", radiusKm: 10, total: 0, aircraft: [] },
+  unset: { state: "unset" },
+  loading: { state: "loading" },
+  // The fixed clock below is 14:32 on 6 December 2026; the retry is a minute later.
+  unavailable: { state: "unavailable", retryAtMs: new Date(2026, 11, 6, 14, 33, 0).getTime() },
+};
+if (aircraftState && !(aircraftState in AIRCRAFT)) throw new Error(`unknown aircraft state ${aircraftState}`);
 fs.mkdirSync(outDir, { recursive: true });
 
 const SIZES = { small: [142, 150], wide: [298, 150], large: [298, 314] };
@@ -79,6 +102,7 @@ const server = http.createServer((req, res) => {
       settings: { ...fixture.settings, widgetPct: Number(pct) },
       weather: WEATHER[weatherState],
       media: MUSIC[musicState],
+      widgets: aircraftState ? { ...fixture.widgets, aircraft: AIRCRAFT[aircraftState] } : fixture.widgets,
       tiles: [{ id: 1, kind, size, canGrow: ["small", "wide", "large"] }],
     };
     const [w, h] = SIZES[size];
@@ -120,7 +144,7 @@ const server = http.createServer((req, res) => {
     await page.addStyleTag({ content: "html{background:#191612 !important}" });
     await page.waitForSelector(".berth-tile");
     await page.evaluate(() => document.fonts.ready);
-    const state = kind === "weather" ? `-${weatherState}` : kind === "music" ? `-${musicState}` : "";
+    const state = kind === "weather" ? `-${weatherState}` : kind === "music" ? `-${musicState}` : aircraftState ? `-${aircraftState}` : "";
     const file = path.join(outDir, `${kind}${state}-${size}-${theme}-${pct}.png`);
     await page.screenshot({ path: file });
     console.log(file);

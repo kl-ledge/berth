@@ -6,6 +6,7 @@ import type { WidgetKind } from "./snapshot";
 import { systemManifest } from "./system/manifest";
 import type { WidgetManifest } from "./types";
 import { weatherManifest } from "./weather/manifest";
+import { aircraftManifest } from "./aircraft/manifest";
 
 /** Forgets a manifest's data type so manifests of different widgets share one list. */
 function entry<D>(manifest: WidgetManifest<D>): WidgetManifest {
@@ -20,6 +21,7 @@ export const registry: readonly WidgetManifest[] = [
   entry(calendarManifest),
   entry(systemManifest),
   entry(networkManifest),
+  entry(aircraftManifest),
 ];
 
 /**

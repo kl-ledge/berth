@@ -9,9 +9,9 @@ Read [`docs/superpowers/specs/2026-12-06-berth-shell-design.md`](docs/superpower
 ## Repo map
 
 ```
-crates/berth-core/     state, settings, layout, weather parsing. No Windows, no Tauri.
+crates/berth-core/     state, settings, layout, weather and aircraft parsing. No Windows, no Tauri.
 crates/berth-shell/    Win32 behind a safe API. Empty on other platforms. All `unsafe` lives here.
-apps/berth/src-tauri/  the app crate `berth`: windows, thin Tauri commands, the HTTP clients (weather, self-update).
+apps/berth/src-tauri/  the app crate `berth`: windows, thin Tauri commands, the HTTP clients (weather, aircraft, self-update).
   src/sources/         one Rust data source per widget kind (trait `Source`, registered in `mod.rs`).
 apps/berth/src/        React views: tile, menu, settings.
 packages/widgets/      one folder per widget plus the registry. No Tauri imports.
@@ -56,7 +56,7 @@ Run the narrowest command that covers the change. `tools/check.sh` is the full p
 | `cargo test -p berth-shell` and `cargo clippy -p berth-shell --all-targets -- -D warnings` | Windows only. On Linux the crate does not compile: `lib.rs` declares `mod task_windows` without `cfg(windows)`. |
 | `pnpm -r exec tsc --noEmit` | any OS, from the root. Verified. |
 | `pnpm exec eslint .` | any OS. Verified. Ignores `docs/`, `tools/`, `dist/`, `target/`. |
-| `pnpm -r test` | Vitest. Verified: `@berth/widgets` 93, `@berth/app` 305. |
+| `pnpm -r test` | Vitest. Verified: `@berth/widgets` 117, `@berth/app` 272. |
 | `pnpm --filter @berth/widgets test` / `pnpm --filter @berth/app test` | same tests, one package. Verified. |
 | `pnpm exec typedoc` | writes `target/typedoc`, warnings are errors. Verified. |
 | `pnpm --filter @berth/app dev` | Vite on port 1420 (`strictPort`). Verified: HTTP 200. This is the webview only, not the shell. |
@@ -120,7 +120,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 ## Security
 
 - The webview has no network. CSP in `apps/berth/src-tauri/tauri.conf.json` is `default-src 'self'` (images and fonts may be `data:`). `devCsp` adds `'unsafe-inline'` and `ws://localhost:1420` for `tauri dev` only. Do not open `connect-src` so the view can reach the internet.
-- Two HTTP clients only: `apps/berth/src-tauri/src/weather_http.rs` (`reqwest` with rustls, 10 s timeout, Open-Meteo, no API key) and `tauri-plugin-updater` in `apps/berth/src-tauri/src/update.rs`, which reads `latest.json` on kl-ledge/berth-releases and downloads the installer it names (ADR 0014). A debug build never checks for updates.
+- Three HTTP clients only: `apps/berth/src-tauri/src/weather_http.rs` (`reqwest` with rustls, 10 s timeout, Open-Meteo, no API key), `apps/berth/src-tauri/src/aircraft_http.rs` (the same client settings; adsb.lol with an optional key from `aircraft.json`, and adsbdb.com), and `tauri-plugin-updater` in `apps/berth/src-tauri/src/update.rs`, which reads `latest.json` on kl-ledge/berth-releases and downloads the installer it names (ADR 0014). A debug build never checks for updates. The house's position sent to adsb.lol is rounded to 0.01° by `berth_core::aircraft::point_url`; adsbdb.com receives airline callsigns only (`route_url` refuses anything else). Nothing is sent while no Aircraft tile is placed.
 - A new command must be added to the allow-list in `src-tauri/build.rs` and to a capability. Dragging and `close_settings` stay on the settings window (`capabilities/settings.json`). Tile windows do not get them.
 - Autostart writes one value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`: `Berth`, or `Berth-dev` in a debug build. A debug build deletes that value and does not create it unless `BERTH_AUTOSTART_DEBUG=1`. Do not set that variable except for the autostart bench, and do not write the installed name `Berth` from a debug build.
 - Settings and the guard marker are per-user files. Debug builds use `Berth-dev` so a bench does not touch an installed Berth. Keep that split.

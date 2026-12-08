@@ -7,6 +7,7 @@ use berth_core::layout::{InstanceId, WidgetKind};
 use tauri::{AppHandle, Manager};
 
 // new-widget: modules
+mod aircraft;
 mod network;
 mod publisher;
 mod system;
@@ -43,6 +44,7 @@ pub fn all() -> Vec<Arc<dyn Source>> {
     vec![
         Arc::new(system::SystemSource),
         Arc::new(network::NetworkSource),
+        Arc::new(aircraft::AircraftSource),
         // new-widget: sources
     ]
 }

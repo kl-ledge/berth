@@ -17,7 +17,7 @@ Adding a command means all of:
 
 `cargo test -p berth` does not compile on Linux (Tauri asks for `gdk-3.0`, and this crate calls Windows-only `berth-shell` APIs with no `cfg` gate). Run it with `tools/win/berth-win cargo test -p berth`. The unit tests already in `front/`, `menu/opening.rs`, `media/throttle.rs`, and `startup.rs` are part of that Windows run; do not delete them because Linux could not execute them.
 
-Network stays in `weather_http.rs`. Do not give the webview its own HTTP access; CSP forbids it (`tauri.conf.json`).
+Network stays in `weather_http.rs` and `aircraft_http.rs`. Do not give the webview its own HTTP access; CSP forbids it (`tauri.conf.json`).
 
 A debug build's identifier is `dev.berth.app.dev` (`startup::identifier`). Do not point a debug run at the installed app's settings, WebView2 profile, or Run value.
 

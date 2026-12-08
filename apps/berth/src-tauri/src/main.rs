@@ -15,6 +15,7 @@
 #![warn(missing_docs)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod aircraft_http;
 mod app;
 mod bar;
 mod brightness;

@@ -127,7 +127,7 @@ pnpm --filter @berth/widgets test
 
 `src/registry.test.tsx` runs a contract check over every registered widget: valid unique id, valid `sizes`, and a render in every declared size with `data = select(fixture)`. The fixture has no widget data, so a widget with data must render its empty state without throwing. Add your own tests for each state (loading, normal, error).
 
-To see the real render, build the app and use `node tools/render/shot.cjs <outDir> [dark|light] [pct] [kind] [state]` (it needs Playwright, see `tools/render`). The script cannot inject `snapshot.widgets`, so a widget with data is rendered in its empty state only.
+To see the real render, build the app and use `node tools/render/shot.cjs <outDir> [dark|light] [pct] [kind] [state]` (it needs Playwright, see `tools/render`). The script injects `snapshot.widgets` for the aircraft widget only (states `ready`, `empty`, `unset`, `loading`, `unavailable`); any other widget with data is rendered in its empty state. Add your own states the same way.
 
 Before opening a PR run `tools/check.sh` (it needs a Windows machine for the Rust part), or at least `pnpm -r exec tsc --noEmit`, `pnpm exec eslint .` and `pnpm -r test`.
 
