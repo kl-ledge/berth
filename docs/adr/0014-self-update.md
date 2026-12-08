@@ -22,6 +22,7 @@ Berth also replaces the native taskbar (ADR 0007, `taskbar.rs`). Quitting it mus
 
 - The private key never leaves the repository's secrets. Lose it, and installed Berths can no longer be updated: every one would need a manual install of a build signed with a new key.
 - Version 0.2.0 and older have no updater, and their releases are gone with the old history. Version 0.3.0, the first with it, is installed by hand once; every later one arrives by itself.
+- The check of the installer URL in `latest.json` runs after the release is published: it reports a broken URL, it does not prevent it. Installed Berths may already have read that `latest.json`; the fix is a new release, or editing the published one by hand.
 - The installer is still not code-signed; the minisign signature only proves to the updater that the file comes from this workflow.
 - No secret beyond the signing key: anyone can read the feed, and only this repository's workflow can write it.
 - Berth makes one HTTPS request to GitHub every six hours, besides Open-Meteo. The webview still has no network.
