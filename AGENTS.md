@@ -45,13 +45,13 @@ Run the narrowest command that covers the change. `tools/check.sh` is the full g
 | Command | Where it works |
 |---|---|
 | `cargo fmt --all -- --check` | any OS. Verified. |
-| `cargo test -p berth-core` | any OS. Verified: 327 unit tests + `tests/snapshot_fixture.rs`. |
+| `cargo test -p berth-core` | any OS. Verified: 327 unit tests + `tests/snapshot_fixture.rs` + `tests/sky_labels_fixture.rs`. |
 | `cargo clippy -p berth-core --all-targets -- -D warnings` | any OS. Verified. |
 | `cargo doc -p berth-core --no-deps` | any OS. Verified, no warnings. |
 | `cargo test -p berth-shell` and `cargo clippy -p berth-shell --all-targets -- -D warnings` | Windows only. On Linux the crate does not compile: `lib.rs` declares `mod task_windows` without `cfg(windows)`. |
 | `pnpm -r exec tsc --noEmit` | any OS, from the root. Verified. |
 | `pnpm exec eslint .` | any OS. Verified. Ignores `docs/`, `tools/`, `dist/`, `target/`. |
-| `pnpm -r test` | Vitest. Verified: `@berth/widgets` 86, `@berth/app` 269. |
+| `pnpm -r test` | Vitest. Verified: `@berth/widgets` 91, `@berth/app` 272. |
 | `pnpm --filter @berth/widgets test` / `pnpm --filter @berth/app test` | same tests, one package. Verified. |
 | `pnpm exec typedoc` | writes `target/typedoc`, warnings are errors. Verified. |
 | `pnpm --filter @berth/app dev` | Vite on port 1420 (`strictPort`). Verified: HTTP 200. This is the webview only, not the shell. |
@@ -103,7 +103,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 
 - Pure logic (geometry, placement, settings, migrations, weather parsing, menu placement, foreground decisions): a failing test first, in the same module (`#[cfg(test)] mod tests`) or a `*.test.ts` beside the source.
 - The snapshot JSON is the contract with the views. `crates/berth-core/tests/fixtures/snapshot.json` is shared. `BERTH_BLESS=1` rewrites it and is a reviewed change, not a silent update.
-- Do not claim the shell or the Tauri app is tested if you only ran Linux `cargo test -p berth-shell` (0 tests) or could not compile `berth`.
+- Do not claim the shell or the Tauri app is tested if `berth-shell` and `berth` were not built and tested on Windows.
 - A view change is checked against a real render before it is shown. `node tools/render/shot.cjs` and `node tools/render/settings.cjs` need `pnpm --filter @berth/app build` and Chromium for Playwright (`pnpm exec playwright install chromium`, once).
 - Windows behavior is checked with `tools/win-test/bt` on the owner's machine, then by the owner. The bench moves their pointer and keyboard. Warn them first. Run `bt fg` before `bt key`. Put the foreground window back afterwards. A debug build is a separate app (`dev.berth.app.dev`, folders `Berth-dev`); To stop a bench run: `tools/win/berth-win stop` (debug build only, never the installed Berth), then the same debug exe with `--restore`. Acceptance notes live in `docs/recette/`.
 

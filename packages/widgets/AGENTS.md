@@ -27,7 +27,7 @@ Buttons inside a tile are real `<button>` elements. The host must not turn those
 From the repo root (verified):
 
 ```sh
-pnpm --filter @berth/widgets test   # 86 tests
+pnpm --filter @berth/widgets test   # 91 tests
 pnpm -r exec tsc --noEmit
 pnpm exec eslint .
 ```
