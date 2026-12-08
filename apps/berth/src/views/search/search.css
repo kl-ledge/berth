@@ -164,6 +164,15 @@
   background: var(--at-raise);
 }
 
+/* Under glass the card's colour depends on what lies behind it: the acrylic darkens a light
+   ground until the translucent card meets the opaque --at-raise (bench of issue #34, dark,
+   over a white window: row 53,49,45 on a card at 51,49,44). A wash of the ink sits on the
+   card instead, so the row keeps its step whatever the ground: 10 % lifts a dark card by
+   about 20 levels and darkens a light one by about 20, the opaque light card's own step. */
+.berth-search[data-glass="on"] .berth-search-row[aria-selected="true"] {
+  background: color-mix(in oklab, var(--at-ink) 10%, transparent);
+}
+
 .berth-search-icon {
   flex: none;
   width: 22px;
