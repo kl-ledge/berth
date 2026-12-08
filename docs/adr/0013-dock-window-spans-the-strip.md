@@ -2,6 +2,8 @@
 
 Status: written (issue #36). Replaces « Narrower than the reserved strip » in ADR 0007.
 
+> Captures cited here (`docs/screens/`, `docs/recette/captures/`) stay on the owner's machine, out of git.
+
 ## Context
 
 The dock window was the shell's width plus `round(1,1 × icon)` on each side, centred in the strip (ADR 0007), so that it took no click outside the dock. The view centres the shell in the window. When an app joins or leaves the dock, the shell grows or shrinks, and Rust moved and resized the window at once to keep it centred.

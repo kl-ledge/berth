@@ -2,6 +2,8 @@
 
 Status: written (lot 3). The bench measures of task 13 are added to « Consequences » once the acceptance run is done. Partly superseded by ADR 0013: « Narrower than the reserved strip » and the matching line of « Consequences of the dock window »; the window now spans the strip. Partly superseded (lot 6): the « App bar of the bottom edge, in the guard marker » decision, and the parts of « Placement » and « Consequences » that follow from it (the reserved strip, Explorer's lift, the reservation kept under a fullscreen window), are replaced by ADR 0011. The dock window, its click-through and its glass plate stand. Extended by ADR 0012: the dock and its plate slide as the dock hides and comes back.
 
+> Captures cited here (`docs/screens/`, `docs/recette/captures/`) stay on the owner's machine, out of git.
+
 ## Context
 
 The dock is a pill that floats 10 px above the bottom of the primary screen, reserves its height, and magnifies the icon under the pointer, with a name above it. A web window is transparent, but it still takes the clicks that fall on its transparent pixels: a window as tall as the magnified icons and the names would block whatever lies under the empty space above the pill. The bar answers the same problem by growing only while a menu is open. The magnifier needs the room above the pill only while the pointer is on it.

@@ -2,6 +2,8 @@
 
 Status: accepted (lot 4). Views checked on renders against the mockups; Windows behaviour measured on the bench on 2026-12-07 (`docs/recette/lot-4.md`). Replaces the section « The status group opens Settings pages » of ADR 0005.
 
+> Captures cited here (`docs/screens/`, `docs/recette/captures/`) stay on the owner's machine, out of git.
+
 ## Context
 
 Lot 2 left the status group of the top bar as three buttons, each opening a Windows Settings page (ADR 0005, decision 5 of lot 2), « until lot 4's control center ». The mockups (`docs/mockups/berth-proto.dc.html` and `berth-proto-clair.dc.html`, block `openCc`) draw that control center: a 364 px panel under the bar on the right, with Réseau and Bluetooth, Mode sombre and Ne pas déranger, a Son module (output, volume, two links) and a Luminosité module.

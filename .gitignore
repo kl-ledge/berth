@@ -8,12 +8,19 @@ apps/berth/src-tauri/gen/
 .omc/
 
 # Screenshots from the bench and from mockups never enter git: they can show
-# the desktop, its wallpaper and personal windows. Keep them local.
+# the desktop, its wallpaper and personal windows. Keep them local. The rule
+# covers where captures land (docs/, and tools/render/ when a render is written
+# beside the scripts), not the whole tree: a real image asset elsewhere is
+# tracked like any other file. Brackets catch .PNG as well as .png.
 docs/recette/captures/
 docs/screens/
-*.png
-*.jpg
-*.jpeg
-*.webp
-*.bmp
-!apps/berth/src-tauri/icons/**
+/docs/**/*.[pP][nN][gG]
+/docs/**/*.[jJ][pP][gG]
+/docs/**/*.[jJ][pP][eE][gG]
+/docs/**/*.[wW][eE][bB][pP]
+/docs/**/*.[bB][mM][pP]
+/tools/render/**/*.[pP][nN][gG]
+/tools/render/**/*.[jJ][pP][gG]
+/tools/render/**/*.[jJ][pP][eE][gG]
+/tools/render/**/*.[wW][eE][bB][pP]
+/tools/render/**/*.[bB][mM][pP]
