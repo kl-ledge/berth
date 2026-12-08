@@ -24,7 +24,7 @@ pub fn chord(key: PlaceKey) -> Option<Chord> {
         PlaceKey::MiddleThird => 0x46,
         PlaceKey::LastThird => 0x47,
         PlaceKey::FirstTwoThirds => 0x52,
-        PlaceKey::LastTwoThirds => 0x54,
+        PlaceKey::LastTwoThirds => 0x59,
         PlaceKey::TopHalf | PlaceKey::BottomHalf => return None,
     };
     Some(Chord {
@@ -63,8 +63,10 @@ mod tests {
         let keys: Vec<u16> = chords.iter().map(|c| c.key).collect();
         assert_eq!(
             keys,
-            vec![0x25, 0x27, 0x26, 0x28, 0x55, 0x49, 0x4A, 0x4B, 0x44, 0x46, 0x47, 0x52, 0x54]
+            vec![0x25, 0x27, 0x26, 0x28, 0x55, 0x49, 0x4A, 0x4B, 0x44, 0x46, 0x47, 0x52, 0x59]
         );
+        // Ctrl Alt is AltGr: on Belgian AZERTY, AltGr+E types « € », so E stays free.
+        assert!(!keys.contains(&0x45));
         let mut unique = keys.clone();
         unique.sort_unstable();
         unique.dedup();
@@ -85,7 +87,7 @@ mod tests {
         let keys: Vec<u16> = bindings().iter().map(|c| c.key).collect();
         assert_eq!(
             keys,
-            vec![0x25, 0x27, 0x26, 0x28, 0x55, 0x49, 0x4A, 0x4B, 0x44, 0x46, 0x47, 0x52, 0x54]
+            vec![0x25, 0x27, 0x26, 0x28, 0x55, 0x49, 0x4A, 0x4B, 0x44, 0x46, 0x47, 0x52, 0x59]
         );
         assert_eq!(chorded(), PlaceKey::ALL[..13].to_vec());
     }
