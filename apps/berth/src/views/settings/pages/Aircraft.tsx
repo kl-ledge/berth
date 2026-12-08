@@ -35,7 +35,7 @@ function HouseField({ aircraft }: { aircraft: AircraftSettingsView }) {
         type="text"
         autoComplete="off"
         spellCheck={false}
-        placeholder="45.7640, 4.8357"
+        placeholder="48.8566, 2.3522"
         value={text}
         aria-invalid={wrong}
         onChange={(event) => setText(event.target.value)}
@@ -44,7 +44,7 @@ function HouseField({ aircraft }: { aircraft: AircraftSettingsView }) {
       />
       <p className="berth-row-desc" role="status">
         {wrong
-          ? "Coordonnées non reconnues : par exemple 45.7640, 4.8357."
+          ? "Coordonnées non reconnues : par exemple 48.8566, 2.3522."
           : "Dans Google Maps, clic droit sur la maison, puis clic sur les coordonnées pour les copier."}
       </p>
     </div>

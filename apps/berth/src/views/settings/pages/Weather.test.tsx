@@ -63,15 +63,15 @@ test("a stale search answer is dropped once a newer query is typed", async () =>
   invoke.mockImplementation((name: string, args?: { query: string }) => {
     if (name !== "weather_search") return Promise.resolve(undefined);
     if (args?.query === "Pa") return new Promise<Place[]>((resolve) => (answerOld = resolve));
-    return Promise.resolve([place("Lyon", "Auvergne-Rhône-Alpes")]);
+    return Promise.resolve([place("Bordeaux", "Nouvelle-Aquitaine")]);
   });
   render(<Weather settings={settingsWith()} />);
   fireEvent.change(search(), { target: { value: "Pa" } });
   await wait(300);
-  fireEvent.change(search(), { target: { value: "Lyon" } });
+  fireEvent.change(search(), { target: { value: "Bordeaux" } });
   await wait(300);
   await act(async () => answerOld(PARIS));
-  expect(screen.getAllByRole("button", { name: /, / }).map((r) => r.textContent)).toEqual(["Lyon, Auvergne-Rhône-Alpes"]);
+  expect(screen.getAllByRole("button", { name: /, / }).map((r) => r.textContent)).toEqual(["Bordeaux, Nouvelle-Aquitaine"]);
 });
 
 test("no result and offline have their own messages", async () => {
@@ -95,8 +95,8 @@ test("no result and offline have their own messages", async () => {
 });
 
 test("the current city is shown with Retirer, which clears it", () => {
-  render(<Weather settings={settingsWith({ place: place("Lyon", "Auvergne-Rhône-Alpes") })} />);
-  expect(screen.getByText("Lyon, Auvergne-Rhône-Alpes")).toBeTruthy();
+  render(<Weather settings={settingsWith({ place: place("Bordeaux", "Nouvelle-Aquitaine") })} />);
+  expect(screen.getByText("Bordeaux, Nouvelle-Aquitaine")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
   expect(callsTo("weather_set_place")).toEqual([{ place: null }]);
 });
