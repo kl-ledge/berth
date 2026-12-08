@@ -145,7 +145,7 @@ fn a_modify_keeps_what_it_does_not_change() {
         window: 0x10,
         uid: 1,
     };
-    let mut entry = Entry::new(id, r"C:\Apps\Discord.exe".into(), "Discord".into());
+    let mut entry = Entry::new(id, r"C:\Apps\Discord.exe".into(), "Discord".into(), 0);
     assert!(!entry.info.clickable);
     let mut add = Payload::new(NIM_ADD, 0x10, 1, NIF_MESSAGE | NIF_TIP);
     add.u32(8 + 16, WM_USER + 5).tip("Discord");

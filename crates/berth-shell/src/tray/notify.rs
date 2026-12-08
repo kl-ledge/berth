@@ -16,7 +16,7 @@ use crate::drag::cursor_position;
 use crate::image::icon_png;
 use crate::log::log_line;
 use crate::monitors::scale_at;
-use crate::process::window_image_path;
+use crate::process::{window_image_path, window_pid};
 
 /// Handles one `WM_COPYDATA` of kind `kind` carrying `bytes`; returns the answer.
 pub(super) fn copy_data(kind: CopyData, bytes: &[u8], wparam: WPARAM, lparam: LPARAM) -> isize {
@@ -81,32 +81,37 @@ fn record(notify: Notify) -> (Option<TrayEvent>, Option<RestartCall>) {
         return (event, restart_call(&notify, id, exe, phase));
     }
     SWEEP.with_borrow_mut(|sweep| sweep.seen(id));
-    // Win32 reads first, outside any borrow.
+    // Win32 reads first, outside any borrow. A known icon costs one process id; the
+    // executable path is read only when a new entry is created.
     let png = notify.icon.map(|icon| icon_png(HICON(icon as *mut _)));
     let stored = ICONS.with_borrow(|icons| {
         icons
             .get(&id)
-            .map(|e| (e.info.visible, e.info.exe_path.clone()))
+            .map(|e| (e.owner_pid, e.info.visible, e.name()))
     });
-    let exe_now = (stored.is_none() || notify.command == Command::Add)
-        .then(|| window_image_path(id.window))
-        .flatten();
+    let now_pid = stored.is_some().then(|| window_pid(id.window)).flatten();
     let was_visible = match stored {
-        Some((visible, exe)) if reuses_entry(notify.command, &exe, exe_now.as_deref()) => {
-            Some(visible)
-        }
-        Some(_) => {
+        Some((owner_pid, visible, _)) if reuses_entry(owner_pid, now_pid) => Some(visible),
+        Some((_, _, name)) => {
+            log_line(&format!(
+                "tray: {id:?} is now owned by another process, old entry {name} dropped"
+            ));
             ICONS.with_borrow_mut(|icons| icons.remove(&id));
             None
         }
         None => None,
     };
-    let exe_path = exe_now.unwrap_or_default();
-    let app_name = executable_name(&exe_path);
+    let fresh = was_visible.is_none().then(|| {
+        let owner_pid = now_pid.or_else(|| window_pid(id.window)).unwrap_or(0);
+        let exe_path = window_image_path(id.window).unwrap_or_default();
+        (owner_pid, exe_path, executable_name(&exe_path))
+    });
     let mut entry = ICONS.with_borrow_mut(|icons| {
-        let entry = icons
-            .entry(id)
-            .or_insert_with(|| Entry::new(id, exe_path, app_name));
+        let entry = icons.entry(id).or_insert_with(|| {
+            let (owner_pid, exe_path, app_name) =
+                fresh.expect("an icon with no entry was measured before the insert");
+            Entry::new(id, exe_path, app_name, owner_pid)
+        });
         entry.apply(&notify, png);
         entry.clone()
     });

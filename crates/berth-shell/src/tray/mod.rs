@@ -9,6 +9,7 @@
 
 mod click;
 mod data;
+mod entry;
 mod notify;
 mod relay;
 mod restart;

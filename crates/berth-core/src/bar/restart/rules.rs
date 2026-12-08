@@ -17,12 +17,12 @@ pub fn identity(guid: Option<&str>, exe_path: &str, uid: u32) -> String {
     TrayKey::new(guid, exe_path, uid).0
 }
 
-/// Whether a call `command` for an icon already known, of the executable `stored_exe`, goes
-/// on with that entry. A `NIM_ADD` whose window now belongs to another executable
-/// (`exe_now`) comes from a recycled window handle: the old entry is stale.
-pub fn reuses_entry(command: TrayCommand, stored_exe: &str, exe_now: Option<&str>) -> bool {
-    command != TrayCommand::Add
-        || !matches!(exe_now, Some(now) if now.to_lowercase() != stored_exe.to_lowercase())
+/// Whether a call from process `now_pid` may keep the entry stored for `stored_pid`.
+///
+/// A different process under the same window handle recycled it, so the old entry is
+/// stale. `None` (the window is gone, or its owner cannot be read) never drops an entry.
+pub fn reuses_entry(stored_pid: u32, now_pid: Option<u32>) -> bool {
+    !matches!(now_pid, Some(pid) if pid != stored_pid)
 }
 
 /// One icon call while a sweep is under way, as the restart trace prints it.

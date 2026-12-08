@@ -34,20 +34,25 @@ fn stale_icons_are_those_whose_owner_window_is_gone() {
 }
 
 #[test]
-fn an_add_from_another_executable_under_a_recycled_handle_starts_a_new_entry() {
-    assert!(reuses_entry(TrayCommand::Modify, EXE, None));
-    assert!(reuses_entry(TrayCommand::Add, EXE, Some(EXE)));
-    assert!(reuses_entry(
-        TrayCommand::Add,
-        EXE,
-        Some(&EXE.to_lowercase())
-    ));
-    assert!(reuses_entry(TrayCommand::Add, EXE, None));
-    assert!(!reuses_entry(
-        TrayCommand::Add,
-        EXE,
-        Some(r"C:\Other\Other.exe")
-    ));
+fn a_call_from_the_same_process_reuses_the_entry() {
+    assert!(reuses_entry(4, Some(4)));
+    assert!(reuses_entry(0, Some(0)));
+}
+
+#[test]
+fn a_modify_from_another_process_under_the_same_handle_starts_a_new_entry() {
+    assert!(!reuses_entry(4, Some(9)));
+}
+
+#[test]
+fn an_add_from_another_process_under_the_same_handle_starts_a_new_entry() {
+    assert!(!reuses_entry(4, Some(11)));
+}
+
+#[test]
+fn an_unreadable_owner_never_drops_an_entry() {
+    assert!(reuses_entry(4, None));
+    assert!(reuses_entry(0, None));
 }
 
 #[test]
