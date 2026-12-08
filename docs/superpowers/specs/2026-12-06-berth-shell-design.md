@@ -240,7 +240,7 @@ Mes choix pour le lot 1, à corriger si besoin :
 
 ## Fenêtres (demande du propriétaire)
 
-- Placement au clavier dans la zone libre entre la barre et le dock, avec une marge réglable (0 à 24 px, 10 par défaut) autour et entre les fenêtres : moitiés (Ctrl Alt ← →), remplir (Ctrl Alt ↑), centrer (Ctrl Alt ↓), quarts (Ctrl Alt U I J K), tiers (Ctrl Alt D F G) et deux tiers (Ctrl Alt R T), empilés de haut en bas sur un écran vertical, côte à côte sinon. Page « Fenêtres » des réglages.
+- Placement au clavier dans la zone libre entre la barre et le dock, avec une marge réglable (0 à 24 px, 10 par défaut) autour et entre les fenêtres : moitiés (Ctrl Alt ← →), remplir (Ctrl Alt ↑), centrer (Ctrl Alt ↓), quarts (Ctrl Alt U I J K), tiers (Ctrl Alt D F G) et deux tiers (Ctrl Alt R Y), empilés de haut en bas sur un écran vertical, côte à côte sinon. Page « Fenêtres » des réglages.
 - Win+← et Win+→ posent aussi les moitiés tant que Berth a coupé l'ancrage de Windows (qui les coupe avec lui) ; Berth les prend par un crochet clavier, Explorer refusant de les céder. Win+↑ et Win+↓ restent à Windows, qui les traite encore. Détail : ADR 0011.
 - Placement à la souris (décidé par le propriétaire le 2026-12-07) :
   - glisser une fenêtre par sa barre de titre vers le bord gauche ou droit la pose en moitié sur un écran horizontal, vers un coin en quart, vers le haut la remplit ;

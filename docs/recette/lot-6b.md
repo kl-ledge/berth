@@ -28,6 +28,8 @@ Les tiers sont côte à côte sur le paysage et empilés sur le portrait, avec l
 
 **Constat 1** : Ctrl Alt T ne fait rien, sur les deux écrans, tapé seul ou après une autre place. Le code l'inscrit bien (`0x54`, `PlaceKey::LastTwoThirds`), et le journal ne montre aucune ligne `hotkeys: cannot register`. Un raccourci déjà pris par une autre application n'est pas journalisé : il passe en silence dans la liste `taken`. L'hypothèse la plus probable est qu'une application du propriétaire tient déjà Ctrl+Alt+T. À confirmer, puis journaliser les raccourcis pris.
 
+Suite (#26) : les raccourcis refusés sont maintenant journalisés (#28), et les deux tiers de droite passent sur Ctrl Alt Y, la touche voisine de T, libre avec AltGr sur l'AZERTY belge.
+
 ## Glisser contre le bord gauche du portrait (#8)
 
 Fenêtre glissée par sa barre de titre jusqu'au bord gauche de l'écran portrait, à cinq hauteurs :
@@ -44,7 +46,7 @@ Le tiers suit la hauteur du pointeur, et les huitièmes haut et bas gardent les 
 
 ## AltGr (#8)
 
-**Non vérifiable au banc**, comme Win+← et →. Le crochet clavier laisse passer les touches injectées, et `bt key` ne peut pas reproduire AltGr d'un clavier AZERTY belge. À faire par le propriétaire : AltGr sur D, F, G, R, T, U, I, J, K et E ne place rien, et tape les caractères attendus, dont « € » avec AltGr+E.
+**Non vérifiable au banc**, comme Win+← et →. Le crochet clavier laisse passer les touches injectées, et `bt key` ne peut pas reproduire AltGr d'un clavier AZERTY belge. À faire par le propriétaire : AltGr sur D, F, G, R, Y, U, I, J, K et E ne place rien, et tape les caractères attendus, dont « € » avec AltGr+E.
 
 ## Zones de dépôt avec Ctrl (#9)
 
@@ -80,6 +82,6 @@ Glisser par la barre de titre, Ctrl enfoncé après le début du glisser, bouton
 ## À faire par le propriétaire
 
 - AltGr sur les touches de placement (voir plus haut).
-- Ctrl+Alt+T : chercher l'application qui tient ce raccourci.
+- Ctrl+Alt+Y : les deux tiers de droite, à la place de T (#26), sur les deux écrans ; le journal ne doit montrer aucune ligne `hotkeys: cannot register Ctrl+Alt+Y`.
 - Un glisser avec Ctrl d'une fenêtre de navigateur et d'une fenêtre de l'Explorateur saisie par sa barre de titre.
 - Ctrl relâché avant le bouton, puis Échap, près d'un bord.
