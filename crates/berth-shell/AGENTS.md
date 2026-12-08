@@ -21,4 +21,4 @@ tools/win/berth-win cargo run -p berth-shell --example probe
 - Paths and the Run key use `Berth` in release and `Berth-dev` in debug (`cfg!(debug_assertions)` in `paths.rs`). Keep that compile-time split so a bench cannot write an installed Berth's files.
 - The guard marker belongs to the process that wrote it (pid + creation time). `pending_marker` applies only when that process is gone. Never clear a live owner's marker.
 - `set_autostart` writes or deletes one `HKCU` Run value and nothing else.
-- Tray restart rules (`Sweep`, identity, `reuses_entry`, `early_re_adds`, `stale`) live in `berth-core`. This crate depends on `berth-core` for them. Win32 stays here: `IsWindow`, the owner process id, the timers and the run log.
+- Tray restart rules (`Sweep`, including who is asked a second time and what the final check drops, identity, `reuses_entry`, `early_re_adds`, `stale`) live in `berth-core`. This crate depends on `berth-core` for them. Win32 stays here: `IsWindow`, the owner process id, the posted `TaskbarCreated`, the timers and the run log.

@@ -1,8 +1,8 @@
 # Recette — #12, « Bureau à distance » après un redémarrage d'Explorer
 
-Plan du banc. Rien ici n'est un résultat : le banc Windows n'a pas été exécuté pour cette branche, et aucun chiffre n'a été inventé.
+Plan du banc. Seul B0 a été mesuré ; B1 à B6 ne l'ont pas été, et aucun chiffre n'a été inventé.
 
-Le correctif de la cause 3 (une seule relance pour une icône que son application a retirée ou cachée pendant le redémarrage) n'est pas dans l'arbre. Il attend la trace B0. Les commits présents sont le déplacement des règles, la trace, la purge des fenêtres mortes, le propriétaire du handle, et la fenêtre de 3 s sur un ré-ajout précoce.
+Le correctif de la cause 3 (une seule relance pour une icône que son application a retirée ou cachée pendant le redémarrage) est dans l'arbre depuis la trace B0 : une icône listée, connue au redémarrage, que son application retire ou cache sans la renvoyer avant la fin du balayage reste listée ; à la fin du balayage, Berth poste `TaskbarCreated` à la seule fenêtre de son application (pas de diffusion), écrit `tray: asked for again a second time [...]`, puis, 5 s plus tard, retire celles toujours absentes (`tray: after asking a second time, not sent again, dropped [...]`). Pas de troisième demande, pas de balayage après. Les autres commits sont le déplacement des règles, la trace, la purge des fenêtres mortes, le propriétaire du handle, et la fenêtre de 3 s sur un ré-ajout précoce.
 
 ## Protocole
 
@@ -41,7 +41,9 @@ Deux redémarrages d'Explorer d'affilée. Comptes à 5 s, 30 s, 2 min.
 
 Attendu : 12 masquées + 5 épinglées à 30 s et à 2 min, avec « Bureau à distance » ; Sonar et Sécurité Windows jamais listés. Le 15 s de la recette précédente n'est plus exigé si la relance ajoute environ 5 s. Journal : une ligne `tray: after the restart` par balayage ; une ligne `asked for again a second time` au plus une fois par redémarrage ; aucun balayage après la relance.
 
-Résultat : non mesuré. La relance n'est pas dans ce build.
+Pendant la vérification finale, la trace continue avec `phase=AfterAskingAgain`.
+
+Résultat : non mesuré.
 
 ## B2 — T4
 
