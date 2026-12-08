@@ -17,7 +17,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-use berth_core::update::{next_check_delay, UpdateView, FIRST_CHECK_DELAY};
+use berth_core::update::{next_check_delay, UpdateView, FIRST_CHECK_DELAY, REQUEST_TIMEOUT};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -65,7 +65,12 @@ pub fn start(app: &AppHandle) {
 /// Asks the feed once and downloads a newer version. Returns whether it all went well.
 async fn check_once(app: &AppHandle) -> bool {
     set(app, UpdateView::Checking);
-    let found = match app.updater_builder().on_before_exit(stop_hook(app)).build() {
+    let built = app
+        .updater_builder()
+        .timeout(REQUEST_TIMEOUT)
+        .on_before_exit(stop_hook(app))
+        .build();
+    let found = match built {
         Ok(updater) => updater.check().await,
         Err(e) => Err(e),
     };
@@ -123,7 +128,9 @@ pub fn install_later(app: &AppHandle) {
     };
     let handle = app.clone();
     if let Err(e) = app.run_on_main_thread(move || install(&handle, &ready)) {
+        // The update is gone with the closure: check again rather than show « prête ».
         log::line(&format!("update: install not posted: {e}"));
+        set(app, UpdateView::Failed);
     }
 }
 

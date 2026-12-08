@@ -13,6 +13,12 @@ use serde::{Deserialize, Serialize};
 /// At logon the network is often not up yet when Berth starts.
 pub const FIRST_CHECK_DELAY: Duration = Duration::from_secs(2 * 60);
 
+/// Longest time for one request to the release feed, the installer's download included.
+///
+/// Without it a connection that hangs (sleep, captive portal) would hold the check loop
+/// in `checking` or `downloading` until Berth restarts. The installer is a few MiB.
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+
 /// Where Berth's own update stands.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
@@ -69,6 +75,11 @@ mod tests {
     #[test]
     fn first_check_waits_for_the_network() {
         assert_eq!(FIRST_CHECK_DELAY, 2 * MIN);
+    }
+
+    #[test]
+    fn a_stuck_request_gives_up_after_five_minutes() {
+        assert_eq!(REQUEST_TIMEOUT, 5 * MIN);
     }
 
     #[test]
