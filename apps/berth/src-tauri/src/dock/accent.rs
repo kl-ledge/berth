@@ -1,10 +1,12 @@
-//! A bench trial: the dock's plate under user32's accent instead of DWM's acrylic system
-//! backdrop (ADR 0007), chosen by `BERTH_DOCK_ACCENT`, as the bench forces a theme with
-//! `BERTH_THEME_TRIAL`. Unset, or unreadable, the plate keeps the acrylic. When Windows
-//! refuses the accent, the plate falls back to the acrylic, with a line in the log.
+//! The dress of the dock's plate: user32's accent blur with no tint, chosen by the owner
+//! on 2026-12-08 after the bench of #10 (ADR 0007), instead of DWM's acrylic system
+//! backdrop. When Windows refuses the accent, the plate falls back to the acrylic, with a
+//! line in the log.
 //!
-//! Values: `blur` (a blur with no tint), or `acrylic:AA`, the accent's acrylic tinted by
-//! the theme's card colour at opacity `AA`, two hex digits (`acrylic:00` to `acrylic:40`).
+//! The bench overrides it with `BERTH_DOCK_ACCENT`, as it forces a theme with
+//! `BERTH_THEME_TRIAL`: `blur`, `acrylic:AA` (the accent's acrylic tinted by the theme's
+//! card colour at opacity `AA`, two hex digits, `acrylic:00` to `acrylic:40`), or `dwm`
+//! for DWM's acrylic. Unset or unreadable, the plate wears the blur.
 
 use berth_shell::{Accent, Corners, WindowHandle};
 
@@ -19,9 +21,18 @@ pub enum Trial {
     Acrylic(u8),
 }
 
-/// The accent the bench asks for, if any.
-pub fn bench_trial() -> Option<Trial> {
-    parse(std::env::var("BERTH_DOCK_ACCENT").ok().as_deref())
+/// The accent the plate wears: the bench's, else the blur. `None` is DWM's acrylic.
+pub fn chosen() -> Option<Trial> {
+    choose(std::env::var("BERTH_DOCK_ACCENT").ok().as_deref())
+}
+
+/// The accent for the bench's `value`: `dwm` asks for DWM's acrylic (`None`); anything
+/// unset or unreadable gives the default blur.
+fn choose(value: Option<&str>) -> Option<Trial> {
+    if value.map(str::trim) == Some("dwm") {
+        return None;
+    }
+    Some(parse(value).unwrap_or(Trial::Blur))
 }
 
 fn parse(value: Option<&str>) -> Option<Trial> {
@@ -56,11 +67,11 @@ pub fn accent(trial: Trial, dark: bool) -> Accent {
 }
 
 /// Dresses the plate under `theme` (the bench's forced one, else the system's): the
-/// bench's accent when one is asked for and Windows takes it, else DWM's acrylic. Takes
+/// chosen accent ([`chosen`]) when Windows takes it, else DWM's acrylic. Takes
 /// the other dress off first, so the two are never on together. Returns the dress worn
 /// (`"accent"` or `"acrylic"`), `None` when DWM refused the acrylic too. Main thread only.
 pub fn dress(plate: WindowHandle, theme: Option<&str>) -> Option<&'static str> {
-    if let Some(trial) = bench_trial() {
+    if let Some(trial) = chosen() {
         let _ = berth_shell::set_glass(plate, None);
         let worn = Some(accent(trial, theme != Some("light")));
         match berth_shell::set_accent(plate, worn) {
@@ -92,6 +103,16 @@ mod tests {
         assert_eq!(parse(Some("acrylic:zz")), None);
         assert_eq!(parse(Some("mica")), None);
         assert_eq!(parse(None), None);
+    }
+
+    #[test]
+    fn the_blur_is_the_default_and_dwm_asks_for_the_acrylic() {
+        assert_eq!(choose(None), Some(Trial::Blur));
+        assert_eq!(choose(Some("")), Some(Trial::Blur));
+        assert_eq!(choose(Some("mica")), Some(Trial::Blur));
+        assert_eq!(choose(Some("acrylic:20")), Some(Trial::Acrylic(0x20)));
+        assert_eq!(choose(Some("dwm")), None);
+        assert_eq!(choose(Some(" dwm ")), None);
     }
 
     #[test]
