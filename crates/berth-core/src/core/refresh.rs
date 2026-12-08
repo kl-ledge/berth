@@ -211,29 +211,29 @@ mod tests {
         let mut c = core(Some(place("Paris")));
         let old = c.weather_request().unwrap().generation;
         c.weather_fetched(old, Some(forecast(12)));
-        c.set_place(Some(place("Lyon")));
+        c.set_place(Some(place("Bordeaux")));
         assert_eq!(
             weather(&c),
             WeatherView::Loading {
-                place: "Lyon".into()
+                place: "Bordeaux".into()
             }
         );
-        assert_eq!(c.settings().place, Some(place("Lyon")));
+        assert_eq!(c.settings().place, Some(place("Bordeaux")));
         assert!(!c.weather_fetched(old, Some(forecast(3))));
         assert_eq!(
             weather(&c),
             WeatherView::Loading {
-                place: "Lyon".into()
+                place: "Bordeaux".into()
             }
         );
-        // A failure for Lyon finds no Lyon forecast: Paris's is not reused.
+        // A failure for Bordeaux finds no Bordeaux forecast: Paris's is not reused.
         let new = c.weather_request().unwrap().generation;
         assert_ne!(new, old);
         c.weather_fetched(new, None);
         assert_eq!(
             weather(&c),
             WeatherView::Unavailable {
-                place: "Lyon".into()
+                place: "Bordeaux".into()
             }
         );
     }
@@ -257,13 +257,13 @@ mod tests {
                 place: "Paris".into()
             }
         );
-        c.set_place(Some(place("Lyon")));
+        c.set_place(Some(place("Bordeaux")));
         let request = c.weather_request().unwrap();
         assert!(c.weather_fetched(request.generation, None));
         assert_eq!(
             weather(&c),
             WeatherView::Unavailable {
-                place: "Lyon".into()
+                place: "Bordeaux".into()
             }
         );
     }

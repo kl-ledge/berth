@@ -67,7 +67,7 @@ mod tests {
     #[test]
     fn other_cities_are_kept() {
         assert_eq!(city_fr("Dublin"), "Dublin");
-        assert_eq!(city_fr("Charleroi"), "Charleroi");
+        assert_eq!(city_fr("Beauvais"), "Beauvais");
     }
 
     #[test]

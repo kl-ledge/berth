@@ -49,8 +49,8 @@ mod tests {
     }
 
     const HOUSE: Coords = Coords {
-        latitude: 45.7,
-        longitude: 4.9,
+        latitude: 48.8,
+        longitude: 2.4,
     };
 
     #[test]
@@ -87,7 +87,7 @@ mod tests {
         let home = c.aircraft_home().unwrap();
         assert_eq!(
             (home.latitude, home.longitude, home.radius_km),
-            (45.7, 4.9, 10.0)
+            (48.8, 2.4, 10.0)
         );
     }
 }

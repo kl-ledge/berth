@@ -17,7 +17,7 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const place = (name, region) => ({ name, region, latitude: 0, longitude: 0 });
 const results = [place("Paris", "Île-de-France"), place("Paris", "Texas"), place("Paris", "Tennessee"), place("Paris", "Ontario"), place("Paris", "Kentucky")];
-const snapshot = { ...fixture, settings: { ...fixture.settings, place: place("Lyon", "Auvergne-Rhône-Alpes") } };
+const snapshot = { ...fixture, settings: { ...fixture.settings, place: place("Paris", "Île-de-France") } };
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff" };
 const dist = path.join(root, "apps/berth/dist");
@@ -38,7 +38,7 @@ const SHOTS = [
   { name: "weather", page: "weather" },
   { name: "weather-search", page: "weather", search: "Paris" },
   { name: "aircraft", page: "aircraft" },
-  { name: "aircraft-house", page: "aircraft", aircraft: { followWeather: false, position: { latitude: 45.764, longitude: 4.8357 }, radiusKm: 10, hasKey: false } },
+  { name: "aircraft-house", page: "aircraft", aircraft: { followWeather: false, position: { latitude: 48.8566, longitude: 2.3522 }, radiusKm: 10, hasKey: false } },
   { name: "widgets-gallery", page: "widgets", scroll: true },
   { name: "general", page: "general" },
   { name: "general-taken", page: "general", hotkey: "taken" },

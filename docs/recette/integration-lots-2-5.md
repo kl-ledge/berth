@@ -90,7 +90,7 @@ Captures : `captures/integration/`, découpées aux surfaces de Berth.
 - Entrée sur Chrome dans la recherche : le Chrome ouvert est celui du propriétaire.
 - Entrée sur Wi-Fi dans la recherche : elle aurait changé la page de la fenêtre Paramètres du propriétaire.
 - Sonde `--hotkey` avant Berth (« déjà utilisé ») : pas de build de debug, par consigne.
-- « Choisir une ville » : ce n'est pas une entrée du menu de la tuile, mais un bouton de la tuile météo quand aucune ville n'est choisie ; le propriétaire a Courcelles. E1 a joué « Réglages… » du même menu.
+- « Choisir une ville » : ce n'est pas une entrée du menu de la tuile, mais un bouton de la tuile météo quand aucune ville n'est choisie ; le propriétaire a déjà choisi la sienne. E1 a joué « Réglages… » du même menu.
 - Panneau de recherche sur le dock à l'écran : vérifié par l'ordre des fenêtres seulement (B4).
 - Alt+Tab : la capture montrait les fenêtres du propriétaire, elle n'est pas versée.
 - Translucide de la barre : sa couleur est plate à l'endroit mesuré (fond sombre derrière) ; non comparé à un fond clair.

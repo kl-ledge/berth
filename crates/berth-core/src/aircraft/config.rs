@@ -147,16 +147,16 @@ mod tests {
 
     fn place() -> Place {
         Place {
-            name: "Lyon".into(),
-            region: "Auvergne-Rhône-Alpes".into(),
-            latitude: 45.76,
-            longitude: 4.84,
+            name: "Paris".into(),
+            region: "Île-de-France".into(),
+            latitude: 48.86,
+            longitude: 2.35,
         }
     }
 
     const HOUSE: Coords = Coords {
-        latitude: 45.7,
-        longitude: 4.9,
+        latitude: 48.8,
+        longitude: 2.4,
     };
 
     #[test]
@@ -165,8 +165,8 @@ mod tests {
         assert_eq!(
             home,
             Home {
-                latitude: 45.76,
-                longitude: 4.84,
+                latitude: 48.86,
+                longitude: 2.35,
                 radius_km: 10.0,
                 daily_quota: 450,
             }
@@ -182,7 +182,7 @@ mod tests {
             ..AircraftSettings::default()
         };
         let home = settings.home(Some(&place())).unwrap();
-        assert_eq!((home.latitude, home.longitude), (45.7, 4.9));
+        assert_eq!((home.latitude, home.longitude), (48.8, 2.4));
         let unset = AircraftSettings {
             follow_weather: false,
             ..AircraftSettings::default()
