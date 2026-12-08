@@ -45,6 +45,10 @@ export function compareVersions(a, b) {
   return x.pre.length - y.pre.length;
 }
 
+// A Windows checkout may give CRLF (core.autocrlf). Parse on LF, write back with the file's own line ending.
+const toLf = (text) => text.replace(/\r\n/g, "\n");
+const sameEol = (original, text) => (original.includes("\r\n") ? text.replace(/\n/g, "\r\n") : text);
+
 const JSON_VERSION = /^(\s*"version"\s*:\s*")([^"]*)(")/m;
 const WORKSPACE_PACKAGE = /^\[workspace\.package\]\s*\n(?:(?!\[)[^\n]*\n)*?version\s*=\s*"([^"]*)"/m;
 
@@ -60,10 +64,10 @@ function lockEntry(name) {
  */
 export function readSpots(files) {
   const spots = [];
-  const ws = WORKSPACE_PACKAGE.exec(files[FILES.cargoToml] ?? "");
+  const ws = WORKSPACE_PACKAGE.exec(toLf(files[FILES.cargoToml] ?? ""));
   spots.push({ spot: `${FILES.cargoToml} [workspace.package]`, version: ws?.[1] });
   for (const name of CRATES) {
-    const m = lockEntry(name).exec(files[FILES.cargoLock] ?? "");
+    const m = lockEntry(name).exec(toLf(files[FILES.cargoLock] ?? ""));
     spots.push({ spot: `${FILES.cargoLock} ${name}`, version: m?.[2] });
   }
   for (const path of [FILES.tauriConf, FILES.appPackage, FILES.widgetsPackage]) {
@@ -96,12 +100,14 @@ export function currentVersion(files) {
  */
 export function setVersion(files, version) {
   const out = {};
-  out[FILES.cargoToml] = files[FILES.cargoToml].replace(WORKSPACE_PACKAGE, (block, old) =>
-    block.slice(0, block.length - old.length - 1) + version + '"',
+  const toml = files[FILES.cargoToml];
+  out[FILES.cargoToml] = sameEol(
+    toml,
+    toLf(toml).replace(WORKSPACE_PACKAGE, (block, old) => block.slice(0, block.length - old.length - 1) + version + '"'),
   );
-  let lock = files[FILES.cargoLock];
+  let lock = toLf(files[FILES.cargoLock]);
   for (const name of CRATES) lock = lock.replace(lockEntry(name), `$1${version}$3`);
-  out[FILES.cargoLock] = lock;
+  out[FILES.cargoLock] = sameEol(files[FILES.cargoLock], lock);
   for (const path of [FILES.tauriConf, FILES.appPackage, FILES.widgetsPackage]) {
     out[path] = files[path].replace(JSON_VERSION, `$1${version}$3`);
   }
@@ -140,10 +146,11 @@ export function changelogSection(version, date, subjects, since) {
   return section;
 }
 
-/** Inserts `section` above the first `## ` heading, or at the end of the intro. */
+/** Inserts `section` above the first `## ` heading, or at the end of the intro. Keeps the file's line ending. */
 export function prependSection(changelog, section) {
-  const text = changelog ?? "# Changelog\n";
+  const original = changelog ?? "# Changelog\n";
+  const text = toLf(original);
   const at = text.search(/^## /m);
-  if (at === -1) return `${text.replace(/\n*$/, "\n\n")}${section}`;
-  return `${text.slice(0, at)}${section}\n${text.slice(at)}`;
+  const out = at === -1 ? `${text.replace(/\n*$/, "\n\n")}${section}` : `${text.slice(0, at)}${section}\n${text.slice(at)}`;
+  return sameEol(original, out);
 }

@@ -63,6 +63,20 @@ test("setVersion leaves a registry crate with the same version alone", () => {
   assert.deepEqual(registry(out), registry(lock));
 });
 
+test("CRLF files from a Windows checkout parse and keep CRLF when rewritten", () => {
+  const crlf = Object.fromEntries(Object.entries(repoFiles()).map(([p, t]) => [p, t.replace(/\r?\n/g, "\r\n")]));
+  const before = currentVersion(repoFiles());
+  assert.equal(currentVersion(crlf), before);
+  const out = setVersion(crlf, "9.8.7");
+  assert.equal(currentVersion(out), "9.8.7");
+  for (const path of Object.values(FILES)) {
+    assert.equal(out[path].replace(/\r\n/g, ""), out[path].replace(/\r\n/g, "").replace(/\n/g, ""), `${path} has a bare LF`);
+    assert.equal(out[path].length, crlf[path].length + (path === FILES.cargoLock ? 3 : 1) * ("9.8.7".length - before.length), path);
+  }
+  const changelog = prependSection("# Changelog\r\n\r\n## 0.1.0\r\n", "## 0.2.0 - x\n\n- new\n");
+  assert.equal(changelog, "# Changelog\r\n\r\n## 0.2.0 - x\r\n\r\n- new\r\n\r\n## 0.1.0\r\n");
+});
+
 test("currentVersion names each spot when they disagree", () => {
   const files = repoFiles();
   files[FILES.widgetsPackage] = files[FILES.widgetsPackage].replace(/"version": "[^"]*"/, '"version": "0.0.9"');
