@@ -97,7 +97,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 - A comment says why. A Windows constraint cites the measurement or the docs (the existing style is a Learn URL or an ADR). No paraphrasing comments, no commented-out code, no banner comments, no `TODO` without a ticket.
 - An architecture decision goes to `docs/adr/NNNN-english-title.md` (context, decision, consequences). The next number is 0012. Keep ADRs in English, like the ones already there.
 - Each crate and package already has a short `README.md`. Update it when the public interface changes.
-- User-visible French is inline. There is no i18n catalog. `index.html` is `lang="fr"`. Weather labels also live in Rust: `berth-core::weather::sky_label`.
+- User-visible French is inline. There is no i18n catalog. `index.html` is `lang="fr"`. Weather labels also live in Rust: `berth-core::weather::sky_label`. `crates/berth-core/tests/fixtures/sky-labels.json` holds them, written by a Rust test and compared with `SKY_LABEL` by Vitest.
 
 ## Testing
 
