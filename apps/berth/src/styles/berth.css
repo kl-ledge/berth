@@ -132,15 +132,20 @@ body {
    The white hairline vanishes on the light full base; the light theme's own line shows. Behind the strip, the light
    acrylic measured greyer than behind the tiles: at the tiles' 80 % the date's secondary
    ink measured 3.93:1 (bench, 2026-12-07), so the strip's light tint is raised to 92 %,
-   by the same rule as the tiles (ADR 0004). */
+   by the same rule as the tiles (ADR 0004). Under translucent, the strip's accent blur
+   left the date's secondary ink at 2.83:1 in light at the tiles' 70 %; the strip's light
+   card goes to 80 %, for 3.52 to 3.61:1. The 80 % was measured on the bench (2026-12-08),
+   not derived from --liquid-tint, which it only happens to equal. Dark keeps 70 %. */
 :root {
   --liquid-hairline: var(--liquid-line);
   --bar-liquid-tint: var(--liquid-tint);
+  --bar-translucent-fill: var(--translucent-fill);
 }
 
 :root:not([data-theme="dark"]) {
   --liquid-hairline: var(--at-line2);
   --bar-liquid-tint: 92%;
+  --bar-translucent-fill: color-mix(in oklab, var(--at-card) 80%, transparent);
 }
 
 :root[data-surface="translucent"] .berth-tile,
