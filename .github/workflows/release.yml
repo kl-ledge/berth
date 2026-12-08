@@ -6,8 +6,8 @@
 # directly. berth and berth-shell do not build on Linux; this workflow does not try.
 #
 # Node 22.23.5 and pnpm 10.33.4 are the versions recorded as verified. The repo
-# does not pin them in package.json; the workflow does, so a release does not
-# float onto another major. Rust stays on the stable channel in rust-toolchain.toml.
+# pins pnpm (packageManager) and Node 22 (.nvmrc); the workflow pins the exact
+# patch versions. Rust stays on the stable channel in rust-toolchain.toml.
 #
 # A tag vX.Y.Z must match "version" in apps/berth/src-tauri/tauri.conf.json.
 # workflow_dispatch builds the same installer and uploads it as an artifact,
@@ -22,7 +22,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: release-${{ github.ref }}
