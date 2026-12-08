@@ -1,7 +1,7 @@
 //! An Explorer restart seen by the spy: the icons marked when it starts, and the sweep that
-//! ends it (see [`Sweep`]). Runs on the tray thread.
+//! ends it (see [`Sweep`](berth_core::bar::Sweep)). Runs on the tray thread.
 
-use berth_core::bar::{early_re_adds, stale, Known, Sweep};
+use berth_core::bar::{early_re_adds, stale, Known};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsWindow, KillTimer};
 
@@ -10,7 +10,7 @@ use super::spy::{begin_restart_trace, emit, now_ms, ICONS, SWEEP, SWEEP_TIMER};
 use super::{TrayEvent, TrayIconId};
 use crate::log::log_line;
 
-/// Marks the icons known now as from before an Explorer restart (see [`Sweep`]), and holds
+/// Marks the icons known now as from before an Explorer restart (see [`Sweep`](berth_core::bar::Sweep)), and holds
 /// out those already re-added since, before the restart was seen.
 pub(super) fn mark_restart() {
     let now = now_ms();
@@ -59,7 +59,7 @@ pub(super) fn mark_restart() {
 
 /// Ends the sweep: drops the icons no application sent since the restart and whose owner
 /// window is gone, and names in the run log those dropped, those kept that did not answer
-/// Berth's broadcast, and those that left the list otherwise (see [`Sweep`]).
+/// Berth's broadcast, and those that left the list otherwise (see [`Sweep`](berth_core::bar::Sweep)).
 pub(super) fn finish_sweep(window: HWND) {
     // SAFETY: the timer is this thread's window's; a timer already killed is harmless.
     let _ = unsafe { KillTimer(Some(window), SWEEP_TIMER) };
