@@ -27,7 +27,7 @@ tools/render/          PNG renders of a built view, with Playwright (a dev depen
 
 Workspace: Cargo resolver 2, edition 2021, version `0.1.0`, `license = "UNLICENSED"`, `publish = false`. pnpm workspace: `apps/*`, `packages/*`. Toolchain file: `rust-toolchain.toml` (`stable`). Linux CI is `.github/workflows/ci.yml` (pull requests and pushes to `main`). Release CI is `.github/workflows/release.yml` (Windows only, tag or manual run; it does not run on pull requests). No formatter config beyond stock rustfmt, no Prettier, no husky. Dependabot (`.github/dependabot.yml`) proposes weekly updates; `deny.toml` is checked by the `deny` job of `ci.yml`.
 
-The version lives in seven places that must agree: `[workspace.package]` in `Cargo.toml`, the `berth`, `berth-core` and `berth-shell` entries of `Cargo.lock`, `apps/berth/src-tauri/tauri.conf.json`, `apps/berth/package.json` and `packages/widgets/package.json`. Change it only with `pnpm release-version <x.y.z>`, never by hand. The Rust tests that pass `"0.1.0"` to `Core::new` and the `appVersion` of `snapshot.json` are fixtures, not the release version; leave them. `CHANGELOG.md` is newest first.
+The version lives in seven places that must agree: `[workspace.package]` in `Cargo.toml`, the `berth`, `berth-core` and `berth-shell` entries of `Cargo.lock`, `apps/berth/src-tauri/tauri.conf.json`, `apps/berth/package.json` and `packages/widgets/package.json`. Change it only with `pnpm release-version <x.y.z>`, never by hand. A literal `0.1.0` in tests and fixtures is not the release version: the Rust tests that pass it to `Core::new`, the `appVersion` of `crates/berth-core/tests/fixtures/snapshot.json`, and `apps/berth/src/views/settings/pages/About.test.tsx`. Leave them. `CHANGELOG.md` is newest first.
 
 ## Setup
 
@@ -69,7 +69,7 @@ Run the narrowest command that covers the change. `tools/check.sh` is the full g
 | `tools/win/berth-win tauri build --debug` then `run` / `stop` | Windows. `stop` kills only `berth.exe` under the cargo target dir. |
 | `tools/win/berth-win tauri build` | Windows release + per-user NSIS installer. |
 | `.github/workflows/ci.yml` | GitHub-hosted `ubuntu-latest`, on pull requests and pushes to `main`. Fmt, clippy (`--locked`) and tests for `berth-core`, tsc, ESLint, Vitest, the new-widget and release-version tests, `pnpm release-version --check`, and TypeDoc. Does not build `berth` or `berth-shell`. |
-| `.github/workflows/release.yml` | GitHub-hosted `windows-latest`, on a `v*.*.*` tag or `workflow_dispatch`. The `tools/check.sh` commands, then the same NSIS installer. A tag publishes a GitHub release; a manual run only uploads the artifact. Not pull requests. |
+| `.github/workflows/release.yml` | GitHub-hosted `windows-latest`, on a `v*.*.*` tag or `workflow_dispatch`. The `tools/check.sh` commands (clippy with `--locked`), then the same NSIS installer. A tag publishes a GitHub release; a manual run only uploads the artifact. Not pull requests. |
 
 `cargo check -p berth` and `cargo doc --workspace --no-deps` fail on Linux: Tauri's Linux webview needs `gdk-3.0`, and `apps/berth/src-tauri` calls `berth-shell` items that exist only under `#[cfg(windows)]`. Do not install GTK to force a Linux build. The product is Windows-only.
 
@@ -147,4 +147,4 @@ One concern per PR. Do not mix a drive-by reformat or a refactor into a behavior
 - Do not copy `berth-trial` / `quai-spike`, and do not add a bar or a dock that the current task did not ask for.
 - Do not weaken CSP, widen Tauri capabilities, or register autostart under a new registry name.
 - Do not add a dependency for something the standard library or the existing crates already do.
-- Do not edit `pnpm-lock.yaml` or `Cargo.lock` by hand.
+- Do not edit `pnpm-lock.yaml` or `Cargo.lock` by hand. One exception: `pnpm release-version` rewrites the version line of the `berth`, `berth-core` and `berth-shell` entries of `Cargo.lock`, the same lines cargo would write. Nothing else may touch the lockfile.
