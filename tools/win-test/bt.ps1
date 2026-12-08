@@ -80,7 +80,7 @@ public static class W {
 }
 "@
 [void][W]::SetProcessDpiAwarenessContext([IntPtr](-4))
-$out = "C:\Users\Desan\AppData\Local\Temp\berth-trial\test"
+$out = Join-Path $env:TEMP "berth-trial\test"
 function Key([byte[]]$vks) { foreach ($v in $vks) { [W]::keybd_event($v, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 50 }; Start-Sleep -Milliseconds 60; [array]::Reverse($vks); foreach ($v in $vks) { [W]::keybd_event($v, 0, 2, [UIntPtr]::Zero) } }
 switch ($cmd) {
   'shot' { # nom x y w h [largeur de sortie]

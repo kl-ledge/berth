@@ -12,10 +12,35 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # Overrides let a second worktree build beside the first without overwriting it:
 # BERTH_WIN_DEST is the Windows tree (as a /mnt/c path), BERTH_WIN_TARGET the cargo
 # target directory (as a Windows path).
-DEST="${BERTH_WIN_DEST:-/mnt/c/Users/Desan/Workspace/berth}"
-TARGET="${BERTH_WIN_TARGET:-C:\\Users\\Desan\\AppData\\Local\\Temp\\berth-target}"
-WIN_DEST="$(wslpath -w "$DEST" 2>/dev/null || echo 'C:\Users\Desan\Workspace\berth')"
+# Without them the defaults come from the Windows user's own environment:
+# %USERPROFILE%\Workspace\berth and %TEMP%\berth-target.
 PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+
+# Read one Windows environment variable through cmd.exe. cmd.exe warns and falls
+# back when started from a WSL path, so it starts from /mnt/c.
+win_env() {
+  local value
+  value="$(cd /mnt/c && /mnt/c/Windows/System32/cmd.exe /d /c "echo %$1%" 2>/dev/null | tr -d '\r')" || value=""
+  if [ -z "$value" ] || [ "$value" = "%$1%" ]; then
+    echo "berth-win: cannot read %$1% from Windows; set BERTH_WIN_DEST and BERTH_WIN_TARGET in .berth-win.env" >&2
+    exit 1
+  fi
+  printf '%s' "$value"
+}
+
+if [ -n "${BERTH_WIN_DEST:-}" ]; then
+  DEST="$BERTH_WIN_DEST"
+else
+  profile="$(win_env USERPROFILE)"
+  DEST="$(wslpath -u "$profile")/Workspace/berth"
+fi
+if [ -n "${BERTH_WIN_TARGET:-}" ]; then
+  TARGET="$BERTH_WIN_TARGET"
+else
+  temp="$(win_env TEMP)"
+  TARGET="$temp\\berth-target"
+fi
+WIN_DEST="$(wslpath -w "$DEST")"
 
 sync_tree() {
   # cargo, tauri, and pnpm call this under `if` or `&&`, which turns errexit
@@ -39,7 +64,8 @@ stop_command() {
 
 ps_run() {
   local cmd="$1" rc
-  cd /mnt/c/Users/Desan || exit 1
+  # PowerShell cannot start in a WSL path: start it from a Windows drive.
+  cd /mnt/c || exit 1
   # The exit code goes through a marker line: piping through tr would hide it.
   # The `if` keeps errexit from leaving before PIPESTATUS is read.
   if "$PS" -NoProfile -Command "Set-Location '$WIN_DEST'; \$env:CARGO_TARGET_DIR=$(ps_quote "$TARGET"); $cmd; exit \$LASTEXITCODE" | tr -d '\r'; then :; fi

@@ -42,7 +42,7 @@
 Cargo.toml                         espace de travail (members : crates/*, apps/berth/src-tauri)
 package.json, pnpm-workspace.yaml  espace pnpm (apps/berth, packages/widgets)
 tools/check.sh                     toutes les vérifications avant commit
-tools/win/berth-win                copie l'arbre vers C:\Users\Desan\Workspace\berth et y lance cargo / pnpm / tauri
+tools/win/berth-win                copie l'arbre vers %USERPROFILE%\Workspace\berth et y lance cargo / pnpm / tauri
 crates/berth-core/src/
   lib.rs
   layout/{mod.rs, grid.rs, place.rs, resolve.rs}   grille, placement, écrans manquants
@@ -97,7 +97,7 @@ Rust ne s'exécute pas dans WSL (pas de toolchain) : toute commande `cargo` pass
 
 - [ ] **Step 1: Écrire `tools/win/berth-win`**
 
-Script bash. `sync` : `rsync -a --delete --exclude target --exclude node_modules --exclude .git --exclude dist ./ /mnt/c/Users/Desan/Workspace/berth/`. Les autres sous-commandes font `sync` puis lancent, depuis `/mnt/c/Users/Desan`, `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command` avec `Set-Location C:\Users\Desan\Workspace\berth` et `$env:CARGO_TARGET_DIR="C:\Users\Desan\AppData\Local\Temp\berth-target"`. `run` démarre `berth.exe` détaché (`Start-Process`) ; `stop` fait `taskkill /IM berth.exe /F`. La sortie est rendue sans `\r`, le code de sortie est propagé.
+Script bash. `sync` : `rsync -a --delete --exclude target --exclude node_modules --exclude .git --exclude dist ./ /mnt/c/Users/<utilisateur>/Workspace/berth/`. Les autres sous-commandes font `sync` puis lancent, depuis `/mnt/c`, `/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command` avec `Set-Location %USERPROFILE%\Workspace\berth` et `$env:CARGO_TARGET_DIR="%TEMP%\berth-target"`. `run` démarre `berth.exe` détaché (`Start-Process`) ; `stop` fait `taskkill /IM berth.exe /F`. La sortie est rendue sans `\r`, le code de sortie est propagé.
 
 - [ ] **Step 2: Poser l'espace Cargo et pnpm**
 
@@ -749,7 +749,7 @@ C'est une mesure, pas une livraison : les deux valeurs ne deviennent sélectionn
 - Modify: `docs/superpowers/specs/2026-12-06-berth-shell-design.md` (section « Faits techniques » : ce que le lot 1 a mesuré)
 
 - [ ] **Step 1:** `tools/check.sh` passe ; `cargo doc --workspace --no-deps` et TypeDoc (`pnpm exec typedoc`) sans avertissement.
-- [ ] **Step 2:** `tools/win/berth-win tauri build` ; copier l'installeur dans `C:\Users\Desan\Downloads` ; l'installer n'est lancé que par le propriétaire.
+- [ ] **Step 2:** `tools/win/berth-win tauri build` ; copier l'installeur dans `%USERPROFILE%\Downloads` ; l'installer n'est lancé que par le propriétaire.
 - [ ] **Step 3:** Rejouer au banc, sur le build de release, tous les scénarios des tâches 7, 12, 13 et 14, plus : redémarrage d'Explorer (`taskkill /F /IM explorer.exe` puis `start explorer`, **avec l'accord du propriétaire**) → les tuiles sont toujours là et repassent en bas de pile.
 - [ ] **Step 4:** Écrire `docs/recette/lot-1.md` : un tableau scénario / attendu / observé / capture, et la liste franche de ce qui n'a pas été vérifié (jeu en plein écran exclusif, changement d'échelle à chaud, mise en veille).
 - [ ] **Step 5:** Commit — `docs: lot 1 acceptance run`. Remettre au propriétaire : l'installeur, la recette, les captures.

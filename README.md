@@ -34,7 +34,7 @@ Agent instructions are in `AGENTS.md`, with a shorter file next to each crate an
 
 ## Building on Windows
 
-Rust runs only on Windows. From WSL, `tools/win/berth-win` mirrors the tree to `C:\Users\Desan\Workspace\berth` and runs the command there. The cargo target dir is `%TEMP%\berth-target`. `BERTH_WIN_DEST` (Windows tree, as a `/mnt/c` path) and `BERTH_WIN_TARGET` (target dir, as a Windows path), or an untracked `.berth-win.env` at the worktree root, let a second worktree build beside the first.
+Rust runs only on Windows. From WSL, `tools/win/berth-win` mirrors the tree to `%USERPROFILE%\Workspace\berth` and runs the command there. The cargo target dir is `%TEMP%\berth-target`. `BERTH_WIN_DEST` (Windows tree, as a `/mnt/c` path) and `BERTH_WIN_TARGET` (target dir, as a Windows path), or an untracked `.berth-win.env` at the worktree root, let a second worktree build beside the first.
 
 ```
 tools/win/berth-win cargo test --workspace         # any cargo command

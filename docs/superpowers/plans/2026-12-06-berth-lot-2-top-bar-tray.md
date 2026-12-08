@@ -928,7 +928,7 @@ test('tile menu still offers Réglages… and Quitter Berth', …);
 - Modify: `README.md`, `crates/berth-shell/README.md`, `crates/berth-core/README.md`, `apps/berth/README.md`, `CLAUDE.md` (s'il faut : rien n'y change a priori), `docs/superpowers/specs/2026-12-06-berth-shell-design.md` (« Faits techniques » : ce que le lot 2 a mesuré ; « Ouvert » : point 4 tranché)
 
 - [ ] **Step 1:** `tools/check.sh` passe ; `cargo doc --workspace --no-deps` et TypeDoc sans avertissement.
-- [ ] **Step 2:** `tools/win/berth-win tauri build` ; installeur copié dans `C:\Users\Desan\Downloads`. Seul le propriétaire le lance.
+- [ ] **Step 2:** `tools/win/berth-win tauri build` ; installeur copié dans `%USERPROFILE%\Downloads`. Seul le propriétaire le lance.
 - [ ] **Step 3:** Rejouer au banc, sur le build de release, les scénarios des tâches 10, 11, 13, 14 et 15, et ceux du lot 1 qui touchent la barre : tuiles sous la barre, Win+D, glisser vers le portrait. Ajouter :
   - un écran débranché puis rebranché, si le propriétaire le fait : sa barre disparaît puis revient, la réserve suit ;
   - le changement d'échelle à chaud du portrait (150 → 125 %, puis retour) : la barre passe de 48 à 40 px.

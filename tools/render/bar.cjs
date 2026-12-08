@@ -99,7 +99,7 @@ const bar = {
   brightness: [{ monitor: "primary", brightness: LEVEL }],
 };
 const windows = [
-  { id: 1, title: "paradow@atelier: ~/Workspace/berth", current: true },
+  { id: 1, title: "Terminal", current: true },
   { id: 2, title: "PowerShell", current: false },
   { id: 3, title: "Une fenêtre au titre beaucoup trop long pour tenir dans le menu", current: false },
 ];

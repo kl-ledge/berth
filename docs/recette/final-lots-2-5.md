@@ -2,7 +2,7 @@
 
 Date : 2026-12-07, de 13:19 à 13:51, sur la machine du propriétaire, qui ne s'en servait pas.
 
-Build : la release installée de `main` à `abc576a` (`C:\Users\Desan\AppData\Local\Berth\berth.exe`), réglages en version 4. Aucun build de debug, aucune installation.
+Build : la release installée de `main` à `abc576a` (`%LOCALAPPDATA%\Berth\berth.exe`), réglages en version 4. Aucun build de debug, aucune installation.
 
 Machine :
 - Écran principal `DISPLAY2` : 3840 × 2160 à 125 %.
