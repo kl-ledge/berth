@@ -37,8 +37,8 @@ Le volume est réglé par l'API du point de terminaison audio (`IAudioEndpointVo
 | # | Vérification | Attendu | Observé | Capture |
 |---|---|---|---|---|
 | 1 | Volume à 0, 20, 50, 90 %, puis muet, aux deux écrans | Aucune onde, puis 1, 2 et 3 ondes ; une croix en muet ; changement dès que le volume bouge | Conforme sur les deux barres, moins de 1,5 s après chaque réglage | `bench-levels-125.png`, `bench-levels-150.png` |
-| 2 | Netteté à 125 et 150 %, capture agrandie | Traits droits sur des pixels entiers | Haut-parleur, câble et barres des icônes nets à l'agrandissement ×10 ; seules les ondes (des courbes) sont lissées | `bench-levels-125.png`, `bench-levels-150.png` |
+| 2 | Netteté à 125 et 150 %, capture agrandie | Traits droits sur des pixels entiers | Haut-parleur, câble et barres des icônes nets agrandis ×10 (125 %) et ×8 (150 %) ; seules les ondes (des courbes) sont lissées | `bench-levels-125.png`, `bench-levels-150.png` |
 | 3 | Curseur du centre de contrôle poussé vers la droite | L'icône de la barre et celle du curseur passent à trois ondes | Volume relu à 88 %, trois ondes aux deux endroits | `bench-cc-slider.png` |
-| 4 | Taille de barre 75, 110, 150 % (réglage de `Berth-dev`), aux deux écrans | Pictogrammes et icônes de la zone de notification nets | Nets à chaque taille ; à 110 % sur l'écran à 125 %, les icônes de la zone de notification gardent des bords francs | `bench-bar-sizes.png` |
+| 4 | Taille de barre 75, 110, 150 % (réglage de `Berth-dev`), aux deux écrans | Pictogrammes et icônes de la zone de notification nets | Nets à chaque taille à la capture ×2 ; agrandies ×8 à 110 % sur l'écran à 125 %, les icônes de la zone de notification gardent des bords francs (avant : étirées de 20 à 22 px) | `bench-bar-sizes.png` |
 
 Pas fait : la touche de volume du clavier. Elle aurait demandé d'envoyer une touche avec une fenêtre au premier plan qui n'était pas celle du banc. Elle passe par la même notification que le réglage du test 1.
