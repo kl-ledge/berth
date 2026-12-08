@@ -21,6 +21,17 @@ use std::collections::{HashMap, HashSet};
 
 use super::{IconId, TrayCommand};
 
+/// Where a call sits in a sweep, for the restart trace.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    /// The icon had not been sent since the restart, and Berth has not asked yet.
+    Before,
+    /// The icon was already sent since the restart, and Berth has not asked yet.
+    AfterRestart,
+    /// Berth has asked the applications for their icons.
+    AfterAsking,
+}
+
 /// When an icon was last sent, relative to the restart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Seen {
@@ -119,6 +130,22 @@ impl Sweep {
     /// Whether a sweep is under way.
     pub fn active(&self) -> bool {
         self.asked.is_some()
+    }
+
+    /// The phase a call for `id` falls in, or `None` when no sweep is under way.
+    ///
+    /// Read it before [`Sweep::seen`] or [`Sweep::left`]: the first call for an icon,
+    /// before Berth asks, is [`Phase::Before`]; a later call in that same stretch is
+    /// [`Phase::AfterRestart`]; once Berth has asked, every call is [`Phase::AfterAsking`].
+    pub fn phase(&self, id: IconId) -> Option<Phase> {
+        match self.asked {
+            None => None,
+            Some(true) => Some(Phase::AfterAsking),
+            Some(false) => match self.icons.get(&id) {
+                Some(Seen::AfterRestart | Seen::AfterAsking) => Some(Phase::AfterRestart),
+                _ => Some(Phase::Before),
+            },
+        }
     }
 
     /// Berth asked the applications for their icons.

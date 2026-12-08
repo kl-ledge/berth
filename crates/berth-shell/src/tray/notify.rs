@@ -1,7 +1,7 @@
 //! The icon messages the spy receives: read, recorded in the kept icons, passed on to
 //! Explorer, then reported. Runs on the tray thread, inside the spy's window procedure.
 
-use berth_core::bar::reuses_entry;
+use berth_core::bar::{restart_call_line, reuses_entry, Phase, RestartCall as TracedCall};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{HICON, WM_COPYDATA};
 
@@ -9,7 +9,7 @@ use super::data::{
     icon_position_reply, parse_icon_position, parse_notify, Command, CopyData, Entry, Notify,
 };
 use super::relay::{explorer_tray, forward};
-use super::spy::{emit, ICONS, SWEEP};
+use super::spy::{emit, restart_trace_elapsed_ms, take_restart_trace_line, ICONS, SWEEP};
 use super::{TrayEvent, TrayIconId};
 use crate::app_info::executable_name;
 use crate::drag::cursor_position;
@@ -28,9 +28,9 @@ pub(super) fn copy_data(kind: CopyData, bytes: &[u8], wparam: WPARAM, lparam: LP
     }
     // Read before Explorer gets the message: the icon handle is valid while the sending
     // application waits for this answer.
-    let event = match kind {
-        CopyData::NotifyIcon => parse_notify(bytes).and_then(record),
-        _ => None,
+    let (event, traced) = match kind {
+        CopyData::NotifyIcon => parse_notify(bytes).map(record).unwrap_or((None, None)),
+        _ => (None, None),
     };
     let answer = explorer_tray().and_then(|tray| {
         let answer = forward(tray, WM_COPYDATA, wparam, lparam);
@@ -42,19 +42,43 @@ pub(super) fn copy_data(kind: CopyData, bytes: &[u8], wparam: WPARAM, lparam: LP
     if let Some(event) = event {
         emit(event);
     }
+    if let Some(traced) = traced {
+        log_restart_call(&traced, answer);
+    }
     answer.unwrap_or_else(|| kind.reply_without_explorer())
 }
 
-/// Applies one icon call to the kept icons; returns the event to report.
-fn record(notify: Notify) -> Option<TrayEvent> {
+/// One icon call logged while a sweep is under way.
+struct RestartCall {
+    command: Command,
+    window: isize,
+    uid: u32,
+    exe: String,
+    callback: bool,
+    hidden: Option<bool>,
+    phase: Phase,
+}
+
+/// Applies one icon call to the kept icons; returns the event to report and, during a
+/// sweep, the line to log once Explorer has answered.
+fn record(notify: Notify) -> (Option<TrayEvent>, Option<RestartCall>) {
     let id = TrayIconId {
         window: notify.window,
         uid: notify.uid,
     };
+    // Before `seen` or `left`: the phase is where the call arrived, not where it leaves.
+    let phase = SWEEP.with_borrow(|sweep| sweep.phase(id));
     if notify.command == Command::Remove {
-        let removed = ICONS.with_borrow_mut(|icons| icons.remove(&id))?;
-        SWEEP.with_borrow_mut(|sweep| sweep.left(id, removed.name()));
-        return Some(TrayEvent::Remove(id));
+        let removed = ICONS.with_borrow_mut(|icons| icons.remove(&id));
+        let exe = removed
+            .as_ref()
+            .map(|entry| entry.info.exe_path.clone())
+            .unwrap_or_default();
+        if let Some(removed) = &removed {
+            SWEEP.with_borrow_mut(|sweep| sweep.left(id, removed.name()));
+        }
+        let event = removed.map(|_| TrayEvent::Remove(id));
+        return (event, restart_call(&notify, id, exe, phase));
     }
     SWEEP.with_borrow_mut(|sweep| sweep.seen(id));
     // Win32 reads first, outside any borrow.
@@ -104,5 +128,45 @@ fn record(notify: Notify) -> Option<TrayEvent> {
         Some(true) if !entry.info.visible => sweep.left(id, entry.name()),
         _ => {}
     });
-    Some(TrayEvent::Upsert(entry.info))
+    let exe = entry.info.exe_path.clone();
+    (
+        Some(TrayEvent::Upsert(entry.info)),
+        restart_call(&notify, id, exe, phase),
+    )
+}
+
+fn restart_call(
+    notify: &Notify,
+    id: TrayIconId,
+    exe: String,
+    phase: Option<Phase>,
+) -> Option<RestartCall> {
+    phase.map(|phase| RestartCall {
+        command: notify.command,
+        window: id.window,
+        uid: id.uid,
+        exe,
+        callback: notify.callback.is_some(),
+        hidden: notify.hidden,
+        phase,
+    })
+}
+
+fn log_restart_call(call: &RestartCall, explorer_answer: Option<isize>) {
+    if !take_restart_trace_line() {
+        return;
+    }
+    log_line(&restart_call_line(
+        &TracedCall {
+            command: call.command,
+            window: call.window,
+            uid: call.uid,
+            exe: &call.exe,
+            callback: call.callback,
+            hidden: call.hidden,
+            phase: call.phase,
+        },
+        restart_trace_elapsed_ms(),
+        explorer_answer,
+    ));
 }

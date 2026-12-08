@@ -1,6 +1,6 @@
 //! Tests of [`super::Sweep`].
 
-use super::{Sweep, Swept};
+use super::{Phase, Sweep, Swept};
 use crate::bar::{identity, IconId, TrayCommand};
 
 const EXE: &str = r"C:\Apps\App.exe";
@@ -139,4 +139,31 @@ fn only_an_add_with_a_callback_during_a_restart_of_an_icon_that_had_none_is_held
     let swept = sweep.finish(|_| true);
     assert_eq!(swept.held, vec!["App".to_owned()]);
     assert!(!sweep.hold(&had_none, TrayCommand::Add, true, "App".into()));
+}
+
+#[test]
+fn the_first_call_of_an_icon_before_berth_asks_is_before() {
+    let mut sweep = Sweep::default();
+    assert_eq!(sweep.phase(id(1)), None);
+    sweep.restart([id(1)], []);
+    assert_eq!(sweep.phase(id(1)), Some(Phase::Before));
+    assert_eq!(sweep.phase(id(9)), Some(Phase::Before));
+}
+
+#[test]
+fn a_later_call_before_berth_asks_is_after_restart() {
+    let mut sweep = Sweep::default();
+    sweep.restart([id(1)], []);
+    sweep.seen(id(1));
+    assert_eq!(sweep.phase(id(1)), Some(Phase::AfterRestart));
+}
+
+#[test]
+fn a_call_after_berth_asked_is_after_asking() {
+    let mut sweep = Sweep::default();
+    sweep.restart([id(1)], []);
+    sweep.asked();
+    assert_eq!(sweep.phase(id(1)), Some(Phase::AfterAsking));
+    sweep.seen(id(1));
+    assert_eq!(sweep.phase(id(1)), Some(Phase::AfterAsking));
 }

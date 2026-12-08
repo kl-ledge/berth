@@ -9,8 +9,9 @@ use std::collections::HashMap;
 use std::io;
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender};
+use std::time::Instant;
 
-use berth_core::bar::Sweep;
+use berth_core::bar::{Sweep, RESTART_CALL_LOG_CAP};
 use windows::core::w;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
@@ -63,6 +64,10 @@ thread_local! {
     static ON_EVENT: RefCell<Option<OnEvent>> = const { RefCell::new(None) };
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
     pub(super) static SWEEP: RefCell<Sweep> = RefCell::new(Sweep::default());
+    /// Lines of `tray: restart call` still allowed in the sweep under way.
+    static TRACE_LEFT: Cell<usize> = const { Cell::new(0) };
+    /// When the sweep under way started, for the `+{ms}` of a restart-trace line.
+    static SWEEP_AT: Cell<Option<Instant>> = const { Cell::new(None) };
     /// The spy window now; [`Request::Recollect`] replaces it.
     static SPY: Cell<HWND> = Cell::new(HWND::default());
     /// Set while the spy broadcasts `TaskbarCreated`: a broadcast reaches the sender's own
@@ -182,6 +187,34 @@ fn broadcast() {
     OWN_BROADCAST.set(true);
     rebroadcast_taskbar_created();
     OWN_BROADCAST.set(false);
+}
+
+/// Starts the restart trace for a sweep that just began: 200 lines, timed from now.
+pub(super) fn begin_restart_trace() {
+    TRACE_LEFT.set(RESTART_CALL_LOG_CAP);
+    SWEEP_AT.set(Some(Instant::now()));
+}
+
+/// Milliseconds since [`begin_restart_trace`], or 0 when no sweep was traced.
+pub(super) fn restart_trace_elapsed_ms() -> u64 {
+    SWEEP_AT.with(|at| {
+        at.get()
+            .map(|start| u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX))
+            .unwrap_or(0)
+    })
+}
+
+/// Takes one of the sweep's trace lines. False once the 200 lines of one sweep are used.
+pub(super) fn take_restart_trace_line() -> bool {
+    TRACE_LEFT.with(|left| {
+        let remaining = left.get();
+        if remaining == 0 {
+            false
+        } else {
+            left.set(remaining - 1);
+            true
+        }
+    })
 }
 
 /// Calls the owner's callback, holding no borrow: it may take a while or ask for a click.

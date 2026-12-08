@@ -1,7 +1,7 @@
 //! Tests of the identity and reuse rules, and of an early re-add.
 
-use super::{identity, reuses_entry};
-use crate::bar::{IconId, Sweep, TrayCommand};
+use super::{identity, restart_call_line, reuses_entry, RestartCall};
+use crate::bar::{IconId, Phase, Sweep, TrayCommand};
 
 const EXE: &str = r"C:\Apps\App.exe";
 
@@ -47,4 +47,44 @@ fn an_icon_re_added_before_the_restart_was_seen_is_found_by_its_unclickable_twin
         (other, identity(None, EXE, 7), true),
     ];
     assert_eq!(Sweep::early_re_adds(&known), vec![new]);
+}
+
+#[test]
+fn a_restart_call_line_names_the_command_phase_and_answer() {
+    let line = restart_call_line(
+        &RestartCall {
+            command: TrayCommand::Remove,
+            window: 0x1a2b,
+            uid: 7,
+            exe: r"C:\Windows\System32\msrdc.exe",
+            callback: false,
+            hidden: Some(true),
+            phase: Phase::AfterAsking,
+        },
+        1500,
+        None,
+    );
+    assert_eq!(
+        line,
+        "tray: restart call Remove window=0x1a2b uid=7 exe=C:\\Windows\\System32\\msrdc.exe \
+         callback=false hidden=Some(true) phase=AfterAsking +1500 explorer_answer=None"
+    );
+    let answered = restart_call_line(
+        &RestartCall {
+            command: TrayCommand::Add,
+            window: 0x10,
+            uid: 1,
+            exe: "msrdc.exe",
+            callback: true,
+            hidden: None,
+            phase: Phase::Before,
+        },
+        0,
+        Some(1),
+    );
+    assert_eq!(
+        answered,
+        "tray: restart call Add window=0x10 uid=1 exe=msrdc.exe callback=true hidden=None \
+         phase=Before +0 explorer_answer=Some(1)"
+    );
 }

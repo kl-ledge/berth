@@ -6,7 +6,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsWindow, KillTimer};
 
 use super::data::{Command, Entry};
-use super::spy::{emit, ICONS, SWEEP, SWEEP_TIMER};
+use super::spy::{begin_restart_trace, emit, ICONS, SWEEP, SWEEP_TIMER};
 use super::{TrayEvent, TrayIconId};
 use crate::log::log_line;
 
@@ -31,6 +31,7 @@ pub(super) fn mark_restart() {
             known.iter().map(|(id, _, _)| *id),
             no_callback.collect::<Vec<_>>(),
         );
+        begin_restart_trace();
         Sweep::early_re_adds(&known)
     });
     for id in fresh {
