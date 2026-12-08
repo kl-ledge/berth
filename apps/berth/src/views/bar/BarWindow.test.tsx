@@ -56,6 +56,34 @@ test("Berth menu lists Rechercher with Alt Espace, and no window switcher", asyn
   expect(invoke).toHaveBeenCalledWith("open_settings", { page: "about" });
 });
 
+test("Berth menu offers the update once it is downloaded, and installs it", async () => {
+  for (const state of ["idle", "checking", "failed"] as const) {
+    fake.update = { state };
+    await renderBar();
+    await openMenu("Menu Berth");
+    expect(screen.queryByRole("menuitem", { name: /Mise à jour/ })).toBeNull();
+    cleanup();
+  }
+  fake.update = { state: "downloading", version: "0.3.0" };
+  await renderBar();
+  await openMenu("Menu Berth");
+  expect(screen.queryByRole("menuitem", { name: /Mise à jour/ })).toBeNull();
+  cleanup();
+
+  fake.update = { state: "ready", version: "0.3.0" };
+  await renderBar();
+  const menu = await openMenu("Menu Berth");
+  expect(items(menu).slice(0, 4)).toEqual([
+    "À propos de Berth",
+    "Réglages de Berth…",
+    "Mise à jour prête0.3.0",
+    "RechercherAlt Espace",
+  ]);
+  fireEvent.click(screen.getByRole("menuitem", { name: /Mise à jour prête/ }));
+  expect(sent().at(-1)).toEqual(["install_update"]);
+  expect(screen.queryByRole("menu")).toBeNull();
+});
+
 test("each Berth menu entry sends its intent", async () => {
   await renderBar();
   const cases: [string, string, unknown][] = [

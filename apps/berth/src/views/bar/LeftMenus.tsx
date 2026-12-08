@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { intents } from "../../lib/ipc";
-import type { ActiveApp } from "../../lib/snapshot";
+import type { ActiveApp, UpdateView } from "../../lib/snapshot";
 import { BerthLogo } from "./icons";
 import { PixelImage } from "./PixelImage";
 import { AppMenu } from "./menus/AppMenu";
@@ -50,6 +50,8 @@ export interface LeftMenusProps {
   pct: number;
   /** The bar's open menu. */
   menus: OpenMenuState;
+  /** Where Berth's own update stands, for the Berth menu. */
+  update: UpdateView;
 }
 
 /**
@@ -61,7 +63,7 @@ export interface LeftMenusProps {
  * @param props - See {@link LeftMenusProps}.
  * @returns The menu buttons and the open menu.
  */
-export function LeftMenus({ app, pct, menus }: LeftMenusProps) {
+export function LeftMenus({ app, pct, menus, update }: LeftMenusProps) {
   const { open, show, close, dismiss } = menus;
   const icon = useAppIcon(app?.iconId ?? null);
   const buttons = useRef<Partial<Record<BarMenu, HTMLButtonElement | null>>>({});
@@ -117,7 +119,7 @@ export function LeftMenus({ app, pct, menus }: LeftMenusProps) {
   const popup = (() => {
     if (!open) return null;
     const { menu } = open;
-    if (menu === "berth") return <BerthMenu key={menu} {...frame(menu)} />;
+    if (menu === "berth") return <BerthMenu key={menu} update={update} {...frame(menu)} />;
     if (!app) return null;
     if (menu === "app") return <AppMenu key={menu} name={app.name} onChosen={dismiss} {...frame(menu)} />;
     if (menu === "window") return <WindowMenu key={menu} onChosen={dismiss} {...frame(menu)} />;
