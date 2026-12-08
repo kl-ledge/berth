@@ -2,6 +2,10 @@
   "name": "berth-workspace",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@10.33.4",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "new-widget": "node tools/new-widget/new-widget.mjs"
   },

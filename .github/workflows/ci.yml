@@ -1,0 +1,74 @@
+# Linux checks on pull requests and on pushes to main.
+#
+# berth and berth-shell do not build on Linux: Tauri needs gdk-3.0, and
+# crates/berth-shell/src/lib.rs declares `mod task_windows` without
+# cfg(windows). This job stays on berth-core plus the TypeScript checks.
+# Do not install GTK or WebKit to widen it. The Windows release workflow
+# is release.yml; it does not run on pull requests.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy -p berth-core --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test -p berth-core
+
+      - name: Typecheck
+        run: pnpm -r exec tsc --noEmit
+
+      - name: Lint
+        run: pnpm exec eslint .
+
+      - name: JavaScript tests
+        run: pnpm -r test
+
+      - name: Widget scaffold tests
+        run: node --test "tools/new-widget/*.test.mjs"
+
+      - name: TypeDoc
+        run: pnpm exec typedoc

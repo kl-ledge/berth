@@ -3,7 +3,7 @@
 # Rust runs only on Windows: mirror the tree there, then run the command.
 # The copy is one-way (WSL -> Windows) except Cargo.lock, which Windows cargo
 # generates and which is copied back after cargo and tauri commands.
-set -uo pipefail
+set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # A worktree may keep its overrides in an untracked .berth-win.env at its root.
@@ -18,7 +18,9 @@ WIN_DEST="$(wslpath -w "$DEST" 2>/dev/null || echo 'C:\Users\Desan\Workspace\ber
 PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
 
 sync_tree() {
-  mkdir -p "$DEST"
+  # cargo, tauri, and pnpm call this under `if` or `&&`, which turns errexit
+  # off for the whole function. A failing mkdir must not continue into rsync.
+  mkdir -p "$DEST" || return
   rsync -a --delete --exclude target --exclude node_modules --exclude .git --exclude dist \
     "$ROOT"/ "$DEST"/
 }
@@ -39,14 +41,15 @@ ps_run() {
   local cmd="$1" rc
   cd /mnt/c/Users/Desan || exit 1
   # The exit code goes through a marker line: piping through tr would hide it.
-  "$PS" -NoProfile -Command "Set-Location '$WIN_DEST'; \$env:CARGO_TARGET_DIR=$(ps_quote "$TARGET"); $cmd; exit \$LASTEXITCODE" | tr -d '\r'
+  # The `if` keeps errexit from leaving before PIPESTATUS is read.
+  if "$PS" -NoProfile -Command "Set-Location '$WIN_DEST'; \$env:CARGO_TARGET_DIR=$(ps_quote "$TARGET"); $cmd; exit \$LASTEXITCODE" | tr -d '\r'; then :; fi
   rc=${PIPESTATUS[0]}
   return "$rc"
 }
 
 # Copy Cargo.lock back, keep the command's exit code.
 with_lock() {
-  local rc=$?
+  local rc=$1
   [ -f "$DEST/Cargo.lock" ] && cp -f "$DEST/Cargo.lock" "$ROOT/Cargo.lock"
   return "$rc"
 }
@@ -61,9 +64,9 @@ sub="${1:-}"
 [ $# -gt 0 ] && shift
 case "$sub" in
   sync) sync_tree ;;
-  cargo) sync_tree && ps_run "cargo$(join_args "$@")"; with_lock ;;
+  cargo) if sync_tree && ps_run "cargo$(join_args "$@")"; then rc=0; else rc=$?; fi; with_lock "$rc" ;;
   pnpm) sync_tree && ps_run "pnpm$(join_args "$@")" ;;
-  tauri) sync_tree && ps_run "Set-Location apps\\berth; pnpm exec tauri$(join_args "$@")"; with_lock ;;
+  tauri) if sync_tree && ps_run "Set-Location apps\\berth; pnpm exec tauri$(join_args "$@")"; then rc=0; else rc=$?; fi; with_lock "$rc" ;;
   run)
     sync_tree
     exe="$TARGET\\debug\\berth.exe"

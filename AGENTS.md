@@ -21,10 +21,10 @@ tools/check.sh         pre-commit gate. Needs the owner's Windows via tools/win/
 tools/win/berth-win    one-way sync to the Windows tree, then cargo / pnpm / tauri / run / stop.
 tools/win-test/bt      drives the owner's mouse and keyboard from WSL. Not for unattended runs.
 tools/render/          PNG renders of a built view. Playwright path is hardcoded to one machine.
-.github/workflows/     release.yml: the check gate, then the NSIS installer. Tag or manual run. Not pull requests.
+.github/workflows/     ci.yml: Linux checks on pull requests and pushes to main. release.yml: the Windows check gate, then the NSIS installer. Tag or manual run, not pull requests.
 ```
 
-Workspace: Cargo resolver 2, edition 2021, version `0.1.0`, `license = "UNLICENSED"`, `publish = false`. pnpm workspace: `apps/*`, `packages/*`. Toolchain file: `rust-toolchain.toml` (`stable`). Release CI is `.github/workflows/release.yml` (Windows only; it does not run on pull requests). No formatter config beyond stock rustfmt, no Prettier, no husky, no Dependabot.
+Workspace: Cargo resolver 2, edition 2021, version `0.1.0`, `license = "UNLICENSED"`, `publish = false`. pnpm workspace: `apps/*`, `packages/*`. Toolchain file: `rust-toolchain.toml` (`stable`). Linux CI is `.github/workflows/ci.yml` (pull requests and pushes to `main`). Release CI is `.github/workflows/release.yml` (Windows only, tag or manual run; it does not run on pull requests). No formatter config beyond stock rustfmt, no Prettier, no husky, no Dependabot.
 
 ## Setup
 
@@ -34,7 +34,7 @@ From the repo root:
 pnpm install --frozen-lockfile
 ```
 
-Verified with Node v22.23.5 and pnpm 10.33.4. The repo does not pin either (no `packageManager`, no `engines`, no `.nvmrc`). Lockfile is v9. Rust comes from `rust-toolchain.toml`; verified `rustc 1.100.1`.
+Verified with Node v22.23.5 and pnpm 10.33.4. `package.json` pins `packageManager` to `pnpm@10.33.4` and `engines.node` to `>=22`. `.nvmrc` is `22`. Lockfile is v9. Rust comes from `rust-toolchain.toml` (`stable`); verified `rustc 1.100.1`.
 
 Rust for `berth` and the real `berth-shell` tests runs on the owner's Windows, not on a bare Linux checkout. `tools/win/berth-win` mirrors the tree to `BERTH_WIN_DEST` (default `/mnt/c/Users/Desan/Workspace/berth`) and runs the command with `CARGO_TARGET_DIR` at `BERTH_WIN_TARGET` (default `%TEMP%\berth-target`). An untracked `.berth-win.env` at the worktree root may set those two variables. It is not listed in `.gitignore`; do not commit it.
 
@@ -62,6 +62,7 @@ Run the narrowest command that covers the change. `tools/check.sh` is the full g
 | `tools/win/berth-win cargo doc --workspace --no-deps` | Windows. |
 | `tools/win/berth-win tauri build --debug` then `run` / `stop` | Windows. `stop` kills only `berth.exe` under the cargo target dir. |
 | `tools/win/berth-win tauri build` | Windows release + per-user NSIS installer. |
+| `.github/workflows/ci.yml` | GitHub-hosted `ubuntu-latest`, on pull requests and pushes to `main`. Fmt, clippy and tests for `berth-core`, tsc, ESLint, Vitest, the new-widget tests, and TypeDoc. Does not build `berth` or `berth-shell`. |
 | `.github/workflows/release.yml` | GitHub-hosted `windows-latest`, on a `v*.*.*` tag or `workflow_dispatch`. The `tools/check.sh` commands, then the same NSIS installer. A tag publishes a GitHub release; a manual run only uploads the artifact. Not pull requests. |
 
 `cargo check -p berth` and `cargo doc --workspace --no-deps` fail on Linux: Tauri's Linux webview needs `gdk-3.0`, and `apps/berth/src-tauri` calls `berth-shell` items that exist only under `#[cfg(windows)]`. Do not install GTK to force a Linux build. The product is Windows-only.
@@ -121,7 +122,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 
 History uses Conventional Commits in English, lowercase type, no scope: `feat:`, `docs:`, `chore:`. Match that. Subject line says what changed.
 
-There is no PR template. Release CI is `.github/workflows/release.yml`; it does not run on pull requests. In the PR body, say what you ran and what you could not run (Windows tests, `tools/check.sh`, the bench, this workflow). Do not claim the full gate passed if `berth-win` never ran.
+There is no PR template. Linux CI (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `main`. Release CI is `.github/workflows/release.yml` (Windows, tag or manual run); it does not run on pull requests. In the PR body, say what you ran and what you could not run (Windows tests, `tools/check.sh`, the bench, the release workflow). Do not claim the full gate passed if `berth-win` never ran.
 
 One concern per PR. Do not mix a drive-by reformat or a refactor into a behavior change.
 
