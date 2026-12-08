@@ -6,7 +6,8 @@
 //! Alt+Space hotkey; both launch through `launch`. For window placement: another
 //! application's window geometry, moving it, a set of global hotkeys, a low-level keyboard
 //! hook, a hook on windows being moved or sized, whether Ctrl is held, the layer that shows the
-//! drop zones, and Windows' own window arrangement (Snap).
+//! drop zones, and Windows' own window arrangement (Snap). For the dock's slide: Windows'
+//! animation setting, DWM's frame pace, and moving the plate with its window in one batch.
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -81,6 +82,8 @@ mod message;
 mod meters;
 #[cfg(windows)]
 mod monitors;
+#[cfg(windows)]
+mod motion;
 #[cfg(windows)]
 mod move_size;
 #[cfg(windows)]
@@ -178,6 +181,8 @@ pub use message::{ask, show_message};
 pub use meters::{connection_name, cpu_times, disk_space, if_counters, memory, system_drive};
 #[cfg(windows)]
 pub use monitors::{init_dpi_awareness, monitors, Monitor};
+#[cfg(windows)]
+pub use motion::{animations_enabled, wait_for_frame};
 #[cfg(windows)]
 pub use move_size::{MoveSizeEvent, MoveSizeHook};
 #[cfg(windows)]
