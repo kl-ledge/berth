@@ -1,0 +1,75 @@
+# Windows checks for the Rust that Linux CI cannot build: berth (Tauri) and berth-shell.
+#
+# #15 merged berth-shell code that did not compile on Windows; ci.yml only builds
+# berth-core. Windows minutes cost more on a private repository, so this runs only
+# when Rust or this file changes. The cargo commands are those of release.yml.
+name: CI Windows
+
+on:
+  pull_request:
+    paths:
+      - "crates/**"
+      - "apps/berth/src-tauri/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".github/workflows/ci-windows.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "crates/**"
+      - "apps/berth/src-tauri/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".github/workflows/ci-windows.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      # tauri::generate_context! needs frontendDist (apps/berth/dist) to exist.
+      - name: Build the views
+        run: pnpm --filter @berth/app build
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked

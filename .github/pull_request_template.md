@@ -10,4 +10,4 @@
 
 ## Not run
 
-<!-- Say it plainly: Windows tests (berth, berth-shell), tools/check.sh, the bench (tools/win-test/bt), the release workflow. Linux CI does not build berth or berth-shell. -->
+<!-- Say it plainly: Windows tests (berth, berth-shell), tools/check.sh, the bench (tools/win-test/bt), the release workflow. Linux CI does not build berth or berth-shell; Windows CI builds them only when Rust changes. -->

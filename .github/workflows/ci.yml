@@ -4,7 +4,8 @@
 # crates/berth-shell/src/lib.rs declares `mod task_windows` without
 # cfg(windows). This job stays on berth-core plus the TypeScript checks.
 # Do not install GTK or WebKit to widen it. The Windows release workflow
-# is release.yml; it does not run on pull requests.
+# is release.yml; it does not run on pull requests. berth and berth-shell are
+# checked on Windows by ci-windows.yml when Rust changes.
 name: CI
 
 on:
@@ -48,6 +49,10 @@ jobs:
 
       - name: Install JavaScript dependencies
         run: pnpm install --frozen-lockfile
+
+      # High and critical advisories fail the job; moderate ones are reported only.
+      - name: Audit JavaScript dependencies
+        run: pnpm audit --audit-level high
 
       - name: Check formatting
         run: cargo fmt --all -- --check
