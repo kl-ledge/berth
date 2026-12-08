@@ -2,6 +2,24 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.3.1 - 2026-12-08
+
+### Fixes
+
+- Translucent: the top bar no longer blinks at rest over an animated wallpaper. The bar and the tiles now wear the dock's accent blur under Translucent; Liquid keeps the acrylic (#51, ADR 0004).
+- Opaque: the windows of two neighbouring tiles no longer overlap, and their shadow is shorter, inside each tile's half of the gutter (#56).
+- Light theme: the Translucent bar has an 80 % tint so the date reads (#57).
+
+### Other
+
+- Personal data out of the tree: `tools/win/berth-win` and `tools/win-test/bt` read `%USERPROFILE%` and `%TEMP%` from Windows instead of a hard-coded account, the docs write `%USERPROFILE%`, `%LOCALAPPDATA%` and `%TEMP%`, and tests, render scripts and mockups use neutral example places (#52, #55).
+- Hardened release: the job that signs the installer has a read-only token, and a separate job with no secret publishes it; every action is pinned by commit, checkouts keep no credentials, the installer's name is checked, and the URL in `latest.json` is requested after publishing (#53, ADR 0014).
+- `.gitignore` ignores images only under `docs/` and `tools/render/`, where captures land, so a real image asset elsewhere is no longer ignored silently (#54).
+
+### Known issues
+
+- The contrast of light Translucent tiles on the accent blur is still to be measured (#58).
+
 ## 0.3.0 - 2026-12-08
 
 Install this version once by hand: v0.2.0 has no updater. Later versions arrive by themselves.
