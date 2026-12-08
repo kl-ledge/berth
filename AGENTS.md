@@ -121,7 +121,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 
 ## Commits and pull requests
 
-History uses Conventional Commits in English, lowercase type, no scope: `feat:`, `docs:`, `chore:`. Match that. Subject line says what changed. The `commit-msg` hook enforces it with commitlint (`@commitlint/config-conventional`, plus `scope-empty` as an error; `subject-case` is off so a subject may open on a proper noun; subjects starting with `Merge ` are ignored).. Older commits with a scope (`fix(placement): …`) predate the rule and would now be rejected.
+History uses Conventional Commits in English, lowercase type, no scope: `feat:`, `docs:`, `chore:`. Match that. Subject line says what changed. The `commit-msg` hook enforces it with commitlint (`@commitlint/config-conventional`, plus `scope-empty` as an error; `subject-case` is off so a subject may open on a proper noun; `body-max-line-length` is off because bodies carry long paths and URLs; local merges written `Merge <branch>: …` are ignored, other merges follow commitlint's default ignores).. Older commits with a scope (`fix(placement): …`) predate the rule and would now be rejected.
 
 Fill `.github/pull_request_template.md`. Linux CI (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `main`. Release CI is `.github/workflows/release.yml` (Windows, tag or manual run); it does not run on pull requests. In the PR body, say what you ran and what you could not run (Windows tests, `tools/check.sh`, the bench, the release workflow). Do not claim the full gate passed if `berth-win` never ran.
 
