@@ -9,7 +9,7 @@ use super::data::{
     icon_position_reply, parse_icon_position, parse_notify, Command, CopyData, Entry, Notify,
 };
 use super::relay::{explorer_tray, forward};
-use super::spy::{emit, restart_trace_elapsed_ms, take_restart_trace_line, ICONS, SWEEP};
+use super::spy::{emit, now_ms, restart_trace_elapsed_ms, take_restart_trace_line, ICONS, SWEEP};
 use super::{TrayEvent, TrayIconId};
 use crate::app_info::executable_name;
 use crate::drag::cursor_position;
@@ -101,6 +101,7 @@ fn record(notify: Notify) -> (Option<TrayEvent>, Option<RestartCall>) {
         }
         None => None,
     };
+    let now = now_ms();
     let fresh = was_visible.is_none().then(|| {
         let owner_pid = now_pid.or_else(|| window_pid(id.window)).unwrap_or(0);
         let exe_path = window_image_path(id.window).unwrap_or_default();
@@ -110,9 +111,12 @@ fn record(notify: Notify) -> (Option<TrayEvent>, Option<RestartCall>) {
         let entry = icons.entry(id).or_insert_with(|| {
             let (owner_pid, exe_path, app_name) =
                 fresh.expect("an icon with no entry was measured before the insert");
-            Entry::new(id, exe_path, app_name, owner_pid)
+            Entry::new(id, exe_path, app_name, owner_pid, now)
         });
         entry.apply(&notify, png);
+        if notify.command == Command::Add && notify.callback.is_some() {
+            entry.added_ms = Some(now);
+        }
         entry.clone()
     });
     let has_callback = entry.callback.is_some();

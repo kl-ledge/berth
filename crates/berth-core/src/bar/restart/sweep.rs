@@ -113,21 +113,6 @@ impl Sweep {
         hold
     }
 
-    /// The icons among `known` (id, identity, clickable) re-added with a callback before
-    /// the restart was seen: clickable, and sharing their identity with an unclickable one.
-    pub fn early_re_adds(known: &[(IconId, String, bool)]) -> Vec<IconId> {
-        known
-            .iter()
-            .filter(|(_, identity, clickable)| {
-                *clickable
-                    && known
-                        .iter()
-                        .any(|(_, other, other_clickable)| !other_clickable && other == identity)
-            })
-            .map(|(id, _, _)| *id)
-            .collect()
-    }
-
     /// Whether a sweep is under way.
     pub fn active(&self) -> bool {
         self.asked.is_some()

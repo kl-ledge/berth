@@ -10,7 +10,8 @@ mod rules;
 mod sweep;
 
 pub use rules::{
-    identity, restart_call_line, reuses_entry, stale, RestartCall, RESTART_CALL_LOG_CAP,
+    early_re_adds, identity, restart_call_line, reuses_entry, stale, Known, RestartCall,
+    EARLY_WINDOW_MS, RESTART_CALL_LOG_CAP,
 };
 pub use sweep::{Phase, Sweep, Swept};
 

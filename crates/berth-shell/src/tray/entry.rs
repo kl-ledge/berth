@@ -21,12 +21,22 @@ pub(super) struct Entry {
     /// Process that owned the window when this entry was created. 0 when Windows would
     /// not say. A later call from another process does not keep the entry.
     pub owner_pid: u32,
+    /// When the entry was created, on the tray thread's clock, in milliseconds.
+    pub first_ms: u64,
+    /// When it last received `NIM_ADD` with a callback, on that same clock.
+    pub added_ms: Option<u64>,
 }
 
 impl Entry {
     /// A new, visible icon of the application at `exe_path`, named `app_name`, owned by
-    /// `owner_pid`, with nothing else known.
-    pub(super) fn new(id: TrayIconId, exe_path: String, app_name: String, owner_pid: u32) -> Entry {
+    /// `owner_pid`, created at `first_ms` on the tray thread's clock, with nothing else known.
+    pub(super) fn new(
+        id: TrayIconId,
+        exe_path: String,
+        app_name: String,
+        owner_pid: u32,
+        first_ms: u64,
+    ) -> Entry {
         Entry {
             info: TrayIconInfo {
                 id,
@@ -42,6 +52,8 @@ impl Entry {
             version: 0,
             held: false,
             owner_pid,
+            first_ms,
+            added_ms: None,
         }
     }
 

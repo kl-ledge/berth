@@ -1,9 +1,44 @@
 //! Tests of the identity and reuse rules, and of an early re-add.
 
-use super::{identity, restart_call_line, reuses_entry, stale, RestartCall};
-use crate::bar::{IconId, Phase, Sweep, TrayCommand};
+use super::{
+    early_re_adds, identity, restart_call_line, reuses_entry, stale, Known, RestartCall,
+    EARLY_WINDOW_MS,
+};
+use crate::bar::{IconId, Phase, TrayCommand, TrayKey};
+
+fn icon(
+    id: IconId,
+    identity: &str,
+    clickable: bool,
+    first_ms: u64,
+    added_ms: Option<u64>,
+) -> Known {
+    Known {
+        id,
+        identity: identity.to_owned(),
+        clickable,
+        first_ms,
+        added_ms,
+    }
+}
 
 const EXE: &str = r"C:\Apps\App.exe";
+
+#[test]
+fn identity_is_the_tray_key() {
+    assert_eq!(
+        identity(Some("{AB-CD}"), r"C:\X.exe", 1),
+        TrayKey::new(Some("{AB-CD}"), r"C:\X.exe", 1).0
+    );
+    assert_eq!(
+        identity(Some("{ab-cd}"), r"C:\X.exe", 9),
+        TrayKey::new(Some("{AB-CD}"), "", 2).0
+    );
+    assert_eq!(
+        identity(None, r"C:\Program Files\Discord\Discord.exe", 3),
+        TrayKey::new(None, r"c:\program files\discord\discord.exe", 3).0
+    );
+}
 
 #[test]
 fn identity_prefers_the_guid_and_ignores_case() {
@@ -56,17 +91,64 @@ fn an_unreadable_owner_never_drops_an_entry() {
 }
 
 #[test]
-fn an_icon_re_added_before_the_restart_was_seen_is_found_by_its_unclickable_twin() {
+fn an_add_just_before_the_restart_is_held_when_its_silent_twin_is_older() {
     let old = IconId { window: 1, uid: 7 };
     let new = IconId { window: 2, uid: 7 };
     let other = IconId { window: 3, uid: 7 };
     let volume = identity(Some("{VOL}"), "", 7);
+    let now = 10_000;
     let known = [
-        (old, volume.clone(), false),
-        (new, volume, true),
-        (other, identity(None, EXE, 7), true),
+        icon(old, &volume, false, 0, None),
+        icon(new, &volume, true, 0, Some(now - 1_000)),
+        icon(other, &identity(None, EXE, 7), true, 0, Some(now - 1_000)),
     ];
-    assert_eq!(Sweep::early_re_adds(&known), vec![new]);
+    assert_eq!(early_re_adds(&known, now), vec![new]);
+}
+
+#[test]
+fn a_long_listed_icon_is_never_held_whatever_its_twin() {
+    let twin = IconId { window: 1, uid: 7 };
+    let listed = IconId { window: 2, uid: 7 };
+    let known = [
+        icon(twin, "exe:a#7", false, 0, None),
+        icon(listed, "exe:a#7", true, 0, Some(1_000)),
+    ];
+    assert_eq!(early_re_adds(&known, 1_000 + EARLY_WINDOW_MS + 1), vec![]);
+}
+
+#[test]
+fn an_add_older_than_its_twin_is_not_held() {
+    let twin = IconId { window: 1, uid: 7 };
+    let added = IconId { window: 2, uid: 7 };
+    let at = 5_000;
+    let known = [
+        icon(twin, "exe:a#7", false, at, None),
+        icon(added, "exe:a#7", true, 0, Some(at - 1)),
+    ];
+    assert_eq!(early_re_adds(&known, at), vec![]);
+}
+
+#[test]
+fn an_add_past_the_early_window_is_not_held() {
+    let twin = IconId { window: 1, uid: 7 };
+    let added = IconId { window: 2, uid: 7 };
+    let at = 1_000;
+    let known = [
+        icon(twin, "exe:a#7", false, 0, None),
+        icon(added, "exe:a#7", true, 0, Some(at)),
+    ];
+    assert_eq!(early_re_adds(&known, at + EARLY_WINDOW_MS), vec![added]);
+    assert_eq!(early_re_adds(&known, at + EARLY_WINDOW_MS + 1), vec![]);
+}
+
+#[test]
+fn two_clickable_siblings_without_a_silent_one_are_both_kept() {
+    let now = 4_000;
+    let known = [
+        icon(IconId { window: 1, uid: 7 }, "exe:a#7", true, 0, Some(now)),
+        icon(IconId { window: 2, uid: 7 }, "exe:a#7", true, 0, Some(now)),
+    ];
+    assert_eq!(early_re_adds(&known, now), vec![]);
 }
 
 #[test]

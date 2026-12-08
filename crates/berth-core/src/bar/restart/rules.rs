@@ -44,6 +44,49 @@ pub struct RestartCall<'a> {
     pub phase: Phase,
 }
 
+/// How recently an icon must have been re-added, before the restart was seen, to be held
+/// out. A starting value: the restart trace shows the largest lead of `NIM_ADD` over
+/// `TaskbarCreated`, and this should grow if a bench measures a larger one.
+pub const EARLY_WINDOW_MS: u64 = 3_000;
+
+/// One icon known when a restart is seen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Known {
+    /// The icon.
+    pub id: IconId,
+    /// [`identity`] of the icon.
+    pub identity: String,
+    /// Whether a click can reach it.
+    pub clickable: bool,
+    /// When the entry was created, on the tray thread's clock, in milliseconds.
+    pub first_ms: u64,
+    /// When it last received `NIM_ADD` with a callback, on that same clock.
+    pub added_ms: Option<u64>,
+}
+
+/// Icons re-added with a callback just before the restart was seen.
+///
+/// `icon` is held only when it is clickable, its last `NIM_ADD` with a callback is at
+/// most [`EARLY_WINDOW_MS`] before `now_ms`, and a silent twin of the same identity was
+/// created earlier than that add. A clickable icon that has been listed for longer is
+/// kept, whatever its twin.
+pub fn early_re_adds(known: &[Known], now_ms: u64) -> Vec<IconId> {
+    known
+        .iter()
+        .filter(|icon| {
+            let Some(added) = icon.added_ms else {
+                return false;
+            };
+            icon.clickable
+                && now_ms.saturating_sub(added) <= EARLY_WINDOW_MS
+                && known.iter().any(|twin| {
+                    !twin.clickable && twin.identity == icon.identity && twin.first_ms < added
+                })
+        })
+        .map(|icon| icon.id)
+        .collect()
+}
+
 /// Icons of `ids` whose owner window is gone, sorted by window then `uID`.
 ///
 /// `owner_alive` is the caller's measurement. The sweep and the periodic purge share

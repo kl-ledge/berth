@@ -23,7 +23,7 @@ fn call(command: Command, callback: Option<u32>) -> Notify {
 }
 
 fn entry() -> Entry {
-    Entry::new(ID, EXE.into(), "App".into(), 0)
+    Entry::new(ID, EXE.into(), "App".into(), 0, 0)
 }
 
 #[test]

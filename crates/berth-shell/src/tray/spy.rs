@@ -68,6 +68,8 @@ thread_local! {
     static TRACE_LEFT: Cell<usize> = const { Cell::new(0) };
     /// When the sweep under way started, for the `+{ms}` of a restart-trace line.
     static SWEEP_AT: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// Clock of this thread: icon ages are milliseconds since the first read.
+    static TRAY_CLOCK: Instant = Instant::now();
     /// The spy window now; [`Request::Recollect`] replaces it.
     static SPY: Cell<HWND> = Cell::new(HWND::default());
     /// Set while the spy broadcasts `TaskbarCreated`: a broadcast reaches the sender's own
@@ -187,6 +189,11 @@ fn broadcast() {
     OWN_BROADCAST.set(true);
     rebroadcast_taskbar_created();
     OWN_BROADCAST.set(false);
+}
+
+/// Milliseconds since this thread's clock started (its first read).
+pub(super) fn now_ms() -> u64 {
+    TRAY_CLOCK.with(|start| u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX))
 }
 
 /// Starts the restart trace for a sweep that just began: 200 lines, timed from now.

@@ -1,22 +1,29 @@
 //! An Explorer restart seen by the spy: the icons marked when it starts, and the sweep that
 //! ends it (see [`Sweep`]). Runs on the tray thread.
 
-use berth_core::bar::{stale, Sweep};
+use berth_core::bar::{early_re_adds, stale, Known, Sweep};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsWindow, KillTimer};
 
 use super::data::{Command, Entry};
-use super::spy::{begin_restart_trace, emit, ICONS, SWEEP, SWEEP_TIMER};
+use super::spy::{begin_restart_trace, emit, now_ms, ICONS, SWEEP, SWEEP_TIMER};
 use super::{TrayEvent, TrayIconId};
 use crate::log::log_line;
 
 /// Marks the icons known now as from before an Explorer restart (see [`Sweep`]), and holds
 /// out those already re-added since, before the restart was seen.
 pub(super) fn mark_restart() {
-    let known: Vec<(TrayIconId, String, bool)> = ICONS.with_borrow(|icons| {
+    let now = now_ms();
+    let known: Vec<Known> = ICONS.with_borrow(|icons| {
         icons
             .values()
-            .map(|e| (e.info.id, e.identity(), e.info.clickable))
+            .map(|e| Known {
+                id: e.info.id,
+                identity: e.identity(),
+                clickable: e.info.clickable,
+                first_ms: e.first_ms,
+                added_ms: e.added_ms,
+            })
             .collect()
     });
     let fresh = SWEEP.with_borrow_mut(|sweep| {
@@ -25,14 +32,14 @@ pub(super) fn mark_restart() {
         }
         let no_callback = known
             .iter()
-            .filter(|(_, _, clickable)| !clickable)
-            .map(|(_, identity, _)| identity.clone());
+            .filter(|icon| !icon.clickable)
+            .map(|icon| icon.identity.clone());
         sweep.restart(
-            known.iter().map(|(id, _, _)| *id),
+            known.iter().map(|icon| icon.id),
             no_callback.collect::<Vec<_>>(),
         );
         begin_restart_trace();
-        Sweep::early_re_adds(&known)
+        early_re_adds(&known, now)
     });
     for id in fresh {
         let held = ICONS.with_borrow_mut(|icons| {
