@@ -7,6 +7,9 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+// The installer's name becomes a path segment of the URL every installed Berth downloads:
+// only characters that need no encoding, and no `/`, `%` or space to reshape it.
+const INSTALLER_NAME = /^[A-Za-z0-9._-]+$/;
 
 /**
  * The update manifest for one Windows x64 installer.
@@ -32,10 +35,13 @@ export function updateManifest({ version, pubDate, signature, url }) {
  * @param {string[]} files - File names in the folder.
  * @param {string} version - The version being released.
  * @returns {{exe: string, sig: string}}
+ * @throws If the installer or its signature is missing, or its name has a character outside
+ * `[A-Za-z0-9._-]`.
  */
 export function pickInstaller(files, version) {
   const exe = files.find((f) => f.endsWith("-setup.exe") && f.includes(`_${version}_`));
   if (!exe) throw new Error(`no installer for ${version}`);
+  if (!INSTALLER_NAME.test(exe)) throw new Error(`bad installer name: ${JSON.stringify(exe)}`);
   const sig = `${exe}.sig`;
   if (!files.includes(sig)) throw new Error(`no signature for ${exe}`);
   return { exe, sig };
