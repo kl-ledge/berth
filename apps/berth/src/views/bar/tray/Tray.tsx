@@ -122,7 +122,7 @@ export function Tray({ tray, pct, menus }: TrayProps) {
               aria-label={name}
               {...iconInput(icon, "bar", drag, forward)}
             >
-              <TrayImage url={icon.imageId === null ? null : images.get(icon.imageId)} />
+              <TrayImage url={icon.imageId === null ? null : images.get(icon.imageId)} zoom={pct / 100} />
             </button>
           );
         })}

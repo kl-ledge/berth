@@ -2,6 +2,7 @@ import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { intents, type TrayButton } from "../../../lib/ipc";
 import type { TrayIcon } from "../../../lib/snapshot";
 import { useImages } from "../../../lib/useImages";
+import { PixelImage } from "../PixelImage";
 import { send } from "../send";
 import type { TrayDragState, TrayZone } from "./useTrayDrag";
 
@@ -31,13 +32,15 @@ export function useTrayImages(icons: readonly TrayIcon[]): ReadonlyMap<string, s
 }
 
 /**
- * An icon's 16 px image, or a raised square while there is none.
- * @param props - `url`: the image's data URL; `null` or absent for none.
+ * An icon's 16 px image on whole device pixels ({@link PixelImage}), or a raised square
+ * while there is none.
+ * @param props - `url`: the image's data URL, `null` or absent for none; `zoom`: the CSS
+ * zoom of the surface, the bar scale over 100 in the bar, 1 (the default) in the list.
  * @returns The decorative image.
  */
-export function TrayImage({ url }: { url: string | null | undefined }) {
+export function TrayImage({ url, zoom }: { url: string | null | undefined; zoom?: number }) {
   return url ? (
-    <img className="berth-bar-icon" src={url} alt="" draggable={false} />
+    <PixelImage src={url} zoom={zoom} />
   ) : (
     <span className="berth-tray-placeholder" aria-hidden="true" />
   );
