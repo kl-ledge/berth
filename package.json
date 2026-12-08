@@ -11,14 +11,14 @@
     "release-version": "node tools/version/release-version.mjs"
   },
   "devDependencies": {
-    "@eslint/js": "^9.0.0",
-    "eslint": "^9.0.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-tsdoc": "^0.4.0",
-    "playwright": "1.64.1",
+    "eslint-plugin-tsdoc": "^0.5.4",
+    "playwright": "1.65.2",
     "typedoc": "^0.28.20",
-    "typescript": "^5.8.0",
+    "typescript": "^7.0.2",
     "typescript-eslint": "^8.0.0"
   }
 }
