@@ -58,6 +58,7 @@ export function ControlCenter({ status, brightness, top, focusFirst, onClose }: 
     const first = focusFirst ? root.querySelector<HTMLElement>(TAB_STOPS) : null;
     (first ?? root).focus();
     // The opening alone places the focus; later it is the user's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on opening.
   }, []);
 
   useEffect(() => {
