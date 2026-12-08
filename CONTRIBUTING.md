@@ -11,6 +11,8 @@ pnpm exec playwright install chromium   # once, for tools/render
 
 Node 22 (`.nvmrc`) and pnpm from `packageManager` (Corepack). Rust follows `rust-toolchain.toml`.
 
+`pnpm install` also installs the git hooks from `lefthook.yml` (root `prepare` script). The `pre-commit` hook checks rustfmt when `cargo` is on `PATH`, then ESLint and `tsc` when TypeScript files are staged. It runs only Linux checks; `tools/check.sh` stays the full gate. In an emergency, skip the hooks for one command with `LEFTHOOK=0 git commit …`, and run the checks before pushing.
+
 ## What runs where
 
 - Linux, or any OS: `berth-core` (fmt, clippy, tests, docs) and all the TypeScript (tsc, ESLint, Vitest, TypeDoc). The CI runs these on every pull request, with `cargo-deny`.

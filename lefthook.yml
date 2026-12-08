@@ -1,0 +1,19 @@
+# Git hooks, installed by `pnpm install` (the root `prepare` script).
+# Linux-only checks: the Windows part of tools/check.sh stays manual.
+# Skip every hook for one command with LEFTHOOK=0.
+pre-commit:
+  parallel: true
+  commands:
+    rustfmt:
+      glob: "*.rs"
+      # Rust builds on Windows through tools/win/berth-win; a WSL
+      # checkout without cargo skips this instead of failing.
+      skip:
+        - run: "! command -v cargo >/dev/null 2>&1"
+      run: cargo fmt --all -- --check
+    eslint:
+      glob: "*.{ts,tsx}"
+      run: pnpm exec eslint --no-warn-ignored {staged_files}
+    tsc:
+      glob: "*.{ts,tsx}"
+      run: pnpm -r exec tsc --noEmit

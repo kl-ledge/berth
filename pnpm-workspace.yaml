@@ -3,3 +3,6 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: true
+  # The root `prepare` script installs the hooks; the package's own
+  # postinstall would do it a second time.
+  lefthook: false

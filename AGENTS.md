@@ -17,14 +17,15 @@ apps/berth/src/        React views: tile, menu, settings.
 packages/widgets/      one folder per widget plus the registry. No Tauri imports.
 docs/                  spec, lot plan, ADRs, mockups, acceptance notes (recette/).
 tools/new-widget/      `pnpm new-widget <id> [--source]`: widget skeleton and its tests (`node --test`).
-tools/check.sh         pre-commit gate. Needs the owner's Windows via tools/win/berth-win.
+tools/check.sh         full gate before a commit. Needs the owner's Windows via tools/win/berth-win.
+lefthook.yml           git hooks (Linux-only checks), installed by `pnpm install`.
 tools/win/berth-win    one-way sync to the Windows tree, then cargo / pnpm / tauri / run / stop.
 tools/win-test/bt      drives the owner's mouse and keyboard from WSL. Not for unattended runs.
 tools/render/          PNG renders of a built view, with Playwright (a dev dependency).
 .github/workflows/     ci.yml: Linux checks on pull requests and pushes to main. release.yml: the Windows check gate, then the NSIS installer. Tag or manual run, not pull requests.
 ```
 
-Workspace: Cargo resolver 2, edition 2021, version `0.1.0`, `license = "UNLICENSED"`, `publish = false`. pnpm workspace: `apps/*`, `packages/*`. Toolchain file: `rust-toolchain.toml` (`stable`). Linux CI is `.github/workflows/ci.yml` (pull requests and pushes to `main`). Release CI is `.github/workflows/release.yml` (Windows only, tag or manual run; it does not run on pull requests). No formatter config beyond stock rustfmt, no Prettier, no husky. Dependabot (`.github/dependabot.yml`) proposes weekly updates; `deny.toml` is checked by the `deny` job of `ci.yml`.
+Workspace: Cargo resolver 2, edition 2021, version `0.1.0`, `license = "UNLICENSED"`, `publish = false`. pnpm workspace: `apps/*`, `packages/*`. Toolchain file: `rust-toolchain.toml` (`stable`). Linux CI is `.github/workflows/ci.yml` (pull requests and pushes to `main`). Release CI is `.github/workflows/release.yml` (Windows only, tag or manual run; it does not run on pull requests). No formatter config beyond stock rustfmt, no Prettier. Git hooks come from lefthook (`lefthook.yml`), installed by the root `prepare` script on `pnpm install`: `pre-commit` runs `cargo fmt --all -- --check` when a `.rs` file is staged and `cargo` is on `PATH` (it is skipped otherwise, as in WSL), ESLint on the staged `*.ts`/`*.tsx` files, and `pnpm -r exec tsc --noEmit` when one is staged. Nothing in the hooks needs Windows; `tools/check.sh` is still the full gate. `LEFTHOOK=0` skips the hooks for one command. Dependabot (`.github/dependabot.yml`) proposes weekly updates; `deny.toml` is checked by the `deny` job of `ci.yml`.
 
 ## Setup
 
