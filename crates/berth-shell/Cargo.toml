@@ -17,14 +17,14 @@ tempfile = "3"
 
 # The `implement` macro expands to paths through the `windows_core` crate by name.
 [target.'cfg(windows)'.dependencies.windows-core]
-version = "0.62"
+version = "0.101"
 
 # Links ntdll for the do-not-disturb state, which no Win32 header declares.
 [target.'cfg(windows)'.dependencies.windows-link]
-version = "0.2"
+version = "0.101"
 
 [target.'cfg(windows)'.dependencies.windows]
-version = "0.62"
+version = "0.101"
 features = [
     "Devices_Radios",
     "Foundation",
