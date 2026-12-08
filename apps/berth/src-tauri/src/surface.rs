@@ -6,7 +6,8 @@
 //! only: a bench tool for captures in both themes without touching Windows' theme.
 //! Unset, they follow the system theme.
 
-use berth_shell::{Corners, WindowHandle};
+use berth_core::settings::Surface;
+use berth_shell::{Accent, Corners, WindowHandle};
 use tauri::{Theme, WebviewWindow};
 
 /// The theme the bench forces, if any.
@@ -59,6 +60,57 @@ pub fn wear(window: WindowHandle, glass: Option<Corners>, theme: Option<&str>) -
     }
 }
 
+/// What a glass window wears behind its content.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Dress {
+    /// user32's accent blur with no tint, as the dock's plate wears it (ADR 0007): a
+    /// live blur, whether or not the window is active.
+    Accent,
+    /// DWM's acrylic system backdrop, kept active (ADR 0004).
+    Acrylic,
+}
+
+/// The dress of a tile or bar window under `surface`: the accent under translucent,
+/// the acrylic under liquid, none under opaque.
+///
+/// DWM draws the acrylic only while it takes the window for active, and the flat
+/// fallback colour otherwise. The top bar's acrylic stayed on that fallback whatever
+/// `WM_NCACTIVATE` said, and DWM drew the real blur for a frame each time what lay
+/// behind changed: over an animated wallpaper the strip blinked without end. Under the
+/// 70 % translucent tint the jump shows; under liquid's 92 % it hardly does. The accent
+/// does not depend on activation: on the bench it held still (2026-12-08, 0 flat frames
+/// out of 300 against 107 to 121 out of 150 with the acrylic). The owner chose it for
+/// the translucent bar and tiles, like the dock.
+pub fn dress_of(surface: Surface) -> Option<Dress> {
+    match surface {
+        Surface::Opaque => None,
+        Surface::Translucent => Some(Dress::Accent),
+        Surface::Liquid => Some(Dress::Acrylic),
+    }
+}
+
+/// Puts `dress` on `window` with `corners`, or takes both off (`None`), and the bench's
+/// forced theme. The other dress goes first, so the two are never on together. When
+/// Windows refuses the accent, the window wears the acrylic instead, with a line in the
+/// log. Returns what the window wears now, or `None` when Windows refused what was
+/// asked (`Some(None)`: bare, as asked). Main thread only.
+pub fn dress(
+    window: WindowHandle,
+    dress: Option<Dress>,
+    corners: Corners,
+    theme: Option<&str>,
+) -> Option<Option<Dress>> {
+    if dress == Some(Dress::Accent) && wear(window, None, theme) {
+        match berth_shell::set_accent(window, Some(Accent::Blur), corners) {
+            Ok(()) => return Some(Some(Dress::Accent)),
+            Err(e) => crate::log::line(&format!("surface accent refused ({e}), acrylic instead")),
+        }
+    }
+    let _ = berth_shell::set_accent(window, None, corners);
+    let glass = dress.is_some().then_some(corners);
+    wear(window, glass, theme).then_some(dress.map(|_| Dress::Acrylic))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -69,6 +121,13 @@ mod tests {
         assert_eq!(parse_theme(Some("light")), Some("light"));
         assert_eq!(parse_theme(Some("blue")), None);
         assert_eq!(parse_theme(None), None);
+    }
+
+    #[test]
+    fn translucent_wears_the_accent_and_liquid_the_acrylic() {
+        assert_eq!(dress_of(Surface::Translucent), Some(Dress::Accent));
+        assert_eq!(dress_of(Surface::Liquid), Some(Dress::Acrylic));
+        assert_eq!(dress_of(Surface::Opaque), None);
     }
 
     #[test]
