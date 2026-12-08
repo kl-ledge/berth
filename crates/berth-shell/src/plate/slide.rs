@@ -3,6 +3,7 @@
 
 use windows::Win32::UI::WindowsAndMessaging::{
     BeginDeferWindowPos, DeferWindowPos, EndDeferWindowPos, SWP_NOACTIVATE, SWP_NOZORDER,
+    SWP_SHOWWINDOW,
 };
 
 use super::{Plate, ORIGINS};
@@ -10,7 +11,7 @@ use crate::WindowHandle;
 
 impl Plate {
     /// Moves `above` to `above_rect` and the plate to `rect` (x, y, width, height in
-    /// physical pixels) at once, the plate just under `above`, neither activated. The
+    /// physical pixels) at once, the plate shown just under `above`, neither activated. The
     /// plate keeps its new origin as [`Plate::place_below`] would.
     ///
     /// `DeferWindowPos` applies every move of the batch in one screen update, which is
@@ -53,7 +54,7 @@ impl Plate {
                         y,
                         w,
                         h,
-                        SWP_NOACTIVATE,
+                        SWP_NOACTIVATE | SWP_SHOWWINDOW,
                     )
                 })
                 .and_then(|batch| EndDeferWindowPos(batch))

@@ -17,7 +17,8 @@
 //! (`berth_core::placement::free_zone`). The notice that a fullscreen window opened
 //! comes from the bars' app bars.
 //!
-//! Under a glass surface a plate carries the acrylic behind the shell ([`glass`]).
+//! Under a glass surface a plate carries the acrylic behind the shell ([`glass`]). Hiding
+//! and coming back slide the window and its plate down and up together ([`slide`]).
 //!
 //! The window lives in a thread-local that only the main thread reaches, like the bars,
 //! since the main thread owns it.
@@ -28,11 +29,14 @@ mod glass;
 mod pointer;
 mod report;
 pub mod running;
+mod slide;
 mod window;
 
 use std::cell::RefCell;
+use std::time::Instant;
 
 use berth_core::core::DockPlacement;
+use berth_core::dock::Slide;
 use berth_core::layout::Rect;
 use berth_core::settings::Surface;
 use berth_shell::WindowHandle;
@@ -57,13 +61,10 @@ struct DockWindow {
     placement: DockPlacement,
     /// The glass plate behind the shell.
     glass: DockGlass,
-}
-
-impl DockWindow {
-    /// The rectangle the window stands on: always its hover rectangle.
-    fn target(&self) -> Rect {
-        self.placement.hover_rect
-    }
+    /// How far the dock stands between shown and hidden ([`slide`]).
+    slide: Slide,
+    /// When the slide last stepped; `None` while it stands still.
+    clock: Option<Instant>,
 }
 
 /// Opens, moves, shows and hides the dock window so that it matches `placement`, dresses
@@ -80,9 +81,9 @@ pub fn sync_dock(app: &AppHandle, placement: &DockPlacement, surface: Surface) {
     for change in changes {
         match change {
             DockChange::Create => create(app, placement.clone()),
-            DockChange::Place(rect) => with_dock(|dock| place(dock.handle, tuple(rect))),
-            DockChange::Show => with_dock(|dock| berth_shell::show(dock.handle)),
-            DockChange::Hide => with_dock(|dock| berth_shell::hide(dock.handle)),
+            DockChange::Place(_) => with_dock(|dock| place(dock.handle, tuple(dock.at()))),
+            DockChange::Show => with_dock(|dock| dock.show(app, slide::animate())),
+            DockChange::Hide => with_dock(|dock| dock.hide(app, slide::animate())),
         }
     }
     with_dock(|dock| dock.follow(app, surface));
@@ -105,6 +106,7 @@ pub fn menu_open(app: &AppHandle, open: bool) {
 
 /// Closes the dock window. Main thread only.
 pub fn close(app: &AppHandle) {
+    slide::stop();
     if let Some(dock) = DOCK.with_borrow_mut(Option::take) {
         drop(dock);
         destroy(app);
@@ -127,6 +129,8 @@ fn create(app: &AppHandle, placement: DockPlacement) {
     DOCK.with_borrow_mut(|dock| {
         *dock = Some(DockWindow {
             handle,
+            slide: Slide::settled(!placement.visible),
+            clock: None,
             placement,
             glass: DockGlass::default(),
         });
