@@ -50,7 +50,7 @@ Run the narrowest command that covers the change. `tools/check.sh` is the full p
 | Command | Where it works |
 |---|---|
 | `cargo fmt --all -- --check` | any OS. Verified. |
-| `cargo test -p berth-core` | any OS. Verified: 347 unit tests + `tests/snapshot_fixture.rs` + `tests/sky_labels_fixture.rs`. |
+| `cargo test -p berth-core` | any OS. Verified: 348 unit tests + `tests/snapshot_fixture.rs` + `tests/sky_labels_fixture.rs`. |
 | `cargo clippy -p berth-core --all-targets -- -D warnings` | any OS. Verified. |
 | `cargo doc -p berth-core --no-deps` | any OS. Verified, no warnings. |
 | `cargo test -p berth-shell` and `cargo clippy -p berth-shell --all-targets -- -D warnings` | Windows only. On Linux the crate does not compile: `lib.rs` declares `mod task_windows` without `cfg(windows)`. |
@@ -73,7 +73,7 @@ Run the narrowest command that covers the change. `tools/check.sh` is the full p
 | `tools/win/berth-win tauri build` | Windows release + per-user NSIS installer. |
 | `.github/workflows/ci.yml` | GitHub-hosted `ubuntu-latest`, on pull requests and pushes to `main`. Fmt, clippy (`--locked`) and tests for `berth-core`, tsc, ESLint, Vitest, the new-widget and release-version tests, `pnpm release-version --check`, TypeDoc, and `pnpm audit --audit-level high`. Does not build `berth` or `berth-shell`. |
 | `.github/workflows/ci-windows.yml` | GitHub-hosted `windows-latest`, on pull requests and pushes to `main` that touch `crates/`, `apps/berth/src-tauri/`, `Cargo.*` or `rust-toolchain.toml`. Builds the views (for `frontendDist`), then fmt, clippy (`--locked`, `-D warnings`) and `cargo test --workspace`. |
-| `.github/workflows/release.yml` | GitHub-hosted `windows-latest`, on a `v*.*.*` tag or `workflow_dispatch`. The `tools/check.sh` commands (clippy with `--locked`), then the same NSIS installer, signed for the updater (`tauri.release.conf.json`, `TAURI_SIGNING_PRIVATE_KEY`), and `latest.json`. A tag publishes a GitHub release; a final tag (no `-`) also publishes the installer, its `.sig` and `latest.json` on kl-ledge/berth-releases with `BERTH_RELEASES_TOKEN`; a manual run only uploads the artifact. Not pull requests. |
+| `.github/workflows/release.yml` | GitHub-hosted `windows-latest`, on a `v*.*.*` tag or `workflow_dispatch`. The `tools/check.sh` commands (clippy with `--locked`), then the same NSIS installer, signed for the updater (`tauri.release.conf.json`, `TAURI_SIGNING_PRIVATE_KEY`). A pushed tag publishes a GitHub release; a pushed final tag (no `-`) also writes `latest.json` and publishes the installer, its `.sig` and `latest.json` on kl-ledge/berth-releases with `BERTH_RELEASES_TOKEN`; a manual run only uploads the artifact, even on a tag. Not pull requests. |
 
 `cargo check -p berth` and `cargo doc --workspace --no-deps` fail on Linux: Tauri's Linux webview needs `gdk-3.0`, and `apps/berth/src-tauri` calls `berth-shell` items that exist only under `#[cfg(windows)]`. Do not install GTK to force a Linux build. The product is Windows-only.
 

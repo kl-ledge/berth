@@ -15,7 +15,7 @@ cargo test -p berth-core
 cargo doc -p berth-core --no-deps
 ```
 
-`cargo test -p berth-core` is 347 unit tests plus `tests/snapshot_fixture.rs` and `tests/sky_labels_fixture.rs`. The snapshot fixture is the JSON contract with the views. Rewrite it only with `BERTH_BLESS=1` and review the diff. The TypeScript tests read the same file.
+`cargo test -p berth-core` is 348 unit tests plus `tests/snapshot_fixture.rs` and `tests/sky_labels_fixture.rs`. The snapshot fixture is the JSON contract with the views. Rewrite it only with `BERTH_BLESS=1` and review the diff. The TypeScript tests read the same file.
 
 ## What lives here
 
@@ -25,7 +25,7 @@ cargo doc -p berth-core --no-deps
 - `snapshot`: the document the views render. A new field is camelCase in JSON and must be mirrored in `packages/widgets/src/snapshot.ts`.
 - `weather`: URL builders, parsers, WMO mapping, French `sky_label`. No HTTP.
 - `media`: the now-playing value stored in the snapshot. The Windows session lives in `berth-shell`.
-- `update`: Berth's own update as the snapshot shows it (`UpdateView`: idle, checking, downloading, ready, failed) and when to check the release feed again (`next_check_delay`). The HTTP is `tauri-plugin-updater` in the app (ADR 0014).
+- `update`: Berth's own update as the snapshot shows it (`UpdateView`: idle, checking, downloading, ready, failed) when to check the release feed again (`next_check_delay`) and how long one request may take (`REQUEST_TIMEOUT`). The HTTP is `tauri-plugin-updater` in the app (ADR 0014).
 - `bar::restart`: which icons an Explorer restart keeps (`Sweep`), which owner windows are gone (`stale`), when a window handle was recycled (`reuses_entry`), and which early re-add is held out (`early_re_adds`, `EARLY_WINDOW_MS`). No `unsafe`, no `windows` crate. The shell measures and logs.
 
 Tests sit in the module they exercise (`#[cfg(test)] mod tests`), except the snapshot fixture.
