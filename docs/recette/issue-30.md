@@ -1,6 +1,6 @@
 # Issue #30 — icônes d'état de la barre du haut
 
-Rendu, pas banc : Chromium de Playwright (le moteur de WebView2), vue `bar` construite, pont Tauri simulé. Le banc Windows n'a pas tourné pour cette branche.
+Deux vérifications : des rendus (Chromium de Playwright, vue `bar` construite, pont Tauri simulé), puis le banc Windows du propriétaire le 8 décembre 2026 (build de debug de la branche, WebView2 réel, vraies icônes de la zone de notification).
 
 ## Planches
 
@@ -22,6 +22,23 @@ Part des pixels gris (ni fond ni trait, seuil 30 à 225 sur 255) dans les pictog
 | 150 %, avant | 71 % | 56 % | 17 % | 52 % | 47 % | 46 % |
 | 150 %, après | 35 % | 21 % | 19 % | 18 % | 17 % | 13 % |
 
-## Ce qu'il reste à voir au banc
+## Banc, 8 décembre 2026
 
-À l'écran principal à 125 % : changer le volume au clavier et dans le centre de contrôle, l'icône doit passer par 0, 1, 2 et 3 ondes ; capture de la barre agrandie, traits nets ; régler la taille de la barre (75, 110, 150 %), icônes de la zone de notification nettes.
+Écran principal 3840 × 2160 à 125 % (barre de 40 px), écran portrait 2160 × 3840 à 150 % (barre de 48 px). Le propriétaire a donné son accord dans la session de Lu pour arrêter son Berth installé.
+
+Préparation, puis remise en état :
+
+- `settings.json` et `usage.json` du Berth installé et `settings.json` de `Berth-dev` sauvegardés, sha256 `9e0c3d71…`, `5be2f021…`, `de0b8840…`. Volume noté : 30 %, son actif.
+- Berth installé (pid 33568, le principal, pas la garde 34124) arrêté avec `taskkill /F /T`, puis `--restore` : barres des tâches natives revenues. Build de debug lancé par `tools/win/berth-win run`.
+- À la fin : debug arrêté par `berth-win stop`, `settings.json` de `Berth-dev` remis, `--restore` du debug, Berth installé relancé (pid 32416 et sa garde). Les trois fichiers ont relu le même sha256 que la sauvegarde. Volume relu à 30 %, son actif. Premier plan rendu à la fenêtre qui l'avait.
+
+Le volume est réglé par l'API du point de terminaison audio (`IAudioEndpointVolume`, script PowerShell hors dépôt), comme le ferait le clavier ou une autre application : Berth le lit par la même notification.
+
+| # | Vérification | Attendu | Observé | Capture |
+|---|---|---|---|---|
+| 1 | Volume à 0, 20, 50, 90 %, puis muet, aux deux écrans | Aucune onde, puis 1, 2 et 3 ondes ; une croix en muet ; changement dès que le volume bouge | Conforme sur les deux barres, moins de 1,5 s après chaque réglage | `bench-levels-125.png`, `bench-levels-150.png` |
+| 2 | Netteté à 125 et 150 %, capture agrandie | Traits droits sur des pixels entiers | Haut-parleur, câble et barres des icônes nets à l'agrandissement ×10 ; seules les ondes (des courbes) sont lissées | `bench-levels-125.png`, `bench-levels-150.png` |
+| 3 | Curseur du centre de contrôle poussé vers la droite | L'icône de la barre et celle du curseur passent à trois ondes | Volume relu à 88 %, trois ondes aux deux endroits | `bench-cc-slider.png` |
+| 4 | Taille de barre 75, 110, 150 % (réglage de `Berth-dev`), aux deux écrans | Pictogrammes et icônes de la zone de notification nets | Nets à chaque taille ; à 110 % sur l'écran à 125 %, les icônes de la zone de notification gardent des bords francs | `bench-bar-sizes.png` |
+
+Pas fait : la touche de volume du clavier. Elle aurait demandé d'envoyer une touche avec une fenêtre au premier plan qui n'était pas celle du banc. Elle passe par la même notification que le réglage du test 1.
