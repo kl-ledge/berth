@@ -211,6 +211,9 @@ impl Sweep {
         let keep = listed && self.known.contains(&id);
         if keep {
             self.left_ids.insert(id);
+        } else {
+            // Hidden while listed, then removed: the application meant it, ask nothing.
+            self.left_ids.remove(&id);
         }
         keep
     }

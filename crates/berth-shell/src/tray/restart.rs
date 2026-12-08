@@ -92,9 +92,13 @@ pub(super) fn finish_sweep(window: HWND) {
     let message = taskbar_created();
     // To the owner windows only, not a broadcast: every other application answered.
     for owner in swept.windows_to_ask() {
-        let owner = Some(HWND(owner as *mut _));
+        let target = Some(HWND(owner as *mut _));
         // SAFETY: integers only; a window gone since makes the call fail.
-        let _ = unsafe { PostMessageW(owner, message, WPARAM(0), LPARAM(0)) };
+        if let Err(error) = unsafe { PostMessageW(target, message, WPARAM(0), LPARAM(0)) } {
+            log_line(&format!(
+                "tray: second ask not delivered to {owner:#x}: {error}"
+            ));
+        }
     }
     let names: Vec<String> = swept.retry.iter().map(name_of).collect();
     log_line(&format!("tray: asked for again a second time {names:?}"));

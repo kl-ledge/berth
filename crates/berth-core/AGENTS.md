@@ -15,7 +15,7 @@ cargo test -p berth-core
 cargo doc -p berth-core --no-deps
 ```
 
-`cargo test -p berth-core` is 339 unit tests plus `tests/snapshot_fixture.rs` and `tests/sky_labels_fixture.rs`. The snapshot fixture is the JSON contract with the views. Rewrite it only with `BERTH_BLESS=1` and review the diff. The TypeScript tests read the same file.
+`cargo test -p berth-core` is 340 unit tests plus `tests/snapshot_fixture.rs` and `tests/sky_labels_fixture.rs`. The snapshot fixture is the JSON contract with the views. Rewrite it only with `BERTH_BLESS=1` and review the diff. The TypeScript tests read the same file.
 
 ## What lives here
 

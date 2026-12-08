@@ -47,6 +47,18 @@ fn a_listed_icon_removed_before_berth_asked_is_asked_for_again_too() {
     assert_eq!(sweep.finish(all_alive).retry, vec![id(1)]);
 }
 
+/// Hidden first (still listed), then deleted while hidden: the application meant it.
+#[test]
+fn an_icon_hidden_then_removed_in_the_sweep_is_not_asked_for_again() {
+    let mut sweep = Sweep::default();
+    sweep.restart([id(1)], []);
+    sweep.asked();
+    assert!(sweep.left(id(1), RDP.into(), true));
+    assert!(!sweep.left(id(1), RDP.into(), false));
+    assert_eq!(sweep.finish(all_alive).retry, vec![]);
+    assert!(!sweep.retrying());
+}
+
 #[test]
 fn a_remove_then_an_add_is_not_asked_for_again() {
     let mut sweep = Sweep::default();
