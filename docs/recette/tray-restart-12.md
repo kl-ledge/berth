@@ -26,7 +26,14 @@ Décision, une fois la trace lue :
 - Add vu mais non listé : corriger cette règle, pas de relance.
 - Rien après la 2e diffusion : relance, puis B1.
 
-Résultat : non mesuré.
+Résultat, mesuré le 2026-12-08 (main 5a28663, build release, même identité que le Berth installé) :
+
+- T1 : 12 masquées, dont « Bureau à distance » (`msrdc.exe` de WSLg, `C:\Program Files\WSL\msrdc.exe`). Capture `captures/tray-restart-12/b0-t1-bar.png`.
+- Après un redémarrage d'Explorer (`Stop-Process explorer`, relancé par Windows) : 11 masquées, sans « Bureau à distance ». Capture `b0-after-bar.png`, trace `b0-restart.log`.
+- Séquence de « Bureau à distance » (`window=0x10802 uid=103`, rappel présent) : `Modify` en `Before` (+137 ms, Explorer répond 0), `Modify` en `AfterRestart` (+225 ms, Explorer répond 0), puis, après la demande de Berth, `Remove` en `AfterAsking` (+2935 ms, Explorer répond 0). Aucun `Add` ensuite. `hidden` n'est jamais renseigné.
+- Les autres applications retirées (Claude, Razer, DPM, Ledge Desktop, NZXT CAM, Teams, Wallpaper Engine) envoient `Remove` puis `Add` dans les 50 ms qui suivent, et restent listées.
+
+Décision : premier cas, « Remove sans Add vu ensuite ». La relance unique est livrée telle que spécifiée.
 
 ## B1 — T2 après correctif
 
