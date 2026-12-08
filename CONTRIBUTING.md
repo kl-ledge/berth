@@ -21,7 +21,7 @@ The scripts in `.githooks/` run `lefthook.yml` with the worktree's own `node_mod
 
 ## What runs where
 
-- Linux, or any OS: `berth-core` (fmt, clippy, tests, docs) and all the TypeScript (tsc, ESLint, Vitest, TypeDoc). The CI runs these on every pull request, with `cargo-deny`.
+- Linux, or any OS: `berth-core` (fmt, clippy, tests, docs) and all the TypeScript (tsc, ESLint, Vitest, TypeDoc). The CI runs these on every pull request, with `cargo-deny` and `pnpm audit`. A pull request that changes Rust also runs fmt, clippy and the tests of the whole workspace on Windows (`ci-windows.yml`).
 - Windows only: the app crate `berth` and the real `berth-shell`. From WSL, `tools/win/berth-win` mirrors the tree to Windows and runs cargo, pnpm or tauri there. `tools/check.sh` is the full gate and needs it.
 
 ## Bench
