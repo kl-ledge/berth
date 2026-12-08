@@ -49,7 +49,7 @@ test("a missing installer or signature is an error", () => {
 
 test("the asset URL joins the release download base and the file name", () => {
   assert.equal(
-    assetUrl("https://github.com/kl-ledge/berth-releases/releases/download/v0.3.0/", "Berth_0.3.0_x64-setup.exe"),
-    "https://github.com/kl-ledge/berth-releases/releases/download/v0.3.0/Berth_0.3.0_x64-setup.exe",
+    assetUrl("https://github.com/kl-ledge/berth/releases/download/v0.3.0/", "Berth_0.3.0_x64-setup.exe"),
+    "https://github.com/kl-ledge/berth/releases/download/v0.3.0/Berth_0.3.0_x64-setup.exe",
   );
 });
