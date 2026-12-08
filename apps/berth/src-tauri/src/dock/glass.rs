@@ -9,8 +9,8 @@
 //! exit. Each change DWM accepts is reported to the view ([`DOCK_GLASS_EVENT`]), whose
 //! shell is see-through only while the acrylic is really behind it.
 //!
-//! On the bench, `BERTH_DOCK_ACCENT` dresses the plate in user32's accent instead
-//! ([`super::accent`]).
+//! The plate wears user32's accent blur, DWM's acrylic when Windows refuses it
+//! ([`super::accent`]; `BERTH_DOCK_ACCENT` overrides it on the bench).
 //!
 //! [`plate_wanted`] and [`shell_to_physical`] decide; the rest only applies.
 
