@@ -69,16 +69,24 @@ fn record(notify: Notify) -> (Option<TrayEvent>, Option<RestartCall>) {
     // Before `seen` or `left`: the phase is where the call arrived, not where it leaves.
     let phase = SWEEP.with_borrow(|sweep| sweep.phase(id));
     if notify.command == Command::Remove {
-        let removed = ICONS.with_borrow_mut(|icons| icons.remove(&id));
-        let exe = removed
-            .as_ref()
-            .map(|entry| entry.info.exe_path.clone())
-            .unwrap_or_default();
-        if let Some(removed) = &removed {
-            SWEEP.with_borrow_mut(|sweep| sweep.left(id, removed.name()));
+        let stored = ICONS.with_borrow(|icons| {
+            icons
+                .get(&id)
+                .map(|e| (e.info.exe_path.clone(), e.name(), e.listed()))
+        });
+        let Some((exe, name, was_listed)) = stored else {
+            return (None, restart_call(&notify, id, String::new(), phase));
+        };
+        // A listed icon taken away during a restart stays listed until the sweep asks its
+        // application once more (B0 trace of #12).
+        if SWEEP.with_borrow_mut(|sweep| sweep.left(id, name, was_listed)) {
+            return (None, restart_call(&notify, id, exe, phase));
         }
-        let event = removed.map(|_| TrayEvent::Remove(id));
-        return (event, restart_call(&notify, id, exe, phase));
+        ICONS.with_borrow_mut(|icons| icons.remove(&id));
+        return (
+            Some(TrayEvent::Remove(id)),
+            restart_call(&notify, id, exe, phase),
+        );
     }
     SWEEP.with_borrow_mut(|sweep| sweep.seen(id));
     // Win32 reads first, outside any borrow. A known icon costs one process id; the
@@ -87,12 +95,14 @@ fn record(notify: Notify) -> (Option<TrayEvent>, Option<RestartCall>) {
     let stored = ICONS.with_borrow(|icons| {
         icons
             .get(&id)
-            .map(|e| (e.owner_pid, e.info.visible, e.name()))
+            .map(|e| (e.owner_pid, e.info.visible, e.listed(), e.name()))
     });
     let now_pid = stored.is_some().then(|| window_pid(id.window)).flatten();
-    let was_visible = match stored {
-        Some((owner_pid, visible, _)) if reuses_entry(owner_pid, now_pid) => Some(visible),
-        Some((_, _, name)) => {
+    let was = match stored {
+        Some((owner_pid, visible, was_listed, _)) if reuses_entry(owner_pid, now_pid) => {
+            Some((visible, was_listed))
+        }
+        Some((_, _, _, name)) => {
             log_line(&format!(
                 "tray: {id:?} is now owned by another process, old entry {name} dropped"
             ));
@@ -102,7 +112,7 @@ fn record(notify: Notify) -> (Option<TrayEvent>, Option<RestartCall>) {
         None => None,
     };
     let now = now_ms();
-    let fresh = was_visible.is_none().then(|| {
+    let fresh = was.is_none().then(|| {
         let owner_pid = now_pid.or_else(|| window_pid(id.window)).unwrap_or(0);
         let exe_path = window_image_path(id.window).unwrap_or_default();
         let app_name = executable_name(&exe_path);
@@ -136,9 +146,13 @@ fn record(notify: Notify) -> (Option<TrayEvent>, Option<RestartCall>) {
         entry.hold();
         ICONS.with_borrow_mut(|icons| icons.insert(id, entry.clone()));
     }
-    SWEEP.with_borrow_mut(|sweep| match was_visible {
+    // A hidden icon stays as its application set it: hidden, so not listed, whatever
+    // `left` answers. Only the second ask and the final check apply to it.
+    SWEEP.with_borrow_mut(|sweep| match was {
         None if !has_callback => sweep.unclickable(entry.name()),
-        Some(true) if !entry.info.visible => sweep.left(id, entry.name()),
+        Some((true, was_listed)) if !entry.info.visible => {
+            sweep.left(id, entry.name(), was_listed);
+        }
         _ => {}
     });
     let exe = entry.info.exe_path.clone();

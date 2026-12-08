@@ -25,7 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use super::data::{forwards_posted, CopyData, Entry};
 use super::notify::copy_data;
 use super::relay::explorer_tray;
-use super::restart::{finish_sweep, mark_restart, prune_gone};
+use super::restart::{finish_retry, finish_sweep, mark_restart, prune_gone, RETRY_TIMER};
 use super::window::{self, keep_on_top, PRUNE_TIMER, TOPMOST_TIMER};
 use super::{click, TrayClick, TrayEvent, TrayIconId};
 use crate::log::log_line;
@@ -191,6 +191,11 @@ fn broadcast() {
     OWN_BROADCAST.set(false);
 }
 
+/// The registered `TaskbarCreated` message.
+pub(super) fn taskbar_created() -> u32 {
+    TASKBAR_CREATED.get()
+}
+
 /// Milliseconds since this thread's clock started (its first read).
 pub(super) fn now_ms() -> u64 {
     TRAY_CLOCK.with(|start| u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX))
@@ -258,6 +263,10 @@ unsafe extern "system" fn window_proc(
         }
         WM_TIMER if wparam.0 == SWEEP_TIMER => {
             finish_sweep(window);
+            LRESULT(0)
+        }
+        WM_TIMER if wparam.0 == RETRY_TIMER => {
+            finish_retry(window);
             LRESULT(0)
         }
         WM_TIMER if wparam.0 == PRUNE_TIMER => {

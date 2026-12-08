@@ -1,4 +1,5 @@
-//! Which icons Berth lists: the callback rule of [`Entry`].
+//! Which icons Berth lists: the callback rule of [`Entry`] and [`Entry::listed`], which
+//! says whether an icon taken away during a restart is asked for a second time.
 //!
 //! The restart rules (`Sweep`, identity, reuse, an early re-add) are tested in `berth-core`.
 
@@ -44,4 +45,21 @@ fn a_held_icon_stays_out_while_it_lives_but_keeps_its_callback() {
     e.apply(&call(Command::Modify, Some(0x401)), None);
     assert!(!e.info.clickable);
     assert_eq!(e.callback, Some(0x401));
+}
+
+#[test]
+fn only_a_shown_clickable_icon_is_listed() {
+    let mut e = entry();
+    e.apply(&call(Command::Modify, None), None);
+    assert!(!e.listed());
+    e.apply(&call(Command::Add, Some(0x401)), None);
+    assert!(e.listed());
+    let mut hide = call(Command::Modify, None);
+    hide.hidden = Some(true);
+    e.apply(&hide, None);
+    assert!(!e.listed());
+    let mut shown = entry();
+    shown.apply(&call(Command::Add, Some(0x401)), None);
+    shown.hold();
+    assert!(!shown.listed());
 }

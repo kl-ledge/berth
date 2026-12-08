@@ -1,14 +1,21 @@
-//! An Explorer restart seen by the spy: the icons marked when it starts, and the sweep that
-//! ends it (see [`Sweep`](berth_core::bar::Sweep)). Runs on the tray thread.
+//! An Explorer restart seen by the spy: the icons marked when it starts, the sweep that
+//! ends it, and the single second ask for icons taken away meanwhile (see
+//! [`Sweep`](berth_core::bar::Sweep)). Runs on the tray thread.
 
-use berth_core::bar::{early_re_adds, stale, Known};
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::{IsWindow, KillTimer};
+use berth_core::bar::{early_re_adds, stale, Known, Sweep};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{IsWindow, KillTimer, PostMessageW, SetTimer};
 
 use super::data::{Command, Entry};
-use super::spy::{begin_restart_trace, emit, now_ms, ICONS, SWEEP, SWEEP_TIMER};
+use super::spy::{begin_restart_trace, emit, now_ms, taskbar_created, ICONS, SWEEP, SWEEP_TIMER};
 use super::{TrayEvent, TrayIconId};
 use crate::log::log_line;
+
+/// How long the applications asked a second time have to send their icons before those
+/// still missing are dropped: the same answer time as the sweep's.
+const RETRY_MS: u32 = 5000;
+/// The timer that ends the final check. Distinct from the topmost, sweep and prune timers.
+pub(super) const RETRY_TIMER: usize = 4;
 
 /// Marks the icons known now as from before an Explorer restart (see [`Sweep`](berth_core::bar::Sweep)), and holds
 /// out those already re-added since, before the restart was seen.
@@ -67,11 +74,8 @@ pub(super) fn finish_sweep(window: HWND) {
     let owner_alive =
         |id: &TrayIconId| unsafe { IsWindow(Some(HWND(id.window as *mut _))) }.as_bool();
     let swept = SWEEP.with_borrow_mut(|sweep| sweep.finish(owner_alive));
-    let name = |id: &TrayIconId| {
-        ICONS.with_borrow(|icons| icons.get(id).map_or_else(String::new, Entry::name))
-    };
-    let silent: Vec<String> = swept.silent.iter().map(name).collect();
-    let gone: Vec<String> = swept.gone.iter().map(name).collect();
+    let silent: Vec<String> = swept.silent.iter().map(name_of).collect();
+    let gone: Vec<String> = swept.gone.iter().map(name_of).collect();
     log_line(&format!(
         "tray: after the restart, gone (owner window closed) {gone:?}; kept without answering \
          Berth {silent:?}; removed or hidden by their application {:?}; first met without a \
@@ -79,8 +83,51 @@ pub(super) fn finish_sweep(window: HWND) {
          after a restart {:?}",
         swept.left, swept.unclickable, swept.held,
     ));
-    for id in swept.gone {
-        ICONS.with_borrow_mut(|icons| icons.remove(&id));
+    for &id in &swept.gone {
+        drop_icon(id);
+    }
+    if swept.retry.is_empty() {
+        return;
+    }
+    let message = taskbar_created();
+    // To the owner windows only, not a broadcast: every other application answered.
+    for owner in swept.windows_to_ask() {
+        let owner = Some(HWND(owner as *mut _));
+        // SAFETY: integers only; a window gone since makes the call fail.
+        let _ = unsafe { PostMessageW(owner, message, WPARAM(0), LPARAM(0)) };
+    }
+    let names: Vec<String> = swept.retry.iter().map(name_of).collect();
+    log_line(&format!("tray: asked for again a second time {names:?}"));
+    // SAFETY: the window is this thread's; no callback, so WM_TIMER is posted.
+    unsafe { SetTimer(Some(window), RETRY_TIMER, RETRY_MS, None) };
+}
+
+/// Ends the final check after the second ask: drops the icons their application still has
+/// not sent, and names them in the run log. Nothing is asked again.
+pub(super) fn finish_retry(window: HWND) {
+    // SAFETY: the timer is this thread's window's; a timer already killed is harmless.
+    let _ = unsafe { KillTimer(Some(window), RETRY_TIMER) };
+    let dropped = SWEEP.with_borrow_mut(Sweep::finish_retry);
+    if dropped.is_empty() {
+        return;
+    }
+    let names: Vec<String> = dropped.iter().map(name_of).collect();
+    log_line(&format!(
+        "tray: after asking a second time, not sent again, dropped {names:?}"
+    ));
+    for id in dropped {
+        drop_icon(id);
+    }
+}
+
+/// The run log's name of icon `id`; empty when it is not kept.
+fn name_of(id: &TrayIconId) -> String {
+    ICONS.with_borrow(|icons| icons.get(id).map_or_else(String::new, Entry::name))
+}
+
+/// Removes icon `id` from the kept icons and reports it, unless it is already gone.
+fn drop_icon(id: TrayIconId) {
+    if ICONS.with_borrow_mut(|icons| icons.remove(&id)).is_some() {
         emit(TrayEvent::Remove(id));
     }
 }

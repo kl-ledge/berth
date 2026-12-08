@@ -136,7 +136,9 @@ impl TrayHost {
     /// Broadcasts `TaskbarCreated` so that the applications send their icons again, then,
     /// 5 s later, removes ([`TrayEvent::Remove`]) the icons no application sent since
     /// [`TrayHost::mark_restart`] (or since this call, without one). An icon sent only to
-    /// Explorer's own broadcast is kept: some applications answer only the first.
+    /// Explorer's own broadcast is kept: some applications answer only the first. A listed
+    /// icon its application took away meanwhile stays listed; its owner window alone gets
+    /// `TaskbarCreated` once more, and 5 s later the icon is removed if still not sent.
     pub fn recollect(&self) {
         self.request(Request::Recollect);
     }

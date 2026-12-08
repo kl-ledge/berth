@@ -72,6 +72,12 @@ impl Entry {
         self.info.clickable = false;
     }
 
+    /// Whether Berth lists the icon: shown by its application and clickable, so not held.
+    /// The app's bar keeps the same two conditions.
+    pub(super) fn listed(&self) -> bool {
+        self.info.visible && self.info.clickable
+    }
+
     /// The icon as the run log names it: its application, then its tooltip's first line.
     pub(super) fn name(&self) -> String {
         format!(
