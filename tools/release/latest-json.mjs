@@ -1,7 +1,7 @@
 // `node tools/release/latest-json.mjs <nsis dir> <download base URL>`: writes latest.json, the
 // update manifest tauri-plugin-updater reads, next to the signed NSIS installer of the version
 // in apps/berth/src-tauri/tauri.conf.json. The base URL is where the release serves its assets,
-// such as https://github.com/kl-ledge/berth-releases/releases/download/v0.3.0. See ADR 0014.
+// such as https://github.com/kl-ledge/berth/releases/download/v0.3.0. See ADR 0014.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

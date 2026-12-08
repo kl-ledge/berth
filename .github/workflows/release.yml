@@ -16,10 +16,11 @@
 # Self-update (ADR 0014): the build merges tauri.release.conf.json, which turns on
 # the updater artifacts, and signs the installer with the TAURI_SIGNING_PRIVATE_KEY
 # secrets. For a pushed final tag (no "-"), tools/release/latest-json.mjs writes
-# the update manifest and the installer, its .sig and latest.json are published
-# on the public kl-ledge/berth-releases, with BERTH_RELEASES_TOKEN: installed
-# Berths read releases/latest/download/latest.json there. Nothing is published
-# from workflow_dispatch, even on a tag.
+# the update manifest, and this repository's release gets the installer, its .sig
+# and latest.json and becomes the latest: installed Berths read
+# releases/latest/download/latest.json here. A pushed pre-release tag publishes a
+# pre-release without latest.json. Nothing is published from workflow_dispatch,
+# even on a tag. Only GITHUB_TOKEN is used, with contents: write on this job alone.
 name: Release
 
 on:
@@ -29,7 +30,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -40,6 +41,9 @@ jobs:
     name: Check and build the NSIS installer
     runs-on: windows-latest
     timeout-minutes: 120
+    # To create the release and upload its assets.
+    permissions:
+      contents: write
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -118,12 +122,12 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm exec tauri build --config src-tauri/tauri.release.conf.json
 
-      # The URL points at the public release the last step publishes under this tag. Only for
-      # a pushed final tag: a manifest exists only where installed Berths may read it.
+      # The URL points at the release the last step publishes under this tag. Only for a
+      # pushed final tag: a manifest exists only where installed Berths may read it.
       - name: Write the update manifest
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
         shell: bash
-        run: node tools/release/latest-json.mjs target/release/bundle/nsis "https://github.com/kl-ledge/berth-releases/releases/download/${GITHUB_REF_NAME}"
+        run: node tools/release/latest-json.mjs target/release/bundle/nsis "https://github.com/kl-ledge/berth/releases/download/${GITHUB_REF_NAME}"
 
       - name: Upload the installer
         uses: actions/upload-artifact@v7
@@ -137,32 +141,15 @@ jobs:
 
       # Publishing only follows a pushed tag. A manual run on an old tag also has
       # refs/tags/v… as its ref: publishing then would offer that old version again.
+      # softprops/action-gh-release is pinned by commit (v3.0.5): it holds a token that
+      # can write to this repository.
 
-      - name: Publish the GitHub release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v3
-        with:
-          name: Berth ${{ github.ref_name }}
-          files: |
-            target/release/bundle/nsis/*-setup.exe
-            target/release/bundle/nsis/*-setup.exe.sig
-          fail_on_unmatched_files: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          body: |
-            Per-user NSIS installer for Windows x64. It installs into `%LOCALAPPDATA%\Berth`.
-
-            Built on `windows-latest` after the same checks as `tools/check.sh`: cargo fmt, clippy `-D warnings`, `cargo test --workspace`, tsc, ESLint, Vitest, and the new-widget tests. Ignored bench tests are not run. The installer is not code-signed.
-
-      # Installed Berths look for updates here. A pre-release (a tag with "-") is not
-      # published: releases/latest would never point at it anyway. Pinned by commit
-      # (v3.0.5), since this step holds a token that can write to berth-releases.
-      - name: Publish the update on kl-ledge/berth-releases
+      # Installed Berths look for updates in the latest release, so a final one carries
+      # latest.json and is marked latest.
+      - name: Publish the release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
-          repository: kl-ledge/berth-releases
-          token: ${{ secrets.BERTH_RELEASES_TOKEN }}
-          tag_name: ${{ github.ref_name }}
           name: Berth ${{ github.ref_name }}
           make_latest: true
           files: |
@@ -171,4 +158,24 @@ jobs:
             target/release/bundle/nsis/latest.json
           fail_on_unmatched_files: true
           body: |
-            Per-user NSIS installer for Windows x64, signed for Berth's updater. Installed Berths download it by themselves; this one installs into `%LOCALAPPDATA%\Berth`.
+            Per-user NSIS installer for Windows x64. It installs into `%LOCALAPPDATA%\Berth`. Installed Berths from v0.3.0 on download it by themselves and offer « Mise à jour prête » in the Berth menu; an older Berth needs this installer run once by hand.
+
+            Built on `windows-latest` after the same checks as `tools/check.sh`: cargo fmt, clippy `-D warnings`, `cargo test --workspace`, tsc, ESLint, Vitest, and the tool tests. Ignored bench tests are not run. The installer is signed for Berth's updater (`.sig`), not code-signed.
+
+      # A pre-release never becomes the latest and has no latest.json: installed Berths
+      # never see it.
+      - name: Publish the pre-release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-')
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          name: Berth ${{ github.ref_name }}
+          prerelease: true
+          make_latest: false
+          files: |
+            target/release/bundle/nsis/*-setup.exe
+            target/release/bundle/nsis/*-setup.exe.sig
+          fail_on_unmatched_files: true
+          body: |
+            Pre-release. Per-user NSIS installer for Windows x64. It installs into `%LOCALAPPDATA%\Berth`. Installed Berths are not offered it.
+
+            Built on `windows-latest` after the same checks as `tools/check.sh`. Ignored bench tests are not run. The installer is not code-signed.
