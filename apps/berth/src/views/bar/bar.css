@@ -144,8 +144,8 @@ button.bb:focus-visible {
    the strip and the panels stand on a full base, since a see-through tint over a white
    window brings the secondary ink under 4.5:1 (R19): translucent panels stay opaque, and
    liquid ones wear the liquid dress on its full base. The strip's hairline and light
-   tints (`--liquid-hairline`, `--bar-liquid-tint`, `--bar-translucent-fill`) are in berth.css; the dock shares the
-   hairline only. */
+   tints (`--liquid-hairline`, `--bar-liquid-tint`, `--bar-translucent-fill`) are in
+   berth.css; the dock shares the hairline only. */
 
 :root[data-surface="translucent"] .berth-bar[data-glass="on"] {
   background: var(--bar-translucent-fill);
