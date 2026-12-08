@@ -2,6 +2,21 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.3.0 - 2026-12-08
+
+Install this version once by hand: v0.2.0 has no updater. Later versions arrive by themselves.
+
+### Features
+
+- Avions widget: the aircraft within a radius of the house, nearest first, with their route and airline (adsb.lol, adsbdb.com); a radar in the large size. The house's position sent out is rounded to 0.01°, and nothing is sent while no Avions tile is placed.
+- Settings per widget: pages under « Configuration » in the settings window, « Météo » for the city and « Avions » for the house's coordinates (or the weather's place), the radius and an optional adsb.lol key.
+- Berth updates itself: it checks this repository's latest release two minutes after start and every six hours, downloads and verifies a newer version in the background, and the Berth menu then offers « Mise à jour prête ». Installing stops Berth as « Quitter Berth » does, gives the native taskbar back, runs the installer and starts the new version (#46, ADR 0014).
+
+### Other
+
+- Berth is open source under the MIT licence, and `kl-ledge/berth` is public, with a new history without screenshots. Bench results are recorded as text; captures stay local.
+- Releases are published in this repository: a final release carries the installer, its updater signature and `latest.json`; a pre-release carries no `latest.json`.
+
 ## 0.2.0 - 2026-12-08
 
 ### Features
