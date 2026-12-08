@@ -12,6 +12,12 @@
 //! application removes or hides it, or sends it again from a new window without a callback.
 //! Those are named too, so that the run log accounts for every icon the list lost.
 //!
+//! A listed icon known at the restart that its application removes or hides, and does not
+//! send again before the sweep ends, is asked for once more (B0 trace of #12: `msrdc.exe`
+//! removes its icon after Berth's broadcast and never adds it back, while other
+//! applications remove then add within 50 ms). It stays listed meanwhile. A short final
+//! check then drops those still not sent: there is no third ask and no sweep after it.
+//!
 //! Windows' volume and Security icons reach Berth only as `NIM_MODIFY`, without a callback,
 //! while Explorer runs; after a restart they send `NIM_ADD` with one (final acceptance
 //! A′). Such an icon is held out of the list, so that a restart leaves the list as it was.
@@ -31,6 +37,8 @@ pub enum Phase {
     AfterRestart,
     /// Berth has asked the applications for their icons.
     AfterAsking,
+    /// The sweep is over and Berth asked the owners of the icons that left once more.
+    AfterAskingAgain,
 }
 
 /// When an icon was last sent, relative to the restart.
@@ -50,6 +58,12 @@ pub struct Sweep {
     /// `None` outside a sweep.
     asked: Option<bool>,
     icons: HashMap<IconId, Seen>,
+    /// The icons known at the restart.
+    known: HashSet<IconId>,
+    /// Listed icons known at the restart that their application took away, not sent since.
+    left_ids: HashSet<IconId>,
+    /// The icons asked for once more, not sent since; `None` outside the final check.
+    retry: Option<HashSet<IconId>>,
     left: Vec<String>,
     unclickable: Vec<String>,
     /// Identities of the icons known without a callback at the restart.
@@ -72,12 +86,25 @@ pub struct Swept {
     pub unclickable: Vec<String>,
     /// Names of the icons held out of the list (see [`Sweep::hold`]).
     pub held: Vec<String>,
+    /// Listed icons their application took away and did not send again, whose owner
+    /// window lives: asked for once more, sorted by window then `uID`.
+    pub retry: Vec<IconId>,
+}
+
+impl Swept {
+    /// The owner windows of [`Swept::retry`], each once, in order.
+    pub fn windows_to_ask(&self) -> Vec<isize> {
+        let mut windows: Vec<isize> = self.retry.iter().map(|id| id.window).collect();
+        windows.dedup();
+        windows
+    }
 }
 
 impl Sweep {
     /// Starts a sweep over `icons`, the icons known at the restart; `no_callback` are the
     /// identities of those without a callback. A sweep under way goes on with what it
-    /// already marks.
+    /// already marks. Icons still awaited from a second ask stay awaited: the new sweep
+    /// asks for them again at its end, unless their application sends them.
     pub fn restart(
         &mut self,
         icons: impl IntoIterator<Item = IconId>,
@@ -85,7 +112,14 @@ impl Sweep {
     ) {
         if self.asked.is_none() {
             self.asked = Some(false);
-            self.icons = icons.into_iter().map(|id| (id, Seen::Before)).collect();
+            self.left_ids = self.retry.take().unwrap_or_default();
+            self.known = icons.into_iter().collect();
+            self.icons = self
+                .known
+                .iter()
+                .filter(|id| !self.left_ids.contains(id))
+                .map(|id| (*id, Seen::Before))
+                .collect();
             self.no_callback = no_callback.into_iter().collect();
             self.left.clear();
             self.unclickable.clear();
@@ -118,14 +152,21 @@ impl Sweep {
         self.asked.is_some()
     }
 
-    /// The phase a call for `id` falls in, or `None` when no sweep is under way.
+    /// Whether icons asked for once more are awaited (see [`Sweep::finish_retry`]).
+    pub fn retrying(&self) -> bool {
+        self.retry.is_some()
+    }
+
+    /// The phase a call for `id` falls in, or `None` when neither a sweep nor its final
+    /// check is under way.
     ///
     /// Read it before [`Sweep::seen`] or [`Sweep::left`]: the first call for an icon,
     /// before Berth asks, is [`Phase::Before`]; a later call in that same stretch is
-    /// [`Phase::AfterRestart`]; once Berth has asked, every call is [`Phase::AfterAsking`].
+    /// [`Phase::AfterRestart`]; once Berth has asked, every call is [`Phase::AfterAsking`];
+    /// after the sweep, until the final check, [`Phase::AfterAskingAgain`].
     pub fn phase(&self, id: IconId) -> Option<Phase> {
         match self.asked {
-            None => None,
+            None => self.retry.as_ref().map(|_| Phase::AfterAskingAgain),
             Some(true) => Some(Phase::AfterAsking),
             Some(false) => match self.icons.get(&id) {
                 Some(Seen::AfterRestart | Seen::AfterAsking) => Some(Phase::AfterRestart),
@@ -143,6 +184,10 @@ impl Sweep {
 
     /// An application sent icon `id`.
     pub fn seen(&mut self, id: IconId) {
+        if let Some(retry) = &mut self.retry {
+            retry.remove(&id);
+        }
+        self.left_ids.remove(&id);
         let now = match self.asked {
             None => return,
             Some(false) => Seen::AfterRestart,
@@ -151,12 +196,23 @@ impl Sweep {
         self.icons.insert(id, now);
     }
 
-    /// Icon `id`, named `name`, was removed or hidden by its application.
-    pub fn left(&mut self, id: IconId, name: String) {
-        if self.asked.is_some() {
-            self.icons.remove(&id);
-            push_once(&mut self.left, name);
+    /// Icon `id`, named `name`, was removed or hidden by its application; `listed` says
+    /// whether Berth listed it just before (visible, with a callback, not held).
+    ///
+    /// Returns whether the caller keeps the icon listed: an icon listed and known at the
+    /// restart is asked for once more when the sweep ends, unless its application sends it
+    /// first; an icon already asked for once more stays listed until the final check.
+    pub fn left(&mut self, id: IconId, name: String, listed: bool) -> bool {
+        if self.asked.is_none() {
+            return self.retry.as_ref().is_some_and(|retry| retry.contains(&id));
         }
+        self.icons.remove(&id);
+        push_once(&mut self.left, name);
+        let keep = listed && self.known.contains(&id);
+        if keep {
+            self.left_ids.insert(id);
+        }
+        keep
     }
 
     /// An icon named `name` was met for the first time without a callback.
@@ -168,8 +224,16 @@ impl Sweep {
 
     /// Ends the sweep; nothing outside one. `owner_alive` says whether an icon's owner
     /// window still exists.
+    ///
+    /// The icons that left and were not sent again are in [`Swept::retry`] when their
+    /// owner window lives, in [`Swept::gone`] otherwise. A non-empty retry starts the final
+    /// check: the caller asks those owners once more, then calls [`Sweep::finish_retry`].
     pub fn finish(&mut self, owner_alive: impl Fn(&IconId) -> bool) -> Swept {
+        if self.asked.is_none() {
+            return Swept::default();
+        }
         self.asked = None;
+        self.known.clear();
         let mut swept = Swept {
             left: std::mem::take(&mut self.left),
             unclickable: std::mem::take(&mut self.unclickable),
@@ -188,7 +252,26 @@ impl Sweep {
             }
         }
         swept.silent.sort_by_key(|id| (id.window, id.uid));
+        let left_ids = std::mem::take(&mut self.left_ids);
+        let (retry, left_gone): (Vec<IconId>, Vec<IconId>) =
+            left_ids.into_iter().partition(&owner_alive);
+        swept.gone.extend(left_gone);
+        swept.gone.sort_by_key(|id| (id.window, id.uid));
+        swept.retry = retry;
+        swept.retry.sort_by_key(|id| (id.window, id.uid));
+        if !swept.retry.is_empty() {
+            self.retry = Some(swept.retry.iter().copied().collect());
+        }
         swept
+    }
+
+    /// Ends the final check after the second ask: returns the icons asked for once more
+    /// that their application did not send, sorted by window then `uID`, for the caller
+    /// to drop. Nothing is asked again after it; empty outside a final check.
+    pub fn finish_retry(&mut self) -> Vec<IconId> {
+        let mut dropped: Vec<IconId> = self.retry.take().into_iter().flatten().collect();
+        dropped.sort_by_key(|id| (id.window, id.uid));
+        dropped
     }
 }
 
@@ -202,3 +285,7 @@ fn push_once(names: &mut Vec<String>, name: String) {
 #[cfg(test)]
 #[path = "sweep_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "sweep_retry_tests.rs"]
+mod retry_tests;

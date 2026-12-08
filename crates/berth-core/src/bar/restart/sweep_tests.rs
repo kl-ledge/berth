@@ -59,7 +59,7 @@ fn an_icon_new_since_the_restart_is_never_gone() {
 fn a_removed_icon_is_named_but_not_gone() {
     let mut sweep = Sweep::default();
     sweep.restart([id(1)], []);
-    sweep.left(id(1), "Discord".into());
+    sweep.left(id(1), "Discord".into(), false);
     sweep.asked();
     assert_eq!(
         sweep.finish(all_gone),
@@ -75,7 +75,7 @@ fn icons_their_application_took_away_are_named() {
     let mut sweep = Sweep::default();
     sweep.restart([id(1), id(2)], []);
     sweep.asked();
-    sweep.left(id(1), "Bureau à distance".into());
+    sweep.left(id(1), "Bureau à distance".into(), false);
     sweep.seen(id(2));
     sweep.unclickable("Sécurité Windows".into());
     assert_eq!(
@@ -92,8 +92,8 @@ fn icons_their_application_took_away_are_named() {
 fn a_name_is_given_once_and_hiding_counts_as_leaving() {
     let mut sweep = Sweep::default();
     sweep.restart([id(1)], []);
-    sweep.left(id(1), "Discord".into());
-    sweep.left(id(1), "Discord".into());
+    sweep.left(id(1), "Discord".into(), false);
+    sweep.left(id(1), "Discord".into(), false);
     sweep.unclickable("Discord".into());
     sweep.unclickable("Discord".into());
     let swept = sweep.finish(all_gone);
@@ -104,7 +104,7 @@ fn a_name_is_given_once_and_hiding_counts_as_leaving() {
 #[test]
 fn nothing_is_named_outside_a_restart() {
     let mut sweep = Sweep::default();
-    sweep.left(id(1), "Discord".into());
+    sweep.left(id(1), "Discord".into(), false);
     sweep.unclickable("Discord".into());
     sweep.restart([], []);
     sweep.asked();
