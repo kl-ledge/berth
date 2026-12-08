@@ -161,7 +161,7 @@ docs/adr/0009-search-sources.md, docs/recette/lot-5.md
     assert_eq!(format_number(1.5e20), "1,5e20");
 }
 #[test] fn web_url_encodes_everything() {
-    assert_eq!(web_url("météo lyon"), "https://www.google.com/search?q=m%C3%A9t%C3%A9o+lyon");
+    assert_eq!(web_url("météo paris"), "https://www.google.com/search?q=m%C3%A9t%C3%A9o+paris");
     assert_eq!(web_url("a&b=c%\"#"), "https://www.google.com/search?q=a%26b%3Dc%25%22%23");
 }
 ```

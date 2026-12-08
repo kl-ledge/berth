@@ -237,8 +237,8 @@ mod tests {
     #[test]
     fn web_url_encodes_everything() {
         assert_eq!(
-            web_url("météo lyon"),
-            "https://www.google.com/search?q=m%C3%A9t%C3%A9o+lyon"
+            web_url("météo paris"),
+            "https://www.google.com/search?q=m%C3%A9t%C3%A9o+paris"
         );
         assert_eq!(
             web_url("a&b=c%\"#"),
