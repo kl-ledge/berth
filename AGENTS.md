@@ -34,7 +34,7 @@ From the repo root:
 pnpm install --frozen-lockfile
 ```
 
-Verified with Node v22.23.5 and pnpm 10.33.4. The repo does not pin either (no `packageManager`, no `engines`, no `.nvmrc`). Lockfile is v9. Rust comes from `rust-toolchain.toml`; verified `rustc 1.100.1`.
+Verified with Node v22.23.5 and pnpm 10.33.4. `package.json` pins `packageManager` to `pnpm@10.33.4` and `engines.node` to `>=22`. `.nvmrc` is `22`. Lockfile is v9. Rust comes from `rust-toolchain.toml` (`stable`); verified `rustc 1.100.1`.
 
 Rust for `berth` and the real `berth-shell` tests runs on the owner's Windows, not on a bare Linux checkout. `tools/win/berth-win` mirrors the tree to `BERTH_WIN_DEST` (default `/mnt/c/Users/Desan/Workspace/berth`) and runs the command with `CARGO_TARGET_DIR` at `BERTH_WIN_TARGET` (default `%TEMP%\berth-target`). An untracked `.berth-win.env` at the worktree root may set those two variables. It is not listed in `.gitignore`; do not commit it.
 
