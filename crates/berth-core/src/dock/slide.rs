@@ -95,10 +95,15 @@ pub fn slide_distance(reserve: Rect) -> i32 {
 }
 
 /// Whether the dock must keep still for now, wherever its slide stands: the primary
-/// button is down (`button_down`, a window or an icon being dragged) or the cursor is on
-/// the shell (`on_shell`, the magnifier at work). The slide goes on once both end.
-pub fn slide_held(button_down: bool, on_shell: bool) -> bool {
-    button_down || on_shell
+/// button is down (`button_down`, a window or an icon being dragged), or the dock is
+/// `hiding` with the cursor on the shell (`on_shell`, the magnifier at work). The slide
+/// goes on once that ends.
+///
+/// The cursor never holds a return: the pointer at the bottom edge brings the dock back,
+/// and the rising shell passes under it (bench, 2026-12-08: held, the dock stopped one
+/// pixel up).
+pub fn slide_held(button_down: bool, on_shell: bool, hiding: bool) -> bool {
+    button_down || (hiding && on_shell)
 }
 
 #[cfg(test)]
@@ -200,9 +205,18 @@ mod tests {
 
     #[test]
     fn a_drag_or_the_magnifier_holds_the_dock() {
-        assert!(!slide_held(false, false));
-        assert!(slide_held(true, false));
-        assert!(slide_held(false, true));
-        assert!(slide_held(true, true));
+        assert!(!slide_held(false, false, true));
+        assert!(slide_held(true, false, true));
+        assert!(slide_held(false, true, true));
+        assert!(slide_held(true, true, true));
+        // A drag holds a return too.
+        assert!(slide_held(true, false, false));
+    }
+
+    #[test]
+    fn the_cursor_on_the_shell_never_holds_a_return() {
+        // The pointer at the bottom edge brings the dock back, and the rising shell passes
+        // under it: holding then would stop the return one pixel up (bench, 2026-12-08).
+        assert!(!slide_held(false, true, false));
     }
 }

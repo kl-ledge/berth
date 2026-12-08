@@ -4,8 +4,8 @@
 //! The position is `berth_core::dock::Slide`'s; this module only runs it. A `dock-slide`
 //! thread waits for each DWM frame ([`berth_shell::wait_for_frame`]) and posts one step
 //! to the main thread, which owns the windows; it ends once the dock has arrived. The
-//! slide keeps still while the primary button is down or the cursor is on the shell
-//! (`slide_held`), and Windows' « Animation effects » off makes the dock stand at once
+//! slide keeps still while the primary button is down, or while it hides with the cursor
+//! on the shell (`slide_held`), and Windows' « Animation effects » off makes the dock stand at once
 //! where it must ([`animate`]).
 
 use std::cell::RefCell;
@@ -101,7 +101,7 @@ impl DockWindow {
         let before = self.slide;
         let moving = self
             .slide
-            .step(hidden, elapsed, slide_held(button, on_shell));
+            .step(hidden, elapsed, slide_held(button, on_shell, hidden));
         if self.slide != before {
             self.slide_glass(app);
         }
