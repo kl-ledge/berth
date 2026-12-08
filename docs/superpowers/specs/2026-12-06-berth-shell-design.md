@@ -71,7 +71,7 @@ Risque à lever au lot 1 : dans une fenêtre transparente, le flou CSS ne floute
 Mesuré et livré au lot 1 (ADR 0004, décision du propriétaire « Acrylique + verre liquide ») :
 - Les deux valeurs de verre utilisent l'acrylique de Windows (DWMSBT_TRANSIENTWINDOW), gardé actif en permanence. Mica et le flou « blur » sont écartés.
 - Pour une tuile de verre, la fenêtre se réduit à la carte (pas de marge d'ombre). L'ombre est celle de DWM.
-- En opaque, l'ombre de la carte (`0 4px 12px -6px`, noir à 60 %) tient dans une marge de 6, 3, 6 et 10 px, soit sa moitié de la gouttière de 14 px : les fenêtres et les ombres de deux tuiles voisines ne se chevauchent plus.
+- En opaque, l'ombre de la carte (`0 4px 12px -6px`, noir à 60 %) tient dans une marge de 6, 2, 6 et 10 px, soit sa moitié de la gouttière de 14 px : les fenêtres et les ombres de deux tuiles voisines ne se chevauchent plus.
 - Les coins de verre font 8 px, ceux de DWM, au lieu de 20, à toute taille de widget : le rayon de la carte vaut 8 px divisés par le zoom des widgets, car DWM ne suit pas ce zoom. Une région arrondie à 20 px ne découpe pas l'acrylique.
 - Teintes livrées. Translucide : carte à 70 %. Verre liquide en clair : carte à 80 %. Verre liquide en sombre : #12100c à 90 %, avec un reflet à 135° deux fois plus léger. Le liseré est gardé.
 - Ces teintes du verre liquide visent un contraste d'au moins 4,5:1 pour l'encre 2. L'opaque reste inchangé.
@@ -283,7 +283,7 @@ Essai 0.0.4, vérifié par le banc `tools/win-test` (captures et mesures) :
 - Non vérifié : redémarrage d'Explorer, processus tué, jeu en plein écran exclusif, fenêtres qui refusent d'être redimensionnées.
 
 Lot 1, mesuré au banc pendant les tâches 7 à 15 et à la recette du 2026-12-06 (`docs/recette/lot-1.md`), sur Berth 0.1.0 :
-- Tuiles, une fenêtre par widget, en bas de pile : une petite tuile fait 204 × 224 px physiques à 125 % (carte 177 × 187 plus la marge de l'ombre) et 243 × 267 à 150 %. Avec l'échelle des widgets à 125 %, elle passe à 254 × 277 sur l'écran à 125 %. Le pas de la grille suit les deux échelles.
+- Tuiles, une fenêtre par widget, en bas de pile : une petite tuile opaque fait 194 × 204 px physiques à 125 % (carte 178 × 188 plus la marge de l'ombre) et 231 × 243 à 150 %. Avec l'échelle des widgets à 125 %, elle passe à 240 × 253 sur l'écran à 125 %. Le pas de la grille suit les deux échelles.
 - Glisser : le dépôt s'aligne sur la case visée ; sur une case occupée, la tuile va à la case libre la plus proche ; sur l'autre écran, elle prend la taille de cet écran et son identifiant d'écran est enregistré.
 - Win+D : les tuiles passent devant tant que le bureau a le premier plan, et repassent en bas de pile quand une autre fenêtre le prend. À la recette, une seule observation de ce retour : le client League of Legends s'est activé seul deux secondes après Win+D. Le second Win+D (retour des fenêtres) a été vu à la tâche 7, pas à la recette.
 - Redémarrage d'Explorer : la barre native revient en moins de 10 s. Les tuiles gardent leurs fenêtres et leur place, juste au-dessus de `Progman`, sans relancer Berth.

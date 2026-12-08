@@ -20,7 +20,7 @@ export function useRootSurface(surface: Surface | undefined): void {
  * @returns The left and top margin.
  */
 export function windowMargin(surface: Surface): { left: number; top: number } {
-  return surface === "opaque" ? { left: 6, top: 3 } : { left: 0, top: 0 };
+  return surface === "opaque" ? { left: 6, top: 2 } : { left: 0, top: 0 };
 }
 
 /**

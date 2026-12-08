@@ -6,7 +6,7 @@ Status: accepted. The owner saw the trial sheet (`docs/screens/surfaces/planche-
 
 ## Context
 
-Before this ADR the spec offered three surfaces: opaque (shipped), translucent (card at 70 %, 24 px blur) and liquid glass (card at 26 % dark / 10 % light, values replaced by the Decision below, 14 px saturated blur, 135° sheen, light top edge, white border at 26 %). In a transparent window CSS `backdrop-filter` only blurs the webview's own content, never the desktop behind it, so both values need Windows' own blur. That blur covers a window rectangle, while a tile is a card with a 20 px radius inside a window that also holds its shadow margin (10, 6, 10, 22 logical px).
+Before this ADR the spec offered three surfaces: opaque (shipped), translucent (card at 70 %, 24 px blur) and liquid glass (card at 26 % dark / 10 % light, values replaced by the Decision below, 14 px saturated blur, 135° sheen, light top edge, white border at 26 %). In a transparent window CSS `backdrop-filter` only blurs the webview's own content, never the desktop behind it, so both values need Windows' own blur. That blur covers a window rectangle, while a tile is a card with a 20 px radius inside a window that also holds its shadow margin (10, 6, 10, 22 logical px; now (6, 2, 6, 10), PR #56).
 
 ## What was tried (trial, task 15 steps 1 to 3)
 
