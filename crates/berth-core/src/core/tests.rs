@@ -167,17 +167,17 @@ fn drop_window_at_adds_the_target_monitors_shadow_margin() {
     let a = c
         .add(WidgetKind::from_static("clock"), Size::Small, None)
         .unwrap();
-    // At 1.25 the margin is (13, 8): window x 309 puts the tile at 322, x 310 at 323.
+    // At 1.25 the margin is (8, 4): window x 314 puts the tile at 322, x 315 at 323.
     assert_eq!(
-        c.drop_window_at(a, &mid("a"), (309, 7)).unwrap(),
+        c.drop_window_at(a, &mid("a"), (314, 7)).unwrap(),
         cell(1, 0)
     );
     assert_eq!(
-        c.drop_window_at(a, &mid("a"), (310, 7)).unwrap(),
+        c.drop_window_at(a, &mid("a"), (315, 7)).unwrap(),
         cell(2, 0)
     );
-    // At 1.5 the margin is (15, 9); origin (36, 18), pitch (234, 246).
-    let got = c.drop_window_at(a, &mid("p"), (36 + 2 * 234 - 15, 18 + 3 * 246 - 9));
+    // At 1.5 the margin is (9, 5); origin (36, 18), pitch (234, 246).
+    let got = c.drop_window_at(a, &mid("p"), (36 + 2 * 234 - 9, 18 + 3 * 246 - 5));
     assert_eq!(got.unwrap(), cell(2, 3));
     assert_eq!(c.settings().instances[0].monitor, mid("p"));
 }
@@ -211,7 +211,7 @@ fn set_surface_changes_the_windows_not_the_cells() {
     assert_eq!(glass.cell, opaque.cell);
     assert_eq!(
         (glass.window.x, glass.window.w),
-        (opaque.window.x + 13, opaque.window.w - 26)
+        (opaque.window.x + 8, opaque.window.w - 16)
     );
 }
 
@@ -222,7 +222,7 @@ fn drop_window_at_unknown_monitor_uses_the_primary_margin() {
         .add(WidgetKind::from_static("clock"), Size::Small, None)
         .unwrap();
     assert_eq!(
-        c.drop_window_at(a, &mid("gone"), (310, 7)).unwrap(),
+        c.drop_window_at(a, &mid("gone"), (315, 7)).unwrap(),
         cell(2, 0)
     );
 }

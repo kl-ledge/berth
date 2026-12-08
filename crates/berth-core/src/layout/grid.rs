@@ -8,7 +8,11 @@ use serde::{Deserialize, Serialize};
 use crate::settings::Surface;
 
 /// Shadow margin around a tile (left, top, right, bottom), in logical pixels.
-pub const SHADOW_MARGIN: (i32, i32, i32, i32) = (10, 6, 10, 22);
+///
+/// It holds the card's CSS shadow (`.berth-tile` in `berth.css`) and stays within the
+/// gutter: left plus right, and top plus bottom, are below the 14 px gutter so that the windows
+/// of neighbouring tiles never overlap, with room for rounding at any scale.
+pub const SHADOW_MARGIN: (i32, i32, i32, i32) = (6, 3, 6, 10);
 
 /// Margin between a tile's card and its window edge for `surface`, in logical pixels
 /// (left, top, right, bottom).
@@ -215,12 +219,41 @@ mod tests {
         assert_eq!(
             win,
             Rect {
-                x: 17,
-                y: 47,
-                w: 178 + 13 + 13,
-                h: 188 + 8 + 28
+                x: 22,
+                y: 51,
+                w: 178 + 8 + 8,
+                h: 188 + 4 + 13
             }
         );
+    }
+
+    #[test]
+    fn neighbouring_opaque_tile_windows_do_not_overlap() {
+        // Each window holds its card's shadow: overlapping windows cut a neighbour's shadow.
+        for dpi in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            for pct in [80, 100, 105, 150] {
+                let g = Grid::for_work_area(
+                    Rect {
+                        x: 0,
+                        y: 40,
+                        w: 3840,
+                        h: 2025,
+                    },
+                    dpi,
+                    pct,
+                );
+                let win = |col, row| g.window_rect(Cell { col, row }, Size::Small, Surface::Opaque);
+                let (a, right, below) = (win(0, 0), win(1, 0), win(0, 1));
+                assert!(
+                    a.x + a.w <= right.x,
+                    "{dpi} {pct}%: {a:?} overlaps {right:?}"
+                );
+                assert!(
+                    a.y + a.h <= below.y,
+                    "{dpi} {pct}%: {a:?} overlaps {below:?}"
+                );
+            }
+        }
     }
 
     #[test]

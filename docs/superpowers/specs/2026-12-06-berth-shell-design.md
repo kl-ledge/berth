@@ -71,6 +71,7 @@ Risque à lever au lot 1 : dans une fenêtre transparente, le flou CSS ne floute
 Mesuré et livré au lot 1 (ADR 0004, décision du propriétaire « Acrylique + verre liquide ») :
 - Les deux valeurs de verre utilisent l'acrylique de Windows (DWMSBT_TRANSIENTWINDOW), gardé actif en permanence. Mica et le flou « blur » sont écartés.
 - Pour une tuile de verre, la fenêtre se réduit à la carte (pas de marge d'ombre). L'ombre est celle de DWM.
+- En opaque, l'ombre de la carte (`0 4px 12px -6px`, noir à 60 %) tient dans une marge de 6, 3, 6 et 10 px, soit sa moitié de la gouttière de 14 px : les fenêtres et les ombres de deux tuiles voisines ne se chevauchent plus.
 - Les coins de verre font 8 px, ceux de DWM, au lieu de 20, à toute taille de widget : le rayon de la carte vaut 8 px divisés par le zoom des widgets, car DWM ne suit pas ce zoom. Une région arrondie à 20 px ne découpe pas l'acrylique.
 - Teintes livrées. Translucide : carte à 70 %. Verre liquide en clair : carte à 80 %. Verre liquide en sombre : #12100c à 90 %, avec un reflet à 135° deux fois plus léger. Le liseré est gardé.
 - Ces teintes du verre liquide visent un contraste d'au moins 4,5:1 pour l'encre 2. L'opaque reste inchangé.
