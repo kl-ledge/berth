@@ -56,7 +56,7 @@ Run the narrowest command that covers the change. `tools/check.sh` is the full p
 | `cargo test -p berth-shell` and `cargo clippy -p berth-shell --all-targets -- -D warnings` | Windows only. On Linux the crate does not compile: `lib.rs` declares `mod task_windows` without `cfg(windows)`. |
 | `pnpm -r exec tsc --noEmit` | any OS, from the root. Verified. |
 | `pnpm exec eslint .` | any OS. Verified. Ignores `docs/`, `tools/`, `dist/`, `target/`. |
-| `pnpm -r test` | Vitest. Verified: `@berth/widgets` 117, `@berth/app` 311. |
+| `pnpm -r test` | Vitest. Verified: `@berth/widgets` 117, `@berth/app` 313. |
 | `pnpm --filter @berth/widgets test` / `pnpm --filter @berth/app test` | same tests, one package. Verified. |
 | `pnpm exec typedoc` | writes `target/typedoc`, warnings are errors. Verified. |
 | `pnpm --filter @berth/app dev` | Vite on port 1420 (`strictPort`). Verified: HTTP 200. This is the webview only, not the shell. |
