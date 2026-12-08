@@ -99,3 +99,22 @@ Mesures en pixels physiques, sur le cadre visible DWM. Sur le principal, la zone
   - Démarrer qui reste fermé au relâchement de Win ;
   - Win+Maj+← et → qui changent toujours d'écran ;
   - aucune touche qui reste enfoncée.
+
+## Vérification courte (issue #7)
+
+Date : 2026-12-08, sur la machine du propriétaire, avec la release installée et la marge du propriétaire (10). Mêmes écrans que plus haut. Fenêtres de test créées par le banc : deux formulaires WinForms *per-monitor v2*, `berth-bench-7` et `berth-bench-7b`. Avant chaque touche, `bt fg` devait rendre l'une d'elles.
+
+| # | Scénario | Attendu | Observé | Capture |
+|---|---|---|---|---|
+| 1 | Fenêtre agrandie, premier Ctrl Alt ← | `(12,52 1902x2011)` dès le premier appui | `(12,52 1902x2011)` au premier appui. Le défaut 1 (constat 2) est corrigé | preuve : `bt wins` |
+| 2 | Restaurer une fenêtre agrandie | Le dock revient | Dock caché tant que la fenêtre est agrandie, visible après la restauration | preuve : `bt wins` |
+| 3 | Fenêtre déjà agrandie au moment où elle passe au premier plan, puis restaurée | Le dock revient | Seconde fenêtre agrandie, premier plan rendu par Alt+Tab : dock caché ; restaurée : dock visible. Le défaut 2 (constat 3) est corrigé | preuve : `bt wins` |
+| 4 | Curseur de marge de la page Fenêtres | La marge s'applique | Curseur poussé à 24 : `windowGap` vaut 24 dans `settings.json`, et Ctrl Alt ← pose la fenêtre à `(30,70 1875x1975)`. Marge remise à 10 ensuite | `l6-c7-gap24.png` |
+| 5 | Win+↑ et Win+↓ | Restent ceux de Windows | Win+↑ agrandit, Win+↓ restaure | preuve : `bt wins` |
+| 6 | Win+← et Win+→ par le crochet | Moitiés ; Démarrer fermé ; aucune touche bloquée | **Non vérifiable au banc** : le crochet laisse passer toute touche injectée (`win_arrows.rs`, test `an_injected_event_always_passes`), donc la fenêtre ne bouge pas sous `bt key`. C'est voulu : la touche neutre de Berth est elle-même injectée | — |
+
+À faire par le propriétaire, au clavier physique :
+- Win+← et Win+→ donnent les moitiés ;
+- Démarrer ne s'ouvre pas au relâchement de Win ;
+- aucune touche ne reste enfoncée ;
+- Win+Maj+← et → changent toujours la fenêtre d'écran.
