@@ -61,3 +61,59 @@ fn modifiers_follow_the_chord() {
         MOD_CONTROL | MOD_ALT | MOD_NOREPEAT
     );
 }
+
+#[test]
+fn a_chord_is_named_with_its_modifiers_and_key() {
+    assert_eq!(label(ctrl_alt(0x54)), "Ctrl+Alt+T");
+    assert_eq!(label(ctrl_alt(0x37)), "Ctrl+Alt+7");
+    assert_eq!(label(ctrl_alt(0x25)), "Ctrl+Alt+Left");
+    let all = Chord {
+        ctrl: true,
+        alt: true,
+        shift: true,
+        win: true,
+        key: VK_F13,
+    };
+    assert_eq!(label(all), "Ctrl+Alt+Shift+Win+F13");
+    assert_eq!(label(ctrl_alt(0x2E)), "Ctrl+Alt+0x2e");
+}
+
+const TAKEN: i32 = 0x8007_0581_u32 as i32;
+const DENIED: i32 = 0x8007_0005_u32 as i32;
+
+#[test]
+fn a_refusal_is_logged_once_however_often_it_is_registered_again() {
+    let mut refusals = Refusals::new();
+    assert!(refusals.note(ctrl_alt(0x54), Err(TAKEN)));
+    assert!(!refusals.note(ctrl_alt(0x54), Err(TAKEN)));
+    assert!(!refusals.note(ctrl_alt(0x54), Err(TAKEN)));
+}
+
+#[test]
+fn each_refused_chord_gets_its_own_line() {
+    let mut refusals = Refusals::new();
+    assert!(refusals.note(ctrl_alt(0x54), Err(TAKEN)));
+    assert!(refusals.note(ctrl_alt(0x44), Err(TAKEN)));
+}
+
+#[test]
+fn a_new_error_for_the_same_chord_is_logged() {
+    let mut refusals = Refusals::new();
+    assert!(refusals.note(ctrl_alt(0x54), Err(TAKEN)));
+    assert!(refusals.note(ctrl_alt(0x54), Err(DENIED)));
+    assert!(!refusals.note(ctrl_alt(0x54), Err(DENIED)));
+}
+
+#[test]
+fn a_chord_refused_again_after_registering_is_logged_again() {
+    let mut refusals = Refusals::new();
+    assert!(!refusals.note(ctrl_alt(0x54), Ok(())));
+    assert!(refusals.note(ctrl_alt(0x54), Err(TAKEN)));
+    assert!(!refusals.note(ctrl_alt(0x54), Ok(())));
+    assert!(refusals.note(ctrl_alt(0x54), Err(TAKEN)));
+}
+
+#[test]
+fn the_taken_error_code_is_the_one_windows_returns() {
+    assert_eq!(ERROR_HOTKEY_ALREADY_REGISTERED.to_hresult().0, TAKEN);
+}

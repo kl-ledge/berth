@@ -7,10 +7,12 @@
 //! Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-registerhotkey>
 //!
 //! It knows no chord of its own and decides nothing about a press: the caller does.
+//! Each chord Windows refuses, another application's included, gets one line in the run
+//! log with its error; registering it again and being refused the same way adds none.
 //! Alt+Space keeps its own thread in [`crate::Hotkey`].
 
 use std::cell::RefCell;
-use std::sync::mpsc;
+use std::sync::{mpsc, Mutex};
 use std::thread::{self, JoinHandle};
 
 use windows::core::h;
@@ -67,7 +69,8 @@ impl HotkeySet {
     /// `on_press` on that thread with the chord's index in `chords` at each press.
     ///
     /// Also returns the indices of the chords that could not be registered, mostly because
-    /// another application holds them; the others work.
+    /// another application holds them; the others work. Each refusal is written to the run
+    /// log once per process, however often it is registered again.
     ///
     /// Do not drop the set from inside `on_press`: `Drop` joins the hotkey thread, which
     /// would then wait for itself.
@@ -168,15 +171,95 @@ fn listen(chords: Vec<Chord>, on_press: Callback, ready: mpsc::Sender<Started>) 
                 u32::from(chord.key),
             )
         };
+        let outcome = registered
+            .as_ref()
+            .map(|_| ())
+            .map_err(|error| error.code().0);
+        let new = LOGGED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .note(chord, outcome);
         if let Err(error) = registered {
-            if error.code() != ERROR_HOTKEY_ALREADY_REGISTERED.to_hresult() {
-                log_line(&format!("hotkeys: cannot register {chord:?}: {error}"));
+            if new {
+                log_refusal(chord, &error);
             }
             taken.push(index);
         }
     }
     let _ = ready.send(Ok((window.0 as isize, taken)));
     pump();
+}
+
+/// The refusals already in the run log, for the process's life: every [`HotkeySet`]
+/// shares it, so a set registered again does not repeat them.
+static LOGGED: Mutex<Refusals> = Mutex::new(Refusals::new());
+
+/// Which chords were refused, and with which error code, since they last registered.
+struct Refusals(Vec<(Chord, i32)>);
+
+impl Refusals {
+    const fn new() -> Self {
+        Refusals(Vec::new())
+    }
+
+    /// Records how registering `chord` went (`Err` holds the error's code) and says
+    /// whether it is a refusal not logged yet: a first one, or one with another error.
+    /// A chord that registers is forgotten, so a later refusal is logged again.
+    fn note(&mut self, chord: Chord, outcome: Result<(), i32>) -> bool {
+        match outcome {
+            Ok(()) => {
+                self.0.retain(|(known, _)| *known != chord);
+                false
+            }
+            Err(code) if self.0.contains(&(chord, code)) => false,
+            Err(code) => {
+                self.0.retain(|(known, _)| *known != chord);
+                self.0.push((chord, code));
+                true
+            }
+        }
+    }
+}
+
+/// Writes the run-log line of a chord Windows refused.
+fn log_refusal(chord: Chord, error: &windows::core::Error) {
+    let why = if error.code() == ERROR_HOTKEY_ALREADY_REGISTERED.to_hresult() {
+        ", another application holds it"
+    } else {
+        ""
+    };
+    log_line(&format!(
+        "hotkeys: cannot register {} (key {:#04x}){why}: {error}",
+        label(chord),
+        chord.key
+    ));
+}
+
+/// The chord as a person reads it, such as `Ctrl+Alt+T`. Letters, digits, arrows and
+/// F1 to F24 are named; any other key is its virtual-key code in hex.
+/// Source: <https://learn.microsoft.com/windows/win32/inputdev/virtual-key-codes>
+fn label(chord: Chord) -> String {
+    let key = match chord.key {
+        0x25 => "Left".to_string(),
+        0x26 => "Up".to_string(),
+        0x27 => "Right".to_string(),
+        0x28 => "Down".to_string(),
+        code @ (0x30..=0x39 | 0x41..=0x5A) => char::from(code as u8).to_string(),
+        code @ 0x70..=0x87 => format!("F{}", code - 0x6F),
+        code => format!("{code:#04x}"),
+    };
+    [
+        (chord.ctrl, "Ctrl"),
+        (chord.alt, "Alt"),
+        (chord.shift, "Shift"),
+        (chord.win, "Win"),
+    ]
+    .into_iter()
+    .filter(|(held, _)| *held)
+    .map(|(_, name)| name)
+    .chain(std::iter::once(key.as_str()))
+    .collect::<Vec<_>>()
+    .join("+")
 }
 
 /// The hotkey identifier of the chord at `index`: ids start at 1 within the window.
