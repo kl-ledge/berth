@@ -38,6 +38,7 @@ mod status;
 mod surface;
 mod taskbar;
 mod tray;
+mod update;
 mod weather_http;
 mod windows;
 
@@ -64,12 +65,14 @@ fn main() {
             let app = app.clone();
             tauri::async_runtime::spawn(async move { windows::open_settings_later(&app, None) });
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
             commands::set_autostart,
             commands::open_settings,
             commands::close_settings,
             commands::quit,
+            commands::install_update,
             commands::widgets::widget_grab,
             commands::widgets::widget_add,
             commands::widgets::widget_remove,

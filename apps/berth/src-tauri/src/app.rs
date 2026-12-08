@@ -168,6 +168,7 @@ pub fn setup(app: &mut App) {
     }
     app.manage(WeatherHttp::new());
     weather_http::spawn_refresh(app.handle().clone());
+    crate::update::start(app.handle());
     media::start(app.handle());
     tray::start(app.handle());
     dock::running::start(app.handle());

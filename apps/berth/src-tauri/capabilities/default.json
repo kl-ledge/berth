@@ -22,6 +22,7 @@
     "allow-widget-action",
     "allow-open-settings",
     "allow-quit",
+    "allow-install-update",
     "allow-open-menu",
     "allow-show-menu",
     "allow-close-menu",
