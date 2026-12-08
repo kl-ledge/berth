@@ -240,3 +240,15 @@ fn fullscreen_primary_hides_the_dock() {
     c.set_fullscreen_hides_bar(false);
     assert!(c.dock_layout().visible);
 }
+
+#[test]
+fn an_app_joining_the_dock_leaves_its_window_where_it_stands() {
+    // Moving the window for a wider shell showed one frame of the old picture at the new,
+    // recentred origin, 27 px aside at 125 % (issue #36): the window must not move at all.
+    let mut core = core(vec![entry("a")], &[]);
+    let before = core.dock_layout();
+    core.set_running(vec![open("b"), open("c")]);
+    let after = core.dock_layout();
+    assert_eq!(after.rect, before.rect);
+    assert_eq!(after.hover_rect, before.hover_rect);
+}

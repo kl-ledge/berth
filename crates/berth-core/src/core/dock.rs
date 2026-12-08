@@ -6,8 +6,8 @@
 use std::collections::HashSet;
 
 use crate::dock::{
-    dock_rect, dock_reserve, dock_view, hover_rect, normalize, shell_width, AppKey, DockEntry,
-    DockItemView, DockView, RunningApp,
+    dock_rect, dock_reserve, dock_view, hover_rect, normalize, AppKey, DockEntry, DockItemView,
+    DockView, RunningApp,
 };
 use crate::layout::{MonitorId, Rect};
 use crate::settings::{DOCK_GAP_MAX, DOCK_GAP_MIN, DOCK_PCT_MAX, DOCK_PCT_MIN};
@@ -22,8 +22,9 @@ pub struct DockPlacement {
     /// The dock's strip at the bottom of the monitor, in physical pixels: what the free
     /// zone and the tile grids stop above, shown or not.
     pub reserve: Rect,
-    /// The dock at rest: the window's width over the strip. The window itself stands
-    /// on [`DockPlacement::hover_rect`]; this is the base that rectangle is raised from.
+    /// The dock at rest: the whole strip, whatever the shell's width, so that the window
+    /// does not move when an app joins or leaves (issue #36). The window itself stands on
+    /// [`DockPlacement::hover_rect`]; this is the base that rectangle is raised from.
     pub rect: Rect,
     /// The dock window's rectangle: [`DockPlacement::rect`] raised, same bottom edge,
     /// with room for the magnified icons and their names (ADR 0007).
@@ -39,12 +40,11 @@ impl Core {
     pub fn dock_layout(&self) -> DockPlacement {
         let m = self.primary();
         let pct = self.settings.dock_pct;
-        let shell_w = shell_width(&self.dock_items(), pct, self.settings.dock_gap);
         DockPlacement {
             monitor: m.id.clone(),
             reserve: dock_reserve(m, pct),
-            rect: dock_rect(m, shell_w, pct),
-            hover_rect: hover_rect(m, shell_w, pct),
+            rect: dock_rect(m, pct),
+            hover_rect: hover_rect(m, pct),
             visible: !(self.dock_hidden_for_fullscreen()
                 || (self.maximized_on.as_ref() == Some(&m.id) && !self.dock_revealed)),
         }

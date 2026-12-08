@@ -1,7 +1,7 @@
 /* The dock, after the mockup (docs/mockups/berth-proto.dc.html, berth-proto-clair.dc.html):
    opaque pill 22 px radius, 1 px hairline, floating 10 px above the bottom edge; padding
    0 16 13, so the shell is icon + 26 high and icons rise above it when magnified. The
-   widths match `berth-core::dock::geometry::shell_width`, which sizes the window: the
+   widths match `berth-core::dock::geometry::shell_width`: the
    hairline is a ring, not a border, and the separator is 9 px wide. */
 .berth-dock {
   position: fixed;
@@ -117,8 +117,8 @@
   line-height: 1;
 }
 
-/* The name above the hovered icon; the window stands tall enough for it (ADR 0007), but only
-   round(1.1 × icon) beyond the shell, so `--tip-shift` (tip.ts) moves it inward at the sides. */
+/* The name above the hovered icon; the window stands tall enough for it (ADR 0007) and spans
+   the screen (ADR 0013); `--tip-shift` (tip.ts) moves it inward near the screen's sides. */
 .dk .tip {
   position: absolute;
   left: 50%;
