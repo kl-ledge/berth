@@ -1,0 +1,299 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { AppKey, Coords, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
+
+/** Why the core refused an intent; nothing changed. */
+export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind";
+
+/** Why a place search failed: the request or its answer did not go through. */
+export type SearchError = "offline";
+
+/** A page of the settings window. */
+export type SettingsPage = "appearance" | "topbar" | "dock" | "widgets" | "weather" | "aircraft" | "windows" | "general" | "about";
+
+/** What the one menu window opens on: a desktop tile, a dock app, or the dock's background. */
+export type MenuTarget = { kind: "tile"; id: number } | { kind: "dockApp"; key: AppKey } | { kind: "dockBackground" };
+
+/** The size of a menu's card, in CSS pixels, which the menu window is fitted to. */
+export interface CardSize {
+  /** Width of the card. */
+  width: number;
+  /** Height of the card. */
+  height: number;
+}
+
+/** A Windows Settings page the control center links to. */
+export type SystemPage = "sound" | "volumeMixer" | "network" | "bluetooth" | "notifications";
+
+/** A click on a notification icon. */
+export type TrayButton = "left" | "right" | "double";
+
+/** An action of the active application's menu, on the window in front. */
+export type AppAction =
+  | "minimize"
+  | "toggleMaximize"
+  | "fullscreen"
+  | "snapLeft"
+  | "snapRight"
+  | "close"
+  | "quitApp"
+  | "help";
+
+/** An action of the session menu; restart and shut down ask first. */
+export type SessionAction = "openRecycleBin" | "emptyRecycleBin" | "lock" | "sleep" | "restart" | "shutDown";
+
+/** A window of an application, as the active application's menu or the dock lists it. */
+export interface AppWindowItem {
+  /** Id to pass to {@link intents.appActivate} or {@link intents.dockActivateWindow}, valid until the next list. */
+  id: number;
+  /** The window's title. */
+  title: string;
+  /** Whether it is the window in front. */
+  current: boolean;
+}
+
+/**
+ * Why `appActivate` or `dockActivateWindow` did nothing: the id is from an older list, or
+ * (for `appActivate`) another application is in front.
+ */
+export type ActivateRefusal = "staleWindow";
+
+/** The kind of a search result, which is also the group it is listed in. */
+export type Kind = "app" | "setting" | "file" | "calc" | "web";
+
+/** One search result. */
+export interface Hit {
+  /** Opaque key to pass to {@link intents.searchOpen}; unique among the results of a query. */
+  key: string;
+  /** Its kind. */
+  kind: Kind;
+  /** The text of the row. */
+  title: string;
+  /** A secondary text: a file's folder, a calculation's input, « Réglages » for a setting. */
+  subtitle: string | null;
+  /** Icon to ask {@link intents.searchIcon} for; only applications carry one. */
+  iconId: string | null;
+}
+
+/** The results of one kind, best first. */
+export interface Group {
+  /** The kind of every hit of the group. */
+  kind: Kind;
+  /** Its hits. */
+  hits: Hit[];
+}
+
+/** The answer to a query, tagged with the id the view sent. */
+export interface Results {
+  /** The id of the query this answers. */
+  queryId: number;
+  /** The best result, not repeated in its group; never a file. */
+  top: Hit | null;
+  /** The groups, in display order, none empty. */
+  groups: Group[];
+}
+
+/** Why `searchOpen` did nothing: the key is not among the latest results, or Windows could not open it. */
+export type SearchRefusal = "unknownResult" | "failed";
+
+/**
+ * The dock shell's rectangle in logical px from the dock view's top-left, with the view's
+ * height at the measure: Rust anchors it on the window's bottom edge, which stays put
+ * while the window grows upwards under the pointer.
+ */
+export interface ShellRect {
+  /** Left edge. */
+  x: number;
+  /** Top edge. */
+  y: number;
+  /** Width. */
+  width: number;
+  /** Height. */
+  height: number;
+  /** Height of the whole dock view. */
+  viewHeight: number;
+}
+
+/**
+ * Where a shell report stands among the dock view's reports: reports may reach Rust out
+ * of order, and within a session Rust keeps the one counted last; a new session (the view
+ * reloaded) is always heard.
+ */
+export interface ReportStamp {
+  /** Random id of the view's document, drawn once per load. */
+  session: string;
+  /** Count of the document's reports, growing from 1. */
+  seq: number;
+}
+
+/**
+ * The only way a view talks to Rust: one function per registered command,
+ * with the command's own argument names.
+ */
+export const intents = {
+  /** Returns the current snapshot, for a first paint. */
+  getSnapshot: () => invoke<unknown>("get_snapshot") as Promise<Snapshot>,
+  /** Starts dragging tile `id` with the cursor. */
+  grab: (id: number) => invoke<void>("widget_grab", { id }),
+  /** Adds a tile at the first free cell; resolves to its id. */
+  add: (kind: WidgetKind, size: WidgetSize) => invoke<number>("widget_add", { kind, size }),
+  /** Removes tile `id`. */
+  remove: (id: number) => invoke<void>("widget_remove", { id }),
+  /** Changes the size of tile `id`. */
+  resize: (id: number, size: WidgetSize) => invoke<void>("widget_resize", { id, size }),
+  /** Locks or unlocks the layout. */
+  setLocked: (locked: boolean) => invoke<void>("set_locked", { locked }),
+  /** Sets the tile surface style. */
+  setSurface: (surface: Surface) => invoke<void>("set_surface", { surface }),
+  /** Sets the widget scale in percent. */
+  setWidgetPct: (pct: number) => invoke<void>("set_widget_pct", { pct }),
+  /** Turns start-with-Windows on or off. */
+  setAutostart: (on: boolean) => invoke<void>("set_autostart", { on }),
+  /** Looks up places matching `query`; rejects with {@link SearchError} when offline. */
+  weatherSearch: (query: string) => invoke<Place[]>("weather_search", { query }),
+  /** Chooses the weather place, or clears it with `null`; the forecast refreshes. */
+  weatherSetPlace: (place: Place | null) => invoke<void>("weather_set_place", { place }),
+  /** Sends a transport command to the player of the system media session. */
+  mediaCommand: (action: MediaCommand) => invoke<void>("media_command", { action }),
+  /** The cover with id `id` as a data URL; `null` once another cover is current. */
+  mediaArt: (id: string) => invoke<string | null>("media_art", { id }),
+  /** Sends action `name` of tile `tile`, a widget of kind `kind`, to the widget's source. */
+  widgetAction: (kind: string, tile: number, name: string, payload: unknown) =>
+    invoke<void>("widget_action", { kind, tile, name, payload }),
+  /**
+   * Shows and focuses the settings window. With `page`, on that page; without, a new
+   * window opens on Appearance and an open one keeps its page.
+   */
+  openSettings: (page?: SettingsPage) => invoke<void>("open_settings", { page }),
+  /** Hides the settings window, which keeps its page. */
+  closeSettings: () => invoke<void>("close_settings"),
+  /** Quits Berth. */
+  quit: () => invoke<void>("quit"),
+  /**
+   * Installs the downloaded update: Berth quits, the installer runs, then starts the new
+   * version. Does nothing when no update is ready.
+   */
+  installUpdate: () => invoke<void>("install_update"),
+  /**
+   * Opens the menu of `target` at the cursor; rejects with {@link Refusal} `"unknownInstance"`
+   * for an unknown tile, `"unknownApp"` for an app neither pinned nor running.
+   */
+  openMenu: (target: MenuTarget) => invoke<void>("open_menu", { target }),
+  /**
+   * Fits the menu window to `card`, then shows and focuses it, once the menu view has drawn
+   * `target`; Rust answers an outdated target by sending the latest opening again.
+   */
+  showMenu: (target: MenuTarget, card: CardSize) => invoke<void>("show_menu", { target, card }),
+  /** Hides the menu window. */
+  closeMenu: () => invoke<void>("close_menu"),
+  /**
+   * Opens or closes the panel area of the calling bar window: open, it grows over the
+   * screen and takes the keyboard; closed, it gives the foreground back.
+   */
+  barPanel: (open: boolean) => invoke<void>("bar_panel", { open }),
+  /** Whether Windows' acrylic is behind the calling bar window now. */
+  barGlass: () => invoke<boolean>("bar_glass"),
+  /**
+   * Closes the panel area of the calling bar window without giving the foreground back:
+   * a Windows Settings page was just opened from it and must come to the front.
+   */
+  foldBarPanelForPage: () => invoke<void>("bar_panel", { open: false, giveBack: false }),
+  /** Sets the top bar scale in percent; the core snaps it to steps of 5 within 75..150. */
+  setBarPct: (pct: number) => invoke<void>("set_bar_pct", { pct }),
+  /** Sets the dock scale in percent; the core snaps it to steps of 5 within 75..150. */
+  setDockPct: (pct: number) => invoke<void>("set_dock_pct", { pct }),
+  /** Sets the gap between dock icons in pixels; the core clamps it to 4..24. */
+  setDockGap: (gap: number) => invoke<void>("set_dock_gap", { gap }),
+  /** Turns the dock magnification under the pointer on or off. */
+  setDockMagnify: (on: boolean) => invoke<void>("set_dock_magnify", { on }),
+  /** Sets the margin around windows placed by Berth in pixels; the core clamps it to 0..24. */
+  setWindowGap: (gap: number) => invoke<void>("set_window_gap", { gap }),
+  /** Sets whether the aircraft widget follows the weather place, the house's position and the radius in km. */
+  setAircraft: (followWeather: boolean, position: Coords | null, radiusKm: number) =>
+    invoke<void>("set_aircraft", { followWeather, position, radiusKm }),
+  /** Sets the adsb.lol key; `null` or blank removes it. */
+  setAircraftKey: (key: string | null) => invoke<void>("set_aircraft_key", { key }),
+  /** Chooses whether a fullscreen window hides the bar on its monitor. */
+  setFullscreenHidesBar: (on: boolean) => invoke<void>("set_fullscreen_hides_bar", { on }),
+  /** Sets the default output's volume in percent; over 100 counts as 100. */
+  setVolume: (percent: number) => invoke<void>("set_volume", { percent }),
+  /** Makes the output with endpoint id `id` the default one; an unknown id is ignored. */
+  setAudioOutput: (id: string) => invoke<void>("set_audio_output", { id }),
+  /** Switches the Bluetooth radio on or off. */
+  setBluetooth: (on: boolean) => invoke<void>("set_bluetooth", { on }),
+  /** Switches apps and the system to the dark theme or back. */
+  setDarkMode: (on: boolean) => invoke<void>("set_dark_mode", { on }),
+  /**
+   * Sets the brightness of the calling bar's screen in percent; ignored while that screen
+   * is not read yet or has no DDC/CI. The snapshot brings the new level.
+   */
+  setBrightness: (percent: number) => invoke<void>("set_brightness", { percent }),
+  /** Reads the brightness of the calling bar's screen again; the snapshot brings it. */
+  readBrightness: () => invoke<void>("read_brightness"),
+  /** Opens a Windows Settings page without waiting for it. */
+  openSystemPage: (page: SystemPage) => invoke<void>("open_system_page", { page }),
+  /** Pins the notification icon `key` to the bar, or moves it back to the overflow. */
+  trayPin: (key: string, pinned: boolean) => invoke<void>("tray_pin", { key, pinned }),
+  /** Sends a click to the notification icon `key`, at the cursor; an unknown key is ignored. */
+  trayClick: (key: string, button: TrayButton) => invoke<void>("tray_click", { key, button }),
+  /** The tray image with id `id` as a data URL; `null` once no icon uses it. */
+  trayImage: (id: string) => invoke<string | null>("tray_image", { id }),
+  /** The active application's icon with id `id` as a data URL; `null` once another application is in front. */
+  appIcon: (id: string) => invoke<string | null>("app_icon", { id }),
+  /** Performs `action` on the window in front. */
+  appAction: (action: AppAction) => invoke<void>("app_action", { action }),
+  /** Whether the window in front is maximized. */
+  appMaximized: () => invoke<boolean>("app_maximized"),
+  /** Lists the active application's windows; the ids are valid until the next call. */
+  appWindows: () => invoke<AppWindowItem[]>("app_windows"),
+  /** Brings forward window `id` of the last list; rejects with {@link ActivateRefusal} for a stale id. */
+  appActivate: (id: number) => invoke<void>("app_activate", { id }),
+  /** Performs a session action without waiting for it. */
+  sessionAction: (action: SessionAction) => invoke<void>("session_action", { action }),
+  /** Whether the Recycle Bin is empty; `true` when Windows cannot say. */
+  recycleBinIsEmpty: () => invoke<boolean>("recycle_bin_is_empty"),
+  /**
+   * Clicks the dock app `key`: launches it without a window, brings its topmost window
+   * forward, or minimizes it when it is in front; `newInstance` always launches. Rejects with
+   * {@link Refusal} `"unknownApp"` when the app is neither pinned nor running.
+   */
+  dockClick: (key: AppKey, newInstance: boolean) => invoke<void>("dock_click", { key, newInstance }),
+  /** The dock icon with id `id` as a data URL; `null` once no app uses it. */
+  dockIcon: (id: string) => invoke<string | null>("dock_icon", { id }),
+  /** Fits the glass plate behind the dock to its shell, `rect` in logical px of the dock view, stamped `stamp`. */
+  dockShell: (rect: ShellRect, stamp: ReportStamp) => invoke<void>("dock_shell", { rect, stamp }),
+  /** Whether Windows' acrylic stands behind the dock's shell now. */
+  dockGlass: () => invoke<boolean>("dock_glass"),
+  /** Pins the app `key` to the dock, or unpins it; rejects with {@link Refusal} for an unknown app. */
+  dockPin: (key: AppKey, pinned: boolean) => invoke<void>("dock_pin", { key, pinned }),
+  /** Adds or removes the separator after the pinned app `key`; rejects with {@link Refusal} when it is not pinned. */
+  dockSeparator: (key: AppKey, on: boolean) => invoke<void>("dock_separator", { key, on }),
+  /** Moves the app `key` to rank `to` among the pinned apps, pinning it if needed. */
+  dockMove: (key: AppKey, to: number) => invoke<void>("dock_move", { key, to }),
+  /** Lists the windows of the app `key`; the ids are valid until the next call. */
+  dockWindows: (key: AppKey) => invoke<AppWindowItem[]>("dock_windows", { key }),
+  /** Brings forward window `id` of the last dock list; rejects with {@link ActivateRefusal} for a stale id. */
+  dockActivateWindow: (id: number) => invoke<void>("dock_activate_window", { id }),
+  /** Asks every window of the app `key` to close. */
+  dockClose: (key: AppKey) => invoke<void>("dock_close", { key }),
+  /** Opens the search panel, or closes it when it is open. */
+  openSearch: () => invoke<void>("open_search"),
+  /** Answers `text` without files; the results carry `queryId` back. */
+  searchQuery: (queryId: number, text: string) => invoke<Results>("search_query", { queryId, text }),
+  /** Answers `text` with the indexed files too (from two characters on); the results carry `queryId` back. */
+  searchFiles: (queryId: number, text: string) => invoke<Results>("search_files", { queryId, text }),
+  /**
+   * Opens result `key`, or a file's folder with the file selected when `reveal`, and closes the
+   * panel; rejects with {@link SearchRefusal}.
+   */
+  searchOpen: (key: string, reveal: boolean) => invoke<void>("search_open", { key, reveal }),
+  /** Closes the search panel and gives the foreground back to the window that had it. */
+  searchClose: () => invoke<void>("search_close"),
+  /** Fits the search window to a card `height` logical px high, without its margins. */
+  searchResize: (height: number) => invoke<void>("search_resize", { height }),
+  /** Whether Windows' acrylic is behind the search window now. */
+  searchGlass: () => invoke<boolean>("search_glass"),
+  /** The application icon `id` of a result as a data URL, or `null` when there is none. */
+  searchIcon: (id: string) => invoke<string | null>("search_icon", { id }),
+  /** Turns the Alt+Space hotkey of the search on or off. */
+  setSearchHotkey: (on: boolean) => invoke<void>("set_search_hotkey", { on }),
+};

@@ -1,0 +1,103 @@
+/* The control center's slider; its empty track colour, --cc-off, comes from the panel (control.css). */
+/* The thick slider: 28 px, radius 14; coral up to the thumb's centre, then the empty track;
+   a 28 px white thumb; the pictogram at (8, 6), dark once the coral reaches under it. */
+.berth-cc-slider {
+  position: relative;
+  height: 28px;
+  border-radius: 14px;
+  background: linear-gradient(
+    to right,
+    var(--at-coral) calc(14px + (100% - 28px) * var(--v)),
+    var(--cc-off) calc(14px + (100% - 28px) * var(--v))
+  );
+}
+
+.berth-cc-slider[data-disabled="true"] {
+  opacity: 0.5;
+}
+
+.berth-cc-slider:has(input:focus-visible) {
+  outline: 2px solid var(--at-coral);
+  outline-offset: 2px;
+}
+
+.berth-cc-slider-icon {
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  display: flex;
+  color: var(--at-ink);
+  pointer-events: none;
+}
+
+.berth-cc-slider-icon[data-on-fill="true"] {
+  color: var(--cc-on-ink);
+}
+
+.berth-cc-slider input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: none;
+  cursor: default;
+}
+
+.berth-cc-slider input:focus-visible {
+  outline: none;
+}
+
+.berth-cc-slider input::-webkit-slider-runnable-track {
+  height: 28px;
+  background: none;
+}
+
+.berth-cc-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: white;
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.berth-cc-slider input:disabled::-webkit-slider-thumb {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+/* Forced colours: the fill and the thumb in system colours, an outline round the track. */
+@media (forced-colors: active) {
+  .berth-cc-slider:has(input:focus-visible) {
+    outline-color: Highlight;
+  }
+
+  .berth-cc-slider {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: linear-gradient(
+      to right,
+      Highlight calc(14px + (100% - 28px) * var(--v)),
+      Canvas calc(14px + (100% - 28px) * var(--v))
+    );
+  }
+
+  .berth-cc-slider-icon,
+  .berth-cc-slider-icon[data-on-fill="true"] {
+    color: CanvasText;
+  }
+
+  .berth-cc-slider input::-webkit-slider-thumb {
+    background: ButtonFace;
+    border: 2px solid ButtonText;
+  }
+
+  .berth-cc-slider[data-disabled="true"] {
+    opacity: 1;
+    border-color: GrayText;
+  }
+}

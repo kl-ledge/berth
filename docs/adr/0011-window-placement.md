@@ -1,0 +1,190 @@
+# 0011 — Window placement
+
+Status: written (lot 6, task 10; thirds added in lot 6 bis); measured at the acceptance run (task 11, `docs/recette/lot-6.md`) except the bench fixes (tasks 12 and 13) and the keyboard hook, which are checked on the installed build after the merge.
+
+## Context
+
+The owner asked Berth to place the window in front: halves, quarters, fill and centre, with an adjustable margin around and between windows, inside the free space between the top bar and the dock. The keyboard does it with Ctrl Alt + arrows and U I J K. A « Fenêtres » settings page holds the margin (spec, « Fenêtres »).
+
+On 2026-12-07 the owner settled two more points:
+
+1. **Mouse placement.** Dragging a window by its title bar to the left or right edge gives a half, to a corner a quarter, to the top edge fills. A preview shows the place before the drop, with the keyboard's margin. This replaces Windows' snapping while Berth runs, and Windows gets it back when Berth stops, even after a crash.
+2. **A maximized window has no margin.** It goes from under the bar to the bottom of the screen. The dock takes no room from it: it stops reserving its strip, hides while the window in front of its screen is maximized, and comes back when the pointer touches the bottom of the screen or when no maximized window is in front any more.
+
+Two things in place before this lot stood in the way:
+
+- **Windows' snapping** (`SPI_GETWINARRANGING`) shows its own preview and its snap layouts on the same gestures, and owns Win+arrows. Two snapping systems on one drag would fight.
+- **The dock was an app bar of the bottom edge** (ADR 0007). It reserved a full-width strip, so a maximized window stopped above it. That is what the second decision undoes.
+
+## Decision
+
+### Free zone and margin
+
+- **The free zone is computed in memory, not read from Windows** (Ruling 1). It is the work area, minus the dock's strip (`dock_reserve`) on the dock's screen (`berth_core::placement::free_zone`). Since the dock reserves nothing, the work area runs from under the bar to the bottom of the screen; another application's bottom app bar still shrinks it, and so is still respected.
+- The zone stops above the dock **while the dock exists, even hidden**, at its real size (`dock_reserve` at the current `dock_pct`) (Ruling 17). Without a dock it is the work area.
+- **The widget tiles use the same zone** (`layout::grid_of(monitor, widget_pct, dock)`), so no row of tiles sits under the dock.
+- **Margin** in physical pixels: `floor(gap × scale)` (`margin_px`). The prototype measured 12 px for 10 at 125 %, 15 at 150 %. The setting `windowGap` goes from 0 to 24, 10 by default (settings schema 5).
+
+### What is placed
+
+- **Maximized windows** (Ruling 7) are restored first (`ShowWindowAsync(SW_RESTORE)`), then placed with `SetWindowPos(SWP_ASYNCWINDOWPOS)`. Both go to the window's own thread queue, so a hung application never blocks Berth. A maximized window's invisible borders are not its restored ones (at the bench, 125 %: 9 px on every side maximized, 8/0/8/8 restored), and the restored ones cannot be read before the restore. So a shortcut or the application menu restores the window, polls every 10 ms, for 300 ms at most, until it is no longer maximized and has moved, then reads its geometry again and places it (`berth_shell::restore_and_wait`; on the hotkey thread, the Win+← → thread or a blocking task, never the main thread). A window still maximized after the bound is placed with its maximized borders, as before, with a log line. The drag, on the main thread, never waits.
+- **Never placed** (Ruling 8), by keyboard or mouse, in one predicate (`berth_shell::placeable`):
+  - Berth's own windows;
+  - the shell's (desktop, taskbars);
+  - a minimized, invisible or cloaked window;
+  - a fullscreen window;
+  - a window without a full system title bar (`WS_CAPTION`).
+- **Centre** (Ruling 5) keeps the size of the visible frame, reduced if needed to the free zone minus two margins, and puts the window in the middle of the free zone.
+- **Window that cannot be resized** (no `WS_THICKFRAME`, Ruling 6): it keeps its size and is centred in the place, bounded by the free zone.
+- **Which screen** (Ruling 9): the one holding most of the visible frame, else the primary. A key never moves a window to another screen.
+
+### Keyboard
+
+- **Chords** (Ruling 15): the Ctrl Alt chords go in one `HotkeySet`, registered with `RegisterHotKey` on a thread of its own, with `MOD_CONTROL | MOD_ALT | MOD_NOREPEAT`. A chord another application holds (some graphics drivers rotate the screen on Ctrl Alt + arrow) is listed in the snapshot (`WindowsView::taken`), and the « Fenêtres » page names it in one line. The others still work. There is no switch to turn them off: the mockup has none. `Hotkey::alt_space` (lot 5) stays as it is, so there are two hotkey threads.
+- **Win+← and Win+→ go through a low-level keyboard hook** (Ruling 18, asked by the owner; task 13 replaces the first design, which registered the four Win+arrows in the `HotkeySet`). The bench (task 11) found that `RegisterHotKey` refuses every Win+arrow, which Explorer holds, and that with snapping off Windows still handles Win+↑ and Win+↓ but no longer Win+← and Win+→. So:
+  - **Win+↑ and Win+↓ are left to Windows.** Berth registers and hooks nothing for them.
+  - **Win+← and Win+→** are taken by a `WH_KEYBOARD_LL` hook (`berth_shell::KeyboardHook`), installed only when Berth turned snapping off (`snapping_off`, the same condition as the drag), on a `berth-shell-keyboard` thread that pumps messages. Its callback only gives a verdict (`placement::win_arrows`, pure and tested): Win+← or → pressed with neither Shift, Ctrl nor Alt, not injected, on a window Berth may place, is swallowed and sent over a channel; the release of a swallowed arrow is swallowed too; a held arrow's repeats are swallowed and place nothing more; everything else passes, Win+Shift+← → (move to another screen) included. A `placement-win-arrows` thread receives the place and runs the path of Ctrl Alt ← and → (`press`, then `place`), which may wait up to 300 ms for a maximized window.
+  - **Start stays shut.** Windows opens Start on a Win press and release with no other key between, and the arrow it saw was swallowed. When Win is released after a swallow, the hook first sends a neutral key, `0xE8` (unassigned in Microsoft's virtual-key table), down and up with one `SendInput`, then lets the real release through. That is the design of AutoHotkey's `#MenuMaskKey`, which suggests `vkE8`: the mask key is the keypress between Win's press and release, and the release stays the user's. The hook passes every injected event (`LLKHF_INJECTED`), its own neutral key included. Sources: <https://learn.microsoft.com/windows/win32/inputdev/virtual-key-codes>, <https://www.autohotkey.com/docs/v1/lib/_MenuMaskKey.htm>.
+  - **Fallback if the bench shows Start opening** (scenario 15): whether Windows handles the neutral key, injected from inside the hook, before the real release it is holding is not documented. The fallback is to swallow Win's real key-up and send E8 down, E8 up and Win up in one `SendInput`, whose events no other input comes between; when fewer than three are sent, let the real key-up through instead, so Win can never stay down. It is the design PowerToys is reported to follow (not checked in its source).
+  - **Each arrow is followed through every event**, passed or not: the hook cannot tell a first press from an auto-repeat, so only a press of an arrow that was up may place, its repeats follow it, and a release is swallowed only when its press was. An arrow held before Win, or pressed on a window Berth may not place, keeps passing until it is released; otherwise the application would get its press and never its release. A fresh Win press forgets a swallow whose Win release the hook never saw (the secure desktop, an injected release).
+  - **Stopped** at a clean exit and at the end of the session with the drag (`placement::stop`). A crash leaves nothing behind: a low-level hook has thread affinity and disappears with its thread (<https://devblogs.microsoft.com/oldnewthing/20150514-00/?p=45601>).
+  - The « Fenêtres » page still names only the Ctrl Alt chords another application holds; a refused hook is one line in `berth.log`.
+- **The active application's menu** (lot 2, Ruling 14): « Ancrer à gauche / à droite » no longer sends Win+← or Win+→. It places the half through Berth, and the shortcut it shows becomes « Ctrl Alt ← » and « Ctrl Alt → ».
+
+### Thirds (lot 6 bis)
+
+Five more places, for portrait screens above all (Rulings refer to the lot 6 bis plan):
+
+- **Orientation** (Rulings 1 and 9). Thirds follow the screen's orientation, read from the monitor's bounds (`Orientation::of`, portrait when taller than wide; a square screen is landscape), not from the free zone, which changes shape with the dock or an app bar. On a portrait screen they are stacked and « first » is the top one; on a landscape screen they sit side by side and « first » is the left one. `target_rect` takes the orientation; halves, quarters, Fill and Centre ignore it.
+- **Chords** (Ruling 2): Ctrl Alt D F G for the first, middle and last third; Ctrl Alt R Y for the first two thirds and the last two. The last two were on T until issue #26: another application on the owner's machine holds Ctrl Alt T, so Windows refused it. Y is the key beside T, above G and H, as R sits above D and F; AltGr+Y types nothing on Belgian AZERTY (E stays free: AltGr+E is « € »). They are appended to `PlaceKey::ALL` (so the existing chord indices do not move), registered with the others, shown on the « Fenêtres » page and reported when taken. No settings change (schema stays 5).
+- **Rounding** (Ruling 3). Along the split axis: `avail = len − 4m`, `base = avail / 3`, `r = avail % 3`; the remainder goes one pixel each to the last thirds (sizes `base`, `base + (r ≥ 2)`, `base + (r ≥ 1)`), as the right half takes its pixel. A two-thirds is the union of its two thirds and the margin between them, so the pieces tile the zone exactly. Across the axis the frame is the whole zone minus 2m. Values:
+  - primary, 125 %, m = 12: widths 1264 (r = 0), x = 12, 1288, 2564; two thirds 2540 wide;
+  - primary, gap 6 (m = 7): avail 3812, widths 1270, 1271, 1271, x = 7, 1284, 2562; first two thirds 2548 wide;
+  - portrait, 150 %, m = 15: avail 3732, heights 1244 (r = 0), y = 63, 1322, 2581; two thirds 2503 high. At 150 % an even gap gives a multiple of 3 for m, and 3792 is one too, so the portrait screen has no remainder; an odd gap can give one (gap 1: m = 1, remainder 2).
+- **Fixed-size and maximized windows** (Ruling 6) need no new path: a fixed-size window centres in the third through `place_frame`, a maximized one is restored first (`restore_and_wait`).
+- **`TopHalf` and `BottomHalf`** (Ruling 18) are two more places, appended to `PlaceKey::ALL` (15 in all). They exist for the Ctrl drop zones of a portrait screen and have no chord: `target_rect` gives the half of the free zone along the split axis, minus the margins; the « Fenêtres » page names no key for them.
+- **Ctrl Alt ← → stay left and right halves on a portrait screen** (Ruling 4, reported to Nova). They are the same on every screen and predictable; the thirds are the portrait answer. A portrait half is 1057 px wide at 150 %. If this is wrong, the halves stay narrow columns on a portrait screen, and turning them into top and bottom halves would be one `Orientation` branch in `target_rect`.
+
+### Mouse
+
+- **Drag zones** (Ruling 10), on the pointer's screen, within `T = round(8 × scale)` px of the edge of the whole screen:
+  - left or right edge on a landscape screen: the top quarter of the free zone gives the top quarter, the bottom quarter gives the bottom quarter, between them the half;
+  - left or right edge on a portrait screen (lot 6 bis, Ruling 5): within the top or bottom eighth of the free zone's height (`free.h / 8`) a corner quarter, between them the third at the pointer's height (`free.h / 3`, integer): the top, middle or bottom third. The portrait halves are no longer reached by mouse, only by Ctrl Alt ← →;
+  - top edge, away from the left and right edges: fill;
+  - bottom edge: nothing.
+  - An edge shared with another screen (the pointer crosses it) waits for 400 ms of stillness in the same zone (`SHARED_EDGE_DWELL_MS`); an outer edge acts at once.
+- **The drop places on the pointer's screen** (`placement::place_on`). Ruling 9 would pick the screen the window mostly covers, but on a shared edge most of a dragged window hangs over the neighbour: on the owner's machine, the left edge of the primary would place the window on the portrait screen. The drop filters the screens down to the pointer's; the rest of the path is the keyboard's.
+- **Drag or resize** (Ruling 11). `berth_shell::MoveSizeHook` reports the start and end of every move or resize loop (`EVENT_SYSTEM_MOVESIZESTART`/`END`, out of context, Berth's process skipped). A `placement-drag` thread reads the cursor every 16 ms during the loop and posts it to the main thread, which feeds `DragTracker`. As soon as the frame's size changes, the loop is a resize: no preview, nothing at the drop. If the end frame equals the start frame (Escape cancelled), nothing is placed. A cursor reading with the primary button up (`berth_shell::primary_button_down`, swapped buttons honoured) ends the session and hides the preview, so a lost end event never leaves it running.
+- **Preview** (Ruling 12): a `berth_shell::Plate` (empty native window, DWM acrylic with round corners, takes no click and no focus), made at the first drag and reused. It sits just under the dragged window (`Plate::place_below`), on the visible frame of the target, so the margin shows; for a window that cannot be resized, on its own size centred in the place, as the drop puts it (`placement::place_frame`, shared with `plan_move`). It hides at the drop, at a cancel and as soon as the pointer leaves the zone. If DWM refuses the acrylic, the plate keeps DWM's fallback tint (lot 3's finding).
+
+### Drop zones under Ctrl (lot 6 bis)
+
+Holding Ctrl during a title-bar drag shows drop zones over the pointer's screen (Rulings refer to the lot 6 bis plan, `docs/superpowers/plans/2026-12-07-berth-lot-6b-thirds.md`; mockup `docs/mockups/drag-zones.md`). Rulings 16 and 25 are superseded by 27 and 29.
+
+- **Spatial zones** (Rulings 15, 17, 24). Each zone is drawn where the window will land, hovering it shows its exact place (margin included), and the zones tile the free zone without overlapping. `drop_zone(cursor, zone, margin, orientation, dpi_scale)` takes the margin because `b_0` and `b_1`, the edges between thirds, sit on the margin gaps. `drop_zone_at` runs it on the pointer's screen (`screen_at`), never on a shared edge, so there is no dwell under Ctrl.
+- **The reduced set** (Ruling 27, the owner's words: « Garde uniquement /2 sur paysage et /3 et /2 sur portrait »). Landscape: `LeftHalf` and `RightHalf`. Portrait: `TopHalf` and `BottomHalf` in a central band, `FirstThird`, `MiddleThird` and `LastThird` elsewhere. No corners, no `Fill`, no two-thirds.
+- **The halves band** (Ruling 28). `HALVES_BAND_HALF = 120` logical px, so the band is the centre `c` ± 120: ± 150 physical px at 125 %, ± 180 at 150 % (240 logical px high). The cuts are along the split axis only; every cell spans the zone across it (`drop_cells`).
+- **The band wins over the thirds** (Ruling 29). On a small portrait zone it reaches past `b_0` and `b_1`; the first match wins.
+- **Ctrl is read, never taken** (Rulings 20, 21). `berth_shell::ctrl_held` reads `GetAsyncKeyState` (no hook); AltGr, which Windows reports as Ctrl + right Alt, does not count. Ctrl may go down at any moment of the drag, and releasing it returns to the normal edge drag.
+- **Cancelling** (Rulings 22, 30). Berth reads no Esc. The way to cancel is to release Ctrl, then press Esc: Windows ends its move loop and puts the window back, Berth sees the end frame equal the start frame, places nothing and closes the zones. Esc with Ctrl held is Ctrl+Esc, which may open Start; a keyboard hook would prevent it and is rejected (Ruling 20).
+- **The overlay** (Ruling 23). A `berth_shell::ZoneLayer`: a native layered window, `WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`, painted with `UpdateLayeredWindow` from premultiplied pixels, placed just under the dragged window. `SetWindowRgn` is never used (CLAUDE.md rule 9). It is opened at the first Ctrl, repainted only when the screen or the hovered zone changes (outline: 2 logical px, white at 70 %; hovered fill: white at 15 %), and closed with the session; it dies with the process.
+- **Why not a webview.** A Tauri window would add a page load and a transparent webview per drag, a second source of truth for the zones, and focus and click-through behaviour to tame. The layer takes pixels from `berth-core`'s cells and does nothing else.
+
+### Windows' snapping
+
+- **Taken over only under the guard** (Ruling 13). At start, after the guard and its marker exist, Berth reads `SPI_GETWINARRANGING` before changing anything. Only when it is on does Berth first write `RestoreAction::WindowArranging { on: true }` into the guard marker, then turn snapping off. With no guard, or if the marker cannot be written, nothing is turned off and the log says so. When it is already off, nothing is written and nothing is given back. While snapping stays on (no guard, no marker, Windows refused, or unreadable), Berth installs no drag hook and leaves Win+arrows to Windows, so two snapping systems never fight; the Ctrl Alt chords are registered in every case.
+- **Session only.** `SPI_SETWINARRANGING(FALSE)` with `SPIF_SENDCHANGE`, without `SPIF_UPDATEINIFILE`: the user's profile is not written. The value goes in both uiParam and pvParam: Microsoft Learn says pvParam carries TRUE or FALSE by value, while other boolean `SPI_SET` actions read uiParam.
+- **Given back** at a clean exit and at the end of the session (before the marker goes), by the guard after a crash, and by the next start or `--restore` from a marker left behind. The action writes the value whatever the state, so it is safe twice. If Windows refuses at exit, the action stays in the marker and `clean_exit` applies it again. A marker holds at most one `WindowArranging`: one inherited from a crashed run replaces the run's own, so a run after a crash never records « off » over the user's value.
+
+### The dock
+
+- **The dock is no longer an app bar** (Ruling 2; this replaces ADR 0007's « App bar of the bottom edge, in the guard marker »). It is an always-on-top window placed by plain `SetWindowPos` (`windows::place`, which moves twice when the scale changes, as before), with no reservation. It leaves the guard marker (`RemoveAppBars`) and the strip check after an Explorer restart. The fullscreen notice still comes from the bars' app bars.
+- **Hidden before a maximized window, back at the bottom edge** (Ruling 3, the owner's choice). The dock hides while the window in front is maximized on its screen, like the fullscreen rule. It comes back:
+  - when that is no longer the case;
+  - when the pointer touches the bottom 2 physical px of the screen, even over the maximized window. It leaves again when the pointer rises above its hover rectangle.
+  - `Core::dock_reveal` tells « hidden for a maximized window » (watched) from « hidden for fullscreen » (not watched); the `dock-cursor` thread runs the pure `reveal_step` and posts only changes. A maximized window being moved is checked again (`placement::moved`, on the drag hook's `Moved` events), so the dock follows it without a second hook.
+  - The other option, a dock that comes back only when the window does, was set aside: a maximized application would make the dock unreachable.
+- **Windows already maximized at start and at exit** (Ruling 19): the work area changes both times (the dock stops reserving, then the native taskbar comes back). Windows fits maximized windows to each new work area itself; Berth does not touch them.
+
+### Out of this lot
+
+Ruling 20: giving a placed window its earlier size when it is dragged elsewhere; moving a window to another screen by keyboard.
+
+## Consequences
+
+- **A maximized window covers the bottom of the screen.** It goes from under the bar to the bottom edge; the dock hides in front of it and comes back at the edge. A pointer resting at the bottom of a page brings the dock up, as Windows' and macOS's auto-hide do.
+- **A window not maximized but stuck to the bottom passes under the dock**, as hand-placed windows always did. Berth's own placement stops above the dock.
+- **The guard owns one more value.** Snapping is given back at exit, by the guard after a crash and at the next start; the marker records it before it is turned off, so a crash between the two never loses it.
+- **Two hotkey threads** (`Hotkey::alt_space` and `HotkeySet`), a small duplication accepted to keep the bench-validated Alt+Space untouched.
+- **Every key of the session passes through Berth.** The keyboard hook sees each key event before any application, and lets through all but Win+← and Win+→. It must answer within `LowLevelHooksTimeout` (`HKCU\Control Panel\Desktop`, at most 1000 ms since Windows 10 1709); past it, Windows removes the hook silently and Berth cannot know (<https://learn.microsoft.com/windows/win32/winmsg/lowlevelkeyboardproc>). The callback therefore reads the modifiers and, only for a Win+arrow press, whether the window in front may be placed (styles, class, DWM cloak: no message sent to any window), and hands the placement to another thread. If the hook is removed, Win+← and Win+→ do nothing until Berth restarts, as without Berth while snapping is off.
+- **ADR 0007's app bar consequences are gone**: no strip kept under a fullscreen window, no origin pin needed for the dock (the bars keep theirs, ADR 0005), no lift by Explorer.
+
+### Limits
+
+- **Windows' snap layouts menu is lost while Berth runs**, along with the rest of Windows' snapping (the flyout over the maximize button, the snap bar at the top, snap assist), since one setting covers them all.
+- **Win+← and Win+→ depend on the hook.** If Windows refuses it, or removes it after a timeout, they do nothing while Berth runs (snapping is off); a refusal is one line in `berth.log`, a removal is not seen. Ctrl Alt chords held by another application are named on the page; they still work there, not in Berth.
+- **A missed arrow release costs one press.** When the hook never sees the release of an arrow that went through (focus moved to an elevated window, the secure desktop came up), the next Win+← or Win+→ with that arrow passes through and places nothing; its own release resets the state, so the press after it works. No key is ever left down.
+- **The neutral key may be blocked.** `SendInput` is subject to UIPI and fails silently in front of an elevated window (<https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput>); Start may then open at Win's release. Nothing else is affected: Win's real release always passes.
+- **An unreadable marker gives no snapping back.** The guard treats an unreadable marker as empty and removes it (ADR 0003), so the value it held is lost. Because the switch is for the session only, snapping should come back at the next sign-out and sign-in, and it can be turned back on in Windows' settings until then. Both are expected, not measured; the bench confirms them (scenario 8).
+- **The session-only switch comes back at sign-out.** That is the safety net above, and also a limit: if Explorer reads the setting only from the profile, turning it off for the session may not be enough (see the bench).
+- **Portrait halves stay columns.** Ctrl Alt ← → give narrow left and right halves on a portrait screen (Ruling 4); the thirds are the way to stacked places.
+- **Two-thirds have no mouse gesture** (lot 6 bis, Ruling 5): only Ctrl Alt R and T place them.
+- **No labels in the Ctrl drop zones**: outlines and a fill only.
+- **Corners, `Fill` and the two-thirds have no Ctrl drop zone** (Ruling 27); they stay on the keyboard, and the edge drag still gives corners and `Fill` once Ctrl is released.
+- **Ctrl+Esc may open Start** (Ruling 30). A Ctrl drag is cancelled by releasing Ctrl, then Esc, with no hook.
+- **AltGr never shows the zones**: Windows reports it as Ctrl + right Alt, and Berth ignores Ctrl then.
+- **A small portrait zone has no middle-third drop zone** (Ruling 29): at 480 × 640 logical px at 100 % the halves band covers it. Ctrl Alt F still reaches it.
+- **A drag that ends on its start frame is a cancel**: nothing is placed, so a drop that would give the window's own frame does nothing.
+- **On a shared edge of a portrait screen, the dwell restarts between thirds.** Each third is its own zone, so moving from one third to another while still on a shared edge waits 400 ms again.
+- **Ctrl Alt R, not E.** Windows reports AltGr as Ctrl + right Alt, so a Ctrl Alt E hotkey fires on AltGr+E, which types « € » on the owner's Belgian AZERTY layout. R has no AltGr character there and sits next to E and T. The bench checks that no AltGr character is lost (scenario 20).
+- A window without a system title bar (some Electron applications) is never placed, by keyboard or mouse. An application whose invisible borders change when it is restored lands a few pixels off. With snapping off, dragging a maximized window by its title bar may not restore it; that is Windows' behaviour.
+- The preview's theme is read when the plate opens; a later change of the system theme is not followed until the next start.
+
+### To measure on the bench (task 11; scenarios 21 to 26 below)
+
+On the owner's machine (primary at 125 %, portrait at 150 %), with a test window made by the bench (resizable, titled « berth-lot6-test ») and a fixed-size one; `bt fg` must name the test window before every key or drag. Measured by the probe (`--window <hwnd>`):
+
+1. Ctrl Alt ← and → on the primary: frame 12 px from the edges and the dock, equal halves. Margin 0, then 24: 0 and 30 px.
+2. Ctrl Alt ↑ and ↓: fill; centre, size kept.
+3. Ctrl Alt U I J K: four quarters, 12 px apart.
+4. The same on the portrait screen: 15 px.
+5. A maximized window, then Ctrl Alt ←: restored, then placed.
+6. The fixed-size window, then Ctrl Alt U: centred in the quarter.
+7. Drag by the title bar: to the primary's right edge, the preview visible during the drag (capture), then the half; to the top, fill; top-right corner, quarter; the shared left edge, the half only after the dwell; a resize by an edge, nothing.
+8. Snapping off while Berth runs: a drag to the top shows no Windows snap bar. Given back after `berth-win stop`, read by the probe. If the session-only switch is not enough, apply Ruling 13's fallback (`SPIF_UPDATEINIFILE`, and the guard gives the profile value back too) and record it here.
+9. Maximize the test window: its frame runs from under the bar to the bottom of the screen; the dock hides; the pointer at the bottom brings it back and rising sends it away; restoring the window brings it back.
+10. Widget tiles: none under the dock.
+11. The active application's menu on the test window: « Ancrer à gauche » places the half.
+12. Simulated crash (the debug process killed by pid) during a drag, with the preview shown: the preview goes with the process; the guard gives snapping back to its earlier value, and the native taskbar.
+13. A test window maximized before Berth starts: at start it reaches the bottom of the screen; at exit it stops above the native taskbar given back.
+14. Win+← → ↑ ↓ on the test window: halves, maximize, restore then minimize. A refused Win chord is recorded here.
+    Bench result: `RegisterHotKey` refused all four (« placement: Win+← could not be registered »); with snapping off, Win+↑ ↓ still worked and Win+← → did nothing. Task 13 replaces them by the keyboard hook above.
+15. (Task 13) Win+← and Win+→ on the test window, through the hook: halves with the margin; Start does not open at Win's release; held down, one placement; Win+Shift+← moves the window to the other screen as Windows does; Win+↑ ↓ still Windows'. Not measured yet.
+
+Lot 6 bis (thirds), to run in task 5 of that lot; `bt fg` must still name the test window first:
+
+16. Ctrl Alt D F G R Y on the primary: the frames of the Rounding list above at m = 12; then gap 6 (m = 7), Ctrl Alt F and G: `(1284, 47, 1271, 2021)` and `(2562, 47, 1271, 2021)`.
+17. The same five on the portrait screen at m = 15.
+18. The fixed-size window, Ctrl Alt D on the portrait screen: centred in the top third. A maximized test window, Ctrl Alt F: restored, then the middle third.
+19. Portrait drag:
+    - outer left edge at three heights: the three thirds, with the preview;
+    - the two corners: the quarters;
+    - the top: Fill;
+    - the shared right edge: a third only after the dwell.
+20. Landscape drags unchanged: the primary's right edge gives the half and the corner quarters, as in scenario 7. AltGr on every placement key (D F G R Y U I J K and E): none may lose its character on Belgian AZERTY; in a bench text box, AltGr+E types « € » and AltGr+R types what it typed before Berth.
+
+Ctrl drop zones (lot 6 bis, tasks 5 and 9; bench scenarios 10 to 15 of the plan):
+21. Ctrl drag on the primary: the layer covers `(0, 40, 3840, 2035)`, click-through, with one stroke at x = 1920; the left half's points give `(12, 52, 1902, 2011)` and the right half's `(1926, 52, 1902, 2011)`, corners and top included; release at (1000, 1000): `(12, 52, 1902, 2011)`. AltGr held instead of Ctrl: no layer.
+22. The same on the portrait screen, one point per zone: the three thirds `(-2145, 63, 2130, 1244)`, `(-2145, 1322, 2130, 1244)` (both pieces), `(-2145, 2581, 2130, 1244)`, and the halves band from y = 1764 to 2124; release at `(-1000, 1850)`: `TopHalf (-2145, 63, 2130, 1873)`; at `(-1000, 2050)`: `BottomHalf (-2145, 1951, 2130, 1874)`.
+23. Ctrl released before the button: the layer goes; the right edge of the primary then gives the half as in scenario 7; on the shared edge, the dwell starts again.
+24. Cancelling a Ctrl drag as the spec says: Ctrl released, then Esc: the window back where it was, nothing placed, the layer gone; « cancelled » in the log when an edge zone was active at the Esc (Ruling 30). Esc with Ctrl held (Ctrl+Esc): what opened, if anything, is recorded.
+25. Debug process killed during a Ctrl drag: the layer and the plate go with it; snapping and the native taskbar come back through the guard.
+26. A Ctrl drag of an Explorer window to a third: placed, and nothing else happens (no file copied or selected, no other window, no menu).
+
+Bench results, 2026-12-07 (`docs/recette/lot-6.md`):
+- scenarios 1 to 4, 6, 7, 8 and 11 to 13 passed as written: 12 px at 125 %, 15 px at 150 %, 0 and 30 px at margins 0 and 24;
+- the session-only switch was enough: Explorer showed no snap bar, so Ruling 13's fallback was not applied;
+- the WinEvent hook delivered the start, moves and end of a drag;
+- the guard restored 4 actions after the crash, snapping included;
+- scenarios 5 and 9 each found a defect, fixed after the bench and not yet re-measured;
+- a window that is not DPI-aware lands within 1 px, because Windows rounds its coordinates; a per-monitor v2 window lands on the pixel.

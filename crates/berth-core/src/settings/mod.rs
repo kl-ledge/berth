@@ -1,0 +1,17 @@
+//! The typed, versioned settings file.
+//!
+//! `schema` defines the data and its defaults, `migrate` upgrades old
+//! documents, and `store` reads and writes the file on disk. Nothing here
+//! decides what to do with a recovered or newer file: the caller does.
+
+mod migrate;
+mod schema;
+mod store;
+
+pub use migrate::migrate;
+pub use schema::{
+    Place, Settings, SettingsError, Surface, BAR_PCT_MAX, BAR_PCT_MIN, DOCK_GAP_MAX, DOCK_GAP_MIN,
+    DOCK_PCT_MAX, DOCK_PCT_MIN, WIDGET_PCT_MAX, WIDGET_PCT_MIN, WINDOW_GAP_DEFAULT, WINDOW_GAP_MAX,
+    WINDOW_GAP_MIN,
+};
+pub use store::{load, save, LoadOutcome};

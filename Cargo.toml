@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = ["crates/berth-core", "crates/berth-shell", "apps/berth/src-tauri"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }

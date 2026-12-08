@@ -1,0 +1,4 @@
+*.json text eol=lf
+Cargo.lock text eol=lf
+*.toml text eol=lf
+CHANGELOG.md text eol=lf

@@ -1,0 +1,102 @@
+//! The system events the shell's listener reports, applied to the core and the windows:
+//! screens, the foreground, menus, the taskbar's windows, fullscreen windows and Explorer
+//! restarts. It runs on the listener thread and never waits on the main thread.
+
+use std::sync::atomic::Ordering;
+
+use berth_core::bar::{Observation, WindowId};
+use berth_core::layout::MonitorId;
+use berth_shell::{ShellEvent, WindowHandle};
+use tauri::{AppHandle, Manager};
+
+use super::{catchup, current_monitors, sync_and_publish_later, Shared};
+use crate::bar;
+use crate::bar::hold::{self, Seen};
+use crate::brightness;
+use crate::dock;
+use crate::foreground;
+use crate::front;
+use crate::menu;
+use crate::taskbar;
+use crate::windows::Tiles;
+
+/// Reacts to a system event; runs on the listener thread.
+pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
+    let shared = app.state::<Shared>();
+    match event {
+        ShellEvent::DisplaysChanged => {
+            // Places the tiles only once the strips are out of the work area.
+            catchup::settle_monitors(app);
+            let ids: Vec<MonitorId> = current_monitors().iter().map(|m| m.id.clone()).collect();
+            // A screen that came back, or changed mode, may answer DDC/CI differently.
+            brightness::read(app, ids);
+        }
+        ShellEvent::ForegroundChanged {
+            window, own: true, ..
+        } => {
+            hold::seen(
+                app,
+                Seen::Foreground {
+                    own: true,
+                    pid: None,
+                },
+            );
+            front::own_later(app, window, berth_shell::secondary_button_down());
+        }
+        ShellEvent::ForegroundChanged {
+            window,
+            desktop,
+            fullscreen_on,
+            ..
+        } => {
+            let pid = berth_shell::window_process(window);
+            hold::seen(app, Seen::Foreground { own: false, pid });
+            crate::placement::front_changed(window);
+            observe(app, window, fullscreen_on);
+            front::foreign_later(app, window);
+            menu::later(app, |app| menu::foreground_changed(app, false));
+            shared.desktop_in_front.store(desktop, Ordering::SeqCst);
+            berth_shell::set_layer(&app.state::<Tiles>().all(), desktop);
+            dock::running::refresh(app);
+            // Last: it reads the application's executable.
+            foreground::foreign(app, window, desktop);
+        }
+        ShellEvent::MenuEnded => hold::seen(app, Seen::MenuEnded),
+        // Windows may end the process as soon as this returns.
+        ShellEvent::SessionEnding => taskbar::session_ending(app),
+        ShellEvent::WindowObserved { window, covers } => observe(app, window, covers),
+        ShellEvent::WindowsChanged => dock::running::refresh(app),
+        ShellEvent::ExplorerRestarted => {
+            // Before the bars are registered again: a display event in between must
+            // not place the tiles from the work area that still covers the strips.
+            catchup::strips_reserving(app);
+            taskbar::explorer_restarted(app);
+            shared.desktop_in_front.store(false, Ordering::SeqCst);
+            berth_shell::set_layer(&app.state::<Tiles>().all(), false);
+        }
+    }
+}
+
+/// Tells the core what `window` covers, and where the window in front is maximized
+/// (`window` is not always the one in front); syncs and publishes only when that shows or
+/// hides a bar or the dock, since a foreground change is observed too and most change
+/// nothing.
+fn observe(app: &AppHandle, window: WindowHandle, covers: Option<String>) {
+    let observation = Observation {
+        window: WindowId(window.0),
+        covers: covers.map(MonitorId),
+        // The window in front, not necessarily the one observed; read before the lock,
+        // as no Win32 call runs under it.
+        maximized_on: bar::maximized_in_front(),
+    };
+    let shared = app.state::<Shared>();
+    let changed = {
+        let mut core = shared.lock();
+        let before = (core.bar_layout(), core.dock_layout());
+        core.observe_window(observation);
+        (core.bar_layout(), core.dock_layout()) != before
+    };
+    if changed {
+        sync_and_publish_later(app);
+    }
+}

@@ -1,0 +1,323 @@
+/**
+ * TypeScript mirror of the snapshot the Rust core publishes
+ * (`crates/berth-core/src/snapshot.rs`). Keep it in step with the
+ * blessed fixture `crates/berth-core/tests/fixtures/snapshot.json`.
+ * The runtime check, `isSnapshot`, lives in `./snapshotGuards`.
+ */
+
+/** The id of a widget kind; the registry lists the ones the app can render. */
+export type WidgetKind = string;
+
+/** The three tile sizes: 1 cell, 2 × 1 cells, 2 × 2 cells. */
+export type WidgetSize = "small" | "wide" | "large";
+
+/** How tiles are painted. */
+export type Surface = "opaque" | "translucent" | "liquid";
+
+/** The place weather is looked up for. */
+export interface Place {
+  name: string;
+  region: string;
+  latitude: number;
+  longitude: number;
+}
+
+/** The persisted settings the views may show. */
+export interface SettingsView {
+  surface: Surface;
+  /** Widget scale in percent, within 75..150. */
+  widgetPct: number;
+  locked: boolean;
+  autostart: boolean;
+  place: Place | null;
+  /** Top bar scale in percent, within 75..150. */
+  barPct: number;
+  /** Whether a fullscreen window hides the bar on its monitor. */
+  fullscreenHidesBar: boolean;
+  /** Dock scale in percent, within 75..150, by steps of 5. */
+  dockPct: number;
+  /** Gap between dock icons in pixels, within 4..24. */
+  dockGap: number;
+  /** Whether dock icons grow under the pointer. */
+  dockMagnify: boolean;
+  /** Whether Berth registers its global search shortcut. */
+  searchHotkey: boolean;
+  /** Margin around windows placed by Berth in pixels, within 0..24. */
+  windowGap: number;
+  /** The aircraft widget's settings; the adsb.lol key itself never reaches the views. */
+  aircraft: AircraftSettingsView;
+}
+
+/** A point on the Earth, in degrees. */
+export interface Coords {
+  latitude: number;
+  longitude: number;
+}
+
+/** The aircraft widget's settings (mirror of the Rust `AircraftSettingsView`). */
+export interface AircraftSettingsView {
+  /** Whether the weather place is searched around instead of `position`. */
+  followWeather: boolean;
+  /** The house, when entered; kept while the weather place is followed. */
+  position: Coords | null;
+  /** Radius in km, within 2..30. */
+  radiusKm: number;
+  /** Whether an adsb.lol key is set. */
+  hasKey: boolean;
+}
+
+/** The application in front, as the bar names it. */
+export interface ActiveApp {
+  name: string;
+  /** Identifier of the rendered icon, `null` until one exists. */
+  iconId: string | null;
+}
+
+/** One icon of the notification area. */
+export interface TrayIcon {
+  /** Stable identity, also what `pin_tray` takes. */
+  key: string;
+  /** The application's tooltip as it sent it, possibly over several lines. */
+  tip: string;
+  /** The name to show: the tooltip's first line, else the application's name; may be empty. */
+  name: string;
+  /** Identifier of the rendered image, `null` until one exists. */
+  imageId: string | null;
+}
+
+/** The notification area icons split for display. */
+export interface TrayView {
+  /** Shown in the bar, in the user's order. */
+  pinned: TrayIcon[];
+  /** Kept in the overflow, in arrival order. */
+  hidden: TrayIcon[];
+}
+
+/** Network connectivity. */
+export type NetworkView =
+  | { kind: "wired" }
+  | { kind: "wifi"; bars: number }
+  | { kind: "offline" }
+  | { kind: "unknown" };
+
+/** One audio output the user can switch to. */
+export interface OutputView {
+  id: string;
+  name: string;
+  /** Whether it is the default output. */
+  current: boolean;
+}
+
+/** A switch that may not exist on the machine. */
+export type Toggle = "absent" | "on" | "off";
+
+/** What is known of one monitor's brightness. */
+export type Brightness = { kind: "reading" } | { kind: "unsupported" } | { kind: "level"; percent: number };
+
+/** The brightness of one connected monitor. */
+export interface MonitorBrightness {
+  monitor: string;
+  brightness: Brightness;
+}
+
+/** The status readouts; absent hardware is `null`, unknown settings too. */
+export interface StatusView {
+  volume: { percent: number; muted: boolean } | null;
+  network: NetworkView;
+  battery: { percent: number; charging: boolean } | null;
+  /** Active audio outputs. */
+  outputs: OutputView[];
+  bluetooth: Toggle;
+  /** Whether apps use the dark theme. */
+  darkMode: boolean | null;
+  /** Whether do-not-disturb is on; read only. */
+  dnd: boolean | null;
+}
+
+/** What the top bar shows. */
+export interface BarView {
+  /** The application in front; `null` means the desktop. */
+  app: ActiveApp | null;
+  tray: TrayView;
+  status: StatusView;
+  /** One entry per connected monitor, in monitor order. */
+  brightness: MonitorBrightness[];
+}
+
+/** Stable identity of a dock app, what the dock intents take. */
+export type AppKey = string;
+
+/**
+ * One slot of the dock: an app (pinned, running or both) or a separator.
+ * The separator that is not `removable` is the automatic one before the
+ * running apps that are not pinned; it follows no app (`after` is `null`).
+ */
+export type DockItemView =
+  | {
+      kind: "app";
+      /** Stable identity, what the dock intents take. */
+      key: AppKey;
+      /** Name shown to the user. */
+      name: string;
+      /** Identifier of the rendered icon, `null` until one exists. */
+      iconId: string | null;
+      /** Whether the app is pinned to the dock. */
+      pinned: boolean;
+      /** Whether the app has an open window. */
+      running: boolean;
+      /** Whether the app is in front. */
+      active: boolean;
+      /** Whether a user separator follows it. */
+      separatorAfter: boolean;
+    }
+  | {
+      kind: "separator";
+      /** `false` for the automatic separator before unpinned running apps. */
+      removable: boolean;
+      /** The pinned app it follows; `null` for the automatic one. */
+      after: AppKey | null;
+    };
+
+/** What the dock shows and how. */
+export interface DockView {
+  /** Slots from left to right. */
+  items: DockItemView[];
+  /** Dock scale in percent. */
+  pct: number;
+  /** Gap between icons in pixels. */
+  gap: number;
+  /** Whether icons grow under the pointer. */
+  magnify: boolean;
+}
+
+/**
+ * Whether the global search shortcut is registered: `active` works, `taken`
+ * means another program holds it, `off` means disabled or not yet attempted.
+ */
+export type HotkeyState = "active" | "taken" | "off";
+
+/** What the search settings page shows. */
+export interface SearchView {
+  /** Whether Alt+Space opens the search; General shows a caption when it is `taken`. */
+  hotkey: HotkeyState;
+}
+
+/**
+ * A named place a window can be sent to; most have a shortcut. `topHalf` and
+ * `bottomHalf` are reached only by a Ctrl drag on a portrait screen.
+ */
+export type PlaceKey =
+  | "leftHalf"
+  | "rightHalf"
+  | "fill"
+  | "center"
+  | "topLeft"
+  | "topRight"
+  | "bottomLeft"
+  | "bottomRight"
+  | "firstThird"
+  | "middleThird"
+  | "lastThird"
+  | "firstTwoThirds"
+  | "lastTwoThirds"
+  | "topHalf"
+  | "bottomHalf";
+
+/** What the Windows settings page shows. */
+export interface WindowsView {
+  /** Placement shortcuts another application already holds. */
+  taken: PlaceKey[];
+}
+
+/** One placed widget instance. */
+export interface TileView {
+  id: number;
+  kind: WidgetKind;
+  size: WidgetSize;
+  /** Sizes this tile can take right now without moving anything. */
+  canGrow: WidgetSize[];
+}
+
+/** The kind of sky a forecast shows, one pictogram each. */
+export type Sky =
+  | "clear"
+  | "partlyCloudy"
+  | "cloudy"
+  | "fog"
+  | "drizzle"
+  | "rain"
+  | "snow"
+  | "showers"
+  | "thunder";
+
+/** One of the days after today; temperatures in whole degrees Celsius. */
+export interface Day {
+  /** Day of the week, 0 = Monday. */
+  weekday: number;
+  min: number;
+  max: number;
+  sky: Sky;
+}
+
+/** The weather now, today's range and up to five following days. */
+export interface Forecast {
+  /** Current temperature in whole degrees Celsius. */
+  temperature: number;
+  sky: Sky;
+  todayMin: number;
+  todayMax: number;
+  days: Day[];
+  /** When the forecast was received, in milliseconds since the Unix epoch. */
+  fetchedAtMs: number;
+}
+
+/**
+ * What the weather widget shows: no place chosen, the first forecast on its
+ * way, a forecast (`stale` once a refresh failed), or nothing could be fetched.
+ */
+export type WeatherView =
+  | { state: "unset" }
+  | { state: "loading"; place: string }
+  | { state: "ready"; place: string; forecast: Forecast; stale: boolean }
+  | { state: "unavailable"; place: string };
+
+/** What the system media session is playing. */
+export interface MediaState {
+  title: string;
+  artist: string;
+  playing: boolean;
+  positionMs: number;
+  durationMs: number;
+  /**
+   * Fingerprint of the cover, `null` without one. The cover itself is fetched
+   * once per id with the `media_art` command, never carried in the snapshot.
+   */
+  artId: string | null;
+}
+
+/**
+ * Where Berth's own update stands: nothing pending, asking the release feed,
+ * a newer version downloading, one ready to install, or the last try failed.
+ */
+export type UpdateView =
+  | { state: "idle" }
+  | { state: "checking" }
+  | { state: "downloading"; version: string }
+  | { state: "ready"; version: string }
+  | { state: "failed" };
+
+/** Everything a view renders from. */
+export interface Snapshot {
+  settings: SettingsView;
+  tiles: TileView[];
+  weather: WeatherView;
+  media: MediaState | null;
+  bar: BarView;
+  dock: DockView;
+  search: SearchView;
+  windows: WindowsView;
+  /** Per-widget data by kind; each widget owns the shape of its entry. */
+  widgets: Record<string, unknown>;
+  appVersion: string;
+  update: UpdateView;
+}

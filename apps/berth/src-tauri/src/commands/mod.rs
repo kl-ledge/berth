@@ -1,0 +1,80 @@
+//! Tauri commands: each validates its arguments, calls the core (through [`app::intent`])
+//! or the module that owns the state, and returns the result.
+//!
+//! Commands are `async` so that they run off the main thread: the window work they trigger
+//! is posted to it, never waited for. One that may block (another application's windows,
+//! the session) runs on a blocking task, never under the core lock.
+//!
+//! Here: the snapshot, the settings window, start with Windows, quitting and installing
+//! Berth's own update. The tiles are
+//! in [`widgets`], the context menus in [`menu`], the bar in [`bar`], the control center in
+//! [`control`], the dock in [`dock`], the notification area and the active application in
+//! [`tray`], the session in [`session`], the search panel in [`search`], the window placement in
+//! [`placement`], the aircraft settings in [`aircraft`].
+//!
+//! [`app::intent`]: crate::app::intent
+
+pub mod aircraft;
+pub mod bar;
+pub mod control;
+pub mod dock;
+pub mod menu;
+pub mod placement;
+pub mod search;
+pub mod session;
+pub mod tray;
+pub mod widgets;
+
+#[cfg(test)]
+mod allow_list;
+
+use berth_core::core::Refusal;
+use berth_core::snapshot::Snapshot;
+use tauri::{AppHandle, Manager};
+
+use crate::app::{self, Shared};
+use crate::windows::{self, SettingsPage};
+use crate::{lifecycle, update};
+
+/// Returns the current snapshot, for a view's first paint.
+#[tauri::command]
+pub async fn get_snapshot(app: AppHandle) -> Snapshot {
+    app.state::<Shared>().snapshot()
+}
+
+/// Turns start-with-Windows on or off, in the settings and in the registry.
+#[tauri::command]
+pub async fn set_autostart(app: AppHandle, on: bool) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_autostart(on);
+        Ok(())
+    })?;
+    lifecycle::align_autostart(on);
+    Ok(())
+}
+
+/// Shows and focuses the settings window; on `page` when given, else a new window
+/// opens on Appearance and an open one keeps its page.
+#[tauri::command]
+pub async fn open_settings(app: AppHandle, page: Option<SettingsPage>) {
+    windows::open_settings_later(&app, page);
+}
+
+/// Hides the settings window; it keeps its page for the next opening.
+#[tauri::command]
+pub async fn close_settings(app: AppHandle) {
+    windows::later(&app, "settings window", windows::close_settings);
+}
+
+/// Installs the downloaded update: Berth stops as it does to quit, then the installer
+/// starts the new version. Does nothing when no update is ready.
+#[tauri::command]
+pub async fn install_update(app: AppHandle) {
+    update::install_later(&app);
+}
+
+/// Quits Berth; the exit itself runs [`lifecycle::clean_exit`].
+#[tauri::command]
+pub async fn quit(app: AppHandle) {
+    lifecycle::exit(&app);
+}

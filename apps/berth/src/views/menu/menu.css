@@ -1,0 +1,132 @@
+/* The context menus, after the mockup's `.mi` rows (docs/mockups/berth-proto.dc.html).
+   The card sits at (8, 0) in its window, which Rust fits to the card plus the margin
+   that holds the shadow: 8 px on each side, 28 px below. The tile menu's card is
+   232 × 212; a dock menu's is 220 wide, as tall as its rows. */
+.berth-menu {
+  position: fixed;
+  left: 8px;
+  top: 0;
+  box-sizing: border-box;
+  width: 232px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--at-card);
+  border: 1px solid var(--at-line2);
+  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
+}
+
+.berth-mi {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: var(--at-ink);
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+  outline: none;
+}
+
+button.berth-mi:hover,
+button.berth-mi:focus-visible {
+  background: var(--at-raise);
+}
+
+.berth-mi[aria-disabled="true"] {
+  color: var(--at-ink2);
+  opacity: 0.6;
+}
+
+button.berth-mi[aria-disabled="true"]:hover {
+  background: none;
+}
+
+.berth-rule {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--at-line2);
+}
+
+.berth-seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--at-raise);
+}
+
+.berth-seg button {
+  height: 20px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--at-ink2);
+  cursor: default;
+  outline: none;
+}
+
+.berth-seg button:hover:not([aria-disabled="true"]) {
+  color: var(--at-ink);
+}
+
+.berth-seg button[aria-checked="true"] {
+  background: color-mix(in oklab, var(--at-coral) 18%, transparent);
+  color: var(--at-coral);
+  font-weight: 500;
+}
+
+.berth-seg button[aria-disabled="true"] {
+  opacity: 0.4;
+}
+
+.berth-seg button:focus-visible {
+  box-shadow: 0 0 0 1px var(--at-coral);
+}
+
+/* A dock menu, after the mockup's menu above the dock: 220 wide, the app's name on top. */
+.berth-menu.berth-dock-menu {
+  width: 220px;
+}
+
+.berth-mh {
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--at-ink2);
+}
+
+/* A long list of windows scrolls rather than pushing the actions off the screen. */
+.berth-dock-windows {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+/* The window in front, in a list of windows (the bar's « Fenêtre » menu, a dock menu). */
+.berth-mi-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.berth-mi-dot[data-current="true"] {
+  background: var(--at-coral);
+}
+
+@media (forced-colors: active) {
+  .berth-mi-dot[data-current="true"] {
+    background: CanvasText;
+  }
+}

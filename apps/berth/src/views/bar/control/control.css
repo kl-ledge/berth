@@ -1,0 +1,283 @@
+/* The control center, after the mockup's `openCc` block (docs/mockups/berth-proto.dc.html,
+   berth-proto-clair.dc.html): panel 364 px wide, 8 px from the right edge, radius 22,
+   padding 10, 10 px between modules; modules ink at 6 % (dark) or 4 % (light), radius 14,
+   no border. The panel wears the bar panels' material (`.berth-panel`, bar.css), so it
+   follows the Surfaces setting like the menus (R19, ADR 0004): opaque under opaque and
+   translucent, the liquid dress on a full base under liquid glass. */
+.berth-cc {
+  --cc-module: color-mix(in srgb, var(--at-ink) 6%, transparent);
+  --cc-off: color-mix(in srgb, var(--at-ink) 10%, transparent);
+  --cc-on-ink: var(--at-coral-ink);
+  position: fixed;
+  right: 8px;
+  box-sizing: border-box;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 22px;
+  color: var(--at-ink);
+  outline: none;
+  overscroll-behavior: contain;
+}
+
+/* The light mockup: module 4 %, chip off and empty track 8 %, ink #fffefb (the light card) on coral. */
+:root:not([data-theme="dark"]) .berth-cc {
+  --cc-module: color-mix(in srgb, var(--at-ink) 4%, transparent);
+  --cc-off: color-mix(in srgb, var(--at-ink) 8%, transparent);
+  --cc-on-ink: var(--at-card);
+}
+
+.berth-cc button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: default;
+  text-align: left;
+}
+
+.berth-cc :focus {
+  outline: none;
+}
+
+.berth-cc :focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: -2px;
+}
+
+.berth-cc-module {
+  border-radius: 14px;
+  background: var(--cc-module);
+}
+
+.berth-cc-top {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.berth-cc-connections {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.berth-cc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 8px;
+  border-radius: 10px;
+}
+
+.berth-cc-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.berth-cc .berth-cc-tile {
+  flex-grow: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--cc-module);
+}
+
+.berth-cc-row:hover,
+.berth-cc .berth-cc-tile:hover,
+.berth-cc-output:hover,
+.berth-cc-link:hover,
+.berth-cc-option:hover {
+  background: var(--at-raise);
+}
+
+.berth-cc [aria-disabled="true"] {
+  opacity: 0.6;
+}
+
+.berth-cc .berth-cc-row[aria-disabled="true"]:hover,
+.berth-cc .berth-cc-tile[aria-disabled="true"]:hover {
+  background: var(--cc-module);
+}
+
+.berth-cc-chip {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cc-off);
+  color: var(--at-ink);
+}
+
+.berth-cc-chip[data-on="true"] {
+  background: var(--at-coral);
+  color: var(--cc-on-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .berth-cc-chip {
+    transition: background 0.15s;
+  }
+}
+
+.berth-cc-text {
+  min-width: 0;
+}
+
+.berth-cc-name {
+  display: block;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.berth-cc-state {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--at-ink2);
+}
+
+.berth-cc-sound {
+  padding: 10px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.berth-cc-brightness {
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.berth-cc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.berth-cc-title {
+  font-weight: 500;
+}
+
+.berth-cc-note {
+  font-size: 12px;
+  color: var(--at-ink2);
+}
+
+.berth-cc-output {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 220px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.berth-cc .berth-cc-output {
+  color: var(--at-ink2);
+}
+
+.berth-cc-output-name,
+.berth-cc-option-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.berth-cc-output svg {
+  flex: none;
+}
+
+.berth-cc-output:disabled {
+  opacity: 0.6;
+}
+
+/* Five 28 px rows show (the inline max-height), then the list scrolls. */
+.berth-cc-outputs {
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--cc-module);
+  overflow: hidden;
+}
+
+/* A thin scrollbar in the panel's inks, like the tray list: WebView2 draws a light classic one otherwise. */
+.berth-cc-outputs-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--at-line3) transparent;
+}
+
+.berth-cc-option {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  cursor: default;
+}
+
+.berth-cc-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.berth-cc .berth-cc-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--at-ink2);
+  white-space: nowrap;
+}
+
+.berth-cc-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Forced colours drop the tints: chips, modules and track keep an outline, a state on
+   is the system's highlight, and the slider draws its fill with system colours. */
+@media (forced-colors: active) {
+  .berth-cc-module,
+  .berth-cc-chip,
+  .berth-cc-outputs {
+    border: 1px solid CanvasText;
+  }
+
+  .berth-cc-chip[data-on="true"] {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .berth-cc-option[aria-selected="true"] {
+    outline: 1px solid Highlight;
+  }
+
+  .berth-cc :focus-visible {
+    outline-color: Highlight;
+  }
+}

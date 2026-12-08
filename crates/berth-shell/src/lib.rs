@@ -1,0 +1,217 @@
+//! Windows integration for Berth: monitors, reserved space (top app bars), native bar,
+//! desktop layer, notification area, system media session, guard process, start with Windows,
+//! glass, the run log, screen brightness over DDC/CI, for the dock the taskbar's windows and
+//! target icons, and for the search: the installed applications, the Windows Search files
+//! index, launching a result or finding its running window, the clipboard and the global
+//! Alt+Space hotkey; both launch through `launch`. For window placement: another
+//! application's window geometry, moving it, a set of global hotkeys, a low-level keyboard
+//! hook, a hook on windows being moved or sized, whether Ctrl is held, the layer that shows the
+//! drop zones, and Windows' own window arrangement (Snap). For the dock's slide: Windows'
+//! animation setting, DWM's frame pace, and moving the plate with its window in one batch.
+//!
+//! All `unsafe` and every Win32 call lives in this crate. It is empty on other
+//! platforms and does not depend on Tauri.
+
+#![warn(missing_docs)]
+
+#[cfg(windows)]
+mod accent;
+#[cfg(windows)]
+mod activation;
+#[cfg(windows)]
+mod app_info;
+#[cfg(windows)]
+mod appbar;
+#[cfg(windows)]
+mod apps;
+#[cfg(windows)]
+mod arranging;
+#[cfg(windows)]
+mod autostart;
+#[cfg(windows)]
+mod brightness;
+#[cfg(windows)]
+mod click_through;
+#[cfg(windows)]
+mod clipboard;
+#[cfg(windows)]
+mod com;
+#[cfg(windows)]
+mod desktop_layer;
+#[cfg(windows)]
+mod drag;
+#[cfg(windows)]
+mod events;
+#[cfg(windows)]
+mod explorer;
+#[cfg(windows)]
+mod files;
+#[cfg(windows)]
+mod focus;
+#[cfg(windows)]
+mod foreground;
+#[cfg(windows)]
+mod fullscreen;
+#[cfg(windows)]
+mod glass;
+#[cfg(windows)]
+mod guard;
+#[cfg(windows)]
+mod hidden_window;
+#[cfg(windows)]
+mod hotkey;
+#[cfg(windows)]
+mod hotkeys;
+#[cfg(windows)]
+mod image;
+#[cfg(windows)]
+mod instance;
+#[cfg(windows)]
+mod key_state;
+#[cfg(windows)]
+mod keyboard_hook;
+#[cfg(windows)]
+mod launch;
+#[cfg(windows)]
+mod log;
+#[cfg(windows)]
+mod media;
+#[cfg(windows)]
+mod message;
+#[cfg(windows)]
+mod meters;
+#[cfg(windows)]
+mod monitors;
+#[cfg(windows)]
+mod motion;
+#[cfg(windows)]
+mod move_size;
+#[cfg(windows)]
+mod paths;
+#[cfg(windows)]
+mod plate;
+#[cfg(windows)]
+mod process;
+#[cfg(windows)]
+mod running;
+#[cfg(windows)]
+mod session;
+#[cfg(windows)]
+mod shell_icon;
+#[cfg(windows)]
+mod status;
+#[cfg(windows)]
+mod system_settings;
+mod task_windows;
+#[cfg(windows)]
+mod taskbar;
+#[cfg(windows)]
+mod tray;
+#[cfg(windows)]
+mod window_actions;
+#[cfg(windows)]
+mod window_place;
+#[cfg(windows)]
+mod worker;
+#[cfg(windows)]
+mod zone_layer;
+
+#[cfg(windows)]
+pub use accent::{set_accent, Accent};
+#[cfg(windows)]
+pub use activation::set_no_activate;
+#[cfg(windows)]
+pub use app_info::{app_info, AppInfo};
+#[cfg(windows)]
+pub use appbar::{AppBar, AppBarNotice, Edge};
+#[cfg(windows)]
+pub use apps::{installed_apps, InstalledApp};
+#[cfg(windows)]
+pub use arranging::{set_window_arranging, window_arranging};
+#[cfg(windows)]
+pub use autostart::set_autostart;
+#[cfg(windows)]
+pub use brightness::{BrightnessWorker, DdcReading};
+#[cfg(windows)]
+pub use click_through::set_click_through;
+#[cfg(windows)]
+pub use clipboard::set_clipboard_text;
+#[cfg(windows)]
+pub use desktop_layer::{hide, make_desktop_tile, place, set_layer, show, show_at, WindowHandle};
+#[cfg(windows)]
+pub use drag::{
+    cursor_position, follow_cursor, monitor_at, primary_button_down, secondary_button_down,
+};
+#[cfg(windows)]
+pub use events::{EventListener, ShellEvent};
+#[cfg(windows)]
+pub use files::{find_files, FoundFile};
+#[cfg(windows)]
+pub use focus::{foreground_window, give_foreground, is_own_window, window_process};
+#[cfg(windows)]
+pub use fullscreen::{fullscreen_monitor, is_desktop};
+#[cfg(windows)]
+pub use glass::{set_dark_frame, set_glass, Corners};
+#[cfg(windows)]
+pub use guard::marker::{
+    clear_marker, clear_pending_marker, clear_restorable_marker, marker_exists, own_marker,
+    pending_marker, restorable_marker, write_marker, RestoreAction,
+};
+#[cfg(windows)]
+pub use guard::{restore, run_guard, spawn_guard, GUARD_ARG};
+#[cfg(windows)]
+pub use hotkey::{Hotkey, HotkeyError};
+#[cfg(windows)]
+pub use hotkeys::{Chord, HotkeySet};
+#[cfg(windows)]
+pub use instance::{announce_exit, wait_for_exit, PreviousExit};
+#[cfg(windows)]
+pub use key_state::ctrl_held;
+#[cfg(windows)]
+pub use keyboard_hook::{KeyAnswer, KeyEvent, KeyboardHook, Modifiers, NEUTRAL_KEY};
+#[cfg(windows)]
+pub use launch::{launch, Launch};
+#[cfg(windows)]
+pub use log::{log_line, LOG_CAP};
+#[cfg(windows)]
+pub use media::{MediaAction, MediaWatcher, NowPlaying, ART_MAX_PX};
+#[cfg(windows)]
+pub use message::{ask, show_message};
+#[cfg(windows)]
+pub use meters::{connection_name, cpu_times, disk_space, if_counters, memory, system_drive};
+#[cfg(windows)]
+pub use monitors::{init_dpi_awareness, monitors, Monitor};
+#[cfg(windows)]
+pub use motion::{animations_enabled, wait_for_frame};
+#[cfg(windows)]
+pub use move_size::{MoveSizeEvent, MoveSizeHook};
+#[cfg(windows)]
+pub use paths::{run_dir, settings_dir};
+#[cfg(windows)]
+pub use plate::{Plate, TITLE as PLATE_TITLE};
+#[cfg(windows)]
+pub use process::ProcessStamp;
+#[cfg(windows)]
+pub use running::running_window_for;
+#[cfg(windows)]
+pub use session::{recycle_bin_is_empty, run_session_action, SessionAction};
+#[cfg(windows)]
+pub use shell_icon::{target_icon_png, DOCK_ICON_PX};
+#[cfg(windows)]
+pub use status::{AudioOutput, Control, Network, StatusWatcher, SystemStatus};
+#[cfg(windows)]
+pub use system_settings::{open_settings_page, SettingsPage};
+pub use task_windows::{shows_in_taskbar, task_windows, AppIdentity, TaskWindow, WindowTraits};
+#[cfg(windows)]
+pub use taskbar::{restore_native_taskbar, NativeTaskbar};
+#[cfg(windows)]
+pub use tray::{TrayClick, TrayEvent, TrayHost, TrayIconId, TrayIconInfo};
+#[cfg(windows)]
+pub use window_actions::{
+    act, activate, app_windows, is_maximized, is_minimized, sibling_windows, AppWindow,
+    WindowAction,
+};
+#[cfg(windows)]
+pub use window_place::{move_window, placeable, restore_and_wait, window_geometry, WindowGeometry};
+#[cfg(windows)]
+pub use zone_layer::{ZoneLayer, TITLE as ZONES_TITLE};

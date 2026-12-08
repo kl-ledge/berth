@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Place } from "../../../lib/snapshot";
+import { callsTo, invoke, settingsWith } from "../testing";
+
+vi.mock("@tauri-apps/api/core", async () => {
+  const { invoke } = await import("../testing");
+  return { invoke: (...args: unknown[]) => invoke(...args) };
+});
+
+import { Weather } from "./Weather";
+
+const place = (name: string, region: string): Place => ({ name, region, latitude: 48.85, longitude: 2.35 });
+const PARIS = [
+  place("Paris", "Île-de-France"),
+  place("Paris", "Texas"),
+  place("Paris", "Tennessee"),
+  place("Paris", "Ontario"),
+  place("Paris", "Kentucky"),
+  place("Paris", "Arkansas"),
+];
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  invoke.mockReset();
+  invoke.mockImplementation(() => Promise.resolve(undefined));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+const search = () => screen.getByRole("textbox", { name: "Ville de la météo" });
+
+test("city search debounces, lists results, sets the place", async () => {
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "weather_search" ? PARIS : undefined));
+  render(<Weather settings={settingsWith()} />);
+  fireEvent.change(search(), { target: { value: "Pa" } });
+  await wait(200);
+  fireEvent.change(search(), { target: { value: "Paris" } });
+  await wait(299);
+  expect(callsTo("weather_search")).toEqual([]);
+  await wait(1);
+  expect(callsTo("weather_search")).toEqual([{ query: "Paris" }]);
+  const results = screen.getAllByRole("button", { name: /^Paris, / });
+  expect(results.map((r) => r.textContent)).toEqual([
+    "Paris, Île-de-France",
+    "Paris, Texas",
+    "Paris, Tennessee",
+    "Paris, Ontario",
+    "Paris, Kentucky",
+  ]);
+  fireEvent.click(results[1] as HTMLElement);
+  expect(callsTo("weather_set_place")).toEqual([{ place: PARIS[1] }]);
+  expect(screen.queryAllByRole("button", { name: /^Paris, / })).toEqual([]);
+});
+
+test("a stale search answer is dropped once a newer query is typed", async () => {
+  let answerOld: (places: Place[]) => void = () => undefined;
+  invoke.mockImplementation((name: string, args?: { query: string }) => {
+    if (name !== "weather_search") return Promise.resolve(undefined);
+    if (args?.query === "Pa") return new Promise<Place[]>((resolve) => (answerOld = resolve));
+    return Promise.resolve([place("Lyon", "Auvergne-Rhône-Alpes")]);
+  });
+  render(<Weather settings={settingsWith()} />);
+  fireEvent.change(search(), { target: { value: "Pa" } });
+  await wait(300);
+  fireEvent.change(search(), { target: { value: "Lyon" } });
+  await wait(300);
+  await act(async () => answerOld(PARIS));
+  expect(screen.getAllByRole("button", { name: /, / }).map((r) => r.textContent)).toEqual(["Lyon, Auvergne-Rhône-Alpes"]);
+});
+
+test("no result and offline have their own messages", async () => {
+  invoke.mockImplementation((name: string, args?: { query: string }) => {
+    if (name !== "weather_search") return Promise.resolve(undefined);
+    return args?.query === "Zzz" ? Promise.resolve([]) : Promise.reject("offline");
+  });
+  render(<Weather settings={settingsWith()} />);
+  fireEvent.change(search(), { target: { value: "Zzz" } });
+  await wait(300);
+  expect(screen.getByText("Aucune ville trouvée")).toBeTruthy();
+  expect(screen.queryByText("Recherche impossible hors ligne")).toBeNull();
+  fireEvent.change(search(), { target: { value: "Paris" } });
+  await wait(300);
+  expect(screen.getByText("Recherche impossible hors ligne")).toBeTruthy();
+  expect(screen.queryByText("Aucune ville trouvée")).toBeNull();
+  fireEvent.change(search(), { target: { value: " " } });
+  await wait(300);
+  expect(screen.queryByText("Recherche impossible hors ligne")).toBeNull();
+  expect(callsTo("weather_search")).toHaveLength(2);
+});
+
+test("the current city is shown with Retirer, which clears it", () => {
+  render(<Weather settings={settingsWith({ place: place("Lyon", "Auvergne-Rhône-Alpes") })} />);
+  expect(screen.getByText("Lyon, Auvergne-Rhône-Alpes")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
+  expect(callsTo("weather_set_place")).toEqual([{ place: null }]);
+});
+

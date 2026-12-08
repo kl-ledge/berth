@@ -1,0 +1,19 @@
+.worktrees/
+.superpowers/
+target/
+node_modules/
+dist/
+apps/berth/src-tauri/gen/
+.berth-win.env
+.omc/
+
+# Screenshots from the bench and from mockups never enter git: they can show
+# the desktop, its wallpaper and personal windows. Keep them local.
+docs/recette/captures/
+docs/screens/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.bmp
+!apps/berth/src-tauri/icons/**

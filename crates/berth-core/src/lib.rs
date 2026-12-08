@@ -1,0 +1,35 @@
+//! State, settings and widget layout for Berth.
+//!
+//! This crate depends on neither Windows nor Tauri, so everything in it is
+//! testable on any platform.
+
+#![warn(missing_docs)]
+
+pub mod aircraft;
+pub mod bar;
+pub mod core;
+pub mod dock;
+pub mod fs;
+pub mod layout;
+pub mod media;
+pub mod meters;
+pub mod placement;
+pub mod publish_gate;
+pub mod search;
+pub mod settings;
+pub mod snapshot;
+pub mod update;
+pub mod weather;
+
+/// Version of the settings file schema written by this build.
+pub const SETTINGS_VERSION: u32 = 6;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_version_is_six() {
+        assert_eq!(SETTINGS_VERSION, 6);
+    }
+}

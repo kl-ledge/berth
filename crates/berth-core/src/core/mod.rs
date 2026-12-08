@@ -1,0 +1,373 @@
+//! The single state holder: settings, monitors and published data.
+//!
+//! `Core` is pure: it never touches disk, Windows or Tauri. The app wraps it,
+//! saves `settings()` after an intent and publishes `snapshot()`. Intents that
+//! move or add tiles live in `intents`, the weather refresh cycle in `refresh`,
+//! the top bar in `bar` and the dock in `dock`.
+
+mod aircraft;
+mod bar;
+#[cfg(test)]
+mod bar_tests;
+mod dock;
+#[cfg(test)]
+mod dock_tests;
+#[cfg(test)]
+mod dock_visibility_tests;
+mod intents;
+mod refresh;
+#[cfg(test)]
+mod scale_tests;
+#[cfg(test)]
+mod tests;
+mod windows;
+
+use std::collections::{BTreeMap, HashMap};
+
+use serde::{Deserialize, Serialize};
+
+use crate::bar::{
+    tray_view, Fullscreen, MonitorBrightness, NetworkView, StatusView, Toggle, TrayIcon,
+};
+use crate::dock::{normalize, AppKey, RunningApp};
+use crate::layout::{
+    fits, grid_of, is_free, nearest_free, primary_of, resolve, Cell, Grid, Instance, InstanceId,
+    MonitorId, MonitorInfo, Placed, Size, WidgetKind,
+};
+use crate::media::MediaState;
+use crate::placement::PlaceKey;
+use crate::settings::{Settings, Surface, WIDGET_PCT_MAX, WIDGET_PCT_MIN};
+use crate::snapshot::{
+    BarView, HotkeyState, SearchView, SettingsView, Snapshot, TileView, WindowsView,
+};
+use crate::update::UpdateView;
+use crate::weather::WeatherView;
+
+pub use crate::snapshot::ActiveApp;
+pub use bar::BarPlacement;
+pub use dock::DockPlacement;
+pub use refresh::WeatherRequest;
+
+/// Largest serialized size of one widget's data, in bytes.
+pub const WIDGET_DATA_MAX: usize = 64 * 1024;
+
+/// Why a widget's data was refused. The previous value stays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum WidgetDataError {
+    /// The serialized value exceeds [`WIDGET_DATA_MAX`].
+    #[error("widget data is {bytes} bytes, over the {WIDGET_DATA_MAX} byte limit")]
+    TooLarge {
+        /// Serialized size of the refused value.
+        bytes: usize,
+    },
+}
+
+const SIZES: [Size; 3] = [Size::Small, Size::Wide, Size::Large];
+
+/// Why an intent was refused. Nothing changes when one is returned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[serde(rename_all = "camelCase")]
+pub enum Refusal {
+    /// No free cell can hold the tile.
+    #[error("no room on the grid")]
+    NoRoom,
+    /// The layout is locked.
+    #[error("the layout is locked")]
+    Locked,
+    /// No instance has this identifier.
+    #[error("unknown widget instance")]
+    UnknownInstance,
+    /// The app is neither pinned nor running.
+    #[error("unknown app")]
+    UnknownApp,
+    /// The widget kind is not a valid id.
+    #[error("invalid widget kind")]
+    BadKind,
+}
+
+/// The state holder views render from and send intents to.
+#[derive(Debug)]
+pub struct Core {
+    settings: Settings,
+    monitors: Vec<MonitorInfo>,
+    weather: WeatherView,
+    weather_generation: u64,
+    media: Option<MediaState>,
+    fullscreen: Fullscreen,
+    maximized_on: Option<MonitorId>,
+    dock_revealed: bool,
+    active_app: Option<ActiveApp>,
+    tray: Vec<TrayIcon>,
+    status: StatusView,
+    running: Vec<RunningApp>,
+    active_key: Option<AppKey>,
+    pinned_icons: HashMap<AppKey, String>,
+    brightness: Vec<MonitorBrightness>,
+    hotkey: HotkeyState,
+    place_keys_taken: Vec<PlaceKey>,
+    widget_data: BTreeMap<WidgetKind, serde_json::Value>,
+    app_version: String,
+    update: UpdateView,
+}
+
+impl Core {
+    /// Builds a core from loaded settings (clamped) and the connected monitors.
+    ///
+    /// The primary monitor is the one flagged `primary`, else the first. The
+    /// weather starts loading when the settings hold a place.
+    ///
+    /// # Panics
+    ///
+    /// When `monitors` is empty: a desktop always has at least one monitor.
+    pub fn new(settings: Settings, monitors: Vec<MonitorInfo>, app_version: &str) -> Core {
+        assert!(!monitors.is_empty(), "Core needs at least one monitor");
+        let mut settings = settings.clamped();
+        settings.dock = normalize(std::mem::take(&mut settings.dock));
+        let mut core = Core {
+            settings,
+            monitors,
+            weather: WeatherView::Unset,
+            weather_generation: 0,
+            media: None,
+            fullscreen: Fullscreen::default(),
+            maximized_on: None,
+            dock_revealed: false,
+            active_app: None,
+            tray: Vec::new(),
+            status: StatusView {
+                volume: None,
+                network: NetworkView::Unknown,
+                battery: None,
+                outputs: Vec::new(),
+                bluetooth: Toggle::Absent,
+                dark_mode: None,
+                dnd: None,
+            },
+            running: Vec::new(),
+            active_key: None,
+            pinned_icons: HashMap::new(),
+            brightness: Vec::new(),
+            hotkey: HotkeyState::Off,
+            place_keys_taken: Vec::new(),
+            widget_data: BTreeMap::new(),
+            app_version: app_version.to_owned(),
+            update: UpdateView::Idle,
+        };
+        core.sync_brightness();
+        core.set_place(core.settings.place.clone());
+        core
+    }
+
+    /// Returns the network state the core last stored.
+    pub fn network(&self) -> NetworkView {
+        self.status.network.clone()
+    }
+
+    /// Returns the settings to persist.
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    /// Returns where every tile is shown, ordered by instance id.
+    pub fn placed(&self) -> Vec<Placed> {
+        resolve(
+            &self.settings.instances,
+            &self.monitors,
+            self.settings.widget_pct,
+            self.settings.surface,
+            self.dock_strip(),
+        )
+    }
+
+    /// Stores the data a widget's source produced; the snapshot carries it by kind.
+    ///
+    /// # Errors
+    ///
+    /// [`WidgetDataError::TooLarge`] when the serialized value exceeds
+    /// [`WIDGET_DATA_MAX`]; the previous value is kept.
+    pub fn set_widget_data(
+        &mut self,
+        kind: &WidgetKind,
+        value: serde_json::Value,
+    ) -> Result<(), WidgetDataError> {
+        let bytes = serde_json::to_vec(&value).map_or(usize::MAX, |v| v.len());
+        if bytes > WIDGET_DATA_MAX {
+            return Err(WidgetDataError::TooLarge { bytes });
+        }
+        self.widget_data.insert(kind.clone(), value);
+        Ok(())
+    }
+
+    /// Drops the data held for a widget kind.
+    pub fn clear_widget_data(&mut self, kind: &WidgetKind) {
+        self.widget_data.remove(kind);
+    }
+
+    /// Whether an instance of this kind exists in the settings.
+    pub fn wants(&self, kind: &WidgetKind) -> bool {
+        self.settings.instances.iter().any(|i| &i.kind == kind)
+    }
+
+    /// Builds the snapshot the views render.
+    pub fn snapshot(&self) -> Snapshot {
+        let s = &self.settings;
+        let tiles = self
+            .placed()
+            .iter()
+            .map(|p| TileView {
+                id: p.instance.id,
+                kind: p.instance.kind.clone(),
+                size: p.instance.size,
+                can_grow: self.sizes_with_room(p.instance.id),
+            })
+            .collect();
+        Snapshot {
+            settings: SettingsView {
+                surface: s.surface,
+                widget_pct: s.widget_pct,
+                locked: s.locked,
+                autostart: s.autostart,
+                place: s.place.clone(),
+                bar_pct: s.bar_pct,
+                fullscreen_hides_bar: s.fullscreen_hides_bar,
+                dock_pct: s.dock_pct,
+                dock_gap: s.dock_gap,
+                dock_magnify: s.dock_magnify,
+                search_hotkey: s.search_hotkey,
+                window_gap: s.window_gap,
+                aircraft: s.aircraft.view(),
+            },
+            tiles,
+            weather: self.weather.clone(),
+            media: self.media.clone(),
+            bar: BarView {
+                app: self.active_app.clone(),
+                tray: tray_view(&self.tray, &s.tray_pinned),
+                status: self.status.clone(),
+                brightness: self.brightness.clone(),
+            },
+            dock: self.dock_snapshot(),
+            search: SearchView {
+                hotkey: self.hotkey,
+            },
+            windows: WindowsView {
+                taken: self.place_keys_taken.clone(),
+            },
+            widgets: self.widget_data.clone(),
+            app_version: self.app_version.clone(),
+            update: self.update.clone(),
+        }
+    }
+
+    /// Replaces the connected monitors. An empty list is ignored: the last
+    /// known monitors stay, so tiles are never dropped by a transient event.
+    pub fn set_monitors(&mut self, monitors: Vec<MonitorInfo>) {
+        if !monitors.is_empty() {
+            let present: Vec<MonitorId> = monitors.iter().map(|m| m.id.clone()).collect();
+            self.fullscreen.forget_monitors_except(&present);
+            self.monitors = monitors;
+            self.sync_brightness();
+        }
+    }
+
+    /// Locks or unlocks the layout.
+    pub fn set_locked(&mut self, locked: bool) {
+        self.settings.locked = locked;
+    }
+
+    /// Sets the tile surface style.
+    pub fn set_surface(&mut self, surface: Surface) {
+        self.settings.surface = surface;
+    }
+
+    /// Sets the widget scale, clamped to the allowed range. Stored cells stay.
+    pub fn set_widget_pct(&mut self, pct: u16) {
+        self.settings.widget_pct = pct.clamp(WIDGET_PCT_MIN, WIDGET_PCT_MAX);
+    }
+
+    /// Turns the global search shortcut on or off in the settings.
+    pub fn set_search_hotkey(&mut self, on: bool) {
+        self.settings.search_hotkey = on;
+    }
+
+    /// Records whether the shell managed to register the search shortcut.
+    pub fn set_hotkey_state(&mut self, state: HotkeyState) {
+        self.hotkey = state;
+    }
+
+    /// Turns start-with-Windows on or off.
+    pub fn set_autostart(&mut self, on: bool) {
+        self.settings.autostart = on;
+    }
+
+    /// Where Berth's own update stands.
+    pub fn update(&self) -> &UpdateView {
+        &self.update
+    }
+
+    /// Stores where Berth's own update stands, to publish.
+    pub fn set_update(&mut self, update: UpdateView) {
+        self.update = update;
+    }
+
+    /// Stores the now-playing state to publish.
+    pub fn set_media(&mut self, media: Option<MediaState>) {
+        self.media = media;
+    }
+
+    fn primary(&self) -> &MonitorInfo {
+        primary_of(&self.monitors).expect("Core always has a monitor")
+    }
+
+    /// Maps an id to a connected monitor, falling back to the primary.
+    fn monitor_or_primary(&self, id: &MonitorId) -> &MonitorInfo {
+        self.monitors
+            .iter()
+            .find(|m| &m.id == id)
+            .unwrap_or_else(|| self.primary())
+    }
+
+    fn grid(&self, monitor: &MonitorInfo) -> Grid {
+        grid_of(monitor, self.settings.widget_pct, self.dock_strip())
+    }
+
+    /// The instances as shown right now, which is what blocks a new tile.
+    fn effective(&self) -> Vec<Instance> {
+        self.placed()
+            .into_iter()
+            .map(|p| Instance {
+                monitor: p.shown_on,
+                cell: p.cell,
+                ..p.instance
+            })
+            .collect()
+    }
+
+    /// Where an instance is shown, or would be if it had room.
+    fn shown(&self, id: InstanceId) -> Option<(&MonitorInfo, Cell)> {
+        let stored = self.settings.instances.iter().find(|i| i.id == id)?;
+        match self.placed().iter().find(|p| p.instance.id == id) {
+            Some(p) => Some((self.monitor_or_primary(&p.shown_on), p.cell)),
+            None => Some((self.monitor_or_primary(&stored.monitor), stored.cell)),
+        }
+    }
+
+    /// The cell a tile of `size` would take where `id` is shown: its own
+    /// cell when it fits, else the nearest free one.
+    fn room_for(&self, id: InstanceId, size: Size) -> Option<Cell> {
+        let (monitor, cell) = self.shown(id)?;
+        let grid = self.grid(monitor);
+        let others = self.effective();
+        if fits(&grid, cell, size) && is_free(&others, &monitor.id, cell, size, Some(id)) {
+            return Some(cell);
+        }
+        nearest_free(&others, &monitor.id, &grid, cell, size, Some(id))
+    }
+
+    fn sizes_with_room(&self, id: InstanceId) -> Vec<Size> {
+        SIZES
+            .into_iter()
+            .filter(|&s| self.room_for(id, s).is_some())
+            .collect()
+    }
+}

@@ -1,0 +1,239 @@
+use super::tests::{core_with, mid, monitor};
+use super::*;
+use crate::bar::{
+    Brightness, MonitorBrightness, NetworkView, Observation, StatusView, Toggle, TrayIcon, TrayKey,
+    WindowId,
+};
+use crate::snapshot::ActiveApp;
+
+fn two_monitors() -> Core {
+    core_with(vec![
+        monitor("a", 3840, 2160, 1.25, true),
+        monitor("b", 2160, 3840, 1.5, false),
+    ])
+}
+
+fn fullscreen_on(c: &mut Core, window: isize, m: &str) {
+    c.observe_window(Observation {
+        window: WindowId(window),
+        covers: Some(mid(m)),
+        maximized_on: None,
+    });
+}
+
+fn icon(key: &str) -> TrayIcon {
+    TrayIcon {
+        key: TrayKey(key.into()),
+        tip: key.into(),
+        name: key.into(),
+        image_id: None,
+    }
+}
+
+fn key(k: &str) -> TrayKey {
+    TrayKey(k.into())
+}
+
+#[test]
+fn bar_layout_has_one_bar_per_monitor_at_its_scale() {
+    let bars = two_monitors().bar_layout();
+    let got: Vec<_> = bars
+        .iter()
+        .map(|b| (b.monitor.clone(), b.rect.h, b.visible))
+        .collect();
+    assert_eq!(got, [(mid("a"), 40, true), (mid("b"), 48, true)]);
+}
+
+#[test]
+fn fullscreen_hides_only_that_monitors_bar() {
+    let mut c = two_monitors();
+    fullscreen_on(&mut c, 1, "b");
+    let visible: Vec<_> = c.bar_layout().iter().map(|b| b.visible).collect();
+    assert_eq!(visible, [true, false]);
+}
+
+#[test]
+fn fullscreen_does_not_hide_when_the_setting_is_off() {
+    let mut c = two_monitors();
+    c.set_fullscreen_hides_bar(false);
+    fullscreen_on(&mut c, 1, "b");
+    assert!(c.bar_layout().iter().all(|b| b.visible));
+}
+
+#[test]
+fn removing_a_monitor_forgets_its_fullscreen_window() {
+    let mut c = two_monitors();
+    fullscreen_on(&mut c, 1, "b");
+    c.set_monitors(vec![monitor("a", 3840, 2160, 1.25, true)]);
+    c.set_monitors(vec![
+        monitor("a", 3840, 2160, 1.25, true),
+        monitor("b", 2160, 3840, 1.5, false),
+    ]);
+    assert!(c.bar_layout().iter().all(|b| b.visible));
+}
+
+#[test]
+fn bar_layout_gives_the_open_rect_below_the_bar() {
+    let bars = two_monitors().bar_layout();
+    let open: Vec<_> = bars
+        .iter()
+        .map(|b| (b.open_rect.y, b.open_rect.h))
+        .collect();
+    assert_eq!(open, [(0, 740), (0, 888)]);
+}
+
+#[test]
+fn bar_pct_changes_every_bar_height() {
+    let mut c = two_monitors();
+    c.set_bar_pct(150);
+    let heights: Vec<_> = c.bar_layout().iter().map(|b| b.rect.h).collect();
+    assert_eq!(heights, [60, 72]);
+    c.set_bar_pct(500);
+    assert_eq!(c.settings().bar_pct, 150);
+    c.set_bar_pct(1);
+    assert_eq!(c.settings().bar_pct, 75);
+}
+
+#[test]
+fn pin_then_hide_moves_an_icon_between_lists() {
+    let mut c = two_monitors();
+    c.set_tray(vec![icon("a"), icon("b")]);
+    c.pin_tray(&key("b"), true);
+    let tray = c.snapshot().bar.tray;
+    assert_eq!(
+        (tray.pinned, tray.hidden),
+        (vec![icon("b")], vec![icon("a")])
+    );
+    c.pin_tray(&key("b"), false);
+    let tray = c.snapshot().bar.tray;
+    assert_eq!(
+        (tray.pinned, tray.hidden),
+        (vec![], vec![icon("a"), icon("b")])
+    );
+}
+
+#[test]
+fn pinning_twice_keeps_one_entry() {
+    let mut c = two_monitors();
+    c.pin_tray(&key("a"), true);
+    c.pin_tray(&key("b"), true);
+    c.pin_tray(&key("a"), true);
+    assert_eq!(c.settings().tray_pinned, [key("a"), key("b")]);
+}
+
+#[test]
+fn pinning_works_while_the_layout_is_locked() {
+    let mut c = two_monitors();
+    c.set_locked(true);
+    c.pin_tray(&key("a"), true);
+    assert_eq!(c.settings().tray_pinned, [key("a")]);
+    c.pin_tray(&key("a"), false);
+    assert!(c.settings().tray_pinned.is_empty());
+}
+
+#[test]
+fn snapshot_carries_active_app_tray_and_status() {
+    let mut c = two_monitors();
+    assert_eq!(c.snapshot().bar.status.network, NetworkView::Unknown);
+    let app = ActiveApp {
+        name: "Code".into(),
+        icon_id: Some("i1".into()),
+    };
+    let status = StatusView {
+        volume: None,
+        network: NetworkView::Wired,
+        battery: None,
+        outputs: vec![],
+        bluetooth: Toggle::On,
+        dark_mode: Some(false),
+        dnd: Some(true),
+    };
+    c.set_active_app(Some(app.clone()));
+    c.set_tray(vec![icon("a")]);
+    c.set_status(status.clone());
+    let bar = c.snapshot().bar;
+    assert_eq!(bar.app, Some(app));
+    assert_eq!(bar.tray.hidden, [icon("a")]);
+    assert_eq!(bar.status, status);
+    c.set_active_app(None);
+    assert_eq!(c.snapshot().bar.app, None);
+}
+
+#[test]
+fn set_bar_pct_snaps_to_steps_of_5() {
+    let mut c = two_monitors();
+    for (given, want) in [
+        (77, 75),
+        (78, 80),
+        (152, 150),
+        (10, 75),
+        (100, 100),
+        (103, 105),
+    ] {
+        c.set_bar_pct(given);
+        assert_eq!(c.settings().bar_pct, want, "given {given}");
+    }
+}
+
+fn brightness_of(c: &Core) -> Vec<(MonitorId, Brightness)> {
+    c.snapshot()
+        .bar
+        .brightness
+        .into_iter()
+        .map(|b| (b.monitor, b.brightness))
+        .collect()
+}
+
+#[test]
+fn brightness_starts_reading_for_each_monitor() {
+    let c = two_monitors();
+    assert_eq!(
+        brightness_of(&c),
+        [
+            (mid("a"), Brightness::Reading),
+            (mid("b"), Brightness::Reading)
+        ]
+    );
+}
+
+#[test]
+fn set_brightness_updates_one_monitor_and_ignores_unknown_ones() {
+    let mut c = two_monitors();
+    c.set_brightness(&mid("b"), Brightness::Level { percent: 40 });
+    c.set_brightness(&mid("zzz"), Brightness::Unsupported);
+    assert_eq!(
+        brightness_of(&c),
+        [
+            (mid("a"), Brightness::Reading),
+            (mid("b"), Brightness::Level { percent: 40 })
+        ]
+    );
+}
+
+#[test]
+fn brightness_of_a_monitor_that_left_is_dropped_and_returns_as_reading() {
+    let mut c = two_monitors();
+    c.set_brightness(&mid("b"), Brightness::Level { percent: 40 });
+    c.set_monitors(vec![monitor("a", 3840, 2160, 1.25, true)]);
+    assert_eq!(brightness_of(&c), [(mid("a"), Brightness::Reading)]);
+    c.set_monitors(vec![
+        monitor("a", 3840, 2160, 1.25, true),
+        monitor("b", 2160, 3840, 1.5, false),
+    ]);
+    assert_eq!(brightness_of(&c)[1], (mid("b"), Brightness::Reading));
+}
+
+#[test]
+fn brightness_serializes_with_a_kind_tag() {
+    let json = serde_json::to_value(MonitorBrightness {
+        monitor: mid("a"),
+        brightness: Brightness::Level { percent: 40 },
+    })
+    .unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({"monitor": "a", "brightness": {"kind": "level", "percent": 40}})
+    );
+    let json = serde_json::to_value(Brightness::Reading).unwrap();
+    assert_eq!(json, serde_json::json!({"kind": "reading"}));
+}

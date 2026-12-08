@@ -1,0 +1,174 @@
+# Windows release for the shell.
+#
+# tools/check.sh runs its cargo steps through tools/win/berth-win, which only
+# mirrors this tree onto the owner's Windows machine from WSL. A GitHub-hosted
+# windows-latest runner is already Windows, so the same commands run here
+# directly. berth and berth-shell do not build on Linux; this workflow does not try.
+#
+# Node 22.23.5 and pnpm 10.33.4 are the versions recorded as verified. The repo
+# pins pnpm (packageManager) and Node 22 (.nvmrc); the workflow pins the exact
+# patch versions. Rust stays on the stable channel in rust-toolchain.toml.
+#
+# A tag vX.Y.Z must match "version" in apps/berth/src-tauri/tauri.conf.json.
+# workflow_dispatch builds the same installer and uploads it as an artifact,
+# and does not publish a release. Pull requests do not run this workflow.
+#
+# Self-update (ADR 0014): the build merges tauri.release.conf.json, which turns on
+# the updater artifacts, and signs the installer with the TAURI_SIGNING_PRIVATE_KEY
+# secrets. For a pushed final tag (no "-"), tools/release/latest-json.mjs writes
+# the update manifest and the installer, its .sig and latest.json are published
+# on the public kl-ledge/berth-releases, with BERTH_RELEASES_TOKEN: installed
+# Berths read releases/latest/download/latest.json there. Nothing is published
+# from workflow_dispatch, even on a tag.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Check and build the NSIS installer
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.33.4
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.23.5
+          cache: pnpm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Require the tag to match tauri.conf.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version="$(node -p "require('./apps/berth/src-tauri/tauri.conf.json').version")"
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$tag" != "$version" ]; then
+            printf 'Tag %s does not match tauri.conf.json version %s.\n' "$GITHUB_REF_NAME" "$version" >&2
+            exit 1
+          fi
+
+      # The order is tools/check.sh. Ignored bench tests stay ignored.
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      # --locked, unlike tools/check.sh: a release must build from the committed
+      # Cargo.lock, including the versions that `pnpm release-version` writes there.
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Typecheck
+        run: pnpm -r exec tsc --noEmit
+
+      - name: Lint
+        run: pnpm exec eslint .
+
+      - name: JavaScript tests
+        run: pnpm -r test
+
+      - name: Tool tests
+        run: node --test "tools/new-widget/*.test.mjs" "tools/version/*.test.mjs" "tools/release/*.test.mjs"
+
+      - name: Version spots agree
+        run: pnpm release-version --check
+
+      # The globs below take every installer in the folder: start it empty.
+      - name: Empty the bundle folder
+        shell: bash
+        run: rm -rf target/release/bundle
+
+      # `tools/win/berth-win tauri build` plus the release config: per-user NSIS, from
+      # apps/berth, with the installer's updater signature (*-setup.exe.sig).
+      - name: Build the installer
+        working-directory: apps/berth
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm exec tauri build --config src-tauri/tauri.release.conf.json
+
+      # The URL points at the public release the last step publishes under this tag. Only for
+      # a pushed final tag: a manifest exists only where installed Berths may read it.
+      - name: Write the update manifest
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+        shell: bash
+        run: node tools/release/latest-json.mjs target/release/bundle/nsis "https://github.com/kl-ledge/berth-releases/releases/download/${GITHUB_REF_NAME}"
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: berth-nsis
+          path: |
+            target/release/bundle/nsis/*-setup.exe
+            target/release/bundle/nsis/*-setup.exe.sig
+            target/release/bundle/nsis/latest.json
+          if-no-files-found: error
+
+      # Publishing only follows a pushed tag. A manual run on an old tag also has
+      # refs/tags/v… as its ref: publishing then would offer that old version again.
+
+      - name: Publish the GitHub release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Berth ${{ github.ref_name }}
+          files: |
+            target/release/bundle/nsis/*-setup.exe
+            target/release/bundle/nsis/*-setup.exe.sig
+          fail_on_unmatched_files: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          body: |
+            Per-user NSIS installer for Windows x64. It installs into `%LOCALAPPDATA%\Berth`.
+
+            Built on `windows-latest` after the same checks as `tools/check.sh`: cargo fmt, clippy `-D warnings`, `cargo test --workspace`, tsc, ESLint, Vitest, and the new-widget tests. Ignored bench tests are not run. The installer is not code-signed.
+
+      # Installed Berths look for updates here. A pre-release (a tag with "-") is not
+      # published: releases/latest would never point at it anyway. Pinned by commit
+      # (v3.0.5), since this step holds a token that can write to berth-releases.
+      - name: Publish the update on kl-ledge/berth-releases
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          repository: kl-ledge/berth-releases
+          token: ${{ secrets.BERTH_RELEASES_TOKEN }}
+          tag_name: ${{ github.ref_name }}
+          name: Berth ${{ github.ref_name }}
+          make_latest: true
+          files: |
+            target/release/bundle/nsis/*-setup.exe
+            target/release/bundle/nsis/*-setup.exe.sig
+            target/release/bundle/nsis/latest.json
+          fail_on_unmatched_files: true
+          body: |
+            Per-user NSIS installer for Windows x64, signed for Berth's updater. Installed Berths download it by themselves; this one installs into `%LOCALAPPDATA%\Berth`.

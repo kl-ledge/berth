@@ -1,0 +1,74 @@
+import { listen } from "@tauri-apps/api/event";
+import { useEffect, useState } from "react";
+import { intents, type SettingsPage } from "../../lib/ipc";
+import { useSnapshot } from "../../lib/useSnapshot";
+import { About } from "./pages/About";
+import { Aircraft } from "./pages/Aircraft";
+import { Appearance } from "./pages/Appearance";
+import { Dock } from "./pages/Dock";
+import { General } from "./pages/General";
+import { TopBar } from "./pages/TopBar";
+import { Weather } from "./pages/Weather";
+import { Windows } from "./pages/Windows";
+import { Widgets } from "./pages/Widgets";
+import { send } from "./pages/send";
+import { Sidebar } from "./Sidebar";
+import "./settings.css";
+import "./controls/controls.css";
+import "./pages/pages.css";
+
+/** Event by which Rust switches the open settings window to another page; its payload is the page. */
+export const SETTINGS_PAGE_EVENT = "berth://settings-page";
+
+const PAGES: readonly string[] = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "windows", "general", "about"];
+
+/**
+ * Whether `value` names a settings page.
+ * @param value - Anything, such as a URL parameter or an event payload.
+ * @returns Whether it is a {@link SettingsPage}.
+ */
+export function isSettingsPage(value: unknown): value is SettingsPage {
+  return typeof value === "string" && PAGES.includes(value);
+}
+
+/**
+ * The view of the settings window: a 780 × 500 card with radius 16 (the window
+ * around it is transparent), the sidebar, the current page and a close cross
+ * that hides the window. Starts on `page`; Rust switches it with
+ * {@link SETTINGS_PAGE_EVENT} when the window is already open.
+ * @param props - `page` of the window's URL.
+ */
+export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
+  const snapshot = useSnapshot();
+  const [page, setPage] = useState(initial);
+
+  useEffect(() => {
+    const unlisten = listen<unknown>(SETTINGS_PAGE_EVENT, (event) => {
+      if (isSettingsPage(event.payload)) setPage(event.payload);
+    });
+    return () => void unlisten.then((stop) => stop());
+  }, []);
+
+  const settings = snapshot?.settings;
+  return (
+    <div className="berth-settings">
+      <Sidebar page={page} onSelect={setPage} />
+      <main className="berth-set-main">
+        <button type="button" className="berth-set-close" aria-label="Fermer les réglages" onClick={() => send("close_settings", intents.closeSettings())}>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24">
+            <path d="M5 5l14 14M19 5L5 19" />
+          </svg>
+        </button>
+        {settings && page === "appearance" && <Appearance settings={settings} />}
+        {settings && page === "topbar" && <TopBar settings={settings} />}
+        {settings && page === "dock" && <Dock settings={settings} />}
+        {settings && page === "widgets" && <Widgets settings={settings} />}
+        {settings && page === "weather" && <Weather settings={settings} />}
+        {settings && page === "aircraft" && <Aircraft settings={settings} />}
+        {snapshot && settings && page === "windows" && <Windows settings={settings} windows={snapshot.windows} />}
+        {snapshot && settings && page === "general" && <General settings={settings} hotkey={snapshot.search.hotkey} />}
+        {snapshot && page === "about" && <About version={snapshot.appVersion} />}
+      </main>
+    </div>
+  );
+}

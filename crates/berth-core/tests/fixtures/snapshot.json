@@ -1,0 +1,162 @@
+{
+  "settings": {
+    "surface": "opaque",
+    "widgetPct": 100,
+    "locked": false,
+    "autostart": true,
+    "place": null,
+    "barPct": 100,
+    "fullscreenHidesBar": true,
+    "dockPct": 100,
+    "dockGap": 12,
+    "dockMagnify": true,
+    "searchHotkey": true,
+    "windowGap": 10,
+    "aircraft": {
+      "followWeather": true,
+      "position": null,
+      "radiusKm": 10,
+      "hasKey": false
+    }
+  },
+  "tiles": [
+    {
+      "id": 1,
+      "kind": "clock",
+      "size": "small",
+      "canGrow": [
+        "small",
+        "wide",
+        "large"
+      ]
+    },
+    {
+      "id": 2,
+      "kind": "calendar",
+      "size": "small",
+      "canGrow": [
+        "small",
+        "wide",
+        "large"
+      ]
+    },
+    {
+      "id": 3,
+      "kind": "weather",
+      "size": "wide",
+      "canGrow": [
+        "small",
+        "wide",
+        "large"
+      ]
+    },
+    {
+      "id": 4,
+      "kind": "music",
+      "size": "wide",
+      "canGrow": [
+        "small",
+        "wide",
+        "large"
+      ]
+    },
+    {
+      "id": 5,
+      "kind": "calendar",
+      "size": "wide",
+      "canGrow": [
+        "small",
+        "wide",
+        "large"
+      ]
+    }
+  ],
+  "weather": {
+    "state": "unset"
+  },
+  "media": null,
+  "bar": {
+    "app": null,
+    "tray": {
+      "pinned": [],
+      "hidden": []
+    },
+    "status": {
+      "volume": null,
+      "network": {
+        "kind": "unknown"
+      },
+      "battery": null,
+      "outputs": [],
+      "bluetooth": "absent",
+      "darkMode": null,
+      "dnd": null
+    },
+    "brightness": [
+      {
+        "monitor": "primary",
+        "brightness": {
+          "kind": "reading"
+        }
+      }
+    ]
+  },
+  "dock": {
+    "items": [
+      {
+        "kind": "app",
+        "key": "exe:c:\\windows\\explorer.exe",
+        "name": "Explorateur de fichiers",
+        "iconId": null,
+        "pinned": true,
+        "running": false,
+        "active": false,
+        "separatorAfter": true
+      },
+      {
+        "kind": "separator",
+        "removable": true,
+        "after": "exe:c:\\windows\\explorer.exe"
+      },
+      {
+        "kind": "app",
+        "key": "exe:c:\\windows\\notepad.exe",
+        "name": "Bloc-notes",
+        "iconId": null,
+        "pinned": true,
+        "running": false,
+        "active": false,
+        "separatorAfter": false
+      },
+      {
+        "kind": "separator",
+        "removable": false,
+        "after": null
+      },
+      {
+        "kind": "app",
+        "key": "aumid:microsoft.windowsterminal_8wekyb3d8bbwe!app",
+        "name": "Terminal",
+        "iconId": "icon-terminal",
+        "pinned": false,
+        "running": true,
+        "active": true,
+        "separatorAfter": false
+      }
+    ],
+    "pct": 100,
+    "gap": 12,
+    "magnify": true
+  },
+  "search": {
+    "hotkey": "off"
+  },
+  "windows": {
+    "taken": []
+  },
+  "widgets": {},
+  "appVersion": "0.1.0",
+  "update": {
+    "state": "idle"
+  }
+}

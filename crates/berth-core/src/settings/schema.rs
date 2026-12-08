@@ -1,0 +1,296 @@
+//! Settings types, defaults, clamping and first-run layout.
+//!
+//! Disk access lives in `store`; this module is pure data.
+
+use serde::{Deserialize, Serialize};
+
+use crate::aircraft::AircraftSettings;
+use crate::bar::TrayKey;
+use crate::dock::{default_dock, DockEntry};
+use crate::layout::{Cell, Instance, InstanceId, MonitorId, Size, WidgetKind};
+use crate::SETTINGS_VERSION;
+
+/// Smallest allowed widget scale, in percent.
+pub const WIDGET_PCT_MIN: u16 = 75;
+/// Largest allowed widget scale, in percent.
+pub const WIDGET_PCT_MAX: u16 = 150;
+/// Smallest allowed top bar scale, in percent.
+pub const BAR_PCT_MIN: u16 = 75;
+/// Largest allowed top bar scale, in percent.
+pub const BAR_PCT_MAX: u16 = 150;
+
+/// Smallest allowed dock scale, in percent.
+pub const DOCK_PCT_MIN: u16 = 75;
+/// Largest allowed dock scale, in percent.
+pub const DOCK_PCT_MAX: u16 = 150;
+/// Smallest allowed gap between dock icons, in pixels.
+pub const DOCK_GAP_MIN: u16 = 4;
+/// Largest allowed gap between dock icons, in pixels.
+pub const DOCK_GAP_MAX: u16 = 24;
+
+/// Smallest allowed margin around placed windows, in pixels.
+pub const WINDOW_GAP_MIN: u16 = 0;
+/// Largest allowed margin around placed windows, in pixels.
+pub const WINDOW_GAP_MAX: u16 = 24;
+/// Margin around placed windows by default, in pixels.
+pub const WINDOW_GAP_DEFAULT: u16 = 10;
+
+/// Errors raised while reading, writing or migrating settings.
+#[derive(Debug, thiserror::Error)]
+pub enum SettingsError {
+    /// The file could not be read, written or renamed.
+    #[error("settings file I/O failed: {0}")]
+    Io(#[from] std::io::Error),
+    /// The content is not valid settings JSON.
+    #[error("settings JSON is invalid: {0}")]
+    Json(#[from] serde_json::Error),
+    /// No migration exists for this schema version.
+    #[error("no migration from settings version {0}")]
+    UnsupportedVersion(u32),
+}
+
+/// How widget tiles are painted.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Surface {
+    /// Solid card.
+    #[default]
+    Opaque,
+    /// Blurred translucent card.
+    Translucent,
+    /// Liquid-glass card.
+    Liquid,
+}
+
+impl Surface {
+    /// Whether the card is glass: Windows' acrylic behind a see-through tint.
+    pub fn is_glass(self) -> bool {
+        matches!(self, Surface::Translucent | Surface::Liquid)
+    }
+}
+
+/// The place weather is looked up for.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Place {
+    /// City name.
+    pub name: String,
+    /// Region or country shown next to the name.
+    pub region: String,
+    /// Latitude in degrees.
+    pub latitude: f64,
+    /// Longitude in degrees.
+    pub longitude: f64,
+}
+
+/// Everything Berth persists between runs.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    /// Schema version of the file.
+    pub version: u32,
+    /// Tile surface style.
+    pub surface: Surface,
+    /// Widget scale in percent, within `75..=150`.
+    pub widget_pct: u16,
+    /// Whether the layout is locked against moves and removals.
+    pub locked: bool,
+    /// Whether Berth starts with Windows.
+    pub autostart: bool,
+    /// Weather location, when chosen.
+    pub place: Option<Place>,
+    /// Placed widget instances.
+    pub instances: Vec<Instance>,
+    /// Identifier the next added instance receives.
+    pub next_id: u32,
+    /// Top bar scale in percent, within `75..=150`.
+    pub bar_pct: u16,
+    /// Whether the top bar hides while a window is fullscreen.
+    pub fullscreen_hides_bar: bool,
+    /// Tray icons pinned to the bar, in bar order.
+    pub tray_pinned: Vec<TrayKey>,
+    /// Dock scale in percent, within `75..=150`.
+    pub dock_pct: u16,
+    /// Gap between dock icons in pixels, within `4..=24`.
+    pub dock_gap: u16,
+    /// Whether dock icons grow under the pointer.
+    pub dock_magnify: bool,
+    /// Pinned dock entries, in dock order.
+    pub dock: Vec<DockEntry>,
+    /// Whether Berth registers its global search shortcut.
+    pub search_hotkey: bool,
+    /// Margin around windows placed by Berth in pixels, within `0..=24`.
+    pub window_gap: u16,
+    /// The aircraft widget's position, radius and adsb.lol key.
+    pub aircraft: AircraftSettings,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            version: SETTINGS_VERSION,
+            surface: Surface::Opaque,
+            widget_pct: 100,
+            locked: false,
+            autostart: true,
+            place: None,
+            instances: Vec::new(),
+            next_id: 1,
+            bar_pct: 100,
+            fullscreen_hides_bar: true,
+            tray_pinned: Vec::new(),
+            dock_pct: 100,
+            dock_gap: 12,
+            dock_magnify: true,
+            dock: default_dock(),
+            search_hotkey: true,
+            window_gap: WINDOW_GAP_DEFAULT,
+            aircraft: AircraftSettings::default(),
+        }
+    }
+}
+
+impl Settings {
+    /// Default settings with the five starter tiles on the `primary` monitor.
+    pub fn first_run(primary: &MonitorId) -> Settings {
+        let tiles = [
+            (WidgetKind::from_static("clock"), Size::Small, 0, 0),
+            (WidgetKind::from_static("calendar"), Size::Small, 1, 0),
+            (WidgetKind::from_static("weather"), Size::Wide, 0, 1),
+            (WidgetKind::from_static("music"), Size::Wide, 0, 2),
+            (WidgetKind::from_static("calendar"), Size::Wide, 0, 3),
+        ];
+        let instances: Vec<Instance> = tiles
+            .into_iter()
+            .zip(1u32..)
+            .map(|((kind, size, col, row), id)| Instance {
+                id: InstanceId(id),
+                kind,
+                size,
+                monitor: primary.clone(),
+                cell: Cell { col, row },
+            })
+            .collect();
+        Settings {
+            next_id: instances.len() as u32 + 1,
+            instances,
+            ..Settings::default()
+        }
+    }
+
+    /// Returns the settings with the scale, gap and aircraft fields brought into their ranges.
+    pub fn clamped(mut self) -> Settings {
+        self.widget_pct = self.widget_pct.clamp(WIDGET_PCT_MIN, WIDGET_PCT_MAX);
+        self.bar_pct = self.bar_pct.clamp(BAR_PCT_MIN, BAR_PCT_MAX);
+        self.dock_pct = self.dock_pct.clamp(DOCK_PCT_MIN, DOCK_PCT_MAX);
+        self.dock_gap = self.dock_gap.clamp(DOCK_GAP_MIN, DOCK_GAP_MAX);
+        self.window_gap = self.window_gap.clamp(WINDOW_GAP_MIN, WINDOW_GAP_MAX);
+        self.aircraft = self.aircraft.clamped();
+        self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn primary() -> MonitorId {
+        MonitorId("primary".into())
+    }
+
+    #[test]
+    fn first_run_has_five_tiles_on_primary() {
+        let s = Settings::first_run(&primary());
+        let got: Vec<_> = s
+            .instances
+            .iter()
+            .map(|i| (i.id.0, i.kind.clone(), i.size, i.cell.col, i.cell.row))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (1, WidgetKind::from_static("clock"), Size::Small, 0, 0),
+                (2, WidgetKind::from_static("calendar"), Size::Small, 1, 0),
+                (3, WidgetKind::from_static("weather"), Size::Wide, 0, 1),
+                (4, WidgetKind::from_static("music"), Size::Wide, 0, 2),
+                (5, WidgetKind::from_static("calendar"), Size::Wide, 0, 3),
+            ]
+        );
+        assert!(s.instances.iter().all(|i| i.monitor == primary()));
+        assert_eq!(s.next_id, 6);
+        assert_eq!(s.version, SETTINGS_VERSION);
+        assert_eq!(s.widget_pct, 100);
+        assert!(s.autostart && !s.locked && s.place.is_none());
+    }
+
+    #[test]
+    fn wire_format_is_camel_case() {
+        let json = serde_json::to_value(Settings::default()).unwrap();
+        assert_eq!(json["widgetPct"], 100);
+        assert_eq!(json["surface"], "opaque");
+        assert!(json["nextId"].is_number());
+    }
+
+    #[test]
+    fn translucent_and_liquid_are_glass_opaque_is_not() {
+        assert!(!Surface::Opaque.is_glass());
+        assert!(Surface::Translucent.is_glass());
+        assert!(Surface::Liquid.is_glass());
+    }
+
+    #[test]
+    fn defaults_have_bar_at_100_and_fullscreen_hiding() {
+        let s = Settings::default();
+        assert_eq!(s.bar_pct, 100);
+        assert!(s.fullscreen_hides_bar);
+        assert!(s.tray_pinned.is_empty());
+    }
+
+    #[test]
+    fn wire_format_names_bar_fields_in_camel_case() {
+        let mut s = Settings::default();
+        s.tray_pinned.push(TrayKey("a".into()));
+        let json = serde_json::to_value(s).unwrap();
+        assert_eq!(json["barPct"], 100);
+        assert_eq!(json["fullscreenHidesBar"], true);
+        assert_eq!(json["trayPinned"], serde_json::json!(["a"]));
+    }
+
+    #[test]
+    fn defaults_have_a_dock_with_file_explorer() {
+        let s = Settings::default();
+        assert_eq!((s.dock_pct, s.dock_gap, s.dock_magnify), (100, 12, true));
+        assert_eq!(s.dock, default_dock());
+    }
+
+    #[test]
+    fn dock_pct_and_gap_are_clamped() {
+        let mut low = Settings::default();
+        (low.dock_pct, low.dock_gap) = (20, 0);
+        let mut high = Settings::default();
+        (high.dock_pct, high.dock_gap) = (400, 99);
+        let (low, high) = (low.clamped(), high.clamped());
+        assert_eq!((low.dock_pct, low.dock_gap), (75, 4));
+        assert_eq!((high.dock_pct, high.dock_gap), (150, 24));
+    }
+
+    #[test]
+    fn wire_format_names_dock_fields_in_camel_case() {
+        let mut s = Settings::default();
+        s.dock.push(DockEntry::Separator);
+        let json = serde_json::to_value(s).unwrap();
+        assert_eq!(json["dockPct"], 100);
+        assert_eq!(json["dockGap"], 12);
+        assert_eq!(json["dockMagnify"], true);
+        assert_eq!(
+            json["dock"][0],
+            serde_json::json!({
+                "kind": "app",
+                "key": "exe:c:\\windows\\explorer.exe",
+                "name": "Explorateur de fichiers",
+                "target": "C:\\Windows\\explorer.exe"
+            })
+        );
+        assert_eq!(json["dock"][1], serde_json::json!({"kind": "separator"}));
+    }
+}

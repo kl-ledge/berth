@@ -1,0 +1,143 @@
+/* The notification area, after the mockup (docs/mockups/berth-proto.dc.html):
+   chevron `.bb` with padding 0 6 in the second ink, 14 px chevron and an 11 px count;
+   pinned zone 28 px high, at least 28 wide, radius 8, icons `.bb` with padding 0 5;
+   list 220 wide, padding 4, rows 28 px (16 px icon in an 18 px cell, grip at 60 %).
+   `.bb.` and `.berth-mi.` selectors: bar.css and menu.css may load after this file. */
+.bb.berth-tray-chevron {
+  padding: 0 6px;
+  color: var(--at-ink2);
+}
+
+.berth-tray-count {
+  font-size: 11px;
+}
+
+.berth-tray-pinned {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 2px;
+  border-radius: 8px;
+}
+
+.bb.berth-tray-icon {
+  padding: 0 5px;
+}
+
+.berth-tray-icon,
+.berth-tray-row {
+  cursor: grab;
+}
+
+/* The drop zones while an icon is dragged towards them. */
+.berth-tray-chevron[data-drop="true"],
+.berth-tray-pinned[data-drop="true"],
+.berth-tray-list[data-drop="true"] > .berth-popup {
+  outline: 1px dashed var(--at-coral);
+}
+
+.berth-tray-list {
+  display: contents;
+}
+
+/* A fixed size: ten rows at most, then a vertical scrollbar.
+   Ten rows (+ padding and border) keep the list inside the open panel at every bar size. */
+.berth-tray-list > .berth-popup {
+  max-height: calc(10 * 28px + 2 * 4px + 2px);
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* A minimized scrollbar: a 4 px hairline, no arrows, no track, and no 10 px column.
+   The thumb stays invisible until the pointer is over the list or the list holds the
+   keyboard, then it takes the second ink, and the third while it is dragged.
+   WebView2 is Chromium, which drops these pseudo-elements once `scrollbar-width` or
+   `scrollbar-color` is set: neither is. Under forced colours the system scrollbar stays. */
+@media (forced-colors: none) {
+  .berth-tray-list > .berth-popup::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .berth-tray-list > .berth-popup::-webkit-scrollbar-button,
+  .berth-tray-list > .berth-popup::-webkit-scrollbar-track,
+  .berth-tray-list > .berth-popup::-webkit-scrollbar-corner {
+    display: none;
+    width: 0;
+    height: 0;
+    background: transparent;
+  }
+
+  .berth-tray-list > .berth-popup::-webkit-scrollbar-thumb {
+    border-radius: 2px;
+    background: transparent;
+  }
+
+  .berth-tray-list > .berth-popup:hover::-webkit-scrollbar-thumb,
+  .berth-tray-list > .berth-popup:focus-within::-webkit-scrollbar-thumb {
+    background: var(--at-line2);
+  }
+
+  .berth-tray-list > .berth-popup::-webkit-scrollbar-thumb:hover,
+  .berth-tray-list > .berth-popup::-webkit-scrollbar-thumb:active {
+    background: var(--at-line3);
+  }
+}
+
+.berth-mi.berth-tray-row {
+  justify-content: flex-start;
+  gap: 10px;
+  height: 28px;
+  padding: 0 8px;
+}
+
+.berth-tray-cell {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+}
+
+.berth-tray-name {
+  flex-grow: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.berth-tray-grip {
+  flex: none;
+  color: var(--at-ink2);
+  opacity: 0.6;
+}
+
+.berth-tray-placeholder {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--at-raise);
+}
+
+/* On a hovered or focused icon, whose ground is already raised. */
+button:hover .berth-tray-placeholder,
+button:focus-visible .berth-tray-placeholder {
+  background: var(--at-line2);
+}
+
+@media (forced-colors: active) {
+  .berth-tray-chevron[data-drop="true"],
+  .berth-tray-pinned[data-drop="true"],
+  .berth-tray-list[data-drop="true"] > .berth-popup {
+    outline-color: Highlight;
+  }
+
+  .berth-tray-placeholder {
+    border: 1px solid CanvasText;
+  }
+}

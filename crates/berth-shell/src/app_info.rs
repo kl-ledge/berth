@@ -1,0 +1,181 @@
+//! Which application owns a window: its name and its icon, read from its executable.
+//!
+//! Never asks the window itself (`WM_GETICON`, `WM_GETTEXT`): that is a message to the
+//! window's thread, which blocks for as long as a frozen application does not answer. This
+//! module decides nothing about when to refresh the information.
+//!
+//! `SHGetFileInfoW` and the PNG encoder need COM: a thread that has not joined it joins the
+//! MTA for the length of the call, so any thread may ask (the app asks from its event
+//! listener's thread).
+
+mod version;
+
+use std::path::Path;
+
+use windows::core::{HSTRING, PCWSTR};
+use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
+use windows::Win32::UI::Shell::{SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON};
+use windows::Win32::UI::WindowsAndMessaging::{
+    DestroyIcon, GetWindowTextW, GetWindowThreadProcessId,
+};
+
+use crate::com::Apartment;
+use crate::image::icon_png;
+use crate::process::image_path;
+use crate::WindowHandle;
+pub(crate) use version::executable_name;
+
+/// The application that owns a window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppInfo {
+    /// Process id of the window's owner.
+    pub pid: u32,
+    /// Display name: the executable's description, else its product name, else its file
+    /// name without extension (a name that repeats the file name does not count); for a
+    /// Store application hosted by `ApplicationFrameHost.exe`, the window's title.
+    pub name: String,
+    /// The executable's large icon as PNG; `None` when Windows gives none.
+    pub icon_png: Option<Vec<u8>>,
+}
+
+/// Reads the application that owns `window`; `None` when the window is gone or Windows
+/// does not reveal the executable of its process (a protected process).
+pub fn app_info(window: WindowHandle) -> Option<AppInfo> {
+    let _com = Apartment::mta();
+    let mut pid = 0u32;
+    // SAFETY: `pid` is a valid out-pointer; a stale handle leaves it at 0.
+    unsafe { GetWindowThreadProcessId(window.hwnd(), Some(&mut pid)) };
+    if pid == 0 {
+        return None;
+    }
+    let path = image_path(pid)?;
+    let hosted_title = if is_frame_host(&path) {
+        window_title(window)
+    } else {
+        None
+    };
+    let name = hosted_title.unwrap_or_else(|| executable_name(&path));
+    Some(AppInfo {
+        pid,
+        name,
+        icon_png: executable_icon(&path),
+    })
+}
+
+/// Whether the executable is the host of Store applications, whose own description says
+/// nothing about the application inside.
+pub(crate) fn is_frame_host(path: &str) -> bool {
+    Path::new(path)
+        .file_name()
+        .is_some_and(|n| n.eq_ignore_ascii_case("ApplicationFrameHost.exe"))
+}
+
+/// The title of a window of another process. For such a window `GetWindowTextW` reads the
+/// caption without a message to the owner, so a frozen window cannot block it.
+/// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getwindowtextw>
+fn window_title(window: WindowHandle) -> Option<String> {
+    let mut title = [0u16; 256];
+    // SAFETY: `title` is writable for its length.
+    let len = unsafe { GetWindowTextW(window.hwnd(), &mut title) };
+    let title = String::from_utf16_lossy(&title[..len.max(0) as usize]);
+    (!title.trim().is_empty()).then_some(title)
+}
+
+/// The executable's large icon, as Explorer shows it, as PNG.
+fn executable_icon(path: &str) -> Option<Vec<u8>> {
+    let path = HSTRING::from(path);
+    let mut info = SHFILEINFOW::default();
+    // SAFETY: `info` is a writable SHFILEINFOW of the size passed; `path` is a valid
+    // NUL-terminated string.
+    let done = unsafe {
+        SHGetFileInfoW(
+            PCWSTR(path.as_ptr()),
+            FILE_ATTRIBUTE_NORMAL,
+            Some(&mut info),
+            size_of::<SHFILEINFOW>() as u32,
+            SHGFI_ICON | SHGFI_LARGEICON,
+        )
+    };
+    if done == 0 || info.hIcon.is_invalid() {
+        return None;
+    }
+    let png = icon_png(info.hIcon);
+    // SAFETY: the icon was created by SHGetFileInfoW for us and is destroyed once.
+    let _ = unsafe { DestroyIcon(info.hIcon) };
+    png
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+    use windows::core::w;
+    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_POPUP};
+
+    #[test]
+    fn only_the_frame_host_takes_its_name_from_the_window() {
+        assert!(is_frame_host(
+            r"C:\Windows\System32\ApplicationFrameHost.exe"
+        ));
+        assert!(is_frame_host(
+            r"c:\windows\system32\applicationframehost.EXE"
+        ));
+        assert!(!is_frame_host(r"C:\Windows\notepad.exe"));
+    }
+
+    #[test]
+    fn app_info_reads_the_exe_not_the_window() {
+        let (sent, received) = std::sync::mpsc::channel();
+        let (release, released) = std::sync::mpsc::channel::<()>();
+        // The window's thread never pumps messages: anything that sent it a message
+        // (WM_GETICON, WM_GETTEXT) would wait until the release or the 10 s cap.
+        let frozen = std::thread::spawn(move || {
+            crate::init_dpi_awareness();
+            // SAFETY: a never-shown popup of the system STATIC class, destroyed below.
+            let hwnd = unsafe {
+                CreateWindowExW(
+                    Default::default(),
+                    w!("STATIC"),
+                    w!("berth-shell frozen"),
+                    WS_POPUP,
+                    0,
+                    0,
+                    10,
+                    10,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+            }
+            .unwrap();
+            sent.send(hwnd.0 as isize).unwrap();
+            let _ = released.recv_timeout(Duration::from_secs(10));
+            // SAFETY: created on this thread.
+            let _ = unsafe { DestroyWindow(hwnd) };
+        });
+        let window = WindowHandle(received.recv().unwrap());
+        let start = Instant::now();
+        let info = app_info(window).expect("info");
+        let took = start.elapsed();
+        release.send(()).unwrap();
+        let exe = std::env::current_exe()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        // Blocked on the window it would take the full 10 s; the margin absorbs a busy machine.
+        assert!(took < Duration::from_secs(5), "{took:?}");
+        assert_eq!(info.pid, std::process::id());
+        assert_ne!(info.name, "berth-shell frozen");
+        assert_eq!(info.name, executable_name(&exe));
+        assert!(info.icon_png.is_some_and(|png| png.starts_with(b"\x89PNG")));
+        frozen.join().unwrap();
+    }
+
+    #[test]
+    fn a_destroyed_window_has_no_info() {
+        let window = crate::desktop_layer::tests::test_window(0, (0, 0, 10, 10));
+        crate::desktop_layer::tests::destroy(window);
+        assert_eq!(app_info(window), None);
+    }
+}

@@ -1,0 +1,219 @@
+/* The search panel, after the mockup's `openSearch` block (docs/mockups/berth-proto.dc.html):
+   card 640 px wide, radius 16, the bar menus' surface and shadow; field 56 px, padding 0 16,
+   gap 12, loupe 18, text 16, hairline under it; list padding 6; rows 40 px, gap 12, icon 22;
+   headers 12 px in the second ink, padding 6 10 2. The window keeps 24 px around an opaque
+   card for the shadow (berth_core::search::panel_margin). No transition anywhere, so reduced
+   motion needs no rule of its own. */
+.berth-search {
+  position: fixed;
+  left: 24px;
+  top: 24px;
+  box-sizing: border-box;
+  width: 640px;
+  /* Rust bounds the card height to 56..=800 (search::card_height); 14 rows, six headers and
+     the failure line come to about 812, so past 800 the list scrolls inside the card. On a
+     short work area Rust clamps the window to it (panel_rect), so the card also stops 24 px
+     above the window's bottom edge and the list scrolls there too. */
+  max-height: min(800px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--at-card);
+  border: 1px solid var(--at-line2);
+  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
+  color: var(--at-ink);
+}
+
+/* The light mockup (berth-proto-clair.dc.html) casts the bar menus' softer, warm shadow. */
+:root:not([data-theme="dark"]) .berth-search {
+  box-shadow: 0 20px 40px -12px rgba(37, 30, 20, 0.25);
+}
+
+/* Surfaces (ADR 0004). The search card is a window of its own, so it wears Windows'
+   acrylic as the tiles do: while Rust reports it on (`data-glass`), the window is the
+   card alone (berth_core::search::panel_margin), DWM rounds it at 8 px and draws its
+   shadow. Tints are denser than the tiles' so that the second ink reaches 4.5:1 over the
+   worst acrylic measured (lot 1 and R20), sRGB estimate: translucent 92 % (4.62:1 dark,
+   4.80:1 light), liquid light card 92 % (4.82:1), liquid dark #12100c 94 % with the
+   halved sheen (4.65:1). Without the acrylic, translucent stays opaque and liquid wears
+   its dress on the full base, as the bar's panels do (R19). */
+:root {
+  --search-translucent-tint: 92%;
+  --search-liquid-tint: 92%;
+}
+
+:root[data-theme="dark"] {
+  --search-liquid-tint: 94%;
+}
+
+.berth-search[data-glass="on"] {
+  left: 0;
+  top: 0;
+  max-height: min(800px, 100vh);
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+:root[data-surface="translucent"] .berth-search[data-glass="on"] {
+  background: color-mix(in oklab, var(--at-card) var(--search-translucent-tint), transparent);
+}
+
+:root[data-surface="liquid"] .berth-search {
+  background: var(--liquid-solid);
+  border-color: var(--liquid-line);
+  box-shadow: var(--liquid-edge), 0 20px 40px -12px rgba(0, 0, 0, 0.7);
+}
+
+:root[data-surface="liquid"] .berth-search[data-glass="on"] {
+  background:
+    linear-gradient(135deg, var(--liquid-sheen)),
+    color-mix(in oklab, var(--liquid-base) var(--search-liquid-tint), transparent);
+  box-shadow: var(--liquid-edge);
+}
+
+/* Transparency effects off: DWM draws the acrylic's flat colour, the card its full base. */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-surface="translucent"] .berth-search[data-glass="on"] {
+    background: var(--at-card);
+  }
+
+  :root[data-surface="liquid"] .berth-search[data-glass="on"] {
+    background: var(--liquid-solid);
+  }
+}
+
+.berth-search-field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--at-line2);
+}
+
+/* Without results the card is the field alone: no hairline under it. */
+.berth-search[data-empty="true"] .berth-search-field {
+  border-bottom-color: transparent;
+}
+
+.berth-search-loupe {
+  flex: none;
+  fill: none;
+  stroke: var(--at-ink2);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.berth-search-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font: inherit;
+  font-size: 16px;
+  color: var(--at-ink);
+}
+
+.berth-search-field input::placeholder {
+  color: var(--at-ink2);
+  opacity: 1;
+}
+
+.berth-search-alert {
+  flex: none;
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--at-line2);
+  font-size: 12px;
+  color: var(--danger-text);
+}
+
+.berth-search-list {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.berth-search-list[hidden] {
+  display: none;
+}
+
+.berth-search-header {
+  padding: 6px 10px 2px;
+  font-size: 12px;
+  color: var(--at-ink2);
+}
+
+.berth-search-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.berth-search-row[aria-selected="true"] {
+  background: var(--at-raise);
+}
+
+/* Under glass the card's colour depends on what lies behind it: the acrylic darkens a light
+   ground until the translucent card meets the opaque --at-raise (bench of issue #34, dark,
+   over a white window: row 53,49,45 on a card at 51,49,44). A wash of the ink sits on the
+   card instead, so the row keeps its step whatever the ground: 10 % lifts a dark card by
+   about 20 levels and darkens a light one by about 20, the opaque light card's own step. */
+.berth-search[data-glass="on"] .berth-search-row[aria-selected="true"] {
+  background: color-mix(in oklab, var(--at-ink) 10%, transparent);
+}
+
+.berth-search-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.berth-search-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.berth-search-glyph svg {
+  fill: none;
+  stroke: var(--at-ink2);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.berth-search-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.berth-search-subtitle {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  font-size: 12px;
+  color: var(--at-ink2);
+}
+
+@media (forced-colors: active) {
+  .berth-search-row[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

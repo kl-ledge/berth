@@ -1,0 +1,83 @@
+#!/bin/bash
+# berth-win sync | cargo|pnpm|tauri <args…> | run [args…] | stop
+# Rust runs only on Windows: mirror the tree there, then run the command.
+# The copy is one-way (WSL -> Windows) except Cargo.lock, which Windows cargo
+# generates and which is copied back after cargo and tauri commands.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# A worktree may keep its overrides in an untracked .berth-win.env at its root.
+# shellcheck source=/dev/null
+[ -f "$ROOT/.berth-win.env" ] && . "$ROOT/.berth-win.env"
+# Overrides let a second worktree build beside the first without overwriting it:
+# BERTH_WIN_DEST is the Windows tree (as a /mnt/c path), BERTH_WIN_TARGET the cargo
+# target directory (as a Windows path).
+DEST="${BERTH_WIN_DEST:-/mnt/c/Users/Desan/Workspace/berth}"
+TARGET="${BERTH_WIN_TARGET:-C:\\Users\\Desan\\AppData\\Local\\Temp\\berth-target}"
+WIN_DEST="$(wslpath -w "$DEST" 2>/dev/null || echo 'C:\Users\Desan\Workspace\berth')"
+PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+
+sync_tree() {
+  # cargo, tauri, and pnpm call this under `if` or `&&`, which turns errexit
+  # off for the whole function. A failing mkdir must not continue into rsync.
+  mkdir -p "$DEST" || return
+  rsync -a --delete --exclude target --exclude node_modules --exclude .git --exclude dist \
+    "$ROOT"/ "$DEST"/
+}
+
+# Quote one argument for PowerShell (single quotes, doubled inside).
+ps_quote() { printf "'%s'" "${1//\'/\'\'}"; }
+
+# The PowerShell that stops the berth.exe processes living under TARGET. The prefix
+# always ends in exactly one backslash, and is quoted as a whole: a backslash before a
+# closing single quote is literal in PowerShell, but a quote inside the path is not.
+stop_command() {
+  local prefix
+  prefix="$(ps_quote "${TARGET%"${TARGET##*[!\\]}"}\\")"
+  printf '%s' "Get-Process berth -ErrorAction SilentlyContinue | Where-Object { \$_.Path -and \$_.Path.StartsWith($prefix, 'OrdinalIgnoreCase') } | ForEach-Object { Stop-Process -Id \$_.Id -Force; 'stopped ' + \$_.Id + ' ' + \$_.Path }"
+}
+
+ps_run() {
+  local cmd="$1" rc
+  cd /mnt/c/Users/Desan || exit 1
+  # The exit code goes through a marker line: piping through tr would hide it.
+  # The `if` keeps errexit from leaving before PIPESTATUS is read.
+  if "$PS" -NoProfile -Command "Set-Location '$WIN_DEST'; \$env:CARGO_TARGET_DIR=$(ps_quote "$TARGET"); $cmd; exit \$LASTEXITCODE" | tr -d '\r'; then :; fi
+  rc=${PIPESTATUS[0]}
+  return "$rc"
+}
+
+# Copy Cargo.lock back, keep the command's exit code.
+with_lock() {
+  local rc=$1
+  [ -f "$DEST/Cargo.lock" ] && cp -f "$DEST/Cargo.lock" "$ROOT/Cargo.lock"
+  return "$rc"
+}
+
+join_args() {
+  local out="" a
+  for a in "$@"; do out+=" $(ps_quote "$a")"; done
+  printf '%s' "$out"
+}
+
+sub="${1:-}"
+[ $# -gt 0 ] && shift
+case "$sub" in
+  sync) sync_tree ;;
+  cargo) if sync_tree && ps_run "cargo$(join_args "$@")"; then rc=0; else rc=$?; fi; with_lock "$rc" ;;
+  pnpm) sync_tree && ps_run "pnpm$(join_args "$@")" ;;
+  tauri) if sync_tree && ps_run "Set-Location apps\\berth; pnpm exec tauri$(join_args "$@")"; then rc=0; else rc=$?; fi; with_lock "$rc" ;;
+  run)
+    sync_tree
+    exe="$TARGET\\debug\\berth.exe"
+    if [ $# -gt 0 ]; then
+      ps_run "Start-Process -FilePath '$exe' -ArgumentList @($(join_args "$@" | sed "s/ '/,'/g;s/^,//"))"
+    else
+      ps_run "Start-Process -FilePath '$exe'"
+    fi ;;
+  stop)
+    # Only the bench build under TARGET (the app and its guard): the installed Berth is
+    # also a berth.exe, and keeps running.
+    ps_run "$(stop_command)" ;;
+  *) echo "usage: berth-win sync | cargo|pnpm|tauri <args…> | run [args…] | stop" >&2; exit 2 ;;
+esac

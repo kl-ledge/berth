@@ -1,0 +1,274 @@
+//! Assembly of the application: settings, monitors and core; the system events are
+//! applied in [`events`], the tiles' wait for the strips in [`catchup`]. The guard, start
+//! with Windows and the marker are in [`crate::lifecycle`]; the native taskbar and the exit
+//! order in [`crate::taskbar`]; the tray, the active application, the status and the
+//! brightness in [`crate::tray`], [`crate::foreground`], [`crate::status`] and
+//! [`crate::brightness`].
+//!
+//! Owns the one [`Core`] behind a mutex. Every intent goes through [`intent`]:
+//! lock, call the core, save, unlock, then post [`sync_and_publish_later`].
+//!
+//! Lock rule: no code ever waits on the main thread while holding the core
+//! lock. The main thread may therefore take the lock; it is the one that reads
+//! the placement and snapshot it applies, so the last state applied is always
+//! the latest one, whatever order other threads posted in.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use berth_core::core::{Core, Refusal};
+use berth_core::dock::StripCatchUp;
+use berth_core::layout::{primary_of, MonitorId, MonitorInfo, Rect};
+use berth_core::settings;
+use berth_core::snapshot::Snapshot;
+use berth_shell::EventListener;
+use tauri::{App, AppHandle, Manager};
+
+use crate::bar;
+use crate::brightness;
+use crate::dock;
+use crate::foreground::{self, ActiveState};
+use crate::front::{self, FrontState};
+use crate::lifecycle;
+use crate::log;
+use crate::media;
+use crate::menu::MenuState;
+use crate::placement;
+use crate::publish::publish;
+use crate::search;
+use crate::startup::{decide, settings_at_start, Start};
+use crate::taskbar;
+use crate::weather_http::{self, WeatherHttp};
+use crate::windows::{self, Tiles};
+use crate::{status, tray};
+
+/// State shared by commands, the event listener and drags.
+pub struct Shared {
+    core: Mutex<Core>,
+    desktop_in_front: AtomicBool,
+    settings_path: PathBuf,
+    /// At the start and after Explorer restarts, tile placement waits until the bar and
+    /// dock strips are reserved.
+    strip_catch_up: Mutex<StripCatchUp>,
+}
+
+impl Shared {
+    /// Locks the core. See the lock rule in the module docs.
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Core> {
+        self.core.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Returns the current snapshot.
+    pub fn snapshot(&self) -> Snapshot {
+        self.lock().snapshot()
+    }
+
+    pub(crate) fn desktop_in_front(&self) -> bool {
+        self.desktop_in_front.load(Ordering::SeqCst)
+    }
+
+    /// The decision that holds tile placement until the strips are reserved.
+    pub(crate) fn strip_catch_up(&self) -> MutexGuard<'_, StripCatchUp> {
+        self.strip_catch_up
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Writes the settings; a failure (such as a sharing violation on the
+    /// rename) is logged, and the next intent writes them again.
+    fn save(&self, core: &Core) {
+        if let Err(e) = settings::save(&self.settings_path, core.settings()) {
+            log::line(&format!("settings: save failed: {e}"));
+        }
+    }
+}
+
+/// Converts a monitor as Windows reports it into the core's view of it.
+pub fn monitor_info(m: &berth_shell::Monitor) -> MonitorInfo {
+    let (x, y, w, h) = m.work;
+    MonitorInfo {
+        id: MonitorId(m.id.clone()),
+        bounds: Rect {
+            x: m.bounds.0,
+            y: m.bounds.1,
+            w: m.bounds.2,
+            h: m.bounds.3,
+        },
+        work: Rect { x, y, w, h },
+        dpi_scale: m.dpi_scale,
+        primary: m.primary,
+    }
+}
+
+fn current_monitors() -> Vec<MonitorInfo> {
+    berth_shell::monitors().iter().map(monitor_info).collect()
+}
+
+/// Loads settings and monitors, builds the core, starts the weather refresh and
+/// the media watcher, and opens the tile windows.
+///
+/// When Berth must not run (no monitor, settings unreadable or from a newer
+/// Berth, after telling the user) it asks the app to exit, sets nothing up
+/// and writes nothing.
+pub fn setup(app: &mut App) {
+    berth_shell::init_dpi_awareness();
+    lifecycle::restore_previous_run();
+    let monitors = current_monitors();
+    let Some(primary) = primary_of(&monitors).map(|m| m.id.clone()) else {
+        log::line("start: no monitor found, exiting");
+        lifecycle::exit(app.handle());
+        return;
+    };
+    let settings_path = berth_shell::settings_dir().join("settings.json");
+    let (start, line) = decide(settings::load(&settings_path), &settings_path, &primary);
+    if let Some(line) = line {
+        log::line(&line);
+    }
+    let (settings, save_now) = match start {
+        Start::Run { settings, save } => (settings, save),
+        Start::Exit { message } => {
+            berth_shell::show_message("Berth", &message);
+            lifecycle::exit(app.handle());
+            return;
+        }
+    };
+    let guarded = lifecycle::arm_guard();
+    taskbar::start(guarded);
+    let snapping_off = placement::arranging::take_over(guarded);
+    lifecycle::align_autostart(settings.autostart);
+    let monitor_ids: Vec<MonitorId> = monitors.iter().map(|m| m.id.clone()).collect();
+    let shared = Shared {
+        core: Mutex::new(Core::new(settings, monitors, env!("CARGO_PKG_VERSION"))),
+        desktop_in_front: AtomicBool::new(false),
+        settings_path,
+        strip_catch_up: Mutex::new(StripCatchUp::default()),
+    };
+    let (surface, bars, dock_placement) = {
+        let core = shared.lock();
+        if save_now {
+            shared.save(&core);
+        }
+        (
+            core.settings().surface,
+            core.bar_layout(),
+            core.dock_layout(),
+        )
+    };
+    app.manage(shared);
+    app.manage(Tiles::default());
+    app.manage(MenuState::default());
+    app.manage(FrontState::default());
+    app.manage(ActiveState::default());
+    if let Some(window) = berth_shell::foreground_window() {
+        if !berth_shell::is_own_window(window) {
+            front::foreign_later(app.handle(), window);
+            foreground::start(app.handle(), window);
+        }
+    }
+    app.manage(WeatherHttp::new());
+    weather_http::spawn_refresh(app.handle().clone());
+    crate::update::start(app.handle());
+    media::start(app.handle());
+    tray::start(app.handle());
+    dock::running::start(app.handle());
+    status::start(app.handle());
+    brightness::start(app.handle(), monitor_ids);
+    search::start(app.handle());
+    placement::start(app.handle(), snapping_off);
+    crate::sources::start(app.handle());
+    let handle = app.handle().clone();
+    match EventListener::spawn(move |event| events::on_event(&handle, event)) {
+        // Managed so that it lives as long as the app.
+        Ok(listener) => {
+            app.manage(listener);
+        }
+        Err(e) => log::line(&format!("event listener: {e}")),
+    }
+    bar::sync_bars(app.handle(), &bars, surface);
+    dock::sync_dock(app.handle(), &dock_placement, surface);
+    // Posted, not run here: Tauri queues the script that gives the search page its event
+    // handler until setup returns, while the page may already have asked for the glass
+    // during the WebView2 creations above; an event sent now would find no handler.
+    search::window::later(app.handle(), move |app| {
+        search::window::follow(app, surface)
+    });
+    // The monitors read above predate the strips just reserved.
+    catchup::strips_reserving(app.handle());
+    settle_monitors(app.handle());
+    let placed = app.state::<Shared>().lock().placed();
+    windows::sync(app.handle(), &placed, surface, false);
+    if let Some(page) = settings_at_start(placed.len()) {
+        windows::open_settings(app.handle(), Some(page));
+    }
+}
+
+/// Runs `f` on the core; on success saves the settings. Then, success or not,
+/// syncs the windows (a refused drop puts its window back) and publishes.
+///
+/// # Errors
+///
+/// The [`Refusal`] returned by `f`; nothing changed then.
+pub fn intent<T>(
+    app: &AppHandle,
+    f: impl FnOnce(&mut Core) -> Result<T, Refusal>,
+) -> Result<T, Refusal> {
+    let shared = app.state::<Shared>();
+    let result = {
+        let mut core = shared.lock();
+        let result = f(&mut core);
+        if result.is_ok() {
+            shared.save(&core);
+        }
+        result
+    };
+    sync_and_publish_later(app);
+    result
+}
+
+/// Posts to the main thread: read the core's current placement, bar and dock layouts
+/// and snapshot, then sync the bar, dock and tile windows and publish. Nothing is saved.
+pub(crate) fn sync_and_publish_later(app: &AppHandle) {
+    let handle = app.clone();
+    let posted = app.run_on_main_thread(move || {
+        let shared = handle.state::<Shared>();
+        let (placed, bars, dock_placement, snapshot) = {
+            let core = shared.lock();
+            (
+                core.placed(),
+                core.bar_layout(),
+                core.dock_layout(),
+                core.snapshot(),
+            )
+        };
+        let surface = snapshot.settings.surface;
+        bar::sync_bars(&handle, &bars, surface);
+        dock::sync_dock(&handle, &dock_placement, surface);
+        search::window::follow(&handle, surface);
+        windows::sync(&handle, &placed, surface, shared.desktop_in_front());
+        publish(&handle, &snapshot);
+    });
+    if let Err(e) = posted {
+        log::line(&format!("sync: {e}"));
+    }
+}
+
+/// Posts to the main thread: publish the core's current snapshot and nothing else. Unlike
+/// [`sync_and_publish_later`], no bar, dock, search or tile window is synced; widget data
+/// changes only what the views render.
+pub(crate) fn publish_snapshot_later(app: &AppHandle) {
+    let handle = app.clone();
+    let posted = app.run_on_main_thread(move || {
+        let snapshot = handle.state::<Shared>().snapshot();
+        publish(&handle, &snapshot);
+    });
+    if let Err(e) = posted {
+        log::line(&format!("publish snapshot: {e}"));
+    }
+}
+
+mod catchup;
+mod events;
+pub(crate) use catchup::settle_monitors;
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,298 @@
+//! The dock's glass. The dock window is wider and taller than its shell (room for the
+//! magnified icons and their names), and DWM frosts a whole window rectangle (ADR 0004),
+//! so the dock window never wears the acrylic. Under a glass surface an empty plate
+//! ([`berth_shell::Plate`]) wears it instead, with DWM's round corners, on the shell's
+//! rectangle as the view reports it, just under the dock window in the z-order (ADR 0007).
+//! The view reports that rectangle under every surface, as the cursor watch needs it too;
+//! only [`DockWindow::fit`] cares whether a plate is there.
+//! The plate hides and shows with the dock, and goes at the switch to opaque and at the
+//! exit. Each change DWM accepts is reported to the view ([`DOCK_GLASS_EVENT`]), whose
+//! shell is see-through only while the acrylic is really behind it.
+//!
+//! The plate wears user32's accent blur, DWM's acrylic when Windows refuses it
+//! ([`super::accent`]; `BERTH_DOCK_ACCENT` overrides it on the bench).
+//!
+//! [`plate_wanted`] and [`shell_to_physical`] decide; the rest only applies.
+
+use berth_core::layout::Rect;
+use berth_core::settings::Surface;
+use berth_shell::Plate;
+use serde::Deserialize;
+use tauri::{AppHandle, Emitter, Manager};
+
+use super::report::{ReportStamp, ReportedShell};
+use super::{accent, tuple, window, DockWindow, DOCK};
+use crate::{log, surface};
+
+/// Sent to the dock window each time the plate's acrylic goes on or off; the payload is a
+/// boolean.
+pub const DOCK_GLASS_EVENT: &str = "dock-glass";
+
+/// The shell's rectangle in the dock view, in logical pixels from the view's top-left,
+/// with the view's height (`viewHeight`), as the view reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShellRect {
+    /// Left edge.
+    pub x: f64,
+    /// Top edge.
+    pub y: f64,
+    /// Width.
+    pub width: f64,
+    /// Height.
+    pub height: f64,
+    /// Height of the whole view when the shell was measured.
+    pub view_height: f64,
+}
+
+impl ShellRect {
+    /// Whether every value is finite and no length is negative.
+    pub fn is_valid(&self) -> bool {
+        let values = [self.x, self.y, self.width, self.height, self.view_height];
+        values.iter().all(|v| v.is_finite()) && self.width >= 0.0 && self.height >= 0.0
+    }
+}
+
+/// Whether the dock has a plate under `surface`: `None` when it has none (opaque),
+/// `Some(shown)` when it has one, shown with the dock (`dock_visible`).
+pub fn plate_wanted(surface: Surface, dock_visible: bool) -> Option<bool> {
+    surface.is_glass().then_some(dock_visible)
+}
+
+/// The shell's rectangle on the screen, in physical pixels: its logical rectangle × the
+/// monitor `scale`, from the top-left of the dock `window`'s view.
+///
+/// The view's top is taken from the window's bottom edge and the view's height at the
+/// measure. The window stays on its hover rectangle, so that edge does not move; a
+/// report measured against another height still lands on the shell. Each edge is
+/// rounded on its own, so that two shells that touch keep touching.
+pub fn shell_to_physical(shell: ShellRect, scale: f64, window: Rect) -> Rect {
+    let top = window.y + window.h - (shell.view_height * scale).round() as i32;
+    let edge = |origin: i32, logical: f64| origin + (logical * scale).round() as i32;
+    let (left, right) = (
+        edge(window.x, shell.x),
+        edge(window.x, shell.x + shell.width),
+    );
+    let (upper, lower) = (edge(top, shell.y), edge(top, shell.y + shell.height));
+    Rect {
+        x: left,
+        y: upper,
+        w: right - left,
+        h: lower - upper,
+    }
+}
+
+/// The plate and what it stands for, held by the dock window.
+#[derive(Debug, Default)]
+pub(super) struct DockGlass {
+    /// The Surface setting the dock follows.
+    surface: Surface,
+    /// The plate, once DWM accepted its acrylic.
+    plate: Option<Plate>,
+    /// The shell as the view measured it last, under any surface.
+    shell: ReportedShell,
+    /// Where the plate stands now; `None` while hidden.
+    at: Option<Rect>,
+}
+
+impl DockWindow {
+    /// Sets the surface the dock follows, then dresses it.
+    pub(super) fn follow(&mut self, app: &AppHandle, surface: Surface) {
+        self.glass.surface = surface;
+        self.dress(app);
+    }
+
+    /// Opens or closes the plate as the surface asks, then fits it. A plate counts, and
+    /// is reported, only once DWM accepted its acrylic: a refusal is tried again at the
+    /// next sync, and the view never shows a see-through shell over no acrylic.
+    pub(super) fn dress(&mut self, app: &AppHandle) {
+        let wanted = plate_wanted(self.glass.surface, self.placement.visible).is_some();
+        if wanted != self.glass.plate.is_some() {
+            self.glass.plate = if wanted { open(self.handle, app) } else { None };
+            self.glass.at = None;
+            if wanted == self.glass.plate.is_some() {
+                report(app, wanted);
+            }
+        }
+        self.fit(app);
+    }
+
+    /// The shell on the screen, in physical pixels, from the rectangle the view reported.
+    pub(super) fn shell_screen(&self, scale: f64) -> Option<Rect> {
+        self.glass
+            .shell
+            .get()
+            .map(|shell| shell_to_physical(shell, scale, self.at()))
+    }
+
+    /// Moves the dock window where its slide stands, the plate with it in one batch so
+    /// that the glass stays on the shell ([`Plate::move_with`]).
+    pub(super) fn slide_glass(&mut self, app: &AppHandle) {
+        let at = self.at();
+        let shell = self.glass.shell.get();
+        match (&self.glass.plate, shell) {
+            (Some(plate), Some(shell)) => {
+                let rect = shell_to_physical(shell, scale(app), at);
+                plate.move_with(tuple(rect), self.handle, tuple(at));
+                self.glass.at = Some(rect);
+            }
+            _ => berth_shell::place(self.handle, tuple(at)),
+        }
+    }
+
+    /// Puts the plate on the shell just under the dock window, or hides it once the dock
+    /// is out of the screen (`Slide::is_hidden`).
+    pub(super) fn fit(&mut self, app: &AppHandle) {
+        let Some(plate) = &self.glass.plate else {
+            return;
+        };
+        let at = self
+            .glass
+            .shell
+            .get()
+            .filter(|_| !self.slide.is_hidden())
+            .map(|shell| shell_to_physical(shell, scale(app), self.at()));
+        if at == self.glass.at {
+            return;
+        }
+        match at {
+            Some(rect) => plate.place_below(tuple(rect), self.handle),
+            None => berth_shell::hide(plate.handle()),
+        }
+        self.glass.at = at;
+    }
+}
+
+/// Records the shell's rectangle the dock view reports under every surface, stamped
+/// `stamp`, fits the plate to it when there is one, and checks the cursor against it
+/// ([`super::pointer`]). A report that comes before the one held is dropped
+/// (`report::ReportedShell`). Main thread only.
+pub fn set_shell(app: &AppHandle, shell: ShellRect, stamp: ReportStamp) {
+    DOCK.with_borrow_mut(|dock| {
+        if let Some(dock) = dock {
+            if dock.glass.shell.record(shell, stamp) {
+                dock.fit(app);
+            }
+        }
+    });
+    super::pointer::apply(app);
+}
+
+/// Whether the acrylic stands behind the dock's shell now. Main thread only.
+pub fn glass_on() -> bool {
+    DOCK.with_borrow(|dock| dock.as_ref().is_some_and(|dock| dock.glass.plate.is_some()))
+}
+
+/// Dresses the plate again in the theme now in force, after the system theme changed:
+/// the plate is a native window and DWM draws its acrylic dark or light from its own
+/// frame attribute. Main thread only.
+pub fn retheme(app: &AppHandle) {
+    DOCK.with_borrow(|dock| {
+        if let Some(plate) = dock.as_ref().and_then(|dock| dock.glass.plate.as_ref()) {
+            accent::dress(plate.handle(), theme(app));
+        }
+    });
+}
+
+/// Opens a plate beside the dock window and puts the acrylic on it; `None` when either
+/// fails.
+fn open(dock: berth_shell::WindowHandle, app: &AppHandle) -> Option<Plate> {
+    let plate = Plate::open(dock)
+        .map_err(|e| log::line(&format!("dock plate: {e}")))
+        .ok()?;
+    let dress = accent::dress(plate.handle(), theme(app))?;
+    log::line(&format!(
+        "dock plate: \"{}\" open, {dress} accepted (hwnd {:#x})",
+        berth_shell::PLATE_TITLE,
+        plate.handle().0
+    ));
+    Some(plate)
+}
+
+fn report(app: &AppHandle, on: bool) {
+    if let Err(e) = app.emit_to(window::LABEL, DOCK_GLASS_EVENT, on) {
+        log::line(&format!("dock: {e}"));
+    }
+}
+
+/// The theme of the dock window, which follows the system's, or the bench's.
+fn theme(app: &AppHandle) -> Option<&'static str> {
+    surface::theme(app.get_webview_window(window::LABEL))
+}
+
+/// The dock window's scale: physical pixels per logical pixel of its view.
+pub(super) fn scale(app: &AppHandle) -> f64 {
+    app.get_webview_window(window::LABEL)
+        .and_then(|window| window.scale_factor().ok())
+        .unwrap_or(1.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plate_follows_the_surface() {
+        assert_eq!(plate_wanted(Surface::Opaque, true), None);
+        assert_eq!(plate_wanted(Surface::Translucent, true), Some(true));
+        assert_eq!(plate_wanted(Surface::Liquid, true), Some(true));
+    }
+
+    #[test]
+    fn plate_hides_and_shows_with_the_dock() {
+        assert_eq!(plate_wanted(Surface::Liquid, false), Some(false));
+        assert_eq!(plate_wanted(Surface::Translucent, false), Some(false));
+        assert_eq!(plate_wanted(Surface::Opaque, false), None);
+    }
+
+    fn shell(y: f64, view_height: f64) -> ShellRect {
+        ShellRect {
+            x: 35.0,
+            y,
+            width: 173.2,
+            height: 58.0,
+            view_height,
+        }
+    }
+
+    #[test]
+    fn shell_rect_maps_to_physical_px() {
+        // The bench's primary screen at 125 %: the window at rest is 68 logical px high.
+        let rest = Rect {
+            x: 1768,
+            y: 2075,
+            w: 304,
+            h: 85,
+        };
+        let at_rest = shell_to_physical(shell(0.0, 68.0), 1.25, rest);
+        assert_eq!(
+            at_rest,
+            Rect {
+                x: 1768 + 44,
+                y: 2075,
+                w: 216,
+                h: 73,
+            }
+        );
+        // Raised by 80 px, the window shows the same shell 64 logical px lower in its view.
+        let raised = Rect {
+            y: 1995,
+            h: 165,
+            ..rest
+        };
+        assert_eq!(shell_to_physical(shell(64.0, 132.0), 1.25, raised), at_rest);
+        // A report measured at rest and applied once raised lands on the same place.
+        assert_eq!(shell_to_physical(shell(0.0, 68.0), 1.25, raised), at_rest);
+    }
+
+    #[test]
+    fn only_finite_shells_with_lengths_are_valid() {
+        assert!(shell(0.0, 68.0).is_valid());
+        assert!(!ShellRect {
+            width: -1.0,
+            ..shell(0.0, 68.0)
+        }
+        .is_valid());
+        assert!(!shell(f64::NAN, 68.0).is_valid());
+    }
+}

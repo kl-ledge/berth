@@ -1,0 +1,213 @@
+/* What only one settings page draws: surface cards, city search, gallery rows, About. */
+.berth-surfaces {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.berth-surface {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 6px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--set-group);
+  box-shadow: 0 0 0 1px var(--at-line2);
+  text-align: left;
+}
+
+.berth-surface[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--at-coral);
+}
+
+.berth-surface:disabled {
+  color: var(--at-ink2);
+}
+
+.berth-surface-preview {
+  position: relative;
+  display: block;
+  height: 84px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--set-wall);
+}
+
+.berth-surface-preview span {
+  position: absolute;
+}
+
+.berth-surface-preview span:nth-child(1) {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 38px;
+  background: var(--set-wall2);
+}
+
+.berth-surface-preview span:nth-child(2) {
+  right: 0;
+  top: 14px;
+  width: 55%;
+  height: 32px;
+  background: var(--set-window);
+}
+
+/* The material itself, a tile over the wallpaper and a window. */
+.berth-surface-preview span:nth-child(3) {
+  left: 14px;
+  right: 14px;
+  top: 20px;
+  height: 44px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--at-card);
+  border: 1px solid var(--at-line2);
+}
+
+[data-surface="translucent"] .berth-surface-preview span:nth-child(3) {
+  background: color-mix(in oklab, var(--at-card) 70%, transparent);
+  backdrop-filter: blur(24px);
+}
+
+/* The liquid tint and sheen are the tiles' own (berth.css). */
+[data-surface="liquid"] .berth-surface-preview span:nth-child(3) {
+  background:
+    linear-gradient(135deg, var(--liquid-sheen)),
+    color-mix(in oklab, var(--liquid-base) var(--liquid-tint), transparent);
+  backdrop-filter: blur(14px) saturate(190%) brightness(1.08);
+  border-color: rgba(255, 255, 255, 0.26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+}
+
+.berth-surface-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  font-weight: 500;
+}
+
+.berth-surface-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+[aria-pressed="true"] .berth-surface-dot {
+  background: var(--at-coral);
+}
+
+.berth-surface-note {
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.berth-section {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.berth-add-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+}
+
+.berth-add-sizes {
+  display: flex;
+  gap: 6px;
+}
+
+.berth-no-room {
+  color: var(--at-coral);
+}
+
+.berth-city {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.berth-city-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+}
+
+.berth-city-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--at-ink2);
+}
+
+.berth-city-results {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.berth-city-results button {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+
+.berth-city-results button:hover {
+  background: var(--at-raise);
+}
+
+.berth-about {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.berth-about-name {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.berth-about-version {
+  color: var(--at-ink2);
+}
+
+/* The Windows page's list of shortcuts: label left, keys right (mockup `winKeys`). */
+.berth-keys {
+  margin: 0;
+  padding: 6px 14px;
+  list-style: none;
+}
+
+.berth-keys li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+}
+
+/* A text field under its label, as in the weather city row (the Aircraft page). */
+.berth-field-gap {
+  margin-top: 8px;
+}
+
+.berth-field[aria-invalid="true"] {
+  border-color: var(--at-coral);
+}

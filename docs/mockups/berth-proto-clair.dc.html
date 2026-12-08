@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Berth, maquette interactive</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.mi{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;height:30px;padding:0 10px;border-radius:8px;text-align:left;white-space:nowrap}
+.mi:hover,.bb:hover{background:#e9e5df}
+.bb{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:8px}
+.dk{position:relative;display:flex;flex:none;transition:width .1s linear,height .1s linear}
+.dk img{width:100%;height:100%;object-fit:contain}
+.dk .tip{position:absolute;left:50%;top:-34px;transform:translate(-50%,4px);padding:2px 10px;border-radius:8px;background:#fffefb;box-shadow:0 0 0 1px #251e1433;font-size:12px;font-weight:500;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s ease,transform .2s ease}
+.dk:hover .tip{opacity:1;transform:translate(-50%,0)}
+.dk .dot{position:absolute;left:50%;margin-left:-2px;bottom:-9px;width:4px;height:4px;border-radius:2px;background:#70685c}
+.dk[data-on="true"] .dot{width:12px;margin-left:-6px;height:3px;background:#d6543d}
+.sp{flex:none;width:9px;height:30px;margin-bottom:1px;background:linear-gradient(#251e1433,#251e1433) center/1px 100% no-repeat}
+.sp:hover{background:linear-gradient(#d6543d,#d6543d) center/1px 100% no-repeat}
+@media (prefers-reduced-motion:reduce){.dk,.dk .tip{transition:none}}
+.nv{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 10px;border-radius:8px;text-align:left}
+.nv:hover{background:#e9e5df}
+.rg,.rk{-webkit-appearance:none;appearance:none;display:block;width:100%;margin:0;background:none;cursor:pointer}
+.rg{height:20px}
+.rg::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,#d6543d var(--p),#e9e5df var(--p))}
+.rg::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:8px;background:white;box-shadow:0 1px 3px rgba(0,0,0,.4),0 0 0 1px rgba(0,0,0,.08)}
+.rk{height:28px}
+.rk{position:absolute;left:0;top:0}
+.rk::-webkit-slider-runnable-track{height:28px;background:none}
+.rk::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:14px;background:white;box-shadow:0 1px 4px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.08)}
+[data-menu="true"] .tip{display:none}
+</style>
+</helmet>
+<div style="position: relative; width: {{rootW}}; height: {{rootH}}; overflow: hidden; font-family: 'Geist', system-ui, sans-serif; font-size: 13px; line-height: 20px; color: #251e14; background: {{rootBg}}">
+<sc-if value="{{vWall}}" hint-placeholder-val="{{true}}">
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 560px; height: 340px; background: #ecd3c8"></div>
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 700px; height: 200px; background: #e2ad9d"></div>
+<div aria-hidden="true" style="position: absolute; left: 880px; top: 300px; width: 520px; height: 260px; background: #ecd3c8"></div>
+</sc-if>
+
+<sc-if value="{{vWidgets}}" hint-placeholder-val="{{true}}">
+<div style="zoom: {{widZ}}; position: absolute; left: {{wx}}px; top: {{wy}}px; display: grid; grid-template-columns: repeat(2, 142px); gap: 14px">
+<sc-if value="{{showClock}}" hint-placeholder-val="{{true}}">
+<div style="grid-column: span 2; display: grid; grid-template-columns: repeat(2, 142px); gap: 14px">
+<sc-if value="{{vClock}}" hint-placeholder-val="{{true}}">
+<div style="height: 150px; box-sizing: border-box; padding: 14px; border-radius: 20px; background: {{surfBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 10px 22px -12px rgba(37,30,20,0.25); display: flex; align-items: center; justify-content: center"><svg role="img" aria-label="14 h 32" width="110" height="110" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#251e1433" stroke-width="2"></circle><path d="M50 8v6M50 86v6M8 50h6M86 50h6" stroke="#70685c" stroke-width="2" stroke-linecap="round"></path><line x1="50" y1="50" x2="50" y2="26" stroke="#251e14" stroke-width="4" stroke-linecap="round" transform="rotate(76 50 50)"></line><line x1="50" y1="50" x2="50" y2="16" stroke="#251e14" stroke-width="2.5" stroke-linecap="round" transform="rotate(192 50 50)"></line><circle cx="50" cy="50" r="3.5" fill="#d6543d"></circle></svg></div>
+</sc-if>
+<sc-if value="{{vDate}}" hint-placeholder-val="{{true}}">
+<div style="height: 150px; box-sizing: border-box; padding: 14px; border-radius: 20px; background: {{surfBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 10px 22px -12px rgba(37,30,20,0.25)"><div style="color: #d6543d; font-weight: 600; font-size: 12px; letter-spacing: 0.06em">DIMANCHE</div><div style="font-size: 72px; line-height: 76px; font-weight: 600; letter-spacing: -0.03em">6</div><div style="font-size: 12px; color: #70685c">décembre</div></div>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{showWeather}}" hint-placeholder-val="{{true}}">
+<div style="grid-column: span 2; height: 150px; box-sizing: border-box; padding: 14px; border-radius: 20px; background: {{surfBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 10px 22px -12px rgba(37,30,20,0.25); display: flex; justify-content: space-between">
+<div style="display: flex; flex-direction: column; justify-content: space-between"><div style="font-size: 12px; color: #70685c">[VILLE]</div><div style="font-size: 48px; line-height: 50px; font-weight: 600">12°</div><div>Éclaircies</div></div>
+<div style="display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end"><svg role="img" aria-label="Éclaircies" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#d6543d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v2M3 8h2M4.5 4.5l1.4 1.4M11.5 4.5l-1 1M8 12a4 4 0 113.5-6M9 20h9a3.5 3.5 0 000-7 5 5 0 00-9.6 1.5A2.8 2.8 0 009 20z"></path></svg><div style="display: grid; grid-template-columns: auto auto; gap: 2px 12px; font-size: 12px; color: #70685c"><span>lun.</span><span style="color: #251e14">11°</span><span>mar.</span><span style="color: #251e14">9°</span><span>mer.</span><span style="color: #251e14">10°</span></div></div>
+</div>
+</sc-if>
+<sc-if value="{{showMusic}}" hint-placeholder-val="{{true}}">
+<div style="grid-column: span 2; height: 150px; box-sizing: border-box; padding: 14px; border-radius: 20px; background: {{surfBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 10px 22px -12px rgba(37,30,20,0.25); display: flex; gap: 14px">
+<span aria-hidden="true" style="flex: none; width: 120px; height: 120px; border-radius: 12px; background: #e9e5df; box-shadow: inset 0 0 0 1px #251e1433"></span>
+<div style="display: flex; flex-direction: column; justify-content: space-between; min-width: 0; flex-grow: 1"><div><div style="font-weight: 600">[TITRE]</div><div style="color: #70685c">[ARTISTE]</div></div><div aria-hidden="true" style="height: 3px; border-radius: 2px; background: #e9e5df"><div style="width: 38%; height: 3px; border-radius: 2px; background: #d6543d"></div></div><div style="display: flex; gap: 6px"><button aria-label="Piste précédente" onClick="{{ noop }}" style="width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; "><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14l-10-7z"></path></svg></button><button aria-label="Lecture ou pause" onClick="{{ togglePlay }}" style="width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; background: #d6543d; color: #fffefb"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="{{playPath}}"></path></svg></button><button aria-label="Piste suivante" onClick="{{ noop }}" style="width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; "><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10-7z"></path></svg></button></div></div>
+</div>
+</sc-if>
+<sc-if value="{{showCal}}" hint-placeholder-val="{{true}}">
+<div style="grid-column: span 2; height: 150px; box-sizing: border-box; padding: 14px; border-radius: 20px; background: {{surfBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 10px 22px -12px rgba(37,30,20,0.25); padding: 12px 14px; display: flex; gap: 14px">
+<div style="display: flex; flex-direction: column; justify-content: space-between; width: 84px"><div style="font-weight: 600">Décembre</div><div style="font-size: 12px; color: #70685c">semaine 49</div></div>
+<div style="flex-grow: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums">
+<span style="color: #70685c">L</span><span style="color: #70685c">M</span><span style="color: #70685c">M</span><span style="color: #70685c">J</span><span style="color: #70685c">V</span><span style="color: #70685c">S</span><span style="color: #70685c">D</span>
+<sc-for list="{{days}}" as="d" hint-placeholder-count="35">
+<span style="height: 17px; line-height: 17px; border-radius: 9px; background: {{d.bg}}; color: {{d.fg}}; font-weight: {{d.w}}">{{d.n}}</span>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{vWall}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 480px; top: 150px; width: 620px; height: 400px; border-radius: 12px; overflow: hidden; background: #fffefb; border: 1px solid #251e1433; box-shadow: 0 20px 40px -12px rgba(37,30,20,0.25); display: flex; flex-direction: column">
+<div style="height: 36px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #251e1433; font-weight: 500">
+<img src="{{appSrc}}" alt="" style="width: 16px; height: 16px; object-fit: contain"><span>{{appName}}</span>
+</div>
+<div style="flex-grow: 1; padding: 16px; color: #70685c; background: #efebe5">Fenêtre de l’application active. Menu Berth (logo corail) › Réglages de Berth pour régler surfaces, dock et widgets.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{anyOpen}}" hint-placeholder-val="{{false}}">
+<button aria-label="Fermer le panneau" onClick="{{ close }}" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: default"></button>
+</sc-if>
+
+<sc-if value="{{vBar}}" hint-placeholder-val="{{true}}">
+<div style="zoom: {{barZ}}; position: absolute; left: 0; right: 0; top: 0; height: 32px; box-sizing: border-box; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; background: {{surfBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}; border-width: 0 0 1px 0">
+<div style="display: flex; align-items: center; gap: 2px">
+<button class="bb" aria-label="Menu Berth" onClick="{{ toggleBerth }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="5" rx="1.5" fill="#d6543d"></rect><rect x="2" y="9" width="5" height="5" rx="1.5" fill="#d6543d"></rect><rect x="9" y="9" width="5" height="5" rx="1.5" fill="#d6543d"></rect></svg></button>
+<button class="bb" onClick="{{ toggleApp }}" style="font-weight: 600"><img src="{{appSrc}}" alt="" style="width: 16px; height: 16px; object-fit: contain"><span>{{appName}}</span></button>
+<button class="bb" onClick="{{ toggleApp }}">Fenêtre</button>
+<button class="bb">Aide</button>
+</div>
+<div style="display: flex; align-items: center; gap: 2px">
+<div style="position: relative; display: flex">
+<button class="bb" aria-label="Icônes masquées" onClick="{{ toggleTray }}" onDragOver="{{ allow }}" onDrop="{{ dropList }}" style="padding: 0 6px; color: #70685c"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"></path></svg><span style="font-size: 11px">{{hiddenCount}}</span></button>
+<sc-if value="{{openTray}}" hint-placeholder-val="{{false}}">
+<div onDragOver="{{ allow }}" onDrop="{{ dropList }}" style="position: absolute; left: 0; top: 30px; width: 220px; font-weight: 400; box-sizing: border-box; padding: 4px; background: {{panelBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 20px 40px -12px rgba(37,30,20,0.25); border-radius: 12px">
+<sc-for list="{{ hiddenList }}" as="t" hint-placeholder-count="4">
+<div class="mi" draggable="true" onDragStart="{{ t.drag }}" onDragEnd="{{ dragEnd }}" style="height: 28px; padding: 0 8px; gap: 10px; cursor: grab; justify-content: flex-start">
+<span style="width: 18px; height: 18px; flex: none; display: flex; align-items: center; justify-content: center"><img src="{{t.src}}" alt="" draggable="false" style="width: 16px; height: 16px; object-fit: contain"></span>
+<span style="flex-grow: 1">{{t.name}}</span>
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="#70685c99"><path d="M7 4h3v3H7zM14 4h3v3h-3zM7 10.5h3v3H7zM14 10.5h3v3h-3zM7 17h3v3H7zM14 17h3v3h-3z"></path></svg>
+</div>
+</sc-for>
+<sc-if value="{{hiddenEmpty}}" hint-placeholder-val="{{false}}"><div style="padding: 6px 8px; color: #70685c">Toutes les icônes sont dans la barre.</div></sc-if>
+</div>
+</sc-if>
+</div>
+<div onDragOver="{{ allow }}" onDrop="{{ dropBar }}" style="display: flex; align-items: center; gap: 2px; min-width: 28px; height: 28px; padding: 0 2px; border-radius: 8px; outline: 1px dashed {{zoneLine}}">
+<sc-for list="{{pinnedList}}" as="t" hint-placeholder-count="3">
+<button class="bb" draggable="true" onDragStart="{{ t.drag }}" onDragEnd="{{ dragEnd }}" aria-label="{{t.name}}" title="{{t.name}}" style="padding: 0 5px; cursor: grab"><img src="{{t.src}}" alt="" style="width: 16px; height: 16px; object-fit: contain"></button>
+</sc-for>
+</div>
+<span aria-hidden="true" style="width: 1px; height: 14px; margin: 0 6px; background: #251e1433"></span>
+<button class="bb" aria-label="Centre de contrôle : volume, réseau par câble, batterie" onClick="{{ toggleCc }}" style="gap: 12px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 010 6"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v5H9zM4 16h5v5H4zM15 16h5v5h-5zM12 8v4M6.5 16v-4h11v4"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h15v8H3zM21 11v2M6 11v2M9 11v2"></path></svg></button>
+<span class="bb" style="gap: 8px"><span style="color: #70685c">dim. 6 déc.</span><span style="font-weight: 500; font-variant-numeric: tabular-nums">14:32</span></span>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{vDock}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center">
+<div data-menu="{{menuOpenStr}}" onMouseMove="{{ dockMove }}" onMouseLeave="{{ dockLeave }}" style="display: flex; align-items: flex-end; gap: {{dockGap}}px; height: {{dockH}}px; box-sizing: border-box; padding: 0 16px 13px; border-radius: 22px; background: {{surfBg}}; backdrop-filter: {{surfFx}}; box-shadow: {{surfEdge}}, 0 0 0 1px {{surfLine}}, 0 14px 34px -12px rgba(37,30,20,0.28)">
+<sc-for list="{{dockItems}}" as="a" hint-placeholder-count="8">
+<sc-if value="{{a.isApp}}" hint-placeholder-val="{{true}}">
+<button class="dk" data-on="{{a.on}}" aria-label="{{a.name}}" onClick="{{ a.pick }}" onContextMenu="{{ a.ctx }}" style="width: {{a.sz}}px; height: {{a.sz}}px"><img src="{{a.src}}" alt=""><span class="tip" aria-hidden="true">{{a.name}}</span><sc-if value="{{a.mark}}" hint-placeholder-val="{{false}}"><span class="dot" aria-hidden="true"></span></sc-if></button>
+</sc-if>
+<sc-if value="{{a.isSep}}" hint-placeholder-val="{{false}}">
+<button class="sp" aria-label="Séparateur : cliquer pour le retirer" title="Retirer ce séparateur" onClick="{{ a.remove }}"></button>
+</sc-if>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{openMenu}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: calc(50% - 110px); bottom: {{menuBottom}}px; width: 220px; box-sizing: border-box; padding: 6px; background: {{panelBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 20px 40px -12px rgba(37,30,20,0.25); border-radius: 12px">
+<div style="padding: 4px 10px; font-size: 12px; color: #70685c">{{menuName}}</div>
+<button class="mi" onClick="{{ menuSep }}"><span>{{menuSepLabel}}</span></button>
+<button class="mi"><span>Désépingler du dock</span></button>
+<button class="mi"><span>Fermer</span></button>
+</div>
+</sc-if>
+
+<sc-if value="{{openSettings}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: {{setX}}px; top: {{setY}}px; width: 780px; height: 500px; border-radius: 14px; overflow: hidden; background: #fffefb; border: 1px solid #251e1433; box-shadow: 0 20px 40px -12px rgba(37,30,20,0.25); display: grid; grid-template-columns: 208px minmax(0, 1fr)">
+<div style="background: #fbf7f1; border-right: 1px solid #251e1433; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 2px 8px 14px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="5" rx="1.5" fill="#d6543d"></rect><rect x="2" y="9" width="5" height="5" rx="1.5" fill="#d6543d"></rect><rect x="9" y="9" width="5" height="5" rx="1.5" fill="#d6543d"></rect></svg><span>Réglages</span></div>
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+<button class="nv" aria-current="{{n.current}}" onClick="{{ n.go }}" style="background: {{n.bg}}; font-weight: {{n.w}}"><span aria-hidden="true" style="display: flex; color: {{n.fg}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{n.d}}"></path></svg></span><span>{{n.label}}</span></button>
+</sc-for>
+</div>
+<div style="position: relative; padding: 22px 26px; overflow: hidden">
+<button class="bb" aria-label="Fermer les réglages" onClick="{{ close }}" style="position: absolute; right: 10px; top: 10px"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5L5 19"></path></svg></button>
+<sc-if value="{{pgApparence}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div><div style="font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em">Apparence</div><div style="color: #70685c">La matière des surfaces de Berth.</div></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{surfOpts}}" as="o" hint-placeholder-count="3">
+<button aria-pressed="{{o.pressed}}" onClick="{{ o.pick }}" style="display: flex; flex-direction: column; gap: 8px; padding: 6px 6px 10px; border-radius: 12px; background: #251e1408; box-shadow: 0 0 0 {{o.ringW}}px {{o.ring}}; text-align: left">
+<span aria-hidden="true" style="position: relative; display: block; height: 84px; border-radius: 8px; overflow: hidden; background: #ecd3c8"><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 38px; background: #e2ad9d"></span><span style="position: absolute; right: 0; top: 14px; width: 55%; height: 32px; background: #efebe5"></span><span style="position: absolute; left: 14px; right: 14px; top: 20px; height: 44px; border-radius: 10px; background: {{o.bg}}; backdrop-filter: {{o.fx}}; border: 1px solid {{o.line}}; box-shadow: {{o.edge}}"></span></span>
+<span style="display: flex; align-items: center; justify-content: space-between; padding: 0 6px"><span style="font-weight: 500">{{o.label}}</span><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: {{o.dot}}"></span></span>
+</button>
+</sc-for>
+</div>
+<div style="font-size: 12px; color: #70685c">S’applique à la barre, au dock, aux panneaux et aux widgets.</div>
+</div>
+</sc-if>
+<sc-if value="{{pgBarre}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div><div style="font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em">Barre du haut</div><div style="color: #70685c">La hauteur de la barre et de son contenu.</div></div>
+<div style="border-radius: 12px; background: #251e1408; border: 1px solid #251e1433"><label style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px"><span style="display: flex; justify-content: space-between"><span>Taille</span><span style="color: #70685c; font-variant-numeric: tabular-nums">{{barPct}} %</span></span><input class="rg" type="range" min="75" max="150" step="5" defaultValue="{{barPct}}" onChange="{{ setBarPct }}" style="--p: {{barP}}%"></label></div>
+</div>
+</sc-if>
+<sc-if value="{{pgDock}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div><div style="font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em">Dock</div><div style="color: #70685c">Taille, espacement et loupe.</div></div>
+<div style="border-radius: 12px; background: #251e1408; border: 1px solid #251e1433"><label style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px"><span style="display: flex; justify-content: space-between"><span>Taille</span><span style="color: #70685c; font-variant-numeric: tabular-nums">{{dockPct}} %</span></span><input class="rg" type="range" min="75" max="150" step="5" defaultValue="{{dockPct}}" onChange="{{ setDockPct }}" style="--p: {{dockP}}%"></label><div aria-hidden="true" style="height: 1px; margin: 0 14px; background: #251e1433"></div><label style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px"><span style="display: flex; justify-content: space-between"><span>Espacement</span><span style="color: #70685c; font-variant-numeric: tabular-nums">{{dockGap}} px</span></span><input class="rg" type="range" min="4" max="24" defaultValue="{{dockGap}}" onChange="{{ setGap }}" style="--p: {{gapP}}%"></label></div><div style="border-radius: 12px; background: #251e1408; border: 1px solid #251e1433">
+<sc-for list="{{ dockSw }}" as="w" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border-top: 1px solid {{w.sep}}"><span><span style="display: block">{{w.label}}</span><span style="display: block; font-size: 12px; color: #70685c">{{w.desc}}</span></span><button role="switch" aria-checked="{{w.checked}}" aria-label="{{w.label}}" onClick="{{ w.flip }}" style="flex: none; width: 36px; height: 20px; border-radius: 10px; padding: 2px; box-sizing: border-box; display: flex; background: {{w.track}}; transition: background .15s"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: white; box-shadow: 0 1px 2px rgba(0,0,0,0.35); transform: translateX({{w.x}}px); transition: transform .18s cubic-bezier(.3,1.22,.42,1)"></span></button></div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{pgWidgets}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div><div style="font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em">Widgets</div><div style="color: #70685c">Les tuiles posées sur le bureau.</div></div>
+<div style="border-radius: 12px; background: #251e1408; border: 1px solid #251e1433"><label style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px"><span style="display: flex; justify-content: space-between"><span>Taille</span><span style="color: #70685c; font-variant-numeric: tabular-nums">{{widPct}} %</span></span><input class="rg" type="range" min="75" max="150" step="5" defaultValue="{{widPct}}" onChange="{{ setWidPct }}" style="--p: {{widP}}%"></label></div>
+<div style="border-radius: 12px; background: #251e1408; border: 1px solid #251e1433">
+<sc-for list="{{ lockSw }}" as="w" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border-top: 1px solid {{w.sep}}"><span><span style="display: block">{{w.label}}</span><span style="display: block; font-size: 12px; color: #70685c">{{w.desc}}</span></span><button role="switch" aria-checked="{{w.checked}}" aria-label="{{w.label}}" onClick="{{ w.flip }}" style="flex: none; width: 36px; height: 20px; border-radius: 10px; padding: 2px; box-sizing: border-box; display: flex; background: {{w.track}}; transition: background .15s"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: white; box-shadow: 0 1px 2px rgba(0,0,0,0.35); transform: translateX({{w.x}}px); transition: transform .18s cubic-bezier(.3,1.22,.42,1)"></span></button></div>
+</sc-for>
+</div>
+<div style="border-radius: 12px; background: #251e1408; border: 1px solid #251e1433">
+<sc-for list="{{ widgetSw }}" as="w" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border-top: 1px solid {{w.sep}}"><span><span style="display: block">{{w.label}}</span><span style="display: block; font-size: 12px; color: #70685c">{{w.desc}}</span></span><button role="switch" aria-checked="{{w.checked}}" aria-label="{{w.label}}" onClick="{{ w.flip }}" style="flex: none; width: 36px; height: 20px; border-radius: 10px; padding: 2px; box-sizing: border-box; display: flex; background: {{w.track}}; transition: background .15s"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: white; box-shadow: 0 1px 2px rgba(0,0,0,0.35); transform: translateX({{w.x}}px); transition: transform .18s cubic-bezier(.3,1.22,.42,1)"></span></button></div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{pgFenetres}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div><div style="font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em">Fenêtres</div><div style="color: #70685c">Placement au clavier, avec la même respiration que le dock.</div></div>
+<div style="border-radius: 12px; background: #251e1408; border: 1px solid #251e1433"><label style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px"><span style="display: flex; justify-content: space-between"><span>Marge autour des fenêtres</span><span style="color: #70685c; font-variant-numeric: tabular-nums">{{winGap}} px</span></span><input class="rg" type="range" min="0" max="24" step="2" defaultValue="{{winGap}}" onChange="{{ setWinGap }}" style="--p: {{winGapP}}%"></label></div>
+<div style="border-radius: 12px; background: #251e1408; border: 1px solid #251e1433">
+<sc-for list="{{ winSw }}" as="w" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border-top: 1px solid {{w.sep}}"><span><span style="display: block">{{w.label}}</span><span style="display: block; font-size: 12px; color: #70685c">{{w.desc}}</span></span><button role="switch" aria-checked="{{w.checked}}" aria-label="{{w.label}}" onClick="{{ w.flip }}" style="flex: none; width: 36px; height: 20px; border-radius: 10px; padding: 2px; box-sizing: border-box; display: flex; background: {{w.track}}; transition: background .15s"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: white; box-shadow: 0 1px 2px rgba(0,0,0,0.35); transform: translateX({{w.x}}px); transition: transform .18s cubic-bezier(.3,1.22,.42,1)"></span></button></div>
+</sc-for>
+</div>
+<div style="border-radius: 12px; background: #251e1408; border: 1px solid #251e1433; padding: 6px 14px">
+<sc-for list="{{winKeys}}" as="k" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 30px"><span>{{k.label}}</span><span style="font-size: 12px; color: #70685c">{{k.keys}}</span></div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{pgGeneral}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div><div style="font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em">Général</div><div style="color: #70685c">Démarrage et retour à Windows.</div></div>
+<div style="border-radius: 12px; background: #251e1408; border: 1px solid #251e1433">
+<sc-for list="{{ generalSw }}" as="w" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border-top: 1px solid {{w.sep}}"><span><span style="display: block">{{w.label}}</span><span style="display: block; font-size: 12px; color: #70685c">{{w.desc}}</span></span><button role="switch" aria-checked="{{w.checked}}" aria-label="{{w.label}}" onClick="{{ w.flip }}" style="flex: none; width: 36px; height: 20px; border-radius: 10px; padding: 2px; box-sizing: border-box; display: flex; background: {{w.track}}; transition: background .15s"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: white; box-shadow: 0 1px 2px rgba(0,0,0,0.35); transform: translateX({{w.x}}px); transition: transform .18s cubic-bezier(.3,1.22,.42,1)"></span></button></div>
+</sc-for>
+</div><div style="font-size: 12px; color: #70685c">Si Berth s’arrête, même brutalement, la barre des tâches de Windows revient.</div>
+</div>
+</sc-if>
+<sc-if value="{{pgAbout}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div><div style="font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em">À propos</div><div style="color: #70685c"></div></div>
+<div style="display: flex; align-items: center; gap: 16px"><svg aria-hidden="true" width="48" height="48" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="5" rx="1.5" fill="#d6543d"></rect><rect x="2" y="9" width="5" height="5" rx="1.5" fill="#d6543d"></rect><rect x="9" y="9" width="5" height="5" rx="1.5" fill="#d6543d"></rect></svg><div><div style="font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em">Berth</div><div style="color: #70685c">Version [VERSION]</div></div></div>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{openBerth}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: 8px; top: {{panelTop}}px; width: 250px; box-sizing: border-box; padding: 6px; background: {{panelBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 20px 40px -12px rgba(37,30,20,0.25); border-radius: 12px">
+<button class="mi"><span>À propos de Berth</span></button>
+<button class="mi" onClick="{{ showSettings }}"><span>Réglages de Berth…</span></button>
+<div aria-hidden="true" style="height: 1px; margin: 4px 6px; background: #251e1433"></div>
+<button class="mi" onClick="{{ showSearch }}"><span>Rechercher</span><span style="color: #70685c; font-size: 12px">Alt Espace</span></button>
+<button class="mi" onClick="{{ showSwitch }}"><span>Changer de fenêtre</span><span style="color: #70685c; font-size: 12px">Alt Tab</span></button>
+<div aria-hidden="true" style="height: 1px; margin: 4px 6px; background: #251e1433"></div>
+<button class="mi"><span>Ouvrir la Corbeille</span></button>
+<button class="mi"><span>Vider la Corbeille…</span></button>
+<div aria-hidden="true" style="height: 1px; margin: 4px 6px; background: #251e1433"></div>
+<button class="mi"><span>Verrouiller</span><span style="color: #70685c; font-size: 12px">Win L</span></button>
+<button class="mi"><span>Mettre en veille</span></button>
+<button class="mi"><span>Redémarrer…</span></button>
+<button class="mi"><span>Éteindre…</span></button>
+<div aria-hidden="true" style="height: 1px; margin: 4px 6px; background: #251e1433"></div>
+<button class="mi" onClick="{{ quitApp }}"><span>Quitter Berth</span></button>
+</div>
+</sc-if>
+
+<sc-if value="{{openApp}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: 44px; top: {{panelTop}}px; width: 230px; box-sizing: border-box; padding: 6px; background: {{panelBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 20px 40px -12px rgba(37,30,20,0.25); border-radius: 12px">
+<button class="mi"><span>Réduire</span></button>
+<button class="mi"><span>Agrandir</span></button>
+<button class="mi"><span>Plein écran</span><span style="color: #70685c; font-size: 12px">F11</span></button>
+<button class="mi"><span>Ancrer à gauche</span><span style="color: #70685c; font-size: 12px">Win ←</span></button>
+<button class="mi"><span>Ancrer à droite</span><span style="color: #70685c; font-size: 12px">Win →</span></button>
+<div aria-hidden="true" style="height: 1px; margin: 4px 6px; background: #251e1433"></div>
+<button class="mi"><span>Fermer la fenêtre</span><span style="color: #70685c; font-size: 12px">Alt F4</span></button>
+<button class="mi"><span>Quitter l’application</span></button>
+</div>
+</sc-if>
+
+
+<sc-if value="{{openCc}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; right: 8px; top: {{panelTop}}px; width: 364px; box-sizing: border-box; padding: 10px; display: flex; flex-direction: column; gap: 10px; background: {{panelBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 20px 40px -12px rgba(37,30,20,0.25); border-radius: 12px; border-radius: 22px">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="border-radius: 14px; background: #251e140a; padding: 6px; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{conn}}" as="g" hint-placeholder-count="2">
+<button class="mi" aria-pressed="{{g.on}}" onClick="{{ g.flip }}" style="height: 48px; padding: 0 8px; gap: 10px; justify-content: flex-start; border-radius: 10px"><span aria-hidden="true" style="flex: none; width: 32px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: {{g.chipBg}}; color: {{g.chipFg}}; transition: background .15s"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{g.d}}"></path></svg></span><span style="min-width: 0"><span style="display: block; font-weight: 500; line-height: 16px">{{g.name}}</span><span style="display: block; font-size: 12px; line-height: 16px; color: #70685c">{{g.label}}</span></span></button>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{quick}}" as="g" hint-placeholder-count="2">
+<button aria-pressed="{{g.on}}" onClick="{{ g.flip }}" style="flex-grow: 1; border-radius: 14px; background: #251e140a; padding: 0 12px; display: flex; align-items: center; gap: 10px; text-align: left"><span aria-hidden="true" style="flex: none; width: 32px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: {{g.chipBg}}; color: {{g.chipFg}}; transition: background .15s"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{g.d}}"></path></svg></span><span style="font-weight: 500; line-height: 16px">{{g.name}}</span></button>
+</sc-for>
+</div>
+</div>
+<div style="border-radius: 14px; background: #251e140a; padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span id="vol-l" style="font-weight: 500">Son</span><button class="mi" aria-expanded="{{devExpanded}}" aria-label="Sortie audio : {{devName}}" onClick="{{ toggleDev }}" style="width: auto; height: 24px; padding: 0 8px; gap: 6px; font-size: 12px; color: #70685c"><span>{{devName}}</span><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+<div style="position: relative; height: 28px; border-radius: 14px; background: linear-gradient(to right, #d6543d calc(14px + (100% - 28px) * {{volV}}), #251e1414 calc(14px + (100% - 28px) * {{volV}}))"><span aria-hidden="true" style="position: absolute; left: 8px; top: 6px; color: {{volIco}}; pointer-events: none"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 010 6"></path></svg></span><input class="rk" type="range" aria-labelledby="vol-l" min="0" max="100" defaultValue="{{vol}}" onChange="{{ setVol }}"></div>
+<sc-if value="{{devOpen}}" hint-placeholder-val="{{false}}">
+<div style="padding: 4px; border-radius: 10px; background: #251e140a">
+<sc-for list="{{devices}}" as="d" hint-placeholder-count="3">
+<button class="mi" role="menuitemradio" aria-checked="{{d.checked}}" onClick="{{ d.pick }}" style="height: 28px"><span>{{d.name}}</span><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: {{d.dot}}"></span></button>
+</sc-for>
+</div>
+</sc-if>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px"><button class="mi" onClick="{{ noop }}" style="justify-content: center; gap: 6px; height: 28px; font-size: 12px; color: #70685c"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v6M5 14v6M12 4v2M12 10v10M19 4v9M19 17v3M3 12h4M10 8h4M17 15h4"></path></svg><span>Mélangeur de volume</span></button><button class="mi" onClick="{{ noop }}" style="justify-content: center; gap: 6px; height: 28px; font-size: 12px; color: #70685c"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 010 6M19.5 6.5a8 8 0 010 11"></path></svg><span>Paramètres du son</span></button></div>
+</div>
+<div style="border-radius: 14px; background: #251e140a; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px">
+<span id="bri-l" style="font-weight: 500">Luminosité</span>
+<div style="position: relative; height: 28px; border-radius: 14px; background: linear-gradient(to right, #d6543d calc(14px + (100% - 28px) * {{briV}}), #251e1414 calc(14px + (100% - 28px) * {{briV}}))"><span aria-hidden="true" style="position: absolute; left: 8px; top: 6px; color: {{briIco}}; pointer-events: none"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></span><input class="rk" type="range" aria-labelledby="bri-l" min="0" max="100" defaultValue="{{bri}}" onChange="{{ setBri }}"></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{openSwitch}}" hint-placeholder-val="{{false}}">
+<div role="listbox" aria-label="Changer de fenêtre" style="position: absolute; left: 50%; top: 250px; transform: translateX(-50%); display: flex; gap: 10px; padding: 12px; background: {{panelBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 20px 40px -12px rgba(37,30,20,0.25); border-radius: 12px; border-radius: 22px">
+<sc-for list="{{switchItems}}" as="w" hint-placeholder-count="5">
+<button role="option" aria-selected="{{w.sel}}" onClick="{{ w.pick }}" style="width: 164px; padding: 6px 6px 8px; border-radius: 14px; display: flex; flex-direction: column; gap: 8px; background: {{w.bg}}; box-shadow: 0 0 0 2px {{w.ring}}">
+<span aria-hidden="true" style="height: 96px; border-radius: 9px; background: #efebe5; border: 1px solid #251e1433; display: flex; align-items: center; justify-content: center"><img src="{{w.src}}" alt="" style="width: 40px; height: 40px; object-fit: contain"></span>
+<span style="display: flex; align-items: center; gap: 8px; padding: 0 4px; min-width: 0"><img src="{{w.src}}" alt="" style="width: 16px; height: 16px; object-fit: contain"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: {{w.fw}}">{{w.name}}</span></span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{openSearch}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: 400px; top: 200px; width: 640px; box-sizing: border-box; overflow: hidden; background: {{panelBg}}; backdrop-filter: {{surfFx}}; border: 1px solid {{surfLine}}; box-shadow: {{surfEdge}}, 0 20px 40px -12px rgba(37,30,20,0.25); border-radius: 12px; border-radius: 16px">
+<label style="display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px; border-bottom: 1px solid #251e1433">
+<svg role="img" aria-label="Rechercher" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#70685c" stroke-width="1.8" stroke-linecap="round"><path d="M11 4a7 7 0 100 14 7 7 0 000-14M16 16l4 4"></path></svg>
+<input type="text" placeholder="Rechercher une application, un fichier, un réglage" style="flex-grow: 1; min-width: 0; background: none; border: 0; outline: none; font: inherit; font-size: 16px; color: #251e14">
+</label>
+<div style="padding: 6px">
+<div style="padding: 6px 10px 2px; font-size: 12px; color: #70685c">Applications</div>
+<sc-for list="{{allApps}}" as="a" hint-placeholder-count="4">
+<button class="mi" onClick="{{ a.pick }}" style="height: 40px; justify-content: flex-start; gap: 12px"><img src="{{a.src}}" alt="" style="width: 22px; height: 22px; object-fit: contain"><span>{{a.name}}</span></button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { surf: 'opaque', winGap: 10, fsHide: true, wlock: false, page: 'apparence', vol: 65, bri: 80, barPct: 100, widPct: 100, altTab: true, size: 32, gap: 12, magnify: true, playing: false, autostart: true, wd: { clock: true, weather: true, music: true, cal: true }, hoverF: null, menu: null, seps: ['vscode'], open: null, active: 'terminal', running: ['fichiers', 'terminal', 'chrome', 'vscode', 'ledge'], pinned: ['ledge', 'discord', 'steelseries'], dev: 0, devOpen: false, cc: { eth: true, bt: true, dark: false, dnd: false } };
+}
+renderVals() {
+var self = this, s = this.state, B = '/_blob/';
+var apps = [
+['fichiers', 'Explorateur de fichiers', '31847d9c84c12f89ebef9cb67d83f374'], ['terminal', 'Terminal', 'c89e5d4ee128e67ee5fc6831c94fb487'],
+['chrome', 'Google Chrome', 'be2abff4a6c7d67aaf4f4457db5ccada'], ['vscode', 'Visual Studio Code', 'f86f9dd1c6fcb76eecc3a1379d7682ab'],
+['discord', 'Discord', '8fea94f5c8b23d07bae8943ad11bac4c'], ['spotify', 'Spotify', '31881fd64be8c079e30ad8b059f011ce'],
+['ledge', 'Ledge Desktop', 'de6fedc62fb2dbee4ac810d465f1c2a8'], ['reglages', 'Paramètres', '2617de53db72edac84a691b5db07164f']
+];
+var tray = [
+['ledge', 'Ledge Desktop', 'de6fedc62fb2dbee4ac810d465f1c2a8'], ['discord', 'Discord', '8fea94f5c8b23d07bae8943ad11bac4c'],
+['steelseries', 'SteelSeries GG', '44f5ceb8dee0b1f27d01a5cdcb66c826'], ['steam', 'Steam', '34b4b655d4ede6f367dd4c462ea9f865'],
+['epic', 'Epic Games', '072fd63cc79b3311a46c53171dd241ee'], ['amd', 'AMD Software', 'd2c170e80132e5365174ef5aafffbfd9'],
+['keystone', 'PowerColor Keystone', 'fad2183de6254b778edc6c36303befb2']
+];
+var tog = function (name) { return function () { self.setState({ open: s.open === name ? null : name }); }; };
+var unpinned = ['spotify', 'reglages'];
+var all = apps.map(function (a) {
+var on = s.running.indexOf(a[0]) >= 0;
+return { id: a[0], name: a[1], src: B + a[2], on: a[0] === s.active ? 'true' : 'false', open: on && a[0] !== s.active, pinned: unpinned.indexOf(a[0]) < 0, running: on, dot: a[0] === s.active ? '#d6543d' : (on ? '#70685c' : 'transparent'),
+pick: function () { self.setState({ active: a[0], open: null, running: on ? s.running : s.running.concat([a[0]]) }); } };
+});
+var trayItems = tray.map(function (t) {
+var pinned = s.pinned.indexOf(t[0]) >= 0;
+return { id: t[0], name: t[1], src: B + t[2], pinned: pinned, pinColor: pinned ? '#d6543d' : '#70685c99', pinFill: pinned ? '#d6543d' : 'none', pressed: pinned ? 'true' : 'false',
+drag: function (e) { self.dragId = t[0]; if (e && e.dataTransfer) { e.dataTransfer.setData('text/plain', t[0]); e.dataTransfer.effectAllowed = 'move'; } setTimeout(function () { self.setState({ dragging: true }); }, 0); },
+toggle: function () { self.setState({ pinned: pinned ? s.pinned.filter(function (x) { return x !== t[0]; }) : s.pinned.concat([t[0]]) }); } };
+});
+var items = [];
+all.filter(function (a) { return a.pinned; }).forEach(function (a) { items.push(a); if (s.seps.indexOf(a.id) >= 0) items.push({ isSep: true, remove: function () { self.setState({ seps: s.seps.filter(function (x) { return x !== a.id; }) }); } }); });
+var extra = all.filter(function (a) { return !a.pinned && a.running; });
+if (extra.length && !items[items.length - 1].isSep) items.push({ isSep: true, remove: function () {} });
+items = items.concat(extra);
+items.forEach(function (a, i) {
+if (a.isSep) return;
+var d = s.hoverF === null ? 9 : Math.abs(i + 0.5 - s.hoverF), f = Math.max(0, 1 - d / 2.6);
+a.isApp = true; a.sz = Math.round(s.size * (1 + (s.magnify ? 0.62 : 0) * Math.sin(f * Math.PI / 2))); a.mark = a.running || a.on === 'true';
+a.ctx = function (e) { e.preventDefault(); self.setState({ menu: a.id, open: null }); };
+});
+var menuApp = all.filter(function (a) { return a.id === s.menu; })[0], menuHasSep = s.seps.indexOf(s.menu) >= 0;
+var sw = function (label, on, flip, desc, first) { return { label: label, desc: desc || '', sep: first ? 'transparent' : '#251e1433', checked: on ? 'true' : 'false', track: on ? '#d6543d' : '#e9e5df', x: on ? 16 : 0, flip: flip }; };
+var days = [];
+for (var k = 0; k < 35; k++) { var n = k; days.push(n < 1 || n > 31 ? { n: '', bg: 'transparent', fg: '#70685c', w: 400 } : { n: n, bg: n === 6 ? '#d6543d' : 'transparent', fg: n === 6 ? '#fffefb' : '#251e14', w: n === 6 ? 600 : 400 }); }
+var cur = apps.filter(function (a) { return a[0] === s.active; })[0];
+var GL = 'linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.03) 42%, rgba(255,255,255,0.10))';
+var SFALL = { opaque: { bg: '#fffefb', panel: '#fffefb', fx: 'none', line: '#251e1433', edge: '0 0 0 0 transparent' },
+glass: { bg: 'color-mix(in oklab, #fffefb 70%, transparent)', panel: 'color-mix(in oklab, #fffefb 88%, transparent)', fx: 'blur(24px)', line: '#251e1433', edge: '0 0 0 0 transparent' },
+liquid: { bg: GL + ', color-mix(in oklab, #fffefb 10%, transparent)', panel: GL + ', color-mix(in oklab, #fffefb 48%, transparent)', fx: 'blur(14px) saturate(170%) brightness(0.98)', line: 'rgba(255,255,255,0.26)', edge: 'inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -1px 0 rgba(0,0,0,0.18)' } }; var SF = SFALL[s.surf];
+var outs = ['Haut-parleurs', 'Casque', 'Écran (HDMI)'];
+var defs = [['eth', 'Réseau', 'Par câble', 'Débranché', 'M9 3h6v5H9zM4 16h5v5H4zM15 16h5v5h-5zM12 8v4M6.5 16v-4h11v4'], ['bt', 'Bluetooth', 'Activé', 'Désactivé', 'M7 7l10 10-5 4V3l5 4L7 17'], ['dark', 'Mode sombre', '', '', 'M20 14.5A8 8 0 019.5 4a7 7 0 1010.5 10.5z'], ['dnd', 'Ne pas déranger', '', '', 'M12 3a9 9 0 100 18 9 9 0 000-18zM8 12h8']];
+var mod = function (d, fixed) { var on = s.cc[d[0]]; return { name: d[1], label: on ? d[2] : d[3], d: d[4], on: on ? 'true' : 'false', chipBg: on ? '#d6543d' : '#251e1414', chipFg: on ? '#fffefb' : '#251e14', flip: fixed ? function () {} : function () { var c = Object.assign({}, s.cc); c[d[0]] = !on; self.setState({ cc: c }); } }; };
+var NAV = [['apparence', 'Apparence', 'M12 3a9 9 0 100 18 2 2 0 001.6-3.2 2 2 0 011.6-3.3H17a4 4 0 004-4c0-4.1-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01'], ['barre', 'Barre du haut', 'M3 5h18v14H3zM3 9h18'], ['dock', 'Dock', 'M3 5h18v14H3zM7 15h10'], ['widgets', 'Widgets', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], ['fenetres', 'Fenêtres', 'M3 4h8v16H3zM13 4h8v7h-8zM13 13h8v7h-8z'], ['general', 'Général', 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4'], ['about', 'À propos', 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5h.01']];
+return {
+dockItems: items, dockMove: function (e) { var r = e.currentTarget.getBoundingClientRect(); self.setState({ hoverF: (e.clientX - r.left) / r.width * items.length }); }, dockLeave: function () { self.setState({ hoverF: null }); },
+dockPct: Math.round(s.size / 32 * 20) * 5, dockP: Math.round((s.size / 32 * 100 - 75) / 75 * 100), setDockPct: function (e) { self.setState({ size: Math.round(32 * Number(e.target.value) / 100) }); },
+barPct: s.barPct, barP: Math.round((s.barPct - 75) / 75 * 100), barZ: s.barPct / 100, setBarPct: function (e) { self.setState({ barPct: Number(e.target.value) }); }, panelTop: Math.round(32 * s.barPct / 100) + 6,
+widPct: s.widPct, widP: Math.round((s.widPct - 75) / 75 * 100), widZ: s.widPct / 100, setWidPct: function (e) { self.setState({ widPct: Number(e.target.value) }); },
+menuBottom: Math.round(s.size * 1.62) + 40, menuOpenStr: String(s.menu !== null), vol: s.vol, bri: s.bri, volIco: s.vol >= 14 ? '#fffefb' : '#251e14', briIco: s.bri >= 14 ? '#fffefb' : '#251e14',
+openSwitch: s.open === 'switch', showSwitch: function () { self.setState({ open: 'switch' }); },
+switchItems: apps.filter(function (a) { return s.running.indexOf(a[0]) >= 0; }).map(function (a) { var on = a[0] === s.active; return { name: a[1], src: B + a[2], sel: String(on), bg: on ? 'color-mix(in oklab, #d6543d 18%, transparent)' : 'transparent', ring: on ? '#d6543d' : 'transparent', fw: on ? 600 : 400, pick: function () { self.setState({ active: a[0], open: null }); } }; }),
+sizeP: Math.round((s.size - 24) / 24 * 100), gapP: Math.round((s.gap - 4) / 20 * 100), volV: s.vol / 100, briV: s.bri / 100,
+setVol: function (e) { self.setState({ vol: Number(e.target.value) }); }, setBri: function (e) { self.setState({ bri: Number(e.target.value) }); },
+nav: NAV.map(function (n) { var on = s.page === n[0]; return { label: n[1], d: n[2], current: on ? 'page' : 'false', bg: on ? 'color-mix(in oklab, #d6543d 18%, transparent)' : '', fg: on ? '#d6543d' : '#70685c', w: on ? 500 : 400, go: function () { self.setState({ page: n[0] }); } }; }),
+pgApparence: s.page === 'apparence', pgBarre: s.page === 'barre', pgDock: s.page === 'dock', pgWidgets: s.page === 'widgets', pgGeneral: s.page === 'general', pgAbout: s.page === 'about',
+surfOpts: [['opaque', 'Opaque'], ['glass', 'Translucide'], ['liquid', 'Verre liquide']].map(function (o) { var f = SFALL[o[0]], on = s.surf === o[0]; return { label: o[1], bg: f.bg, fx: f.fx, line: f.line, edge: f.edge, pressed: String(on), ring: on ? '#d6543d' : '#251e1433', ringW: on ? 2 : 1, dot: on ? '#d6543d' : 'transparent', pick: function () { self.setState({ surf: o[0] }); } }; }),
+vClock: true, vDate: true, winGap: s.winGap, winGapP: Math.round(s.winGap / 24 * 100), setWinGap: function (e) { self.setState({ winGap: Number(e.target.value) }); },
+winSw: [sw('Masquer la barre et le dock en plein écran', s.fsHide, function () { self.setState({ fsHide: !s.fsHide }); }, 'F11 ou une vidéo en plein écran prennent tout l’écran.', true)],
+lockSw: [sw('Verrouiller la disposition', s.wlock, function () { self.setState({ wlock: !s.wlock }); }, 'Les widgets ne se déplacent plus à la souris.', true)],
+winKeys: [['Moitié gauche, moitié droite', 'Ctrl Alt ← →'], ['Remplir', 'Ctrl Alt ↑'], ['Centrer', 'Ctrl Alt ↓'], ['Quarts', 'Ctrl Alt U I J K']].map(function (k) { return { label: k[0], keys: k[1] }; }),
+pgFenetres: s.page === 'fenetres',
+vWall: true, vBar: true, vDock: true, vWidgets: true, rootW: '1440px', rootH: '900px', rootBg: '#efebe5', wx: 40, wy: 56, setX: 380, setY: 96, quitApp: function () { self.setState({ open: null }); },
+surfBg: SF.bg, panelBg: SF.panel, surfFx: SF.fx, surfLine: SF.line, surfEdge: SF.edge,
+dockGap: s.gap, dockSize: s.size, dockH: s.size + 26,
+setSize: function (e) { self.setState({ size: Number(e.target.value) }); }, setGap: function (e) { self.setState({ gap: Number(e.target.value) }); },
+setOpaque: function () { self.setState({ surf: 'opaque' }); }, setGlass: function () { self.setState({ surf: 'glass' }); }, setLiquid: function () { self.setState({ surf: 'liquid' }); },
+segOpaque: s.surf === 'opaque' ? '#fffefb' : 'transparent', segGlass: s.surf === 'glass' ? '#fffefb' : 'transparent', segLiquid: s.surf === 'liquid' ? '#fffefb' : 'transparent', opaquePressed: String(s.surf === 'opaque'), glassPressed: String(s.surf === 'glass'), liquidPressed: String(s.surf === 'liquid'),
+dockSw: [sw('Loupe au survol', s.magnify, function () { self.setState({ magnify: !s.magnify }); }, 'Les icônes grossissent sous le pointeur.', true)],
+widgetSw: [['clock', 'Heure et date', 'Horloge à aiguilles et jour du mois.'], ['weather', 'Météo', 'Temps du moment et trois jours.'], ['music', 'Lecteur de musique', 'Pilote le lecteur en cours de Windows.'], ['cal', 'Calendrier', 'Mois courant, semaine du lundi.']].map(function (w, i) { return sw(w[1], s.wd[w[0]], function () { var c = Object.assign({}, s.wd); c[w[0]] = !c[w[0]]; self.setState({ wd: c }); }, w[2], i === 0); }),
+generalSw: [sw('Lancer Berth au démarrage de Windows', s.autostart, function () { self.setState({ autostart: !s.autostart }); }, 'Berth remplace la barre des tâches dès l’ouverture de session.', true), sw('Remplacer Alt+Tab', s.altTab, function () { self.setState({ altTab: !s.altTab }); }, 'Le sélecteur de fenêtres de Berth s’ouvre à la place de celui de Windows.')],
+showClock: s.wd.clock, showWeather: s.wd.weather, showMusic: s.wd.music, showCal: s.wd.cal,
+playPath: s.playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5l11 7-11 7z', togglePlay: function () { self.setState({ playing: !s.playing }); }, noop: function () {},
+days: days, openSettings: s.open === 'settings', showSettings: function () { self.setState({ open: 'settings' }); },
+openMenu: !!menuApp, menuName: menuApp ? menuApp.name : '', menuSepLabel: menuHasSep ? 'Retirer le séparateur après' : 'Ajouter un séparateur après',
+menuSep: function () { self.setState({ menu: null, seps: menuHasSep ? s.seps.filter(function (x) { return x !== s.menu; }) : s.seps.concat([s.menu]) }); },
+allApps: all, appName: cur[1], appSrc: B + cur[2],
+pinnedList: s.pinned.map(function (id) { return trayItems.filter(function (t) { return t.id === id; })[0]; }),
+trayAll: trayItems, hiddenList: trayItems.filter(function (t) { return !t.pinned; }), hiddenCount: tray.length - s.pinned.length, hiddenEmpty: tray.length === s.pinned.length, zoneLine: s.dragging ? '#d6543d' : 'transparent',
+allow: function (e) { e.preventDefault(); },
+dragEnd: function () { self.dragId = null; self.setState({ dragging: false }); },
+dropBar: function (e) { e.preventDefault(); var id = self.dragId; self.dragId = null; self.setState({ dragging: false, pinned: id && s.pinned.indexOf(id) < 0 ? s.pinned.concat([id]) : s.pinned }); },
+dropList: function (e) { e.preventDefault(); var id = self.dragId; self.dragId = null; self.setState({ dragging: false, pinned: s.pinned.filter(function (x) { return x !== id; }) }); },
+devName: outs[s.dev], devOpen: s.devOpen, devExpanded: s.devOpen ? 'true' : 'false', toggleDev: function () { self.setState({ devOpen: !s.devOpen }); },
+devices: outs.map(function (n, i) { return { name: n, checked: i === s.dev ? 'true' : 'false', dot: i === s.dev ? '#d6543d' : 'transparent', pick: function () { self.setState({ dev: i, devOpen: false }); } }; }),
+conn: [mod(defs[0], true), mod(defs[1])], quick: [mod(defs[2]), mod(defs[3])],
+anyOpen: s.open !== null || s.menu !== null, openBerth: s.open === 'quai', openApp: s.open === 'app', openTray: s.open === 'tray', openCc: s.open === 'cc', openSearch: s.open === 'search',
+toggleBerth: tog('quai'), toggleApp: tog('app'), toggleTray: tog('tray'), toggleCc: tog('cc'),
+showSearch: function () { self.setState({ open: 'search' }); }, close: function () { self.setState({ open: null, menu: null }); }
+};
+}
+}
+</script>
+</body>
+</html>

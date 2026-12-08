@@ -1,0 +1,237 @@
+/**
+ * Runtime checks that a value received over IPC has the shape of the
+ * {@link Snapshot} mirrored in `./snapshot`.
+ */
+
+import { isBar } from "./barGuards";
+import { isNullableString, isRecord } from "./guardBasics";
+import type {
+  Day,
+  DockItemView,
+  DockView,
+  Forecast,
+  MediaState,
+  SearchView,
+  SettingsView,
+  Snapshot,
+  TileView,
+  UpdateView,
+  WeatherView,
+  WindowsView,
+} from "./snapshot";
+
+const SIZES: readonly string[] = ["small", "wide", "large"];
+const SURFACES: readonly string[] = ["opaque", "translucent", "liquid"];
+const SKIES: readonly string[] = [
+  "clear",
+  "partlyCloudy",
+  "cloudy",
+  "fog",
+  "drizzle",
+  "rain",
+  "snow",
+  "showers",
+  "thunder",
+];
+
+function isTile(value: unknown): value is TileView {
+  return (
+    isRecord(value) &&
+    typeof value.id === "number" &&
+    typeof value.kind === "string" &&
+    value.kind.length > 0 &&
+    typeof value.size === "string" &&
+    SIZES.includes(value.size) &&
+    Array.isArray(value.canGrow) &&
+    value.canGrow.every((s) => typeof s === "string" && SIZES.includes(s))
+  );
+}
+
+function isSettings(value: unknown): value is SettingsView {
+  return (
+    isRecord(value) &&
+    typeof value.surface === "string" &&
+    SURFACES.includes(value.surface) &&
+    typeof value.widgetPct === "number" &&
+    typeof value.locked === "boolean" &&
+    typeof value.autostart === "boolean" &&
+    (value.place === null || isRecord(value.place)) &&
+    typeof value.barPct === "number" &&
+    typeof value.fullscreenHidesBar === "boolean" &&
+    typeof value.dockPct === "number" &&
+    typeof value.dockGap === "number" &&
+    typeof value.dockMagnify === "boolean" &&
+    typeof value.searchHotkey === "boolean" &&
+    typeof value.windowGap === "number" &&
+    isAircraftSettings(value.aircraft)
+  );
+}
+
+const isCoords = (value: unknown) =>
+  isRecord(value) && typeof value.latitude === "number" && typeof value.longitude === "number";
+
+function isAircraftSettings(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.followWeather === "boolean" &&
+    (value.position === null || isCoords(value.position)) &&
+    typeof value.radiusKm === "number" &&
+    typeof value.hasKey === "boolean"
+  );
+}
+
+const HOTKEY_STATES: readonly string[] = ["active", "taken", "off"];
+
+function isSearch(value: unknown): value is SearchView {
+  return (
+    isRecord(value) && typeof value.hotkey === "string" && HOTKEY_STATES.includes(value.hotkey)
+  );
+}
+
+const PLACE_KEYS: readonly string[] = [
+  "leftHalf",
+  "rightHalf",
+  "fill",
+  "center",
+  "topLeft",
+  "topRight",
+  "bottomLeft",
+  "bottomRight",
+  "firstThird",
+  "middleThird",
+  "lastThird",
+  "firstTwoThirds",
+  "lastTwoThirds",
+  "topHalf",
+  "bottomHalf",
+];
+
+function isWindows(value: unknown): value is WindowsView {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.taken) &&
+    value.taken.every((key) => typeof key === "string" && PLACE_KEYS.includes(key))
+  );
+}
+
+function isDockItem(value: unknown): value is DockItemView {
+  if (!isRecord(value)) return false;
+  switch (value.kind) {
+    case "app":
+      return (
+        typeof value.key === "string" &&
+        typeof value.name === "string" &&
+        isNullableString(value.iconId) &&
+        typeof value.pinned === "boolean" &&
+        typeof value.running === "boolean" &&
+        typeof value.active === "boolean" &&
+        typeof value.separatorAfter === "boolean"
+      );
+    case "separator":
+      return typeof value.removable === "boolean" && isNullableString(value.after);
+    default:
+      return false;
+  }
+}
+
+function isDock(value: unknown): value is DockView {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.items) &&
+    value.items.every(isDockItem) &&
+    typeof value.pct === "number" &&
+    typeof value.gap === "number" &&
+    typeof value.magnify === "boolean"
+  );
+}
+
+const isSky = (value: unknown) => typeof value === "string" && SKIES.includes(value);
+
+function isDay(value: unknown): value is Day {
+  return (
+    isRecord(value) &&
+    typeof value.weekday === "number" &&
+    typeof value.min === "number" &&
+    typeof value.max === "number" &&
+    isSky(value.sky)
+  );
+}
+
+function isForecast(value: unknown): value is Forecast {
+  return (
+    isRecord(value) &&
+    typeof value.temperature === "number" &&
+    isSky(value.sky) &&
+    typeof value.todayMin === "number" &&
+    typeof value.todayMax === "number" &&
+    Array.isArray(value.days) &&
+    value.days.every(isDay) &&
+    typeof value.fetchedAtMs === "number"
+  );
+}
+
+function isWeather(value: unknown): value is WeatherView {
+  if (!isRecord(value)) return false;
+  switch (value.state) {
+    case "unset":
+      return true;
+    case "loading":
+    case "unavailable":
+      return typeof value.place === "string";
+    case "ready":
+      return typeof value.place === "string" && typeof value.stale === "boolean" && isForecast(value.forecast);
+    default:
+      return false;
+  }
+}
+
+function isMedia(value: unknown): value is MediaState {
+  return (
+    isRecord(value) &&
+    typeof value.title === "string" &&
+    typeof value.artist === "string" &&
+    typeof value.playing === "boolean" &&
+    typeof value.positionMs === "number" &&
+    typeof value.durationMs === "number" &&
+    (value.artId === null || typeof value.artId === "string")
+  );
+}
+
+function isUpdate(value: unknown): value is UpdateView {
+  if (!isRecord(value)) return false;
+  switch (value.state) {
+    case "idle":
+    case "checking":
+    case "failed":
+      return true;
+    case "downloading":
+    case "ready":
+      return typeof value.version === "string";
+    default:
+      return false;
+  }
+}
+
+/**
+ * Checks that a value coming over IPC has the shape of a {@link Snapshot}.
+ * @param value - Anything received from the Rust side.
+ * @returns Whether `value` can be used as a snapshot.
+ */
+export function isSnapshot(value: unknown): value is Snapshot {
+  return (
+    isRecord(value) &&
+    isSettings(value.settings) &&
+    Array.isArray(value.tiles) &&
+    value.tiles.every(isTile) &&
+    isWeather(value.weather) &&
+    (value.media === null || isMedia(value.media)) &&
+    isBar(value.bar) &&
+    isDock(value.dock) &&
+    isSearch(value.search) &&
+    isWindows(value.windows) &&
+    isRecord(value.widgets) &&
+    !Array.isArray(value.widgets) &&
+    typeof value.appVersion === "string" &&
+    isUpdate(value.update)
+  );
+}

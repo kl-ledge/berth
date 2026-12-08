@@ -1,0 +1,79 @@
+import { beforeEach, expect, test, vi } from "vitest";
+
+const invoke = vi.fn();
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
+
+import { intents } from "./ipc";
+
+beforeEach(() => {
+  invoke.mockReset();
+  invoke.mockResolvedValue(undefined);
+});
+
+test("every bar command has an intent with its own argument names", async () => {
+  const calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][] = [
+    [() => intents.barPanel(true), "bar_panel", { open: true }],
+    [() => intents.setBarPct(120), "set_bar_pct", { pct: 120 }],
+    [() => intents.setFullscreenHidesBar(false), "set_fullscreen_hides_bar", { on: false }],
+    [() => intents.setVolume(40), "set_volume", { percent: 40 }],
+    [() => intents.setAudioOutput("{0.0.0}"), "set_audio_output", { id: "{0.0.0}" }],
+    [() => intents.setBluetooth(true), "set_bluetooth", { on: true }],
+    [() => intents.setDarkMode(false), "set_dark_mode", { on: false }],
+    [() => intents.setBrightness(70), "set_brightness", { percent: 70 }],
+    [() => intents.readBrightness(), "read_brightness", undefined],
+    [() => intents.openSystemPage("volumeMixer"), "open_system_page", { page: "volumeMixer" }],
+    [() => intents.trayPin("guid:{ab}", true), "tray_pin", { key: "guid:{ab}", pinned: true }],
+    [() => intents.trayClick("guid:{ab}", "right"), "tray_click", { key: "guid:{ab}", button: "right" }],
+    [() => intents.trayImage("0f"), "tray_image", { id: "0f" }],
+    [() => intents.appIcon("1e"), "app_icon", { id: "1e" }],
+    [() => intents.appAction("toggleMaximize"), "app_action", { action: "toggleMaximize" }],
+    [() => intents.appWindows(), "app_windows", undefined],
+    [() => intents.appActivate(3), "app_activate", { id: 3 }],
+    [() => intents.sessionAction("emptyRecycleBin"), "session_action", { action: "emptyRecycleBin" }],
+    [() => intents.recycleBinIsEmpty(), "recycle_bin_is_empty", undefined],
+  ];
+  await expectCalls(calls);
+});
+
+test("every dock command has an intent with its own argument names", async () => {
+  const key = "exe:c:\\a.exe";
+  const shell = { x: 35, y: 0, width: 173, height: 58, viewHeight: 68 };
+  const calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][] = [
+    [() => intents.dockClick(key, true), "dock_click", { key, newInstance: true }],
+    [() => intents.dockIcon("0f"), "dock_icon", { id: "0f" }],
+    [() => intents.dockShell(shell, { session: "s", seq: 1 }), "dock_shell", { rect: shell, stamp: { session: "s", seq: 1 } }],
+    [() => intents.dockGlass(), "dock_glass", undefined],
+    [() => intents.dockPin(key, true), "dock_pin", { key, pinned: true }],
+    [() => intents.dockSeparator(key, false), "dock_separator", { key, on: false }],
+    [() => intents.dockMove(key, 2), "dock_move", { key, to: 2 }],
+    [() => intents.dockWindows(key), "dock_windows", { key }],
+    [() => intents.dockActivateWindow(4), "dock_activate_window", { id: 4 }],
+    [() => intents.dockClose(key), "dock_close", { key }],
+    [() => intents.setDockPct(130), "set_dock_pct", { pct: 130 }],
+    [() => intents.setDockGap(20), "set_dock_gap", { gap: 20 }],
+    [() => intents.setDockMagnify(false), "set_dock_magnify", { on: false }],
+  ];
+  await expectCalls(calls);
+});
+
+test("the menu commands carry their target", async () => {
+  const target = { kind: "dockApp", key: "exe:c:\\a.exe" } as const;
+  const card = { width: 220, height: 160 };
+  await expectCalls([
+    [() => intents.openMenu(target), "open_menu", { target }],
+    [() => intents.openMenu({ kind: "tile", id: 3 }), "open_menu", { target: { kind: "tile", id: 3 } }],
+    [() => intents.showMenu(target, card), "show_menu", { target, card }],
+    [() => intents.closeMenu(), "close_menu", undefined],
+    [() => intents.openSettings("dock"), "open_settings", { page: "dock" }],
+  ]);
+});
+
+async function expectCalls(calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][]) {
+  for (const [call, command, args] of calls) {
+    invoke.mockClear();
+    await call();
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke.mock.calls[0]).toEqual(args === undefined ? [command] : [command, args]);
+  }
+}

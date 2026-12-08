@@ -1,0 +1,3 @@
+#!/bin/bash
+# bt <commande> [args…] : pilote le Windows de test
+cd /mnt/c/Users/Desan && /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\Desan\AppData\Local\Temp\berth-trial\test\bt.ps1' "$1" "${@:2}" | tr -d '\r'

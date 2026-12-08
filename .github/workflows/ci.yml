@@ -1,0 +1,95 @@
+# Linux checks on pull requests and on pushes to main.
+#
+# berth and berth-shell do not build on Linux: Tauri needs gdk-3.0, and
+# crates/berth-shell/src/lib.rs declares `mod task_windows` without
+# cfg(windows). This job stays on berth-core plus the TypeScript checks.
+# Do not install GTK or WebKit to widen it. The Windows release workflow
+# is release.yml; it does not run on pull requests. berth and berth-shell are
+# checked on Windows by ci-windows.yml when Rust changes.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      # High and critical advisories fail the job; moderate ones are reported only.
+      - name: Audit JavaScript dependencies
+        run: pnpm audit --audit-level high
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      # --locked fails if Cargo.lock is stale for any workspace crate, including the
+      # versions that `pnpm release-version` writes there.
+      - name: Clippy
+        run: cargo clippy -p berth-core --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test -p berth-core
+
+      - name: Typecheck
+        run: pnpm -r exec tsc --noEmit
+
+      - name: Lint
+        run: pnpm exec eslint .
+
+      - name: JavaScript tests
+        run: pnpm -r test
+
+      - name: Tool tests
+        run: node --test "tools/new-widget/*.test.mjs" "tools/version/*.test.mjs" "tools/release/*.test.mjs"
+
+      - name: Version spots agree
+        run: pnpm release-version --check
+
+      - name: TypeDoc
+        run: pnpm exec typedoc
+
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Advisories, licences, bans and sources
+        uses: EmbarkStudios/cargo-deny-action@v2

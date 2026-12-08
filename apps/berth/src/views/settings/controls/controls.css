@@ -1,0 +1,118 @@
+/* The settings controls, after the mockup: switch 36 × 20, thin slider `.rg`, small buttons, text field. */
+.berth-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 8px 14px;
+}
+
+.berth-switch {
+  flex: none;
+  display: flex;
+  box-sizing: border-box;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--at-raise);
+  transition: background 0.15s;
+}
+
+.berth-switch[aria-checked="true"] {
+  background: var(--at-coral);
+}
+
+.berth-switch span {
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  transition: transform 0.18s cubic-bezier(0.3, 1.22, 0.42, 1);
+}
+
+.berth-switch[aria-checked="true"] span {
+  transform: translateX(16px);
+}
+
+.berth-range-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.berth-range-head {
+  display: flex;
+  justify-content: space-between;
+}
+
+.berth-range-value {
+  color: var(--at-ink2);
+  font-variant-numeric: tabular-nums;
+}
+
+.berth-rg {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: none;
+}
+
+.berth-rg::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--at-coral) var(--p), var(--at-line3) var(--p));
+}
+
+.berth-rg::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.berth-small {
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--at-line2);
+  border-radius: 8px;
+  background: var(--at-raise);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.berth-small:hover {
+  border-color: var(--at-line3);
+}
+
+.berth-field {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--at-line2);
+  border-radius: 8px;
+  background: var(--at-field);
+  font: inherit;
+  color: var(--at-ink);
+  user-select: text;
+}
+
+.berth-field::placeholder {
+  color: var(--at-ink2);
+}
+
+.berth-settings .berth-field:focus-visible {
+  outline: none;
+  border-color: var(--at-coral);
+}

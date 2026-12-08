@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  esbuild: true
+  # Its postinstall would write hooks into .git/hooks, shared by every
+  # worktree. The committed .githooks/ scripts run lefthook instead.
+  lefthook: false

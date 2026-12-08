@@ -1,0 +1,57 @@
+# Weekly dependency updates. Minor and patch updates come grouped, one pull
+# request per ecosystem; each major update gets its own pull request, so one
+# breaking change does not hold back the rest.
+# commit-message.prefix without `include: scope` gives `chore: Bump …`,
+# the no-scope form commitlint enforces; without it Dependabot copies
+# the old scoped history (`chore(deps): …`).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    commit-message:
+      prefix: chore
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # typescript-eslint 8 and typedoc 0.28 support TypeScript up to 6.0.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # eslint-plugin-react 7 supports ESLint up to 9.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: cargo
+    directory: /
+    commit-message:
+      prefix: chore
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      cargo:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # windows 0.62 -> 0.101 breaks berth-shell's Win32 code in 13 places,
+      # and Tauri still uses 0.62: move together with Tauri, by hand.
+      - dependency-name: "windows"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "windows-core"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "windows-link"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    commit-message:
+      prefix: chore
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
