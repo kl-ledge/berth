@@ -39,6 +39,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_EX_TRANSPARENT, WS_SYSMENU,
 };
 
+mod slide;
+
 use crate::appbar::pinned_origin;
 use crate::WindowHandle;
 

@@ -5,6 +5,7 @@
 mod entries;
 mod geometry;
 mod restart;
+mod slide;
 mod view;
 mod visibility;
 
@@ -16,6 +17,7 @@ pub use geometry::{
     SEPARATOR_W, SHELL_EXTRA, SHELL_PAD_X,
 };
 pub use restart::{strips_clear, Reading, StripCatchUp};
+pub use slide::{slide_distance, slide_held, Slide, SLIDE_MS};
 pub use view::{dock_view, DockItemView, DockView, RunningApp};
 pub use visibility::reveal_step;
 

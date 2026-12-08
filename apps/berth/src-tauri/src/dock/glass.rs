@@ -122,21 +122,36 @@ impl DockWindow {
         self.glass
             .shell
             .get()
-            .map(|shell| shell_to_physical(shell, scale, self.target()))
+            .map(|shell| shell_to_physical(shell, scale, self.at()))
     }
 
-    /// Puts the plate on the shell just under the dock window, or hides it with the dock.
+    /// Moves the dock window where its slide stands, the plate with it in one batch so
+    /// that the glass stays on the shell ([`Plate::move_with`]).
+    pub(super) fn slide_glass(&mut self, app: &AppHandle) {
+        let at = self.at();
+        let shell = self.glass.shell.get();
+        match (&self.glass.plate, shell) {
+            (Some(plate), Some(shell)) => {
+                let rect = shell_to_physical(shell, scale(app), at);
+                plate.move_with(tuple(rect), self.handle, tuple(at));
+                self.glass.at = Some(rect);
+            }
+            _ => berth_shell::place(self.handle, tuple(at)),
+        }
+    }
+
+    /// Puts the plate on the shell just under the dock window, or hides it once the dock
+    /// is out of the screen (`Slide::is_hidden`).
     pub(super) fn fit(&mut self, app: &AppHandle) {
         let Some(plate) = &self.glass.plate else {
             return;
         };
-        let shown = plate_wanted(self.glass.surface, self.placement.visible) == Some(true);
         let at = self
             .glass
             .shell
             .get()
-            .filter(|_| shown)
-            .map(|shell| shell_to_physical(shell, scale(app), self.target()));
+            .filter(|_| !self.slide.is_hidden())
+            .map(|shell| shell_to_physical(shell, scale(app), self.at()));
         if at == self.glass.at {
             return;
         }
