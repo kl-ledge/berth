@@ -208,3 +208,34 @@ test("--check fails when a spot disagrees", (t) => {
   assert.match(r.err, /tauri\.conf\.json: 5\.0\.0/);
   assert.equal(capture(dir, ["99.0.0"]).code, 1, "no bump from a split state");
 });
+
+test("a final release skips pre-release tags; a pre-release does not", (t) => {
+  const { dir, g, cleanup } = scratch();
+  t.after(cleanup);
+  g("tag", "-a", "v0.0.1", "-m", "tag");
+  g("commit", "-q", "--allow-empty", "-m", "feat: before the rc");
+  g("tag", "-a", "v0.0.2-rc.1", "-m", "tag");
+  g("commit", "-q", "--allow-empty", "-m", "fix: after the rc");
+
+  const rc = capture(dir, ["99.0.0-rc.1"]);
+  assert.equal(rc.code, 0, rc.err);
+  let changelog = readFileSync(join(dir, "CHANGELOG.md"), "utf8");
+  assert.match(rc.out, /since v0\.0\.2-rc\.1/);
+  assert.doesNotMatch(changelog.slice(0, changelog.indexOf("## 0.1.0")), /before the rc/);
+
+  g("checkout", "-q", "--", ".");
+  const final = capture(dir, ["99.0.0"]);
+  assert.equal(final.code, 0, final.err);
+  changelog = readFileSync(join(dir, "CHANGELOG.md"), "utf8");
+  assert.match(final.out, /since v0\.0\.1\./);
+  assert.match(changelog, /## 99\.0\.0 - 2026-12-09\n\n### Features\n\n- before the rc\n\n### Fixes\n\n- after the rc\n/);
+});
+
+test("run rejects a leading v with a clear message", (t) => {
+  const { dir, g, cleanup } = scratch();
+  t.after(cleanup);
+  const r = capture(dir, ["v99.0.0"]);
+  assert.equal(r.code, 2);
+  assert.match(r.err, /without the v \("99\.0\.0"\)/);
+  assert.equal(g("status", "--porcelain").trim(), "");
+});

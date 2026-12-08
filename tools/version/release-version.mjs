@@ -26,9 +26,11 @@ function git(root, args) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
-function lastTag(root) {
+// A final release lists everything since the previous final release, so pre-release tags are skipped for it.
+function lastTag(root, final) {
   try {
-    return git(root, ["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"]).trim();
+    const exclude = final ? ["--exclude", "v*-*"] : [];
+    return git(root, ["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", ...exclude]).trim();
   } catch {
     return undefined;
   }
@@ -57,8 +59,12 @@ export function run(root, args, { log = console.log, error = console.error, date
     return 0;
   }
 
-  const next = args[0].replace(/^v/, "");
-  if (args[0].startsWith("-") || !parseVersion(next)) {
+  const next = args[0];
+  if (/^v\d/.test(next)) {
+    error(`release-version: give the version without the v ("${next.slice(1)}"); the tag gets it.\n${USAGE}`);
+    return 2;
+  }
+  if (next.startsWith("-") || !parseVersion(next)) {
     error(`release-version: "${args[0]}" is not a version (x.y.z or x.y.z-pre).\n${USAGE}`);
     return 2;
   }
@@ -77,7 +83,7 @@ export function run(root, args, { log = console.log, error = console.error, date
     return 1;
   }
 
-  const tag = lastTag(root);
+  const tag = lastTag(root, parseVersion(next).pre.length === 0);
   let subjects;
   try {
     const range = tag ? [`${tag}..HEAD`] : ["HEAD"];
