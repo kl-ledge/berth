@@ -38,7 +38,7 @@ From the repo root (verified on Linux):
 ```sh
 pnpm --filter @berth/app dev      # Vite, port 1420, HTTP 200 checked
 pnpm --filter @berth/app build    # apps/berth/dist
-pnpm --filter @berth/app test     # 272 tests
+pnpm --filter @berth/app test     # 302 tests
 pnpm -r exec tsc --noEmit
 pnpm exec eslint .
 ```
