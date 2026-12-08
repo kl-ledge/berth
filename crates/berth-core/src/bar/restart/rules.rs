@@ -1,7 +1,8 @@
 //! Which icon a call names beyond its window: the identity shared by the same icon across
-//! windows, and whether a `NIM_ADD` may reuse what is known of a window handle.
+//! windows, and whether a later call keeps the entry already stored for that window.
 //!
-//! No window and no process. The shell measures both and passes them in.
+//! Keeping the entry depends on the owner process id, which the shell reads on every call.
+//! No window and no process live here: the shell measures both and passes them in.
 
 use super::sweep::Phase;
 use super::{IconId, TrayCommand};
