@@ -6,6 +6,7 @@ use berth_core::settings::Surface;
 use berth_shell::WindowHandle;
 
 use crate::foreground::AppAction;
+use crate::surface::{dress_of, Dress};
 
 /// Whether a bar window wears Windows' acrylic: under a glass surface, while no panel is
 /// open. An open panel grows the window downwards, and DWM would frost the whole grown
@@ -20,6 +21,33 @@ pub fn wears_glass(surface: Surface, panel_open: bool) -> bool {
 /// [`wears_glass`] wants otherwise, `None` when it already wears what it should.
 pub fn glass_change(worn: bool, surface: Surface, panel_open: bool) -> Option<bool> {
     let wanted = wears_glass(surface, panel_open);
+    (wanted != worn).then_some(wanted)
+}
+
+/// What a bar window wears behind its strip: the surface's dress ([`dress_of`]) while no
+/// panel is open, nothing while one is, for the reason given at [`wears_glass`]. Once
+/// Windows refused the bar the accent (`accent_refused`), the acrylic stands in for it.
+pub fn dress_wanted(surface: Surface, panel_open: bool, accent_refused: bool) -> Option<Dress> {
+    if panel_open {
+        return None;
+    }
+    match dress_of(surface) {
+        Some(Dress::Accent) if accent_refused => Some(Dress::Acrylic),
+        dress => dress,
+    }
+}
+
+/// What to ask of Windows for a bar that wears `worn`: `Some(dress)` when
+/// [`dress_wanted`] wants another one (`Some(None)` takes it off), `None` when it already
+/// wears what it should. A bar whose accent was refused stays on the acrylic: asking
+/// again at every sync would take its glass off and put it back each time.
+pub fn dress_change(
+    worn: Option<Dress>,
+    surface: Surface,
+    panel_open: bool,
+    accent_refused: bool,
+) -> Option<Option<Dress>> {
+    let wanted = dress_wanted(surface, panel_open, accent_refused);
     (wanted != worn).then_some(wanted)
 }
 
@@ -193,16 +221,16 @@ mod tests {
         assert!(!wears_glass(Surface::Opaque, true));
     }
 
-    /// Runs `glass_change` over a sequence of (surface, panel open) and returns what
-    /// was asked of DWM at each step, starting bare.
-    fn changes(steps: &[(Surface, bool)]) -> Vec<Option<bool>> {
-        let mut worn = false;
+    /// Runs `dress_change` over a sequence of (surface, panel open) and returns what
+    /// was asked of Windows at each step, starting bare.
+    fn changes(steps: &[(Surface, bool)]) -> Vec<Option<Option<Dress>>> {
+        let mut worn = None;
         steps
             .iter()
             .map(|&(surface, panel)| {
-                let change = glass_change(worn, surface, panel);
-                if let Some(on) = change {
-                    worn = on;
+                let change = dress_change(worn, surface, panel, false);
+                if let Some(dress) = change {
+                    worn = dress;
                 }
                 change
             })
@@ -210,20 +238,48 @@ mod tests {
     }
 
     #[test]
-    fn a_live_switch_puts_the_glass_on_and_off_once_each() {
+    fn a_translucent_bar_wears_the_accent_and_a_liquid_one_the_acrylic() {
+        assert_eq!(
+            dress_wanted(Surface::Translucent, false, false),
+            Some(Dress::Accent)
+        );
+        assert_eq!(
+            dress_wanted(Surface::Liquid, false, false),
+            Some(Dress::Acrylic)
+        );
+        assert_eq!(dress_wanted(Surface::Opaque, false, false), None);
+        assert_eq!(dress_wanted(Surface::Translucent, true, false), None);
+        assert_eq!(dress_wanted(Surface::Liquid, true, false), None);
+    }
+
+    #[test]
+    fn a_live_switch_changes_the_dress_once_per_step() {
+        use Dress::{Accent, Acrylic};
         use Surface::{Liquid, Opaque, Translucent};
         let steps = [
             (Opaque, false),
             (Liquid, false),
             (Liquid, false),
             (Translucent, false),
+            (Translucent, false),
             (Opaque, false),
         ];
-        assert_eq!(changes(&steps), [None, Some(true), None, None, Some(false)]);
+        assert_eq!(
+            changes(&steps),
+            [
+                None,
+                Some(Some(Acrylic)),
+                None,
+                Some(Some(Accent)),
+                None,
+                Some(None)
+            ]
+        );
     }
 
     #[test]
-    fn a_switch_while_a_panel_is_open_waits_for_the_close() {
+    fn a_dress_switch_while_a_panel_is_open_waits_for_the_close() {
+        use Dress::Acrylic;
         use Surface::{Liquid, Opaque};
         let steps = [
             (Liquid, false),
@@ -234,7 +290,41 @@ mod tests {
         ];
         assert_eq!(
             changes(&steps),
-            [Some(true), Some(false), None, None, Some(true)]
+            [
+                Some(Some(Acrylic)),
+                Some(None),
+                None,
+                None,
+                Some(Some(Acrylic))
+            ]
+        );
+    }
+
+    #[test]
+    fn a_bar_whose_accent_was_refused_stays_on_the_acrylic() {
+        // Asking again at every sync would take the glass off and put it back each
+        // time: the blink this dress exists to remove.
+        assert_eq!(
+            dress_change(Some(Dress::Acrylic), Surface::Translucent, false, true),
+            None
+        );
+        assert_eq!(
+            dress_wanted(Surface::Translucent, false, true),
+            Some(Dress::Acrylic)
+        );
+        assert_eq!(dress_wanted(Surface::Translucent, true, true), None);
+        assert_eq!(
+            dress_wanted(Surface::Liquid, false, true),
+            Some(Dress::Acrylic)
+        );
+        assert_eq!(dress_wanted(Surface::Opaque, false, true), None);
+    }
+
+    #[test]
+    fn a_bar_asks_for_the_accent_while_it_was_not_refused() {
+        assert_eq!(
+            dress_change(None, Surface::Translucent, false, false),
+            Some(Some(Dress::Accent))
         );
     }
 

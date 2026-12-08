@@ -1,9 +1,10 @@
 //! The accent: user32's undocumented `SetWindowCompositionAttribute` with
-//! `WCA_ACCENT_POLICY`, the blur Windows 10 introduced before system backdrops. A trial for
-//! the dock's plate only (ADR 0007): DWM's acrylic system backdrop keeps a luminosity
+//! `WCA_ACCENT_POLICY`, the blur Windows 10 introduced before system backdrops. First a
+//! trial for the dock's plate (ADR 0007): DWM's acrylic system backdrop keeps a luminosity
 //! layer of its own, dark in the dark theme, that no tint above it lightens; the accent's
 //! acrylic is tinted by a colour of the caller's choosing, down to fully clear, and its
-//! plain blur has no tint at all.
+//! plain blur has no tint at all. Unlike a system backdrop, the accent does not depend on
+//! the window looking active.
 //!
 //! The function is looked up at run time, so a Windows without it is an error, not a
 //! failure to start. Microsoft documents only its prototype and `WCA_ACCENT_POLICY`; the
@@ -18,12 +19,12 @@ use std::io;
 use windows::core::{s, w, BOOL};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Dwm::{
-    DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT, DWMWCP_ROUND,
-    DWM_WINDOW_CORNER_PREFERENCE,
+    DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWM_WINDOW_CORNER_PREFERENCE,
 };
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 
-use crate::WindowHandle;
+use crate::glass::corner_preference;
+use crate::{Corners, WindowHandle};
 
 /// `WCA_ACCENT_POLICY` in `WINDOWCOMPOSITIONATTRIB`.
 const WCA_ACCENT_POLICY: u32 = 19;
@@ -84,13 +85,18 @@ fn policy(accent: Option<Accent>) -> AccentPolicy {
     }
 }
 
-/// Puts `accent` behind `window`, with DWM's round corners, or takes it off (`None`).
+/// Puts `accent` behind `window` with DWM's `corners`, or takes it off (`None`), which
+/// gives the window its default corners back.
 ///
 /// # Errors
 /// `Unsupported` when user32 has no `SetWindowCompositionAttribute`; an error when the
-/// call returns false. The round corners are asked for once the accent is on; DWM
-/// refusing them is no error.
-pub fn set_accent(window: WindowHandle, accent: Option<Accent>) -> io::Result<()> {
+/// call returns false. The corners are asked for once the accent is set; DWM refusing
+/// them is no error.
+pub fn set_accent(
+    window: WindowHandle,
+    accent: Option<Accent>,
+    corners: Corners,
+) -> io::Result<()> {
     let set = lookup().ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::Unsupported,
@@ -111,11 +117,7 @@ pub fn set_accent(window: WindowHandle, accent: Option<Accent>) -> io::Result<()
             "SetWindowCompositionAttribute returned false",
         ));
     }
-    let corner: DWM_WINDOW_CORNER_PREFERENCE = if accent.is_some() {
-        DWMWCP_ROUND
-    } else {
-        DWMWCP_DEFAULT
-    };
+    let corner = corner_preference(accent.map(|_| corners));
     // The accent is on whatever DWM answers here: a refused corner leaves square
     // corners, which the bench measures, and must not read as a refused accent.
     // SAFETY: DWM reads the preference from a reference that lives for the call.
@@ -166,6 +168,14 @@ mod tests {
     }
 
     #[test]
+    fn an_accent_takes_the_corners_asked_and_none_gives_the_default_back() {
+        use windows::Win32::Graphics::Dwm::{DWMWCP_DEFAULT, DWMWCP_DONOTROUND, DWMWCP_ROUND};
+        assert_eq!(corner_preference(Some(Corners::Round)), DWMWCP_ROUND);
+        assert_eq!(corner_preference(Some(Corners::Square)), DWMWCP_DONOTROUND);
+        assert_eq!(corner_preference(None), DWMWCP_DEFAULT);
+    }
+
+    #[test]
     fn this_windows_has_the_function() {
         assert!(lookup().is_some());
     }
@@ -173,14 +183,15 @@ mod tests {
     #[test]
     fn a_plate_wears_and_drops_an_accent() {
         let plate = crate::Plate::open(WindowHandle(0)).expect("plate");
-        set_accent(plate.handle(), Some(Accent::Blur)).expect("blur");
+        set_accent(plate.handle(), Some(Accent::Blur), Corners::Round).expect("blur");
         set_accent(
             plate.handle(),
             Some(Accent::Acrylic {
                 rgba: [0, 0, 0, 0x20],
             }),
+            Corners::Square,
         )
         .expect("acrylic");
-        set_accent(plate.handle(), None).expect("off");
+        set_accent(plate.handle(), None, Corners::Round).expect("off");
     }
 }

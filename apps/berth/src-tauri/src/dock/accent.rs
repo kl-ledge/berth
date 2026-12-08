@@ -74,7 +74,7 @@ pub fn dress(plate: WindowHandle, theme: Option<&str>) -> Option<&'static str> {
     if let Some(trial) = chosen() {
         let _ = berth_shell::set_glass(plate, None);
         let worn = Some(accent(trial, theme != Some("light")));
-        match berth_shell::set_accent(plate, worn) {
+        match berth_shell::set_accent(plate, worn, Corners::Round) {
             Ok(()) => {
                 log::line(&format!("dock plate: accent {trial:?} on"));
                 return Some("accent");
@@ -83,7 +83,7 @@ pub fn dress(plate: WindowHandle, theme: Option<&str>) -> Option<&'static str> {
                 log::line(&format!(
                     "dock plate: accent {trial:?} refused ({e}), acrylic instead"
                 ));
-                let _ = berth_shell::set_accent(plate, None);
+                let _ = berth_shell::set_accent(plate, None, Corners::Round);
             }
         }
     }

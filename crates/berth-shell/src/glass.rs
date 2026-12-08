@@ -43,6 +43,12 @@ fn attributes(glass: Option<Corners>) -> (DWM_SYSTEMBACKDROP_TYPE, DWM_WINDOW_CO
     }
 }
 
+/// The corner preference DWM is given for a window dressed with `corners`, or for a bare
+/// window (`None`): the default it starts with.
+pub(crate) fn corner_preference(dress: Option<Corners>) -> DWM_WINDOW_CORNER_PREFERENCE {
+    attributes(dress).1
+}
+
 /// Puts acrylic behind `window` with the given corners, kept active, or takes all of it
 /// away (`None`). Main thread of the window only: the subclass belongs to the window's
 /// thread.

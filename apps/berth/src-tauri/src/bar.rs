@@ -70,8 +70,10 @@ struct BarWindow {
     panel: Option<Panel>,
     /// The Surface setting the bar follows.
     surface: Surface,
-    /// Whether the window wears the acrylic now, as DWM accepted it.
-    glass: bool,
+    /// What the window wears behind the strip now, as Windows accepted it.
+    glass: Option<surface::Dress>,
+    /// Whether Windows refused this bar the accent since the surface last changed.
+    accent_refused: bool,
     /// Where the glass state is reported to the bar's view.
     app: AppHandle,
 }
@@ -192,7 +194,8 @@ fn create(app: &AppHandle, placement: BarPlacement, surface: Surface) {
         granted: (0, 0, 0, 0),
         panel: None,
         surface,
-        glass: false,
+        glass: None,
+        accent_refused: false,
         app: app.clone(),
     };
     // An opaque bar is left as Tauri made it, unless the bench forces a theme.

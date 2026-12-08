@@ -121,7 +121,7 @@ pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_fro
         match open {
             Some((handle, worn)) => {
                 if worn != surface {
-                    surface::wear(handle, tile_glass(surface), theme);
+                    dress_tile(handle, surface, theme);
                     tiles.map().insert(id, (handle, surface));
                 }
                 place(handle, rect);
@@ -176,7 +176,7 @@ fn create_tile(
     berth_shell::make_desktop_tile(handle);
     // An opaque tile is left as Tauri made it, so that it is drawn as it always was.
     if surface.is_glass() || theme.is_some() {
-        surface::wear(handle, tile_glass(surface), theme);
+        dress_tile(handle, surface, theme);
     }
     place(handle, rect);
     berth_shell::show(handle);
@@ -184,9 +184,10 @@ fn create_tile(
     Ok(handle)
 }
 
-/// The glass a tile wears under `surface`: DWM's rounded corner (ADR 0004).
-fn tile_glass(surface: Surface) -> Option<Corners> {
-    surface.is_glass().then_some(Corners::Round)
+/// Dresses a tile for `surface` ([`surface::dress_of`]), with DWM's rounded corner
+/// (ADR 0004). A refusal is in the log; the tile keeps the surface it was asked for.
+fn dress_tile(handle: WindowHandle, surface: Surface, theme: Option<&str>) {
+    let _ = surface::dress(handle, surface::dress_of(surface), Corners::Round, theme);
 }
 
 /// The native handle of a Tauri window.
