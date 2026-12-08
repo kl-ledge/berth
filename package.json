@@ -7,8 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "new-widget": "node tools/new-widget/new-widget.mjs",
-    "prepare": "lefthook install || exit 0"
+    "new-widget": "node tools/new-widget/new-widget.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

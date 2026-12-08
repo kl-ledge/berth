@@ -11,7 +11,13 @@ pnpm exec playwright install chromium   # once, for tools/render
 
 Node 22 (`.nvmrc`) and pnpm from `packageManager` (Corepack). Rust follows `rust-toolchain.toml`.
 
-`pnpm install` also installs the git hooks from `lefthook.yml` (root `prepare` script). The `pre-commit` hook checks rustfmt when `cargo` is on `PATH`, then ESLint and `tsc` when TypeScript files are staged. The `commit-msg` hook runs commitlint on the message. It runs only Linux checks; `tools/check.sh` stays the full gate. In an emergency, skip the hooks for one command with `LEFTHOOK=0 git commit …`, and run the checks before pushing.
+Git hooks are opt-in. After `pnpm install`, run once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+The scripts in `.githooks/` run `lefthook.yml` with the worktree's own `node_modules/.bin/lefthook`. The setting covers every worktree of the clone: a worktree whose branch has no `.githooks/` runs no hook, and one that has it but no `node_modules` refuses the commit until you run `pnpm install` there. Do not run `lefthook install`: it writes into `.git/hooks`, which all worktrees share. The `pre-commit` hook checks rustfmt when `cargo` is on `PATH`, ESLint on staged TypeScript and JavaScript files, and `tsc` when TypeScript files are staged. The `commit-msg` hook runs commitlint on the message. The hooks run only Linux checks; `tools/check.sh` stays the full pre-commit gate. In an emergency, skip the hooks for one command with `LEFTHOOK=0 git commit …`, and run the checks before pushing.
 
 ## What runs where
 

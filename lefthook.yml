@@ -1,6 +1,10 @@
-# Git hooks, installed by `pnpm install` (the root `prepare` script).
+# Git hooks, run by the committed scripts in .githooks/ once a clone opts
+# in with `git config core.hooksPath .githooks`. Never `lefthook install`:
+# .git/hooks is shared by every worktree of the clone.
 # Linux-only checks: the Windows part of tools/check.sh stays manual.
 # Skip every hook for one command with LEFTHOOK=0.
+no_auto_install: true
+
 pre-commit:
   parallel: true
   commands:
@@ -12,7 +16,7 @@ pre-commit:
         - run: "! command -v cargo >/dev/null 2>&1"
       run: cargo fmt --all -- --check
     eslint:
-      glob: "*.{ts,tsx}"
+      glob: "*.{ts,tsx,js,mjs,cjs}"
       run: pnpm exec eslint --no-warn-ignored {staged_files}
     tsc:
       glob: "*.{ts,tsx}"
