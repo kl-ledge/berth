@@ -56,7 +56,7 @@ impl DragTracker {
         dock: Option<Rect>,
         now_ms: u64,
     ) -> Option<DragZone> {
-        if self.note_size(frame) {
+        if self.note_size(frame, monitors) {
             return None;
         }
         let zone = zone_at(cursor, monitors, dock);
@@ -84,7 +84,7 @@ impl DragTracker {
         dock: Option<Rect>,
         gap: u16,
     ) -> Option<DragZone> {
-        if self.note_size(frame) {
+        if self.note_size(frame, monitors) {
             return None;
         }
         self.candidate = None;
@@ -92,13 +92,37 @@ impl DragTracker {
     }
 
     /// Marks the loop a resize for good when `frame` differs in size from the
-    /// start, and says whether it is one.
-    fn note_size(&mut self, frame: Rect) -> bool {
-        if frame.w != self.start.w || frame.h != self.start.h {
+    /// start, and says whether it is one. A size that is the start's scaled from
+    /// one screen's scale to another's is a move across screens, not a resize:
+    /// Windows rescales a window that changes screen (`WM_DPICHANGED`).
+    fn note_size(&mut self, frame: Rect, monitors: &[MonitorInfo]) -> bool {
+        let same = frame.w == self.start.w && frame.h == self.start.h;
+        if !same && !rescaled(self.start, frame, monitors) {
             self.resized = true;
         }
         self.resized
     }
+}
+
+/// How far a rescaled side may be from the exact scaled length, in physical
+/// pixels: the visible frame leaves out borders that Windows rounds on their own.
+const RESCALE_SLACK: f64 = 3.0;
+
+/// True when `frame`'s size is `start`'s scaled by the ratio of two of the
+/// screens' scales, on both sides at once.
+fn rescaled(start: Rect, frame: Rect, monitors: &[MonitorInfo]) -> bool {
+    let near = |from: i32, to: i32, ratio: f64| {
+        (f64::from(from) * ratio - f64::from(to)).abs() <= RESCALE_SLACK
+    };
+    monitors.iter().any(|a| {
+        monitors.iter().any(|b| {
+            let ratio = b.dpi_scale / a.dpi_scale;
+            a.dpi_scale > 0.0
+                && (ratio - 1.0).abs() > f64::EPSILON
+                && near(start.w, frame.w, ratio)
+                && near(start.h, frame.h, ratio)
+        })
+    })
 }
 
 /// True when the loop ended where it began, which is how Escape shows: the
@@ -168,6 +192,46 @@ mod tests {
         assert_eq!(t.update((3836, 1000), bigger, &ms(), Some(DOCK), 0), None);
         assert!(t.resized());
         assert_eq!(t.update((3836, 1000), F, &ms(), Some(DOCK), 10), None);
+    }
+
+    /// #27: a window dragged from the 125 % screen to the 150 % one is rescaled
+    /// by Windows (1484 x 1117 to 1782 x 1341 at the bench); still a move.
+    #[test]
+    fn a_window_rescaled_by_a_screen_change_is_still_a_move() {
+        let start = Rect {
+            x: 600,
+            y: 988,
+            w: 1484,
+            h: 1117,
+        };
+        let mut t = DragTracker::new(start);
+        let rescaled = Rect {
+            x: -1361,
+            y: 786,
+            w: 1782,
+            h: 1341,
+        };
+        let z = t
+            .update_zones((-1000, 800), rescaled, &ms(), Some(DOCK), 10)
+            .unwrap();
+        assert_eq!((z.monitor, z.key), (1, PlaceKey::FirstThird));
+        assert!(!t.resized());
+        assert!(t
+            .update((2000, 1000), start, &ms(), Some(DOCK), 20)
+            .is_none());
+        assert!(!t.resized());
+    }
+
+    #[test]
+    fn a_proportional_size_off_every_scale_ratio_is_a_resize() {
+        let mut t = DragTracker::new(F);
+        let grown = Rect {
+            w: F.w * 11 / 10,
+            h: F.h * 11 / 10,
+            ..F
+        };
+        assert_eq!(t.update((2000, 1000), grown, &ms(), Some(DOCK), 0), None);
+        assert!(t.resized());
     }
 
     #[test]
