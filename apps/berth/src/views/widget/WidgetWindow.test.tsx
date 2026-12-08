@@ -77,7 +77,7 @@ test("an opaque card sits inside its shadow margin and marks the root opaque", a
   const { container } = render(<WidgetWindow id={1} />);
   await waitFor(() => expect(container.firstElementChild).not.toBeNull());
   const card = container.firstElementChild?.firstElementChild as HTMLElement;
-  expect([card.style.left, card.style.top]).toEqual(["10px", "6px"]);
+  expect([card.style.left, card.style.top]).toEqual(["6px", "2px"]);
   expect(document.documentElement.dataset.surface).toBe("opaque");
 });
 

@@ -23,7 +23,9 @@ body {
   border-radius: 20px;
   background: var(--at-card);
   border: 1px solid var(--at-line2);
-  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.7);
+  /* Reaches 6 px to the sides, 2 up and 10 down: inside SHADOW_MARGIN (berth-core), so
+     the shadows of neighbouring tiles stay in their own half of the gutter. */
+  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.6);
   overflow: hidden;
 }
 

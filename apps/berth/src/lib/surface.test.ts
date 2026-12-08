@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { applyBenchTheme, glassRadius, shellShape, windowMargin } from "./surface";
 
 test("an opaque card keeps its shadow margin; a glass card's window is the card", () => {
-  expect(windowMargin("opaque")).toEqual({ left: 10, top: 6 });
+  expect(windowMargin("opaque")).toEqual({ left: 6, top: 2 });
   expect(windowMargin("translucent")).toEqual({ left: 0, top: 0 });
   expect(windowMargin("liquid")).toEqual({ left: 0, top: 0 });
 });

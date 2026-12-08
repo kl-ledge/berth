@@ -8,7 +8,11 @@ use serde::{Deserialize, Serialize};
 use crate::settings::Surface;
 
 /// Shadow margin around a tile (left, top, right, bottom), in logical pixels.
-pub const SHADOW_MARGIN: (i32, i32, i32, i32) = (10, 6, 10, 22);
+///
+/// It holds the card's CSS shadow (`.berth-tile` in `berth.css`) and stays within the
+/// gutter: left plus right, and top plus bottom, are below the 14 px gutter so that the windows
+/// of neighbouring tiles never overlap, with room for rounding at any scale.
+pub const SHADOW_MARGIN: (i32, i32, i32, i32) = (6, 2, 6, 10);
 
 /// Margin between a tile's card and its window edge for `surface`, in logical pixels
 /// (left, top, right, bottom).
@@ -215,12 +219,43 @@ mod tests {
         assert_eq!(
             win,
             Rect {
-                x: 17,
-                y: 47,
-                w: 178 + 13 + 13,
-                h: 188 + 8 + 28
+                x: 22,
+                y: 52,
+                w: 178 + 8 + 8,
+                h: 188 + 3 + 13
             }
         );
+    }
+
+    #[test]
+    fn neighbouring_opaque_tile_windows_do_not_overlap() {
+        // Each window holds its card's shadow: overlapping windows cut a neighbour's shadow.
+        use crate::settings::{WIDGET_PCT_MAX, WIDGET_PCT_MIN};
+        let work = Rect {
+            x: 0,
+            y: 40,
+            w: 20_000,
+            h: 20_000,
+        };
+        for dpi in 100..=500 {
+            let dpi = f64::from(dpi) / 100.0;
+            for pct in (WIDGET_PCT_MIN..=WIDGET_PCT_MAX).step_by(5) {
+                let g = Grid::for_work_area(work, dpi, pct);
+                for size in [Size::Small, Size::Wide, Size::Large] {
+                    let (c, r) = size.cells();
+                    let win = |col, row| g.window_rect(Cell { col, row }, size, Surface::Opaque);
+                    let (a, right, below) = (win(0, 0), win(c, 0), win(0, r));
+                    assert!(
+                        a.x + a.w <= right.x,
+                        "{dpi} {pct}% {size:?}: {a:?} overlaps {right:?}"
+                    );
+                    assert!(
+                        a.y + a.h <= below.y,
+                        "{dpi} {pct}% {size:?}: {a:?} overlaps {below:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
