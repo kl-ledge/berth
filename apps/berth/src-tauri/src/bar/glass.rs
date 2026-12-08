@@ -12,6 +12,7 @@ use tauri::Emitter;
 
 use super::panel::dress_change;
 use super::{BarWindow, BARS};
+use crate::surface::Dress;
 use crate::{log, surface};
 
 /// Sent to a bar window each time its glass goes on or off; the payload is a boolean.
@@ -19,7 +20,11 @@ pub const BAR_GLASS_EVENT: &str = "bar-glass";
 
 impl BarWindow {
     /// Sets the surface the bar follows, then dresses it.
+    /// A new surface tries the accent again if Windows refused it before.
     pub(super) fn follow(&mut self, surface: Surface) {
+        if surface != self.surface {
+            self.accent_refused = false;
+        }
         self.surface = surface;
         self.dress();
     }
@@ -29,13 +34,18 @@ impl BarWindow {
     /// at the next sync, and reports it when the glass goes on or off, so that the view
     /// never shows a see-through strip over no glass.
     pub(super) fn dress(&mut self) {
-        let Some(wanted) = dress_change(self.glass, self.surface, self.panel.is_some()) else {
+        let panel_open = self.panel.is_some();
+        let Some(wanted) = dress_change(self.glass, self.surface, panel_open, self.accent_refused)
+        else {
             return;
         };
         let theme = surface::bench_theme();
         let Some(worn) = surface::dress(self.handle, wanted, Corners::Square, theme) else {
             return;
         };
+        if wanted == Some(Dress::Accent) && worn != wanted {
+            self.accent_refused = true;
+        }
         let was_on = self.glass.is_some();
         self.glass = worn;
         let on = worn.is_some();

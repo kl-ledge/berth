@@ -91,8 +91,8 @@ pub fn dress_of(surface: Surface) -> Option<Dress> {
 
 /// Puts `dress` on `window` with `corners`, or takes both off (`None`), and the bench's
 /// forced theme. The other dress goes first, so the two are never on together. When
-/// Windows refuses the accent, the window wears the acrylic instead, with a line in the
-/// log. Returns what the window wears now, or `None` when Windows refused what was
+/// Windows refuses the accent, or the acrylic does not come off for it, the window wears
+/// the acrylic instead, with a line in the log; the caller decides whether to try again. Returns what the window wears now, or `None` when Windows refused what was
 /// asked (`Some(None)`: bare, as asked). Main thread only.
 pub fn dress(
     window: WindowHandle,
@@ -100,10 +100,17 @@ pub fn dress(
     corners: Corners,
     theme: Option<&str>,
 ) -> Option<Option<Dress>> {
-    if dress == Some(Dress::Accent) && wear(window, None, theme) {
-        match berth_shell::set_accent(window, Some(Accent::Blur), corners) {
-            Ok(()) => return Some(Some(Dress::Accent)),
-            Err(e) => crate::log::line(&format!("surface accent refused ({e}), acrylic instead")),
+    if dress == Some(Dress::Accent) {
+        // The acrylic must come off first, or the two would be on together.
+        if !wear(window, None, theme) {
+            crate::log::line("surface accent not tried: the acrylic did not come off");
+        } else {
+            match berth_shell::set_accent(window, Some(Accent::Blur), corners) {
+                Ok(()) => return Some(Some(Dress::Accent)),
+                Err(e) => {
+                    crate::log::line(&format!("surface accent refused ({e}), acrylic instead"))
+                }
+            }
         }
     }
     let _ = berth_shell::set_accent(window, None, corners);

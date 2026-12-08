@@ -25,25 +25,29 @@ pub fn glass_change(worn: bool, surface: Surface, panel_open: bool) -> Option<bo
 }
 
 /// What a bar window wears behind its strip: the surface's dress ([`dress_of`]) while no
-/// panel is open, nothing while one is, for the reason given at [`wears_glass`].
-pub fn dress_wanted(surface: Surface, panel_open: bool) -> Option<Dress> {
+/// panel is open, nothing while one is, for the reason given at [`wears_glass`]. Once
+/// Windows refused the bar the accent (`accent_refused`), the acrylic stands in for it.
+pub fn dress_wanted(surface: Surface, panel_open: bool, accent_refused: bool) -> Option<Dress> {
     if panel_open {
-        None
-    } else {
-        dress_of(surface)
+        return None;
+    }
+    match dress_of(surface) {
+        Some(Dress::Accent) if accent_refused => Some(Dress::Acrylic),
+        dress => dress,
     }
 }
 
 /// What to ask of Windows for a bar that wears `worn`: `Some(dress)` when
 /// [`dress_wanted`] wants another one (`Some(None)` takes it off), `None` when it already
-/// wears what it should. A bar left on the acrylic because Windows refused the accent
-/// asks for the accent again.
+/// wears what it should. A bar whose accent was refused stays on the acrylic: asking
+/// again at every sync would take its glass off and put it back each time.
 pub fn dress_change(
     worn: Option<Dress>,
     surface: Surface,
     panel_open: bool,
+    accent_refused: bool,
 ) -> Option<Option<Dress>> {
-    let wanted = dress_wanted(surface, panel_open);
+    let wanted = dress_wanted(surface, panel_open, accent_refused);
     (wanted != worn).then_some(wanted)
 }
 
@@ -224,7 +228,7 @@ mod tests {
         steps
             .iter()
             .map(|&(surface, panel)| {
-                let change = dress_change(worn, surface, panel);
+                let change = dress_change(worn, surface, panel, false);
                 if let Some(dress) = change {
                     worn = dress;
                 }
@@ -236,13 +240,16 @@ mod tests {
     #[test]
     fn a_translucent_bar_wears_the_accent_and_a_liquid_one_the_acrylic() {
         assert_eq!(
-            dress_wanted(Surface::Translucent, false),
+            dress_wanted(Surface::Translucent, false, false),
             Some(Dress::Accent)
         );
-        assert_eq!(dress_wanted(Surface::Liquid, false), Some(Dress::Acrylic));
-        assert_eq!(dress_wanted(Surface::Opaque, false), None);
-        assert_eq!(dress_wanted(Surface::Translucent, true), None);
-        assert_eq!(dress_wanted(Surface::Liquid, true), None);
+        assert_eq!(
+            dress_wanted(Surface::Liquid, false, false),
+            Some(Dress::Acrylic)
+        );
+        assert_eq!(dress_wanted(Surface::Opaque, false, false), None);
+        assert_eq!(dress_wanted(Surface::Translucent, true, false), None);
+        assert_eq!(dress_wanted(Surface::Liquid, true, false), None);
     }
 
     #[test]
@@ -294,10 +301,29 @@ mod tests {
     }
 
     #[test]
-    fn a_bar_on_the_acrylic_fallback_asks_for_the_accent_again() {
-        // Windows refused the accent once; the next sync tries it again.
+    fn a_bar_whose_accent_was_refused_stays_on_the_acrylic() {
+        // Asking again at every sync would take the glass off and put it back each
+        // time: the blink this dress exists to remove.
         assert_eq!(
-            dress_change(Some(Dress::Acrylic), Surface::Translucent, false),
+            dress_change(Some(Dress::Acrylic), Surface::Translucent, false, true),
+            None
+        );
+        assert_eq!(
+            dress_wanted(Surface::Translucent, false, true),
+            Some(Dress::Acrylic)
+        );
+        assert_eq!(dress_wanted(Surface::Translucent, true, true), None);
+        assert_eq!(
+            dress_wanted(Surface::Liquid, false, true),
+            Some(Dress::Acrylic)
+        );
+        assert_eq!(dress_wanted(Surface::Opaque, false, true), None);
+    }
+
+    #[test]
+    fn a_bar_asks_for_the_accent_while_it_was_not_refused() {
+        assert_eq!(
+            dress_change(None, Surface::Translucent, false, false),
             Some(Some(Dress::Accent))
         );
     }
