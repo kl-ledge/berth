@@ -1,4 +1,4 @@
-//! The only code that touches the network: Open-Meteo forecast and place
+//! The weather's network code: Open-Meteo forecast and place
 //! search over HTTPS, and the refresh loop that keeps the forecast current.
 //!
 //! The loop fetches at startup when a place is set, again whenever
