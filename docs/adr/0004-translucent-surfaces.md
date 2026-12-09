@@ -123,7 +123,16 @@ Status: decided by the owner on 2026-12-08 (« Oui, comme le dock », then « D�
 Status: decided by the owner on 2026-12-08 (« Oui, dans la 0.3.1 »), measured on the machine the same day.
 
 - **Context.** Under the accent blur (section above), the light theme's translucent strip kept the tiles' card at 70 %. Over the owner's wallpaper, the date's secondary ink measured 2.83 to 2.86:1, under the acrylic's 3.25 to 3.43:1.
-- **Decision.** In light only, the translucent strip wears the card at 80 % (`--bar-translucent-fill` in `berth.css`), the tint the light liquid tiles already use. Dark, the tiles and the panels do not change. 80 % is the lowest step tried that clears 3:1 with some room. The strip stays visibly see-through, like the tiles, rather than going to the liquid strip's 92 %.
+- **Decision.** In light only, the translucent strip wears the card at 80 % (`--bar-translucent-fill` in `berth.css`; since #58 `--translucent-tint`, shared with the tiles), the tint the light liquid tiles already use. Dark, the tiles and the panels do not change. 80 % is the lowest step tried that clears 3:1 with some room. The strip stays visibly see-through, like the tiles, rather than going to the liquid strip's 92 %.
 - **Measured** (debug build with `BERTH_THEME_TRIAL=light`, translucent, Wallpaper Engine running, owner's wallpaper; secondary ink taken as the fourth darkest pixel of the date, background as the median, ten captures a second apart). Bar 1 (125 %): 70 % gives 2.83 to 2.86:1, 80 % gives 3.58 to 3.61:1. Bar 2 (150 %, portrait) at 80 %: 3.52:1. The clock (primary ink) at 80 %: 10.83:1.
 - **Consequences.** The light strip is a little more solid than the light translucent tiles. Over a brighter wallpaper the date should stay above these figures, since the tint is light (not measured); over a darker one it is not measured either.
-- **Not measured.** The acrylic fallback, when the accent is refused, at 80 %: the contrast can only rise from the 3.25 to 3.43:1 measured there at 70 %. The light translucent tiles, which keep 70 %.
+- **Not measured.** The acrylic fallback, when the accent is refused, at 80 %: the contrast can only rise from the 3.25 to 3.43:1 measured there at 70 %. The light translucent tiles were measured later, in #58 (next section).
+
+## 2026-12-09: the light translucent tiles take the same 80 % (#58)
+
+Status: asked by the review of #57 (issue #58), measured on the machine on 2026-12-09.
+
+- **Context.** The light translucent tiles kept the card at 70 % over the accent blur. Their 3.98:1 dated from the acrylic.
+- **Measured before** (debug build with `BERTH_THEME_TRIAL=light`, translucent, the weather tile moved onto the owner's wallpaper on the portrait screen, Wallpaper Engine running; same method as the strip: fourth darkest pixel against the median, six to ten captures a second apart). Row 7: city name (secondary ink) 2.92 to 2.94:1, day names 3.26 to 3.30:1. Row 5: city 2.82 to 2.84:1, days 2.82:1.
+- **Decision.** Under 3:1, so the light card goes to 80 % on the tiles as on the strip. One token, `--translucent-tint` (70 %, 80 % in light), feeds `--translucent-fill`, worn by the tiles and the strip; `--bar-translucent-fill` is gone. Dark does not change.
+- **Measured after**, row 5, same method: city 3.51 to 3.54:1, days 3.56:1. Row 7 could not be measured again: a window of the owner covered it.

@@ -63,7 +63,7 @@ Un réglage, « Surfaces », à trois valeurs. Il s'applique d'un bloc à la bar
 | Valeur | Rendu |
 |---|---|
 | **Opaque** (défaut, choix du rédacteur) | carte pleine |
-| **Translucide** | acrylique de Windows sous une carte à 70 %, coins de 8 px (barre : flou du dock depuis #51, carte à 80 % en clair ; panneaux de la barre opaques, R19 ; coque du dock à 30 %, voir Dock) |
+| **Translucide** | acrylique de Windows sous une carte à 70 %, 80 % en clair (#57, #58), coins de 8 px (barre et tuiles : flou du dock depuis #51 ; panneaux de la barre opaques, R19 ; coque du dock à 30 %, voir Dock) |
 | **Verre liquide** (demande du propriétaire) | acrylique de Windows sous une teinte : clair, carte à 80 % ; sombre, #12100c à 90 % ; reflet en dégradé à 135° (deux fois plus léger en sombre), liseré clair en haut, bord blanc à 26 %, coins de 8 px (panneaux de la barre : la même parure sur un fond plein, R19 ; coque du dock : base à 30 %, voir Dock) |
 
 Risque à lever au lot 1 : dans une fenêtre transparente, le flou CSS ne floute que le contenu de la vue web, pas le bureau ni les fenêtres derrière. Translucide et verre liquide demandent donc le flou fourni par Windows, qui s'applique à un rectangle de fenêtre ; son rendu derrière un dock ou une tuile à coins très arrondis est à mesurer sur la machine. Si le résultat est mauvais, ces deux valeurs restent limitées aux surfaces où il est bon.
@@ -82,7 +82,7 @@ Barre du haut (lot 2, R19, ADR 0004) :
 - La bande suit le réglage à chaud sur chaque écran : même acrylique, coins carrés (elle borde le haut de l'écran), seul le liseré du bas, comme dans les maquettes. En clair, le liseré du verre liquide prend la ligne du thème : le blanc à 26 % ne se voit pas sur un fond clair.
 - Les panneaux et menus de la barre sont dessinés dans la fenêtre de la barre, qui s'agrandit vers le bas quand l'un s'ouvre. L'acrylique couvrirait tout ce rectangle agrandi : la fenêtre la retire tant qu'un panneau est ouvert et la remet une fois repliée. Sans rien de flouté derrière, une teinte transparente au-dessus d'une fenêtre blanche fait tomber l'encre 2 sous 4,5:1 (panneau à 88 % : 3,55:1 en sombre). Donc : panneaux translucides opaques, panneaux de verre liquide dans la parure du verre liquide (reflet, bord, liseré) sur un fond plein, et la bande sur ce même fond plein tant que l'acrylique n'est pas revenue (Rust publie l'état de l'acrylique de chaque barre).
 - En sombre, translucide au repos garde la carte à 70 % : l'encre 2 de la date et du chevron reste sous 4,5:1 sur un fond d'écran clair en sombre, comme les tuiles du lot 1 (3,22:1 sombre, 3,98:1 clair).
-- En thème clair, la bande translucide passe à la carte à 80 % (comme les tuiles en verre liquide clair) : sous le flou du dock, la date était à 2,83:1 ; elle mesure 3,52 à 3,61:1 (ADR 0004).
+- En thème clair, la bande translucide et les tuiles translucides passent à la carte à 80 % (comme les tuiles en verre liquide clair ; tuiles depuis #58) : sous le flou du dock, la date était à 2,83:1 ; elle mesure 3,52 à 3,61:1 (ADR 0004).
 
 ## Barre du haut
 
