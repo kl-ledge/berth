@@ -7,12 +7,17 @@
 use berth_core::placement::PlaceKey;
 use berth_shell::Chord;
 
-/// Whether a Ctrl Alt chord Windows reported was meant as one, from the state of right
-/// Alt. AltGr reaches Windows as Ctrl plus right Alt, so `RegisterHotKey` reports AltGr+D
-/// as Ctrl Alt D (bench, Belgian AZERTY, issue #8): with right Alt down the chord places
-/// nothing. Ctrl with the left Alt still places, on every layout.
-pub fn chord_is_meant(right_alt: bool) -> bool {
-    !right_alt
+/// The place a press of chord `index` asks for, from the state of right Alt: `None` with
+/// right Alt down, or past the chords. AltGr reaches Windows as Ctrl plus right Alt, so
+/// `RegisterHotKey` reports AltGr+D as Ctrl Alt D (bench, Belgian AZERTY, issue #8): with
+/// right Alt down the chord places nothing. Ctrl with the left Alt still places, on every
+/// layout. `index` is the chord's index in [`bindings`], which is its place's in
+/// [`PlaceKey::ALL`].
+pub fn place_for(index: usize, right_alt: bool) -> Option<PlaceKey> {
+    if right_alt {
+        return None;
+    }
+    PlaceKey::ALL.get(index).copied()
 }
 
 /// Ctrl Alt and the key of `key`'s place; `None` for the places only a Ctrl drag gives.
@@ -101,9 +106,17 @@ mod tests {
     }
 
     #[test]
-    fn altgr_is_not_a_placement_chord() {
+    fn altgr_places_nothing_and_ctrl_left_alt_places_the_chord_s_place() {
         // Windows reports AltGr+D as Ctrl Alt D: right Alt down means AltGr.
-        assert!(!chord_is_meant(true));
-        assert!(chord_is_meant(false));
+        for (index, &key) in PlaceKey::ALL.iter().enumerate() {
+            assert_eq!(place_for(index, true), None);
+            assert_eq!(place_for(index, false), Some(key));
+        }
+    }
+
+    #[test]
+    fn an_index_past_the_places_places_nothing() {
+        assert_eq!(place_for(PlaceKey::ALL.len(), false), None);
+        assert_eq!(place_for(usize::MAX, false), None);
     }
 }
