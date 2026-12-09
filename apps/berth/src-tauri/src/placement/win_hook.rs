@@ -19,7 +19,7 @@ use berth_core::placement::PlaceKey;
 use berth_shell::{KeyAnswer, KeyEvent, KeyboardHook};
 use tauri::AppHandle;
 
-use super::win_arrows::{Verdict, WinArrows};
+use super::win_arrows::{bench_mode, Verdict, WinArrows, BENCH_ENV};
 use crate::log;
 
 /// The hook, from [`start`] to [`stop`].
@@ -38,7 +38,14 @@ pub fn start(app: &AppHandle) {
         log::line(&format!("placement: Win+arrows thread: {e}"));
         return;
     }
-    let mut arrows = WinArrows::default();
+    let bench = bench_mode(
+        cfg!(debug_assertions),
+        std::env::var_os(BENCH_ENV).as_deref(),
+    );
+    if bench {
+        log::line("placement: bench mode, injected keys count as physical for Win+← →");
+    }
+    let mut arrows = WinArrows::new(bench);
     // The swallow stays even with the placing thread gone (a panic in a placement): a
     // press already swallowed must keep its release, or the key would stay down.
     let mut lost = false;
