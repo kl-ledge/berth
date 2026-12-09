@@ -147,7 +147,18 @@ test("send rejects with the failure after logging it", async () => {
   let result: unknown;
   function Probe() {
     const actions = useContext(WidgetActionsContext);
-    return <button onClick={() => void actions.send("ping").then(() => (result = "ok"), (e: unknown) => (result = e))}>go</button>;
+    return (
+      <button
+        onClick={() =>
+          void actions.send("ping").then(
+            () => (result = "ok"),
+            (e: unknown) => (result = e),
+          )
+        }
+      >
+        go
+      </button>
+    );
   }
   systemComponent.mockImplementation(() => <Probe />);
   snapshot = withTile({ id: 7, kind: "system" });

@@ -59,13 +59,9 @@ const ROWS = [
   })),
   ...SCALES.map((dpr) => ({
     title: `Écran ${dpr * 100} %, barre 100 % : Wi-Fi 1 à 4 barres, hors ligne`,
-    cells: [
-      { kind: "wifi", bars: 1 },
-      { kind: "wifi", bars: 2 },
-      { kind: "wifi", bars: 3 },
-      { kind: "wifi", bars: 4 },
-      { kind: "offline" },
-    ].map((network) => ({ dpr, pct: 100, status: { ...STATUS, volume: null, battery: null, network } })),
+    cells: [{ kind: "wifi", bars: 1 }, { kind: "wifi", bars: 2 }, { kind: "wifi", bars: 3 }, { kind: "wifi", bars: 4 }, { kind: "offline" }].map(
+      (network) => ({ dpr, pct: 100, status: { ...STATUS, volume: null, battery: null, network } }),
+    ),
   })),
 ];
 
@@ -82,45 +78,49 @@ async function capture(browser, base, cell) {
     bar: { app: null, tray: cell.tray ? TRAY : { pinned: [], hidden: [] }, status: cell.status, brightness: [] },
     settings: { ...fixture.settings, barPct: cell.pct, surface: "opaque" },
   };
-  await context.addInitScript(({ snap }) => {
-    let callbacks = 0;
-    // An application's tray bitmap at the screen's small-icon size: a filled square with a
-    // one-pixel frame and a one-pixel cross, which blur at once if resampled.
-    const trayImage = (color) => {
-      const side = Math.round(16 * window.devicePixelRatio);
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = side;
-      const g = canvas.getContext("2d");
-      g.fillStyle = color;
-      g.fillRect(0, 0, side, side);
-      g.fillStyle = "#fff";
-      g.fillRect(2, 2, side - 4, 1);
-      g.fillRect(2, side - 3, side - 4, 1);
-      g.fillRect(2, 2, 1, side - 4);
-      g.fillRect(side - 3, 2, 1, side - 4);
-      g.fillRect(Math.floor(side / 2), 4, 1, side - 8);
-      g.fillRect(4, Math.floor(side / 2), side - 8, 1);
-      return canvas.toDataURL("image/png");
-    };
-    window.__TAURI_INTERNALS__ = {
-      metadata: { currentWindow: { label: "bar-1" }, currentWebview: { windowLabel: "bar-1", label: "bar-1" } },
-      transformCallback: () => ++callbacks,
-      invoke: async (cmd, args) => {
-        if (cmd === "get_snapshot") return snap;
-        if (cmd === "tray_image") return trayImage(args.id.slice(4));
-        if (cmd === "recycle_bin_is_empty") return false;
-        if (cmd === "bar_glass") return false;
-        return null;
-      },
-    };
-    window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-  }, { snap: snapshot });
+  await context.addInitScript(
+    ({ snap }) => {
+      let callbacks = 0;
+      // An application's tray bitmap at the screen's small-icon size: a filled square with a
+      // one-pixel frame and a one-pixel cross, which blur at once if resampled.
+      const trayImage = (color) => {
+        const side = Math.round(16 * window.devicePixelRatio);
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = side;
+        const g = canvas.getContext("2d");
+        g.fillStyle = color;
+        g.fillRect(0, 0, side, side);
+        g.fillStyle = "#fff";
+        g.fillRect(2, 2, side - 4, 1);
+        g.fillRect(2, side - 3, side - 4, 1);
+        g.fillRect(2, 2, 1, side - 4);
+        g.fillRect(side - 3, 2, 1, side - 4);
+        g.fillRect(Math.floor(side / 2), 4, 1, side - 8);
+        g.fillRect(4, Math.floor(side / 2), side - 8, 1);
+        return canvas.toDataURL("image/png");
+      };
+      window.__TAURI_INTERNALS__ = {
+        metadata: { currentWindow: { label: "bar-1" }, currentWebview: { windowLabel: "bar-1", label: "bar-1" } },
+        transformCallback: () => ++callbacks,
+        invoke: async (cmd, args) => {
+          if (cmd === "get_snapshot") return snap;
+          if (cmd === "tray_image") return trayImage(args.id.slice(4));
+          if (cmd === "recycle_bin_is_empty") return false;
+          if (cmd === "bar_glass") return false;
+          return null;
+        },
+      };
+      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+    },
+    { snap: snapshot },
+  );
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("pageerror:", e.message));
   await page.goto(`${base}/index.html?view=bar&monitor=primary`);
   await page.addStyleTag({ content: `html{background:${theme === "dark" ? "#191612" : "#e1dcd6"} !important}` });
   await page.waitForSelector(".berth-bar-state svg");
-  if (cell.tray) await page.waitForFunction(() => [...document.querySelectorAll(".berth-tray-icon img")].every((img) => img.complete && img.naturalWidth > 0));
+  if (cell.tray)
+    await page.waitForFunction(() => [...document.querySelectorAll(".berth-tray-icon img")].every((img) => img.complete && img.naturalWidth > 0));
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(50);
   const target = cell.tray ? page.locator(".berth-bar-group").last() : page.locator(".berth-bar-state");
@@ -146,10 +146,7 @@ async function capture(browser, base, cell) {
   // The sheet, at scale 1: each capture's pixels drawn 4 × 4, nearest neighbour.
   const sheet = await browser.newPage({ viewport: { width: 2400, height: 400 }, deviceScaleFactor: 1 });
   const html = rows
-    .map(
-      (row) =>
-        `<h2>${row.title}</h2><div class="row">${row.shots.map((png) => `<img src="data:image/png;base64,${png}">`).join("")}</div>`,
-    )
+    .map((row) => `<h2>${row.title}</h2><div class="row">${row.shots.map((png) => `<img src="data:image/png;base64,${png}">`).join("")}</div>`)
     .join("");
   await sheet.setContent(
     `<style>body{margin:16px;background:#2b2723;color:#e8e2da;font:13px sans-serif}h2{font-size:13px;font-weight:500;margin:14px 0 6px}` +

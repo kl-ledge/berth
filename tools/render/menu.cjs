@@ -65,20 +65,23 @@ const SHOTS = [
   for (const shot of SHOTS) {
     const context = await browser.newContext({ viewport: { width: 400, height: 500 }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
     const snapshot = { ...fixture, dock: { ...fixture.dock, items } };
-    await context.addInitScript(({ snap, windows }) => {
-      let callbacks = 0;
-      window.__shown = null;
-      window.__TAURI_INTERNALS__ = {
-        transformCallback: () => ++callbacks,
-        invoke: async (cmd, args) => {
-          if (cmd === "get_snapshot") return snap;
-          if (cmd === "dock_windows") return windows[args.key] ?? [];
-          if (cmd === "show_menu") window.__shown = args.card;
-          return null;
-        },
-      };
-      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-    }, { snap: snapshot, windows });
+    await context.addInitScript(
+      ({ snap, windows }) => {
+        let callbacks = 0;
+        window.__shown = null;
+        window.__TAURI_INTERNALS__ = {
+          transformCallback: () => ++callbacks,
+          invoke: async (cmd, args) => {
+            if (cmd === "get_snapshot") return snap;
+            if (cmd === "dock_windows") return windows[args.key] ?? [];
+            if (cmd === "show_menu") window.__shown = args.card;
+            return null;
+          },
+        };
+        window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+      },
+      { snap: snapshot, windows },
+    );
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
     await page.goto(`${base}/index.html?view=menu&${shot.query}`);

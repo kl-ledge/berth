@@ -171,36 +171,39 @@ const GROUND = {
       bar: shot.desktop ? { ...bar, app: null } : shot.long ? { ...bar, tray: longTray } : cc ? { ...bar, ...cc } : bar,
       settings: { ...fixture.settings, barPct: shot.pct, surface: surface ?? fixture.settings.surface },
     };
-    await context.addInitScript(({ snap, icon, windows, trayImages, glass }) => {
-      let callbacks = 0;
-      window.__TAURI_INTERNALS__ = {
-        metadata: { currentWindow: { label: "bar-1" }, currentWebview: { windowLabel: "bar-1", label: "bar-1" } },
-        transformCallback: () => ++callbacks,
-        invoke: async (cmd, args) => {
-          if (cmd === "get_snapshot") return snap;
-          if (cmd === "app_icon") return icon;
-          if (cmd === "tray_image") return trayImages[args.id] ?? null;
-          if (cmd === "app_windows") return windows;
-          if (cmd === "recycle_bin_is_empty") return false;
-          // Rust takes the acrylic off while a panel is open.
-          if (cmd === "bar_glass") return glass;
-          return null;
-        },
-      };
-      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-      // Fixed time so the render matches the mockup: Sunday 6 December, 14:32.
-      const fixed = new Date(2026, 11, 6, 14, 32, 0).getTime();
-      const RealDate = Date;
-      window.Date = class extends RealDate {
-        constructor(...args) {
-          if (args.length === 0) super(fixed);
-          else super(...args);
-        }
-        static now() {
-          return fixed;
-        }
-      };
-    }, { snap: snapshot, icon, windows, trayImages, glass: surface !== undefined && surface !== "opaque" && !shot.open && !shot.cc });
+    await context.addInitScript(
+      ({ snap, icon, windows, trayImages, glass }) => {
+        let callbacks = 0;
+        window.__TAURI_INTERNALS__ = {
+          metadata: { currentWindow: { label: "bar-1" }, currentWebview: { windowLabel: "bar-1", label: "bar-1" } },
+          transformCallback: () => ++callbacks,
+          invoke: async (cmd, args) => {
+            if (cmd === "get_snapshot") return snap;
+            if (cmd === "app_icon") return icon;
+            if (cmd === "tray_image") return trayImages[args.id] ?? null;
+            if (cmd === "app_windows") return windows;
+            if (cmd === "recycle_bin_is_empty") return false;
+            // Rust takes the acrylic off while a panel is open.
+            if (cmd === "bar_glass") return glass;
+            return null;
+          },
+        };
+        window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+        // Fixed time so the render matches the mockup: Sunday 6 December, 14:32.
+        const fixed = new Date(2026, 11, 6, 14, 32, 0).getTime();
+        const RealDate = Date;
+        window.Date = class extends RealDate {
+          constructor(...args) {
+            if (args.length === 0) super(fixed);
+            else super(...args);
+          }
+          static now() {
+            return fixed;
+          }
+        };
+      },
+      { snap: snapshot, icon, windows, trayImages, glass: surface !== undefined && surface !== "opaque" && !shot.open && !shot.cc },
+    );
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
     await page.goto(`${base}/index.html?view=bar&monitor=primary`);

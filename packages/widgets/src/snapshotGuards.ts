@@ -22,17 +22,7 @@ import type {
 
 const SIZES: readonly string[] = ["small", "wide", "large"];
 const SURFACES: readonly string[] = ["opaque", "translucent", "liquid"];
-const SKIES: readonly string[] = [
-  "clear",
-  "partlyCloudy",
-  "cloudy",
-  "fog",
-  "drizzle",
-  "rain",
-  "snow",
-  "showers",
-  "thunder",
-];
+const SKIES: readonly string[] = ["clear", "partlyCloudy", "cloudy", "fog", "drizzle", "rain", "snow", "showers", "thunder"];
 
 function isTile(value: unknown): value is TileView {
   return (
@@ -67,8 +57,7 @@ function isSettings(value: unknown): value is SettingsView {
   );
 }
 
-const isCoords = (value: unknown) =>
-  isRecord(value) && typeof value.latitude === "number" && typeof value.longitude === "number";
+const isCoords = (value: unknown) => isRecord(value) && typeof value.latitude === "number" && typeof value.longitude === "number";
 
 function isAircraftSettings(value: unknown): boolean {
   return (
@@ -83,9 +72,7 @@ function isAircraftSettings(value: unknown): boolean {
 const HOTKEY_STATES: readonly string[] = ["active", "taken", "off"];
 
 function isSearch(value: unknown): value is SearchView {
-  return (
-    isRecord(value) && typeof value.hotkey === "string" && HOTKEY_STATES.includes(value.hotkey)
-  );
+  return isRecord(value) && typeof value.hotkey === "string" && HOTKEY_STATES.includes(value.hotkey);
 }
 
 const PLACE_KEYS: readonly string[] = [
@@ -107,11 +94,7 @@ const PLACE_KEYS: readonly string[] = [
 ];
 
 function isWindows(value: unknown): value is WindowsView {
-  return (
-    isRecord(value) &&
-    Array.isArray(value.taken) &&
-    value.taken.every((key) => typeof key === "string" && PLACE_KEYS.includes(key))
-  );
+  return isRecord(value) && Array.isArray(value.taken) && value.taken.every((key) => typeof key === "string" && PLACE_KEYS.includes(key));
 }
 
 function isDockItem(value: unknown): value is DockItemView {
@@ -148,13 +131,7 @@ function isDock(value: unknown): value is DockView {
 const isSky = (value: unknown) => typeof value === "string" && SKIES.includes(value);
 
 function isDay(value: unknown): value is Day {
-  return (
-    isRecord(value) &&
-    typeof value.weekday === "number" &&
-    typeof value.min === "number" &&
-    typeof value.max === "number" &&
-    isSky(value.sky)
-  );
+  return isRecord(value) && typeof value.weekday === "number" && typeof value.min === "number" && typeof value.max === "number" && isSky(value.sky);
 }
 
 function isForecast(value: unknown): value is Forecast {

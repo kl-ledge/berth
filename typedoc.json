@@ -1,14 +1,8 @@
 {
   "$schema": "https://typedoc.org/schema.json",
   "name": "Berth",
-  "entryPoints": [
-    "packages/widgets/src/index.ts",
-    "apps/berth/src/lib/*.ts"
-  ],
-  "exclude": [
-    "**/*.test.ts",
-    "**/*.test.tsx"
-  ],
+  "entryPoints": ["packages/widgets/src/index.ts", "apps/berth/src/lib/*.ts"],
+  "exclude": ["**/*.test.ts", "**/*.test.tsx"],
   "tsconfig": "apps/berth/tsconfig.json",
   "out": "target/typedoc",
   "treatWarningsAsErrors": true,

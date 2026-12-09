@@ -70,7 +70,11 @@ test("both curves share one scale, so a larger upload is not flattened", () => {
   if (!down || !up) throw new Error("two curves expected");
   expect(down.getAttribute("stroke")).toBe("var(--info)");
   expect(up.getAttribute("stroke")).toBe("var(--at-ink2)");
-  const ys = (line: Element) => line.getAttribute("points")!.split(" ").map((p) => Number(p.split(",")[1]));
+  const ys = (line: Element) =>
+    line
+      .getAttribute("points")!
+      .split(" ")
+      .map((p) => Number(p.split(",")[1]));
   expect(new Set(ys(up)).size).toBe(3);
   expect(Math.min(...ys(down))).toBeGreaterThan(Math.min(...ys(up)));
 });

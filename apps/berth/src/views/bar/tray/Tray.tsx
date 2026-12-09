@@ -99,7 +99,17 @@ export function Tray({ tray, pct, menus }: TrayProps) {
         onClick={toggle}
         onKeyDown={onChevronKey}
       >
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          aria-hidden="true"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <path d="M6 15l6-6 6 6" />
         </svg>
         <span className="berth-tray-count">{count}</span>

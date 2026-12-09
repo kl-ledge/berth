@@ -26,8 +26,7 @@ const PLACEHOLDER = "Rechercher une application, un fichier, un réglage";
  * @returns The search panel.
  */
 export function SearchWindow() {
-  const { text, setText, results, rows, selected, activeIndex, select, move, openSelected, open, close, failed, opening } =
-    useSearch();
+  const { text, setText, results, rows, selected, activeIndex, select, move, openSelected, open, close, failed, opening } = useSearch();
   const field = useRef<HTMLInputElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const listId = useId();
@@ -95,12 +94,7 @@ export function SearchWindow() {
   }, [activeId]);
 
   return (
-    <div
-      ref={card}
-      className="berth-search"
-      data-empty={rows.length === 0}
-      data-glass={glass ? "on" : undefined}
-    >
+    <div ref={card} className="berth-search" data-empty={rows.length === 0} data-glass={glass ? "on" : undefined}>
       <label className="berth-search-field">
         <Loupe />
         <input

@@ -17,8 +17,7 @@ afterEach(cleanup);
 const sent = () => sentBy(invoke);
 
 /** The accessible names of the menu's items, in order. */
-const items = (menu: HTMLElement) =>
-  Array.from(menu.querySelectorAll('[role^="menuitem"]')).map((item) => item.textContent);
+const items = (menu: HTMLElement) => Array.from(menu.querySelectorAll('[role^="menuitem"]')).map((item) => item.textContent);
 
 test("shows the active app name and icon, « Bureau » without app", async () => {
   const { container, unmount } = await renderBar();
@@ -73,12 +72,7 @@ test("Berth menu offers the update once it is downloaded, and installs it", asyn
   fake.update = { state: "ready", version: "0.3.0" };
   await renderBar();
   const menu = await openMenu("Menu Berth");
-  expect(items(menu).slice(0, 4)).toEqual([
-    "À propos de Berth",
-    "Réglages de Berth…",
-    "Mise à jour prête0.3.0",
-    "RechercherAlt Espace",
-  ]);
+  expect(items(menu).slice(0, 4)).toEqual(["À propos de Berth", "Réglages de Berth…", "Mise à jour prête0.3.0", "RechercherAlt Espace"]);
   fireEvent.click(screen.getByRole("menuitem", { name: /Mise à jour prête/ }));
   expect(sent().at(-1)).toEqual(["install_update"]);
   expect(screen.queryByRole("menu")).toBeNull();
@@ -287,4 +281,3 @@ test("the tray sits between the menus and the status group", async () => {
   expect(help.compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(chevron.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
-

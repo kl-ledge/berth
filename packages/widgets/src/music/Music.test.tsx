@@ -88,9 +88,7 @@ test("the art is fetched once per id, not on every snapshot", async () => {
 
 test("a late reply for a superseded art id is dropped", async () => {
   const replies = new Map<string, (url: string | null) => void>();
-  const mediaArt = vi.fn(
-    (id: string) => new Promise<string | null>((resolve) => replies.set(id, resolve)),
-  );
+  const mediaArt = vi.fn((id: string) => new Promise<string | null>((resolve) => replies.set(id, resolve)));
   const { container, update } = show(track({ artId: "old" }), "wide", undefined, mediaArt);
   update(track({ artId: "new" }));
   await act(async () => replies.get("new")?.("data:new"));

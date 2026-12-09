@@ -54,7 +54,12 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
     <div className="berth-settings">
       <Sidebar page={page} onSelect={setPage} />
       <main className="berth-set-main">
-        <button type="button" className="berth-set-close" aria-label="Fermer les réglages" onClick={() => send("close_settings", intents.closeSettings())}>
+        <button
+          type="button"
+          className="berth-set-close"
+          aria-label="Fermer les réglages"
+          onClick={() => send("close_settings", intents.closeSettings())}
+        >
           <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24">
             <path d="M5 5l14 14M19 5L5 19" />
           </svg>

@@ -95,8 +95,7 @@ const SHOTS = [
    native window with Windows' acrylic, which no browser draws: a CSS blur of the page's
    wallpaper stands in for it, so these renders judge the shell's dress, not the acrylic. */
 const GLASS_SHOTS = ["dock-100", "dock-hover-icon"];
-const WALLPAPER =
-  "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%, #1e8449 75%, #f5f5f5 100%)";
+const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%, #1e8449 75%, #f5f5f5 100%)";
 
 (async () => {
   await new Promise((resolve) => server.listen(0, resolve));
@@ -111,20 +110,23 @@ const WALLPAPER =
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
     const settings = { ...fixture.settings, surface };
     const snapshot = { ...fixture, settings, dock: { items, pct: shot.pct, gap, magnify: true } };
-    await context.addInitScript(({ snap, icons, glassOn }) => {
-      let callbacks = 0;
-      window.__TAURI_INTERNALS__ = {
-        transformCallback: () => ++callbacks,
-        metadata: { currentWindow: { label: "dock" }, currentWebview: { windowLabel: "dock", label: "dock" } },
-        invoke: async (cmd, args) => {
-          if (cmd === "get_snapshot") return snap;
-          if (cmd === "dock_icon") return icons[args.id] ?? null;
-          if (cmd === "dock_glass") return glassOn;
-          return null;
-        },
-      };
-      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-    }, { snap: snapshot, icons, glassOn: glass });
+    await context.addInitScript(
+      ({ snap, icons, glassOn }) => {
+        let callbacks = 0;
+        window.__TAURI_INTERNALS__ = {
+          transformCallback: () => ++callbacks,
+          metadata: { currentWindow: { label: "dock" }, currentWebview: { windowLabel: "dock", label: "dock" } },
+          invoke: async (cmd, args) => {
+            if (cmd === "get_snapshot") return snap;
+            if (cmd === "dock_icon") return icons[args.id] ?? null;
+            if (cmd === "dock_glass") return glassOn;
+            return null;
+          },
+        };
+        window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+      },
+      { snap: snapshot, icons, glassOn: glass },
+    );
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
     await page.goto(`${base}/index.html?view=dock`);

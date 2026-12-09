@@ -16,9 +16,7 @@ const NO_ROOM = "Pas de place sur cet écran";
 
 /** The focus stops of the menu, top to bottom: the segment's roving size, then each enabled item. */
 function stops(menu: HTMLElement): HTMLElement[] {
-  return Array.from(
-    menu.querySelectorAll<HTMLElement>('[role="menuitemradio"][tabindex="0"], [role="menuitem"]:not([aria-disabled="true"])'),
-  );
+  return Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitemradio"][tabindex="0"], [role="menuitem"]:not([aria-disabled="true"])'));
 }
 
 /**

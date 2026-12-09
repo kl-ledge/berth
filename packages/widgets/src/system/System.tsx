@@ -61,12 +61,7 @@ function Small({ data }: { data: SystemData }) {
       <Row label="CPU" pct={data.cpu} />
       <Row label="RAM" pct={percent(data.memUsed, data.memTotal)} hot={isHot(data.memUsed, data.memTotal)} />
       {data.disks.map((disk) => (
-        <Row
-          key={disk.root}
-          label={disk.root}
-          pct={percent(used(disk), disk.total)}
-          hot={isHot(used(disk), disk.total)}
-        />
+        <Row key={disk.root} label={disk.root} pct={percent(used(disk), disk.total)} hot={isHot(used(disk), disk.total)} />
       ))}
     </div>
   );
@@ -83,9 +78,7 @@ function Wide({ data }: { data: SystemData }) {
       </div>
       <Sparkline values={data.cpuHistory} max={100} color="var(--info)" width={242} height={44} />
       <div style={{ fontSize: 12 }}>
-        <span style={warn(isHot(data.memUsed, data.memTotal))}>
-          {`RAM ${go(data.memUsed)} / ${go(data.memTotal)} Go`}
-        </span>
+        <span style={warn(isHot(data.memUsed, data.memTotal))}>{`RAM ${go(data.memUsed)} / ${go(data.memTotal)} Go`}</span>
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12 }}>
         {data.disks.map((disk) => (
@@ -115,9 +108,5 @@ function Waiting({ size }: { size: WidgetSize }) {
  * @param props - Tile size and the latest measure (`null` before the first one).
  */
 export function System({ size, data }: WidgetProps<SystemData | null>) {
-  return (
-    <Tile size={size}>
-      {data === null ? <Waiting size={size} /> : size === "wide" ? <Wide data={data} /> : <Small data={data} />}
-    </Tile>
-  );
+  return <Tile size={size}>{data === null ? <Waiting size={size} /> : size === "wide" ? <Wide data={data} /> : <Small data={data} />}</Tile>;
 }

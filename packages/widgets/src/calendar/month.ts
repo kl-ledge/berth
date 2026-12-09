@@ -17,10 +17,7 @@ export function monthGrid(date: Date): MonthGrid {
   const month = date.getMonth();
   const blanks = (new Date(year, month, 1).getDay() + 6) % 7;
   const days = new Date(year, month + 1, 0).getDate();
-  const cells: (number | null)[] = [
-    ...Array.from<null>({ length: blanks }).fill(null),
-    ...Array.from({ length: days }, (_, index) => index + 1),
-  ];
+  const cells: (number | null)[] = [...Array.from<null>({ length: blanks }).fill(null), ...Array.from({ length: days }, (_, index) => index + 1)];
   return { cells, today: date.getDate() };
 }
 

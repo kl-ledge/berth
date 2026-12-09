@@ -21,8 +21,7 @@ export interface SystemData {
 
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-const isDisk = (v: unknown): v is DiskData =>
-  isRecord(v) && typeof v.root === "string" && isNumber(v.free) && isNumber(v.total);
+const isDisk = (v: unknown): v is DiskData => isRecord(v) && typeof v.root === "string" && isNumber(v.free) && isNumber(v.total);
 
 /**
  * Checks the raw entry of the system widget.

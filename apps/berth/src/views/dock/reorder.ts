@@ -91,10 +91,7 @@ export function dragLayout(items: DockItemView[], rest: Rest, key: AppKey, x: nu
   const auto = units.find((unit) => unit.key === null);
   const autoEnd = auto ? (before.get(auto) ?? 0) + auto.width : Infinity;
 
-  const slot =
-    !dragged.pinned && x > autoEnd
-      ? null
-      : pinned.filter((unit) => (before.get(unit) ?? 0) + rest.base / 2 < x).length;
+  const slot = !dragged.pinned && x > autoEnd ? null : pinned.filter((unit) => (before.get(unit) ?? 0) + rest.base / 2 < x).length;
   if (slot !== null) {
     const next = pinned[slot];
     const last = pinned.at(-1);

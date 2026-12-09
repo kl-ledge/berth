@@ -35,9 +35,7 @@ test("pasted coordinates are saved on Entrée, the radius kept", () => {
   const field = screen.getByRole("textbox", { name: "Coordonnées de la maison" });
   fireEvent.change(field, { target: { value: "48.85661, 2.35222" } });
   fireEvent.keyDown(field, { key: "Enter" });
-  expect(callsTo("set_aircraft")).toEqual([
-    { followWeather: false, position: { latitude: 48.85661, longitude: 2.35222 }, radiusKm: 15 },
-  ]);
+  expect(callsTo("set_aircraft")).toEqual([{ followWeather: false, position: { latitude: 48.85661, longitude: 2.35222 }, radiusKm: 15 }]);
 });
 
 test("unreadable coordinates are not sent and say so", () => {

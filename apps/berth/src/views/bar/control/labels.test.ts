@@ -2,7 +2,15 @@ import { expect, test } from "vitest";
 import type { StatusView } from "../../../lib/snapshot";
 import { bluetoothLabel, dndLabel, networkLabel, statusButtonLabel } from "./labels";
 
-const wired: StatusView = { volume: { percent: 65, muted: false }, network: { kind: "wired" }, battery: null, outputs: [], bluetooth: "on", darkMode: false, dnd: false };
+const wired: StatusView = {
+  volume: { percent: 65, muted: false },
+  network: { kind: "wired" },
+  battery: null,
+  outputs: [],
+  bluetooth: "on",
+  darkMode: false,
+  dnd: false,
+};
 
 test("each network state has its French label", () => {
   expect(networkLabel({ kind: "wired" })).toBe("Par câble");
@@ -20,7 +28,12 @@ test("each Bluetooth state has its French label", () => {
 test("the status button says what its pictograms show", () => {
   expect(statusButtonLabel(wired)).toBe("Centre de contrôle : volume 65 %, réseau par câble");
   expect(
-    statusButtonLabel({ ...wired, volume: { percent: 65, muted: true }, network: { kind: "wifi", bars: 2 }, battery: { percent: 80, charging: false } }),
+    statusButtonLabel({
+      ...wired,
+      volume: { percent: 65, muted: true },
+      network: { kind: "wifi", bars: 2 },
+      battery: { percent: 80, charging: false },
+    }),
   ).toBe("Centre de contrôle : volume coupé, réseau Wi-Fi, batterie 80 %");
   expect(statusButtonLabel({ ...wired, volume: null, network: { kind: "offline" } })).toBe("Centre de contrôle : réseau hors ligne");
 });

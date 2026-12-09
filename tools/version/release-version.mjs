@@ -5,15 +5,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  FILES,
-  changelogSection,
-  compareVersions,
-  currentVersion,
-  parseVersion,
-  prependSection,
-  setVersion,
-} from "./version.mjs";
+import { FILES, changelogSection, compareVersions, currentVersion, parseVersion, prependSection, setVersion } from "./version.mjs";
 
 const USAGE = "usage: pnpm release-version <x.y.z> | --check";
 const CHANGELOG = "CHANGELOG.md";
@@ -87,7 +79,9 @@ export function run(root, args, { log = console.log, error = console.error, date
   let subjects;
   try {
     const range = tag ? [`${tag}..HEAD`] : ["HEAD"];
-    subjects = git(root, ["log", "--no-merges", "--format=%s", ...range]).split("\n").filter(Boolean);
+    subjects = git(root, ["log", "--no-merges", "--format=%s", ...range])
+      .split("\n")
+      .filter(Boolean);
   } catch (e) {
     error(`release-version: git log failed: ${e.stderr || e.message}`);
     return 1;

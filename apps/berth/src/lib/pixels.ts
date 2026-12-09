@@ -62,7 +62,6 @@ export function imagePixels(natural: number, slot: number): number {
   return Math.abs(natural - slot) <= slot / 8 ? natural : slot;
 }
 
-
 /** Below this, in device pixels, a box counts as already on a pixel edge. */
 const EDGE_TOLERANCE = 1 / 64;
 

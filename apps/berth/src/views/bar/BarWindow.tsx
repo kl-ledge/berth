@@ -46,9 +46,7 @@ export function BarWindow() {
   return (
     <>
       {/* Only while a menu is open: otherwise there is no area to click, and no Tab stop. */}
-      {menus.open ? (
-        <button type="button" className="berth-bar-backdrop" aria-label="Fermer le panneau" onClick={menus.close} />
-      ) : null}
+      {menus.open ? <button type="button" className="berth-bar-backdrop" aria-label="Fermer le panneau" onClick={menus.close} /> : null}
       {/* See-through only over the acrylic, which Rust takes off while a panel is open. */}
       <div className="berth-bar" data-glass={glass ? "on" : undefined} style={{ zoom: pct / 100 }}>
         {snapshot ? (

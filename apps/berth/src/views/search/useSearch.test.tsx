@@ -178,7 +178,10 @@ const webOnly = (queryId: number): Results => ({ queryId, top: null, groups: [{ 
 const webAndFile = (queryId: number): Results => ({
   queryId,
   top: null,
-  groups: [{ kind: "file", hits: [hit("file", "chiffres.xlsx")] }, { kind: "web", hits: [hit("web", "chiffres")] }],
+  groups: [
+    { kind: "file", hits: [hit("file", "chiffres.xlsx")] },
+    { kind: "web", hits: [hit("web", "chiffres")] },
+  ],
 });
 
 function answerWebOnly() {

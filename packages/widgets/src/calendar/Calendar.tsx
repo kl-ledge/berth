@@ -64,12 +64,8 @@ export function Calendar({ size, now }: WidgetProps<null>) {
   if (size === "small") {
     return (
       <Tile size={size}>
-        <div style={{ color: "var(--at-coral)", fontWeight: 600, fontSize: 12, letterSpacing: "0.06em" }}>
-          {WEEKDAY.format(now).toUpperCase()}
-        </div>
-        <div style={{ fontSize: 72, lineHeight: "76px", fontWeight: 600, letterSpacing: "-0.03em" }}>
-          {now.getDate()}
-        </div>
+        <div style={{ color: "var(--at-coral)", fontWeight: 600, fontSize: 12, letterSpacing: "0.06em" }}>{WEEKDAY.format(now).toUpperCase()}</div>
+        <div style={{ fontSize: 72, lineHeight: "76px", fontWeight: 600, letterSpacing: "-0.03em" }}>{now.getDate()}</div>
         <div style={{ fontSize: 12, color: "var(--at-ink2)" }}>{MONTH.format(now)}</div>
       </Tile>
     );

@@ -83,7 +83,9 @@ function KeyField({ hasKey }: { hasKey: boolean }) {
         onBlur={commit}
         onKeyDown={(event) => event.key === "Enter" && commit()}
       />
-      <p className="berth-row-desc">Sans clé, 500 requêtes par jour : un rafraîchissement toutes les 1 à 3 minutes. Une clé gratuite en donne 1 000.</p>
+      <p className="berth-row-desc">
+        Sans clé, 500 requêtes par jour : un rafraîchissement toutes les 1 à 3 minutes. Une clé gratuite en donne 1 000.
+      </p>
     </div>
   );
 }
@@ -114,7 +116,8 @@ export function Aircraft({ settings }: { settings: SettingsView }) {
         <KeyField hasKey={aircraft.hasKey} />
       </Group>
       <p className="berth-caption">
-        La position, arrondie à environ 1 km, part vers adsb.lol ; les indicatifs des vols, vers adsbdb.com. Rien n’est envoyé sans tuile Avions posée.
+        La position, arrondie à environ 1 km, part vers adsb.lol ; les indicatifs des vols, vers adsbdb.com. Rien n’est envoyé sans tuile Avions
+        posée.
       </p>
     </Page>
   );

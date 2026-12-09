@@ -122,8 +122,7 @@ export function networkGlyph(network: NetworkView, grid: PixelGrid): Glyph {
     const slash = { d: `M${n(at(2))} ${n(at(2))}L${n(at(14))} ${n(at(14))}`, role: "slash" as const };
     return { name: "offline", parts: [...wifiParts(0, grid), slash] };
   }
-  const box = (x0: number, y0: number, x1: number, y1: number) =>
-    `M${n(at(x0))} ${n(at(y0))}H${n(at(x1))}V${n(at(y1))}H${n(at(x0))}Z`;
+  const box = (x0: number, y0: number, x1: number, y1: number) => `M${n(at(x0))} ${n(at(y0))}H${n(at(x1))}V${n(at(y1))}H${n(at(x0))}Z`;
   const d =
     box(6, 1.5, 10, 5) +
     box(1.5, 10.5, 5.5, 14.5) +
