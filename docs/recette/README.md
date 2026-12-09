@@ -2,7 +2,9 @@
 
 > Les captures restent en local, hors git : `captures/…` et `docs/screens/…`, cités dans ces notes, ne sont que sur la machine du propriétaire.
 
-Une note par passage au banc : le build testé, ce qui a été mesuré, ce qui reste à voir. Le banc se pilote avec `tools/win-test/bt` (voir `AGENTS.md`, « Testing »).
+Une note par passage au banc : le build testé, ce qui a été mesuré, ce qui reste à voir. Le banc se pilote avec `tools/win-test/bt` (voir `AGENTS.md`, « Testing »). `bt` copie `tools/win-test/bt.ps1` dans `%TEMP%\berth-trial\test` quand les deux diffèrent, avant de le lancer : c'est toujours la version du dépôt qui tourne.
+
+Avant chaque action du banc (lancer un build, une touche, un clic, un glisser), `bt idle 120` doit répondre `inactif depuis …` : il refuse, avec le code 1, quand le propriétaire a touché le clavier ou la souris depuis moins de 120 s. Sans argument, il donne seulement les secondes d'inactivité (`GetLastInputInfo`). En cas de refus, attendre et redemander, et vérifier aussi `bt fg`.
 
 ## Touches injectées
 

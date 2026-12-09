@@ -98,12 +98,13 @@ body {
 
 /* Glass surfaces (ADR 0004). Windows' acrylic is behind the window, which is the card
    alone: no room for an outer shadow (DWM draws one), and the radius follows the
-   window's corners as DWM rounds them. Translucent: card at 70 %. Liquid glass: 135°
-   sheen, light top edge, white border at 26 %, over a tint dense enough for the
-   secondary ink to reach 4.5:1 on the worst wallpaper measured (light: card at 80 %;
-   dark: the darkest step at 90 % with the sheen halved). The materials are tokens, worn
-   by the tiles here and by the top bar in bar.css. */
+   window's corners as DWM rounds them. Translucent: card at 70 % (80 % in light, below).
+   Liquid glass: 135° sheen, light top edge, white border at 26 %, over a tint dense
+   enough for the secondary ink to reach 4.5:1 on the worst wallpaper measured (light:
+   card at 80 %; dark: the darkest step at 90 % with the sheen halved). The materials are
+   tokens, worn by the tiles here and by the top bar in bar.css. */
 :root {
+  --translucent-tint: 70%;
   --liquid-base: var(--at-card);
   --liquid-tint: 80%;
   --liquid-sheen: rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.1);
@@ -116,7 +117,7 @@ body {
 }
 
 :root {
-  --translucent-fill: color-mix(in oklab, var(--at-card) 70%, transparent);
+  --translucent-fill: color-mix(in oklab, var(--at-card) var(--translucent-tint), transparent);
   --liquid-fill: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--liquid-tint), transparent);
   /* The liquid dress on a full base, for a surface with no acrylic behind it. */
   --liquid-solid: linear-gradient(135deg, var(--liquid-sheen)), var(--liquid-base);
@@ -128,20 +129,20 @@ body {
    The white hairline vanishes on the light full base; the light theme's own line shows. Behind the strip, the light
    acrylic measured greyer than behind the tiles: at the tiles' 80 % the date's secondary
    ink measured 3.93:1 (bench, 2026-12-07), so the strip's light tint is raised to 92 %,
-   by the same rule as the tiles (ADR 0004). Under translucent, the strip's accent blur
-   left the date's secondary ink at 2.83:1 in light at the tiles' 70 %; the strip's light
-   card goes to 80 %, for 3.52 to 3.61:1. The 80 % was measured on the bench (2026-12-08),
-   not derived from --liquid-tint, which it only happens to equal. Dark keeps 70 %. */
+   by the same rule as the tiles (ADR 0004). Under translucent, the accent blur left the
+   secondary ink under 3:1 in light at 70 %: the strip's date at 2.83:1, a tile's city at
+   2.92:1. The light card goes to 80 % for both: 3.52 to 3.61:1 on the strip (bench,
+   2026-12-08), 3.51 to 3.56:1 on a tile (bench, 2026-12-09). The 80 % was measured, not derived
+   from --liquid-tint, which it only happens to equal. Dark keeps 70 %. */
 :root {
   --liquid-hairline: var(--liquid-line);
   --bar-liquid-tint: var(--liquid-tint);
-  --bar-translucent-fill: var(--translucent-fill);
 }
 
 :root:not([data-theme="dark"]) {
   --liquid-hairline: var(--at-line2);
   --bar-liquid-tint: 92%;
-  --bar-translucent-fill: color-mix(in oklab, var(--at-card) 80%, transparent);
+  --translucent-tint: 80%;
 }
 
 :root[data-surface="translucent"] .berth-tile,
