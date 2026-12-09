@@ -238,3 +238,73 @@ fn win_repeats_keep_the_neutral_key_due() {
         Verdict::PassAfterNeutralKey
     );
 }
+
+fn injected(event: KeyEvent) -> KeyEvent {
+    KeyEvent {
+        injected: true,
+        ..event
+    }
+}
+
+#[test]
+fn the_bench_mode_is_on_only_in_a_debug_build_with_its_variable_at_1() {
+    use std::ffi::OsStr;
+    assert!(bench_mode(true, Some(OsStr::new("1"))));
+    assert!(!bench_mode(true, None));
+    assert!(!bench_mode(true, Some(OsStr::new("0"))));
+    assert!(!bench_mode(true, Some(OsStr::new("yes"))));
+    // A release build never has it, whatever the environment says.
+    assert!(!bench_mode(false, Some(OsStr::new("1"))));
+    assert!(!bench_mode(false, None));
+    // What that release build gets: an injected Win+← and Win release both pass.
+    let mut arrows = WinArrows::new(bench_mode(false, Some(OsStr::new("1"))));
+    assert_eq!(
+        arrows.verdict(injected(down(LEFT, WIN)), placeable),
+        Verdict::Pass
+    );
+    assert_eq!(
+        arrows.verdict(injected(up(LWIN, NONE)), placeable),
+        Verdict::Pass
+    );
+}
+
+#[test]
+fn the_bench_mode_reads_injected_keys_as_physical_ones() {
+    let mut arrows = WinArrows::new(true);
+    assert_eq!(
+        arrows.verdict(injected(down(LEFT, WIN)), placeable),
+        Verdict::SwallowAndPlace(PlaceKey::LeftHalf)
+    );
+    assert_eq!(
+        arrows.verdict(injected(up(LEFT, WIN)), placeable),
+        Verdict::Swallow
+    );
+    // Berth's own neutral key, injected too, still passes.
+    assert_eq!(
+        arrows.verdict(injected(down(0xE8, WIN)), placeable),
+        Verdict::Pass
+    );
+    assert_eq!(
+        arrows.verdict(injected(up(LWIN, NONE)), placeable),
+        Verdict::PassAfterNeutralKey
+    );
+}
+
+#[test]
+fn the_bench_mode_mixes_physical_and_injected_keys() {
+    // Physical Win down, injected ← down and up, physical Win up.
+    let mut arrows = WinArrows::new(true);
+    assert_eq!(arrows.verdict(down(LWIN, NONE), placeable), Verdict::Pass);
+    assert_eq!(
+        arrows.verdict(injected(down(LEFT, WIN)), placeable),
+        Verdict::SwallowAndPlace(PlaceKey::LeftHalf)
+    );
+    assert_eq!(
+        arrows.verdict(injected(up(LEFT, WIN)), placeable),
+        Verdict::Swallow
+    );
+    assert_eq!(
+        arrows.verdict(up(LWIN, NONE), placeable),
+        Verdict::PassAfterNeutralKey
+    );
+}

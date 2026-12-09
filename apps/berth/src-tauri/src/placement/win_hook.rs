@@ -19,6 +19,8 @@ use berth_core::placement::PlaceKey;
 use berth_shell::{KeyAnswer, KeyEvent, KeyboardHook};
 use tauri::AppHandle;
 
+#[cfg(debug_assertions)]
+use super::win_arrows::{bench_mode, BENCH_ENV};
 use super::win_arrows::{Verdict, WinArrows};
 use crate::log;
 
@@ -38,7 +40,15 @@ pub fn start(app: &AppHandle) {
         log::line(&format!("placement: Win+arrows thread: {e}"));
         return;
     }
-    let mut arrows = WinArrows::default();
+    // A release build does not read the variable at all: its name is not in the binary.
+    #[cfg(debug_assertions)]
+    let bench = bench_mode(true, std::env::var_os(BENCH_ENV).as_deref());
+    #[cfg(not(debug_assertions))]
+    let bench = false;
+    if bench {
+        log::line("placement: bench mode, injected keys count as physical for Win+← →");
+    }
+    let mut arrows = WinArrows::new(bench);
     // The swallow stays even with the placing thread gone (a panic in a placement): a
     // press already swallowed must keep its release, or the key would stay down.
     let mut lost = false;
