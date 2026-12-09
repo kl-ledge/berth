@@ -2,6 +2,22 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.3.2 - 2026-12-09
+
+### Fixes
+
+- Light theme: the Translucent tiles take the bar's 80 % tint, so their text reads on the accent blur. The contrast measured at the bench goes from 2.82–2.94:1 to 3.51–3.56:1; this was 0.3.1's known issue (#58, #64, ADR 0004).
+- AltGr no longer places a window: Windows reports AltGr as Ctrl plus right Alt, so on Belgian AZERTY AltGr+D, F, G, R, Y, U, I, J and K placed the window like the Ctrl Alt shortcuts. A press with right Alt down is now ignored; Ctrl with the left Alt places as before (#8, #65, #68, ADR 0011).
+
+### Other
+
+- Bench: a debug build started with `BERTH_BENCH_INJECTED_AS_PHYSICAL=1` reads injected keys as physical ones for Win+← and →, so the Windows bench can play them; a release build never has the mode (#62). The bench-mode recette of Win+arrows, Ctrl Alt Y and AltGr is recorded in `docs/recette/` (#66).
+- The tree is formatted with Prettier, and the reformat commit is skipped in `git blame` (#63). TypeScript checks with `exactOptionalPropertyTypes` (#61).
+
+### Known issues
+
+- The AltGr character of a key that is a placement shortcut is still not typed while Berth runs: `RegisterHotKey` takes the keystroke, and only the placement is cancelled. Belgian AZERTY has none; layouts such as Hungarian, Czech, Croatian or US-International do (#67).
+
 ## 0.3.1 - 2026-12-08
 
 ### Fixes
