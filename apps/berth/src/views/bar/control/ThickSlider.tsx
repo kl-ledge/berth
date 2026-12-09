@@ -42,7 +42,7 @@ export interface ThickSliderProps {
   /** The id of the visible label that names it. */
   labelId?: string;
   /** The id of a line that describes its state, such as « Lecture… ». */
-  describedBy?: string;
+  describedBy?: string | undefined;
   /** The value from the snapshot, 0 to 100. */
   value: number;
   /** Greys it out; it then sends nothing. */

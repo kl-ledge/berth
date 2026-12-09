@@ -46,7 +46,7 @@ test("sidebar switches pages and marks the current one", async () => {
     ["Général", "Général"],
     ["À propos", "À propos"],
     ["Apparence", "Apparence"],
-  ]) {
+  ] as const) {
     fireEvent.click(screen.getByRole("button", { name: label }));
     expect(heading()).toBe(title);
     expect(current()).toEqual([label]);
