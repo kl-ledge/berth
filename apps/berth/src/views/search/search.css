@@ -62,13 +62,13 @@
 :root[data-surface="liquid"] .berth-search {
   background: var(--liquid-solid);
   border-color: var(--liquid-line);
-  box-shadow: var(--liquid-edge), 0 20px 40px -12px rgba(0, 0, 0, 0.7);
+  box-shadow:
+    var(--liquid-edge),
+    0 20px 40px -12px rgba(0, 0, 0, 0.7);
 }
 
 :root[data-surface="liquid"] .berth-search[data-glass="on"] {
-  background:
-    linear-gradient(135deg, var(--liquid-sheen)),
-    color-mix(in oklab, var(--liquid-base) var(--search-liquid-tint), transparent);
+  background: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--search-liquid-tint), transparent);
   box-shadow: var(--liquid-edge);
 }
 

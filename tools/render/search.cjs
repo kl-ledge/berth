@@ -149,32 +149,40 @@ const SHOTS = [
   const shots = surface ? SHOTS.filter((shot) => ["search-chr", "search-files"].includes(shot.name)) : SHOTS;
   const snapshot = { ...fixture, settings: { ...fixture.settings, surface: surface ?? fixture.settings.surface } };
   for (const shot of shots) {
-    const context = await browser.newContext({ viewport: { width: 640 + 2 * margin, height: shot.height ?? 900 }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
-    await context.addInitScript(({ snap, answers, icons, glass }) => {
-      let callbacks = 0;
-      const answer = (args, withFiles) => {
-        const found = answers[args.text] ?? { top: null, groups: [] };
-        // Files come after applications and settings, before calculation and web.
-        const at = found.groups.findIndex((group) => group.kind === "calc" || group.kind === "web");
-        const groups = [...found.groups];
-        if (withFiles && found.files) groups.splice(at < 0 ? groups.length : at, 0, found.files);
-        return { queryId: args.queryId, top: found.top, groups };
-      };
-      window.__TAURI_INTERNALS__ = {
-        metadata: { currentWindow: { label: "search" }, currentWebview: { windowLabel: "search", label: "search" } },
-        transformCallback: () => ++callbacks,
-        invoke: async (cmd, args) => {
-          if (cmd === "get_snapshot") return snap;
-          if (cmd === "search_query") return answer(args, false);
-          if (cmd === "search_files") return answer(args, true);
-          if (cmd === "search_icon") return icons[args.id] ?? null;
-          if (cmd === "search_glass") return glass;
-          if (cmd === "search_open") throw "failed";
-          return null;
-        },
-      };
-      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-    }, { snap: snapshot, answers: ANSWERS, icons, glass });
+    const context = await browser.newContext({
+      viewport: { width: 640 + 2 * margin, height: shot.height ?? 900 },
+      deviceScaleFactor: 2,
+      colorScheme: theme,
+      locale: "fr-FR",
+    });
+    await context.addInitScript(
+      ({ snap, answers, icons, glass }) => {
+        let callbacks = 0;
+        const answer = (args, withFiles) => {
+          const found = answers[args.text] ?? { top: null, groups: [] };
+          // Files come after applications and settings, before calculation and web.
+          const at = found.groups.findIndex((group) => group.kind === "calc" || group.kind === "web");
+          const groups = [...found.groups];
+          if (withFiles && found.files) groups.splice(at < 0 ? groups.length : at, 0, found.files);
+          return { queryId: args.queryId, top: found.top, groups };
+        };
+        window.__TAURI_INTERNALS__ = {
+          metadata: { currentWindow: { label: "search" }, currentWebview: { windowLabel: "search", label: "search" } },
+          transformCallback: () => ++callbacks,
+          invoke: async (cmd, args) => {
+            if (cmd === "get_snapshot") return snap;
+            if (cmd === "search_query") return answer(args, false);
+            if (cmd === "search_files") return answer(args, true);
+            if (cmd === "search_icon") return icons[args.id] ?? null;
+            if (cmd === "search_glass") return glass;
+            if (cmd === "search_open") throw "failed";
+            return null;
+          },
+        };
+        window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+      },
+      { snap: snapshot, answers: ANSWERS, icons, glass },
+    );
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
     await page.goto(`${base}/index.html?view=search`);

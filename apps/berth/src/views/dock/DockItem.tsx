@@ -77,9 +77,7 @@ export function DockItem({ item, size, image, states, tabIndex, offset, dragged,
     );
   }
 
-  return (
-    <DockApp app={item} size={size} image={image} states={states} tabIndex={tabIndex} offset={offset} dragged={dragged} menuOpen={menuOpen} />
-  );
+  return <DockApp app={item} size={size} image={image} states={states} tabIndex={tabIndex} offset={offset} dragged={dragged} menuOpen={menuOpen} />;
 }
 
 /** An app of the dock: {@link DockItemProps} with the slot narrowed to an app. */

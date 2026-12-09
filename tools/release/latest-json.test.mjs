@@ -30,12 +30,7 @@ test("an empty signature or a bad version is refused", () => {
 });
 
 test("the installer of this version and its signature are picked, older ones ignored", () => {
-  const files = [
-    "Berth_0.2.0_x64-setup.exe",
-    "Berth_0.2.0_x64-setup.exe.sig",
-    "Berth_0.3.0_x64-setup.exe",
-    "Berth_0.3.0_x64-setup.exe.sig",
-  ];
+  const files = ["Berth_0.2.0_x64-setup.exe", "Berth_0.2.0_x64-setup.exe.sig", "Berth_0.3.0_x64-setup.exe", "Berth_0.3.0_x64-setup.exe.sig"];
   assert.deepEqual(pickInstaller(files, "0.3.0"), {
     exe: "Berth_0.3.0_x64-setup.exe",
     sig: "Berth_0.3.0_x64-setup.exe.sig",

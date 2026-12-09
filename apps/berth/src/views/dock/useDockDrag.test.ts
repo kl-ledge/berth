@@ -42,10 +42,26 @@ async function dock() {
   const shell = container.querySelector<HTMLElement>(".berth-dock-shell");
   if (!shell) throw new Error("no shell");
   shell.getBoundingClientRect = () => ({ left: 100, width: 194, top: 0, height: 58, right: 294, bottom: 58, x: 100, y: 0, toJSON: () => ({}) });
-  const slots: [number, number][] = [[116, 32], [160, 9], [181, 32], [225, 9], [246, 32]];
+  const slots: [number, number][] = [
+    [116, 32],
+    [160, 9],
+    [181, 32],
+    [225, 9],
+    [246, 32],
+  ];
   Array.from(shell.children).forEach((slot, index) => {
     const [left, width] = slots[index] ?? [0, 0];
-    (slot as HTMLElement).getBoundingClientRect = () => ({ left, width, top: 0, height: 32, right: left + width, bottom: 32, x: left, y: 0, toJSON: () => ({}) });
+    (slot as HTMLElement).getBoundingClientRect = () => ({
+      left,
+      width,
+      top: 0,
+      height: 32,
+      right: left + width,
+      bottom: 32,
+      x: left,
+      y: 0,
+      toJSON: () => ({}),
+    });
   });
   const button = (name: string) => screen.getByRole("button", { name });
   return {

@@ -94,11 +94,7 @@ export interface TrayView {
 }
 
 /** Network connectivity. */
-export type NetworkView =
-  | { kind: "wired" }
-  | { kind: "wifi"; bars: number }
-  | { kind: "offline" }
-  | { kind: "unknown" };
+export type NetworkView = { kind: "wired" } | { kind: "wifi"; bars: number } | { kind: "offline" } | { kind: "unknown" };
 
 /** One audio output the user can switch to. */
 export interface OutputView {
@@ -239,16 +235,7 @@ export interface TileView {
 }
 
 /** The kind of sky a forecast shows, one pictogram each. */
-export type Sky =
-  | "clear"
-  | "partlyCloudy"
-  | "cloudy"
-  | "fog"
-  | "drizzle"
-  | "rain"
-  | "snow"
-  | "showers"
-  | "thunder";
+export type Sky = "clear" | "partlyCloudy" | "cloudy" | "fog" | "drizzle" | "rain" | "snow" | "showers" | "thunder";
 
 /** One of the days after today; temperatures in whole degrees Celsius. */
 export interface Day {
@@ -300,11 +287,7 @@ export interface MediaState {
  * a newer version downloading, one ready to install, or the last try failed.
  */
 export type UpdateView =
-  | { state: "idle" }
-  | { state: "checking" }
-  | { state: "downloading"; version: string }
-  | { state: "ready"; version: string }
-  | { state: "failed" };
+  { state: "idle" } | { state: "checking" } | { state: "downloading"; version: string } | { state: "ready"; version: string } | { state: "failed" };
 
 /** Everything a view renders from. */
 export interface Snapshot {

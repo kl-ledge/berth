@@ -47,15 +47,7 @@ export function TrayList({ icons, images, left, top, focusFirst, drag, onClose, 
   return (
     // `display: contents`: the wrapper only marks the drop zone and carries its outline flag.
     <div className="berth-tray-list" data-tray-zone="hidden" data-drop={drag.dragging?.from === "bar"}>
-      <Popup
-        label="Icônes masquées"
-        left={left}
-        top={top}
-        width={LIST_WIDTH}
-        focusFirst={focusFirst}
-        onClose={onClose}
-        onSwitch={() => undefined}
-      >
+      <Popup label="Icônes masquées" left={left} top={top} width={LIST_WIDTH} focusFirst={focusFirst} onClose={onClose} onSwitch={() => undefined}>
         {icons.map((icon) => (
           <button
             key={icon.key}

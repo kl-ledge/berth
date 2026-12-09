@@ -28,13 +28,25 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
-const current = () => screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page").map((b) => b.textContent);
+const current = () =>
+  screen
+    .getAllByRole("button")
+    .filter((b) => b.getAttribute("aria-current") === "page")
+    .map((b) => b.textContent);
 
 test("sidebar switches pages and marks the current one", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(heading()).toBe("Apparence"));
   expect(current()).toEqual(["Apparence"]);
-  for (const [label, title] of [["Barre du haut", "Barre du haut"], ["Dock", "Dock"], ["Widgets", "Widgets"], ["Fenêtres", "Fenêtres"], ["Général", "Général"], ["À propos", "À propos"], ["Apparence", "Apparence"]]) {
+  for (const [label, title] of [
+    ["Barre du haut", "Barre du haut"],
+    ["Dock", "Dock"],
+    ["Widgets", "Widgets"],
+    ["Fenêtres", "Fenêtres"],
+    ["Général", "Général"],
+    ["À propos", "À propos"],
+    ["Apparence", "Apparence"],
+  ]) {
     fireEvent.click(screen.getByRole("button", { name: label }));
     expect(heading()).toBe(title);
     expect(current()).toEqual([label]);

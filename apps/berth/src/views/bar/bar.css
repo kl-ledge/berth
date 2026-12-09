@@ -158,9 +158,7 @@ button.bb:focus-visible {
 }
 
 :root[data-surface="liquid"] .berth-bar[data-glass="on"] {
-  background:
-    linear-gradient(135deg, var(--liquid-sheen)),
-    color-mix(in oklab, var(--liquid-base) var(--bar-liquid-tint), transparent);
+  background: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--bar-liquid-tint), transparent);
 }
 
 :root[data-surface="liquid"] .berth-panel {

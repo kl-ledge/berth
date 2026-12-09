@@ -15,9 +15,7 @@ export function Sparkline(props: { values: readonly number[]; max?: number; colo
     .join(" ");
   return (
     <svg aria-hidden="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: "block" }}>
-      {values.length > 1 && (
-        <polyline points={points} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
-      )}
+      {values.length > 1 && <polyline points={points} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />}
     </svg>
   );
 }

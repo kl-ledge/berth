@@ -39,11 +39,7 @@ export function useTrayImages(icons: readonly TrayIcon[]): ReadonlyMap<string, s
  * @returns The decorative image.
  */
 export function TrayImage({ url, zoom }: { url: string | null | undefined; zoom?: number }) {
-  return url ? (
-    <PixelImage src={url} zoom={zoom} />
-  ) : (
-    <span className="berth-tray-placeholder" aria-hidden="true" />
-  );
+  return url ? <PixelImage src={url} zoom={zoom} /> : <span className="berth-tray-placeholder" aria-hidden="true" />;
 }
 
 /** What each zone tells assistive technology about its keys. */
@@ -70,12 +66,7 @@ const KEYS: Record<TrayZone, { shortcuts: string; description: string }> = {
  * @param forward - Sends a click to the icon's application.
  * @returns Props to spread on the icon's element.
  */
-export function iconInput(
-  icon: TrayIcon,
-  zone: TrayZone,
-  drag: TrayDragState,
-  forward: (key: string, button: TrayButton) => void,
-) {
+export function iconInput(icon: TrayIcon, zone: TrayZone, drag: TrayDragState, forward: (key: string, button: TrayButton) => void) {
   const move = zone === "bar" ? "ArrowDown" : "ArrowUp";
   return {
     "aria-keyshortcuts": KEYS[zone].shortcuts,

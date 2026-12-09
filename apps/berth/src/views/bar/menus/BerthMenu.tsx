@@ -59,11 +59,7 @@ export function BerthMenu({ update, ...props }: BerthMenuProps) {
       <MenuRule />
       {update.state === "ready" ? (
         <>
-          <MenuItem
-            label="Mise à jour prête"
-            shortcut={update.version}
-            onSelect={pick("install_update", () => intents.installUpdate())}
-          />
+          <MenuItem label="Mise à jour prête" shortcut={update.version} onSelect={pick("install_update", () => intents.installUpdate())} />
           <MenuRule />
         </>
       ) : null}

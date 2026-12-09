@@ -38,12 +38,5 @@ function Bar(props: { positionMs: number; durationMs: number; playing: boolean }
 export function Progress({ media }: { media: MediaState | null }) {
   // A new position, track or state starts the local clock again from the snapshot.
   const key = media ? `${media.title}|${media.positionMs}|${media.durationMs}|${media.playing}` : "none";
-  return (
-    <Bar
-      key={key}
-      positionMs={media?.positionMs ?? 0}
-      durationMs={media?.durationMs ?? 0}
-      playing={media?.playing ?? false}
-    />
-  );
+  return <Bar key={key} positionMs={media?.positionMs ?? 0} durationMs={media?.durationMs ?? 0} playing={media?.playing ?? false} />;
 }

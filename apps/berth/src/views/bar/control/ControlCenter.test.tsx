@@ -25,7 +25,9 @@ function open(status: StatusView = STATUS, brightness: Brightness = { kind: "lev
   render(
     <>
       <button type="button">Ailleurs</button>
-      <button type="button" aria-haspopup="dialog">Centre</button>
+      <button type="button" aria-haspopup="dialog">
+        Centre
+      </button>
       <ControlCenter status={status} brightness={brightness} top={38} focusFirst={focusFirst} onClose={onClose} />
     </>,
   );

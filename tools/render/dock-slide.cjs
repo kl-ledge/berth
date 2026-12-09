@@ -25,7 +25,12 @@ const iconOf = (color, letter) =>
   ).toString("base64");
 const icons = { a: iconOf("#3d7bd6", "F"), b: iconOf("#d6543d", "L"), c: iconOf("#2a7ab8", "C"), d: iconOf("#2f9e5b", "G") };
 const app = (key, name, iconId, running) => ({ kind: "app", key, name, iconId, pinned: true, running, active: false, separatorAfter: false });
-const items = [app("exe:a", "Explorateur de fichiers", "a", true), app("exe:b", "Ledge", "b", false), app("exe:c", "Visual Studio Code", "c", true), app("exe:d", "Google Chrome", "d", true)];
+const items = [
+  app("exe:a", "Explorateur de fichiers", "a", true),
+  app("exe:b", "Ledge", "b", false),
+  app("exe:c", "Visual Studio Code", "c", true),
+  app("exe:d", "Google Chrome", "d", true),
+];
 
 // The dock at 100 %: icon 32, strip 10 + 32 + 26 = 68 (`dock_reserve`), the window on its hover
 // rectangle, round(0.62 × 32) + 44 taller, round(1.1 × 32) wider on each side.
@@ -60,20 +65,23 @@ const server = http.createServer((req, res) => {
   // 1. The dock window alone, transparent around the shell, and where the shell stands in it.
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
   const snapshot = { ...fixture, settings: { ...fixture.settings, surface }, dock: { items, pct: PCT, gap: GAP, magnify: true } };
-  await context.addInitScript(({ snap, icons, glassOn }) => {
-    let callbacks = 0;
-    window.__TAURI_INTERNALS__ = {
-      transformCallback: () => ++callbacks,
-      metadata: { currentWindow: { label: "dock" }, currentWebview: { windowLabel: "dock", label: "dock" } },
-      invoke: async (cmd, args) => {
-        if (cmd === "get_snapshot") return snap;
-        if (cmd === "dock_icon") return icons[args.id] ?? null;
-        if (cmd === "dock_glass") return glassOn;
-        return null;
-      },
-    };
-    window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-  }, { snap: snapshot, icons, glassOn: glass });
+  await context.addInitScript(
+    ({ snap, icons, glassOn }) => {
+      let callbacks = 0;
+      window.__TAURI_INTERNALS__ = {
+        transformCallback: () => ++callbacks,
+        metadata: { currentWindow: { label: "dock" }, currentWebview: { windowLabel: "dock", label: "dock" } },
+        invoke: async (cmd, args) => {
+          if (cmd === "get_snapshot") return snap;
+          if (cmd === "dock_icon") return icons[args.id] ?? null;
+          if (cmd === "dock_glass") return glassOn;
+          return null;
+        },
+      };
+      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+    },
+    { snap: snapshot, icons, glassOn: glass },
+  );
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("pageerror:", e.message));
   await page.goto(`${base}/index.html?view=dock`);
@@ -90,8 +98,10 @@ const server = http.createServer((req, res) => {
     const plate = glass
       ? `<div class="plate" style="left:${shell.x}px;top:${shell.y + y}px;width:${shell.width}px;height:${shell.height}px"></div>`
       : "";
-    return `<figure><div class="screen">${plate}<img src="data:image/png;base64,${dock}" style="top:${y}px"></div>` +
-      `<figcaption>${ms} ms · ${y} px</figcaption></figure>`;
+    return (
+      `<figure><div class="screen">${plate}<img src="data:image/png;base64,${dock}" style="top:${y}px"></div>` +
+      `<figcaption>${ms} ms · ${y} px</figcaption></figure>`
+    );
   };
   const html = `<!doctype html><html lang="fr"><style>
     body{margin:0;padding:12px;background:${theme === "dark" ? "#0f0d0b" : "#f3f0ec"};font:12px system-ui;color:${theme === "dark" ? "#d8d2ca" : "#3b3631"};display:flex;gap:10px}

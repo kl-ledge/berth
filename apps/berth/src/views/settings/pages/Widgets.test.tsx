@@ -11,7 +11,6 @@ vi.mock("@tauri-apps/api/core", async () => {
 
 import { Widgets } from "./Widgets";
 
-
 beforeEach(() => {
   vi.useFakeTimers();
   invoke.mockReset();
@@ -88,6 +87,10 @@ test("add buttons send widget_add; a refusal shows the no-room message", async (
   expect(within(clock).queryByText("Pas de place sur l'écran principal")).toBeNull();
   for (const name of ["Horloge", "Météo", "Musique", "Calendrier"]) {
     const row = screen.getByRole("group", { name });
-    expect(within(row).getAllByRole("button").map((b) => b.textContent)).toEqual(["Petite", "Large", "Grande"]);
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Petite", "Large", "Grande"]);
   }
 });

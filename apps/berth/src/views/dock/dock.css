@@ -55,9 +55,7 @@
 }
 
 :root[data-surface="liquid"] .berth-dock-shell[data-glass="on"] {
-  background:
-    linear-gradient(135deg, var(--liquid-sheen)),
-    color-mix(in oklab, var(--liquid-base) var(--dock-tint), transparent);
+  background: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--dock-tint), transparent);
   box-shadow:
     inset 0 0 0 1px var(--liquid-line),
     var(--liquid-edge);

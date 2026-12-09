@@ -1,4 +1,12 @@
-import { manifestFor, renderSize, WidgetActionsContext, type Snapshot, type WidgetActions, type WidgetManifest, type WidgetSize } from "@berth/widgets";
+import {
+  manifestFor,
+  renderSize,
+  WidgetActionsContext,
+  type Snapshot,
+  type WidgetActions,
+  type WidgetManifest,
+  type WidgetSize,
+} from "@berth/widgets";
 import { useMemo, type CSSProperties, type MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
 import { glassRadius, useRootSurface, windowMargin } from "../../lib/surface";
@@ -6,7 +14,6 @@ import { useNow } from "../../lib/useNow";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { UnavailableTile } from "./Unavailable";
 import { WidgetBoundary } from "./WidgetBoundary";
-
 
 /** What widgets may ask of the app; each call is fire-and-forget, except `send`, which rejects with the failure after it is logged. */
 function actionsFor(kind: string | undefined, id: number): WidgetActions {

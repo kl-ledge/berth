@@ -4,23 +4,10 @@
  */
 
 import { isNullableBoolean, isNullableString, isRecord } from "./guardBasics";
-import type {
-  BarView,
-  Brightness,
-  MonitorBrightness,
-  NetworkView,
-  OutputView,
-  StatusView,
-  TrayIcon,
-} from "./snapshot";
+import type { BarView, Brightness, MonitorBrightness, NetworkView, OutputView, StatusView, TrayIcon } from "./snapshot";
 
 function isTrayIcon(value: unknown): value is TrayIcon {
-  return (
-    isRecord(value) &&
-    typeof value.key === "string" &&
-    typeof value.tip === "string" &&
-    isNullableString(value.imageId)
-  );
+  return isRecord(value) && typeof value.key === "string" && typeof value.tip === "string" && isNullableString(value.imageId);
 }
 
 function isNetwork(value: unknown): value is NetworkView {
@@ -40,13 +27,10 @@ function isNetwork(value: unknown): value is NetworkView {
 function isStatus(value: unknown): value is StatusView {
   return (
     isRecord(value) &&
-    (value.volume === null ||
-      (isRecord(value.volume) && typeof value.volume.percent === "number" && typeof value.volume.muted === "boolean")) &&
+    (value.volume === null || (isRecord(value.volume) && typeof value.volume.percent === "number" && typeof value.volume.muted === "boolean")) &&
     isNetwork(value.network) &&
     (value.battery === null ||
-      (isRecord(value.battery) &&
-        typeof value.battery.percent === "number" &&
-        typeof value.battery.charging === "boolean")) &&
+      (isRecord(value.battery) && typeof value.battery.percent === "number" && typeof value.battery.charging === "boolean")) &&
     Array.isArray(value.outputs) &&
     value.outputs.every(isOutput) &&
     (value.bluetooth === "absent" || value.bluetooth === "on" || value.bluetooth === "off") &&
@@ -56,12 +40,7 @@ function isStatus(value: unknown): value is StatusView {
 }
 
 function isOutput(value: unknown): value is OutputView {
-  return (
-    isRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.name === "string" &&
-    typeof value.current === "boolean"
-  );
+  return isRecord(value) && typeof value.id === "string" && typeof value.name === "string" && typeof value.current === "boolean";
 }
 
 function isBrightness(value: unknown): value is Brightness {
@@ -89,8 +68,7 @@ function isMonitorBrightness(value: unknown): value is MonitorBrightness {
 export function isBar(value: unknown): value is BarView {
   return (
     isRecord(value) &&
-    (value.app === null ||
-      (isRecord(value.app) && typeof value.app.name === "string" && isNullableString(value.app.iconId))) &&
+    (value.app === null || (isRecord(value.app) && typeof value.app.name === "string" && isNullableString(value.app.iconId))) &&
     isRecord(value.tray) &&
     Array.isArray(value.tray.pinned) &&
     value.tray.pinned.every(isTrayIcon) &&

@@ -9,15 +9,7 @@ const PATH = {
 };
 
 /** One round transport button; its icon is drawn at a bit under half its size. */
-function RoundButton(props: {
-  label: string;
-  path: string;
-  px: number;
-  icon: number;
-  coral?: boolean;
-  disabled: boolean;
-  onClick: () => void;
-}) {
+function RoundButton(props: { label: string; path: string; px: number; icon: number; coral?: boolean; disabled: boolean; onClick: () => void }) {
   const style: CSSProperties = { width: props.px, height: props.px };
   if (props.coral) Object.assign(style, { background: "var(--at-coral)", color: "var(--at-coral-ink)" });
   return (
@@ -69,14 +61,7 @@ export function PlayButton(props: { playing: boolean; enabled: boolean } & Butto
 export function Transport(props: { playing: boolean; enabled: boolean } & ButtonSize) {
   const { mediaCommand } = useContext(WidgetActionsContext);
   const skip = (label: string, path: string, action: MediaCommand) => (
-    <RoundButton
-      label={label}
-      path={path}
-      px={props.px}
-      icon={props.icon}
-      disabled={!props.enabled}
-      onClick={() => mediaCommand(action)}
-    />
+    <RoundButton label={label} path={path} px={props.px} icon={props.icon} disabled={!props.enabled} onClick={() => mediaCommand(action)} />
   );
   return (
     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>

@@ -56,7 +56,16 @@ test("the list follows the snapshot: a vanished default output leaves no option 
   const { rerender } = render(<SoundModule status={status(outputs(3))} onClose={() => undefined} />);
   fireEvent.click(screen.getByRole("button", { name: /^Sortie audio/ }));
   expect(screen.getByRole("option", { name: "Sortie 0" }).getAttribute("aria-selected")).toBe("true");
-  rerender(<SoundModule status={status(outputs(3).slice(1).map((o) => ({ ...o, current: false })))} onClose={() => undefined} />);
+  rerender(
+    <SoundModule
+      status={status(
+        outputs(3)
+          .slice(1)
+          .map((o) => ({ ...o, current: false })),
+      )}
+      onClose={() => undefined}
+    />,
+  );
   expect(screen.getAllByRole("option")).toHaveLength(2);
   expect(screen.queryAllByRole("option", { selected: true })).toHaveLength(0);
 });

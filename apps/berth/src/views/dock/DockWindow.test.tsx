@@ -42,15 +42,9 @@ test("renders pinned, the auto separator, then running apps", async () => {
   const shell = toolbar.querySelector(".berth-dock-shell");
   if (!shell) throw new Error("no shell");
   const slots = Array.from(shell.children).map((slot) =>
-      slot.tagName === "BUTTON" ? (slot.getAttribute("aria-label") ?? "") : `${slot.tagName}:${slot.getAttribute("aria-hidden")}`,
-    );
-  expect(slots).toEqual([
-    "Explorateur de fichiers",
-    "Séparateur : cliquer pour le retirer",
-    "Bloc-notes",
-    "SPAN:true",
-    "Terminal",
-  ]);
+    slot.tagName === "BUTTON" ? (slot.getAttribute("aria-label") ?? "") : `${slot.tagName}:${slot.getAttribute("aria-hidden")}`,
+  );
+  expect(slots).toEqual(["Explorateur de fichiers", "Séparateur : cliquer pour le retirer", "Bloc-notes", "SPAN:true", "Terminal"]);
   // The name only: the state is a description.
   for (const name of ["Explorateur de fichiers", "Bloc-notes", "Terminal"]) {
     expect(screen.getByRole("button", { name }).getAttribute("aria-label")).not.toMatch(/ouverte|active/);
@@ -65,9 +59,7 @@ test("renders pinned, the auto separator, then running apps", async () => {
 test("active app has the coral mark, running ones a dot", async () => {
   fake.dock = {
     ...fake.dock,
-    items: fake.dock.items.map((item) =>
-      item.kind === "app" && item.key === NOTEPAD ? { ...item, running: true } : item,
-    ),
+    items: fake.dock.items.map((item) => (item.kind === "app" && item.key === NOTEPAD ? { ...item, running: true } : item)),
   };
   await renderDock();
   const terminal = screen.getByRole("button", { name: "Terminal" });
@@ -139,7 +131,17 @@ test("hovering the shell magnifies, leaving puts it back, and neither tells Rust
   if (!shell) throw new Error("no shell");
   Array.from(shell.children).forEach((slot, index) => {
     const left = 100 + index * 100;
-    (slot as HTMLElement).getBoundingClientRect = () => ({ left, width: 100, top: 0, height: 58, right: left + 100, bottom: 58, x: left, y: 0, toJSON: () => ({}) });
+    (slot as HTMLElement).getBoundingClientRect = () => ({
+      left,
+      width: 100,
+      top: 0,
+      height: 58,
+      right: left + 100,
+      bottom: 58,
+      x: left,
+      y: 0,
+      toJSON: () => ({}),
+    });
   });
   const terminal = screen.getByRole("button", { name: "Terminal" });
   expect(terminal.style.width).toBe("32px");

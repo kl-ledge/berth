@@ -7,8 +7,7 @@ import type { AircraftView, Plane } from "./parse";
 
 const LOADING = "…";
 /** The plane glyph, nose up, in a 24 × 24 box. */
-const PLANE =
-  "M12 2c.8 0 1.3.9 1.3 2v5l7.7 4.6v2l-7.7-2.3v4.9l2.3 1.7v1.6L12 20.6l-3.6.9v-1.6l2.3-1.7v-4.9L3 15.6v-2l7.7-4.6V4c0-1.1.5-2 1.3-2z";
+const PLANE = "M12 2c.8 0 1.3.9 1.3 2v5l7.7 4.6v2l-7.7-2.3v4.9l2.3 1.7v1.6L12 20.6l-3.6.9v-1.6l2.3-1.7v-4.9L3 15.6v-2l7.7-4.6V4c0-1.1.5-2 1.3-2z";
 const RADAR = 168;
 
 const caption: CSSProperties = { color: "var(--at-ink2)", fontSize: 12, lineHeight: "16px" };

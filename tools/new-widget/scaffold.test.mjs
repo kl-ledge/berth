@@ -33,7 +33,10 @@ test("scaffold adds the folder and one registry line", () => {
   const registry = out[REGISTRY_PATH];
   assert.ok(registry.includes("entry(worldClockManifest),"));
   assert.ok(registry.includes('import { worldClockManifest } from "./world-clock/manifest";'));
-  assert.equal(Object.keys(out).some((p) => p.includes("src-tauri")), false);
+  assert.equal(
+    Object.keys(out).some((p) => p.includes("src-tauri")),
+    false,
+  );
   assert.ok(out["packages/widgets/src/world-clock/manifest.ts"].includes("select: () => null,"));
 });
 

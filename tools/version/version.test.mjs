@@ -6,15 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { run } from "./release-version.mjs";
-import {
-  FILES,
-  changelogSection,
-  compareVersions,
-  currentVersion,
-  parseVersion,
-  prependSection,
-  setVersion,
-} from "./version.mjs";
+import { FILES, changelogSection, compareVersions, currentVersion, parseVersion, prependSection, setVersion } from "./version.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const repoFiles = () => Object.fromEntries(Object.values(FILES).map((p) => [p, readFileSync(join(REPO, p), "utf8")]));
@@ -28,7 +20,19 @@ test("parseVersion takes x.y.z and a pre-release, nothing else", () => {
 });
 
 test("compareVersions follows semver precedence", () => {
-  const ordered = ["0.1.0", "0.1.1", "0.2.0-alpha", "0.2.0-alpha.1", "0.2.0-alpha.beta", "0.2.0-beta.2", "0.2.0-beta.11", "0.2.0-rc.1", "0.2.0", "0.10.0", "1.0.0"];
+  const ordered = [
+    "0.1.0",
+    "0.1.1",
+    "0.2.0-alpha",
+    "0.2.0-alpha.1",
+    "0.2.0-alpha.beta",
+    "0.2.0-beta.2",
+    "0.2.0-beta.11",
+    "0.2.0-rc.1",
+    "0.2.0",
+    "0.10.0",
+    "1.0.0",
+  ];
   for (let i = 0; i < ordered.length - 1; i++) {
     assert.ok(compareVersions(ordered[i], ordered[i + 1]) < 0, `${ordered[i]} < ${ordered[i + 1]}`);
     assert.ok(compareVersions(ordered[i + 1], ordered[i]) > 0, `${ordered[i + 1]} > ${ordered[i]}`);
@@ -86,32 +90,40 @@ test("currentVersion names each spot when they disagree", () => {
 });
 
 test("changelogSection groups Conventional Commit subjects", () => {
-  const section = changelogSection("0.2.0", "2026-12-09", [
-    "chore: release v0.1.9",
-    "feat: add the dock (#3)",
-    "fix(shell): keep the taskbar",
-    "feat!: drop settings v0",
-    "docs: explain the bench",
-    "Tweak things",
-  ], "v0.1.0");
-  assert.equal(section, [
-    "## 0.2.0 - 2026-12-09",
-    "",
-    "### Features",
-    "",
-    "- add the dock (#3)",
-    "- **breaking:** drop settings v0",
-    "",
-    "### Fixes",
-    "",
-    "- keep the taskbar",
-    "",
-    "### Other",
-    "",
-    "- explain the bench",
-    "- Tweak things",
-    "",
-  ].join("\n"));
+  const section = changelogSection(
+    "0.2.0",
+    "2026-12-09",
+    [
+      "chore: release v0.1.9",
+      "feat: add the dock (#3)",
+      "fix(shell): keep the taskbar",
+      "feat!: drop settings v0",
+      "docs: explain the bench",
+      "Tweak things",
+    ],
+    "v0.1.0",
+  );
+  assert.equal(
+    section,
+    [
+      "## 0.2.0 - 2026-12-09",
+      "",
+      "### Features",
+      "",
+      "- add the dock (#3)",
+      "- **breaking:** drop settings v0",
+      "",
+      "### Fixes",
+      "",
+      "- keep the taskbar",
+      "",
+      "### Other",
+      "",
+      "- explain the bench",
+      "- Tweak things",
+      "",
+    ].join("\n"),
+  );
   assert.match(changelogSection("0.2.0", "2026-12-09", [], "v0.1.0"), /No commits since v0\.1\.0\./);
 });
 

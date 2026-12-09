@@ -16,7 +16,13 @@ if (!outDir) throw new Error("usage: settings.cjs <outDir> [theme]");
 fs.mkdirSync(outDir, { recursive: true });
 
 const place = (name, region) => ({ name, region, latitude: 0, longitude: 0 });
-const results = [place("Paris", "Île-de-France"), place("Paris", "Texas"), place("Paris", "Tennessee"), place("Paris", "Ontario"), place("Paris", "Kentucky")];
+const results = [
+  place("Paris", "Île-de-France"),
+  place("Paris", "Texas"),
+  place("Paris", "Tennessee"),
+  place("Paris", "Ontario"),
+  place("Paris", "Kentucky"),
+];
 const snapshot = { ...fixture, settings: { ...fixture.settings, place: place("Paris", "Île-de-France") } };
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff" };
@@ -38,7 +44,11 @@ const SHOTS = [
   { name: "weather", page: "weather" },
   { name: "weather-search", page: "weather", search: "Paris" },
   { name: "aircraft", page: "aircraft" },
-  { name: "aircraft-house", page: "aircraft", aircraft: { followWeather: false, position: { latitude: 48.8566, longitude: 2.3522 }, radiusKm: 10, hasKey: false } },
+  {
+    name: "aircraft-house",
+    page: "aircraft",
+    aircraft: { followWeather: false, position: { latitude: 48.8566, longitude: 2.3522 }, radiusKm: 10, hasKey: false },
+  },
   { name: "widgets-gallery", page: "widgets", scroll: true },
   { name: "general", page: "general" },
   { name: "general-taken", page: "general", hotkey: "taken" },
@@ -58,19 +68,22 @@ const snapshotFor = (shot) => {
   const browser = await chromium.launch();
   for (const shot of SHOTS) {
     const context = await browser.newContext({ viewport: { width: 780, height: 500 }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
-    await context.addInitScript(({ snap, results }) => {
-      let callbacks = 0;
-      window.__TAURI_INTERNALS__ = {
-        transformCallback: () => ++callbacks,
-        invoke: async (cmd, args) => {
-          if (cmd === "get_snapshot") return snap;
-          if (cmd === "weather_search") return args.query.startsWith("Pa") ? results : [];
-          if (cmd === "widget_add") throw "noRoom";
-          return null;
-        },
-      };
-      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-    }, { snap: snapshotFor(shot), results });
+    await context.addInitScript(
+      ({ snap, results }) => {
+        let callbacks = 0;
+        window.__TAURI_INTERNALS__ = {
+          transformCallback: () => ++callbacks,
+          invoke: async (cmd, args) => {
+            if (cmd === "get_snapshot") return snap;
+            if (cmd === "weather_search") return args.query.startsWith("Pa") ? results : [];
+            if (cmd === "widget_add") throw "noRoom";
+            return null;
+          },
+        };
+        window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+      },
+      { snap: snapshotFor(shot), results },
+    );
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
     await page.goto(`${base}/index.html?view=settings&page=${shot.page}`);

@@ -81,13 +81,7 @@ test("isSnapshot checks the control center's readouts and brightness", () => {
   });
   const output = { id: "{0}", name: "Speakers", current: true };
   expect(isSnapshot(withStatus({ outputs: [output], bluetooth: "on", darkMode: true, dnd: false }))).toBe(true);
-  for (const bad of [
-    { outputs: [{ ...output, current: "yes" }] },
-    { outputs: null },
-    { bluetooth: "maybe" },
-    { darkMode: "dark" },
-    { dnd: 1 },
-  ]) {
+  for (const bad of [{ outputs: [{ ...output, current: "yes" }] }, { outputs: null }, { bluetooth: "maybe" }, { darkMode: "dark" }, { dnd: 1 }]) {
     expect(isSnapshot(withStatus(bad))).toBe(false);
   }
   const withBrightness = (brightness: unknown) => ({ ...fixture, bar: { ...fixture.bar, brightness } });

@@ -100,4 +100,3 @@ test("the current city is shown with Retirer, which clears it", () => {
   fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
   expect(callsTo("weather_set_place")).toEqual([{ place: null }]);
 });
-

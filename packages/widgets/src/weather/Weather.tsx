@@ -154,9 +154,7 @@ export function Weather({ size, data }: WidgetProps<WeatherView>) {
   if (data.state === "unset") return <Unset size={size} />;
   const { top, big, line, forecast } = contentOf(data);
   const icon = forecast && <SkyIcon sky={forecast.sky} px={ICON[size]} />;
-  const message = line && (
-    <div style={size === "small" ? caption : undefined}>{line}</div>
-  );
+  const message = line && <div style={size === "small" ? caption : undefined}>{line}</div>;
   if (size === "small") {
     return (
       <Tile size={size}>
@@ -198,9 +196,7 @@ export function Weather({ size, data }: WidgetProps<WeatherView>) {
             <Place text={top} />
             {big && <Big size={size} text={big} />}
             {message}
-            {forecast && (
-              <div style={caption}>{`min. ${deg(forecast.todayMin)} · max. ${deg(forecast.todayMax)}`}</div>
-            )}
+            {forecast && <div style={caption}>{`min. ${deg(forecast.todayMin)} · max. ${deg(forecast.todayMax)}`}</div>}
           </div>
           {icon}
         </div>

@@ -117,15 +117,11 @@ body {
 
 :root {
   --translucent-fill: color-mix(in oklab, var(--at-card) 70%, transparent);
-  --liquid-fill:
-    linear-gradient(135deg, var(--liquid-sheen)),
-    color-mix(in oklab, var(--liquid-base) var(--liquid-tint), transparent);
+  --liquid-fill: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--liquid-tint), transparent);
   /* The liquid dress on a full base, for a surface with no acrylic behind it. */
   --liquid-solid: linear-gradient(135deg, var(--liquid-sheen)), var(--liquid-base);
   --liquid-line: rgba(255, 255, 255, 0.26);
-  --liquid-edge:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+  --liquid-edge: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.18);
 }
 
 /* The bar's liquid dress (bar.css), and the dock's hairline on its full base (dock.css).

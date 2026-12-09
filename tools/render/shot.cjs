@@ -9,9 +9,7 @@ const { chromium } = require("playwright");
 
 const http = require("http");
 const root = path.resolve(__dirname, "../..");
-const fixture = JSON.parse(
-  fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"),
-);
+const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
 const [outDir, theme = "dark", pct = "100", kind = "clock", stateArg] = process.argv.slice(2);
 if (!outDir) throw new Error("usage: shot.cjs <outDir> [theme] [pct] [kind] [state]");
 const weatherState = kind === "weather" ? stateArg || "unset" : "unset";
@@ -58,8 +56,17 @@ const MUSIC = {
 };
 if (!(musicState in MUSIC)) throw new Error(`unknown music state ${musicState}`);
 const aircraftState = kind === "aircraft" ? stateArg || "ready" : null;
-const plane = (callsign, airline, origin, destination, altitudeM, speedKmh, track, distanceKm, bearing) =>
-  ({ callsign, airline, origin, destination, altitudeM, speedKmh, track, distanceKm, bearing });
+const plane = (callsign, airline, origin, destination, altitudeM, speedKmh, track, distanceKm, bearing) => ({
+  callsign,
+  airline,
+  origin,
+  destination,
+  altitudeM,
+  speedKmh,
+  track,
+  distanceKm,
+  bearing,
+});
 const AIRCRAFT = {
   ready: {
     state: "ready",
@@ -113,30 +120,33 @@ const server = http.createServer((req, res) => {
       colorScheme: theme,
       locale: "fr-FR",
     });
-    await context.addInitScript(({ snap, art }) => {
-      let callbacks = 0;
-      window.__TAURI_INTERNALS__ = {
-        transformCallback: () => ++callbacks,
-        invoke: async (cmd, args) => {
-          if (cmd === "get_snapshot") return snap;
-          if (cmd === "media_art") return args && args.id === snap.media?.artId ? art : null;
-          return 0;
-        },
-      };
-      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-      // Fixed time so the render matches the mockup: Sunday 6 December, 14:32.
-      const fixed = new Date(2026, 11, 6, 14, 32, 0).getTime();
-      const RealDate = Date;
-      window.Date = class extends RealDate {
-        constructor(...args) {
-          if (args.length === 0) super(fixed);
-          else super(...args);
-        }
-        static now() {
-          return fixed;
-        }
-      };
-    }, { snap: snapshot, art: cover });
+    await context.addInitScript(
+      ({ snap, art }) => {
+        let callbacks = 0;
+        window.__TAURI_INTERNALS__ = {
+          transformCallback: () => ++callbacks,
+          invoke: async (cmd, args) => {
+            if (cmd === "get_snapshot") return snap;
+            if (cmd === "media_art") return args && args.id === snap.media?.artId ? art : null;
+            return 0;
+          },
+        };
+        window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+        // Fixed time so the render matches the mockup: Sunday 6 December, 14:32.
+        const fixed = new Date(2026, 11, 6, 14, 32, 0).getTime();
+        const RealDate = Date;
+        window.Date = class extends RealDate {
+          constructor(...args) {
+            if (args.length === 0) super(fixed);
+            else super(...args);
+          }
+          static now() {
+            return fixed;
+          }
+        };
+      },
+      { snap: snapshot, art: cover },
+    );
     const page = await context.newPage();
     page.on("console", (m) => console.log("console:", m.text()));
     page.on("pageerror", (e) => console.log("pageerror:", e.message));

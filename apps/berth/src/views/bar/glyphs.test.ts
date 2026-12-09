@@ -114,11 +114,7 @@ describe("batteryGlyph", () => {
 // The Wi-Fi fan is arcs and a dot: no straight line to place.
 test("every straight line of every pictogram fills whole pixels, at every scale", () => {
   for (const grid of GRIDS) {
-    const glyphs = [
-      ...LEVELS.map((level) => volumeGlyph(level, grid)),
-      networkGlyph({ kind: "wired" }, grid),
-      batteryGlyph(60, grid),
-    ];
+    const glyphs = [...LEVELS.map((level) => volumeGlyph(level, grid)), networkGlyph({ kind: "wired" }, grid), batteryGlyph(60, grid)];
     for (const glyph of glyphs) {
       const lines = axisLines(glyph);
       expect(lines.length).toBeGreaterThan(0);
