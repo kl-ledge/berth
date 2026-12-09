@@ -96,10 +96,14 @@ case "$sub" in
   run)
     sync_tree
     exe="$TARGET\\debug\\berth.exe"
+    # WSL hands no variable to Windows without WSLENV: forward the bench mode's
+    # (docs/recette/README.md, « Touches injectées »).
+    bench=""
+    [ "${BERTH_BENCH_INJECTED_AS_PHYSICAL:-}" = 1 ] && bench="\$env:BERTH_BENCH_INJECTED_AS_PHYSICAL='1'; "
     if [ $# -gt 0 ]; then
-      ps_run "Start-Process -FilePath '$exe' -ArgumentList @($(join_args "$@" | sed "s/ '/,'/g;s/^,//"))"
+      ps_run "${bench}Start-Process -FilePath '$exe' -ArgumentList @($(join_args "$@" | sed "s/ '/,'/g;s/^,//"))"
     else
-      ps_run "Start-Process -FilePath '$exe'"
+      ps_run "${bench}Start-Process -FilePath '$exe'"
     fi ;;
   stop)
     # Only the bench build under TARGET (the app and its guard): the installed Berth is

@@ -30,10 +30,13 @@ const VK_LWIN: u16 = 0x5B;
 const VK_RWIN: u16 = 0x5C;
 
 /// The variable that turns the bench mode on in a debug build.
+#[cfg_attr(not(debug_assertions), allow(dead_code))]
 pub const BENCH_ENV: &str = "BERTH_BENCH_INJECTED_AS_PHYSICAL";
 
 /// Whether injected key events are read as physical: only in a debug build (`debug`, from
-/// `cfg!(debug_assertions)`) whose [`BENCH_ENV`] is exactly `1`.
+/// `cfg!(debug_assertions)`) whose [`BENCH_ENV`] is exactly `1`. A release build does not
+/// call it ([`super::win_hook`]).
+#[cfg_attr(not(debug_assertions), allow(dead_code))]
 pub fn bench_mode(debug: bool, variable: Option<&OsStr>) -> bool {
     debug && variable == Some(OsStr::new("1"))
 }
