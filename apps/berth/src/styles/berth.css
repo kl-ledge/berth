@@ -99,11 +99,10 @@ body {
 /* Glass surfaces (ADR 0004). Windows' acrylic is behind the window, which is the card
    alone: no room for an outer shadow (DWM draws one), and the radius follows the
    window's corners as DWM rounds them. Translucent: card at 70 % (80 % in light, below).
-   Liquid glass: 135°
-   sheen, light top edge, white border at 26 %, over a tint dense enough for the
-   secondary ink to reach 4.5:1 on the worst wallpaper measured (light: card at 80 %;
-   dark: the darkest step at 90 % with the sheen halved). The materials are tokens, worn
-   by the tiles here and by the top bar in bar.css. */
+   Liquid glass: 135° sheen, light top edge, white border at 26 %, over a tint dense
+   enough for the secondary ink to reach 4.5:1 on the worst wallpaper measured (light:
+   card at 80 %; dark: the darkest step at 90 % with the sheen halved). The materials are
+   tokens, worn by the tiles here and by the top bar in bar.css. */
 :root {
   --translucent-tint: 70%;
   --liquid-base: var(--at-card);

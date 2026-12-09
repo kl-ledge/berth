@@ -1,4 +1,6 @@
 #!/bin/bash
+# The exit code is PowerShell's (bt idle refuses with 1), not tr's.
+set -o pipefail
 # bt <commande> [args…] : pilote le Windows de test
 # The script lives in %TEMP%\berth-trial\test on the Windows side; %TEMP% is read
 # from Windows so no account name is written here. cmd.exe and PowerShell start

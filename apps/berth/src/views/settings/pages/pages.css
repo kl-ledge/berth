@@ -67,7 +67,7 @@
 }
 
 [data-surface="translucent"] .berth-surface-preview span:nth-child(3) {
-  background: color-mix(in oklab, var(--at-card) 70%, transparent);
+  background: var(--translucent-fill);
   backdrop-filter: blur(24px);
 }
 

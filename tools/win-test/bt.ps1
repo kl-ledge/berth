@@ -91,6 +91,13 @@ switch ($cmd) {
   }
   'wins' { $p = @(Get-Process -Name $a[0] -ErrorAction SilentlyContinue | ForEach-Object { [uint32]$_.Id }); if ($p.Count -eq 0) { 'aucun processus' } else { [W]::List([uint32[]]$p) } }
   'fg' { [W]::Desc([W]::GetForegroundWindow()) }
+  'idle' { # [seuil en s] : secondes depuis la dernière entrée de l'utilisateur ; sous le seuil, refus (code 1)
+    Add-Type -Name LastInput -Namespace BT -MemberDefinition '[StructLayout(LayoutKind.Sequential)] public struct LII { public uint cbSize; public uint dwTime; } [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LII p);'
+    $l = New-Object BT.LastInput+LII; $l.cbSize = 8; [void][BT.LastInput]::GetLastInputInfo([ref]$l)
+    $s = [int][math]::Floor(([uint32][Environment]::TickCount - $l.dwTime) / 1000)
+    if ($a.Count -gt 0 -and $s -lt [int]$a[0]) { "refus : inactif depuis $s s, moins de $($a[0]) s"; exit 1 }
+    "inactif depuis $s s"
+  }
   'key' { Key ([byte[]]($a | ForEach-Object { [Convert]::ToByte($_, 16) })); 'ok' }
   'focus' { [void][W]::SetForegroundWindow([IntPtr][Convert]::ToInt64($a[0], 16)); Start-Sleep -Milliseconds 200; [W]::Desc([W]::GetForegroundWindow()) }
   'click' { [void][W]::SetCursorPos([int]$a[0], [int]$a[1]); Start-Sleep -Milliseconds 80; [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); 'ok' }
