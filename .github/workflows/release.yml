@@ -108,6 +108,9 @@ jobs:
       - name: Lint
         run: pnpm exec eslint .
 
+      - name: Prettier
+        run: pnpm format:check
+
       - name: JavaScript tests
         run: pnpm -r test
 
@@ -185,7 +188,7 @@ jobs:
           body: |
             Per-user NSIS installer for Windows x64. It installs into `%LOCALAPPDATA%\Berth`. Installed Berths from v0.3.0 on download it by themselves and offer « Mise à jour prête » in the Berth menu; an older Berth needs this installer run once by hand.
 
-            Built on `windows-latest` after the same checks as `tools/check.sh`: cargo fmt, clippy `-D warnings`, `cargo test --workspace`, tsc, ESLint, Vitest, and the tool tests. Ignored bench tests are not run. The installer is signed for Berth's updater (`.sig`), not code-signed.
+            Built on `windows-latest` after the same checks as `tools/check.sh`: cargo fmt, clippy `-D warnings`, `cargo test --workspace`, tsc, ESLint, Prettier, Vitest, and the tool tests. Ignored bench tests are not run. The installer is signed for Berth's updater (`.sig`), not code-signed.
 
       # latest.json is what every installed Berth follows: its URL must answer once
       # the release is out. --retry covers the short delay before a new asset is served.

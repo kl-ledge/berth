@@ -18,6 +18,10 @@ pre-commit:
     eslint:
       glob: "*.{ts,tsx,js,mjs,cjs}"
       run: pnpm exec eslint --no-warn-ignored {staged_files}
+    prettier:
+      glob: "*.{ts,tsx,js,mjs,cjs,json,css,html,yml,yaml}"
+      # Files in .prettierignore are skipped, not reported.
+      run: pnpm exec prettier --check {staged_files}
     tsc:
       glob: "*.{ts,tsx}"
       run: pnpm -r exec tsc --noEmit
