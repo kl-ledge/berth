@@ -7,6 +7,14 @@
 use berth_core::placement::PlaceKey;
 use berth_shell::Chord;
 
+/// Whether a Ctrl Alt chord Windows reported was meant as one, from the state of right
+/// Alt. AltGr reaches Windows as Ctrl plus right Alt, so `RegisterHotKey` reports AltGr+D
+/// as Ctrl Alt D (bench, Belgian AZERTY, issue #8): with right Alt down the chord places
+/// nothing. Ctrl with the left Alt still places, on every layout.
+pub fn chord_is_meant(right_alt: bool) -> bool {
+    !right_alt
+}
+
 /// Ctrl Alt and the key of `key`'s place; `None` for the places only a Ctrl drag gives.
 pub fn chord(key: PlaceKey) -> Option<Chord> {
     // Virtual-key codes.
@@ -90,5 +98,12 @@ mod tests {
             vec![0x25, 0x27, 0x26, 0x28, 0x55, 0x49, 0x4A, 0x4B, 0x44, 0x46, 0x47, 0x52, 0x59]
         );
         assert_eq!(chorded(), PlaceKey::ALL[..13].to_vec());
+    }
+
+    #[test]
+    fn altgr_is_not_a_placement_chord() {
+        // Windows reports AltGr+D as Ctrl Alt D: right Alt down means AltGr.
+        assert!(!chord_is_meant(true));
+        assert!(chord_is_meant(false));
     }
 }

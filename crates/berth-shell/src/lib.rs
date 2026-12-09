@@ -166,7 +166,7 @@ pub use hotkeys::{Chord, HotkeySet};
 #[cfg(windows)]
 pub use instance::{announce_exit, wait_for_exit, PreviousExit};
 #[cfg(windows)]
-pub use key_state::ctrl_held;
+pub use key_state::{ctrl_held, right_alt_held};
 #[cfg(windows)]
 pub use keyboard_hook::{KeyAnswer, KeyEvent, KeyboardHook, Modifiers, NEUTRAL_KEY};
 #[cfg(windows)]
