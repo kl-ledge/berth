@@ -7,7 +7,7 @@ export interface SwitchProps {
   /** A line under the label, if any. */
   description?: string;
   /** The id of a line elsewhere on the page that also describes the switch, if any. */
-  describedBy?: string;
+  describedBy?: string | undefined;
   /** Whether the switch is on; it shows the snapshot, never its own state. */
   checked: boolean;
   /** Called with the wanted state when the switch is flipped. */

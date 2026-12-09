@@ -14,7 +14,7 @@ export interface PixelImageProps {
    * The CSS `zoom` of the surface it is drawn on: the bar scale over 100 inside the bar,
    * 1 in a panel drawn outside the bar's zoom. Default 1.
    */
-  zoom?: number;
+  zoom?: number | undefined;
 }
 
 /**
