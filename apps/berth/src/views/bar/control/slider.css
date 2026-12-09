@@ -5,6 +5,7 @@
   position: relative;
   height: 28px;
   border-radius: 14px;
+  /* prettier-ignore */
   background: linear-gradient(
     to right,
     var(--at-coral) calc(14px + (100% - 28px) * var(--v)),
@@ -79,6 +80,7 @@
   .berth-cc-slider {
     forced-color-adjust: none;
     border: 1px solid CanvasText;
+    /* prettier-ignore */
     background: linear-gradient(
       to right,
       Highlight calc(14px + (100% - 28px) * var(--v)),

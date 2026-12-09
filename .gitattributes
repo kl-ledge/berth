@@ -1,3 +1,7 @@
+# Checkouts use LF everywhere, Windows runners included: Prettier checks for
+# endOfLine "lf" and would fail every file of a CRLF checkout. Binary files
+# are detected and left alone.
+* text=auto eol=lf
 *.json text eol=lf
 Cargo.lock text eol=lf
 *.toml text eol=lf

@@ -8,6 +8,7 @@ tools/win/berth-win cargo clippy --workspace --all-targets -- -D warnings
 tools/win/berth-win cargo test --workspace
 pnpm -r exec tsc --noEmit
 pnpm exec eslint .
+pnpm format:check
 pnpm -r test
 node --test "tools/new-widget/*.test.mjs" "tools/version/*.test.mjs" "tools/release/*.test.mjs"
 pnpm release-version --check

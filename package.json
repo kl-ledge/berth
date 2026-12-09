@@ -8,7 +8,9 @@
   },
   "scripts": {
     "new-widget": "node tools/new-widget/new-widget.mjs",
-    "release-version": "node tools/version/release-version.mjs"
+    "release-version": "node tools/version/release-version.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
@@ -20,6 +22,7 @@
     "eslint-plugin-tsdoc": "^0.4.0",
     "lefthook": "^2.3.2",
     "playwright": "1.64.1",
+    "prettier": "3.10.2",
     "typedoc": "^0.28.20",
     "typescript": "^5.8.0",
     "typescript-eslint": "^8.0.0"

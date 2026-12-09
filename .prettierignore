@@ -1,0 +1,19 @@
+# Prettier also skips what .gitignore lists (target/, dist/, node_modules/, gen/).
+pnpm-lock.yaml
+target/
+dist/
+apps/berth/src-tauri/gen/
+
+# Written by Rust tests (BERTH_BLESS=1, sky labels) or captured from Open-Meteo
+# byte for byte: a reformat would be a diff the next bless undoes.
+crates/*/tests/fixtures/
+
+# Copied from kl-ledge/design-system: keep its layout so the copy diffs cleanly.
+apps/berth/src/styles/tokens.css
+
+# Mockups are exported from the design tool, not edited by hand.
+docs/mockups/*.html
+
+# Prose: specs, ADRs, AGENTS.md and the CHANGELOG written by release-version
+# keep their own wrapping and tables.
+*.md
