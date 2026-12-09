@@ -14,9 +14,17 @@ if [ -z "$temp" ] || [ "$temp" = '%TEMP%' ]; then
 fi
 # Run the repository's bt.ps1: copy it over the Windows one when they differ, through a
 # temporary file and a rename, so that a bt running at the same time never reads half of it.
-dest="$(wslpath -u "$temp")/berth-trial/test"
+win="$(wslpath -u "$temp")"
+if [ -z "$win" ]; then
+  echo "bt: cannot map %TEMP% to a WSL path" >&2
+  exit 1
+fi
+dest="$win/berth-trial/test"
 if ! cmp -s "$here/bt.ps1" "$dest/bt.ps1"; then
-  mkdir -p "$dest" && cp "$here/bt.ps1" "$dest/bt.ps1.$$" && mv -f "$dest/bt.ps1.$$" "$dest/bt.ps1" ||
-    { echo "bt: cannot copy bt.ps1 to $dest" >&2; exit 1; }
+  if ! { mkdir -p "$dest" && cp "$here/bt.ps1" "$dest/bt.ps1.$$" && mv -f "$dest/bt.ps1.$$" "$dest/bt.ps1"; }; then
+    rm -f "$dest/bt.ps1.$$"
+    echo "bt: cannot copy bt.ps1 to $dest" >&2
+    exit 1
+  fi
 fi
 /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$temp\\berth-trial\\test\\bt.ps1" "$1" "${@:2}" | tr -d '\r'
