@@ -98,7 +98,7 @@ Date : 2026-12-09, même série que la section « Win+← et Win+→ avec le mod
 | 4 | AltGr+E | « € » tapé, aucun placement | « € » tapé, la fenêtre ne bouge pas |
 | 5 | Touches après la série | Aucune touche bloquée | Aucune |
 
-**Constat 3** : `RegisterHotKey` reçoit AltGr comme Ctrl Alt, car AltGr arrive à Windows comme Ctrl plus Alt droite. Correctif : PR #65 (une pression reçue avec Alt droite enfoncée ne place rien). Les touches D à K ne tapent rien sous AltGr en AZERTY belge, donc rien n'est perdu à la frappe.
+**Constat 3** : `RegisterHotKey` reçoit AltGr comme Ctrl Alt, car AltGr arrive à Windows comme Ctrl plus Alt droite. Correctif : PR #65 (une pression reçue avec Alt droite enfoncée ne place rien). Seul AltGr+E a été joué pour la frappe ; ce que tapent AltGr+D à K en AZERTY belge n'est pas vérifié.
 
 Reste à faire, banc interrompu à la demande du propriétaire (démo) :
 - AltGr après le correctif ;

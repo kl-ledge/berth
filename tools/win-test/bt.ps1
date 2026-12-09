@@ -92,7 +92,7 @@ switch ($cmd) {
   'wins' { $p = @(Get-Process -Name $a[0] -ErrorAction SilentlyContinue | ForEach-Object { [uint32]$_.Id }); if ($p.Count -eq 0) { 'aucun processus' } else { [W]::List([uint32[]]$p) } }
   'fg' { [W]::Desc([W]::GetForegroundWindow()) }
   'idle' { # [seuil en s] : secondes depuis la dernière entrée (toute entrée, injectée comprise) ; sous le seuil ou en cas d'échec, refus (code 1) ; seuil invalide, code 2
-    if ($a.Count -gt 0 -and $a[0] -notmatch '^\d{1,9}$') { "seuil invalide : $($a[0])"; exit 2 }
+    if ($a.Count -gt 0 -and $a[0] -notmatch '^[0-9]{1,9}$') { "seuil invalide : $($a[0])"; exit 2 }
     Add-Type -Name LastInput -Namespace BT -MemberDefinition @'
 [StructLayout(LayoutKind.Sequential)] public struct LII { public uint cbSize; public uint dwTime; }
 [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LII p);

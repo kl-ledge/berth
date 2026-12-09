@@ -126,9 +126,12 @@ Date : 2026-12-09, sur la machine du propriétaire. Build debug de main (a73abf8
 | # | Scénario | Attendu | Observé |
 |---|---|---|---|
 | 1 | Ctrl Alt ← (référence) | Moitié gauche | `(12,52 1902x2011)` |
-| 2 | Win+→ par le crochet | Moitié droite ; Démarrer fermé ; aucune touche bloquée | `(12,52)` → `(1926,52 1902x2011)`. La fenêtre de test garde le premier plan : Démarrer reste fermé (scénario 15 de l'ADR 0011, touche neutre injectée depuis le crochet). Aucune touche enfoncée après (`GetAsyncKeyState` sur Win, Maj, Ctrl, Alt, flèches et E8) |
+| 2 | Win+→ par le crochet | Moitié droite ; Démarrer fermé ; aucune touche bloquée | `(12,52)` → `(1926,52 1902x2011)`. La fenêtre de test garde le premier plan : Démarrer reste fermé, inféré du premier plan (scénario 15 de l'ADR 0011, touche neutre injectée depuis le crochet). Aucune touche enfoncée après (`GetAsyncKeyState` sur Win, Maj, Ctrl, Alt, flèches et E8) |
 | 3 | Win+← par le crochet | Moitié gauche ; Démarrer fermé | `(12,52 1902x2011)`, premier plan gardé, aucune touche enfoncée |
-| 4 | Win+← tenu 600 ms (trois répétitions), puis relâché | Un seul placement | Fenêtre restée à `(12,52 1902x2011)`, premier plan gardé, aucune touche enfoncée |
+| 4 | Win+← tenu 600 ms (trois répétitions), puis relâché | Un seul placement | Fenêtre restée à `(12,52 1902x2011)`, premier plan gardé, aucune touche enfoncée. **Preuve faible** : la fenêtre était déjà à gauche, un double placement donnerait le même rectangle. À rejouer depuis la moitié droite |
 | 5 | Win+Maj+←, puis Win+Maj+→ | La fenêtre change d'écran (Windows) | **La fenêtre ne change pas d'écran** : `(12,52 1902x2011)` après les deux. Le crochet laisse passer Win+Maj (test `win_with_shift_ctrl_or_alt_is_left_to_windows`). Reste à savoir si Windows agit sur un Win+Maj+flèche injecté : à comparer sous le Berth release, non joué |
 
-Reste à faire : le point 5, sous le Berth release puis au clavier physique si besoin.
+Reste à faire :
+- le point 5, sous le Berth release ;
+- le point 4, depuis la moitié droite ;
+- tout a été joué avec des touches injectées : un passage au clavier physique reste à faire.
