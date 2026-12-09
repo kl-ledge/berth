@@ -85,3 +85,22 @@ Glisser par la barre de titre, Ctrl enfoncé après le début du glisser, bouton
 - Ctrl+Alt+Y : les deux tiers de droite, à la place de T (#26), sur les deux écrans ; le journal ne doit montrer aucune ligne `hotkeys: cannot register Ctrl+Alt+Y`.
 - Un glisser avec Ctrl d'une fenêtre de navigateur et d'une fenêtre de l'Explorateur saisie par sa barre de titre.
 - Ctrl relâché avant le bouton, puis Échap, près d'un bord.
+
+## AltGr et Ctrl Alt Y avec le mode banc (issue #8)
+
+Date : 2026-12-09, même série que la section « Win+← et Win+→ avec le mode banc » de `lot-6.md`, même fenêtre de test. Disposition active : AZERTY belge (`fr-BE`, `0000080C`) ; A, Z, E injectés tapent bien « aze ». AltGr injecté comme Ctrl gauche plus Alt droite.
+
+| # | Scénario | Attendu | Observé |
+|---|---|---|---|
+| 1 | Ctrl Alt Y (#26) | Les deux tiers de droite | `(1288,52 2540x2011)` |
+| 2 | AltGr+D, F, G, R, Y | Aucun placement | **Défaut** : la fenêtre est placée comme par Ctrl Alt : D `(12,52 1264x2011)`, F `(1288,52 1264x2011)`, G `(2564,52 1264x2011)`, R `(12,52 2540x2011)`, Y `(1288,52 2540x2011)` |
+| 3 | AltGr+U, I, J, K | Aucun placement | **Défaut** : quarts `(12,52 1902x999)`, `(1926,52 1902x999)`, `(12,1063 1902x1000)`, `(1926,1063 1902x1000)` |
+| 4 | AltGr+E | « € » tapé, aucun placement | « € » tapé, la fenêtre ne bouge pas |
+| 5 | Touches après la série | Aucune touche bloquée | Aucune |
+
+**Constat 3** : `RegisterHotKey` reçoit AltGr comme Ctrl Alt, car AltGr arrive à Windows comme Ctrl plus Alt droite. Correctif : PR #65 (une pression reçue avec Alt droite enfoncée ne place rien). Les touches D à K ne tapent rien sous AltGr en AZERTY belge, donc rien n'est perdu à la frappe.
+
+Reste à faire, banc interrompu à la demande du propriétaire (démo) :
+- AltGr après le correctif ;
+- glisser avec Ctrl une fenêtre de navigateur (Edge, profil temporaire vide créé par le banc) et une fenêtre de l'Explorateur saisie par sa barre de titre (#9) ;
+- Ctrl relâché avant le bouton, puis Échap, près d'un bord (#9).

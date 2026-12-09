@@ -118,3 +118,17 @@ Date : 2026-12-08, sur la machine du propriétaire, avec la release installée e
 - Démarrer ne s'ouvre pas au relâchement de Win ;
 - aucune touche ne reste enfoncée ;
 - Win+Maj+← et → changent toujours la fenêtre d'écran.
+
+## Win+← et Win+→ avec le mode banc (issue #7)
+
+Date : 2026-12-09, sur la machine du propriétaire. Build debug de main (a73abf8) lancé avec `BERTH_BENCH_INJECTED_AS_PHYSICAL=1` : la ligne `placement: bench mode` est dans `berth.log`. Marge par défaut des réglages de banc. Fenêtre de test créée par le banc : `berth-bench-type`, un formulaire WinForms *per-monitor v2* avec un champ de texte, au premier plan et en topmost. Touches injectées avec `keybd_event` (codes de balayage, drapeau étendu pour Win et les flèches). Avant la série, le propriétaire était inactif depuis plus de 150 s ; avant chaque touche, aucune autre entrée depuis l'action précédente du banc, et la fenêtre de test au premier plan.
+
+| # | Scénario | Attendu | Observé |
+|---|---|---|---|
+| 1 | Ctrl Alt ← (référence) | Moitié gauche | `(12,52 1902x2011)` |
+| 2 | Win+→ par le crochet | Moitié droite ; Démarrer fermé ; aucune touche bloquée | `(12,52)` → `(1926,52 1902x2011)`. La fenêtre de test garde le premier plan : Démarrer reste fermé (scénario 15 de l'ADR 0011, touche neutre injectée depuis le crochet). Aucune touche enfoncée après (`GetAsyncKeyState` sur Win, Maj, Ctrl, Alt, flèches et E8) |
+| 3 | Win+← par le crochet | Moitié gauche ; Démarrer fermé | `(12,52 1902x2011)`, premier plan gardé, aucune touche enfoncée |
+| 4 | Win+← tenu 600 ms (trois répétitions), puis relâché | Un seul placement | Fenêtre restée à `(12,52 1902x2011)`, premier plan gardé, aucune touche enfoncée |
+| 5 | Win+Maj+←, puis Win+Maj+→ | La fenêtre change d'écran (Windows) | **La fenêtre ne change pas d'écran** : `(12,52 1902x2011)` après les deux. Le crochet laisse passer Win+Maj (test `win_with_shift_ctrl_or_alt_is_left_to_windows`). Reste à savoir si Windows agit sur un Win+Maj+flèche injecté : à comparer sous le Berth release, non joué |
+
+Reste à faire : le point 5, sous le Berth release puis au clavier physique si besoin.
