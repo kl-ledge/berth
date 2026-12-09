@@ -121,6 +121,10 @@ pub fn start(app: &AppHandle, snapping_off: bool) {
     }
     let handle = app.clone();
     let on_press = move |index: usize| {
+        // AltGr is Ctrl plus right Alt: Windows reports AltGr+D as Ctrl Alt D.
+        if !keys::chord_is_meant(berth_shell::right_alt_held()) {
+            return;
+        }
         if let Some(&key) = PlaceKey::ALL.get(index) {
             press(&handle, key);
         }

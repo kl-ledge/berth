@@ -20,6 +20,13 @@ pub fn ctrl_held() -> bool {
     ctrl_from(down(VK_CONTROL), down(VK_RMENU))
 }
 
+/// Whether the right Alt key is held now: with Ctrl, that is AltGr on the layouts that have
+/// it.
+pub fn right_alt_held() -> bool {
+    // SAFETY: GetAsyncKeyState takes a key code by value; the high bit says it is down.
+    unsafe { GetAsyncKeyState(i32::from(VK_RMENU.0)) < 0 }
+}
+
 /// Ctrl as Berth counts it, from the state of Ctrl and of right Alt.
 fn ctrl_from(ctrl: bool, right_alt: bool) -> bool {
     ctrl && !right_alt
