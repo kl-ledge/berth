@@ -50,5 +50,6 @@ Never edit a version by hand: `pnpm release-version --check` (in CI) fails when 
 - Conventional Commits in English, lowercase type, no scope (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`). commitlint checks it in the `commit-msg` hook; `pnpm exec commitlint --from origin/main` checks a whole branch.
 - One concern per pull request.
 - Run `pnpm format` before committing TypeScript, JavaScript, JSON, CSS, HTML or YAML; `pnpm format:check` is what the CI and the hook run. Markdown is not formatted.
+- A commit that only reformats stays alone, and its full hash goes into `.git-blame-ignore-revs` once it is on `main`. To have `git blame` skip those commits locally, run once `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 - Fill the template: what ran, and what did not (Windows tests, `tools/check.sh`, the bench).
 - A reviewer reads every pull request; wait for the review before merging.

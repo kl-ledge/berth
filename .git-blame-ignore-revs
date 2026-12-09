@@ -1,0 +1,6 @@
+# Commits that only reformat, skipped by `git blame` (GitHub reads this file;
+# locally, run once: git config blame.ignoreRevsFile .git-blame-ignore-revs).
+# Full hashes, one per line, each under a comment that names it.
+
+# chore: format the tree with prettier (#60)
+d61995d8e8b0a45be485adc6caadb076fc4b8a54
