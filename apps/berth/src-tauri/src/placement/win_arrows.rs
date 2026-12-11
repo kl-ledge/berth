@@ -1,4 +1,5 @@
-//! Win+← and Win+→: which key events the keyboard hook swallows, and which place.
+//! Win+arrows: which key events the keyboard hook swallows, and which way they send the
+//! window.
 //!
 //! It is pure: [`WinArrows::verdict`] reads one key event and answers, keeping each
 //! arrow's state and whether Win's release needs the neutral key. It installs no hook and
@@ -10,22 +11,25 @@
 //! only when its press was, or the application would keep the key down.
 //! Source: <https://learn.microsoft.com/windows/win32/api/winuser/ns-winuser-kbdllhookstruct>
 //!
-//! Win+↑ and Win+↓ are not here: Windows still handles them while its snapping is off.
+//! Win+↑ and Win+↓ are here too since the owner asked the four arrows to change screen
+//! (`berth_core::placement::step`): Windows would maximize and minimize instead.
 //!
 //! Injected events pass, so that no program can place a window through the hook, and so
 //! that Berth's own neutral key is never read. A debug build started with
 //! [`BENCH_ENV`] at `1` reads them as physical instead ([`bench_mode`]), so that the
-//! Windows bench can play Win+← and → with `SendInput`. A release build never does.
+//! Windows bench can play the Win+arrows with `SendInput`. A release build never does.
 
 use std::ffi::OsStr;
 
-use berth_core::placement::PlaceKey;
+use berth_core::placement::Direction;
 use berth_shell::KeyEvent;
 
 // Virtual-key codes.
 // Source: <https://learn.microsoft.com/windows/win32/inputdev/virtual-key-codes>
 const VK_LEFT: u16 = 0x25;
+const VK_UP: u16 = 0x26;
 const VK_RIGHT: u16 = 0x27;
+const VK_DOWN: u16 = 0x28;
 const VK_LWIN: u16 = 0x5B;
 const VK_RWIN: u16 = 0x5C;
 
@@ -48,8 +52,8 @@ pub enum Verdict {
     Pass,
     /// Keep it from every other application.
     Swallow,
-    /// Keep it, and put the window in front in this place.
-    SwallowAndPlace(PlaceKey),
+    /// Keep it, and send the window in front this way.
+    SwallowAndStep(Direction),
     /// Win's release after a swallowed Win+arrow: send the neutral key first, then let it
     /// through, or Windows reads a lone Win press and opens Start.
     PassAfterNeutralKey,
@@ -73,6 +77,8 @@ enum Arrow {
 pub struct WinArrows {
     left: Arrow,
     right: Arrow,
+    up: Arrow,
+    down: Arrow,
     masked: bool,
     injected_as_physical: bool,
 }
@@ -88,9 +94,9 @@ impl WinArrows {
     }
 
     /// The verdict on `event`. `placeable` says whether Berth may place the window in
-    /// front; it is asked only for a Win+← or Win+→ press, the one case that needs it.
+    /// front; it is asked only for a Win+arrow press, the one case that needs it.
     ///
-    /// - Win+← or Win+→ pressed while that arrow was up, with neither Shift, Ctrl nor
+    /// - A Win+arrow pressed while that arrow was up, with neither Shift, Ctrl nor
     ///   Alt, on a window Berth may place: swallowed and placed. Its repeats and its
     ///   release are swallowed and place nothing more.
     /// - An arrow whose press passed: its repeats and its release pass, Win or not.
@@ -103,9 +109,11 @@ impl WinArrows {
         if event.injected && !self.injected_as_physical {
             return Verdict::Pass;
         }
-        let (arrow, key) = match event.key {
-            VK_LEFT => (&mut self.left, PlaceKey::LeftHalf),
-            VK_RIGHT => (&mut self.right, PlaceKey::RightHalf),
+        let (arrow, direction) = match event.key {
+            VK_LEFT => (&mut self.left, Direction::Left),
+            VK_RIGHT => (&mut self.right, Direction::Right),
+            VK_UP => (&mut self.up, Direction::Up),
+            VK_DOWN => (&mut self.down, Direction::Down),
             VK_LWIN | VK_RWIN => return self.win(event),
             _ => return Verdict::Pass,
         };
@@ -127,7 +135,7 @@ impl WinArrows {
         }
         *arrow = Arrow::Swallowed;
         self.masked = true;
-        Verdict::SwallowAndPlace(key)
+        Verdict::SwallowAndStep(direction)
     }
 
     /// The verdict on a Win key event: always passed, after the neutral key when it
