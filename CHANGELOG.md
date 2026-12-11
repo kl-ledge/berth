@@ -2,6 +2,12 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.5.0 - 2026-12-11
+
+### Features
+
+- System widget, GPU load: reads Windows GPU engine utilization every 2 s (matching Task Manager's busiest engine) with a 2-minute history. Shown as a GPU row on the small tile, a second sparkline alongside CPU on the wide tile, and a GPU readout in the top bar that turns amber from 90 % (#75).
+
 ## 0.4.1 - 2026-12-11
 
 ### Fixes
