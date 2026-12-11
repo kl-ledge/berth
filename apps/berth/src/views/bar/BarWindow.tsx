@@ -8,7 +8,7 @@ import { Status } from "./Status";
 import { Tray } from "./tray/Tray";
 import { useBarGlass } from "./useBarGlass";
 import { useOpenMenu } from "./useOpenMenu";
-import { BarWidgets, barWidgetsOf } from "./BarWidgets";
+import { BarWidgets, shownBarWidgets } from "./BarWidgets";
 import "./bar.css";
 
 /** What a screen's brightness is until Rust has read it. */
@@ -53,7 +53,7 @@ export function BarWindow() {
       <div
         className="berth-bar"
         data-glass={glass ? "on" : undefined}
-        data-widgets={snapshot && barWidgetsOf(snapshot.settings.barWidgets).length > 0 ? "on" : undefined}
+        data-widgets={snapshot && shownBarWidgets(snapshot).length > 0 ? "on" : undefined}
         style={{ zoom: pct / 100 }}
       >
         {snapshot ? (

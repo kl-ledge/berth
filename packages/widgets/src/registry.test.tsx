@@ -51,9 +51,11 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("c
     }
   });
 
-  test("renders its bar view, when it has one, from the fixture's data", () => {
+  test("renders its bar view, when it has one and something to show, from the fixture's data", () => {
     if (!manifest.Bar) return;
     const data = manifest.select(fixture as unknown as Snapshot);
+    // A widget with nothing to show (music without a session) is left out of the bar.
+    if (manifest.barHidden?.(data)) return;
     const view = render(<manifest.Bar data={data} now={new Date(2026, 11, 7, 10, 0)} />);
     expect(view.container.firstChild).not.toBeNull();
     view.unmount();

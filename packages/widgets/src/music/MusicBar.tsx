@@ -1,28 +1,39 @@
-import { BarItem, BarText, barCaption } from "../BarItem";
+import type { CSSProperties } from "react";
+import { BarItem, BarText } from "../BarItem";
 import type { MediaState } from "../snapshot";
 import type { BarWidgetProps } from "../types";
-import { PlayButton } from "./controls";
+import { useArt } from "./useArt";
+
+/** How wide « Titre · Artiste » may grow before it is cut, in pixels: room for most
+ * titles with their artist on a landscape screen; a shorter bar cuts it earlier anyway. */
+const TEXT_MAX = 400;
+
+/** The cover in the bar: 18 px, the bar's small radius. */
+const COVER: CSSProperties = { flex: "none", display: "block", width: 18, height: 18, borderRadius: 4 };
 
 /**
- * The music widget in the top bar: the play/pause button, then « Titre · Artiste » cut
- * at 240 px; « Rien en lecture » without a media session.
+ * The music widget in the top bar: the cover, then « Titre · Artiste » cut at 400 px. It
+ * only shows what plays: no transport button (the tile has them), and nothing at all
+ * without a media session, which the manifest's `barHidden` keeps out of the bar.
  * @param props - The snapshot's media state, `null` when nothing plays.
- * @returns The bar item.
+ * @returns The bar item, or nothing.
  */
 export function MusicBar({ data }: BarWidgetProps<MediaState | null>) {
-  if (!data) {
-    return (
-      <BarItem label="Musique">
-        <PlayButton playing={false} enabled={false} px={20} icon={10} />
-        <span style={barCaption}>Rien en lecture</span>
-      </BarItem>
-    );
-  }
+  const url = useArt(data?.artId ?? null);
+  if (!data) return null;
   const line = data.artist ? `${data.title} · ${data.artist}` : data.title;
   return (
     <BarItem label="Musique" title={line}>
-      <PlayButton playing={data.playing} enabled px={20} icon={10} />
-      <BarText text={line} maxWidth={240} />
+      {url ? (
+        <img src={url} alt="" draggable={false} style={{ ...COVER, objectFit: "cover" }} />
+      ) : (
+        <span
+          aria-hidden="true"
+          data-testid="bar-art-placeholder"
+          style={{ ...COVER, background: "var(--at-raise)", boxShadow: "inset 0 0 0 1px var(--at-line2)" }}
+        />
+      )}
+      <BarText text={line} maxWidth={TEXT_MAX} />
     </BarItem>
   );
 }

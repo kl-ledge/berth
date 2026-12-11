@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { WidgetActionsContext, type WidgetActions } from "./actions";
 import { AircraftBar } from "./aircraft/AircraftBar";
 import type { AircraftView, Plane } from "./aircraft/parse";
+import { musicManifest } from "./music/manifest";
 import { MusicBar } from "./music/MusicBar";
 import { NetworkBar } from "./network/NetworkBar";
 import { SystemBar } from "./system/SystemBar";
@@ -12,23 +13,31 @@ afterEach(cleanup);
 
 const NOW = new Date(2026, 11, 11, 10, 0);
 
-test("music shows title and artist, and its button sends play/pause", () => {
-  const mediaCommand = vi.fn();
-  const actions = { mediaCommand } as unknown as WidgetActions;
-  render(
+test("music shows its cover, title and artist, and no button", async () => {
+  const mediaArt = vi.fn(() => Promise.resolve("data:image/png;base64,AAAA"));
+  const actions = { mediaArt } as unknown as WidgetActions;
+  const { container } = render(
     <WidgetActionsContext.Provider value={actions}>
-      <MusicBar data={{ title: "Titre", artist: "Artiste", playing: true, positionMs: 0, durationMs: 1, artId: null }} now={NOW} />
+      <MusicBar data={{ title: "Titre", artist: "Artiste", playing: true, positionMs: 0, durationMs: 1, artId: "art-1" }} now={NOW} />
     </WidgetActionsContext.Provider>,
   );
   expect(screen.getByText("Titre · Artiste")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-  expect(mediaCommand).toHaveBeenCalledWith("playPause");
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(mediaArt).toHaveBeenCalledWith("art-1");
+  await waitFor(() => expect(container.querySelector('img[src="data:image/png;base64,AAAA"]')).not.toBeNull());
 });
 
-test("music without a session says so, its button off", () => {
-  render(<MusicBar data={null} now={NOW} />);
-  expect(screen.getByText("Rien en lecture")).toBeTruthy();
-  expect((screen.getByRole("button", { name: "Lecture" }) as HTMLButtonElement).disabled).toBe(true);
+test("music without a cover shows a placeholder square", () => {
+  render(<MusicBar data={{ title: "Titre", artist: "", playing: false, positionMs: 0, durationMs: 1, artId: null }} now={NOW} />);
+  expect(screen.getByText("Titre")).toBeTruthy();
+  expect(screen.getByTestId("bar-art-placeholder")).toBeTruthy();
+});
+
+test("music without a session draws nothing, and the manifest hides it from the bar", () => {
+  const { container } = render(<MusicBar data={null} now={NOW} />);
+  expect(container.firstChild).toBeNull();
+  expect(musicManifest.barHidden?.(null)).toBe(true);
+  expect(musicManifest.barHidden?.({ title: "T", artist: "A", playing: false, positionMs: 0, durationMs: 1, artId: null })).toBe(false);
 });
 
 test("network shows both rates, or offline", () => {

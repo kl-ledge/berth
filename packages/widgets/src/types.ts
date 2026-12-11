@@ -39,4 +39,9 @@ export interface WidgetManifest<D = unknown> {
    * a tile of the widget is placed.
    */
   Bar?: ComponentType<BarWidgetProps<D>>;
+  /**
+   * Whether the bar view has nothing to show for `data`; the bar then leaves the widget
+   * out, separator included, until it has. Absent: always shown.
+   */
+  barHidden?(data: D): boolean;
 }
