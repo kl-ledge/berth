@@ -4,7 +4,7 @@
 //! `thirds` cuts a zone in thirds along the screen's orientation; `zone`
 //! decides where a window may go and what each place covers; `frame` converts
 //! between visible frames and the outer rectangle Windows wants; `plan` ties
-//! them together for one window; `edges` says which place each screen edge
+//! them together for one window; `step` says where a Win+arrow sends it; `edges` says which place each screen edge
 //! gives a dragged window, `drop` which place a pointer gives under Ctrl, `cells`
 //! cuts the free zone into the pieces drawn under Ctrl, and `drag` follows one
 //! drag. Nothing here touches Windows or Tauri, and nothing moves a window.
@@ -15,6 +15,7 @@ mod drop;
 mod edges;
 mod frame;
 mod plan;
+mod step;
 mod thirds;
 mod zone;
 
@@ -24,6 +25,7 @@ pub use drop::{drop_zone, drop_zone_at, screen_at};
 pub use edges::{edge_px, zone_at, DragZone};
 pub use frame::{fixed_in, outer_for, screen_of};
 pub use plan::{place_frame, plan_move, Move, WindowState};
+pub use step::{step, Direction, Step};
 pub use thirds::Orientation;
 pub use zone::{free_zone, margin_px, target_rect, PlaceKey};
 

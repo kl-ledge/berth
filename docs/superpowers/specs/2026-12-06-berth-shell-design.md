@@ -186,7 +186,7 @@ Rien n'est envoyé hors de la machine, sauf quand on choisit la ligne Web. Si le
 ### Ouverture
 
 - **Alt+Espace**, raccourci global enregistré par Berth (`RegisterHotKey`), et « Rechercher », avec le raccourci affiché, dans le menu Berth, entre « Réglages de Berth… » et la Corbeille, comme dans la maquette. Alt+Espace quand le panneau est ouvert le ferme.
-- La touche Windows seule et Win+S restent à Windows : la recherche n'installe pas de crochet clavier (le seul crochet de Berth ne prend que Win+← et Win+→, voir « Fenêtres »).
+- La touche Windows seule et Win+S restent à Windows : la recherche n'installe pas de crochet clavier (le seul crochet de Berth ne prend que Win+← → ↑ ↓, voir « Fenêtres »).
 - Réglages › Général : un interrupteur « Ouvrir la recherche avec Alt+Espace », activé par défaut. Si une autre application tient déjà Alt+Espace, une ligne le dit sous l'interrupteur : « Alt+Espace est déjà utilisé par une autre application. » L'entrée du menu Berth reste toujours disponible.
 
 ### Affichage
@@ -243,7 +243,8 @@ Mes choix pour le lot 1, à corriger si besoin :
 ## Fenêtres (demande du propriétaire)
 
 - Placement au clavier dans la zone libre entre la barre et le dock, avec une marge réglable (0 à 24 px, 10 par défaut) autour et entre les fenêtres : moitiés (Ctrl Alt ← →), remplir (Ctrl Alt ↑), centrer (Ctrl Alt ↓), quarts (Ctrl Alt U I J K), tiers (Ctrl Alt D F G) et deux tiers (Ctrl Alt R Y), empilés de haut en bas sur un écran vertical, côte à côte sinon. Page « Fenêtres » des réglages.
-- Win+← et Win+→ posent aussi les moitiés tant que Berth a coupé l'ancrage de Windows (qui les coupe avec lui) ; Berth les prend par un crochet clavier, Explorer refusant de les céder. Win+↑ et Win+↓ restent à Windows, qui les traite encore. Détail : ADR 0011.
+- Win+← et Win+→ posent aussi les moitiés tant que Berth a coupé l'ancrage de Windows (qui les coupe avec lui) ; Berth les prend par un crochet clavier, Explorer refusant de les céder. Détail : ADR 0011.
+- Les quatre Win+flèches changent aussi d'écran (demande du propriétaire, 2026-12-11). Win+← pose la moitié gauche, Win+→ la moitié droite, Win+↑ remplit, Win+↓ centre. Une fenêtre déjà à cette place passe à l'écran voisin dans ce sens : Win+→ depuis la moitié droite la pose dans la moitié gauche de l'écran de droite, Win+← depuis la moitié gauche dans la moitié droite de l'écran de gauche, Win+↑ depuis une fenêtre remplie ou agrandie remplit l'écran du dessus, Win+↓ depuis le centre la centre sur l'écran du dessous. Sans écran dans ce sens, elle ne bouge pas. Win+↑ n'agrandit plus et Win+↓ ne réduit plus tant que Berth tourne ; avec Maj, Ctrl ou Alt, les Win+flèches restent à Windows.
 - Placement à la souris (décidé par le propriétaire le 2026-12-07) :
   - glisser une fenêtre par sa barre de titre vers le bord gauche ou droit la pose en moitié sur un écran horizontal, vers un coin en quart, vers le haut la remplit ;
   - sur un écran vertical, le bord gauche ou droit propose le tiers à hauteur du pointeur ; les coins (le huitième haut et bas) gardent les quarts ;

@@ -46,12 +46,12 @@ fn win_left_and_win_right_place_the_window_in_front() {
     let mut arrows = WinArrows::default();
     assert_eq!(
         arrows.verdict(down(LEFT, WIN), placeable),
-        Verdict::SwallowAndPlace(PlaceKey::LeftHalf)
+        Verdict::SwallowAndStep(Direction::Left)
     );
     let mut arrows = WinArrows::default();
     assert_eq!(
         arrows.verdict(down(RIGHT, WIN), placeable),
-        Verdict::SwallowAndPlace(PlaceKey::RightHalf)
+        Verdict::SwallowAndStep(Direction::Right)
     );
 }
 
@@ -80,7 +80,7 @@ fn a_held_arrow_repeats_swallowed_without_placing_again() {
     assert_eq!(arrows.verdict(up(LEFT, WIN), placeable), Verdict::Swallow);
     assert_eq!(
         arrows.verdict(down(LEFT, WIN), placeable),
-        Verdict::SwallowAndPlace(PlaceKey::LeftHalf)
+        Verdict::SwallowAndStep(Direction::Left)
     );
 }
 
@@ -90,7 +90,7 @@ fn the_other_arrow_while_one_is_held_places_too() {
     arrows.verdict(down(LEFT, WIN), placeable);
     assert_eq!(
         arrows.verdict(down(RIGHT, WIN), placeable),
-        Verdict::SwallowAndPlace(PlaceKey::RightHalf)
+        Verdict::SwallowAndStep(Direction::Right)
     );
     assert_eq!(arrows.verdict(up(LEFT, WIN), placeable), Verdict::Swallow);
     assert_eq!(arrows.verdict(up(RIGHT, WIN), placeable), Verdict::Swallow);
@@ -117,11 +117,31 @@ fn win_with_shift_ctrl_or_alt_is_left_to_windows() {
 }
 
 #[test]
-fn win_up_and_win_down_are_left_to_windows() {
+fn win_up_and_win_down_step_too() {
     let mut arrows = WinArrows::default();
-    assert_eq!(arrows.verdict(down(UP, WIN), placeable), Verdict::Pass);
-    assert_eq!(arrows.verdict(down(DOWN, WIN), placeable), Verdict::Pass);
-    assert_eq!(arrows.verdict(up(LWIN, NONE), placeable), Verdict::Pass);
+    assert_eq!(
+        arrows.verdict(down(UP, WIN), placeable),
+        Verdict::SwallowAndStep(Direction::Up)
+    );
+    assert_eq!(
+        arrows.verdict(down(DOWN, WIN), placeable),
+        Verdict::SwallowAndStep(Direction::Down)
+    );
+    assert_eq!(arrows.verdict(up(UP, WIN), placeable), Verdict::Swallow);
+    assert_eq!(arrows.verdict(up(DOWN, WIN), placeable), Verdict::Swallow);
+    assert_eq!(
+        arrows.verdict(up(LWIN, NONE), placeable),
+        Verdict::PassAfterNeutralKey
+    );
+}
+
+#[test]
+fn win_up_with_shift_is_left_to_windows() {
+    // Win+Shift+↑ stretches a window to the screen's height in Windows.
+    let mut arrows = WinArrows::default();
+    let shifted = Modifiers { shift: true, ..WIN };
+    assert_eq!(arrows.verdict(down(UP, shifted), placeable), Verdict::Pass);
+    assert_eq!(arrows.verdict(up(UP, shifted), placeable), Verdict::Pass);
 }
 
 #[test]
@@ -192,7 +212,7 @@ fn a_plain_arrow_press_and_release_pass_then_win_left_places() {
     assert_eq!(arrows.verdict(up(LEFT, NONE), placeable), Verdict::Pass);
     assert_eq!(
         arrows.verdict(down(LEFT, WIN), placeable),
-        Verdict::SwallowAndPlace(PlaceKey::LeftHalf)
+        Verdict::SwallowAndStep(Direction::Left)
     );
 }
 
@@ -273,7 +293,7 @@ fn the_bench_mode_reads_injected_keys_as_physical_ones() {
     let mut arrows = WinArrows::new(true);
     assert_eq!(
         arrows.verdict(injected(down(LEFT, WIN)), placeable),
-        Verdict::SwallowAndPlace(PlaceKey::LeftHalf)
+        Verdict::SwallowAndStep(Direction::Left)
     );
     assert_eq!(
         arrows.verdict(injected(up(LEFT, WIN)), placeable),
@@ -297,7 +317,7 @@ fn the_bench_mode_mixes_physical_and_injected_keys() {
     assert_eq!(arrows.verdict(down(LWIN, NONE), placeable), Verdict::Pass);
     assert_eq!(
         arrows.verdict(injected(down(LEFT, WIN)), placeable),
-        Verdict::SwallowAndPlace(PlaceKey::LeftHalf)
+        Verdict::SwallowAndStep(Direction::Left)
     );
     assert_eq!(
         arrows.verdict(injected(up(LEFT, WIN)), placeable),

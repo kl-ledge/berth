@@ -6,12 +6,12 @@
 //! restored, the drag ([`drag`]) through [`place_on`], which names the pointer's screen
 //! and never waits. The geometry is `berth-core::placement`'s; the Win32 calls are
 //! `berth-shell`'s. It keeps no state of its own besides the registered shortcuts, the
-//! keyboard hook of Win+← and Win+→ ([`win_hook`]), the drag's session and zones, the window in
+//! keyboard hook of the Win+arrows ([`win_hook`]), the drag's session and zones, the window in
 //! front ([`front`], which tells the core when a window in front is maximized or
 //! restored).
 //!
 //! Lock rule: a press runs on the hotkey thread (Ctrl Alt) or the `placement-win-arrows`
-//! thread (Win+← →) and takes the core lock only to read the margin and the dock strip;
+//! thread (Win+arrows) and takes the core lock only to read the margin and the dock strip;
 //! no Win32 call happens under it.
 
 pub mod arranging;
@@ -26,7 +26,7 @@ mod zones;
 use std::time::Duration;
 
 use berth_core::layout::{MonitorId, MonitorInfo, Rect};
-use berth_core::placement::{plan_move, screen_of, PlaceKey, WindowState};
+use berth_core::placement::{plan_move, screen_of, step, Direction, PlaceKey, WindowState};
 use berth_shell::{HotkeySet, WindowGeometry, WindowHandle};
 use tauri::{AppHandle, Manager};
 
@@ -44,7 +44,7 @@ const RESTORE_WAIT: Duration = Duration::from_millis(300);
 /// Gives up on a window Berth may not place (see [`berth_shell::placeable`]) or that no
 /// longer exists. A maximized window is restored first and its restored geometry read
 /// again, which may block up to [`RESTORE_WAIT`]: call it off the main thread (the hotkey
-/// thread, the Win+← → thread, or a blocking task for the menu). It never sends the
+/// thread, the Win+arrows thread, or a blocking task for the menu). It never sends the
 /// window a message, so a frozen application costs that bound and no more.
 pub fn place(app: &AppHandle, window: WindowHandle, key: PlaceKey) {
     place_in(app, window, key, None, true);
@@ -106,14 +106,13 @@ fn place_in(
 }
 
 /// Registers the placement shortcuts and keeps them as managed state, for the app's life,
-/// then installs the drag's hook ([`drag::start`]) and the keyboard hook of Win+← and
-/// Win+→ ([`win_hook::start`]). Records in the core the shortcuts that could not be
+/// then installs the drag's hook ([`drag::start`]) and the keyboard hook of the
+/// Win+arrows ([`win_hook::start`]). Records in the core the shortcuts that could not be
 /// registered (all of them when the set itself fails), then publishes.
 ///
 /// `snapping_off` is [`arranging::take_over`]'s answer. While Windows' snapping is still
-/// on, the drag and Win+← → are left to Windows, as two snapping systems on one drag
-/// would fight; the Ctrl Alt chords are registered in every case. Win+↑ and Win+↓ are
-/// always Windows': it still handles them with snapping off.
+/// on, the drag and the Win+arrows are left to Windows, as two snapping systems on one
+/// drag would fight; the Ctrl Alt chords are registered in every case.
 /// Blocks while the hotkey thread registers: call it at start, never from a press.
 pub fn start(app: &AppHandle, snapping_off: bool) {
     if !snapping_off {
@@ -189,18 +188,49 @@ fn planning_geometry(
     reread()
 }
 
-/// Ends any drag session and closes its preview, and removes the keyboard hook of Win+←
-/// and Win+→, at the exit. Main thread only.
+/// Ends any drag session and closes its preview, and removes the keyboard hook of the
+/// Win+arrows, at the exit. Main thread only.
 pub fn stop() {
     drag::stop();
     win_hook::stop();
 }
 
-/// Puts the window in front in `key`'s place: a Ctrl Alt shortcut, or Win+← and Win+→.
+/// Puts the window in front in `key`'s place: a Ctrl Alt shortcut.
 fn press(app: &AppHandle, key: PlaceKey) {
     if let Some(window) = berth_shell::foreground_window() {
         place(app, window, key);
     }
+}
+
+/// Sends the window in front `direction`'s way: a Win+arrow. Its arrow's place on its own
+/// screen, or the next screen that way when it is already there
+/// ([`berth_core::placement::step`]). The decision reads the window before a maximized
+/// one is restored, then the move takes [`place`]'s path, on the screen chosen, and may
+/// wait as it does: call it off the main thread.
+fn step_press(app: &AppHandle, direction: Direction) {
+    let Some(window) = berth_shell::foreground_window() else {
+        return;
+    };
+    if !berth_shell::placeable(window) {
+        return;
+    }
+    let Some(geometry) = berth_shell::window_geometry(window) else {
+        return;
+    };
+    let shared = app.state::<Shared>();
+    let (gap, dock) = {
+        let core = shared.lock();
+        (core.window_gap(), core.dock_strip())
+    };
+    let monitors: Vec<MonitorInfo> = berth_shell::monitors()
+        .iter()
+        .map(app::monitor_info)
+        .collect();
+    let Some(planned) = step(direction, &window_state(&geometry), &monitors, dock, gap) else {
+        return;
+    };
+    let screen = monitors[planned.monitor].id.clone();
+    place_in(app, window, planned.key, Some(&screen), true);
 }
 
 /// The places of the shortcuts Windows refused, from their `taken` indices in

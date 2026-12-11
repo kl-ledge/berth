@@ -1,7 +1,7 @@
 //! The placement shortcuts: which chord does what.
 //!
 //! It registers nothing and touches no window: [`super::start`] registers the chords, and
-//! a press is carried out by [`super`]. Win+← and Win+→ are not chords: Explorer holds
+//! a press is carried out by [`super`]. The Win+arrows are not chords: Explorer holds
 //! them, so a keyboard hook takes them ([`super::win_hook`]).
 
 use berth_core::placement::PlaceKey;
