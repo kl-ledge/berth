@@ -2,6 +2,12 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.4.1 - 2026-12-11
+
+### Fixes
+
+- Top bar, music: with nothing playing the widget leaves the bar, separator included, instead of « Rien en lecture ». It no longer has a play/pause button; it shows the cover before « Titre · Artiste », which may now take up to 400 px instead of 240 (#73).
+
 ## 0.4.0 - 2026-12-11
 
 ### Features
