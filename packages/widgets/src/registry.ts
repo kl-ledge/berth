@@ -25,6 +25,14 @@ export const registry: readonly WidgetManifest[] = [
 ];
 
 /**
+ * The widgets that have a view for the top bar, in registry order.
+ * @returns Their manifests.
+ */
+export function barManifests(): WidgetManifest[] {
+  return registry.filter((manifest) => manifest.Bar !== undefined);
+}
+
+/**
  * Finds the manifest of a widget kind.
  * @param kind - The kind to look up.
  * @returns Its manifest, or `undefined` while no widget of that kind exists.

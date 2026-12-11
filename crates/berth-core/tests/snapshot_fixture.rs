@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use berth_core::core::Core;
 use berth_core::dock::{AppKey, DockEntry, RunningApp};
-use berth_core::layout::{MonitorId, MonitorInfo, Rect};
+use berth_core::layout::{MonitorId, MonitorInfo, Rect, WidgetKind};
 use berth_core::settings::Settings;
 
 fn fixture_path() -> PathBuf {
@@ -58,6 +58,10 @@ fn snapshot_matches_fixture() {
             "Bloc-notes",
             "C:\\Windows\\notepad.exe",
         ),
+    ];
+    settings.bar_widgets = vec![
+        WidgetKind::from_static("music"),
+        WidgetKind::from_static("network"),
     ];
     let mut core = Core::new(settings, vec![monitor], "0.1.0");
     let terminal = AppKey("aumid:microsoft.windowsterminal_8wekyb3d8bbwe!app".into());

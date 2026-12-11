@@ -1,6 +1,7 @@
 import type { WidgetManifest } from "../types";
 import { parseSystem, type SystemData } from "./parse";
 import { System } from "./System";
+import { SystemBar } from "./SystemBar";
 
 /** The system widget: fed by the `system` source through `snapshot.widgets`. */
 export const systemManifest: WidgetManifest<SystemData | null> = {
@@ -11,4 +12,5 @@ export const systemManifest: WidgetManifest<SystemData | null> = {
   select: (snapshot) => parseSystem(snapshot.widgets.system),
   parse: parseSystem,
   Component: System,
+  Bar: SystemBar,
 };

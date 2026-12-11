@@ -93,6 +93,22 @@
   font-weight: 500;
 }
 
+.berth-small:disabled {
+  opacity: 0.4;
+}
+
+/* The bar widget rows: the two moves, then the switch. */
+.berth-bar-widget-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.berth-bar-widget-actions .berth-switch {
+  margin-left: 8px;
+}
+
 .berth-small:hover {
   border-color: var(--at-line3);
 }

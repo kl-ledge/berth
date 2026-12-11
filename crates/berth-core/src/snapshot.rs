@@ -46,6 +46,8 @@ pub struct SettingsView {
     pub window_gap: u16,
     /// The aircraft widget's settings, without its key.
     pub aircraft: crate::aircraft::AircraftSettingsView,
+    /// Widgets shown in the middle of the top bar, in bar order.
+    pub bar_widgets: Vec<WidgetKind>,
 }
 
 /// Whether the search shortcut is registered.

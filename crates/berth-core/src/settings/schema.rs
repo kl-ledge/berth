@@ -123,6 +123,8 @@ pub struct Settings {
     pub window_gap: u16,
     /// The aircraft widget's position, radius and adsb.lol key.
     pub aircraft: AircraftSettings,
+    /// Widgets shown in the middle of the top bar, in bar order, independent of the tiles.
+    pub bar_widgets: Vec<WidgetKind>,
 }
 
 impl Default for Settings {
@@ -146,6 +148,7 @@ impl Default for Settings {
             search_hotkey: true,
             window_gap: WINDOW_GAP_DEFAULT,
             aircraft: AircraftSettings::default(),
+            bar_widgets: Vec::new(),
         }
     }
 }
@@ -178,7 +181,8 @@ impl Settings {
         }
     }
 
-    /// Returns the settings with the scale, gap and aircraft fields brought into their ranges.
+    /// Returns the settings with the scale, gap and aircraft fields brought into their ranges,
+    /// and the bar's widgets cleaned ([`bar_widgets`]).
     pub fn clamped(mut self) -> Settings {
         self.widget_pct = self.widget_pct.clamp(WIDGET_PCT_MIN, WIDGET_PCT_MAX);
         self.bar_pct = self.bar_pct.clamp(BAR_PCT_MIN, BAR_PCT_MAX);
@@ -186,8 +190,27 @@ impl Settings {
         self.dock_gap = self.dock_gap.clamp(DOCK_GAP_MIN, DOCK_GAP_MAX);
         self.window_gap = self.window_gap.clamp(WINDOW_GAP_MIN, WINDOW_GAP_MAX);
         self.aircraft = self.aircraft.clamped();
+        self.bar_widgets = bar_widgets(self.bar_widgets);
         self
     }
+}
+
+/// The most widgets the top bar holds; past it the list is cut, which only a hand-edited
+/// file reaches (the settings page offers fewer kinds).
+pub const BAR_WIDGETS_MAX: usize = 8;
+
+/// `kinds` without invalid names (a hand-edited file) or repeats, first one kept, cut at
+/// [`BAR_WIDGETS_MAX`]. A kind no view knows is kept: the bar skips it, and a later build
+/// may know it.
+pub fn bar_widgets(kinds: Vec<WidgetKind>) -> Vec<WidgetKind> {
+    let mut kept: Vec<WidgetKind> = Vec::new();
+    for kind in kinds {
+        if WidgetKind::parse(kind.as_str()).is_some() && !kept.contains(&kind) {
+            kept.push(kind);
+        }
+    }
+    kept.truncate(BAR_WIDGETS_MAX);
+    kept
 }
 
 #[cfg(test)]

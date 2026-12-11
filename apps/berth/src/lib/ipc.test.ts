@@ -15,6 +15,7 @@ test("every bar command has an intent with its own argument names", async () => 
   const calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][] = [
     [() => intents.barPanel(true), "bar_panel", { open: true }],
     [() => intents.setBarPct(120), "set_bar_pct", { pct: 120 }],
+    [() => intents.setBarWidgets(["music", "network"]), "set_bar_widgets", { kinds: ["music", "network"] }],
     [() => intents.setFullscreenHidesBar(false), "set_fullscreen_hides_bar", { on: false }],
     [() => intents.setVolume(40), "set_volume", { percent: 40 }],
     [() => intents.setAudioOutput("{0.0.0}"), "set_audio_output", { id: "{0.0.0}" }],

@@ -53,7 +53,9 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.dockMagnify === "boolean" &&
     typeof value.searchHotkey === "boolean" &&
     typeof value.windowGap === "number" &&
-    isAircraftSettings(value.aircraft)
+    isAircraftSettings(value.aircraft) &&
+    Array.isArray(value.barWidgets) &&
+    value.barWidgets.every((kind) => typeof kind === "string")
   );
 }
 

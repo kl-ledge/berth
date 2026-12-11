@@ -26,6 +26,7 @@ fn main() {
             "bar_panel",
             "bar_glass",
             "set_bar_pct",
+            "set_bar_widgets",
             "set_dock_pct",
             "set_dock_gap",
             "set_dock_magnify",

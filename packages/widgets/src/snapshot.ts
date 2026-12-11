@@ -46,6 +46,8 @@ export interface SettingsView {
   windowGap: number;
   /** The aircraft widget's settings; the adsb.lol key itself never reaches the views. */
   aircraft: AircraftSettingsView;
+  /** Widgets shown in the middle of the top bar, in bar order, independent of the tiles. */
+  barWidgets: WidgetKind[];
 }
 
 /** A point on the Earth, in degrees. */

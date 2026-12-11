@@ -126,7 +126,7 @@ pub fn setup(app: &mut App) {
         log::line(&line);
     }
     let (settings, save_now) = match start {
-        Start::Run { settings, save } => (settings, save),
+        Start::Run { settings, save } => (*settings, save),
         Start::Exit { message } => {
             berth_shell::show_message("Berth", &message);
             lifecycle::exit(app.handle());

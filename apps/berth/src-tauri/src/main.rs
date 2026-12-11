@@ -92,6 +92,7 @@ fn main() {
             commands::bar::bar_panel,
             commands::bar::bar_glass,
             commands::bar::set_bar_pct,
+            commands::bar::set_bar_widgets,
             commands::bar::set_fullscreen_hides_bar,
             commands::control::set_volume,
             commands::control::set_audio_output,

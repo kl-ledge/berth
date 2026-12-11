@@ -81,6 +81,30 @@ button.bb:focus-visible {
   object-fit: contain;
 }
 
+/* The widgets chosen for the bar sit between the two groups. Both groups start from the
+   same zero basis and share what is left, so the widgets are centred on the strip as long
+   as each group fits in its half. A group never gives way to them: the right one keeps all
+   its content (min-width: max-content), the left one down to the app name's ellipsis; the
+   widgets shrink instead and clip past their width, so they can never cover the tray. */
+.berth-bar[data-widgets="on"] > .berth-bar-group {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+
+.berth-bar[data-widgets="on"] > .berth-bar-group:last-child {
+  justify-content: flex-end;
+  min-width: max-content;
+}
+
+.berth-bar-widgets {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 12px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
 .berth-bar-rule {
   flex: none;
   width: 1px;
