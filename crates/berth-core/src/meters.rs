@@ -1,8 +1,8 @@
 //! Pure calculations behind the System and Network widgets: CPU percent between two
-//! readings, byte rates over physical cards, a bounded history, and the published data.
-//! The Windows reads live in `berth-shell`.
+//! readings, GPU load across per-process engine counters, byte rates over physical cards,
+//! a bounded history, and the published data. The Windows reads live in `berth-shell`.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -30,6 +30,37 @@ pub fn cpu_percent(prev: CpuTimes, now: CpuTimes) -> Option<u8> {
     let idle = now.idle.saturating_sub(prev.idle).min(total);
     let busy = total - idle;
     Some(((busy as f64 * 100.0 / total as f64).round() as u8).min(100))
+}
+
+/// Extracts the physical engine key (`luid_..._phys_..._eng_...`) from a Windows
+/// `\GPU Engine(*)\Utilization Percentage` instance name, stripping the per-process
+/// `pid_<N>_` prefix and any `_engtype_<...>` suffix.
+fn gpu_engine_key(instance: &str) -> Option<&str> {
+    let start = instance.find("luid_")?;
+    let tail = &instance[start..];
+    let key = tail
+        .split_once("_engtype_")
+        .map_or(tail, |(before, _)| before);
+    (key.contains("_phys_") && key.contains("_eng_")).then_some(key)
+}
+
+/// Overall GPU utilization 0 to 100 from per-process `\GPU Engine(*)\Utilization Percentage`
+/// readings: sums processes sharing the same adapter and physical engine, then takes the
+/// busiest engine (matching Windows Task Manager). `None` when no valid engine sample was
+/// read.
+pub fn gpu_percent<S: AsRef<str>>(samples: &[(S, f64)]) -> Option<u8> {
+    let mut totals: BTreeMap<&str, f64> = BTreeMap::new();
+    for (instance, value) in samples {
+        if !value.is_finite() || *value < 0.0 {
+            continue;
+        }
+        let Some(key) = gpu_engine_key(instance.as_ref()) else {
+            continue;
+        };
+        *totals.entry(key).or_insert(0.0) += *value;
+    }
+    let max = totals.values().copied().reduce(f64::max)?;
+    Some((max.clamp(0.0, 100.0).round() as u8).min(100))
 }
 
 /// Whether a card counts toward the network rate: a physical card that is up; the app applies
@@ -133,6 +164,10 @@ pub struct SystemData {
     pub cpu: Option<u8>,
     /// The last CPU readings.
     pub cpu_history: Vec<f64>,
+    /// GPU load 0 to 100 (busiest physical engine); `None` before the second reading or without GPU counters.
+    pub gpu: Option<u8>,
+    /// The last GPU readings.
+    pub gpu_history: Vec<f64>,
     /// Memory in use, bytes.
     pub mem_used: u64,
     /// Total memory, bytes.
@@ -194,6 +229,49 @@ mod tests {
     }
 
     #[test]
+    fn gpu_percent_sums_processes_per_engine_and_picks_the_busiest() {
+        let samples = [
+            ("pid_100_luid_0x0_0xA_phys_0_eng_0_engtype_3D", 44.0),
+            ("pid_200_luid_0x0_0xA_phys_0_eng_0_engtype_3D", 34.0),
+            ("pid_300_luid_0x0_0xA_phys_0_eng_0_engtype_3D", 13.0),
+            // Different engine on the same adapter: must not be added to 3D.
+            ("pid_100_luid_0x0_0xA_phys_0_eng_2_engtype_Copy", 50.0),
+            // Second adapter: independent from adapter A.
+            ("pid_400_luid_0x0_0xB_phys_0_eng_0_engtype_3D", 60.0),
+        ];
+        assert_eq!(gpu_percent(&samples), Some(91));
+    }
+
+    #[test]
+    fn gpu_percent_handles_edge_cases_and_invalid_samples() {
+        assert_eq!(gpu_percent::<&str>(&[]), None);
+        assert_eq!(gpu_percent(&[("unrelated", 50.0)]), None);
+        assert_eq!(
+            gpu_percent(&[
+                ("pid_1_luid_0x0_0xA_phys_0_eng_0_engtype_", f64::NAN),
+                ("pid_2_luid_0x0_0xA_phys_0_eng_0_engtype_3D", -5.0),
+            ]),
+            None
+        );
+        // Idle GPU still reports 0 %, not None; spaces and empty engtype parse cleanly.
+        assert_eq!(
+            gpu_percent(&[
+                ("pid_1_luid_0x0_0xA_phys_0_eng_0_engtype_GDI Render", 0.0),
+                ("pid_2_luid_0x0_0xA_phys_0_eng_1_engtype_", 0.0),
+            ]),
+            Some(0)
+        );
+        // Sums over 100 % clamp to 100.
+        assert_eq!(
+            gpu_percent(&[
+                ("pid_1_luid_0x0_0xA_phys_0_eng_0_engtype_3D", 70.0),
+                ("pid_2_luid_0x0_0xA_phys_0_eng_0_engtype_3D", 45.0),
+            ]),
+            Some(100)
+        );
+    }
+
+    #[test]
     fn rates_ignore_new_cards_and_counters_that_went_back() {
         let prev = [
             IfSample {
@@ -247,13 +325,23 @@ mod tests {
         let d = SystemData {
             cpu: None,
             cpu_history: vec![],
+            gpu: None,
+            gpu_history: vec![],
             mem_used: 1,
             mem_total: 2,
             disks: vec![],
         };
         assert_eq!(
             serde_json::to_value(&d).unwrap(),
-            serde_json::json!({"cpu": null, "cpuHistory": [], "memUsed": 1, "memTotal": 2, "disks": []})
+            serde_json::json!({
+                "cpu": null,
+                "cpuHistory": [],
+                "gpu": null,
+                "gpuHistory": [],
+                "memUsed": 1,
+                "memTotal": 2,
+                "disks": []
+            })
         );
     }
 

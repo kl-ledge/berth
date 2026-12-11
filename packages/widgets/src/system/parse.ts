@@ -11,6 +11,10 @@ export interface SystemData {
   cpu: number | null;
   /** The last CPU readings, oldest first (60 at most, 2 s apart). */
   cpuHistory: number[];
+  /** Busiest GPU engine load, 0 to 100; `null` before the second measure or without GPU counters. */
+  gpu: number | null;
+  /** The last GPU readings, oldest first (60 at most, 2 s apart). */
+  gpuHistory: number[];
   /** Physical memory in use, in bytes. */
   memUsed: number;
   /** Physical memory, in bytes. */
@@ -30,11 +34,13 @@ const isDisk = (v: unknown): v is DiskData => isRecord(v) && typeof v.root === "
  */
 export function parseSystem(raw: unknown): SystemData | null {
   if (!isRecord(raw)) return null;
-  const { cpu, cpuHistory, memUsed, memTotal, disks } = raw;
+  const { cpu, cpuHistory, gpu, gpuHistory, memUsed, memTotal, disks } = raw;
   if (cpu !== null && !isNumber(cpu)) return null;
   if (!Array.isArray(cpuHistory) || !cpuHistory.every(isNumber)) return null;
+  if (gpu !== null && !isNumber(gpu)) return null;
+  if (!Array.isArray(gpuHistory) || !gpuHistory.every(isNumber)) return null;
   if (!isNumber(memUsed) || !isNumber(memTotal)) return null;
   if (!Array.isArray(disks) || !disks.every(isDisk)) return null;
   const copies = disks.map(({ root, free, total }) => ({ root, free, total }));
-  return { cpu, cpuHistory, memUsed, memTotal, disks: copies };
+  return { cpu, cpuHistory, gpu, gpuHistory, memUsed, memTotal, disks: copies };
 }

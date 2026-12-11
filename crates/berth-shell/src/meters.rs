@@ -1,14 +1,21 @@
 //! System and network measurements for the System and Network widgets. Plain tuples:
 //! `berth-core::meters` holds the calculations, the app maps one to the other.
 
+use std::mem::MaybeUninit;
+
 use windows::core::PCWSTR;
 use windows::Networking::Connectivity::NetworkInformation;
-use windows::Win32::Foundation::FILETIME;
+use windows::Win32::Foundation::{ERROR_SUCCESS, FILETIME};
 use windows::Win32::NetworkManagement::IpHelper::{
     FreeMibTable, GetIfTable2, MIB_IF_ROW2, MIB_IF_TABLE2,
 };
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW};
+use windows::Win32::System::Performance::{
+    PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterArrayW,
+    PdhOpenQueryW, PDH_CSTATUS_NEW_DATA, PDH_CSTATUS_VALID_DATA, PDH_FMT_COUNTERVALUE_ITEM_W,
+    PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY, PDH_MORE_DATA,
+};
 use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use windows::Win32::System::Threading::GetSystemTimes;
 
@@ -19,6 +26,11 @@ const DRIVE_FIXED: u32 = 3;
 
 /// Bit 0 of `InterfaceAndOperStatusFlags`: a physical (hardware) interface.
 const HARDWARE_INTERFACE: u8 = 1;
+
+/// English PDH counter path for per-process GPU engine utilization, invariant across
+/// Windows UI languages when added with `PdhAddEnglishCounterW`.
+/// <https://learn.microsoft.com/windows/win32/api/pdh/nf-pdh-pdhaddenglishcounterw>
+const GPU_ENGINE_COUNTER: &str = r"\GPU Engine(*)\Utilization Percentage";
 
 fn filetime(t: FILETIME) -> u64 {
     (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime)
@@ -34,6 +46,125 @@ pub fn cpu_times() -> Option<(u64, u64, u64)> {
     // SAFETY: the three pointers are valid FILETIMEs that live for the call.
     unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)) }.ok()?;
     Some((filetime(idle), filetime(kernel), filetime(user)))
+}
+
+/// Holds a PDH query over `\GPU Engine(*)\Utilization Percentage` so consecutive ticks
+/// measure per-process GPU engine load without waking a sleeping discrete GPU.
+pub struct GpuMeter {
+    query: PDH_HQUERY,
+    counter: PDH_HCOUNTER,
+    primed: bool,
+}
+
+impl GpuMeter {
+    /// Opens the PDH query and registers the wildcard GPU engine counter; `None` when PDH
+    /// or the counter is unavailable.
+    pub fn open() -> Option<GpuMeter> {
+        let mut query = PDH_HQUERY::default();
+        // SAFETY: `query` is a valid out pointer; `PCWSTR::null()` selects the live system.
+        if unsafe { PdhOpenQueryW(PCWSTR::null(), 0, &mut query) } != ERROR_SUCCESS.0 {
+            return None;
+        }
+        let path: Vec<u16> = GPU_ENGINE_COUNTER.encode_utf16().chain(Some(0)).collect();
+        let mut counter = PDH_HCOUNTER::default();
+        // SAFETY: `query` is open, `path` is NUL-terminated for the call, and `counter` is
+        // a valid out pointer.
+        if unsafe { PdhAddEnglishCounterW(query, PCWSTR(path.as_ptr()), 0, &mut counter) }
+            != ERROR_SUCCESS.0
+        {
+            // SAFETY: `query` was opened above and is not used after this close.
+            unsafe { PdhCloseQuery(query) };
+            return None;
+        }
+        Some(GpuMeter {
+            query,
+            counter,
+            primed: false,
+        })
+    }
+
+    /// Collects one sample and returns `(instance_name, utilization_percent)` for each
+    /// valid engine instance. The first call records the PDH baseline and returns `None`.
+    pub fn samples(&mut self) -> Option<Vec<(String, f64)>> {
+        // SAFETY: `self.query` is an open PDH query handle.
+        if unsafe { PdhCollectQueryData(self.query) } != ERROR_SUCCESS.0 {
+            return None;
+        }
+        if !self.primed {
+            self.primed = true;
+            return None;
+        }
+        let mut bytes = 0u32;
+        let mut count = 0u32;
+        let mut buf: Vec<MaybeUninit<PDH_FMT_COUNTERVALUE_ITEM_W>> = Vec::new();
+        for _ in 0..3 {
+            let ptr =
+                (!buf.is_empty()).then(|| buf.as_mut_ptr().cast::<PDH_FMT_COUNTERVALUE_ITEM_W>());
+            // SAFETY: `self.counter` belongs to `self.query`; `ptr` is either `None`
+            // (size probe) or points to `bytes` writable bytes aligned to
+            // `PDH_FMT_COUNTERVALUE_ITEM_W`.
+            let status = unsafe {
+                PdhGetFormattedCounterArrayW(
+                    self.counter,
+                    PDH_FMT_DOUBLE,
+                    &mut bytes,
+                    &mut count,
+                    ptr,
+                )
+            };
+            if status == ERROR_SUCCESS.0 {
+                if count == 0 || ptr.is_none() {
+                    return Some(Vec::new());
+                }
+                if count as usize > buf.len() {
+                    return None;
+                }
+                // SAFETY: `PdhGetFormattedCounterArrayW` initialized the first `count`
+                // items inside `buf`, and their `szName` strings live in the tail of `buf`.
+                let items = unsafe {
+                    std::slice::from_raw_parts(
+                        buf.as_ptr().cast::<PDH_FMT_COUNTERVALUE_ITEM_W>(),
+                        count as usize,
+                    )
+                };
+                let mut out = Vec::with_capacity(items.len());
+                for item in items {
+                    if !matches!(
+                        item.FmtValue.CStatus,
+                        PDH_CSTATUS_VALID_DATA | PDH_CSTATUS_NEW_DATA
+                    ) || item.szName.is_null()
+                    {
+                        continue;
+                    }
+                    // SAFETY: `szName` is a non-null NUL-terminated UTF-16 string inside `buf`.
+                    let name = unsafe { item.szName.to_string() };
+                    let Ok(name) = name else {
+                        continue;
+                    };
+                    // SAFETY: `PDH_FMT_DOUBLE` was requested and `CStatus` is valid.
+                    let value = unsafe { item.FmtValue.Anonymous.doubleValue };
+                    out.push((name, value));
+                }
+                return Some(out);
+            }
+            if status != PDH_MORE_DATA || bytes == 0 {
+                return None;
+            }
+            let elem = std::mem::size_of::<PDH_FMT_COUNTERVALUE_ITEM_W>();
+            let len = (bytes as usize).div_ceil(elem);
+            buf = Vec::with_capacity(len);
+            buf.resize_with(len, MaybeUninit::uninit);
+            bytes = u32::try_from(len.checked_mul(elem)?).ok()?;
+        }
+        None
+    }
+}
+
+impl Drop for GpuMeter {
+    fn drop(&mut self) {
+        // SAFETY: `self.query` was opened in `open` and is closed once on drop.
+        unsafe { PdhCloseQuery(self.query) };
+    }
 }
 
 /// `(used, total)` physical memory in bytes.
@@ -138,6 +269,10 @@ mod tests {
         luids.sort_unstable();
         luids.dedup();
         assert_eq!(luids.len(), cards.len());
+        if let Some(mut gpu) = GpuMeter::open() {
+            assert!(gpu.samples().is_none());
+            let _ = gpu.samples();
+        }
         let _ = connection_name();
     }
 }

@@ -178,7 +178,9 @@ pub use media::{MediaAction, MediaWatcher, NowPlaying, ART_MAX_PX};
 #[cfg(windows)]
 pub use message::{ask, show_message};
 #[cfg(windows)]
-pub use meters::{connection_name, cpu_times, disk_space, if_counters, memory, system_drive};
+pub use meters::{
+    connection_name, cpu_times, disk_space, if_counters, memory, system_drive, GpuMeter,
+};
 #[cfg(windows)]
 pub use monitors::{init_dpi_awareness, monitors, Monitor};
 #[cfg(windows)]

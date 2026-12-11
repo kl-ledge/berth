@@ -7,7 +7,7 @@ import { SystemBar } from "./SystemBar";
 export const systemManifest: WidgetManifest<SystemData | null> = {
   kind: "system",
   name: "Système",
-  description: "Processeur, mémoire et disque système, toutes les 2 s.",
+  description: "Processeur, GPU, mémoire et disques, toutes les 2 s.",
   sizes: ["small", "wide"],
   select: (snapshot) => parseSystem(snapshot.widgets.system),
   parse: parseSystem,

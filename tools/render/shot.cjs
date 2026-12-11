@@ -2,7 +2,8 @@
 // Usage: node tools/render/shot.cjs <outDir> [theme=dark|light] [pct=100] [kind=clock] [state]
 // `state` for weather: unset (default), loading, ready, stale, unavailable (the mockup's values);
 // for music: playing (default), paused, noart, empty, long;
-// for aircraft: ready (default), empty, unset, loading, unavailable (the mockup's values).
+// for aircraft: ready (default), empty, unset, loading, unavailable (the mockup's values);
+// for system: ready (default), loading.
 const path = require("path");
 const fs = require("fs");
 const { chromium } = require("playwright");
@@ -86,6 +87,35 @@ const AIRCRAFT = {
   unavailable: { state: "unavailable", retryAtMs: new Date(2026, 11, 6, 14, 33, 0).getTime() },
 };
 if (aircraftState && !(aircraftState in AIRCRAFT)) throw new Error(`unknown aircraft state ${aircraftState}`);
+const systemState = kind === "system" ? stateArg || "ready" : null;
+const GO = 1_000_000_000;
+const SYSTEM = {
+  ready: {
+    cpu: 34,
+    cpuHistory: [18, 22, 26, 24, 30, 38, 32, 29, 35, 42, 36, 34],
+    gpu: 62,
+    gpuHistory: [12, 16, 28, 45, 58, 64, 52, 60, 68, 55, 60, 62],
+    memUsed: 19.5 * GO,
+    memTotal: 32 * GO,
+    disks: [
+      { root: "C:", free: 43 * GO, total: 100 * GO },
+      { root: "D:", free: 800 * GO, total: 1000 * GO },
+    ],
+  },
+  loading: {
+    cpu: null,
+    cpuHistory: [],
+    gpu: null,
+    gpuHistory: [],
+    memUsed: 19.5 * GO,
+    memTotal: 32 * GO,
+    disks: [
+      { root: "C:", free: 43 * GO, total: 100 * GO },
+      { root: "D:", free: 800 * GO, total: 1000 * GO },
+    ],
+  },
+};
+if (systemState && !(systemState in SYSTEM)) throw new Error(`unknown system state ${systemState}`);
 fs.mkdirSync(outDir, { recursive: true });
 
 const SIZES = { small: [142, 150], wide: [298, 150], large: [298, 314] };
@@ -104,12 +134,15 @@ const server = http.createServer((req, res) => {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
   for (const size of ["small", "wide", "large"]) {
+    const widgets = { ...fixture.widgets };
+    if (aircraftState) widgets.aircraft = AIRCRAFT[aircraftState];
+    if (systemState) widgets.system = SYSTEM[systemState];
     const snapshot = {
       ...fixture,
       settings: { ...fixture.settings, widgetPct: Number(pct) },
       weather: WEATHER[weatherState],
       media: MUSIC[musicState],
-      widgets: aircraftState ? { ...fixture.widgets, aircraft: AIRCRAFT[aircraftState] } : fixture.widgets,
+      widgets,
       tiles: [{ id: 1, kind, size, canGrow: ["small", "wide", "large"] }],
     };
     const [w, h] = SIZES[size];
@@ -154,7 +187,16 @@ const server = http.createServer((req, res) => {
     await page.addStyleTag({ content: "html{background:#191612 !important}" });
     await page.waitForSelector(".berth-tile");
     await page.evaluate(() => document.fonts.ready);
-    const state = kind === "weather" ? `-${weatherState}` : kind === "music" ? `-${musicState}` : aircraftState ? `-${aircraftState}` : "";
+    const state =
+      kind === "weather"
+        ? `-${weatherState}`
+        : kind === "music"
+          ? `-${musicState}`
+          : aircraftState
+            ? `-${aircraftState}`
+            : systemState
+              ? `-${systemState}`
+              : "";
     const file = path.join(outDir, `${kind}${state}-${size}-${theme}-${pct}.png`);
     await page.screenshot({ path: file });
     console.log(file);
