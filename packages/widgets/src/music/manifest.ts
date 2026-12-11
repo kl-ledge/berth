@@ -12,4 +12,6 @@ export const musicManifest: WidgetManifest<MediaState | null> = {
   select: (snapshot) => snapshot.media,
   Component: Music,
   Bar: MusicBar,
+  // Nothing playing: the bar keeps its room for the other widgets.
+  barHidden: (media) => media === null,
 };

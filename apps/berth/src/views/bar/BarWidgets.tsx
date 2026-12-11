@@ -29,34 +29,56 @@ export function barWidgetsOf(kinds: readonly string[]): WidgetManifest[] {
   return kinds.map((kind) => manifestFor(kind)).filter((manifest): manifest is WidgetManifest => manifest?.Bar !== undefined);
 }
 
-/** Runs the manifest's `select` and renders its bar view, both under the boundary. */
-function BarWidget({ manifest, snapshot, now }: { manifest: WidgetManifest; snapshot: Snapshot; now: Date }) {
-  const Bar = manifest.Bar;
-  return Bar ? <Bar data={manifest.select(snapshot)} now={now} /> : null;
+/** One widget the bar shows, with the data its `select` gave. */
+interface Shown {
+  manifest: WidgetManifest;
+  data: unknown;
 }
 
 /**
- * The widgets chosen for the top bar, side by side in the settings' order and separated
- * by a thin rule, centred on the bar. A widget that throws disappears from the bar
- * alone. Nothing is drawn when none is chosen.
+ * The widgets the bar shows now: those of `barWidgetsOf`, in order, without the ones
+ * whose `barHidden` says they have nothing to show (music with nothing playing), and
+ * without one whose `select` throws, which would only leave a stray separator.
+ * @param snapshot - The snapshot the bar renders.
+ * @returns The widgets and their data.
+ */
+export function shownBarWidgets(snapshot: Snapshot): Shown[] {
+  const shown: Shown[] = [];
+  for (const manifest of barWidgetsOf(snapshot.settings.barWidgets)) {
+    try {
+      const data = manifest.select(snapshot);
+      if (!manifest.barHidden?.(data)) shown.push({ manifest, data });
+    } catch (error) {
+      console.error("bar widget failed", error);
+    }
+  }
+  return shown;
+}
+
+/**
+ * The widgets chosen for the top bar that have something to show, side by side in the
+ * settings' order and separated by a thin rule, between the two groups of the bar. A
+ * widget that throws while it renders disappears from the bar alone. Nothing is drawn
+ * when none is shown.
  * @param props - `snapshot`, the snapshot the bar renders.
- * @returns The centred group, or nothing.
+ * @returns The group, or nothing.
  */
 export function BarWidgets({ snapshot }: { snapshot: Snapshot }) {
   const now = useNow();
-  const manifests = barWidgetsOf(snapshot.settings.barWidgets);
-  if (manifests.length === 0) return null;
+  const shown = shownBarWidgets(snapshot);
+  if (shown.length === 0) return null;
   return (
     <WidgetActionsContext.Provider value={ACTIONS}>
       <div className="berth-bar-widgets" role="group" aria-label="Widgets de la barre">
-        {manifests.map((manifest, index) => (
-          <Fragment key={manifest.kind}>
-            {index > 0 ? <span className="berth-bar-rule" aria-hidden="true" /> : null}
-            <WidgetBoundary fallback={null}>
-              <BarWidget manifest={manifest} snapshot={snapshot} now={now} />
-            </WidgetBoundary>
-          </Fragment>
-        ))}
+        {shown.map(({ manifest, data }, index) => {
+          const Bar = manifest.Bar;
+          return (
+            <Fragment key={manifest.kind}>
+              {index > 0 ? <span className="berth-bar-rule" aria-hidden="true" /> : null}
+              <WidgetBoundary fallback={null}>{Bar ? <Bar data={data} now={now} /> : null}</WidgetBoundary>
+            </Fragment>
+          );
+        })}
       </div>
     </WidgetActionsContext.Provider>
   );
