@@ -19,8 +19,8 @@ const NEWER_SETTINGS: &str = "Ces réglages viennent d'une version plus récente
 pub enum Start {
     /// Run with these settings; write them at once when `save`.
     Run {
-        /// Settings to run with.
-        settings: Settings,
+        /// Settings to run with. Boxed: they outweigh the exit message.
+        settings: Box<Settings>,
         /// Whether to write them before anything else.
         save: bool,
     },
@@ -43,10 +43,10 @@ pub fn decide(
 ) -> (Start, Option<String>) {
     let run = |settings, save| Start::Run { settings, save };
     match loaded {
-        Ok(LoadOutcome::Loaded(s)) => (run(*s, false), None),
-        Ok(LoadOutcome::FirstRun) => (run(Settings::first_run(primary), true), None),
+        Ok(LoadOutcome::Loaded(s)) => (run(s, false), None),
+        Ok(LoadOutcome::FirstRun) => (run(Box::new(Settings::first_run(primary)), true), None),
         Ok(LoadOutcome::Recovered { backup }) => (
-            run(Settings::first_run(primary), true),
+            run(Box::new(Settings::first_run(primary)), true),
             Some(format!(
                 "settings: unreadable, moved to {}",
                 backup.display()
@@ -213,7 +213,7 @@ mod tests {
         assert_eq!(
             start,
             Start::Run {
-                settings: s,
+                settings: Box::new(s),
                 save: false
             }
         );
@@ -226,7 +226,7 @@ mod tests {
         assert_eq!(
             start,
             Start::Run {
-                settings: Settings::first_run(&primary()),
+                settings: Box::new(Settings::first_run(&primary())),
                 save: true
             }
         );
@@ -239,7 +239,7 @@ mod tests {
         assert_eq!(
             start,
             Start::Run {
-                settings: Settings::first_run(&primary()),
+                settings: Box::new(Settings::first_run(&primary())),
                 save: true
             }
         );
