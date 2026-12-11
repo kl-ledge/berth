@@ -4,6 +4,7 @@ use crate::bar::{
     Brightness, MonitorBrightness, NetworkView, Observation, StatusView, Toggle, TrayIcon, TrayKey,
     WindowId,
 };
+use crate::layout::WidgetKind;
 use crate::snapshot::ActiveApp;
 
 fn two_monitors() -> Core {
@@ -236,4 +237,39 @@ fn brightness_serializes_with_a_kind_tag() {
     );
     let json = serde_json::to_value(Brightness::Reading).unwrap();
     assert_eq!(json, serde_json::json!({"kind": "reading"}));
+}
+
+#[test]
+fn bar_widgets_keep_their_order_in_the_snapshot() {
+    let mut c = two_monitors();
+    let kinds = ["music", "aircraft", "system", "network"].map(WidgetKind::from_static);
+    c.set_bar_widgets(kinds.to_vec());
+    assert_eq!(c.snapshot().settings.bar_widgets, kinds.to_vec());
+}
+
+#[test]
+fn bar_widgets_drop_repeats() {
+    let mut c = two_monitors();
+    let music = WidgetKind::from_static("music");
+    c.set_bar_widgets(vec![music.clone(), music.clone()]);
+    assert_eq!(c.snapshot().settings.bar_widgets, vec![music]);
+}
+
+#[test]
+fn a_bar_widget_is_wanted_without_any_tile() {
+    let mut c = two_monitors();
+    let network = WidgetKind::from_static("network");
+    assert!(!c.wants(&network));
+    c.set_bar_widgets(vec![network.clone()]);
+    assert!(c.wants(&network));
+    c.set_bar_widgets(Vec::new());
+    assert!(!c.wants(&network));
+}
+
+#[test]
+fn bar_widgets_ignore_the_layout_lock() {
+    let mut c = two_monitors();
+    c.set_locked(true);
+    c.set_bar_widgets(vec![WidgetKind::from_static("music")]);
+    assert_eq!(c.snapshot().settings.bar_widgets.len(), 1);
 }

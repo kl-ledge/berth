@@ -11,6 +11,14 @@ export interface WidgetProps<D> {
   now: Date;
 }
 
+/** What a widget's view in the top bar receives. */
+export interface BarWidgetProps<D> {
+  /** The slice of the snapshot the widget declared with `select`. */
+  data: D;
+  /** The current time, refreshed at every exact minute. */
+  now: Date;
+}
+
 /** Everything the registry needs to know about a widget. */
 export interface WidgetManifest<D = unknown> {
   kind: WidgetKind;
@@ -25,4 +33,10 @@ export interface WidgetManifest<D = unknown> {
   /** Validates this widget's raw entry of `snapshot.widgets`; `null` when it does not fit. */
   parse?(raw: unknown): D | null;
   Component: ComponentType<WidgetProps<D>>;
+  /**
+   * A one-line view for the middle of the top bar, 24 px high; absent when the widget
+   * has no bar mode. It reads the same `select` as the tile, and is shown whether or not
+   * a tile of the widget is placed.
+   */
+  Bar?: ComponentType<BarWidgetProps<D>>;
 }

@@ -190,6 +190,8 @@ export const intents = {
   foldBarPanelForPage: () => invoke<void>("bar_panel", { open: false, giveBack: false }),
   /** Sets the top bar scale in percent; the core snaps it to steps of 5 within 75..150. */
   setBarPct: (pct: number) => invoke<void>("set_bar_pct", { pct }),
+  /** Sets the widgets shown in the middle of the top bar, in bar order. */
+  setBarWidgets: (kinds: WidgetKind[]) => invoke<void>("set_bar_widgets", { kinds }),
   /** Sets the dock scale in percent; the core snaps it to steps of 5 within 75..150. */
   setDockPct: (pct: number) => invoke<void>("set_dock_pct", { pct }),
   /** Sets the gap between dock icons in pixels; the core clamps it to 4..24. */

@@ -17,7 +17,11 @@
       "position": null,
       "radiusKm": 10,
       "hasKey": false
-    }
+    },
+    "barWidgets": [
+      "music",
+      "network"
+    ]
   },
   "tiles": [
     {

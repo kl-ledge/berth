@@ -32,6 +32,7 @@ The manifest (`WidgetManifest<D>` in `src/types.ts`):
 | `select(snapshot)` | Picks the data your component renders from the snapshot. |
 | `parse(raw)` | Optional. Validates the raw JSON of your entry of `snapshot.widgets`; returns `null` when it does not fit. |
 | `Component` | A React component taking `{ size, data, now }`. |
+| `Bar` | Optional. A one-line view for the middle of the top bar (24 px high), taking `{ data, now }` from the same `select`. Only widgets with a `Bar` are offered on the « Barre du haut » settings page. Frame it with `BarItem` (`src/BarItem.tsx`) and cut long text with `BarText`. A source keeps running while its widget is in the bar, tile or not (`Core::wants`). |
 
 Registration is one `entry(yourManifest),` line (plus its import) in `registry.ts`.
 

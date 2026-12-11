@@ -19,8 +19,8 @@ use crate::SETTINGS_VERSION;
 /// with (normally [`Settings::first_run`]) and decides whether to save.
 #[derive(Debug)]
 pub enum LoadOutcome {
-    /// A valid file, migrated and clamped.
-    Loaded(Settings),
+    /// A valid file, migrated and clamped. Boxed: the settings outweigh the other variants.
+    Loaded(Box<Settings>),
     /// No file exists yet.
     FirstRun,
     /// The file was unreadable as settings and has been renamed to `backup`;
@@ -62,7 +62,7 @@ pub fn load(path: &Path) -> Result<LoadOutcome, SettingsError> {
         return Ok(LoadOutcome::Newer { found: version });
     }
     match migrate(value, version) {
-        Ok(settings) => Ok(LoadOutcome::Loaded(settings)),
+        Ok(settings) => Ok(LoadOutcome::Loaded(Box::new(settings))),
         Err(SettingsError::Io(e)) => Err(e.into()),
         Err(_) => recover(path),
     }
@@ -130,7 +130,7 @@ mod tests {
         s.locked = true;
         save(&path, &s).unwrap();
         match load(&path).unwrap() {
-            LoadOutcome::Loaded(got) => assert_eq!(got, s),
+            LoadOutcome::Loaded(got) => assert_eq!(*got, s),
             other => panic!("unexpected {other:?}"),
         }
     }
@@ -238,12 +238,12 @@ mod tests {
     }
 
     #[test]
-    fn version_7_is_newer() {
+    fn version_8_is_newer() {
         let (_d, path) = file();
-        fs::write(&path, r#"{"version":7}"#).unwrap();
+        fs::write(&path, r#"{"version":8}"#).unwrap();
         assert!(matches!(
             load(&path).unwrap(),
-            LoadOutcome::Newer { found: 7 }
+            LoadOutcome::Newer { found: 8 }
         ));
     }
 

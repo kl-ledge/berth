@@ -5,8 +5,8 @@
 use crate::bar::{
     bar_rect, open_rect, Brightness, MonitorBrightness, Observation, StatusView, TrayIcon, TrayKey,
 };
-use crate::layout::{MonitorId, Rect};
-use crate::settings::{BAR_PCT_MAX, BAR_PCT_MIN};
+use crate::layout::{MonitorId, Rect, WidgetKind};
+use crate::settings::{bar_widgets, BAR_PCT_MAX, BAR_PCT_MIN};
 use crate::snapshot::ActiveApp;
 
 use super::Core;
@@ -46,6 +46,13 @@ impl Core {
     pub fn set_bar_pct(&mut self, pct: u16) {
         let snapped = pct.saturating_add(2) / 5 * 5;
         self.settings.bar_pct = snapped.clamp(BAR_PCT_MIN, BAR_PCT_MAX);
+    }
+
+    /// Sets the widgets shown in the middle of the bar, in bar order. Invalid names and
+    /// repeats are dropped (see [`bar_widgets`]). The layout lock does not apply: a bar
+    /// widget is not a tile.
+    pub fn set_bar_widgets(&mut self, kinds: Vec<WidgetKind>) {
+        self.settings.bar_widgets = bar_widgets(kinds);
     }
 
     /// Chooses whether a fullscreen window hides the bar on its monitor.

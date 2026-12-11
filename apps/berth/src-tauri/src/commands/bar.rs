@@ -2,6 +2,7 @@
 //! center's are in [`super::control`].
 
 use berth_core::core::Refusal;
+use berth_core::layout::WidgetKind;
 use tauri::{AppHandle, WebviewWindow};
 
 use crate::app;
@@ -37,6 +38,20 @@ pub fn bar_glass(window: WebviewWindow) -> bool {
 pub async fn set_bar_pct(app: AppHandle, pct: u16) -> Result<(), Refusal> {
     app::intent(&app, |core| {
         core.set_bar_pct(pct);
+        Ok(())
+    })
+}
+
+/// Sets the widgets shown in the middle of the bar, in bar order. Refused whole when one
+/// name is not a widget kind; repeats are dropped by the core.
+#[tauri::command]
+pub async fn set_bar_widgets(app: AppHandle, kinds: Vec<String>) -> Result<(), Refusal> {
+    let kinds = kinds
+        .iter()
+        .map(|kind| WidgetKind::parse(kind).ok_or(Refusal::BadKind))
+        .collect::<Result<Vec<_>, _>>()?;
+    app::intent(&app, |core| {
+        core.set_bar_widgets(kinds);
         Ok(())
     })
 }

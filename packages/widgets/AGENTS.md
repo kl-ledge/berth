@@ -12,7 +12,7 @@ The contributor guide is `docs/widgets.md`; `pnpm new-widget <id> [--source]` cr
 2. Add one `entry(...)` line (and its import) in `src/registry.ts`. Registration is that line.
 3. Export anything new from `src/index.ts` with TSDoc. Typedoc (`pnpm exec typedoc` at the repo root) treats a missing doc comment as an error.
 
-The manifest fields are `kind`, French `name` and `description`, `sizes` (a subset of `small` | `wide` | `large`), `select`, optional `parse`, and `Component`. The component receives `WidgetProps`: `size`, `data`, `now`. Use `now` for the clock; do not call `Date.now()` on a timer of your own.
+The manifest fields are `kind`, French `name` and `description`, `sizes` (a subset of `small` | `wide` | `large`), `select`, optional `parse`, `Component`, and optional `Bar` (a one-line view for the middle of the top bar, `BarWidgetProps`: `data`, `now`; framed with `BarItem`). The component receives `WidgetProps`: `size`, `data`, `now`. Use `now` for the clock; do not call `Date.now()` on a timer of your own.
 
 A widget with data reads its own entry of `snapshot.widgets` (`select: (s) => parse(s.widgets["<id>"])`), fed by a Rust source in `apps/berth/src-tauri/src/sources/`; nothing is added to `berth-core`, the snapshot mirror, the guards or the fixture. Actions to that source go through `WidgetActions.send`. Do not fetch the network from this package. Do not place the tile here: placement is `berth-core::layout`.
 

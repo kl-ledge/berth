@@ -2,7 +2,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import fixture from "../../../crates/berth-core/tests/fixtures/snapshot.json";
-import { manifestFor, registry } from "./registry";
+import { barManifests, manifestFor, registry } from "./registry";
 import type { Snapshot } from "./snapshot";
 
 test("every registered manifest is found by its kind", () => {
@@ -50,4 +50,16 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("c
       view.unmount();
     }
   });
+
+  test("renders its bar view, when it has one, from the fixture's data", () => {
+    if (!manifest.Bar) return;
+    const data = manifest.select(fixture as unknown as Snapshot);
+    const view = render(<manifest.Bar data={data} now={new Date(2026, 11, 7, 10, 0)} />);
+    expect(view.container.firstChild).not.toBeNull();
+    view.unmount();
+  });
+});
+
+test("music, system, network and aircraft have a bar view", () => {
+  expect(barManifests().map((manifest) => manifest.kind)).toEqual(["music", "system", "network", "aircraft"]);
 });

@@ -43,7 +43,7 @@ pub fn decide(
 ) -> (Start, Option<String>) {
     let run = |settings, save| Start::Run { settings, save };
     match loaded {
-        Ok(LoadOutcome::Loaded(s)) => (run(s, false), None),
+        Ok(LoadOutcome::Loaded(s)) => (run(*s, false), None),
         Ok(LoadOutcome::FirstRun) => (run(Settings::first_run(primary), true), None),
         Ok(LoadOutcome::Recovered { backup }) => (
             run(Settings::first_run(primary), true),
@@ -205,7 +205,11 @@ mod tests {
             surface: Surface::Liquid,
             ..Settings::default()
         };
-        let (start, log) = decide(Ok(LoadOutcome::Loaded(s.clone())), &path(), &primary());
+        let (start, log) = decide(
+            Ok(LoadOutcome::Loaded(Box::new(s.clone()))),
+            &path(),
+            &primary(),
+        );
         assert_eq!(
             start,
             Start::Run {

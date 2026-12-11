@@ -203,9 +203,11 @@ impl Core {
         self.widget_data.remove(kind);
     }
 
-    /// Whether an instance of this kind exists in the settings.
+    /// Whether a widget of this kind is shown: a tile placed in the settings, or a widget
+    /// in the top bar. A source measures or asks the network only while it is.
     pub fn wants(&self, kind: &WidgetKind) -> bool {
         self.settings.instances.iter().any(|i| &i.kind == kind)
+            || self.settings.bar_widgets.contains(kind)
     }
 
     /// Builds the snapshot the views render.
@@ -236,6 +238,7 @@ impl Core {
                 search_hotkey: s.search_hotkey,
                 window_gap: s.window_gap,
                 aircraft: s.aircraft.view(),
+                bar_widgets: s.bar_widgets.clone(),
             },
             tiles,
             weather: self.weather.clone(),
