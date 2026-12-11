@@ -50,12 +50,19 @@ test("network shows both rates, or offline", () => {
   expect(screen.getByText("Hors ligne")).toBeTruthy();
 });
 
-test("system shows CPU and memory, amber from 90 %", () => {
-  render(<SystemBar data={{ cpu: 95.4, cpuHistory: [], memUsed: 4e9, memTotal: 16e9, disks: [] }} now={NOW} />);
+test("system shows CPU, GPU and memory, amber from 90 %", () => {
+  const { unmount } = render(
+    <SystemBar data={{ cpu: 95.4, cpuHistory: [], gpu: 91.6, gpuHistory: [], memUsed: 4e9, memTotal: 16e9, disks: [] }} now={NOW} />,
+  );
   const cpu = screen.getByText("95 %");
   expect(cpu.style.color).toBe("var(--warning)");
+  const gpu = screen.getByText("92 %");
+  expect(gpu.style.color).toBe("var(--warning)");
   const mem = screen.getByText("25 %");
   expect(mem.style.color).toBe("");
+  unmount();
+  render(<SystemBar data={{ cpu: 12, cpuHistory: [], gpu: null, gpuHistory: [], memUsed: 4e9, memTotal: 16e9, disks: [] }} now={NOW} />);
+  expect(screen.getByText("…")).toBeTruthy();
 });
 
 const plane = (callsign: string, distanceKm: number): Plane => ({
