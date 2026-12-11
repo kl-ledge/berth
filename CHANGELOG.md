@@ -2,6 +2,18 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.4.0 - 2026-12-11
+
+### Features
+
+- Win+arrows change screen: Win+← gives the left half, Win+→ the right half, Win+↑ fills, Win+↓ centres. A window already in that place goes to the screen beyond that edge (→ from the right half lands in the left half of the screen on the right, ↑ from a filled or maximized window fills the screen above, ↓ from the centre centres on the screen below); without a screen that way it stays (#70, ADR 0011).
+- Widgets in the top bar: Music, Aircraft, System and Network have a one-line view that sits in the middle of the bar, side by side. Réglages › Barre du haut switches each on or off and sets their order with « ← » and « → ». They are independent of the desktop tiles; settings schema 7 (`barWidgets`) (#71).
+
+### Known issues
+
+- While Berth runs, Win+↑ no longer maximizes and Win+↓ no longer minimizes: the keyboard hook now takes them (#70). Win+Shift, Ctrl or Alt + arrows stay Windows'.
+- On a narrow bar with many notification icons, the bar widgets shrink: titles are cut first, then the last widgets are clipped (#71).
+
 ## 0.3.2 - 2026-12-09
 
 ### Fixes
