@@ -4,11 +4,15 @@
 //! Also reads a process's executable path. Reads only; it never ends or signals a process.
 
 use std::io;
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use windows::core::PWSTR;
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_INVALID_PARAMETER, FILETIME, HANDLE, HWND, WAIT_FAILED, WAIT_OBJECT_0,
+};
+use windows::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
 use windows::Win32::System::Threading::{
     GetCurrentProcess, GetProcessTimes, OpenProcess, QueryFullProcessImageNameW,
@@ -84,6 +88,49 @@ pub(crate) fn image_path(pid: u32) -> Option<String> {
     let _ = unsafe { CloseHandle(process) };
     read.ok()?;
     Some(String::from_utf16_lossy(&path[..len as usize]))
+}
+
+/// Folder of the executable of the first running process whose file name equals
+/// `exe_name`, ignoring case; `None` when no such process runs. A process Windows will not
+/// describe (access denied, exited meanwhile) is skipped. Read only: it takes a snapshot
+/// of the process list and opens processes with the query right only.
+pub fn process_dir(exe_name: &str) -> Option<PathBuf> {
+    // SAFETY: plain call; the snapshot handle is owned by `Snapshot` and closed once.
+    let snapshot = Snapshot(unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }.ok()?);
+    let mut entry = PROCESSENTRY32W {
+        dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `snapshot.0` is valid and `entry` has its `dwSize` set.
+    let mut more = unsafe { Process32FirstW(snapshot.0, &mut entry) }.is_ok();
+    while more {
+        let len = entry
+            .szExeFile
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(entry.szExeFile.len());
+        let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
+        if name.eq_ignore_ascii_case(exe_name) {
+            let dir = image_path(entry.th32ProcessID)
+                .and_then(|path| PathBuf::from(path).parent().map(PathBuf::from));
+            if dir.is_some() {
+                return dir;
+            }
+        }
+        // SAFETY: as above; the call overwrites `entry` with the next process.
+        more = unsafe { Process32NextW(snapshot.0, &mut entry) }.is_ok();
+    }
+    None
+}
+
+/// A Toolhelp snapshot handle closed on drop.
+struct Snapshot(HANDLE);
+
+impl Drop for Snapshot {
+    fn drop(&mut self) {
+        // SAFETY: the handle came from CreateToolhelp32Snapshot and is closed only here.
+        let _ = unsafe { CloseHandle(self.0) };
+    }
 }
 
 /// Process id of the owner of `window` (a raw `HWND`); `None` when the window is gone.
@@ -209,6 +256,23 @@ mod tests {
         let exe = std::env::current_exe().unwrap();
         let path = image_path(std::process::id()).unwrap();
         assert!(path.eq_ignore_ascii_case(&exe.to_string_lossy()), "{path}");
+    }
+
+    #[test]
+    fn process_dir_finds_the_running_test_binary() {
+        let exe = std::env::current_exe().unwrap();
+        let name = exe.file_name().unwrap().to_string_lossy().into_owned();
+        let dir = process_dir(&name).unwrap();
+        assert!(
+            dir.to_string_lossy()
+                .eq_ignore_ascii_case(&exe.parent().unwrap().to_string_lossy()),
+            "{dir:?}"
+        );
+    }
+
+    #[test]
+    fn process_dir_of_an_unknown_name_is_none() {
+        assert_eq!(process_dir("no-such-berth-process.exe"), None);
     }
 
     #[test]

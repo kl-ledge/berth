@@ -31,6 +31,13 @@ pub fn run_dir() -> PathBuf {
     under("LOCALAPPDATA").join(APP_NAME).join("run")
 }
 
+/// Directory for one feature's cached files: `%LOCALAPPDATA%\\Berth\\<name>` (local to
+/// this machine); `%LOCALAPPDATA%\\Berth-dev\\<name>` for a debug build. Only computes the
+/// path; it does not create the folder.
+pub fn cache_dir(name: &str) -> PathBuf {
+    under("LOCALAPPDATA").join(APP_NAME).join(name)
+}
+
 /// Windows sets both variables for every interactive session; the temporary directory
 /// only covers a process started with a stripped environment.
 fn under(variable: &str) -> PathBuf {
@@ -66,6 +73,13 @@ mod tests {
     fn run_dir_is_this_build_run_under_local_app_data() {
         let dir = run_dir();
         assert!(dir.ends_with(format!("{APP_NAME}\\run")));
+        assert!(dir.starts_with(std::env::var_os("LOCALAPPDATA").unwrap()));
+    }
+
+    #[test]
+    fn cache_dir_is_under_this_builds_local_folder() {
+        let dir = cache_dir("lol");
+        assert!(dir.ends_with(format!("{APP_NAME}\\lol")));
         assert!(dir.starts_with(std::env::var_os("LOCALAPPDATA").unwrap()));
     }
 }
