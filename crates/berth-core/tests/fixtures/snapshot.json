@@ -18,6 +18,9 @@
       "radiusKm": 10,
       "hasKey": false
     },
+    "lol": {
+      "queue": "solo"
+    },
     "barWidgets": [
       "music",
       "network"

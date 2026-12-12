@@ -27,6 +27,7 @@ mod front;
 mod grants;
 mod lifecycle;
 mod log;
+mod lol_http;
 mod media;
 mod menu;
 mod placement;
@@ -125,6 +126,7 @@ fn main() {
             commands::placement::set_window_gap,
             commands::aircraft::set_aircraft,
             commands::aircraft::set_aircraft_key,
+            commands::lol::set_lol_queue,
             commands::session::session_action,
             commands::session::recycle_bin_is_empty,
             commands::search::open_search,

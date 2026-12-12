@@ -134,3 +134,51 @@
   outline: none;
   border-color: var(--at-coral);
 }
+
+/* A segmented choice (`.berth-seg`, as in the menu windows' size picker): the settings window
+   does not load menu.css, so the rules it needs are here, on `aria-pressed` buttons. */
+.berth-seg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding-block: 8px;
+}
+
+.berth-seg {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--at-raise);
+}
+
+.berth-seg button {
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  line-height: 24px;
+  color: var(--at-ink2);
+  cursor: default;
+  outline: none;
+}
+
+.berth-seg button:hover {
+  color: var(--at-ink);
+}
+
+.berth-seg button[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--at-coral) 18%, transparent);
+  color: var(--at-coral);
+  font-weight: 500;
+}
+
+.berth-seg button:focus-visible {
+  box-shadow: 0 0 0 1px var(--at-coral);
+}

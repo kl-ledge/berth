@@ -3,7 +3,9 @@
 // `state` for weather: unset (default), loading, ready, stale, unavailable (the mockup's values);
 // for music: playing (default), paused, noart, empty, long;
 // for aircraft: ready (default), empty, unset, loading, unavailable (the mockup's values);
-// for system: ready (default), loading.
+// for system: ready (default), loading;
+// for lol: profile (default; Joueur1, solo Émeraude IV, client open), apex (Grand Maître, client closed
+// since the day before), unset. Fake data only; `send("image")` answers null, so champions show initials.
 const path = require("path");
 const fs = require("fs");
 const { chromium } = require("playwright");
@@ -116,6 +118,50 @@ const SYSTEM = {
   },
 };
 if (systemState && !(systemState in SYSTEM)) throw new Error(`unknown system state ${systemState}`);
+const lolState = kind === "lol" ? stateArg || "profile" : null;
+const lolGame = (championId, champion, queueId, durationS, kills, deaths, assists, csPerMin, win) => ({
+  championId,
+  champion,
+  queueId,
+  durationS,
+  kills,
+  deaths,
+  assists,
+  csPerMin,
+  win,
+});
+// Made-up games with champions of crates/berth-core/tests/fixtures/lol/champions.json.
+const lolGames = [
+  lolGame(136, "Aurelion Sol", 420, 1874, 7, 3, 12, 7.4, true),
+  lolGame(84, "Akali", 420, 1512, 4, 6, 3, 6.1, false),
+  lolGame(40, "Janna", 420, 2203, 1, 2, 21, 1.2, true),
+  lolGame(246, "Qiyana", 420, 1690, 11, 4, 5, 6.8, true),
+  lolGame(53, "Blitzcrank", 420, 1355, 0, 7, 9, 0.9, false),
+];
+const lolResults = [true, false, true, true, false, true, true, false, false, true, true, true, false, true, false, true, false, true, true, false];
+const lolRecent = { wins: 12, losses: 8, kda: 3.21, csPerMin: 5.4, results: lolResults };
+const lolNone = { rank: null, recent: { wins: 0, losses: 0, kda: null, csPerMin: null, results: [] }, games: [] };
+const lolProfile = {
+  state: "profile",
+  player: "Joueur1",
+  // The fixed clock below is 14:32 on 6 December 2026: read ten minutes ago.
+  seenAt: new Date(2026, 11, 6, 14, 22, 0).getTime(),
+  live: true,
+  solo: { rank: { tier: "EMERALD", division: "IV", lp: 64, provisional: false }, recent: lolRecent, games: lolGames },
+  flex: lolNone,
+  all: { rank: null, recent: lolRecent, games: lolGames },
+};
+const LOL = {
+  profile: lolProfile,
+  apex: {
+    ...lolProfile,
+    live: false,
+    seenAt: new Date(2026, 11, 5, 22, 47, 0).getTime(),
+    solo: { ...lolProfile.solo, rank: { tier: "GRANDMASTER", division: null, lp: 412, provisional: false } },
+  },
+  unset: { state: "unset", player: null, seenAt: null, live: false, solo: lolNone, flex: lolNone, all: lolNone },
+};
+if (lolState && !(lolState in LOL)) throw new Error(`unknown lol state ${lolState}`);
 fs.mkdirSync(outDir, { recursive: true });
 
 const SIZES = { small: [142, 150], wide: [298, 150], large: [298, 314] };
@@ -137,6 +183,7 @@ const server = http.createServer((req, res) => {
     const widgets = { ...fixture.widgets };
     if (aircraftState) widgets.aircraft = AIRCRAFT[aircraftState];
     if (systemState) widgets.system = SYSTEM[systemState];
+    if (lolState) widgets.lol = LOL[lolState];
     const snapshot = {
       ...fixture,
       settings: { ...fixture.settings, widgetPct: Number(pct) },
@@ -161,6 +208,8 @@ const server = http.createServer((req, res) => {
           invoke: async (cmd, args) => {
             if (cmd === "get_snapshot") return snap;
             if (cmd === "media_art") return args && args.id === snap.media?.artId ? art : null;
+            // A source's `image` action has no image to give in a render.
+            if (cmd === "widget_action") return null;
             return 0;
           },
         };
@@ -196,7 +245,9 @@ const server = http.createServer((req, res) => {
             ? `-${aircraftState}`
             : systemState
               ? `-${systemState}`
-              : "";
+              : lolState
+                ? `-${lolState}`
+                : "";
     const file = path.join(outDir, `${kind}${state}-${size}-${theme}-${pct}.png`);
     await page.screenshot({ path: file });
     console.log(file);

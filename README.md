@@ -6,6 +6,8 @@ Berth is a personal desktop shell for Windows 11, built with Tauri 2, Rust and R
 - music (the Windows media session);
 - calendar.
 
+The League of Legends widget (`lol`) shows the player's ranked rank, LP and latest games, read from the League client running on the same PC. It reads the client's local API on 127.0.0.1 only, caches the last profile on disk and shows it, dated, while the client is closed. The ranked queue (solo or flex) is chosen on the « League of Legends » settings page. Lot 1 (profile) is done; the live game view is not started. See [the spec](docs/superpowers/specs/2026-12-12-lol-widget-design.md).
+
 The widgets are tiles on a grid. A tile can be dragged at any time and snaps to the grid. It can sit on any monitor and comes in three sizes. A right-click menu and a settings window manage them. A guard process restores Windows if Berth dies, and Berth can start with Windows.
 
 Lot 2, done, adds the top bar and hides the native taskbar:
@@ -16,6 +18,10 @@ Lot 2, done, adds the top bar and hides the native taskbar:
 - the native taskbar hidden while Berth runs and given back on quit, by the guard, by `--restore` and at the next start.
 
 The UI is in French; code and code docs are in English.
+
+## Legal
+
+Berth isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. League of Legends and Riot Games are trademarks or registered trademarks of Riot Games, Inc.
 
 ## Repository layout
 

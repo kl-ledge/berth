@@ -70,6 +70,7 @@ fn main() {
             "set_window_gap",
             "set_aircraft",
             "set_aircraft_key",
+            "set_lol_queue",
         ]),
     ))
     .expect("failed to run the Tauri build script");

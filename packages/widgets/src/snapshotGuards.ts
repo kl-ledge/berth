@@ -54,6 +54,7 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.searchHotkey === "boolean" &&
     typeof value.windowGap === "number" &&
     isAircraftSettings(value.aircraft) &&
+    isLolSettings(value.lol) &&
     Array.isArray(value.barWidgets) &&
     value.barWidgets.every((kind) => typeof kind === "string")
   );
@@ -69,6 +70,12 @@ function isAircraftSettings(value: unknown): boolean {
     typeof value.radiusKm === "number" &&
     typeof value.hasKey === "boolean"
   );
+}
+
+const LOL_QUEUES: readonly string[] = ["solo", "flex"];
+
+function isLolSettings(value: unknown): boolean {
+  return isRecord(value) && typeof value.queue === "string" && LOL_QUEUES.includes(value.queue);
 }
 
 const HOTKEY_STATES: readonly string[] = ["active", "taken", "off"];

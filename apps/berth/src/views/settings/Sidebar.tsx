@@ -18,6 +18,12 @@ const ENTRIES: readonly { page: SettingsPage; label: string; icon: string; sub?:
     sub: true,
   },
   { page: "aircraft", label: "Avions", icon: "M21 15.5v-2l-8-5V4a1 1 0 00-2 0v4.5l-8 5v2l8-2.5V18l-2 1.5V21l3-1 3 1v-1.5L13 18v-5z", sub: true },
+  {
+    page: "lol",
+    label: "League of Legends",
+    icon: "M4 6l4-3 4 3 4-3 4 3v8l-8 7-8-7zM9 11h6",
+    sub: true,
+  },
   { page: "windows", label: "Fenêtres", icon: "M3 4h8v16H3zM13 4h8v7h-8zM13 13h8v7h-8z" },
   { page: "general", label: "Général", icon: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" },
   { page: "about", label: "À propos", icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5h.01" },

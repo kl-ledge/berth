@@ -42,3 +42,13 @@ test("a missing or malformed update state fails the check", () => {
   expect(isSnapshot({ ...fixture, update: { state: "ready" } })).toBe(false);
   expect(isSnapshot({ ...fixture, update: { state: "installing" } })).toBe(false);
 });
+
+test("the lol settings are required, and the queue must be a known one", () => {
+  const without = structuredClone(fixture) as { settings: { lol?: unknown } };
+  delete without.settings.lol;
+  expect(isSnapshot(without)).toBe(false);
+  for (const queue of ["solo", "flex"]) {
+    expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, lol: { queue } } })).toBe(true);
+  }
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, lol: { queue: "aram" } } })).toBe(false);
+});

@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppKey, Coords, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
+import type { AppKey, Coords, LolQueue, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
 export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind";
@@ -8,7 +8,7 @@ export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "
 export type SearchError = "offline";
 
 /** A page of the settings window. */
-export type SettingsPage = "appearance" | "topbar" | "dock" | "widgets" | "weather" | "aircraft" | "windows" | "general" | "about";
+export type SettingsPage = "appearance" | "topbar" | "dock" | "widgets" | "weather" | "aircraft" | "lol" | "windows" | "general" | "about";
 
 /** What the one menu window opens on: a desktop tile, a dock app, or the dock's background. */
 export type MenuTarget = { kind: "tile"; id: number } | { kind: "dockApp"; key: AppKey } | { kind: "dockBackground" };
@@ -205,6 +205,8 @@ export const intents = {
     invoke<void>("set_aircraft", { followWeather, position, radiusKm }),
   /** Sets the adsb.lol key; `null` or blank removes it. */
   setAircraftKey: (key: string | null) => invoke<void>("set_aircraft_key", { key }),
+  /** Sets the ranked queue the League of Legends tile shows. */
+  setLolQueue: (queue: LolQueue) => invoke<void>("set_lol_queue", { queue }),
   /** Chooses whether a fullscreen window hides the bar on its monitor. */
   setFullscreenHidesBar: (on: boolean) => invoke<void>("set_fullscreen_hides_bar", { on }),
   /** Sets the default output's volume in percent; over 100 counts as 100. */

@@ -8,6 +8,7 @@ use crate::aircraft::AircraftSettings;
 use crate::bar::TrayKey;
 use crate::dock::{default_dock, DockEntry};
 use crate::layout::{Cell, Instance, InstanceId, MonitorId, Size, WidgetKind};
+use crate::lol::LolSettings;
 use crate::SETTINGS_VERSION;
 
 /// Smallest allowed widget scale, in percent.
@@ -123,6 +124,8 @@ pub struct Settings {
     pub window_gap: u16,
     /// The aircraft widget's position, radius and adsb.lol key.
     pub aircraft: AircraftSettings,
+    /// The League of Legends widget's ranked queue.
+    pub lol: LolSettings,
     /// Widgets shown in the middle of the top bar, in bar order, independent of the tiles.
     pub bar_widgets: Vec<WidgetKind>,
 }
@@ -148,6 +151,7 @@ impl Default for Settings {
             search_hotkey: true,
             window_gap: WINDOW_GAP_DEFAULT,
             aircraft: AircraftSettings::default(),
+            lol: LolSettings::default(),
             bar_widgets: Vec::new(),
         }
     }
