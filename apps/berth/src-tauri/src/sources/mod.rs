@@ -28,12 +28,16 @@ pub trait Source: Send + Sync + 'static {
     /// # Errors
     ///
     /// A message the view logs; the default knows no action.
+    ///
+    /// # Returns
+    ///
+    /// The JSON answer the widget's `send` resolves with; `null` for an action with no result.
     fn action(
         &self,
         tile: InstanceId,
         name: &str,
         payload: serde_json::Value,
-    ) -> Result<(), String> {
+    ) -> Result<serde_json::Value, String> {
         let _ = (tile, name, payload);
         Err("no actions".into())
     }
@@ -106,6 +110,30 @@ mod tests {
         let sources: Vec<Arc<dyn Source>> = vec![Arc::new(Fake("a")), Arc::new(Fake("b"))];
         assert_eq!(find(&sources, "b").map(|s| s.kind()), Some("b"));
         assert!(find(&sources, "c").is_none());
+    }
+
+    /// A source whose action answers with a JSON value.
+    struct Answering;
+
+    impl Source for Answering {
+        fn kind(&self) -> &'static str {
+            "answering"
+        }
+        fn run(self: Arc<Self>, _publisher: Publisher) {}
+        fn action(
+            &self,
+            _tile: InstanceId,
+            _name: &str,
+            _payload: serde_json::Value,
+        ) -> Result<serde_json::Value, String> {
+            Ok(serde_json::json!({"a": 1}))
+        }
+    }
+
+    #[test]
+    fn an_action_returns_the_sources_answer() {
+        let result = Answering.action(InstanceId(1), "ping", serde_json::json!({}));
+        assert_eq!(result, Ok(serde_json::json!({"a": 1})));
     }
 
     #[test]

@@ -103,7 +103,7 @@ const actions = useContext(WidgetActionsContext);
 void actions.send("open", { id: 42 });
 ```
 
-`send(name, payload?)` returns a promise that rejects with the source's message when the action fails (the view also logs it), so `await` it in a try/catch to show a failure. It reaches `Source::action(tile, name, payload)` for your kind, with the id of the tile that sent it. The default `action` refuses everything; implement it to handle yours. Payloads are plain JSON.
+`send(name, payload?)` returns a promise that resolves with the JSON value `Source::action` returns (`null` when the action has no result, which is what the default context resolves too), and rejects with the source's message when the action fails (the view also logs it), so `await` it in a try/catch to show a failure. It reaches `Source::action(tile, name, payload)` for your kind, with the id of the tile that sent it. The default `action` refuses everything; implement it to handle yours. `Source::action` returns `Result<serde_json::Value, String>`: return `Ok(serde_json::Value::Null)` when there is nothing to answer. Payloads and answers are plain JSON.
 
 ## Size and grid contract
 

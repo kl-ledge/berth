@@ -34,7 +34,7 @@ test("unset invites to choose a city", () => {
   const openWidgetSettings = vi.fn();
   render(
     <WidgetActionsContext.Provider
-      value={{ openWidgetSettings, mediaCommand: () => undefined, mediaArt: () => Promise.resolve(null), send: () => Promise.resolve() }}
+      value={{ openWidgetSettings, mediaCommand: () => undefined, mediaArt: () => Promise.resolve(null), send: () => Promise.resolve(null) }}
     >
       <Weather size="small" data={{ state: "unset" }} now={now} />
     </WidgetActionsContext.Provider>,
