@@ -8,7 +8,6 @@ use tauri::{AppHandle, Manager};
 
 // new-widget: modules
 mod aircraft;
-#[allow(dead_code)] // registered with its manifest in the next commit
 mod lol;
 mod network;
 mod publisher;
@@ -51,6 +50,7 @@ pub fn all() -> Vec<Arc<dyn Source>> {
         Arc::new(system::SystemSource),
         Arc::new(network::NetworkSource),
         Arc::new(aircraft::AircraftSource),
+        Arc::new(lol::LolSource::new()),
         // new-widget: sources
     ]
 }

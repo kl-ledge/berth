@@ -230,6 +230,7 @@ fn refresh_detailed(
 /// # Errors
 ///
 /// A message naming the route that failed or did not parse.
+#[cfg(test)]
 fn refresh(
     fetch: Fetch,
     champions: &mut Option<HashMap<u32, String>>,

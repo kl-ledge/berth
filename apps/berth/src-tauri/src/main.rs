@@ -27,7 +27,6 @@ mod front;
 mod grants;
 mod lifecycle;
 mod log;
-#[allow(dead_code)] // registered with its manifest in the next commit
 mod lol_http;
 mod media;
 mod menu;
