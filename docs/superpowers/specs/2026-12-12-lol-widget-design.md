@@ -27,13 +27,15 @@ Lecture seule, avec le jeton du fichier `lockfile` du dossier d'installation (`n
 | Historique | `GET /lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=19` | `games.games[]` : `gameId`, `gameCreation`, `gameDuration`, `queueId`, `gameMode`, `participants`, `participantIdentities`, `teams` |
 | Icône de champion | `GET /lol-game-data/assets/v1/champion-icons/<id>.png` | PNG, environ 28 Ko |
 | Partie en direct | `GET https://127.0.0.1:2999/liveclientdata/allgamedata` (sans authentification) | `activePlayer` (`riotId`, `level`), `allPlayers[10]` (`championName`, `team`, `riotId`, `scores` : `kills`, `deaths`, `assists`, `creepScore`, `wardScore`, `items`), `gameData` (`gameTime`, `gameMode`) |
+| Historique, taille | `…/matches?begIndex=0&endIndex=49` | 50 parties renvoyées. Chaque partie ne contient que le participant du joueur : `participants` et `participantIdentities` ont une entrée, et `participantIdentities[0].player.puuid` est celui du joueur. `participants[0].stats` : `win`, `kills`, `deaths`, `assists`, `totalMinionsKilled`, `neutralMinionsKilled`, `visionScore`, `item0`… |
+| Files du rang | `GET /lol-ranked/v1/current-ranked-stats` | `queueMap` a une entrée par file (`RANKED_SOLO_5x5`, `RANKED_FLEX_SR`, `JADE_RANKED_SOLO_5x5`, `RANKED_TFT`…), chacune avec un `queueType` égal à sa clé ; une entrée non classée a `tier` `""` et `division` `"NA"` |
+| Champions | `GET /lol-game-data/assets/v1/champion-summary.json` | liste de `{ id, name, alias, squarePortraitPath, … }` |
+| Emblème de rang | `/lol-game-data/assets/v1/ranked-emblem…`, `/lol-static-assets/…`, `/fe/lol-static-assets/images/ranked-emblem\|ranked-mini-crests/…` | non servi par le client : 400 ou 404 sur tous les chemins essayés. Décision : le lot 1 n'affiche pas d'emblème |
+| Illustration, icône d'objet (lot 2) | `/lol-game-data/assets/v1/champions/<id>.json`, `/lol-game-data/assets/v1/items.json` | l'illustration est `skins[0].splashPath` ; l'icône d'un objet est `iconPath` |
 
 Non vérifié, à vérifier par le constructeur avant de s'appuyer dessus :
 
-- le contenu de `participants[].stats` de l'historique (victoire, K/D/A, sbires) ;
 - les routes de la file d'attente (`/lol-lobby/v2/lobby/matchmaking/search-state` ou équivalent) et de la sélection des champions ;
-- les chemins de l'illustration du champion, de l'emblème de rang et des icônes d'objets sous `/lol-game-data/assets/` ;
-- la clé de la file classée solo dans `queueMap` : elle apparaît sous un nom inattendu (`JADE_RANKED_SOLO_5x5`). Lire `queueType` dans chaque entrée, ne pas supposer la clé.
 
 ## Buts
 
