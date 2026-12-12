@@ -18,7 +18,8 @@ use crate::SETTINGS_VERSION;
 /// - 3 → 4: the search shortcut (`searchHotkey`, on);
 /// - 4 → 5: the window margin (`windowGap`, 10);
 /// - 5 → 6: the aircraft widget (`aircraft`: the weather place followed, 10 km, no key);
-/// - 6 → 7: widgets in the top bar (`barWidgets`, none).
+/// - 6 → 7: widgets in the top bar (`barWidgets`, none);
+/// - 7 → 8: the League of Legends widget (`lol`: the solo queue).
 ///
 /// # Errors
 ///
@@ -62,7 +63,7 @@ mod tests {
     #[test]
     fn v1_document_migrates_with_bar_defaults() {
         let s = migrate(serde_json::json!({"version":1,"widgetPct":120}), 1).unwrap();
-        assert_eq!(s.version, 7);
+        assert_eq!(s.version, 8);
         assert_eq!(s.widget_pct, 120);
         assert_eq!(s.bar_pct, 100);
         assert!(s.fullscreen_hides_bar);
@@ -72,7 +73,7 @@ mod tests {
     #[test]
     fn v2_document_migrates_with_dock_defaults() {
         let s = migrate(serde_json::json!({"version":2,"barPct":120}), 2).unwrap();
-        assert_eq!(s.version, 7);
+        assert_eq!(s.version, 8);
         assert_eq!(s.bar_pct, 120);
         assert_eq!(s.dock, crate::dock::default_dock());
     }
@@ -120,7 +121,7 @@ mod tests {
         ];
         for (from, document) in documents {
             let s = migrate(document, from).unwrap();
-            assert_eq!(s.version, 7, "from {from}");
+            assert_eq!(s.version, 8, "from {from}");
             assert_eq!(s.widget_pct, 120, "from {from}");
             assert_new_defaults(&s, from);
         }
@@ -129,7 +130,7 @@ mod tests {
     #[test]
     fn v3_to_v4_turns_the_search_shortcut_on() {
         let s = migrate(serde_json::json!({"version":3,"barPct":110}), 3).unwrap();
-        assert_eq!((s.version, s.bar_pct, s.search_hotkey), (7, 110, true));
+        assert_eq!((s.version, s.bar_pct, s.search_hotkey), (8, 110, true));
     }
 
     #[test]
@@ -153,7 +154,7 @@ mod tests {
         let mut v3 = document;
         v3["version"] = 3.into();
         let s = migrate(v3, 3).unwrap();
-        assert_eq!((s.version, s.dock_pct, s.search_hotkey), (7, 130, false));
+        assert_eq!((s.version, s.dock_pct, s.search_hotkey), (8, 130, false));
     }
 
     #[test]
@@ -165,14 +166,14 @@ mod tests {
         .unwrap();
         assert_eq!(
             (s.version, s.window_gap, s.dock_gap, s.search_hotkey),
-            (7, 10, 8, false)
+            (8, 10, 8, false)
         );
     }
 
     #[test]
     fn v5_to_v6_adds_the_aircraft_settings() {
         let s = migrate(serde_json::json!({"version":5,"windowGap":6}), 5).unwrap();
-        assert_eq!((s.version, s.window_gap), (7, 6));
+        assert_eq!((s.version, s.window_gap), (8, 6));
         assert_eq!(s.aircraft, crate::aircraft::AircraftSettings::default());
     }
 
@@ -190,8 +191,23 @@ mod tests {
     #[test]
     fn v6_to_v7_puts_no_widget_in_the_bar() {
         let s = migrate(serde_json::json!({"version":6,"windowGap":6}), 6).unwrap();
-        assert_eq!((s.version, s.window_gap), (7, 6));
+        assert_eq!((s.version, s.window_gap), (8, 6));
         assert!(s.bar_widgets.is_empty());
+    }
+
+    #[test]
+    fn v7_to_v8_adds_the_lol_settings() {
+        let s = migrate(serde_json::json!({"version":7,"windowGap":6}), 7).unwrap();
+        assert_eq!((s.version, s.window_gap), (8, 6));
+        assert_eq!(s.lol.queue, crate::lol::Queue::Solo);
+    }
+
+    #[test]
+    fn an_unknown_queue_falls_back_to_solo() {
+        let s = migrate(serde_json::json!({"version":7,"lol":{"queue":"aram"}}), 7).unwrap();
+        assert_eq!(s.lol.queue, crate::lol::Queue::Solo);
+        let s = migrate(serde_json::json!({"version":8,"lol":{"queue":"flex"}}), 8).unwrap();
+        assert_eq!(s.lol.queue, crate::lol::Queue::Flex);
     }
 
     #[test]

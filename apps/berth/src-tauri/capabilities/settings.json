@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "settings",
-  "description": "The settings window alone: it hides itself, is dragged by its header (data-tauri-drag-region) and sets the aircraft widget's position and adsb.lol key, which tiles must not change.",
+  "description": "The settings window alone: it hides itself, is dragged by its header (data-tauri-drag-region) and sets the aircraft widget's position and adsb.lol key and the League of Legends widget's queue, which tiles must not change.",
   "windows": ["settings"],
-  "permissions": ["allow-close-settings", "core:window:allow-start-dragging", "allow-set-aircraft", "allow-set-aircraft-key"]
+  "permissions": ["allow-close-settings", "core:window:allow-start-dragging", "allow-set-aircraft", "allow-set-aircraft-key", "allow-set-lol-queue"]
 }

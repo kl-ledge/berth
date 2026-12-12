@@ -15,6 +15,7 @@ mod dock_tests;
 #[cfg(test)]
 mod dock_visibility_tests;
 mod intents;
+mod lol;
 mod refresh;
 #[cfg(test)]
 mod scale_tests;
@@ -238,6 +239,7 @@ impl Core {
                 search_hotkey: s.search_hotkey,
                 window_gap: s.window_gap,
                 aircraft: s.aircraft.view(),
+                lol: s.lol,
                 bar_widgets: s.bar_widgets.clone(),
             },
             tiles,

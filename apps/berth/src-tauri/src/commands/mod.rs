@@ -10,7 +10,7 @@
 //! in [`widgets`], the context menus in [`menu`], the bar in [`bar`], the control center in
 //! [`control`], the dock in [`dock`], the notification area and the active application in
 //! [`tray`], the session in [`session`], the search panel in [`search`], the window placement in
-//! [`placement`], the aircraft settings in [`aircraft`].
+//! [`placement`], the aircraft settings in [`aircraft`], the League of Legends settings in [`lol`].
 //!
 //! [`app::intent`]: crate::app::intent
 
@@ -18,6 +18,7 @@ pub mod aircraft;
 pub mod bar;
 pub mod control;
 pub mod dock;
+pub mod lol;
 pub mod menu;
 pub mod placement;
 pub mod search;

@@ -59,7 +59,18 @@ test("sidebar lists pages in the mockup order, Dock after Barre du haut", async 
   const labels = within(screen.getByRole("navigation", { name: "Pages des réglages" }))
     .getAllByRole("button")
     .map((b) => b.textContent);
-  expect(labels).toEqual(["Apparence", "Barre du haut", "Dock", "Widgets", "Météo", "Avions", "Fenêtres", "Général", "À propos"]);
+  expect(labels).toEqual([
+    "Apparence",
+    "Barre du haut",
+    "Dock",
+    "Widgets",
+    "Météo",
+    "Avions",
+    "League of Legends",
+    "Fenêtres",
+    "Général",
+    "À propos",
+  ]);
 });
 
 test("starts on the page of its URL", async () => {

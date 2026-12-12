@@ -46,6 +46,8 @@ export interface SettingsView {
   windowGap: number;
   /** The aircraft widget's settings; the adsb.lol key itself never reaches the views. */
   aircraft: AircraftSettingsView;
+  /** The League of Legends widget's settings. */
+  lol: LolSettings;
   /** Widgets shown in the middle of the top bar, in bar order, independent of the tiles. */
   barWidgets: WidgetKind[];
 }
@@ -66,6 +68,15 @@ export interface AircraftSettingsView {
   radiusKm: number;
   /** Whether an adsb.lol key is set. */
   hasKey: boolean;
+}
+
+/** The ranked queue the League of Legends tile shows. */
+export type LolQueue = "solo" | "flex";
+
+/** The League of Legends widget's settings (mirror of the Rust `LolSettings`). */
+export interface LolSettings {
+  /** Which ranked queue the tile shows. */
+  queue: LolQueue;
 }
 
 /** The application in front, as the bar names it. */

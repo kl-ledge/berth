@@ -43,11 +43,13 @@ pub const PROFILE_STEP: Duration = Duration::from_secs(300);
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Queue {
-    /// Ranked solo/duo.
-    #[default]
-    Solo,
     /// Ranked flex.
     Flex,
+    /// Ranked solo/duo; also what any other queue name in the settings file reads as
+    /// (`serde(other)` must sit on the last variant).
+    #[default]
+    #[serde(other)]
+    Solo,
 }
 
 /// The widget's settings.

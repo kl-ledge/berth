@@ -7,6 +7,7 @@ import { Aircraft } from "./pages/Aircraft";
 import { Appearance } from "./pages/Appearance";
 import { Dock } from "./pages/Dock";
 import { General } from "./pages/General";
+import { Lol } from "./pages/Lol";
 import { TopBar } from "./pages/TopBar";
 import { Weather } from "./pages/Weather";
 import { Windows } from "./pages/Windows";
@@ -20,7 +21,7 @@ import "./pages/pages.css";
 /** Event by which Rust switches the open settings window to another page; its payload is the page. */
 export const SETTINGS_PAGE_EVENT = "berth://settings-page";
 
-const PAGES: readonly string[] = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "windows", "general", "about"];
+const PAGES: readonly string[] = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "lol", "windows", "general", "about"];
 
 /**
  * Whether `value` names a settings page.
@@ -70,6 +71,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
         {settings && page === "widgets" && <Widgets settings={settings} />}
         {settings && page === "weather" && <Weather settings={settings} />}
         {settings && page === "aircraft" && <Aircraft settings={settings} />}
+        {settings && page === "lol" && <Lol settings={settings} />}
         {snapshot && settings && page === "windows" && <Windows settings={settings} windows={snapshot.windows} />}
         {snapshot && settings && page === "general" && <General settings={settings} hotkey={snapshot.search.hotkey} />}
         {snapshot && page === "about" && <About version={snapshot.appVersion} />}
