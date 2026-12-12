@@ -45,6 +45,13 @@ mod tests {
     }
 
     #[test]
+    fn cache_of_an_old_shape_is_none() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(FILE), r#"{"state":"profile"}"#).unwrap();
+        assert_eq!(load(dir.path()), None);
+    }
+
+    #[test]
     fn cache_missing_dir_is_none() {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(load(&dir.path().join("nope")), None);

@@ -9,6 +9,9 @@ use tauri::{AppHandle, Manager};
 // new-widget: modules
 mod aircraft;
 mod lol;
+mod lol_image;
+mod lol_link;
+mod lol_refresh;
 mod network;
 mod publisher;
 mod system;

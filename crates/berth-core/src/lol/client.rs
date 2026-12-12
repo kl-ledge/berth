@@ -44,13 +44,23 @@ fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key)?.as_str().filter(|s| !s.is_empty())
 }
 
+/// The longest name kept, in characters; a longer one is cut so the view stays
+/// far below what the publisher accepts.
+const MAX_NAME: usize = 64;
+
+/// `s` cut to [`MAX_NAME`] characters, on a character boundary.
+fn capped(s: &str) -> String {
+    s.chars().take(MAX_NAME).collect()
+}
+
 fn num(v: &Value, key: &str) -> u32 {
     v.get(key)
         .and_then(Value::as_u64)
         .map_or(0, |n| u32::try_from(n).unwrap_or(u32::MAX))
 }
 
-/// Reads the current player: `gameName` (else `displayName`) and `puuid`.
+/// Reads the current player: `gameName` (else `displayName`), cut to 64
+/// characters, and `puuid`.
 pub fn parse_summoner(body: &str) -> Result<Player, String> {
     let v = json(body)?;
     let puuid = text(&v, "puuid").ok_or("summoner without puuid")?;
@@ -58,20 +68,22 @@ pub fn parse_summoner(body: &str) -> Result<Player, String> {
         .or_else(|| text(&v, "displayName"))
         .ok_or("summoner without name")?;
     Ok(Player {
-        name: name.to_string(),
+        name: capped(name),
         puuid: puuid.to_string(),
     })
 }
 
 fn rank(entry: &Value) -> Option<Rank> {
     let tier = text(entry, "tier").unwrap_or("").to_uppercase();
+    // The client gives never-played queues an empty tier with `isProvisional`
+    // true: that is no rank yet, placements included.
+    if tier.is_empty() || tier == "NONE" {
+        return None;
+    }
     let provisional = entry
         .get("isProvisional")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    if (tier.is_empty() || tier == "NONE") && !provisional {
-        return None;
-    }
     let division = text(entry, "division")
         .filter(|d| !d.eq_ignore_ascii_case("NA"))
         .map(str::to_uppercase);
@@ -116,6 +128,8 @@ fn game(g: &Value, puuid: &str, champions: &HashMap<u32, String>) -> Option<Game
         .iter()
         .find(|p| p.get("participantId").and_then(Value::as_u64) == Some(id))?;
     let stats = p.get("stats")?;
+    // A game whose result is unknown is skipped rather than counted as a loss.
+    let win = stats.get("win")?.as_bool()?;
     let champion_id = num(p, "championId");
     let duration_s = num(g, "gameDuration");
     let cs =
@@ -129,7 +143,7 @@ fn game(g: &Value, puuid: &str, champions: &HashMap<u32, String>) -> Option<Game
         champion_id,
         champion: champions
             .get(&champion_id)
-            .cloned()
+            .map(|name| capped(name))
             .unwrap_or_else(|| champion_id.to_string()),
         queue_id: num(g, "queueId"),
         duration_s,
@@ -141,12 +155,12 @@ fn game(g: &Value, puuid: &str, champions: &HashMap<u32, String>) -> Option<Game
         } else {
             0.0
         },
-        win: stats.get("win").and_then(Value::as_bool).unwrap_or(false),
+        win,
     })
 }
 
 /// Reads the match history into the player's own lines, newest first; a game
-/// where `puuid` is not found is skipped.
+/// where `puuid` is not found, or whose `stats.win` is not a boolean, is skipped.
 pub fn parse_matches(
     body: &str,
     puuid: &str,
@@ -169,7 +183,8 @@ pub fn parse_matches(
     Ok(found.into_iter().map(|(_, g)| g).collect())
 }
 
-/// Reads the champion list into names by id; non-positive ids are ignored.
+/// Reads the champion list into names by id, each cut to 64 characters;
+/// non-positive ids are ignored.
 pub fn parse_champions(body: &str) -> Result<HashMap<u32, String>, String> {
     let v = json(body)?;
     let list = v.as_array().ok_or("champion list is not an array")?;
@@ -179,7 +194,7 @@ pub fn parse_champions(body: &str) -> Result<HashMap<u32, String>, String> {
             let id = u32::try_from(c.get("id")?.as_i64()?)
                 .ok()
                 .filter(|&i| i > 0)?;
-            Some((id, text(c, "name")?.to_string()))
+            Some((id, capped(text(c, "name")?)))
         })
         .collect();
     if names.is_empty() {
@@ -249,10 +264,47 @@ mod tests {
     }
 
     #[test]
-    fn provisional_without_tier_is_a_rank() {
-        let body =
-            r#"{"queueMap":{"a":{"queueType":"RANKED_SOLO_5x5","tier":"","isProvisional":true}}}"#;
-        assert!(parse_ranked(body).unwrap().solo.unwrap().provisional);
+    fn an_empty_or_none_tier_is_no_rank_even_in_placements() {
+        for tier in ["", "NONE"] {
+            let body = format!(
+                r#"{{"queueMap":{{"a":{{"queueType":"RANKED_SOLO_5x5","tier":"{tier}","isProvisional":true}}}}}}"#
+            );
+            assert_eq!(parse_ranked(&body).unwrap().solo, None, "{tier:?}");
+        }
+    }
+
+    #[test]
+    fn a_game_without_a_boolean_win_is_skipped() {
+        let champions = parse_champions(CHAMPIONS).unwrap();
+        let line = |win: &str| {
+            format!(
+                r#"{{"gameCreation":1,"participantIdentities":[{{"participantId":1,"player":{{"puuid":"p"}}}}],
+                "participants":[{{"participantId":1,"championId":40,"stats":{{"kills":1{win}}}}}]}}"#
+            )
+        };
+        let body = format!(
+            r#"{{"games":{{"games":[{},{},{}]}}}}"#,
+            line(""),
+            line(r#","win":"yes""#),
+            line(r#","win":true"#)
+        );
+        let games = parse_matches(&body, "p", &champions).unwrap();
+        assert_eq!(games.len(), 1);
+        assert!(games[0].win);
+    }
+
+    #[test]
+    fn long_names_are_cut_to_64_characters() {
+        let long = "é".repeat(100);
+        let body = format!(r#"{{"gameName":"{long}","puuid":"p"}}"#);
+        let player = parse_summoner(&body).unwrap();
+        assert_eq!(player.name.chars().count(), 64);
+        assert!(long.starts_with(&player.name));
+        let body = format!(r#"[{{"id":1,"name":"{long}"}}]"#);
+        let names = parse_champions(&body).unwrap();
+        assert_eq!(names[&1].chars().count(), 64);
+        let short = parse_champions(r#"[{"id":1,"name":"Annie"}]"#).unwrap();
+        assert_eq!(short[&1], "Annie");
     }
 
     #[test]

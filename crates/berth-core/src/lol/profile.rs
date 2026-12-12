@@ -9,9 +9,13 @@ fn recent(games: &[Game]) -> Recent {
     let games = &games[..games.len().min(RECENT)];
     let wins = games.iter().filter(|g| g.win).count() as u32;
     let kda = (!games.is_empty()).then(|| {
-        let ka: u32 = games.iter().map(|g| g.kills + g.assists).sum();
-        let deaths: u32 = games.iter().map(|g| g.deaths).sum();
-        ka as f32 / deaths.max(1) as f32
+        // In u64: a count the parser clamped to u32::MAX must not overflow the sum.
+        let ka: u64 = games
+            .iter()
+            .map(|g| u64::from(g.kills) + u64::from(g.assists))
+            .sum();
+        let deaths: u64 = games.iter().map(|g| u64::from(g.deaths)).sum();
+        (ka as f64 / deaths.max(1) as f64) as f32
     });
     let cs_per_min = (!games.is_empty())
         .then(|| games.iter().map(|g| g.cs_per_min).sum::<f32>() / games.len() as f32);
@@ -161,6 +165,26 @@ mod tests {
         assert_eq!(v.solo.recent.kda, Some(12.0));
         assert_eq!(v.solo.recent.cs_per_min, Some(0.0));
         assert_eq!((v.solo.recent.wins, v.solo.recent.losses), (1, 1));
+    }
+
+    #[test]
+    fn clamped_counts_do_not_overflow() {
+        let mut huge = game(420, u32::MAX, 60, true);
+        huge.kills = u32::MAX;
+        huge.assists = u32::MAX;
+        let games = [huge.clone(), huge];
+        let v = build(
+            &player(),
+            Ranks {
+                solo: None,
+                flex: None,
+            },
+            &games,
+            1,
+        );
+        let kda = v.solo.recent.kda.unwrap();
+        assert!(kda.is_finite());
+        assert!((kda - 2.0).abs() < 1e-3, "{kda}");
     }
 
     #[test]

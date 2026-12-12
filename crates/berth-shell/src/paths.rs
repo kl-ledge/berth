@@ -31,8 +31,8 @@ pub fn run_dir() -> PathBuf {
     under("LOCALAPPDATA").join(APP_NAME).join("run")
 }
 
-/// Directory for one feature's cached files: `%LOCALAPPDATA%\\Berth\\<name>` (local to
-/// this machine); `%LOCALAPPDATA%\\Berth-dev\\<name>` for a debug build. Only computes the
+/// Directory for one feature's cached files: `%LOCALAPPDATA%\Berth\<name>` (local to
+/// this machine); `%LOCALAPPDATA%\Berth-dev\<name>` for a debug build. Only computes the
 /// path; it does not create the folder.
 pub fn cache_dir(name: &str) -> PathBuf {
     under("LOCALAPPDATA").join(APP_NAME).join(name)

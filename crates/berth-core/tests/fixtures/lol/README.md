@@ -9,7 +9,7 @@ Recorded on 2026-12-12 from the local League of Legends client (LCU API) and ano
 | `matches.json` | `/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=49`, cut to 25 games |
 | `champions.json` | `/lol-game-data/assets/v1/champion-summary.json`, cut to the champions of those games (plus id -1) |
 | `ranked-master.json` | `ranked.json` with the solo entry set to MASTER, division `NA`, 210 LP |
-| `ranked-unranked.json` | `ranked.json` with the solo and flex entries unranked (empty tier, 0 games) |
+| `ranked-unranked.json` | `ranked.json` with the solo and flex entries unranked (empty tier, 0 games) and `isProvisional` set to `true` on them, as the real client gives a never-played queue |
 | `matches-empty.json` | `matches.json` with an empty `games.games` |
 
 ## What was rewritten
