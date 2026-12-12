@@ -1,6 +1,6 @@
 # Berth — widget League of Legends
 
-Date : 2026-12-12 · État : approche, maquette et design validés par le propriétaire le 2026-12-12.
+Date : 2026-12-12 · État : approche, maquette et design validés par le propriétaire le 2026-12-12. Lots 0 (contrat) et 1 (profil) réalisés, sur les branches `feat/widget-action-result` et `feat/lol-widget` ; lot 2 (direct) non commencé. Voir « Lots ».
 
 Maquette : <https://claude.ai/artifact/Aqh64C1ypvboobbU3Kqse9> (planche « Widget League of Legends, trois tailles »). Elle fait foi pour la disposition, les tailles de texte et les couleurs ; ses chiffres sont des exemples.
 
@@ -24,10 +24,10 @@ Lecture seule, avec le jeton du fichier `lockfile` du dossier d'installation (`n
 | Phase du client | `GET /lol-gameflow/v1/gameflow-phase` | chaîne JSON, `"InProgress"` ce jour-là |
 | Joueur | `GET /lol-summoner/v1/current-summoner` | `gameName`, `tagLine`, `puuid`, `profileIconId`, `summonerLevel` |
 | Rang | `GET /lol-ranked/v1/current-ranked-stats` | `queueMap` : par file, `tier`, `division`, `leaguePoints`, `wins`, `losses`, `isProvisional`, `queueType` |
-| Historique | `GET /lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=19` | `games.games[]` : `gameId`, `gameCreation`, `gameDuration`, `queueId`, `gameMode`, `participants`, `participantIdentities`, `teams` |
+| Historique | `GET /lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=49` (`MATCHES_PATH`) | `games.games[]` : `gameId`, `gameCreation`, `gameDuration`, `queueId`, `gameMode`, `participants`, `participantIdentities`, `teams` |
 | Icône de champion | `GET /lol-game-data/assets/v1/champion-icons/<id>.png` | PNG, environ 28 Ko |
 | Partie en direct | `GET https://127.0.0.1:2999/liveclientdata/allgamedata` (sans authentification) | `activePlayer` (`riotId`, `level`), `allPlayers[10]` (`championName`, `team`, `riotId`, `scores` : `kills`, `deaths`, `assists`, `creepScore`, `wardScore`, `items`), `gameData` (`gameTime`, `gameMode`) |
-| Historique, taille | `…/matches?begIndex=0&endIndex=49` | 50 parties renvoyées. Chaque partie ne contient que le participant du joueur : `participants` et `participantIdentities` ont une entrée, et `participantIdentities[0].player.puuid` est celui du joueur. `participants[0].stats` : `win`, `kills`, `deaths`, `assists`, `totalMinionsKilled`, `neutralMinionsKilled`, `visionScore`, `item0`… |
+| Historique, taille | la même route, `endIndex=49` (la première version de la spec disait 19 ; c'est 49 que `MATCHES_PATH` demande) | 50 parties renvoyées, dont les 20 plus récentes (`RECENT`) nourrissent les moyennes et la bande de résultats. Chaque partie ne contient que le participant du joueur : `participants` et `participantIdentities` ont une entrée, et `participantIdentities[0].player.puuid` est celui du joueur. `participants[0].stats` : `win`, `kills`, `deaths`, `assists`, `totalMinionsKilled`, `neutralMinionsKilled`, `visionScore`, `item0`… |
 | Files du rang | `GET /lol-ranked/v1/current-ranked-stats` | `queueMap` a une entrée par file (`RANKED_SOLO_5x5`, `RANKED_FLEX_SR`, `JADE_RANKED_SOLO_5x5`, `RANKED_TFT`…), chacune avec un `queueType` égal à sa clé ; une entrée non classée a `tier` `""` et `division` `"NA"` |
 | Champions | `GET /lol-game-data/assets/v1/champion-summary.json` | liste de `{ id, name, alias, squarePortraitPath, … }` |
 | Emblème de rang | `/lol-game-data/assets/v1/ranked-emblem…`, `/lol-static-assets/…`, `/fe/lol-static-assets/images/ranked-emblem\|ranked-mini-crests/…` | non servi par le client : 400 ou 404 sur tous les chemins essayés. Décision : le lot 1 n'affiche pas d'emblème |
@@ -103,7 +103,7 @@ Les images n'y figurent que par leur identifiant (`champion:103`, `item:3089`, `
 
 ### Choix de la file
 
-Un réglage `lol.queue` (`solo` ou `flex`, `solo` par défaut) dans `settings.json`, sur le modèle des réglages `aircraft` : un champ du schéma avec sa migration (version 6 → 7), une commande réservée à la fenêtre des réglages, et le réglage dans `snapshot.settings`. La page des réglages porte un groupe avec une ligne « File classée » et un sélecteur à deux segments, deux vrais `<button>` avec `aria-pressed`. La source publie les deux files ; la tuile lit le réglage dans le snapshot et montre la file choisie, donc un changement de file s'affiche sans attendre le client.
+Un réglage `lol.queue` (`solo` ou `flex`, `solo` par défaut) dans `settings.json`, sur le modèle des réglages `aircraft` : un champ du schéma avec sa migration (version 7 → 8 : `origin/main` était déjà en version 7 quand cette spec a été écrite, qui comptait 6 → 7), une commande réservée à la fenêtre des réglages, et le réglage dans `snapshot.settings`. La page des réglages porte un groupe avec une ligne « File classée » et un sélecteur à deux segments, deux vrais `<button>` avec `aria-pressed`. La source publie les deux files ; la tuile lit le réglage dans le snapshot et montre la file choisie, donc un changement de file s'affiche sans attendre le client.
 
 Choix du rédacteur : la file choisie commande tout le profil, le rang comme le taux de victoire et la liste des parties, pour que les chiffres voisins parlent de la même chose. Les parties normales et ARAM n'apparaissent donc pas dans le profil d'une file où le joueur a des parties. Repli, validé par le propriétaire : sans aucune partie dans la file choisie, la tuile affiche « Non classé » et les dernières parties toutes files confondues, avec le nom de la file sur chaque ligne ; la vue publie donc aussi ce relevé toutes files (`all`). Il faut assez d'historique pour 20 parties d'une file : demander plus de 20 parties au client (plafond à vérifier) et montrer ce qu'on a, avec le vrai nombre (« sur 12 »). Les états de file d'attente, de partie et de fin de partie montrent la partie réelle, quelle que soit la file choisie ; la différence de LP n'apparaît que pour une partie classée.
 
@@ -143,9 +143,9 @@ Conforme à la maquette, en thème sombre et clair avec les jetons existants (`-
 
 ### Lots
 
-0. **Contrat.** `send` qui renvoie une valeur, avec l'ADR 0010 et `docs/widgets.md`, dans une PR à part et d'abord : `docs/widgets.md` demande un widget par PR. (Choix du rédacteur ; valider cette spec vaut accord pour changer le contrat.)
-1. **Profil.** Source, cache, réglage et page de la file, images de champions et emblème, états `unset` et `profile`, les trois tailles. Livrable seul.
-2. **Direct.** États `queue`, `inGame`, `ended`, illustration et objets.
+0. **Contrat.** `send` qui renvoie une valeur, avec l'ADR 0010 et `docs/widgets.md`, dans une PR à part et d'abord : `docs/widgets.md` demande un widget par PR. (Choix du rédacteur ; valider cette spec vaut accord pour changer le contrat.) Réalisé, branche `feat/widget-action-result`.
+1. **Profil.** Source, cache, réglage et page de la file, images de champions et emblème, états `unset` et `profile`, les trois tailles. Livrable seul. Réalisé, branche `feat/lol-widget` ; la recette sur la machine du propriétaire est dans `docs/recette/lol-lot-1.md`. Écart avec la maquette : pas d'emblème de rang dans ce lot, car le client n'en sert aucun (voir le tableau « vérifié ») et la spec interdit l'accès à Internet. La tuile affiche déjà un emblème si la source en fournit un un jour ; la source n'en demande aucun.
+2. **Direct.** États `queue`, `inGame`, `ended`, illustration et objets. Non commencé.
 
 ### Tests et recette
 

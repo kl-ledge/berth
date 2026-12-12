@@ -152,7 +152,7 @@ Règles que les signatures ne disent pas :
 ### Task 4: le réglage de file et sa page
 
 **Files:**
-- Modify: `crates/berth-core/src/settings/schema.rs` (champ `lol: LolSettings`), `settings/migrate.rs` (6 → 7), `crates/berth-core/src/core/` (un `set_lol_queue`, sur le modèle de `core/aircraft.rs`), `crates/berth-core/src/snapshot.rs` (`settings.lol`)
+- Modify: `crates/berth-core/src/settings/schema.rs` (champ `lol: LolSettings`), `settings/migrate.rs` (6 → 7 à l'écriture du plan ; réalisé en 7 → 8, `origin/main` étant déjà en version 7), `crates/berth-core/src/core/` (un `set_lol_queue`, sur le modèle de `core/aircraft.rs`), `crates/berth-core/src/snapshot.rs` (`settings.lol`)
 - Modify: `packages/widgets/src/snapshot.ts`, `snapshotGuards.ts`, la fixture de snapshot et leurs tests
 - Create: `apps/berth/src-tauri/src/commands/lol.rs` ; Modify: `commands/mod.rs`, `main.rs`, `commands/allow_list.rs`, `capabilities/settings.json`
 - Create: `apps/berth/src/views/settings/pages/Lol.tsx`, `Lol.test.tsx` ; Modify: `SettingsWindow.tsx` (`PAGES`), `Sidebar.tsx` (entrée `sub: true` après « Avions »), `lib/ipc.ts` (`SettingsPage`, `intents.setLolQueue`)

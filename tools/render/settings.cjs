@@ -49,6 +49,7 @@ const SHOTS = [
     page: "aircraft",
     aircraft: { followWeather: false, position: { latitude: 48.8566, longitude: 2.3522 }, radiusKm: 10, hasKey: false },
   },
+  { name: "lol", page: "lol" },
   { name: "widgets-gallery", page: "widgets", scroll: true },
   { name: "general", page: "general" },
   { name: "general-taken", page: "general", hotkey: "taken" },

@@ -3,7 +3,8 @@
 // `state` for weather: unset (default), loading, ready, stale, unavailable (the mockup's values);
 // for music: playing (default), paused, noart, empty, long;
 // for aircraft: ready (default), empty, unset, loading, unavailable (the mockup's values);
-// for system: ready (default), loading.
+// for system: ready (default), loading;
+// for lol: no state yet, the tile shows its empty (unset) state.
 const path = require("path");
 const fs = require("fs");
 const { chromium } = require("playwright");

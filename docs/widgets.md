@@ -105,6 +105,8 @@ void actions.send("open", { id: 42 });
 
 `send(name, payload?)` returns a promise that resolves with the JSON value `Source::action` returns (`null` when the action has no result, which is what the default context resolves too), and rejects with the source's message when the action fails (the view also logs it), so `await` it in a try/catch to show a failure. It reaches `Source::action(tile, name, payload)` for your kind, with the id of the tile that sent it. The default `action` refuses everything; implement it to handle yours. `Source::action` returns `Result<serde_json::Value, String>`: return `Ok(serde_json::Value::Null)` when there is nothing to answer. Payloads and answers are plain JSON.
 
+To show an image the source holds (a game icon), do not fetch it yourself: `useSourceImage(id)` (`src/useSourceImage.ts`) calls the source's `image` action with `{ id }` once per id and returns the `data:` URL it answers, or `null` while it is fetched or when there is none. The source implements `image` and returns a `data:` string; the `lol` tile uses it for champion icons.
+
 ## Size and grid contract
 
 - A tile is `small` (1 x 1 cell, 142 x 150 px), `wide` (2 x 1) or `large` (2 x 2), at 100 % scale. Wrap your content in `<Tile size={size}>`: it sets the dimensions, radius and surface.
