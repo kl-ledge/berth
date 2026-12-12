@@ -8,6 +8,8 @@ use tauri::{AppHandle, Manager};
 
 // new-widget: modules
 mod aircraft;
+#[allow(dead_code)] // registered with its manifest in the next commit
+mod lol;
 mod network;
 mod publisher;
 mod system;
