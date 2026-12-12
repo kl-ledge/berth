@@ -123,6 +123,7 @@ pub async fn media_art(app: AppHandle, id: String) -> Option<String> {
 /// # Errors
 ///
 /// `no source for <kind>` when the kind has none; otherwise the source's own message.
+/// On success, the JSON value the source answered with.
 #[tauri::command]
 pub async fn widget_action(
     app: AppHandle,
@@ -130,7 +131,7 @@ pub async fn widget_action(
     tile: InstanceId,
     name: String,
     payload: serde_json::Value,
-) -> Result<(), String> {
+) -> Result<serde_json::Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let sources = app.state::<Sources>();
         let source = sources::find(&sources.0, &kind).ok_or(format!("no source for {kind}"))?;

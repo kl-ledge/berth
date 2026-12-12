@@ -143,6 +143,23 @@ test("send reaches the widget source with the tile's kind and id", async () => {
   expect(invoke).toHaveBeenCalledWith("widget_action", { kind: "system", tile: 7, name: "ping", payload: { a: 1 } });
 });
 
+test("send resolves with the source's answer", async () => {
+  let result: unknown;
+  function Probe() {
+    const actions = useContext(WidgetActionsContext);
+    return <button onClick={() => void actions.send("ping").then((value) => (result = value))}>go</button>;
+  }
+  systemComponent.mockImplementation(() => <Probe />);
+  snapshot = withTile({ id: 7, kind: "system" });
+  invoke.mockImplementation((name: string) =>
+    name === "widget_action" ? Promise.resolve({ ok: 1 }) : Promise.resolve(name === "get_snapshot" ? snapshot : undefined),
+  );
+  render(<WidgetWindow id={7} />);
+  fireEvent.click(await screen.findByRole("button", { name: "go" }));
+  await waitFor(() => expect(result).toEqual({ ok: 1 }));
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? snapshot : undefined));
+});
+
 test("send rejects with the failure after logging it", async () => {
   let result: unknown;
   function Probe() {
