@@ -2,6 +2,13 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.6.0 - 2026-12-12
+
+### Features
+
+- add the League of Legends widget (#78)
+- let widget send resolve with the source's answer (#77)
+
 ## 0.5.0 - 2026-12-11
 
 ### Features
