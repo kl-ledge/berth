@@ -13,7 +13,17 @@ const TIERS: Record<string, string> = {
   CHALLENGER: "Challenger",
 };
 
-const QUEUES: Record<number, string> = { 420: "Solo", 440: "Flex", 450: "ARAM", 400: "Normale", 430: "Normale", 490: "Normale" };
+const QUEUES: Record<number, string> = {
+  420: "Solo",
+  440: "Flex",
+  450: "ARAM",
+  2400: "ARAM",
+  400: "Normale",
+  430: "Normale",
+  480: "Normale",
+  490: "Normale",
+  1700: "Arena",
+};
 
 const oneDecimal = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
@@ -26,13 +36,25 @@ const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "sho
 export const tierLabel = (tier: string) => TIERS[tier] ?? tier;
 
 /**
+ * Whether a standing names a tier. An empty or `NONE` tier is no rank: the
+ * source gives `null` for it, but a profile cached by an older build may not.
+ * @param rank - The standing, `null` when unranked.
+ * @returns `true` when the rank has a tier to show.
+ */
+export function hasTier<T extends Pick<LolRank, "tier">>(rank: T | null): rank is T {
+  if (rank === null) return false;
+  const tier = rank.tier.trim().toUpperCase();
+  return tier !== "" && tier !== "NONE";
+}
+
+/**
  * A rank as text: tier and division, or the tier alone for the apex tiers
  * (their division is `null` or `NA`).
  * @param rank - The standing, `null` when unranked.
- * @returns « Platine II », « Maître », or « Non classé ».
+ * @returns « Platine II », « Maître », or « Non classé » (also for an empty tier).
  */
 export function rankLabel(rank: Pick<LolRank, "tier" | "division"> | null): string {
-  if (rank === null) return "Non classé";
+  if (!hasTier(rank)) return "Non classé";
   const division = rank.division?.trim() ?? "";
   const bare = division === "" || division.toUpperCase() === "NA";
   return bare ? tierLabel(rank.tier) : `${tierLabel(rank.tier)} ${division}`;
@@ -41,7 +63,7 @@ export function rankLabel(rank: Pick<LolRank, "tier" | "division"> | null): stri
 /**
  * The name of a queue.
  * @param queueId - The game's queue id.
- * @returns « Solo », « Flex », « ARAM », « Normale », else « Autre ».
+ * @returns « Solo », « Flex », « ARAM », « Normale », « Arena », else « Autre ».
  */
 export const queueLabel = (queueId: number) => QUEUES[queueId] ?? "Autre";
 

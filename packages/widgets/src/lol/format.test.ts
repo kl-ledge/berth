@@ -13,10 +13,14 @@ test("the rank shows the division, the apex tiers the tier alone, none reads Non
   expect(rankLabel({ tier: "GRANDMASTER", division: "NA" })).toBe("Grand Maître");
   expect(rankLabel({ tier: "CHALLENGER", division: "NA" })).toBe("Challenger");
   expect(rankLabel(null)).toBe("Non classé");
+  expect(rankLabel({ tier: "", division: null })).toBe("Non classé");
+  expect(rankLabel({ tier: "NONE", division: "NA" })).toBe("Non classé");
 });
 
 test("queues have a short name", () => {
-  expect([420, 440, 450, 400, 430, 490, 1700].map(queueLabel)).toEqual(["Solo", "Flex", "ARAM", "Normale", "Normale", "Normale", "Autre"]);
+  expect([420, 440, 450, 400, 430, 490].map(queueLabel)).toEqual(["Solo", "Flex", "ARAM", "Normale", "Normale", "Normale"]);
+  expect([2400, 480, 1700].map(queueLabel)).toEqual(["ARAM", "Normale", "Arena"]);
+  expect(queueLabel(9999)).toBe("Autre");
 });
 
 test("the last sight is told as today, yesterday or a date", () => {

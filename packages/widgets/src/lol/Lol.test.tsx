@@ -135,6 +135,44 @@ test.each(SIZES)("an account with nothing at all shows no rate and no NaN in the
   expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
 });
 
+const blank = { tier: "", division: null, lp: 0, provisional: true };
+
+test.each(SIZES)("a rank with an empty tier reads Non classé, without LP, in the %s size", (size) => {
+  const { container } = show(profile({ solo: queue(blank) }), size);
+  expect(screen.getByText("Non classé")).toBeTruthy();
+  expect(screen.queryByText("LP")).toBeNull();
+  expect(screen.queryByText("0")).toBeNull();
+  expect(container.textContent).not.toMatch(/0 LP/);
+  expect(screen.getByText(/Classé solo/)).toBeTruthy();
+});
+
+test.each(SIZES)("a rank with an empty tier and no game falls back to every queue in the %s size", (size) => {
+  show(profile({ solo: queue(blank, recent(0, 0, []), []) }), size);
+  expect(screen.getByText("Non classé")).toBeTruthy();
+  expect(screen.queryByText("LP")).toBeNull();
+  if (size === "large") expect(screen.getByText("ARAM · 31 min")).toBeTruthy();
+  if (size === "wide") expect(screen.getByText("5 dernières parties")).toBeTruthy();
+});
+
+test("icons the source had not are asked again once the client is back", async () => {
+  const send = vi.fn<(name: string, payload?: unknown) => Promise<unknown>>(() => Promise.resolve(null));
+  const actions = { openWidgetSettings: () => undefined, mediaCommand: () => undefined, mediaArt: () => Promise.resolve(null), send };
+  const ui = (view: LolView) => (
+    <WidgetActionsContext.Provider value={actions}>
+      <Lol size="large" data={{ view, queue: "solo" }} now={now} />
+    </WidgetActionsContext.Provider>
+  );
+  const closed = profile({ live: false });
+  const { rerender } = render(ui(closed));
+  await act(async () => undefined);
+  expect(screen.getAllByTestId("champion-initials").length).toBe(5);
+  send.mockImplementation(() => Promise.resolve(IMG));
+  rerender(ui({ ...closed, live: true, seenAt: now.getTime() }));
+  await act(async () => undefined);
+  expect(screen.queryAllByTestId("champion-initials").length).toBe(0);
+  expect(screen.getByAltText("Ahri").getAttribute("src")).toBe(IMG);
+});
+
 test("a ranked queue without a game keeps its rank and an empty history", () => {
   show(profile({ solo: queue({ tier: "GOLD", division: "I", lp: 5, provisional: true }, recent(0, 0, []), []) }), "wide");
   expect(screen.getByText("Or I")).toBeTruthy();

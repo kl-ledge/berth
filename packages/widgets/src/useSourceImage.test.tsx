@@ -6,19 +6,22 @@ import { useSourceImage } from "./useSourceImage";
 
 const URL_A = "data:image/png;base64,AAAA";
 
-function Probe({ id }: { id: string | null }) {
-  return <span data-testid="url">{String(useSourceImage(id))}</span>;
+function Probe({ id, retry }: { id: string | null; retry?: string | undefined }) {
+  return <span data-testid="url">{String(useSourceImage(id, retry))}</span>;
 }
 
-function show(send: (name: string, payload?: unknown) => Promise<unknown>, id: string | null) {
+function show(send: (name: string, payload?: unknown) => Promise<unknown>, id: string | null, retry?: string) {
   const actions = { openWidgetSettings: () => undefined, mediaCommand: () => undefined, mediaArt: () => Promise.resolve(null), send };
-  const ui = (i: string | null) => (
+  const ui = (i: string | null, r?: string) => (
     <WidgetActionsContext.Provider value={actions}>
-      <Probe id={i} />
+      <Probe id={i} retry={r} />
     </WidgetActionsContext.Provider>
   );
-  const view = render(ui(id));
-  return { text: () => view.getByTestId("url").textContent, update: (i: string | null) => view.rerender(ui(i)) };
+  const view = render(ui(id, retry));
+  return {
+    text: () => view.getByTestId("url").textContent,
+    update: (i: string | null, r?: string) => view.rerender(ui(i, r)),
+  };
 }
 
 afterEach(cleanup);
@@ -51,4 +54,39 @@ test("anything that is not a data URL reads as no image, and no id asks nothing"
   const none = vi.fn(() => Promise.resolve(URL_A));
   show(none, null);
   expect(none).not.toHaveBeenCalled();
+});
+
+test("a null answer is asked again when the retry key changes", async () => {
+  const send = vi.fn<(name: string, payload?: unknown) => Promise<unknown>>(() => Promise.resolve(null));
+  const view = show(send, "champion:103", "closed");
+  await act(async () => undefined);
+  expect(view.text()).toBe("null");
+  send.mockImplementation(() => Promise.resolve(URL_A));
+  view.update("champion:103", "live");
+  await act(async () => undefined);
+  expect(view.text()).toBe(URL_A);
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+test("a resolved URL is not asked again when the retry key changes", async () => {
+  const send = vi.fn(() => Promise.resolve(URL_A));
+  const view = show(send, "champion:103", "a");
+  await act(async () => undefined);
+  view.update("champion:103", "b");
+  await act(async () => undefined);
+  expect(view.text()).toBe(URL_A);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+test("a send that rejects reads as no image, without throwing", async () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const send = vi.fn<(name: string, payload?: unknown) => Promise<unknown>>(() => Promise.reject(new Error("client closed")));
+  const view = show(send, "champion:103", "a");
+  await act(async () => undefined);
+  expect(view.text()).toBe("null");
+  send.mockImplementation(() => Promise.resolve(URL_A));
+  view.update("champion:103", "b");
+  await act(async () => undefined);
+  expect(view.text()).toBe(URL_A);
+  error.mockRestore();
 });

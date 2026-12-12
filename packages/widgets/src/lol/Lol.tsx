@@ -2,9 +2,9 @@ import type { CSSProperties, ReactNode } from "react";
 import type { WidgetSize } from "../snapshot";
 import { Tile } from "../Tile";
 import type { WidgetProps } from "../types";
-import { decimal, queueLabel, rankLabel, seenLabel } from "./format";
+import { decimal, hasTier, queueLabel, rankLabel, seenLabel } from "./format";
 import type { LolData } from "./manifest";
-import type { LolGame, LolQueueView, LolView } from "./parse";
+import type { LolGame, LolQueueView, LolRank, LolView } from "./parse";
 import { Champion, Dot, Dots, Emblem, caption } from "./parts";
 
 const column: CSSProperties = { display: "flex", flexDirection: "column", justifyContent: "space-between" };
@@ -17,17 +17,22 @@ interface Shown {
   /** « en solo », « en flex », or « parties » when the data comes from every queue. */
   scope: string;
   data: LolQueueView;
-  /** False when the queue has neither a rank nor a game: the tile then shows every queue. */
-  ranked: boolean;
+  /** The queue's rank; `null` when it has none (an empty tier included), or when the tile shows every queue. */
+  rank: LolRank | null;
+  /** Changes when the source may have gained images it lacked: the client opened, a new read. */
+  retry: string;
 }
 
 function shown(view: LolView, queue: "solo" | "flex"): Shown {
   const v = view[queue];
   const label = queue === "solo" ? "Classé solo" : "Classé flex";
-  const empty = v.rank === null && v.recent.wins + v.recent.losses === 0;
+  const rank = hasTier(v.rank) ? v.rank : null;
+  const retry = `${view.live}:${view.seenAt ?? ""}`;
+  // The fallback to every queue applies only when the queue has neither a rank nor a game.
+  const empty = rank === null && v.recent.wins + v.recent.losses === 0;
   return empty
-    ? { caption: label, scope: "parties", data: view.all, ranked: false }
-    : { caption: label, scope: queue === "solo" ? "en solo" : "en flex", data: v, ranked: true };
+    ? { caption: label, scope: "parties", data: view.all, rank: null, retry }
+    : { caption: label, scope: queue === "solo" ? "en solo" : "en flex", data: v, rank, retry };
 }
 
 const games = (data: LolQueueView) => data.recent.wins + data.recent.losses;
@@ -39,19 +44,23 @@ const winRate = (data: LolQueueView) => {
 const partie = (n: number) => `${n} ${n > 1 ? "parties" : "partie"}`;
 
 function Points({ s, big, small }: { s: Shown; big: number; small?: boolean }) {
-  const rank = s.ranked ? s.data.rank : null;
-  if (rank === null) return null;
+  if (s.rank === null) return null;
   return (
     <span style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
-      <span style={{ ...strong, fontSize: big, lineHeight: small ? "36px" : "42px" }}>{rank.lp}</span>
+      <span style={{ ...strong, fontSize: big, lineHeight: small ? "36px" : "42px" }}>{s.rank.lp}</span>
       <span style={caption}>LP</span>
     </span>
   );
 }
 
+/** The rank's name on one line, cut with an ellipsis (whole in the tooltip) when its column is too narrow. */
 function RankName({ s, size }: { s: Shown; size: number }) {
-  const rank = s.ranked ? s.data.rank : null;
-  return <div style={{ fontSize: size, lineHeight: `${size + 5}px`, fontWeight: 600, color: "var(--at-ink)" }}>{rankLabel(rank)}</div>;
+  const label = rankLabel(s.rank);
+  return (
+    <div className="berth-ellipsis" title={label} style={{ fontSize: size, lineHeight: `${size + 5}px`, fontWeight: 600, color: "var(--at-ink)" }}>
+      {label}
+    </div>
+  );
 }
 
 /** The player's name while the client runs, else when the profile was read. */
@@ -67,7 +76,7 @@ function Small({ s }: { s: Shown }) {
         <div className="berth-ellipsis" style={caption}>
           {s.caption}
         </div>
-        <Emblem rank={s.ranked ? s.data.rank : null} size={28} />
+        <Emblem rank={s.rank} size={28} retry={s.retry} />
       </div>
       <div>
         <RankName s={s} size={15} />
@@ -109,7 +118,7 @@ function Wide({ view, s, now }: { view: LolView; s: Shown; now: Date }) {
           <RankName s={s} size={15} />
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <Points s={s} big={32} small />
-            <Emblem rank={s.ranked ? s.data.rank : null} size={32} />
+            <Emblem rank={s.rank} size={32} retry={s.retry} />
           </div>
         </div>
         <div className="berth-ellipsis" style={caption}>
@@ -121,11 +130,11 @@ function Wide({ view, s, now }: { view: LolView; s: Shown; now: Date }) {
   );
 }
 
-function Row({ game }: { game: LolGame }) {
+function Row({ game, retry }: { game: LolGame; retry: string }) {
   const minutes = `${Math.round(game.durationS / 60)} min`;
   return (
     <div data-game="" style={{ display: "grid", gridTemplateColumns: "28px minmax(0, 1fr) auto 8px", gap: 10, alignItems: "center" }}>
-      <Champion id={game.championId} name={game.champion} size={28} />
+      <Champion id={game.championId} name={game.champion} size={28} retry={retry} />
       <div style={{ minWidth: 0 }}>
         <div className="berth-ellipsis" style={{ lineHeight: "18px", fontWeight: 500, color: "var(--at-ink)" }}>
           {game.champion}
@@ -155,18 +164,22 @@ function Large({ view, s, now }: { view: LolView; s: Shown; now: Date }) {
     <div className="berth-fill" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-          <Emblem rank={s.ranked ? s.data.rank : null} size={40} />
+          <Emblem rank={s.rank} size={40} retry={s.retry} />
           <div style={{ minWidth: 0 }}>
             <div className="berth-ellipsis" style={caption}>
               {name === "" ? s.caption : `${s.caption} · ${name}`}
             </div>
             <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-              <span style={{ fontSize: 20, lineHeight: "24px", fontWeight: 600, color: "var(--at-ink)" }}>
-                {rankLabel(s.ranked ? s.data.rank : null)}
+              <span
+                className="berth-ellipsis"
+                title={rankLabel(s.rank)}
+                style={{ fontSize: 20, lineHeight: "24px", fontWeight: 600, color: "var(--at-ink)", minWidth: 0 }}
+              >
+                {rankLabel(s.rank)}
               </span>
-              {s.ranked && s.data.rank !== null && (
-                <span style={caption}>
-                  <span>{s.data.rank.lp}</span> <span>LP</span>
+              {s.rank !== null && (
+                <span style={{ ...caption, flex: "none" }}>
+                  <span>{s.rank.lp}</span> <span>LP</span>
                 </span>
               )}
             </div>
@@ -179,7 +192,7 @@ function Large({ view, s, now }: { view: LolView; s: Shown; now: Date }) {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingTop: 10, borderTop: "1px solid var(--at-line2)" }}>
         {s.data.games.map((game, i) => (
-          <Row key={i} game={game} />
+          <Row key={i} game={game} retry={s.retry} />
         ))}
       </div>
     </div>

@@ -38,16 +38,16 @@ export function Dots({ results, gap }: { results: boolean[]; gap: number }) {
   );
 }
 
-/** The tier's emblem, or nothing while the source has none to give. */
-export function Emblem({ rank, size }: { rank: LolRank | null; size: number }) {
-  const url = useSourceImage(rank === null ? null : `emblem:${rank.tier}`);
+/** The tier's emblem, or nothing while the source has none to give; asked again when `retry` changes. */
+export function Emblem({ rank, size, retry }: { rank: LolRank | null; size: number; retry?: string | undefined }) {
+  const url = useSourceImage(rank === null ? null : `emblem:${rank.tier}`, retry);
   if (rank === null || url === null) return null;
   return <img src={url} alt={tierLabel(rank.tier)} width={size} height={size} style={{ flex: "none", objectFit: "contain" }} />;
 }
 
-/** A champion's portrait, or a disc with its first two letters while there is none. */
-export function Champion({ id, name, size }: { id: number; name: string; size: number }) {
-  const url = useSourceImage(`champion:${id}`);
+/** A champion's portrait, or a disc with its first two letters while there is none; asked again when `retry` changes. */
+export function Champion({ id, name, size, retry }: { id: number; name: string; size: number; retry?: string | undefined }) {
+  const url = useSourceImage(`champion:${id}`, retry);
   const box: CSSProperties = { flex: "none", width: size, height: size, borderRadius: 8 };
   if (url !== null) return <img src={url} alt={name} width={size} height={size} style={{ ...box, objectFit: "cover" }} />;
   return (
