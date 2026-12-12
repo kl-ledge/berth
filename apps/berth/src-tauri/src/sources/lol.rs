@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -20,7 +21,7 @@ use berth_core::lol::{
 
 use super::{Publisher, Source};
 use crate::log;
-use crate::lol_http::{LolHttp, MAX_IMAGE};
+use crate::lol_http::{is_http_status, LolHttp, MAX_IMAGE};
 use crate::png::png_data_url;
 
 /// The League client's process, whose folder holds the `lockfile`.
@@ -73,11 +74,7 @@ impl LolSource {
             return (Seen::Idle, None);
         }
         let fetch = |path: &str| self.http.get(&lock, path);
-        match refresh_checked(&fetch, champions, now_ms()) {
-            Ok(view) => (Seen::Answered, Some(view)),
-            Err(Fail::Unreachable) => (Seen::Gone, None),
-            Err(Fail::Shape(route)) => (Seen::Refused(route), None),
-        }
+        classify(refresh(&fetch, champions, now_ms()))
     }
 }
 
@@ -88,13 +85,16 @@ impl Source for LolSource {
 
     fn run(self: std::sync::Arc<Self>, publisher: Publisher) {
         let dir = cache_dir();
-        let mut view = load(&dir).map_or_else(LolView::unset, LolView::stale);
+        let mut shown: Option<LolView> = None;
         let mut champions = None;
         let mut link = Link::Closed;
         let mut last_refresh: Option<Instant> = None;
         loop {
             publisher.wait_wanted();
-            publish(&publisher, &view);
+            // Nothing is read from disk while no tile is placed.
+            let view =
+                shown.get_or_insert_with(|| load(&dir).map_or_else(LolView::unset, LolView::stale));
+            publish(&publisher, view);
             while publisher.wanted() {
                 let due = link == Link::Closed
                     || last_refresh.is_none_or(|at| at.elapsed() >= PROFILE_STEP);
@@ -106,16 +106,16 @@ impl Source for LolSource {
                     if let Err(e) = save(&dir, &fresh) {
                         log::line(&format!("lol: cache not written: {e}"));
                     }
-                    view = fresh;
-                    publish(&publisher, &view);
+                    *view = fresh;
+                    publish(&publisher, view);
                 }
                 let step = transition(&link, &seen);
                 if let Some(notice) = step.notice {
                     log::line(&notice);
                 }
                 if step.republish_stale {
-                    view = view.stale();
-                    publish(&publisher, &view);
+                    *view = view.clone().stale();
+                    publish(&publisher, view);
                 }
                 link = step.next;
                 sleep_while_wanted(&publisher, PROCESS_STEP);
@@ -182,40 +182,68 @@ fn sleep_while_wanted(publisher: &Publisher, delay: Duration) {
 /// Why a refresh gave nothing.
 #[derive(Debug, PartialEq)]
 enum Fail {
-    /// A request failed: the client does not answer.
-    Unreachable,
-    /// A route answered with a body that does not parse; carries its name.
-    Shape(&'static str),
+    /// A request got no answer (refused, timed out): the client is not there.
+    Gone(String),
+    /// The client answered, but a route gave an HTTP error status or a body
+    /// that does not parse.
+    Route {
+        /// The route's name.
+        route: &'static str,
+        /// What went wrong, starting with the route's name.
+        message: String,
+    },
+}
+
+impl std::fmt::Display for Fail {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Fail::Gone(message) | Fail::Route { message, .. } => f.write_str(message),
+        }
+    }
 }
 
 /// Reads the body of `path` as text, tagging a failure with `route`.
-fn read(fetch: Fetch, path: &str, route: &'static str) -> Result<String, (Fail, String)> {
-    let body = fetch(path).map_err(|e| (Fail::Unreachable, format!("{route}: {e}")))?;
-    String::from_utf8(body).map_err(|_| (Fail::Shape(route), format!("{route}: not UTF-8")))
+fn read(fetch: Fetch, path: &str, route: &'static str) -> Result<String, Fail> {
+    let body = fetch(path).map_err(|e| {
+        let message = format!("{route}: {e}");
+        if is_http_status(&e) {
+            Fail::Route { route, message }
+        } else {
+            Fail::Gone(message)
+        }
+    })?;
+    String::from_utf8(body).map_err(|_| Fail::Route {
+        route,
+        message: format!("{route}: not UTF-8"),
+    })
 }
 
-/// Reads the four routes, as [`refresh`] but keeping the failure's kind.
-fn refresh_checked(
+/// Reads the profile through `fetch`: the champions once (kept in `champions`),
+/// then the player, the ranks and the games. Stops at the first route that
+/// fails, so a dead client costs one request.
+///
+/// # Errors
+///
+/// A [`Fail`] whose message names the route that failed or did not parse.
+fn refresh(
     fetch: Fetch,
     champions: &mut Option<HashMap<u32, String>>,
     now_ms: u64,
 ) -> Result<LolView, Fail> {
-    refresh_detailed(fetch, champions, now_ms).map_err(|(fail, _)| fail)
-}
-
-fn refresh_detailed(
-    fetch: Fetch,
-    champions: &mut Option<HashMap<u32, String>>,
-    now_ms: u64,
-) -> Result<LolView, (Fail, String)> {
-    let shape = |name: &'static str| move |e: String| (Fail::Shape(name), format!("{name}: {e}"));
+    let shape = |route: &'static str| {
+        move |e: String| Fail::Route {
+            route,
+            message: format!("{route}: {e}"),
+        }
+    };
     if champions.is_none() {
         let body = read(fetch, CHAMPIONS_PATH, "champions")?;
         *champions = Some(parse_champions(&body).map_err(shape("champions"))?);
     }
-    let names = champions
-        .as_ref()
-        .ok_or_else(|| (Fail::Shape("champions"), "champions: missing".to_string()))?;
+    let names = champions.as_ref().ok_or_else(|| Fail::Route {
+        route: "champions",
+        message: "champions: missing".to_string(),
+    })?;
     let player =
         parse_summoner(&read(fetch, SUMMONER_PATH, "summoner")?).map_err(shape("summoner"))?;
     let ranks = parse_ranked(&read(fetch, RANKED_PATH, "ranked")?).map_err(shape("ranked"))?;
@@ -224,32 +252,48 @@ fn refresh_detailed(
     Ok(build(&player, ranks, &games, now_ms))
 }
 
-/// Reads the profile through `fetch`: the champions once (kept in `champions`),
-/// then the player, the ranks and the games.
-///
-/// # Errors
-///
-/// A message naming the route that failed or did not parse.
-#[cfg(test)]
-fn refresh(
-    fetch: Fetch,
-    champions: &mut Option<HashMap<u32, String>>,
-    now_ms: u64,
-) -> Result<LolView, String> {
-    refresh_detailed(fetch, champions, now_ms).map_err(|(_, message)| message)
+/// What a refresh says about the client.
+fn classify(result: Result<LolView, Fail>) -> (Seen, Option<LolView>) {
+    match result {
+        Ok(view) => (Seen::Answered, Some(view)),
+        Err(Fail::Gone(_)) => (Seen::Gone, None),
+        Err(Fail::Route { route, .. }) => (Seen::Refused(route), None),
+    }
+}
+
+/// The first bytes of every PNG file.
+const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+/// Where the next temporary file of an image goes: unique per call, so two
+/// threads never write the same one.
+fn temp_for(file: &Path) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let mut name = file.as_os_str().to_owned();
+    name.push(format!(".{n}.tmp"));
+    PathBuf::from(name)
 }
 
 /// The image `id` as a data URL: from the cache first, else from the client,
-/// which is then written to the cache when it gave something. `None` for an id
-/// the widget does not use, or when neither has it.
+/// which is then written to the cache when it gave a PNG. `None` for an id
+/// the widget does not use, or when neither has a PNG of it.
 fn image(fetch: Fetch, dir: &Path, id: &str) -> Option<String> {
     let file = dir.join(image_file(id)?);
-    if let Some(bytes) = std::fs::read(&file).ok().filter(|b| !b.is_empty()) {
+    if let Some(bytes) = std::fs::read(&file)
+        .ok()
+        .filter(|b| b.starts_with(PNG_SIGNATURE))
+    {
         return Some(png_data_url(&bytes));
     }
-    let bytes = fetch(&image_path(id)?).ok().filter(|b| !b.is_empty())?;
+    let bytes = fetch(&image_path(id)?)
+        .ok()
+        .filter(|b| b.starts_with(PNG_SIGNATURE))?;
     if std::fs::create_dir_all(dir).is_ok() {
-        let _ = std::fs::write(&file, &bytes);
+        // Through a temp file and a rename: a reader never sees a half-written image.
+        let tmp = temp_for(&file);
+        if std::fs::write(&tmp, &bytes).is_err() || std::fs::rename(&tmp, &file).is_err() {
+            let _ = std::fs::remove_file(&tmp);
+        }
     }
     Some(png_data_url(&bytes))
 }
@@ -368,10 +412,36 @@ mod tests {
             }
         };
         let error = refresh(&changed, &mut None, 0).unwrap_err();
-        assert!(error.starts_with("ranked"), "{error}");
+        assert!(error.to_string().starts_with("ranked"), "{error}");
+        assert_eq!(classify(Err(error)), (Seen::Refused("ranked"), None));
     }
 
     const PNG: &[u8] = b"\x89PNG\r\n\x1a\nbody";
+
+    #[test]
+    fn a_refused_connection_is_a_gone_client_and_costs_one_request() {
+        let calls = Cell::new(0);
+        let refuse = |_: &str| {
+            calls.set(calls.get() + 1);
+            Err("error sending request".to_string())
+        };
+        let result = refresh(&refuse, &mut None, 0);
+        assert_eq!(calls.get(), 1);
+        assert_eq!(classify(result), (Seen::Gone, None));
+    }
+
+    #[test]
+    fn an_http_status_is_a_refused_route_not_a_gone_client() {
+        let renamed = |path: &str| {
+            if path == SUMMONER_PATH {
+                Err("HTTP 404 Not Found".to_string())
+            } else {
+                serve(path)
+            }
+        };
+        let result = refresh(&renamed, &mut None, 0);
+        assert_eq!(classify(result), (Seen::Refused("summoner"), None));
+    }
 
     #[test]
     fn image_refuses_a_forged_id() {
@@ -415,6 +485,30 @@ mod tests {
         let empty = |_: &str| Ok(Vec::new());
         assert_eq!(image(&empty, dir.path(), "champion:103"), None);
         assert!(!dir.path().join("champion-103.png").exists());
+    }
+
+    #[test]
+    fn image_refuses_a_body_that_is_not_a_png() {
+        let dir = tempfile::tempdir().unwrap();
+        let html = |_: &str| Ok(b"<html>".to_vec());
+        assert_eq!(image(&html, dir.path(), "champion:103"), None);
+        assert!(!dir.path().join("champion-103.png").exists());
+    }
+
+    #[test]
+    fn image_ignores_a_cached_file_that_is_not_a_png() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("champion-103.png"), b"\x89PN").unwrap();
+        let down = |_: &str| Err("connection refused".to_string());
+        assert_eq!(image(&down, dir.path(), "champion:103"), None);
+        let fetch = |_: &str| Ok(PNG.to_vec());
+        assert!(image(&fetch, dir.path(), "champion:103").is_some());
+        assert_eq!(
+            std::fs::read(dir.path().join("champion-103.png")).unwrap(),
+            PNG
+        );
+        let leftovers = std::fs::read_dir(dir.path()).unwrap().count();
+        assert_eq!(leftovers, 1, "no temp file stays");
     }
 
     #[test]

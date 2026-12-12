@@ -94,6 +94,12 @@ impl LolHttp {
     }
 }
 
+/// Whether `error`, as [`LolHttp::get`] words it, is an HTTP status: the client
+/// answered, as opposed to a connection that failed or timed out.
+pub fn is_http_status(error: &str) -> bool {
+    error.starts_with("HTTP ")
+}
+
 /// A path of the client's own API: starts with a single `/`, and carries
 /// nothing that could turn it into another URL.
 fn valid_path(path: &str) -> bool {
@@ -117,6 +123,13 @@ mod tests {
         let http = LolHttp::new();
         assert!(http.get(&lock, "evil.example/x").is_err());
         assert!(http.get(&lock, "").is_err());
+    }
+
+    #[test]
+    fn is_http_status_tells_an_answer_from_no_answer() {
+        assert!(is_http_status("HTTP 404 Not Found"));
+        assert!(!is_http_status("error sending request"));
+        assert!(!is_http_status("connection refused"));
     }
 
     #[test]
