@@ -105,7 +105,7 @@ void actions.send("open", { id: 42 });
 
 `send(name, payload?)` returns a promise that resolves with the JSON value `Source::action` returns (`null` when the action has no result, which is what the default context resolves too), and rejects with the source's message when the action fails (the view also logs it), so `await` it in a try/catch to show a failure. It reaches `Source::action(tile, name, payload)` for your kind, with the id of the tile that sent it. The default `action` refuses everything; implement it to handle yours. `Source::action` returns `Result<serde_json::Value, String>`: return `Ok(serde_json::Value::Null)` when there is nothing to answer. Payloads and answers are plain JSON.
 
-To show an image the source holds (a game icon), do not fetch it yourself: `useSourceImage(id)` (`src/useSourceImage.ts`) calls the source's `image` action with `{ id }` once per id and returns the `data:` URL it answers, or `null` while it is fetched or when there is none. The source implements `image` and returns a `data:` string; the `lol` tile uses it for champion icons.
+To show an image the source holds (a game icon), do not fetch it yourself: `useSourceImage(id, retryKey?)` (`src/useSourceImage.ts`) calls the source's `image` action with `{ id }` when the id changes and returns the `data:` URL it answers, or `null` while it is fetched or when there is none (a failed `send` included). Each hook instance asks for itself. While the answer is `null`, a change of `retryKey` asks again, so an icon the source lacked shows once it has it; a URL already resolved is not asked again. The source implements `image` and returns a `data:` string; the `lol` tile uses it for champion icons.
 
 ## Size and grid contract
 
@@ -131,7 +131,7 @@ pnpm --filter @berth/widgets test
 
 `src/registry.test.tsx` runs a contract check over every registered widget: valid unique id, valid `sizes`, and a render in every declared size with `data = select(fixture)`. The fixture has no widget data, so a widget with data must render its empty state without throwing. Add your own tests for each state (loading, normal, error).
 
-To see the real render, build the app and use `node tools/render/shot.cjs <outDir> [dark|light] [pct] [kind] [state]` (it needs Playwright, see `tools/render`). The script injects `snapshot.widgets` for the aircraft widget only (states `ready`, `empty`, `unset`, `loading`, `unavailable`); any other widget with data is rendered in its empty state. Add your own states the same way.
+To see the real render, build the app and use `node tools/render/shot.cjs <outDir> [dark|light] [pct] [kind] [state]` (it needs Playwright, see `tools/render`). The script injects `snapshot.widgets` for the aircraft widget (states `ready`, `empty`, `unset`, `loading`, `unavailable`), the system widget (`ready`, `loading`) and the League widget (`profile`, `apex`, `unset`; fake data, champions as initials since `image` answers `null`); any other widget with data is rendered in its empty state. Add your own states the same way.
 
 Before opening a PR run `tools/check.sh` (it needs a Windows machine for the Rust part), or at least `pnpm -r exec tsc --noEmit`, `pnpm exec eslint .` and `pnpm -r test`.
 
