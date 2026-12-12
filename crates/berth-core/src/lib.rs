@@ -11,6 +11,7 @@ pub mod core;
 pub mod dock;
 pub mod fs;
 pub mod layout;
+pub mod lol;
 pub mod media;
 pub mod meters;
 pub mod placement;
