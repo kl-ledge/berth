@@ -14,6 +14,7 @@ use crate::lol_http::is_http_status;
 
 /// Result of a complete profile read: the profile view plus the ranked game
 /// counts and newest match id used by the live session for post-game updates.
+#[derive(Debug)]
 pub(super) struct ProfileRead {
     pub(super) view: LolView,
     pub(super) totals: RankedTotals,

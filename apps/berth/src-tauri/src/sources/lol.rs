@@ -107,28 +107,31 @@ impl Source for LolSource {
 
                 if let Some(lock) = &lock {
                     let since = last_refresh.map(|at| at.elapsed());
-                    if due(&link, refusals, since, changed) {
+                    let (seen, fresh) = if due(&link, refusals, since, changed) {
                         let (seen, fresh) = self.ask(lock, &mut champions);
                         if matches!(seen, Seen::Answered | Seen::Refused(_)) {
                             last_refresh = Some(Instant::now());
                         }
-                        refusals = refusals_after(refusals, &seen);
-                        if let Some(read) = fresh {
-                            save_profile(&dir, &read.view);
-                            *base = read.view;
-                            totals = read.totals;
-                            latest_match = read.latest_match;
-                            refreshed_now = true;
-                        }
-                        let step = transition(&link, &seen);
-                        if let Some(notice) = step.notice {
-                            log::line(&notice);
-                        }
-                        if step.republish_stale {
-                            *base = base.clone().stale();
-                        }
-                        link = step.next;
+                        (seen, fresh)
+                    } else {
+                        (Seen::Idle, None)
+                    };
+                    refusals = refusals_after(refusals, &seen);
+                    if let Some(read) = fresh {
+                        save_profile(&dir, &read.view);
+                        *base = read.view;
+                        totals = read.totals;
+                        latest_match = read.latest_match;
+                        refreshed_now = true;
                     }
+                    let step = transition(&link, &seen);
+                    if let Some(notice) = step.notice {
+                        log::line(&notice);
+                    }
+                    if step.republish_stale {
+                        *base = base.clone().stale();
+                    }
+                    link = step.next;
                 }
 
                 let live_fetch = |path: &str| self.http.get_live(path);
