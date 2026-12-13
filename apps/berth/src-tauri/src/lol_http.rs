@@ -1,4 +1,5 @@
-//! The League widget's network: the League client's local HTTPS API.
+//! The League widget's network: the League client's local HTTPS API and the
+//! running game's Live Client Data API on port 2999.
 //!
 //! Blocking calls for the source's own threads, each run on Tauri's async
 //! runtime. Requests go to `https://127.0.0.1:{port}{path}` only, with `GET`
@@ -6,13 +7,17 @@
 
 use std::time::Duration;
 
-use berth_core::lol::Lockfile;
+use berth_core::lol::{Lockfile, LIVE_PORT};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
-/// The biggest answer a profile route may give.
+/// Shorter deadline for the live game endpoint so a closed port never stalls the 1 s loop.
+const LIVE_TIMEOUT: Duration = Duration::from_secs(2);
+/// The biggest answer a profile or live route may give.
 pub const MAX_BODY: usize = 4 * 1024 * 1024;
-/// The biggest image the client may serve.
+/// The biggest icon the client may serve.
 pub const MAX_IMAGE: usize = 1024 * 1024;
+/// The biggest champion splash art the client may serve.
+pub const MAX_SPLASH: usize = 2 * 1024 * 1024;
 
 /// The League widget's HTTP client.
 pub struct LolHttp {
@@ -63,35 +68,57 @@ impl LolHttp {
         // The host is a literal: nothing from the caller can redirect the request.
         let url = format!("https://127.0.0.1:{}{path}", lock.port);
         let request = client.get(url).basic_auth("riot", Some(&lock.password));
-        tauri::async_runtime::block_on(async move {
-            let mut response = request
-                .send()
-                .await
-                .map_err(|e| e.without_url().to_string())?;
-            let status = response.status();
-            if !status.is_success() {
-                return Err(format!("HTTP {status}"));
-            }
-            if response
-                .content_length()
-                .is_some_and(|n| n > u64::try_from(max).unwrap_or(u64::MAX))
-            {
+        send_limited(request, max)
+    }
+
+    /// GETs `path` from the running game's Live Client Data API on `127.0.0.1:2999`
+    /// (unauthenticated, 2 s deadline), answer capped at [`MAX_BODY`].
+    ///
+    /// # Errors
+    ///
+    /// A refused path, the HTTP status, or the request error without its URL.
+    pub fn get_live(&self, path: &str) -> Result<Vec<u8>, String> {
+        if !valid_path(path) {
+            return Err("refused path".into());
+        }
+        let Some(client) = &self.client else {
+            return Err("no HTTP client".into());
+        };
+        let url = format!("https://127.0.0.1:{LIVE_PORT}{path}");
+        let request = client.get(url).timeout(LIVE_TIMEOUT);
+        send_limited(request, MAX_BODY)
+    }
+}
+
+fn send_limited(request: reqwest::RequestBuilder, max: usize) -> Result<Vec<u8>, String> {
+    tauri::async_runtime::block_on(async move {
+        let mut response = request
+            .send()
+            .await
+            .map_err(|e| e.without_url().to_string())?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(format!("HTTP {status}"));
+        }
+        if response
+            .content_length()
+            .is_some_and(|n| n > u64::try_from(max).unwrap_or(u64::MAX))
+        {
+            return Err("answer too large".into());
+        }
+        let mut body = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|e| e.without_url().to_string())?
+        {
+            if body.len() + chunk.len() > max {
                 return Err("answer too large".into());
             }
-            let mut body = Vec::new();
-            while let Some(chunk) = response
-                .chunk()
-                .await
-                .map_err(|e| e.without_url().to_string())?
-            {
-                if body.len() + chunk.len() > max {
-                    return Err("answer too large".into());
-                }
-                body.extend_from_slice(&chunk);
-            }
-            Ok(body)
-        })
-    }
+            body.extend_from_slice(&chunk);
+        }
+        Ok(body)
+    })
 }
 
 /// Whether `error`, as [`LolHttp::get`] words it, is an HTTP status: the client
@@ -123,6 +150,7 @@ mod tests {
         let http = LolHttp::new();
         assert!(http.get(&lock, "evil.example/x").is_err());
         assert!(http.get(&lock, "").is_err());
+        assert!(http.get_live("evil.example/x").is_err());
     }
 
     #[test]

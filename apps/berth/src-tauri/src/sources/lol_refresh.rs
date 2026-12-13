@@ -3,18 +3,22 @@
 //!
 //! It takes the requests as a function, so the tests never reach a client.
 
-use std::collections::HashMap;
-
 use berth_core::lol::{
-    build, parse_champions, parse_matches, parse_ranked, parse_summoner, LolView, CHAMPIONS_PATH,
-    MATCHES_PATH, RANKED_PATH, SUMMONER_PATH,
+    build, parse_champion_catalog, parse_latest_match, parse_matches, parse_ranked,
+    parse_ranked_totals, parse_summoner, ChampionCatalog, Fetch, LatestMatch, LolView,
+    RankedTotals, CHAMPIONS_PATH, MATCHES_PATH, RANKED_PATH, SUMMONER_PATH,
 };
 
 use super::lol_link::Seen;
 use crate::lol_http::is_http_status;
 
-/// What a route gives: its body, or why it could not be fetched.
-pub(super) type Fetch<'a> = &'a dyn Fn(&str) -> Result<Vec<u8>, String>;
+/// Result of a complete profile read: the profile view plus the ranked game
+/// counts and newest match id used by the live session for post-game updates.
+pub(super) struct ProfileRead {
+    pub(super) view: LolView,
+    pub(super) totals: RankedTotals,
+    pub(super) latest_match: Option<LatestMatch>,
+}
 
 /// Why a refresh gave nothing.
 #[derive(Debug, PartialEq)]
@@ -64,9 +68,9 @@ fn read(fetch: Fetch, path: &str, route: &'static str) -> Result<String, Fail> {
 /// A [`Fail`] whose message names the route that failed or did not parse.
 fn refresh(
     fetch: Fetch,
-    champions: &mut Option<HashMap<u32, String>>,
+    champions: &mut Option<ChampionCatalog>,
     now_ms: u64,
-) -> Result<LolView, Fail> {
+) -> Result<ProfileRead, Fail> {
     let shape = |route: &'static str| {
         move |e: String| Fail::Route {
             route,
@@ -75,34 +79,42 @@ fn refresh(
     };
     if champions.is_none() {
         let body = read(fetch, CHAMPIONS_PATH, "champions")?;
-        *champions = Some(parse_champions(&body).map_err(shape("champions"))?);
+        *champions = Some(parse_champion_catalog(&body).map_err(shape("champions"))?);
     }
-    let names = champions.as_ref().ok_or_else(|| Fail::Route {
+    let catalog = champions.as_ref().ok_or_else(|| Fail::Route {
         route: "champions",
         message: "champions: missing".to_string(),
     })?;
     let player =
         parse_summoner(&read(fetch, SUMMONER_PATH, "summoner")?).map_err(shape("summoner"))?;
-    let ranks = parse_ranked(&read(fetch, RANKED_PATH, "ranked")?).map_err(shape("ranked"))?;
-    let games = parse_matches(&read(fetch, MATCHES_PATH, "matches")?, &player.puuid, names)
-        .map_err(shape("matches"))?;
-    Ok(build(&player, ranks, &games, now_ms))
+    let ranked_body = read(fetch, RANKED_PATH, "ranked")?;
+    let ranks = parse_ranked(&ranked_body).map_err(shape("ranked"))?;
+    let totals = parse_ranked_totals(&ranked_body).map_err(shape("ranked"))?;
+    let matches_body = read(fetch, MATCHES_PATH, "matches")?;
+    let games =
+        parse_matches(&matches_body, &player.puuid, catalog.names()).map_err(shape("matches"))?;
+    let latest_match = parse_latest_match(&matches_body, &player.puuid);
+    Ok(ProfileRead {
+        view: build(&player, ranks, &games, now_ms),
+        totals,
+        latest_match,
+    })
 }
 
 /// Reads the profile through `fetch` and says what that tells of the client:
 /// the verdict, and the new profile when one was read.
 pub(super) fn read_profile(
     fetch: Fetch,
-    champions: &mut Option<HashMap<u32, String>>,
+    champions: &mut Option<ChampionCatalog>,
     now_ms: u64,
-) -> (Seen, Option<LolView>) {
+) -> (Seen, Option<ProfileRead>) {
     classify(refresh(fetch, champions, now_ms))
 }
 
 /// What a refresh says about the client.
-fn classify(result: Result<LolView, Fail>) -> (Seen, Option<LolView>) {
+fn classify(result: Result<ProfileRead, Fail>) -> (Seen, Option<ProfileRead>) {
     match result {
-        Ok(view) => (Seen::Answered, Some(view)),
+        Ok(read) => (Seen::Answered, Some(read)),
         Err(Fail::Gone(_)) => (Seen::Gone, None),
         Err(Fail::Route { route, .. }) => (Seen::Refused(route), None),
     }
@@ -139,10 +151,12 @@ mod tests {
     #[test]
     fn refresh_builds_the_profile_from_the_four_routes() {
         let mut champions = None;
-        let view = refresh(&serve, &mut champions, 1000).unwrap();
-        assert_eq!(view.state, LolState::Profile);
-        assert!(view.live);
-        assert_eq!(view.player.as_deref(), Some("Joueur1"));
+        let read = refresh(&serve, &mut champions, 1000).unwrap();
+        assert_eq!(read.view.state, LolState::Profile);
+        assert!(read.view.live);
+        assert_eq!(read.view.player.as_deref(), Some("Joueur1"));
+        assert_eq!(read.totals.solo_games, 99);
+        assert_eq!(read.latest_match.unwrap().game_id, 1_000_001);
         assert!(champions.is_some());
     }
 
@@ -163,7 +177,7 @@ mod tests {
         };
         let error = refresh(&changed, &mut None, 0).unwrap_err();
         assert!(error.to_string().starts_with("ranked"), "{error}");
-        assert_eq!(classify(Err(error)), (Seen::Refused("ranked"), None));
+        assert_eq!(classify(Err(error)).0, Seen::Refused("ranked"));
     }
 
     #[test]
@@ -175,7 +189,7 @@ mod tests {
         };
         let result = refresh(&refuse, &mut None, 0);
         assert_eq!(calls.get(), 1);
-        assert_eq!(classify(result), (Seen::Gone, None));
+        assert_eq!(classify(result).0, Seen::Gone);
     }
 
     #[test]
@@ -188,6 +202,6 @@ mod tests {
             }
         };
         let result = refresh(&renamed, &mut None, 0);
-        assert_eq!(classify(result), (Seen::Refused("summoner"), None));
+        assert_eq!(classify(result).0, Seen::Refused("summoner"));
     }
 }

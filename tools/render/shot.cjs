@@ -5,7 +5,7 @@
 // for aircraft: ready (default), empty, unset, loading, unavailable (the mockup's values);
 // for system: ready (default), loading;
 // for lol: profile (default; Joueur1, solo Émeraude IV, client open), apex (Grand Maître, client closed
-// since the day before), unset. Fake data only; `send("image")` answers null, so champions show initials.
+// since the day before), unset, queue, champSelect, inGame, ended. Fake data only; `send("image")` answers null, so champions show initials.
 const path = require("path");
 const fs = require("fs");
 const { chromium } = require("playwright");
@@ -160,6 +160,56 @@ const LOL = {
     solo: { ...lolProfile.solo, rank: { tier: "GRANDMASTER", division: null, lp: 412, provisional: false } },
   },
   unset: { state: "unset", player: null, seenAt: null, live: false, solo: lolNone, flex: lolNone, all: lolNone },
+  queue: {
+    ...lolProfile,
+    state: "queue",
+    queue: { queueId: 400, champSelect: false, elapsedS: 84, estimatedS: 105, roles: ["MIDDLE", "TOP"] },
+  },
+  champSelect: {
+    ...lolProfile,
+    state: "queue",
+    queue: { queueId: 400, champSelect: true, elapsedS: null, estimatedS: null, roles: ["MIDDLE", "TOP"] },
+  },
+  inGame: {
+    ...lolProfile,
+    state: "inGame",
+    inGame: {
+      championId: 136,
+      champion: "Aurelion Sol",
+      queueId: 400,
+      gameMode: "CLASSIC",
+      gameTimeS: 1245,
+      level: 11,
+      kills: 6,
+      deaths: 2,
+      assists: 8,
+      cs: 148,
+      vision: 19,
+      allyKills: 14,
+      enemyKills: 11,
+      items: [6655, 3089, 3020],
+    },
+  },
+  ended: {
+    ...lolProfile,
+    state: "ended",
+    ended: {
+      win: true,
+      queueId: 420,
+      gameMode: "CLASSIC",
+      championId: 136,
+      champion: "Aurelion Sol",
+      durationS: 1860,
+      kills: 8,
+      deaths: 2,
+      assists: 11,
+      cs: 192,
+      vision: 24,
+      items: [6655, 3089, 3020],
+      lpDelta: 22,
+      rankAfter: { tier: "EMERALD", division: "IV", lp: 86, provisional: false },
+    },
+  },
 };
 if (lolState && !(lolState in LOL)) throw new Error(`unknown lol state ${lolState}`);
 fs.mkdirSync(outDir, { recursive: true });
