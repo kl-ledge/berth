@@ -2,6 +2,12 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.7.0 - 2026-12-13
+
+### Features
+
+- add live queue, in-game, and post-game views to the League widget (#80)
+
 ## 0.6.0 - 2026-12-12
 
 ### Features
