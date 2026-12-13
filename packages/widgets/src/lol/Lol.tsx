@@ -2,10 +2,13 @@ import type { CSSProperties, ReactNode } from "react";
 import type { WidgetSize } from "../snapshot";
 import { Tile } from "../Tile";
 import type { WidgetProps } from "../types";
+import { EndedTile } from "./Ended";
 import { decimal, hasTier, queueLabel, rankLabel, seenLabel } from "./format";
+import { InGameTile } from "./InGame";
 import type { LolData } from "./manifest";
 import type { LolGame, LolQueueView, LolRank, LolView } from "./parse";
 import { Champion, Dot, Dots, Emblem, caption } from "./parts";
+import { QueueTile } from "./Queue";
 
 const column: CSSProperties = { display: "flex", flexDirection: "column", justifyContent: "space-between" };
 const strong: CSSProperties = { fontWeight: 600, color: "var(--at-ink)", fontVariantNumeric: "tabular-nums", letterSpacing: "-0.02em" };
@@ -211,6 +214,9 @@ function Notice() {
 function Body({ size, data, now }: { size: WidgetSize; data: LolData; now: Date }): ReactNode {
   const { view, queue } = data;
   if (view === null || view.state === "unset") return <Notice />;
+  if (view.state === "queue") return <QueueTile size={size} view={view} queue={queue} />;
+  if (view.state === "inGame") return <InGameTile size={size} view={view} />;
+  if (view.state === "ended") return <EndedTile size={size} view={view} />;
   const s = shown(view, queue);
   if (size === "small") return <Small s={s} />;
   return size === "wide" ? <Wide view={view} s={s} now={now} /> : <Large view={view} s={s} now={now} />;

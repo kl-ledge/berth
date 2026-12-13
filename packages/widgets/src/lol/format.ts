@@ -25,6 +25,36 @@ const QUEUES: Record<number, string> = {
   1700: "Arena",
 };
 
+const QUEUES_LONG: Record<number, string> = {
+  420: "Classé solo",
+  440: "Classé flex",
+  450: "ARAM",
+  2400: "ARAM",
+  400: "Normale",
+  430: "Normale",
+  480: "Normale",
+  490: "Normale",
+  1700: "Arena",
+};
+
+const GAME_MODES: Record<string, string> = {
+  CLASSIC: "Faille",
+  ARAM: "ARAM",
+  CHERRY: "Arena",
+  SWIFTPLAY: "Partie rapide",
+  ULTBOOK: "Grimoire",
+  URF: "URF",
+};
+
+const ROLES: Record<string, string> = {
+  TOP: "Top",
+  JUNGLE: "Jungle",
+  MIDDLE: "Mid",
+  BOTTOM: "ADC",
+  UTILITY: "Support",
+  FILL: "Polyvalent",
+};
+
 const oneDecimal = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
 
@@ -61,13 +91,59 @@ export function rankLabel(rank: Pick<LolRank, "tier" | "division"> | null): stri
 }
 
 /**
- * The name of a queue.
+ * The short name of a queue.
  * @param queueId - The game's queue id.
  * @returns « Solo », « Flex », « ARAM », « Normale », « Arena », else « Autre ».
  */
 export const queueLabel = (queueId: number) => QUEUES[queueId] ?? "Autre";
 
+/**
+ * The full French name of a queue, used in queue and champion select views.
+ * @param queueId - The queue id, or `null` when unknown.
+ * @returns « Classé solo », « Classé flex », « Normale », « ARAM », « Arena », else « League of Legends ».
+ */
+export const queueLongLabel = (queueId: number | null) => (queueId === null ? "League of Legends" : (QUEUES_LONG[queueId] ?? "Partie"));
+
+/**
+ * The French label of a live game or post-game queue, falling back to `gameMode`.
+ * @param queueId - Queue id from the client session, when known.
+ * @param gameMode - Game mode from the live client API, when known.
+ * @returns « Solo », « Normale », « ARAM », « Faille »…
+ */
+export function matchQueueLabel(queueId: number | null, gameMode: string | null): string {
+  if (queueId !== null) return queueLabel(queueId);
+  if (gameMode !== null && gameMode !== "") return GAME_MODES[gameMode.toUpperCase()] ?? gameMode;
+  return "Partie";
+}
+
+/**
+ * The French name of a preferred lane / role.
+ * @param role - Client position constant (`TOP`, `MIDDLE`, `UTILITY`, …).
+ * @returns « Top », « Mid », « Support », …
+ */
+export const roleLabel = (role: string) => ROLES[role.toUpperCase()] ?? role;
+
 const pad = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * Elapsed or game duration formatted as `m:ss`.
+ * @param seconds - Duration in seconds.
+ * @returns e.g. `1:24`, `20:05`.
+ */
+export function clockLabel(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(s / 60);
+  return `${mins}:${pad(s % 60)}`;
+}
+
+/**
+ * LP difference formatted with an explicit sign.
+ * @param delta - Signed LP change.
+ * @returns e.g. `+22 LP`, `−18 LP`, `+0 LP`.
+ */
+export function lpDeltaLabel(delta: number): string {
+  return delta >= 0 ? `+${delta} LP` : `−${Math.abs(delta)} LP`;
+}
 
 /**
  * When the profile was last read, relative to now.

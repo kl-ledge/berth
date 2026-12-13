@@ -28,7 +28,7 @@ export function tileDimensions(size: WidgetSize): { width: number; height: numbe
  * @param props - The tile size, an optional CSS padding (default 14 px) and the content.
  */
 export function Tile(props: { size: WidgetSize; padding?: string; children: ReactNode }) {
-  const style: CSSProperties = { ...tileDimensions(props.size), padding: props.padding };
+  const style: CSSProperties = { ...tileDimensions(props.size), padding: props.padding, position: "relative" };
   return (
     <div className="berth-tile" style={style}>
       {props.children}

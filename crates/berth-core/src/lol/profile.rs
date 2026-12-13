@@ -1,8 +1,10 @@
-//! The profile view, built from what the client answered.
+//! The profile view, built from what the client answered, plus state overlays
+//! for queue, live game, and end of game.
 
 use super::client::{Player, Ranks};
 use super::{
-    Game, LolState, LolView, QueueView, Recent, FLEX_QUEUE_ID, RECENT, SHOWN, SOLO_QUEUE_ID,
+    Ended, Game, InGame, LolState, LolView, QueueState, QueueView, Recent, FLEX_QUEUE_ID, RECENT,
+    SHOWN, SOLO_QUEUE_ID,
 };
 
 fn recent(games: &[Game]) -> Recent {
@@ -48,6 +50,9 @@ pub fn build(player: &Player, ranks: Ranks, games: &[Game], seen_at: u64) -> Lol
         solo: view(ranks.solo, of(SOLO_QUEUE_ID)),
         flex: view(ranks.flex, of(FLEX_QUEUE_ID)),
         all: view(None, games.iter().collect()),
+        queue: None,
+        in_game: None,
+        ended: None,
     }
 }
 
@@ -63,13 +68,58 @@ impl LolView {
             solo: empty(),
             flex: empty(),
             all: empty(),
+            queue: None,
+            in_game: None,
+            ended: None,
         }
     }
 
-    /// The same profile, marked as no longer read from the live client.
-    pub fn stale(mut self) -> LolView {
-        self.live = false;
-        self
+    /// Strips any transient live state (queue, in-game, ended) back to the
+    /// underlying profile (or `Unset` when no profile was read yet).
+    pub fn as_profile(&self) -> LolView {
+        let mut base = self.clone();
+        if base.state != LolState::Unset {
+            base.state = LolState::Profile;
+        }
+        base.queue = None;
+        base.in_game = None;
+        base.ended = None;
+        base
+    }
+
+    /// The same profile, marked as no longer read from the live client, with
+    /// any transient live state dropped.
+    pub fn stale(self) -> LolView {
+        let mut base = self.as_profile();
+        base.live = false;
+        base
+    }
+
+    /// Overlays the matchmaking / champion select state onto this profile.
+    pub fn with_queue(&self, queue: QueueState) -> LolView {
+        let mut next = self.as_profile();
+        next.state = LolState::Queue;
+        next.live = true;
+        next.queue = Some(queue);
+        next
+    }
+
+    /// Overlays the live game state onto this profile.
+    pub fn with_in_game(&self, in_game: InGame) -> LolView {
+        let mut next = self.as_profile();
+        next.state = LolState::InGame;
+        next.live = true;
+        next.in_game = Some(in_game);
+        next
+    }
+
+    /// Overlays the post-game summary onto this profile.
+    pub fn with_ended(&self, ended: Ended) -> LolView {
+        let mut next = self.as_profile();
+        next.state = LolState::Ended;
+        next.live = true;
+        next.ended = Some(ended);
+        next
     }
 }
 
@@ -188,7 +238,7 @@ mod tests {
     }
 
     #[test]
-    fn unset_and_stale() {
+    fn unset_stale_and_live_overlays() {
         assert_eq!(LolView::unset().state, LolState::Unset);
         let v = build(
             &player(),
@@ -199,6 +249,18 @@ mod tests {
             &[],
             1,
         );
-        assert!(!v.stale().live);
+        let q = v.with_queue(QueueState {
+            queue_id: Some(400),
+            champ_select: false,
+            elapsed_s: Some(12),
+            estimated_s: Some(45),
+            roles: vec!["MIDDLE".into()],
+        });
+        assert_eq!(q.state, LolState::Queue);
+        assert!(q.queue.is_some());
+        let stale = q.stale();
+        assert_eq!(stale.state, LolState::Profile);
+        assert!(!stale.live);
+        assert!(stale.queue.is_none());
     }
 }
