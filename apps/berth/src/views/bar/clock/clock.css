@@ -1,0 +1,143 @@
+/* The clock panel, after docs/mockups/berth-clock-panel.html: panel 308 px wide, 8 px
+   from the right edge, radius 22, padding 10, 10 px between modules; modules ink at 6 %
+   (dark) or 4 % (light), radius 14, as in the control center (control.css). The panel
+   wears the bar panels' material (`.berth-panel`, bar.css). */
+.berth-clock {
+  --clock-module: color-mix(in srgb, var(--at-ink) 6%, transparent);
+  position: fixed;
+  right: 8px;
+  box-sizing: border-box;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 22px;
+  color: var(--at-ink);
+  outline: none;
+}
+
+:root:not([data-theme="dark"]) .berth-clock {
+  --clock-module: color-mix(in srgb, var(--at-ink) 4%, transparent);
+}
+
+.berth-clock button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: default;
+}
+
+.berth-clock :focus {
+  outline: none;
+}
+
+.berth-clock :focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: -2px;
+}
+
+.berth-clock-module {
+  border-radius: 14px;
+  background: var(--clock-module);
+}
+
+.berth-clock-now {
+  padding: 14px 16px 12px;
+}
+
+.berth-clock-time {
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.berth-clock-seconds,
+.berth-clock-week,
+.berth-clock-initial,
+.berth-clock-weeknum {
+  color: var(--at-ink2);
+}
+
+.berth-clock-long {
+  margin-top: 4px;
+}
+
+.berth-clock-week {
+  font-size: 12px;
+}
+
+.berth-clock-calendar {
+  padding: 10px 10px 12px;
+}
+
+.berth-clock-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 0 6px 6px;
+}
+
+.berth-clock-title {
+  flex: 1;
+  font-weight: 600;
+}
+
+.berth-clock-nav {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.berth-clock .berth-clock-today {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--at-coral);
+  font-weight: 500;
+}
+
+.berth-clock-nav:hover,
+.berth-clock-today:hover {
+  background: var(--at-raise);
+}
+
+.berth-clock-grid {
+  display: grid;
+  grid-template-columns: 22px repeat(7, minmax(0, 1fr));
+  row-gap: 2px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.berth-clock-initial {
+  font-size: 12px;
+}
+
+.berth-clock-weeknum {
+  font-size: 11px;
+  line-height: 30px;
+}
+
+.berth-clock-day {
+  height: 30px;
+  margin: 0 2px;
+  line-height: 30px;
+  border-radius: 15px;
+}
+
+.berth-clock-out {
+  color: var(--at-ink2);
+  opacity: 0.55;
+}
+
+.berth-clock-current {
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+  font-weight: 600;
+}
