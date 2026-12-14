@@ -22,13 +22,14 @@ use std::io;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use berth_core::files::FileAction;
 use berth_core::layout::Rect;
 use berth_core::search::{file_words, FileEntry, Results, Search, Target, MAX_FILES};
 use berth_shell::{Hotkey, Launch, WindowHandle};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use crate::log;
+use crate::{files, log};
 pub use apps::icon;
 use apps::rescan_if_stale;
 pub use hotkey::set_hotkey;
@@ -205,7 +206,7 @@ fn open_now(app: &AppHandle, key: &str, reveal: bool) -> Result<(), SearchRefusa
         Target::App(id) => open_app(id),
         Target::Uri(uri) => berth_shell::launch(&Launch::Uri(uri)),
         Target::File(path) => berth_shell::launch(&Launch::File(path)),
-        Target::Reveal(path) => berth_shell::launch(&Launch::Reveal(path)),
+        Target::Reveal(path) => files::open(app, FileAction::Reveal(&path)),
         Target::Copy(text) => berth_shell::set_clipboard_text(&text),
     };
     if let Err(e) = done {

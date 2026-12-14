@@ -6,11 +6,13 @@
 
 use berth_core::core::Refusal;
 use berth_core::dock::AppKey;
+use berth_core::files::FileAction;
 use berth_shell::{TaskWindow, WindowAction, WindowHandle};
 use tauri::{AppHandle, Manager};
 
 use super::{app_key, Group, RunningState};
 use crate::app::Shared;
+use crate::files;
 use crate::foreground::{ActivateRefusal, AppWindowItem};
 use crate::log;
 
@@ -72,23 +74,30 @@ fn windows_of(key: &AppKey) -> Vec<TaskWindow> {
 }
 
 /// Launches, brings forward or minimizes the application `key`, as [`decide`] chooses.
-/// A launch the shell refuses is logged.
+/// The Files slot launches through [`files::open`], with its Explorer fallback. A launch
+/// the shell refuses is logged.
 ///
 /// # Errors
 ///
 /// [`Refusal::UnknownApp`] when `key` is neither pinned nor running.
 pub fn click(app: &AppHandle, key: &AppKey, new_instance: bool) -> Result<(), Refusal> {
-    let target = app
-        .state::<Shared>()
-        .lock()
-        .dock_target(key)
-        .ok_or(Refusal::UnknownApp)?;
+    let (target, is_files) = {
+        let shared = app.state::<Shared>();
+        let core = shared.lock();
+        let target = core.dock_target(key).ok_or(Refusal::UnknownApp)?;
+        (target, core.is_files_key(key))
+    };
     let windows: Vec<WindowHandle> = windows_of(key).iter().map(|w| w.window).collect();
     let front = berth_shell::foreground_window().map(|window| Front {
         window,
         minimized: berth_shell::is_minimized(window),
     });
     match decide(&windows, front, new_instance) {
+        Click::Launch if is_files => {
+            if let Err(e) = files::open(app, FileAction::Launch) {
+                log::line(&format!("dock: launch the file manager: {e}"));
+            }
+        }
         Click::Launch => {
             if let Err(e) = berth_shell::launch(&berth_shell::Launch::File(target.clone())) {
                 log::line(&format!("dock: launch {target}: {e}"));
