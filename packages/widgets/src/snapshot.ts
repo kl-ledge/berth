@@ -50,7 +50,17 @@ export interface SettingsView {
   lol: LolSettings;
   /** Widgets shown in the middle of the top bar, in bar order, independent of the tiles. */
   barWidgets: WidgetKind[];
+  /** The file manager the Files slot and the search open folders and files with. */
+  fileManager: FileManager;
+  /** Whether the Files slot is shown in the dock. */
+  filesInDock: boolean;
 }
+
+/** The file manager the user chose (mirror of the Rust `FileManager`). */
+export type FileManager =
+  | { kind: "explorer" }
+  | { kind: "totalCommander"; exe: string }
+  | { kind: "custom"; name: string; exe: string; openArgs: string; revealArgs: string };
 
 /** A point on the Earth, in degrees. */
 export interface Coords {
@@ -178,6 +188,8 @@ export type DockItemView =
       active: boolean;
       /** Whether a user separator follows it. */
       separatorAfter: boolean;
+      /** Whether this is the Files slot, which cannot be unpinned. */
+      files: boolean;
     }
   | {
       kind: "separator";

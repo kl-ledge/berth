@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppKey, Coords, LolQueue, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
+import type { AppKey, Coords, FileManager, LolQueue, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
-export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind";
+export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind" | "emptyProgram" | "filesSlot";
 
 /** Why a place search failed: the request or its answer did not go through. */
 export type SearchError = "offline";
@@ -198,6 +198,14 @@ export const intents = {
   setDockGap: (gap: number) => invoke<void>("set_dock_gap", { gap }),
   /** Turns the dock magnification under the pointer on or off. */
   setDockMagnify: (on: boolean) => invoke<void>("set_dock_magnify", { on }),
+  /** Sets the file manager; rejects with {@link Refusal} `"emptyProgram"` when its program is blank. */
+  setFileManager: (manager: FileManager) => invoke<void>("set_file_manager", { manager }),
+  /** Shows or hides the Files slot in the dock. */
+  setFilesInDock: (on: boolean) => invoke<void>("set_files_in_dock", { on }),
+  /** Whether the program at `path` exists. */
+  fileProgramExists: (path: string) => invoke<boolean>("file_program_exists", { path }),
+  /** The path of Total Commander when it is installed, else `null`. */
+  detectTotalCommander: () => invoke<string | null>("detect_total_commander"),
   /** Sets the margin around windows placed by Berth in pixels; the core clamps it to 0..24. */
   setWindowGap: (gap: number) => invoke<void>("set_window_gap", { gap }),
   /** Sets whether the aircraft widget follows the weather place, the house's position and the radius in km. */

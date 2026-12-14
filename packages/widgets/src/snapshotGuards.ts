@@ -56,8 +56,26 @@ function isSettings(value: unknown): value is SettingsView {
     isAircraftSettings(value.aircraft) &&
     isLolSettings(value.lol) &&
     Array.isArray(value.barWidgets) &&
-    value.barWidgets.every((kind) => typeof kind === "string")
+    value.barWidgets.every((kind) => typeof kind === "string") &&
+    isFileManager(value.fileManager) &&
+    typeof value.filesInDock === "boolean"
   );
+}
+
+function isFileManager(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  switch (value.kind) {
+    case "explorer":
+      return true;
+    case "totalCommander":
+      return typeof value.exe === "string";
+    case "custom":
+      return (
+        typeof value.name === "string" && typeof value.exe === "string" && typeof value.openArgs === "string" && typeof value.revealArgs === "string"
+      );
+    default:
+      return false;
+  }
 }
 
 const isCoords = (value: unknown) => isRecord(value) && typeof value.latitude === "number" && typeof value.longitude === "number";
@@ -117,7 +135,8 @@ function isDockItem(value: unknown): value is DockItemView {
         typeof value.pinned === "boolean" &&
         typeof value.running === "boolean" &&
         typeof value.active === "boolean" &&
-        typeof value.separatorAfter === "boolean"
+        typeof value.separatorAfter === "boolean" &&
+        typeof value.files === "boolean"
       );
     case "separator":
       return typeof value.removable === "boolean" && isNullableString(value.after);

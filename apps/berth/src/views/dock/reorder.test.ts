@@ -11,6 +11,7 @@ const app = (key: string, pinned: boolean): DockItemView => ({
   running: !pinned,
   active: false,
   separatorAfter: false,
+  files: false,
 });
 const AUTO: DockItemView = { kind: "separator", removable: false, after: null };
 const REST = { base: 32, gap: 12 };

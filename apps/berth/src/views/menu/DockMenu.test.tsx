@@ -20,6 +20,7 @@ const TERMINAL: DockApp = {
   running: true,
   active: true,
   separatorAfter: false,
+  files: false,
 };
 const NOTEPAD: DockApp = {
   kind: "app",
@@ -30,6 +31,7 @@ const NOTEPAD: DockApp = {
   running: false,
   active: false,
   separatorAfter: false,
+  files: false,
 };
 const WINDOWS: AppWindowItem[] = [
   { id: 1, title: "PowerShell", current: true },
@@ -163,4 +165,14 @@ test("the background menu opens the Dock settings page", () => {
   expect(document.activeElement).toBe(row);
   fireEvent.click(row);
   expect(sent()).toEqual([["open_settings", { page: "dock" }], ["close_menu"]]);
+});
+
+test("the Files slot has no pin entry", async () => {
+  await renderMenu({ ...NOTEPAD, files: true, pinned: true });
+  expect(screen.getByRole("menuitem", { name: "Nouvelle fenêtre" })).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: "Désépingler du dock" })).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "Garder dans le dock" })).toBeNull();
+  cleanup();
+  await renderMenu(NOTEPAD);
+  expect(screen.getByRole("menuitem", { name: "Désépingler du dock" })).toBeTruthy();
 });
