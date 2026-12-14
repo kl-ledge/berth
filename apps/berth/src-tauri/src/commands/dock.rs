@@ -5,8 +5,8 @@
 //! a blocking task, never under the core lock.
 
 use berth_core::core::Refusal;
-use berth_core::dock::AppKey;
-use tauri::AppHandle;
+use berth_core::dock::{AppKey, DockScreens};
+use tauri::{AppHandle, WebviewWindow};
 
 use crate::app;
 use crate::dock::{self, running, ReportStamp, ShellRect};
@@ -35,24 +35,30 @@ pub async fn dock_icon(app: AppHandle, id: String) -> Option<String> {
     running::icon(&app, &id)
 }
 
-/// Fits the glass plate to the dock's shell, `rect` in logical pixels of the dock view,
-/// stamped `stamp` by the view; an invalid rectangle or stamp is ignored.
+/// Fits the glass plate of the calling dock `window` to its shell, `rect` in logical
+/// pixels of that dock's view, stamped `stamp` by the view; an invalid rectangle or stamp
+/// is ignored.
 #[tauri::command]
-pub async fn dock_shell(app: AppHandle, rect: ShellRect, stamp: ReportStamp) {
+pub async fn dock_shell(
+    app: AppHandle,
+    window: WebviewWindow,
+    rect: ShellRect,
+    stamp: ReportStamp,
+) {
     if !rect.is_valid() || !stamp.is_valid() {
         return;
     }
-    let shell = app.clone();
-    if let Err(e) = app.run_on_main_thread(move || dock::set_shell(&shell, rect, stamp)) {
+    let (shell, label) = (app.clone(), window.label().to_owned());
+    if let Err(e) = app.run_on_main_thread(move || dock::set_shell(&shell, &label, rect, stamp)) {
         log::line(&format!("dock shell: {e}"));
     }
 }
 
-/// Whether Windows' acrylic stands behind the dock's shell now. Synchronous, so that
-/// Tauri runs it on the main thread, where the dock lives.
+/// Whether Windows' acrylic stands behind the calling dock `window`'s shell now.
+/// Synchronous, so that Tauri runs it on the main thread, where the docks live.
 #[tauri::command]
-pub fn dock_glass() -> bool {
-    dock::glass_on()
+pub fn dock_glass(window: WebviewWindow) -> bool {
+    dock::glass_on(window.label())
 }
 
 /// Pins the app `key` to the dock, or unpins it.
@@ -135,6 +141,15 @@ pub async fn set_dock_pct(app: AppHandle, pct: u16) -> Result<(), Refusal> {
 pub async fn set_dock_gap(app: AppHandle, gap: u16) -> Result<(), Refusal> {
     app::intent(&app, |core| {
         core.set_dock_gap(gap);
+        Ok(())
+    })
+}
+
+/// Shows the dock on the primary screen only or on every screen; the dock windows follow.
+#[tauri::command]
+pub async fn set_dock_screens(app: AppHandle, screens: DockScreens) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_dock_screens(screens);
         Ok(())
     })
 }

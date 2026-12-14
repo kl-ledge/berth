@@ -53,13 +53,13 @@ impl DragTracker {
         cursor: (i32, i32),
         frame: Rect,
         monitors: &[MonitorInfo],
-        dock: Option<Rect>,
+        docks: &[Rect],
         now_ms: u64,
     ) -> Option<DragZone> {
         if self.note_size(frame, monitors) {
             return None;
         }
-        let zone = zone_at(cursor, monitors, dock);
+        let zone = zone_at(cursor, monitors, docks);
         let id = zone.map(|z| (z.monitor, z.key));
         if id != self.candidate {
             self.candidate = id;
@@ -81,14 +81,14 @@ impl DragTracker {
         cursor: (i32, i32),
         frame: Rect,
         monitors: &[MonitorInfo],
-        dock: Option<Rect>,
+        docks: &[Rect],
         gap: u16,
     ) -> Option<DragZone> {
         if self.note_size(frame, monitors) {
             return None;
         }
         self.candidate = None;
-        drop_zone_at(cursor, monitors, dock, gap)
+        drop_zone_at(cursor, monitors, docks, gap)
     }
 
     /// Marks the loop a resize for good when `frame` differs in size from the
@@ -154,7 +154,7 @@ mod tests {
     }
 
     fn key(t: &mut DragTracker, c: (i32, i32), now: u64) -> Option<PlaceKey> {
-        t.update(c, F_MOVED, &ms(), Some(DOCK), now).map(|z| z.key)
+        t.update(c, F_MOVED, &ms(), &[DOCK], now).map(|z| z.key)
     }
 
     #[test]
@@ -189,9 +189,9 @@ mod tests {
     fn a_size_change_makes_it_a_resize_for_good() {
         let mut t = DragTracker::new(F);
         let bigger = Rect { w: F.w + 10, ..F };
-        assert_eq!(t.update((3836, 1000), bigger, &ms(), Some(DOCK), 0), None);
+        assert_eq!(t.update((3836, 1000), bigger, &ms(), &[DOCK], 0), None);
         assert!(t.resized());
-        assert_eq!(t.update((3836, 1000), F, &ms(), Some(DOCK), 10), None);
+        assert_eq!(t.update((3836, 1000), F, &ms(), &[DOCK], 10), None);
     }
 
     /// #27: a window dragged from the 125 % screen to the 150 % one is rescaled
@@ -212,13 +212,11 @@ mod tests {
             h: 1341,
         };
         let z = t
-            .update_zones((-1000, 800), rescaled, &ms(), Some(DOCK), 10)
+            .update_zones((-1000, 800), rescaled, &ms(), &[DOCK], 10)
             .unwrap();
         assert_eq!((z.monitor, z.key), (1, PlaceKey::FirstThird));
         assert!(!t.resized());
-        assert!(t
-            .update((2000, 1000), start, &ms(), Some(DOCK), 20)
-            .is_none());
+        assert!(t.update((2000, 1000), start, &ms(), &[DOCK], 20).is_none());
         assert!(!t.resized());
     }
 
@@ -230,7 +228,7 @@ mod tests {
             h: F.h * 11 / 10,
             ..F
         };
-        assert_eq!(t.update((2000, 1000), grown, &ms(), Some(DOCK), 0), None);
+        assert_eq!(t.update((2000, 1000), grown, &ms(), &[DOCK], 0), None);
         assert!(t.resized());
     }
 
@@ -251,7 +249,7 @@ mod tests {
     fn ctrl_zones_act_at_once_on_a_shared_edge() {
         let mut t = DragTracker::new(F);
         let z = t
-            .update_zones((-3, 1900), F_MOVED, &ms(), Some(DOCK), 10)
+            .update_zones((-3, 1900), F_MOVED, &ms(), &[DOCK], 10)
             .unwrap();
         assert_eq!(
             (z.monitor, z.key, z.shared_edge),
@@ -263,7 +261,7 @@ mod tests {
     fn releasing_ctrl_restarts_the_dwell() {
         let mut t = DragTracker::new(F);
         assert_eq!(key(&mut t, (-3, 1900), 0), None); // edge, waiting
-        let ctrl = t.update_zones((-3, 1900), F_MOVED, &ms(), Some(DOCK), 10);
+        let ctrl = t.update_zones((-3, 1900), F_MOVED, &ms(), &[DOCK], 10);
         assert!(ctrl.is_some()); // Ctrl down
         assert_eq!(key(&mut t, (-3, 1900), 450), None); // Ctrl up: the wait starts again
         assert_eq!(key(&mut t, (-3, 1900), 850), Some(PlaceKey::MiddleThird));
@@ -274,7 +272,7 @@ mod tests {
         let mut t = DragTracker::new(F);
         let wider = Rect { w: 900, ..F };
         let zones =
-            |t: &mut DragTracker, frame| t.update_zones((1000, 1000), frame, &ms(), Some(DOCK), 10);
+            |t: &mut DragTracker, frame| t.update_zones((1000, 1000), frame, &ms(), &[DOCK], 10);
         assert_eq!(zones(&mut t, wider), None);
         assert_eq!(zones(&mut t, F_MOVED), None); // for good
     }

@@ -5,82 +5,12 @@
 
 use std::collections::HashSet;
 
-use crate::dock::{
-    dock_rect, dock_reserve, dock_view, hover_rect, normalize, AppKey, DockEntry, DockItemView,
-    DockView, RunningApp,
-};
-use crate::layout::{MonitorId, Rect};
+use crate::dock::{dock_view, normalize, AppKey, DockEntry, DockItemView, DockView, RunningApp};
 use crate::settings::{DOCK_GAP_MAX, DOCK_GAP_MIN, DOCK_PCT_MAX, DOCK_PCT_MIN};
 
 use super::{Core, Refusal};
 
-/// Where the dock goes on the primary monitor and whether it is shown.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DockPlacement {
-    /// The monitor the dock belongs to.
-    pub monitor: MonitorId,
-    /// The dock's strip at the bottom of the monitor, in physical pixels: what the free
-    /// zone and the tile grids stop above, shown or not.
-    pub reserve: Rect,
-    /// The dock at rest: the whole strip, whatever the shell's width, so that the window
-    /// does not move when an app joins or leaves (issue #36). The window itself stands on
-    /// [`DockPlacement::hover_rect`]; this is the base that rectangle is raised from.
-    pub rect: Rect,
-    /// The dock window's rectangle: [`DockPlacement::rect`] raised, same bottom edge,
-    /// with room for the magnified icons and their names (ADR 0007).
-    pub hover_rect: Rect,
-    /// False while a fullscreen window covers the monitor and the setting
-    /// asks the dock to step aside, or while the window in front is maximized on the
-    /// monitor and the pointer has not revealed the dock.
-    pub visible: bool,
-}
-
 impl Core {
-    /// Returns the dock's placement on the primary monitor.
-    pub fn dock_layout(&self) -> DockPlacement {
-        let m = self.primary();
-        let pct = self.settings.dock_pct;
-        DockPlacement {
-            monitor: m.id.clone(),
-            reserve: dock_reserve(m, pct),
-            rect: dock_rect(m, pct),
-            hover_rect: hover_rect(m, pct),
-            visible: !(self.dock_hidden_for_fullscreen()
-                || (self.maximized_on.as_ref() == Some(&m.id) && !self.dock_revealed)),
-        }
-    }
-
-    /// The dock's strip on its monitor ([`DockPlacement::reserve`]), shown or not. It is
-    /// always there today; `None` would mean no dock, and the free zone would be the work
-    /// area.
-    pub fn dock_strip(&self) -> Option<Rect> {
-        Some(self.dock_layout().reserve)
-    }
-
-    /// Records whether the pointer reveals the dock before a maximized window (see
-    /// [`crate::dock::reveal_step`]). Returns true when the value changes.
-    pub fn set_dock_revealed(&mut self, on: bool) -> bool {
-        std::mem::replace(&mut self.dock_revealed, on) != on
-    }
-
-    /// Whether the pointer must be watched for the reveal, and if so the reveal now:
-    /// `Some(revealed)` while the dock is revealed or the window in front is maximized on
-    /// the dock's screen, `None` otherwise. A reveal outlives the maximized window that
-    /// asked for it, so it is watched until the pointer ends it. A dock hidden for a
-    /// fullscreen window is not watched, even when that window is also maximized: the
-    /// pointer cannot bring it back.
-    pub fn dock_reveal(&self) -> Option<bool> {
-        let maximized = self.maximized_on.as_ref() == Some(&self.primary().id);
-        let watched = (self.dock_revealed || maximized) && !self.dock_hidden_for_fullscreen();
-        watched.then_some(self.dock_revealed)
-    }
-
-    /// Whether a fullscreen window covers the dock's screen and the setting asks the dock
-    /// to step aside.
-    fn dock_hidden_for_fullscreen(&self) -> bool {
-        self.settings.fullscreen_hides_bar && self.fullscreen.is_fullscreen(&self.primary().id)
-    }
-
     /// Replaces the running apps, keeping the order they were first seen in:
     /// a known key keeps its place, a new one goes last. A key given twice
     /// keeps its first entry.

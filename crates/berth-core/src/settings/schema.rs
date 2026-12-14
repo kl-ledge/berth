@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::aircraft::AircraftSettings;
 use crate::bar::TrayKey;
-use crate::dock::{default_dock, DockEntry};
+use crate::dock::{default_dock, DockEntry, DockScreens};
 use crate::layout::{Cell, Instance, InstanceId, MonitorId, Size, WidgetKind};
 use crate::lol::LolSettings;
 use crate::SETTINGS_VERSION;
@@ -118,6 +118,8 @@ pub struct Settings {
     pub dock_magnify: bool,
     /// Pinned dock entries, in dock order.
     pub dock: Vec<DockEntry>,
+    /// Whether the dock shows on the primary screen only or on every screen.
+    pub dock_screens: DockScreens,
     /// Whether Berth registers its global search shortcut.
     pub search_hotkey: bool,
     /// Margin around windows placed by Berth in pixels, within `0..=24`.
@@ -148,6 +150,7 @@ impl Default for Settings {
             dock_gap: 12,
             dock_magnify: true,
             dock: default_dock(),
+            dock_screens: DockScreens::Primary,
             search_hotkey: true,
             window_gap: WINDOW_GAP_DEFAULT,
             aircraft: AircraftSettings::default(),
@@ -288,6 +291,7 @@ mod tests {
         let s = Settings::default();
         assert_eq!((s.dock_pct, s.dock_gap, s.dock_magnify), (100, 12, true));
         assert_eq!(s.dock, default_dock());
+        assert_eq!(s.dock_screens, DockScreens::Primary);
     }
 
     #[test]
@@ -309,6 +313,7 @@ mod tests {
         assert_eq!(json["dockPct"], 100);
         assert_eq!(json["dockGap"], 12);
         assert_eq!(json["dockMagnify"], true);
+        assert_eq!(json["dockScreens"], "primary");
         assert_eq!(
             json["dock"][0],
             serde_json::json!({

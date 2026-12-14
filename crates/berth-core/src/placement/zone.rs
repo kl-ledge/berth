@@ -74,24 +74,28 @@ pub fn margin_px(gap: u16, dpi_scale: f64) -> i32 {
 
 /// The part of a monitor's work area a window may be placed in.
 ///
-/// Stops above `dock` when the dock sits on this monitor and overlaps the
-/// bottom of the work area; a dock on another screen changes nothing.
-pub fn free_zone(monitor: &MonitorInfo, dock: Option<Rect>) -> Rect {
+/// Stops above the dock strip of `docks` that sits on this monitor and overlaps the
+/// bottom of the work area; a dock on another screen changes nothing. With a dock on
+/// every screen, each screen has its own strip, and the highest one on it wins.
+pub fn free_zone(monitor: &MonitorInfo, docks: &[Rect]) -> Rect {
     let work = monitor.work;
-    let Some(dock) = dock else { return work };
-    let on_screen = dock.x < monitor.bounds.x + monitor.bounds.w
-        && dock.x + dock.w > monitor.bounds.x
-        && dock.y < monitor.bounds.y + monitor.bounds.h
-        && dock.y + dock.h > monitor.bounds.y;
     let bottom = work.y + work.h;
-    if on_screen && dock.y < bottom && dock.y > work.y {
-        Rect {
-            h: dock.y - work.y,
+    let on_screen = |dock: &&Rect| {
+        dock.x < monitor.bounds.x + monitor.bounds.w
+            && dock.x + dock.w > monitor.bounds.x
+            && dock.y < monitor.bounds.y + monitor.bounds.h
+            && dock.y + dock.h > monitor.bounds.y
+    };
+    docks
+        .iter()
+        .filter(on_screen)
+        .filter(|dock| dock.y < bottom && dock.y > work.y)
+        .map(|dock| dock.y)
+        .min()
+        .map_or(work, |top| Rect {
+            h: top - work.y,
             ..work
-        }
-    } else {
-        work
-    }
+        })
 }
 
 /// Visible frame wanted for `key` in `zone` with `margin` around each window.

@@ -30,6 +30,7 @@
     "allow-set-dock-pct",
     "allow-set-dock-gap",
     "allow-set-dock-magnify",
+    "allow-set-dock-screens",
     "allow-set-fullscreen-hides-bar",
     "allow-open-search",
     "allow-set-search-hotkey",

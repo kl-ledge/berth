@@ -123,6 +123,7 @@ fn main() {
             commands::dock::set_dock_pct,
             commands::dock::set_dock_gap,
             commands::dock::set_dock_magnify,
+            commands::dock::set_dock_screens,
             commands::placement::set_window_gap,
             commands::aircraft::set_aircraft,
             commands::aircraft::set_aircraft_key,

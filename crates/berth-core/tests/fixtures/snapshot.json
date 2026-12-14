@@ -10,6 +10,7 @@
     "dockPct": 100,
     "dockGap": 12,
     "dockMagnify": true,
+    "dockScreens": "primary",
     "searchHotkey": true,
     "windowGap": 10,
     "aircraft": {

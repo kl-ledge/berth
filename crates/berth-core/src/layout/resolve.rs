@@ -46,8 +46,8 @@ pub fn primary_of(monitors: &[MonitorInfo]) -> Option<&MonitorInfo> {
 /// Builds the grid of a monitor at the given widget scale, on the monitor's free zone:
 /// its work area, stopped above `dock` (the dock's strip) when the dock is on it, so no
 /// tile sits under the dock.
-pub fn grid_of(monitor: &MonitorInfo, widget_pct: u16, dock: Option<Rect>) -> Grid {
-    Grid::for_work_area(free_zone(monitor, dock), monitor.dpi_scale, widget_pct)
+pub fn grid_of(monitor: &MonitorInfo, widget_pct: u16, docks: &[Rect]) -> Grid {
+    Grid::for_work_area(free_zone(monitor, docks), monitor.dpi_scale, widget_pct)
 }
 
 /// Decides where every instance is shown, ordered by instance id.
@@ -62,7 +62,7 @@ pub fn resolve(
     monitors: &[MonitorInfo],
     widget_pct: u16,
     surface: Surface,
-    dock: Option<Rect>,
+    docks: &[Rect],
 ) -> Vec<Placed> {
     let Some(primary) = primary_of(monitors) else {
         return Vec::new();
@@ -81,7 +81,7 @@ pub fn resolve(
                 continue;
             }
             let mon = own.unwrap_or(primary);
-            let grid = grid_of(mon, widget_pct, dock);
+            let grid = grid_of(mon, widget_pct, docks);
             let cell = if exact {
                 (fits(&grid, inst.cell, inst.size)
                     && is_free(&taken, &mon.id, inst.cell, inst.size, None))
@@ -150,7 +150,7 @@ mod tests {
             inst(1, "a", 0, 0, Size::Small),
             inst(2, "b", 0, 0, Size::Small),
         ];
-        let placed = resolve(&list, &monitors, 100, Surface::Opaque, None);
+        let placed = resolve(&list, &monitors, 100, Surface::Opaque, &[]);
         assert_eq!(placed[0].cell, placed[1].cell);
         assert!(placed[1].window.w > placed[0].window.w);
         assert_eq!((placed[0].scale, placed[1].scale), (1.25, 1.5));
@@ -160,10 +160,10 @@ mod tests {
     fn resolve_gives_glass_tiles_their_card_as_window_and_keeps_cells() {
         let monitors = [mon("a", 1.5, true)];
         let list = [inst(1, "a", 2, 1, Size::Large)];
-        let opaque = resolve(&list, &monitors, 100, Surface::Opaque, None);
-        let glass = resolve(&list, &monitors, 100, Surface::Liquid, None);
+        let opaque = resolve(&list, &monitors, 100, Surface::Opaque, &[]);
+        let glass = resolve(&list, &monitors, 100, Surface::Liquid, &[]);
         assert_eq!(glass[0].cell, opaque[0].cell);
-        let grid = grid_of(&monitors[0], 100, None);
+        let grid = grid_of(&monitors[0], 100, &[]);
         assert_eq!(glass[0].window, grid.tile_rect(opaque[0].cell, Size::Large));
         assert_ne!(glass[0].window, opaque[0].window);
     }
@@ -175,7 +175,7 @@ mod tests {
             inst(1, "gone", 0, 0, Size::Small),
             inst(2, "a", 0, 0, Size::Small),
         ];
-        let placed = resolve(&list, &monitors, 100, Surface::Opaque, None);
+        let placed = resolve(&list, &monitors, 100, Surface::Opaque, &[]);
         assert_eq!(placed.len(), 2);
         assert_eq!(placed[1].cell, Cell { col: 0, row: 0 });
         assert_ne!(placed[0].cell, placed[1].cell);
@@ -186,13 +186,13 @@ mod tests {
     #[test]
     fn resolve_restores_when_monitor_returns() {
         let list = [inst(1, "b", 2, 1, Size::Small)];
-        let away = resolve(&list, &[mon("a", 1.0, true)], 100, Surface::Opaque, None);
+        let away = resolve(&list, &[mon("a", 1.0, true)], 100, Surface::Opaque, &[]);
         let back = resolve(
             &list,
             &[mon("a", 1.0, true), mon("b", 1.0, false)],
             100,
             Surface::Opaque,
-            None,
+            &[],
         );
         assert_eq!(away[0].shown_on.0, "a");
         assert_eq!(
@@ -211,7 +211,7 @@ mod tests {
             inst(1, "a", 0, 0, Size::Large),
             inst(2, "a", 1, 0, Size::Small),
         ];
-        let placed = resolve(&list, &[small], 100, Surface::Opaque, None);
+        let placed = resolve(&list, &[small], 100, Surface::Opaque, &[]);
         assert_eq!(placed.len(), 1);
         assert_eq!(placed[0].instance.id.0, 2);
     }
@@ -220,7 +220,7 @@ mod tests {
     fn resolve_moves_overflowing_tile_to_nearest_free_cell_of_same_monitor() {
         // At 150 % the 1920-wide grid has 7 columns; column 11 no longer exists.
         let list = [inst(1, "a", 11, 0, Size::Small)];
-        let placed = resolve(&list, &[mon("a", 1.0, true)], 150, Surface::Opaque, None);
+        let placed = resolve(&list, &[mon("a", 1.0, true)], 150, Surface::Opaque, &[]);
         assert_eq!(placed[0].cell, Cell { col: 6, row: 0 });
         assert_eq!(list[0].cell, Cell { col: 11, row: 0 });
     }
@@ -231,7 +231,7 @@ mod tests {
             inst(1, "a", 10, 0, Size::Small),
             inst(2, "a", 6, 0, Size::Small),
         ];
-        let placed = resolve(&list, &[mon("a", 1.0, true)], 150, Surface::Opaque, None);
+        let placed = resolve(&list, &[mon("a", 1.0, true)], 150, Surface::Opaque, &[]);
         assert_eq!(placed[1].cell, Cell { col: 6, row: 0 });
         assert_eq!(placed[0].cell, Cell { col: 5, row: 0 });
     }

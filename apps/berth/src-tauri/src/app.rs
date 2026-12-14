@@ -144,7 +144,7 @@ pub fn setup(app: &mut App) {
         settings_path,
         strip_catch_up: Mutex::new(StripCatchUp::default()),
     };
-    let (surface, bars, dock_placement) = {
+    let (surface, bars, docks) = {
         let core = shared.lock();
         if save_now {
             shared.save(&core);
@@ -152,7 +152,7 @@ pub fn setup(app: &mut App) {
         (
             core.settings().surface,
             core.bar_layout(),
-            core.dock_layout(),
+            core.dock_layouts(),
         )
     };
     app.manage(shared);
@@ -186,7 +186,7 @@ pub fn setup(app: &mut App) {
         Err(e) => log::line(&format!("event listener: {e}")),
     }
     bar::sync_bars(app.handle(), &bars, surface);
-    dock::sync_dock(app.handle(), &dock_placement, surface);
+    dock::sync_docks(app.handle(), &docks, surface);
     // Posted, not run here: Tauri queues the script that gives the search page its event
     // handler until setup returns, while the page may already have asked for the glass
     // during the WebView2 creations above; an event sent now would find no handler.
@@ -232,18 +232,18 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
     let handle = app.clone();
     let posted = app.run_on_main_thread(move || {
         let shared = handle.state::<Shared>();
-        let (placed, bars, dock_placement, snapshot) = {
+        let (placed, bars, docks, snapshot) = {
             let core = shared.lock();
             (
                 core.placed(),
                 core.bar_layout(),
-                core.dock_layout(),
+                core.dock_layouts(),
                 core.snapshot(),
             )
         };
         let surface = snapshot.settings.surface;
         bar::sync_bars(&handle, &bars, surface);
-        dock::sync_dock(&handle, &dock_placement, surface);
+        dock::sync_docks(&handle, &docks, surface);
         search::window::follow(&handle, surface);
         windows::sync(&handle, &placed, surface, shared.desktop_in_front());
         publish(&handle, &snapshot);

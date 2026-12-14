@@ -30,9 +30,9 @@ pub(crate) fn observe_foreground(app: &AppHandle) {
     let shared = app.state::<Shared>();
     let changed = {
         let mut core = shared.lock();
-        let before = (core.bar_layout(), core.dock_layout());
+        let before = (core.bar_layout(), core.dock_layouts());
         core.observe_window(observation);
-        (core.bar_layout(), core.dock_layout()) != before
+        (core.bar_layout(), core.dock_layouts()) != before
     };
     if changed {
         app::sync_and_publish_later(app);

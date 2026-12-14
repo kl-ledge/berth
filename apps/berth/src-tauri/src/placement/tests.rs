@@ -172,7 +172,7 @@ fn a_maximized_window_is_placed_on_the_screen_it_was_maximized_on() {
         resizable: true,
         maximized: false,
     };
-    let planned = plan_move(PlaceKey::LeftHalf, &window_state(&restored), &kept, None, 0).unwrap();
+    let planned = plan_move(PlaceKey::LeftHalf, &window_state(&restored), &kept, &[], 0).unwrap();
     assert!(planned.outer.x >= 1920 - 8);
 }
 
