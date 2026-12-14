@@ -82,7 +82,20 @@ export function FileManagerGroup({ settings }: { settings: SettingsView }) {
       .then((exists) => turn === checks.current && setMissing(!exists))
       .catch(() => undefined);
   };
-  useEffect(() => check(stored.kind === "explorer" ? "" : stored.exe, stored.kind), [storedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The settings window is hidden and shown again, never unmounted: check the stored program
+  // again each time it comes back, as it may have been moved or removed meanwhile.
+  useEffect(() => {
+    const recheck = () => check(stored.kind === "explorer" ? "" : stored.exe, stored.kind);
+    const onVisible = () => document.visibilityState === "visible" && recheck();
+    recheck();
+    window.addEventListener("focus", recheck);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", recheck);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `storedKey` stands for `stored`.
+  }, [storedKey]);
 
   const submit = (kind: Choice, next: Drafts) => {
     if (kind === "explorer") return send("set_file_manager", intents.setFileManager({ kind }));
@@ -99,7 +112,11 @@ export function FileManagerGroup({ settings }: { settings: SettingsView }) {
     intents
       .detectTotalCommander()
       .then((exe) => {
-        if (exe === null || turn !== detections.current) return;
+        if (turn !== detections.current) return;
+        if (exe === null) {
+          setDrafts((current) => ({ ...current, exe: "" }));
+          return check("", kind);
+        }
         setDrafts((current) => ({ ...current, exe }));
         submit(kind, { ...drafts, exe });
       })

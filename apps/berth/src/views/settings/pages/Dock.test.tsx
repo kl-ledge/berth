@@ -121,3 +121,40 @@ test("a late Total Commander detection is ignored once another manager is chosen
   await flush();
   expect(callsTo("set_file_manager")).toEqual([{ manager: { kind: "explorer" } }]);
 });
+
+test("Total Commander not found empties the program of a stored custom manager", async () => {
+  answer({ detect_total_commander: null, file_program_exists: true });
+  const opus = { kind: "custom", name: "Opus", exe: "C:\\x\\dopus.exe", openArgs: '"{chemin}"', revealArgs: "" } as const;
+  render(<Dock settings={settingsWith({ fileManager: opus })} />);
+  await flush();
+  expect(program().value).toBe("C:\\x\\dopus.exe");
+  fireEvent.change(manager(), { target: { value: "totalCommander" } });
+  await flush();
+  expect(program().value).toBe("");
+  expect(callsTo("set_file_manager")).toEqual([]);
+});
+
+test("choosing File Explorer from Total Commander stores Explorer", async () => {
+  answer({ file_program_exists: true });
+  render(<Dock settings={settingsWith({ fileManager: { kind: "totalCommander", exe: TC } })} />);
+  await flush();
+  fireEvent.change(manager(), { target: { value: "explorer" } });
+  await flush();
+  expect(callsTo("set_file_manager")).toEqual([{ manager: { kind: "explorer" } }]);
+});
+
+test("the program is checked again when the settings window comes back", async () => {
+  answer({ file_program_exists: true });
+  render(<Dock settings={settingsWith({ fileManager: { kind: "totalCommander", exe: TC } })} />);
+  await flush();
+  expect(screen.queryByText("Programme introuvable")).toBeNull();
+  answer({ file_program_exists: false });
+  act(() => void window.dispatchEvent(new Event("focus")));
+  await flush();
+  expect(screen.getByText("Programme introuvable")).toBeTruthy();
+  answer({ file_program_exists: true });
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  await flush();
+  expect(screen.queryByText("Programme introuvable")).toBeNull();
+  expect(callsTo("file_program_exists")).toEqual([{ path: TC }, { path: TC }, { path: TC }]);
+});
