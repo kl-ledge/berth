@@ -8,8 +8,12 @@ use thiserror::Error;
 
 use crate::dock::{AppKey, FilesSlot};
 
-/// File Explorer's executable.
+/// File Explorer's executable: its key, icon and window grouping in the dock.
 pub const EXPLORER_EXE: &str = r"C:\Windows\explorer.exe";
+
+/// The program File Explorer's command lines run: by name, as Windows may live on
+/// another drive than `C:`; the shell finds it in the Windows folder.
+const EXPLORER_COMMAND: &str = "explorer.exe";
 
 /// Placeholder a custom file manager's arguments use for the path.
 pub const PATH_TOKEN: &str = "{chemin}";
@@ -116,12 +120,16 @@ impl FileManager {
         }
     }
 
-    /// The command line for an action.
+    /// The command line for an action. File Explorer runs as `explorer.exe`, by name.
     ///
     /// # Errors
     /// [`CommandError`] for a path holding `"` or empty once trimmed.
     pub fn command(&self, action: FileAction<'_>) -> Result<Command, CommandError> {
-        let exe = self.exe().to_owned();
+        let exe = match self {
+            FileManager::Explorer => EXPLORER_COMMAND,
+            FileManager::TotalCommander { exe } | FileManager::Custom { exe, .. } => exe,
+        }
+        .to_owned();
         let parameters = match action {
             FileAction::Launch => None,
             FileAction::OpenFolder(path) => {
@@ -233,24 +241,34 @@ mod tests {
         assert_eq!(
             m.command(FileAction::Launch).unwrap(),
             Command {
-                exe: EXPLORER_EXE.into(),
+                exe: "explorer.exe".into(),
                 parameters: None
             }
         );
         assert_eq!(
-            m.command(FileAction::OpenFolder(r"C:\a b"))
-                .unwrap()
-                .parameters
-                .as_deref(),
-            Some(r#""C:\a b""#)
+            m.command(FileAction::OpenFolder(r"C:\a b")).unwrap(),
+            Command {
+                exe: "explorer.exe".into(),
+                parameters: Some(r#""C:\a b""#.into())
+            }
         );
         assert_eq!(
-            m.command(FileAction::Reveal(r"C:\a b\f,1.txt"))
-                .unwrap()
-                .parameters
-                .as_deref(),
-            Some(r#"/select,"C:\a b\f,1.txt""#)
+            m.command(FileAction::Reveal(r"C:\a b\f,1.txt")).unwrap(),
+            Command {
+                exe: "explorer.exe".into(),
+                parameters: Some(r#"/select,"C:\a b\f,1.txt""#.into())
+            }
         );
+    }
+
+    #[test]
+    fn explorer_runs_by_name_but_keeps_its_path_for_the_dock() {
+        // Windows may live on another drive: the command names the program, while the
+        // slot's key, icon target and window grouping keep the full path.
+        let m = FileManager::Explorer;
+        assert_eq!(m.exe(), EXPLORER_EXE);
+        assert_eq!(m.slot().target, EXPLORER_EXE);
+        assert_eq!(m.key().0, AppKey::exe(EXPLORER_EXE).0);
     }
 
     #[test]
