@@ -66,6 +66,7 @@ export function FileManagerGroup({ settings }: { settings: SettingsView }) {
   const [drafts, setDrafts] = useState<Drafts>(() => draftsOf(stored));
   const [missing, setMissing] = useState(false);
   const checks = useRef(0);
+  const detections = useRef(0);
   const storedKey = JSON.stringify(stored);
   useEffect(() => {
     setChoice(stored.kind);
@@ -91,16 +92,16 @@ export function FileManagerGroup({ settings }: { settings: SettingsView }) {
     check(next.exe, kind);
   };
   const choose = (kind: Choice) => {
+    const turn = ++detections.current;
     setChoice(kind);
     if (kind === "explorer") return submit(kind, drafts);
     if (kind === "custom") return;
     intents
       .detectTotalCommander()
       .then((exe) => {
-        if (exe === null) return;
-        const next = { ...drafts, exe };
-        setDrafts(next);
-        submit(kind, next);
+        if (exe === null || turn !== detections.current) return;
+        setDrafts((current) => ({ ...current, exe }));
+        submit(kind, { ...drafts, exe });
       })
       .catch((error: unknown) => console.error("detect_total_commander failed", error));
   };

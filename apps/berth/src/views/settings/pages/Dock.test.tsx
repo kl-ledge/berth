@@ -107,3 +107,17 @@ test("the switch shows or hides the slot", () => {
   fireEvent.click(screen.getByRole("switch", { name: "Afficher dans le dock" }));
   expect(callsTo("set_files_in_dock")).toEqual([{ on: true }]);
 });
+
+test("a late Total Commander detection is ignored once another manager is chosen", async () => {
+  let resolveDetect: (exe: string) => void = () => undefined;
+  invoke.mockImplementation((name: string) =>
+    name === "detect_total_commander" ? new Promise((resolve) => (resolveDetect = resolve)) : Promise.resolve(undefined),
+  );
+  render(<Dock settings={settingsWith({ fileManager: { kind: "explorer" } })} />);
+  fireEvent.change(manager(), { target: { value: "totalCommander" } });
+  fireEvent.change(manager(), { target: { value: "explorer" } });
+  await flush();
+  resolveDetect(TC);
+  await flush();
+  expect(callsTo("set_file_manager")).toEqual([{ manager: { kind: "explorer" } }]);
+});
