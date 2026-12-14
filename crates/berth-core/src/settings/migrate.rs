@@ -4,6 +4,8 @@
 //! the disk.
 
 use super::schema::{Settings, SettingsError};
+use crate::dock::{AppKey, DockEntry};
+use crate::files::EXPLORER_EXE;
 use crate::SETTINGS_VERSION;
 
 /// Upgrades a settings document written at schema version `from` to the
@@ -19,7 +21,8 @@ use crate::SETTINGS_VERSION;
 /// - 4 → 5: the window margin (`windowGap`, 10);
 /// - 5 → 6: the aircraft widget (`aircraft`: the weather place followed, 10 km, no key);
 /// - 6 → 7: widgets in the top bar (`barWidgets`, none);
-/// - 7 → 8: the League of Legends widget (`lol`: the solo queue).
+/// - 7 → 8: the League of Legends widget (`lol`: the solo queue);
+/// - 8 → 9: the file manager (`fileManager`, Explorer), and the Explorer pin turned into the Files slot.
 ///
 /// # Errors
 ///
@@ -29,6 +32,14 @@ pub fn migrate(value: serde_json::Value, from: u32) -> Result<Settings, Settings
     match from {
         1..=SETTINGS_VERSION => {
             let mut settings = serde_json::from_value::<Settings>(value)?.clamped();
+            if from < 9 {
+                let explorer = AppKey::exe(EXPLORER_EXE);
+                for entry in &mut settings.dock {
+                    if matches!(entry, DockEntry::App { key, .. } if *key == explorer) {
+                        *entry = DockEntry::Files;
+                    }
+                }
+            }
             settings.version = SETTINGS_VERSION;
             Ok(settings)
         }
@@ -39,6 +50,8 @@ pub fn migrate(value: serde_json::Value, from: u32) -> Result<Settings, Settings
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dock::{AppKey, DockEntry};
+    use crate::files::FileManager;
 
     #[test]
     fn widget_pct_is_clamped() {
@@ -63,7 +76,7 @@ mod tests {
     #[test]
     fn v1_document_migrates_with_bar_defaults() {
         let s = migrate(serde_json::json!({"version":1,"widgetPct":120}), 1).unwrap();
-        assert_eq!(s.version, 8);
+        assert_eq!(s.version, SETTINGS_VERSION);
         assert_eq!(s.widget_pct, 120);
         assert_eq!(s.bar_pct, 100);
         assert!(s.fullscreen_hides_bar);
@@ -73,7 +86,7 @@ mod tests {
     #[test]
     fn v2_document_migrates_with_dock_defaults() {
         let s = migrate(serde_json::json!({"version":2,"barPct":120}), 2).unwrap();
-        assert_eq!(s.version, 8);
+        assert_eq!(s.version, SETTINGS_VERSION);
         assert_eq!(s.bar_pct, 120);
         assert_eq!(s.dock, crate::dock::default_dock());
     }
@@ -121,7 +134,7 @@ mod tests {
         ];
         for (from, document) in documents {
             let s = migrate(document, from).unwrap();
-            assert_eq!(s.version, 8, "from {from}");
+            assert_eq!(s.version, SETTINGS_VERSION, "from {from}");
             assert_eq!(s.widget_pct, 120, "from {from}");
             assert_new_defaults(&s, from);
         }
@@ -130,7 +143,10 @@ mod tests {
     #[test]
     fn v3_to_v4_turns_the_search_shortcut_on() {
         let s = migrate(serde_json::json!({"version":3,"barPct":110}), 3).unwrap();
-        assert_eq!((s.version, s.bar_pct, s.search_hotkey), (8, 110, true));
+        assert_eq!(
+            (s.version, s.bar_pct, s.search_hotkey),
+            (SETTINGS_VERSION, 110, true)
+        );
     }
 
     #[test]
@@ -154,7 +170,10 @@ mod tests {
         let mut v3 = document;
         v3["version"] = 3.into();
         let s = migrate(v3, 3).unwrap();
-        assert_eq!((s.version, s.dock_pct, s.search_hotkey), (8, 130, false));
+        assert_eq!(
+            (s.version, s.dock_pct, s.search_hotkey),
+            (SETTINGS_VERSION, 130, false)
+        );
     }
 
     #[test]
@@ -166,14 +185,14 @@ mod tests {
         .unwrap();
         assert_eq!(
             (s.version, s.window_gap, s.dock_gap, s.search_hotkey),
-            (8, 10, 8, false)
+            (SETTINGS_VERSION, 10, 8, false)
         );
     }
 
     #[test]
     fn v5_to_v6_adds_the_aircraft_settings() {
         let s = migrate(serde_json::json!({"version":5,"windowGap":6}), 5).unwrap();
-        assert_eq!((s.version, s.window_gap), (8, 6));
+        assert_eq!((s.version, s.window_gap), (SETTINGS_VERSION, 6));
         assert_eq!(s.aircraft, crate::aircraft::AircraftSettings::default());
     }
 
@@ -191,14 +210,14 @@ mod tests {
     #[test]
     fn v6_to_v7_puts_no_widget_in_the_bar() {
         let s = migrate(serde_json::json!({"version":6,"windowGap":6}), 6).unwrap();
-        assert_eq!((s.version, s.window_gap), (8, 6));
+        assert_eq!((s.version, s.window_gap), (SETTINGS_VERSION, 6));
         assert!(s.bar_widgets.is_empty());
     }
 
     #[test]
     fn v7_to_v8_adds_the_lol_settings() {
         let s = migrate(serde_json::json!({"version":7,"windowGap":6}), 7).unwrap();
-        assert_eq!((s.version, s.window_gap), (8, 6));
+        assert_eq!((s.version, s.window_gap), (SETTINGS_VERSION, 6));
         assert_eq!(s.lol.queue, crate::lol::Queue::Solo);
     }
 
@@ -225,5 +244,66 @@ mod tests {
     fn window_gap_is_clamped() {
         let high = migrate(serde_json::json!({"version":5,"windowGap":99}), 5).unwrap();
         assert_eq!(high.window_gap, 24);
+    }
+
+    fn explorer_pin() -> serde_json::Value {
+        serde_json::json!({"kind":"app","key":"exe:c:\\windows\\explorer.exe","name":"Explorateur de fichiers","target":"C:\\Windows\\explorer.exe"})
+    }
+
+    fn app(exe: &str) -> DockEntry {
+        DockEntry::App {
+            key: AppKey::exe(exe),
+            name: exe.into(),
+            target: exe.into(),
+        }
+    }
+
+    #[test]
+    fn v8_explorer_pin_becomes_the_files_slot_in_place() {
+        let dock = serde_json::json!([
+            {"kind":"app","key":"exe:c:\\notepad.exe","name":"c:\\notepad.exe","target":"c:\\notepad.exe"},
+            explorer_pin(),
+            {"kind":"separator"},
+            {"kind":"app","key":"exe:c:\\paint.exe","name":"c:\\paint.exe","target":"c:\\paint.exe"}
+        ]);
+        let s = migrate(serde_json::json!({"version":8,"dock":dock}), 8).unwrap();
+        assert_eq!(
+            s.dock,
+            vec![
+                app("c:\\notepad.exe"),
+                DockEntry::Files,
+                DockEntry::Separator,
+                app("c:\\paint.exe")
+            ]
+        );
+        assert_eq!(s.file_manager, FileManager::Explorer);
+        assert_eq!(s.version, SETTINGS_VERSION);
+    }
+
+    #[test]
+    fn v8_without_explorer_pin_gets_no_slot() {
+        let dock = serde_json::json!([
+            {"kind":"app","key":"exe:c:\\notepad.exe","name":"c:\\notepad.exe","target":"c:\\notepad.exe"}
+        ]);
+        let s = migrate(serde_json::json!({"version":8,"dock":dock}), 8).unwrap();
+        assert_eq!(s.dock, vec![app("c:\\notepad.exe")]);
+    }
+
+    #[test]
+    fn v9_document_is_left_as_is() {
+        let document = serde_json::json!({
+            "version": 9,
+            "dock": [explorer_pin()],
+            "fileManager": {"kind":"totalCommander","exe":"C:\\tc\\TOTALCMD64.EXE"}
+        });
+        let s = migrate(document, 9).unwrap();
+        assert_eq!(s.dock.len(), 1);
+        assert!(matches!(s.dock[0], DockEntry::App { .. }));
+        assert_eq!(
+            s.file_manager,
+            FileManager::TotalCommander {
+                exe: "C:\\tc\\TOTALCMD64.EXE".into()
+            }
+        );
     }
 }

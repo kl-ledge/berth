@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::aircraft::AircraftSettings;
 use crate::bar::TrayKey;
 use crate::dock::{default_dock, DockEntry};
+use crate::files::FileManager;
 use crate::layout::{Cell, Instance, InstanceId, MonitorId, Size, WidgetKind};
 use crate::lol::LolSettings;
 use crate::SETTINGS_VERSION;
@@ -118,6 +119,8 @@ pub struct Settings {
     pub dock_magnify: bool,
     /// Pinned dock entries, in dock order.
     pub dock: Vec<DockEntry>,
+    /// The file manager behind the dock's Files slot and "show in folder".
+    pub file_manager: FileManager,
     /// Whether Berth registers its global search shortcut.
     pub search_hotkey: bool,
     /// Margin around windows placed by Berth in pixels, within `0..=24`.
@@ -148,6 +151,7 @@ impl Default for Settings {
             dock_gap: 12,
             dock_magnify: true,
             dock: default_dock(),
+            file_manager: FileManager::default(),
             search_hotkey: true,
             window_gap: WINDOW_GAP_DEFAULT,
             aircraft: AircraftSettings::default(),

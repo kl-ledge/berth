@@ -31,7 +31,6 @@ use crate::bar::{
     tray_view, Fullscreen, MonitorBrightness, NetworkView, StatusView, Toggle, TrayIcon,
 };
 use crate::dock::{normalize, AppKey, RunningApp};
-use crate::files::FileManager;
 use crate::layout::{
     fits, grid_of, is_free, nearest_free, primary_of, resolve, Cell, Grid, Instance, InstanceId,
     MonitorId, MonitorInfo, Placed, Size, WidgetKind,
@@ -124,11 +123,8 @@ impl Core {
     pub fn new(settings: Settings, monitors: Vec<MonitorInfo>, app_version: &str) -> Core {
         assert!(!monitors.is_empty(), "Core needs at least one monitor");
         let mut settings = settings.clamped();
-        // Task 3: read settings.file_manager
-        settings.dock = normalize(
-            std::mem::take(&mut settings.dock),
-            &FileManager::Explorer.key(),
-        );
+        let files_key = settings.file_manager.key();
+        settings.dock = normalize(std::mem::take(&mut settings.dock), &files_key);
         let mut core = Core {
             settings,
             monitors,
