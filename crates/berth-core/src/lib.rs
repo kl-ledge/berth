@@ -9,6 +9,7 @@ pub mod aircraft;
 pub mod bar;
 pub mod core;
 pub mod dock;
+pub mod files;
 pub mod fs;
 pub mod layout;
 pub mod lol;
