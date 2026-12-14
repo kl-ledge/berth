@@ -2,6 +2,12 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.9.0 - 2026-12-14
+
+### Features
+
+- let the user choose the file manager of the dock and the search (#84)
+
 ## 0.8.0 - 2026-12-14
 
 ### Features
