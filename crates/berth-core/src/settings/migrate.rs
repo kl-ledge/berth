@@ -11,9 +11,10 @@ use crate::SETTINGS_VERSION;
 /// Upgrades a settings document written at schema version `from` to the
 /// current [`Settings`], clamping out-of-range values.
 ///
-/// Each version only added fields. A document of an earlier version lacks them, and they
-/// take their defaults as it is read (`#[serde(default)]` on [`Settings`]), so one read
-/// covers every step:
+/// Up to version 9, each version only added fields. A document of an earlier version lacks
+/// them, and they take their defaults as it is read (`#[serde(default)]` on [`Settings`]), so
+/// one read covers those steps; 8 → 9 also rewrites the dock, the Explorer pin becoming the
+/// Files slot:
 ///
 /// - 1 → 2: the top bar (`barPct`, `fullscreenHidesBar`, `trayPinned`);
 /// - 2 → 3: the dock (`dockPct`, `dockGap`, `dockMagnify`, `dock`);

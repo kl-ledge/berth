@@ -187,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn a_quote_or_an_empty_target_is_refused() {
+    fn an_empty_target_or_command_is_refused() {
         for target in [
             Launch::Command {
                 exe: "  ".into(),
