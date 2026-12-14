@@ -128,6 +128,11 @@ button.bb:focus-visible {
   gap: 8px;
 }
 
+/* The <time> inside the clock button lays out nothing: its two spans keep the button's gap. */
+.berth-bar-clock time {
+  display: contents;
+}
+
 .berth-bar-date {
   color: var(--at-ink2);
 }
