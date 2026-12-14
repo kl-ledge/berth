@@ -147,3 +147,26 @@ test("isSnapshot rejects a malformed dock", () => {
   }
   expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, dockGap: "12" } })).toBe(false);
 });
+
+test("the fixture carries the file manager and the Files slot", () => {
+  expect(fixture.settings.fileManager).toEqual({ kind: "explorer" });
+  expect(typeof fixture.settings.filesInDock).toBe("boolean");
+});
+
+test("isSnapshot accepts every file manager and rejects an incomplete one", () => {
+  const custom = { kind: "custom", name: "FM", exe: "x", openArgs: "{path}", revealArgs: "{path}" };
+  for (const fileManager of [{ kind: "explorer" }, { kind: "totalCommander", exe: "tc.exe" }, custom]) {
+    expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, fileManager } })).toBe(true);
+  }
+  for (const fileManager of [{ kind: "custom", exe: "x" }, { kind: "totalCommander" }, { kind: "other" }, null]) {
+    expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, fileManager } })).toBe(false);
+  }
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, filesInDock: "yes" } })).toBe(false);
+});
+
+test("isSnapshot rejects a dock app without files", () => {
+  const [first, ...rest] = fixture.dock.items;
+  const without: Record<string, unknown> = { ...first };
+  delete without.files;
+  expect(isSnapshot({ ...fixture, dock: { ...fixture.dock, items: [without, ...rest] } })).toBe(false);
+});

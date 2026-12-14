@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 use crate::bar::{
     tray_view, Fullscreen, MonitorBrightness, NetworkView, StatusView, Toggle, TrayIcon,
 };
-use crate::dock::{normalize, AppKey, RunningApp};
+use crate::dock::{normalize, AppKey, DockEntry, RunningApp};
 use crate::layout::{
     fits, grid_of, is_free, nearest_free, primary_of, resolve, Cell, Grid, Instance, InstanceId,
     MonitorId, MonitorInfo, Placed, Size, WidgetKind,
@@ -85,6 +85,12 @@ pub enum Refusal {
     /// The widget kind is not a valid id.
     #[error("invalid widget kind")]
     BadKind,
+    /// The program of a file manager is empty.
+    #[error("no program")]
+    EmptyProgram,
+    /// The Files slot is not an app to unpin; it is hidden from the settings.
+    #[error("the Files slot cannot be unpinned")]
+    FilesSlot,
 }
 
 /// The state holder views render from and send intents to.
@@ -125,7 +131,8 @@ impl Core {
     pub fn new(settings: Settings, monitors: Vec<MonitorInfo>, app_version: &str) -> Core {
         assert!(!monitors.is_empty(), "Core needs at least one monitor");
         let mut settings = settings.clamped();
-        settings.dock = normalize(std::mem::take(&mut settings.dock));
+        let files_key = settings.file_manager.key();
+        settings.dock = normalize(std::mem::take(&mut settings.dock), &files_key);
         let mut core = Core {
             settings,
             monitors,
@@ -244,6 +251,8 @@ impl Core {
                 aircraft: s.aircraft.view(),
                 lol: s.lol,
                 bar_widgets: s.bar_widgets.clone(),
+                file_manager: s.file_manager.clone(),
+                files_in_dock: s.dock.contains(&DockEntry::Files),
             },
             tiles,
             weather: self.weather.clone(),

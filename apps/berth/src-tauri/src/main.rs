@@ -22,6 +22,7 @@ mod brightness;
 mod commands;
 mod dock;
 mod drag;
+mod files;
 mod foreground;
 mod front;
 mod grants;
@@ -124,6 +125,10 @@ fn main() {
             commands::dock::set_dock_gap,
             commands::dock::set_dock_magnify,
             commands::dock::set_dock_screens,
+            commands::files::set_file_manager,
+            commands::files::set_files_in_dock,
+            commands::files::file_program_exists,
+            commands::files::detect_total_commander,
             commands::placement::set_window_gap,
             commands::aircraft::set_aircraft,
             commands::aircraft::set_aircraft_key,

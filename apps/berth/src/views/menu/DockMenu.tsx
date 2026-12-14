@@ -149,9 +149,17 @@ export function DockMenu({ app, pinnedFollows, onReady }: { app: DockApp; pinned
           {app.separatorAfter ? "Retirer le séparateur après" : "Ajouter un séparateur après"}
         </button>
       )}
-      <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={act("dock_pin", () => intents.dockPin(app.key, !app.pinned))}>
-        {app.pinned ? "Désépingler du dock" : "Garder dans le dock"}
-      </button>
+      {!app.files && (
+        <button
+          type="button"
+          className="berth-mi"
+          role="menuitem"
+          tabIndex={-1}
+          onClick={act("dock_pin", () => intents.dockPin(app.key, !app.pinned))}
+        >
+          {app.pinned ? "Désépingler du dock" : "Garder dans le dock"}
+        </button>
+      )}
       {list.length > 0 && (
         <>
           <div className="berth-rule" role="separator" />

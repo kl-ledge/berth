@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::aircraft::AircraftSettings;
 use crate::bar::TrayKey;
 use crate::dock::{default_dock, DockEntry, DockScreens};
+use crate::files::FileManager;
 use crate::layout::{Cell, Instance, InstanceId, MonitorId, Size, WidgetKind};
 use crate::lol::LolSettings;
 use crate::SETTINGS_VERSION;
@@ -120,6 +121,8 @@ pub struct Settings {
     pub dock: Vec<DockEntry>,
     /// Whether the dock shows on the primary screen only or on every screen.
     pub dock_screens: DockScreens,
+    /// The file manager behind the dock's Files slot and "show in folder".
+    pub file_manager: FileManager,
     /// Whether Berth registers its global search shortcut.
     pub search_hotkey: bool,
     /// Margin around windows placed by Berth in pixels, within `0..=24`.
@@ -151,6 +154,7 @@ impl Default for Settings {
             dock_magnify: true,
             dock: default_dock(),
             dock_screens: DockScreens::Primary,
+            file_manager: FileManager::default(),
             search_hotkey: true,
             window_gap: WINDOW_GAP_DEFAULT,
             aircraft: AircraftSettings::default(),
@@ -314,15 +318,7 @@ mod tests {
         assert_eq!(json["dockGap"], 12);
         assert_eq!(json["dockMagnify"], true);
         assert_eq!(json["dockScreens"], "primary");
-        assert_eq!(
-            json["dock"][0],
-            serde_json::json!({
-                "kind": "app",
-                "key": "exe:c:\\windows\\explorer.exe",
-                "name": "Explorateur de fichiers",
-                "target": "C:\\Windows\\explorer.exe"
-            })
-        );
+        assert_eq!(json["dock"][0], serde_json::json!({"kind": "files"}));
         assert_eq!(json["dock"][1], serde_json::json!({"kind": "separator"}));
     }
 }

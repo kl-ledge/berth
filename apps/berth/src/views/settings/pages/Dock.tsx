@@ -4,6 +4,7 @@ import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Switch } from "../controls/Switch";
 import { Page } from "../Page";
+import { FileManagerGroup } from "./FileManagerGroup";
 import { send } from "./send";
 
 const SCREENS: readonly { screens: DockScreens; label: string }[] = [
@@ -12,12 +13,12 @@ const SCREENS: readonly { screens: DockScreens; label: string }[] = [
 ];
 
 /**
- * The Dock page: the screens that show a dock, its size, spacing and magnification.
+ * The Dock page: the screens that show a dock, its size, spacing, magnification and file manager.
  * @param props - `settings` of the snapshot.
  */
 export function Dock({ settings }: { settings: SettingsView }) {
   return (
-    <Page title="Dock" subtitle="Écrans, taille, espacement et loupe.">
+    <Page title="Dock" subtitle="Écrans, taille, espacement, loupe et gestionnaire de fichiers.">
       <Group>
         <div className="berth-row berth-seg-row">
           <span>
@@ -66,6 +67,7 @@ export function Dock({ settings }: { settings: SettingsView }) {
           onChange={(on) => send("set_dock_magnify", intents.setDockMagnify(on))}
         />
       </Group>
+      <FileManagerGroup settings={settings} />
     </Page>
   );
 }

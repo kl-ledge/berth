@@ -9,6 +9,7 @@ pub mod aircraft;
 pub mod bar;
 pub mod core;
 pub mod dock;
+pub mod files;
 pub mod fs;
 pub mod layout;
 pub mod lol;
@@ -23,7 +24,7 @@ pub mod update;
 pub mod weather;
 
 /// Version of the settings file schema written by this build.
-pub const SETTINGS_VERSION: u32 = 9;
+pub const SETTINGS_VERSION: u32 = 10;
 
 #[cfg(test)]
 mod tests {
@@ -31,6 +32,6 @@ mod tests {
 
     #[test]
     fn settings_version_is_nine() {
-        assert_eq!(SETTINGS_VERSION, 9);
+        assert_eq!(SETTINGS_VERSION, 10);
     }
 }

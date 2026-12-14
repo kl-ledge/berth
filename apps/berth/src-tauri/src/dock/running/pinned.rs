@@ -1,7 +1,8 @@
 //! The icons of the pinned apps, shown while they are closed: read at start and after a
-//! pin, from each app's launch target; an app pinned while running keeps the icon it has.
+//! pin, from each app's launch target (the Files slot's is the file manager's program); an
+//! app pinned while running keeps the icon it has.
 
-use berth_core::dock::{AppKey, DockEntry};
+use berth_core::dock::AppKey;
 use berth_shell::DOCK_ICON_PX;
 use tauri::{AppHandle, Manager};
 
@@ -42,17 +43,7 @@ impl Running {
 /// (see [`super::refresh_pinned`]), so that two readings never interleave.
 pub(super) fn read_pinned(app: &AppHandle) {
     let state = app.state::<RunningState>();
-    let pinned: Vec<(AppKey, String)> = app
-        .state::<Shared>()
-        .lock()
-        .settings()
-        .dock
-        .iter()
-        .filter_map(|e| match e {
-            DockEntry::App { key, target, .. } => Some((key.clone(), target.clone())),
-            DockEntry::Separator => None,
-        })
-        .collect();
+    let pinned = app.state::<Shared>().lock().pinned_targets();
     let missing = state.running().pinned_missing(&pinned);
     let read: Vec<(AppKey, Vec<u8>)> = missing
         .into_iter()

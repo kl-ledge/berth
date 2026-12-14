@@ -1,6 +1,6 @@
 //! Opening a target as the shell would: an installed application, a URI, a file (an
-//! executable or a shortcut too, as the dock opens them), or a file shown selected in File
-//! Explorer.
+//! executable or a shortcut too, as the dock opens them), or an executable run with a
+//! command line (the file manager, with the parameters the core computed).
 //!
 //! It waits until the shell has handed the target over, never for the started program. It
 //! does not decide which target a search result opens.
@@ -34,8 +34,13 @@ pub enum Launch {
     /// A file, opened by its default application; an executable or a shortcut runs, and a
     /// shell name such as `shell:AppsFolder\<AUMID>` (a dock target) opens as given.
     File(String),
-    /// A file or folder, shown selected in a File Explorer window of its folder.
-    Reveal(String),
+    /// An executable run with its parameters, as given: the caller quotes them.
+    Command {
+        /// The executable, by path or name.
+        exe: String,
+        /// The command-line parameters, if any.
+        parameters: Option<String>,
+    },
 }
 
 /// Opens a target as the shell would, allowing the started process to take the foreground.
@@ -45,7 +50,7 @@ pub enum Launch {
 /// COM single-threaded apartment of its own.
 ///
 /// # Errors
-/// [`io::ErrorKind::InvalidInput`] for an empty target or a path to reveal holding `"`;
+/// [`io::ErrorKind::InvalidInput`] for an empty target or an empty executable;
 /// [`io::ErrorKind::TimedOut`] when the shell has not handed the target over within 10 s;
 /// an error when the thread cannot start; the shell's error when it cannot open the target
 /// (no such file, no handler). The shell shows no error dialog of its own.
@@ -93,11 +98,17 @@ fn execute(file: &str, parameters: Option<&str>) -> io::Result<()> {
 /// What `ShellExecuteExW` is given: the file to open and its parameters.
 ///
 /// # Errors
-/// [`io::ErrorKind::InvalidInput`] for an empty target, or a `"` in a path to reveal: it
-/// would end the quoted path and let the rest pass as further Explorer switches.
+/// [`io::ErrorKind::InvalidInput`] for an empty target or an empty executable.
 fn shell_target(target: &Launch) -> io::Result<(String, Option<String>)> {
-    let (Launch::App(text) | Launch::Uri(text) | Launch::File(text) | Launch::Reveal(text)) =
-        target;
+    let (Launch::App(text) | Launch::Uri(text) | Launch::File(text)) = target else {
+        let Launch::Command { exe, parameters } = target else {
+            unreachable!("every other variant holds one text");
+        };
+        if exe.trim().is_empty() {
+            return Err(invalid("an empty command"));
+        }
+        return Ok((exe.clone(), parameters.clone()));
+    };
     if text.trim().is_empty() {
         return Err(invalid("empty target"));
     }
@@ -113,28 +124,7 @@ fn shell_target(target: &Launch) -> io::Result<(String, Option<String>)> {
         Launch::App(id) => (format!(r"shell:AppsFolder\{id}"), None),
         Launch::Uri(uri) => (uri.clone(), None),
         Launch::File(path) => (path.clone(), None),
-        Launch::Reveal(path) => {
-            // `"` is not allowed in a Windows file name, so no real path is refused.
-            // Source: <https://learn.microsoft.com/windows/win32/fileio/naming-a-file#naming-conventions>
-            if path.contains('"') {
-                return Err(invalid("a path holding a double quote"));
-            }
-            // Explorer splits its switches at commas, and a file name may hold one: the
-            // quotes keep the whole path one argument.
-            // Source: KB Q130510, "Command-Line Switches for Windows Explorer",
-            // <https://jeffpar.github.io/kbarchive/kb/130/Q130510>
-            // Under the usual command-line rules, a `\` right before the closing quote
-            // escapes it, and the rest of the line would join the path.
-            // Source: <https://learn.microsoft.com/windows/win32/api/shellapi/nf-shellapi-commandlinetoargvw#remarks>
-            let path = path.trim_end_matches('\\');
-            if path.is_empty() {
-                return Err(invalid("an empty path"));
-            }
-            (
-                "explorer.exe".to_owned(),
-                Some(format!(r#"/select,"{path}""#)),
-            )
-        }
+        Launch::Command { .. } => unreachable!("handled above"),
     })
 }
 
@@ -184,26 +174,25 @@ mod tests {
     }
 
     #[test]
-    fn reveal_selects_the_quoted_path_in_explorer() {
-        let (file, parameters) =
-            shell_target(&Launch::Reveal(r"C:\Mes documents\a,b.txt".into())).unwrap();
-        assert_eq!(file, "explorer.exe");
-        assert_eq!(parameters.unwrap(), r#"/select,"C:\Mes documents\a,b.txt""#);
+    fn a_command_runs_its_exe_with_its_parameters() {
+        let parameters = r#"/O /T /L="C:\d""#.to_owned();
+        assert_eq!(
+            shell_target(&Launch::Command {
+                exe: r"C:\tc\TOTALCMD64.EXE".into(),
+                parameters: Some(parameters.clone()),
+            })
+            .unwrap(),
+            (r"C:\tc\TOTALCMD64.EXE".to_owned(), Some(parameters))
+        );
     }
 
     #[test]
-    fn reveal_drops_the_trailing_backslash_of_a_folder() {
-        let (_, parameters) =
-            shell_target(&Launch::Reveal(r"C:\Users\u\Mes documents\".into())).unwrap();
-        assert_eq!(parameters.unwrap(), r#"/select,"C:\Users\u\Mes documents""#);
-        let refused = shell_target(&Launch::Reveal(r"\\".into())).unwrap_err();
-        assert_eq!(refused.kind(), io::ErrorKind::InvalidInput);
-    }
-
-    #[test]
-    fn a_quote_or_an_empty_target_is_refused() {
+    fn an_empty_target_or_command_is_refused() {
         for target in [
-            Launch::Reveal(r#"C:\a" /root,C:\"#.into()),
+            Launch::Command {
+                exe: "  ".into(),
+                parameters: None,
+            },
             Launch::File(String::new()),
             Launch::App(" ".into()),
         ] {

@@ -106,6 +106,8 @@ mod task_windows;
 #[cfg(windows)]
 mod taskbar;
 #[cfg(windows)]
+mod total_commander;
+#[cfg(windows)]
 mod tray;
 #[cfg(windows)]
 mod window_actions;
@@ -206,6 +208,8 @@ pub use system_settings::{open_settings_page, SettingsPage};
 pub use task_windows::{shows_in_taskbar, task_windows, AppIdentity, TaskWindow, WindowTraits};
 #[cfg(windows)]
 pub use taskbar::{restore_native_taskbar, NativeTaskbar};
+#[cfg(windows)]
+pub use total_commander::total_commander_exe;
 #[cfg(windows)]
 pub use tray::{TrayClick, TrayEvent, TrayHost, TrayIconId, TrayIconInfo};
 #[cfg(windows)]

@@ -6,6 +6,7 @@
 use std::collections::HashSet;
 
 use crate::dock::{dock_view, normalize, AppKey, DockEntry, DockItemView, DockView, RunningApp};
+use crate::files::FileManager;
 use crate::settings::{DOCK_GAP_MAX, DOCK_GAP_MIN, DOCK_PCT_MAX, DOCK_PCT_MIN};
 
 use super::{Core, Refusal};
@@ -48,7 +49,8 @@ impl Core {
     /// # Errors
     ///
     /// [`Refusal::UnknownApp`] when pinning an app that is neither pinned nor
-    /// running: its name and target are unknown.
+    /// running: its name and target are unknown. [`Refusal::FilesSlot`] when unpinning
+    /// the file manager's slot: it goes through [`Core::set_files_in_dock`].
     pub fn dock_pin(&mut self, key: &AppKey, pinned: bool) -> Result<(), Refusal> {
         match (self.pinned_at(key), pinned) {
             (Some(_), true) | (None, false) => {}
@@ -56,6 +58,7 @@ impl Core {
                 let entry = self.running_entry(key).ok_or(Refusal::UnknownApp)?;
                 self.settings.dock.push(entry);
             }
+            (Some(_), false) if self.is_files_key(key) => return Err(Refusal::FilesSlot),
             (Some(i), false) => {
                 self.take_pinned(i);
                 self.pinned_icons.remove(key);
@@ -101,7 +104,7 @@ impl Core {
         let at = dock
             .iter()
             .enumerate()
-            .filter(|(_, e)| matches!(e, DockEntry::App { .. }))
+            .filter(|(_, e)| matches!(e, DockEntry::App { .. } | DockEntry::Files))
             .nth(to)
             .map_or(dock.len(), |(i, _)| i);
         dock.splice(at..at, moved);
@@ -112,6 +115,9 @@ impl Core {
     /// Returns what launching an app opens: its pinned target, else the
     /// running app's.
     pub fn dock_target(&self, key: &AppKey) -> Option<String> {
+        if self.is_files_key(key) {
+            return Some(self.settings.file_manager.exe().to_owned());
+        }
         self.settings
             .dock
             .iter()
@@ -120,6 +126,71 @@ impl Core {
                 _ => None,
             })
             .or_else(|| self.running_of(key).map(|r| r.target.clone()))
+    }
+
+    /// The file manager behind the Files slot.
+    pub fn file_manager(&self) -> &FileManager {
+        &self.settings.file_manager
+    }
+
+    /// Chooses the file manager. The program path is cleaned (spaces and quotes around
+    /// it dropped); the other fields are stored as given.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::EmptyProgram`] when the program path is empty once cleaned; nothing
+    /// changes.
+    pub fn set_file_manager(&mut self, mut manager: FileManager) -> Result<(), Refusal> {
+        match &mut manager {
+            FileManager::Explorer => {}
+            FileManager::TotalCommander { exe } | FileManager::Custom { exe, .. } => {
+                *exe = clean_program(exe);
+                if exe.is_empty() {
+                    return Err(Refusal::EmptyProgram);
+                }
+            }
+        }
+        self.settings.file_manager = manager;
+        self.normalize_dock();
+        Ok(())
+    }
+
+    /// Shows the Files slot first in the dock (absorbing the manager's own pin), or hides
+    /// it with its separator. Doing either twice changes nothing.
+    pub fn set_files_in_dock(&mut self, on: bool) {
+        let at = self
+            .settings
+            .dock
+            .iter()
+            .position(|e| *e == DockEntry::Files);
+        match (at, on) {
+            (None, true) => self.settings.dock.insert(0, DockEntry::Files),
+            (Some(i), false) => {
+                self.take_pinned(i);
+            }
+            _ => {}
+        }
+        self.normalize_dock();
+    }
+
+    /// Every pinned app with what launching it opens, the Files slot as the manager's
+    /// key and program.
+    pub fn pinned_targets(&self) -> Vec<(AppKey, String)> {
+        let slot = self.settings.file_manager.slot();
+        self.settings
+            .dock
+            .iter()
+            .filter_map(|e| match e {
+                DockEntry::App { key, target, .. } => Some((key.clone(), target.clone())),
+                DockEntry::Files => Some((slot.key.clone(), slot.target.clone())),
+                DockEntry::Separator => None,
+            })
+            .collect()
+    }
+
+    /// Whether the key is the file manager's and the slot is shown.
+    pub fn is_files_key(&self, key: &AppKey) -> bool {
+        self.settings.dock.contains(&DockEntry::Files) && *key == self.settings.file_manager.key()
     }
 
     /// Sets the dock scale: rounded to the nearest step of 5 (half up), then
@@ -154,6 +225,7 @@ impl Core {
         let icons = |key: &AppKey| self.pinned_icons.get(key).cloned();
         dock_view(
             &self.settings.dock,
+            &self.settings.file_manager.slot(),
             &self.running,
             self.active_key.as_ref(),
             &icons,
@@ -162,10 +234,12 @@ impl Core {
 
     /// Index of a pinned app in the stored dock list.
     fn pinned_at(&self, key: &AppKey) -> Option<usize> {
-        self.settings
-            .dock
-            .iter()
-            .position(|e| matches!(e, DockEntry::App { key: k, .. } if k == key))
+        let files = self.is_files_key(key);
+        self.settings.dock.iter().position(|e| match e {
+            DockEntry::App { key: k, .. } => k == key,
+            DockEntry::Files => files,
+            DockEntry::Separator => false,
+        })
     }
 
     fn running_of(&self, key: &AppKey) -> Option<&RunningApp> {
@@ -193,6 +267,14 @@ impl Core {
     }
 
     fn normalize_dock(&mut self) {
-        self.settings.dock = normalize(std::mem::take(&mut self.settings.dock));
+        self.settings.dock = normalize(
+            std::mem::take(&mut self.settings.dock),
+            &self.settings.file_manager.key(),
+        );
     }
+}
+
+/// A program path without the spaces and quotes a pasted path comes with.
+fn clean_program(exe: &str) -> String {
+    exe.trim().trim_matches('"').trim().to_owned()
 }
