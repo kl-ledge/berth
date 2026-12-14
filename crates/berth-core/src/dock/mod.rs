@@ -56,16 +56,24 @@ pub enum DockEntry {
     },
     /// A visual divider between groups of apps.
     Separator,
+    /// The file manager's permanent slot; what it runs comes from the settings.
+    Files,
 }
 
-/// The dock a fresh install starts with: File Explorer alone.
+/// The file manager's slot as the dock shows and launches it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FilesSlot {
+    /// Dock key of the file manager's program.
+    pub key: AppKey,
+    /// Name shown to the user.
+    pub name: String,
+    /// What launching the slot opens: the executable path.
+    pub target: String,
+}
+
+/// The dock a fresh install starts with: the file manager's slot alone.
 pub fn default_dock() -> Vec<DockEntry> {
-    let target = "C:\\Windows\\explorer.exe";
-    vec![DockEntry::App {
-        key: AppKey::exe(target),
-        name: "Explorateur de fichiers".into(),
-        target: target.into(),
-    }]
+    vec![DockEntry::Files]
 }
 
 #[cfg(test)]
@@ -88,6 +96,15 @@ mod tests {
             ]
         );
         assert_eq!(serde_json::to_string(&dock).unwrap(), json);
+    }
+
+    #[test]
+    fn files_entry_json_is_kind_files() {
+        assert_eq!(
+            serde_json::to_string(&DockEntry::Files).unwrap(),
+            r#"{"kind":"files"}"#
+        );
+        assert_eq!(default_dock(), vec![DockEntry::Files]);
     }
 
     #[test]

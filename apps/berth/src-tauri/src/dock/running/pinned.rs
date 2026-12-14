@@ -50,7 +50,7 @@ pub(super) fn read_pinned(app: &AppHandle) {
         .iter()
         .filter_map(|e| match e {
             DockEntry::App { key, target, .. } => Some((key.clone(), target.clone())),
-            DockEntry::Separator => None,
+            DockEntry::Separator | DockEntry::Files => None,
         })
         .collect();
     let missing = state.running().pinned_missing(&pinned);

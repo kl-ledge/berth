@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{AppKey, DockEntry};
+use super::{AppKey, DockEntry, FilesSlot};
 
 /// An app with at least one open window, as the shell reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +42,8 @@ pub enum DockItemView {
         active: bool,
         /// Whether a user separator follows it.
         separator_after: bool,
+        /// Whether it is the file manager's permanent slot.
+        files: bool,
     },
     /// A divider.
     #[serde(rename_all = "camelCase")]
@@ -73,8 +75,10 @@ pub struct DockView {
 /// the running apps that are not pinned, in the order of `running`, preceded
 /// by an automatic separator when pinned entries come before them. A running app shows its own icon; a pinned one
 /// without it (closed, or its icon not produced yet) shows what `icons` gives.
+/// The [`DockEntry::Files`] entry shows as the pinned app described by `files`.
 pub fn dock_view(
     entries: &[DockEntry],
+    files: &FilesSlot,
     running: &[RunningApp],
     active: Option<&AppKey>,
     icons: &dyn Fn(&AppKey) -> Option<String>,
@@ -83,30 +87,36 @@ pub fn dock_view(
     let mut items = Vec::with_capacity(entries.len() + running.len() + 1);
     let mut last_pinned: Option<&AppKey> = None;
     for (i, entry) in entries.iter().enumerate() {
-        match entry {
-            DockEntry::App { key, name, .. } => {
-                let open = running_of(key);
-                items.push(DockItemView::App {
-                    key: key.clone(),
-                    name: name.clone(),
-                    icon_id: open.and_then(|r| r.icon_id.clone()).or_else(|| icons(key)),
-                    pinned: true,
-                    running: open.is_some(),
-                    active: active == Some(key),
-                    separator_after: entries.get(i + 1) == Some(&DockEntry::Separator),
+        let (key, name, is_files) = match entry {
+            DockEntry::App { key, name, .. } => (key, name, false),
+            DockEntry::Files => (&files.key, &files.name, true),
+            DockEntry::Separator => {
+                items.push(DockItemView::Separator {
+                    removable: true,
+                    after: last_pinned.cloned(),
                 });
-                last_pinned = Some(key);
+                continue;
             }
-            DockEntry::Separator => items.push(DockItemView::Separator {
-                removable: true,
-                after: last_pinned.cloned(),
-            }),
-        }
+        };
+        let open = running_of(key);
+        items.push(DockItemView::App {
+            key: key.clone(),
+            name: name.clone(),
+            icon_id: open.and_then(|r| r.icon_id.clone()).or_else(|| icons(key)),
+            pinned: true,
+            running: open.is_some(),
+            active: active == Some(key),
+            separator_after: entries.get(i + 1) == Some(&DockEntry::Separator),
+            files: is_files,
+        });
+        last_pinned = Some(key);
     }
     let is_pinned = |key: &AppKey| {
-        entries
-            .iter()
-            .any(|e| matches!(e, DockEntry::App { key: k, .. } if k == key))
+        entries.iter().any(|e| match e {
+            DockEntry::App { key: k, .. } => k == key,
+            DockEntry::Files => &files.key == key,
+            DockEntry::Separator => false,
+        })
     };
     let mut unpinned = running.iter().filter(|r| !is_pinned(&r.key)).peekable();
     if !items.is_empty() && unpinned.peek().is_some() {
@@ -123,6 +133,7 @@ pub fn dock_view(
         running: true,
         active: active == Some(&r.key),
         separator_after: false,
+        files: false,
     }));
     items
 }
@@ -166,6 +177,15 @@ mod tests {
             running,
             active,
             separator_after: sep,
+            files: false,
+        }
+    }
+
+    fn slot() -> FilesSlot {
+        FilesSlot {
+            key: key("x"),
+            name: "Total Commander".into(),
+            target: "C:\\x.exe".into(),
         }
     }
 
@@ -175,7 +195,13 @@ mod tests {
 
     #[test]
     fn pinned_then_auto_separator_then_running() {
-        let got = dock_view(&entries(), &[open("b"), open("c")], None, &no_icons);
+        let got = dock_view(
+            &entries(),
+            &slot(),
+            &[open("b"), open("c")],
+            None,
+            &no_icons,
+        );
         assert_eq!(
             got,
             vec![
@@ -196,7 +222,7 @@ mod tests {
 
     #[test]
     fn no_auto_separator_without_unpinned_running() {
-        let got = dock_view(&entries(), &[open("b")], None, &no_icons);
+        let got = dock_view(&entries(), &slot(), &[open("b")], None, &no_icons);
         assert_eq!(got.len(), 3);
         assert!(!got.iter().any(|i| matches!(
             i,
@@ -209,14 +235,20 @@ mod tests {
 
     #[test]
     fn no_auto_separator_without_pinned_apps() {
-        let got = dock_view(&[], &[open("c")], None, &no_icons);
+        let got = dock_view(&[], &slot(), &[open("c")], None, &no_icons);
         assert_eq!(got, vec![app("c", false, true, false, false)]);
     }
 
     #[test]
     fn active_and_running_flags() {
         let c = key("c");
-        let got = dock_view(&entries(), &[open("b"), open("c")], Some(&c), &no_icons);
+        let got = dock_view(
+            &entries(),
+            &slot(),
+            &[open("b"), open("c")],
+            Some(&c),
+            &no_icons,
+        );
         assert_eq!(got[0], app("a", true, false, false, true));
         assert_eq!(got[2], app("b", true, true, false, false));
         assert_eq!(got[4], app("c", false, true, true, false));
@@ -225,7 +257,7 @@ mod tests {
     #[test]
     fn a_closed_pinned_app_stays_without_a_dot() {
         let icons = |k: &AppKey| Some(format!("pin-{}", k.0));
-        let got = dock_view(&[pinned("a")], &[], None, &icons);
+        let got = dock_view(&[pinned("a")], &slot(), &[], None, &icons);
         assert_eq!(
             got,
             vec![DockItemView::App {
@@ -236,7 +268,30 @@ mod tests {
                 running: false,
                 active: false,
                 separator_after: false,
+                files: false,
             }]
+        );
+    }
+
+    #[test]
+    fn files_slot_shows_as_a_pinned_app() {
+        let entries = [DockEntry::Files, pinned("a")];
+        let got = dock_view(&entries, &slot(), &[open("x")], None, &no_icons);
+        assert_eq!(
+            got,
+            vec![
+                DockItemView::App {
+                    key: key("x"),
+                    name: "Total Commander".into(),
+                    icon_id: Some("run-x".into()),
+                    pinned: true,
+                    running: true,
+                    active: false,
+                    separator_after: false,
+                    files: true,
+                },
+                app("a", true, false, false, false),
+            ]
         );
     }
 

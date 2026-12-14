@@ -9,6 +9,7 @@ use crate::dock::{
     dock_rect, dock_reserve, dock_view, hover_rect, normalize, AppKey, DockEntry, DockItemView,
     DockView, RunningApp,
 };
+use crate::files::FileManager;
 use crate::layout::{MonitorId, Rect};
 use crate::settings::{DOCK_GAP_MAX, DOCK_GAP_MIN, DOCK_PCT_MAX, DOCK_PCT_MIN};
 
@@ -222,8 +223,10 @@ impl Core {
     /// The slots the snapshot publishes.
     fn dock_items(&self) -> Vec<DockItemView> {
         let icons = |key: &AppKey| self.pinned_icons.get(key).cloned();
+        // Task 3: read settings.file_manager
         dock_view(
             &self.settings.dock,
+            &FileManager::Explorer.slot(),
             &self.running,
             self.active_key.as_ref(),
             &icons,
@@ -263,6 +266,10 @@ impl Core {
     }
 
     fn normalize_dock(&mut self) {
-        self.settings.dock = normalize(std::mem::take(&mut self.settings.dock));
+        // Task 3: read settings.file_manager
+        self.settings.dock = normalize(
+            std::mem::take(&mut self.settings.dock),
+            &FileManager::Explorer.key(),
+        );
     }
 }

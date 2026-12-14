@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::dock::AppKey;
+use crate::dock::{AppKey, FilesSlot};
 
 /// File Explorer's executable.
 pub const EXPLORER_EXE: &str = r"C:\Windows\explorer.exe";
@@ -105,6 +105,15 @@ impl FileManager {
     /// Dock key of the program, the same as any dock app launched from this executable.
     pub fn key(&self) -> AppKey {
         AppKey::exe(self.exe())
+    }
+
+    /// The dock slot that stands for this file manager.
+    pub fn slot(&self) -> FilesSlot {
+        FilesSlot {
+            key: self.key(),
+            name: self.name(),
+            target: self.exe().to_owned(),
+        }
     }
 
     /// The command line for an action.

@@ -112,6 +112,7 @@ mod tests {
             running: false,
             active: false,
             separator_after: false,
+            files: false,
         }
     }
 

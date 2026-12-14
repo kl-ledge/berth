@@ -309,15 +309,7 @@ mod tests {
         assert_eq!(json["dockPct"], 100);
         assert_eq!(json["dockGap"], 12);
         assert_eq!(json["dockMagnify"], true);
-        assert_eq!(
-            json["dock"][0],
-            serde_json::json!({
-                "kind": "app",
-                "key": "exe:c:\\windows\\explorer.exe",
-                "name": "Explorateur de fichiers",
-                "target": "C:\\Windows\\explorer.exe"
-            })
-        );
+        assert_eq!(json["dock"][0], serde_json::json!({"kind": "files"}));
         assert_eq!(json["dock"][1], serde_json::json!({"kind": "separator"}));
     }
 }

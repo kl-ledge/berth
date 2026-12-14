@@ -118,7 +118,8 @@
         "pinned": true,
         "running": false,
         "active": false,
-        "separatorAfter": true
+        "separatorAfter": true,
+        "files": false
       },
       {
         "kind": "separator",
@@ -133,7 +134,8 @@
         "pinned": true,
         "running": false,
         "active": false,
-        "separatorAfter": false
+        "separatorAfter": false,
+        "files": false
       },
       {
         "kind": "separator",
@@ -148,7 +150,8 @@
         "pinned": false,
         "running": true,
         "active": true,
-        "separatorAfter": false
+        "separatorAfter": false,
+        "files": false
       }
     ],
     "pct": 100,
