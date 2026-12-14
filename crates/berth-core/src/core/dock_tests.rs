@@ -1,6 +1,7 @@
 use super::tests::{core_with, monitor};
 use super::*;
 use crate::dock::{AppKey, DockEntry, DockItemView, RunningApp};
+use crate::files::FileManager;
 
 fn key(k: &str) -> AppKey {
     AppKey(k.into())
@@ -251,4 +252,138 @@ fn an_app_joining_the_dock_leaves_its_window_where_it_stands() {
     let after = core.dock_layout();
     assert_eq!(after.rect, before.rect);
     assert_eq!(after.hover_rect, before.hover_rect);
+}
+
+const TC: &str = r"C:\tc\TOTALCMD64.EXE";
+
+fn tc() -> FileManager {
+    FileManager::TotalCommander { exe: TC.into() }
+}
+
+fn tc_key() -> AppKey {
+    tc().key()
+}
+
+#[test]
+fn set_file_manager_cleans_the_program_path() {
+    let mut c = core(vec![], &[]);
+    let padded = format!("  \"{TC}\" ");
+    c.set_file_manager(FileManager::TotalCommander {
+        exe: padded.clone(),
+    })
+    .unwrap();
+    assert_eq!(c.file_manager(), &tc());
+    let custom = FileManager::Custom {
+        name: "X".into(),
+        exe: padded,
+        open_args: "{chemin}".into(),
+        reveal_args: String::new(),
+    };
+    c.set_file_manager(custom).unwrap();
+    assert_eq!(c.file_manager().exe(), TC);
+    assert_eq!(c.file_manager().name(), "X");
+}
+
+#[test]
+fn set_file_manager_refuses_an_empty_program() {
+    let mut c = core(vec![], &[]);
+    c.set_file_manager(tc()).unwrap();
+    let empty_tc = FileManager::TotalCommander { exe: " ".into() };
+    assert_eq!(c.set_file_manager(empty_tc), Err(Refusal::EmptyProgram));
+    let empty_custom = FileManager::Custom {
+        name: String::new(),
+        exe: String::new(),
+        open_args: String::new(),
+        reveal_args: String::new(),
+    };
+    assert_eq!(c.set_file_manager(empty_custom), Err(Refusal::EmptyProgram));
+    assert_eq!(c.file_manager(), &tc());
+}
+
+#[test]
+fn the_files_slot_cannot_be_unpinned() {
+    let mut c = core(vec![DockEntry::Files, entry("a")], &[]);
+    let explorer = c.file_manager().key();
+    assert_eq!(c.dock_pin(&explorer, false), Err(Refusal::FilesSlot));
+    assert_eq!(dock(&c), [DockEntry::Files, entry("a")]);
+    assert_eq!(c.dock_pin(&explorer, true), Ok(()));
+    assert_eq!(dock(&c), [DockEntry::Files, entry("a")]);
+}
+
+#[test]
+fn files_slot_target_follows_the_manager() {
+    let mut c = core(vec![DockEntry::Files, SEP, entry("a")], &[]);
+    c.set_file_manager(tc()).unwrap();
+    assert_eq!(c.dock_target(&tc_key()).as_deref(), Some(TC));
+    assert!(c.is_files_key(&tc_key()));
+    assert!(!c.is_files_key(&key("a")));
+    match &c.snapshot().dock.items[0] {
+        DockItemView::App {
+            key, name, files, ..
+        } => {
+            assert_eq!(key, &tc_key());
+            assert_eq!(name, "Total Commander");
+            assert!(*files);
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    assert_eq!(dock(&c), [DockEntry::Files, SEP, entry("a")]);
+}
+
+#[test]
+fn hiding_the_slot_removes_it_with_its_separator() {
+    let mut c = core(vec![DockEntry::Files, SEP, entry("a")], &[]);
+    assert!(c.snapshot().settings.files_in_dock);
+    c.set_files_in_dock(false);
+    assert_eq!(dock(&c), [entry("a")]);
+    assert!(!c.snapshot().settings.files_in_dock);
+    c.set_files_in_dock(false);
+    assert_eq!(dock(&c), [entry("a")]);
+    assert!(!c.is_files_key(&c.file_manager().key()));
+}
+
+#[test]
+fn showing_the_slot_puts_it_first() {
+    let mut c = core(vec![entry("a")], &[]);
+    c.set_files_in_dock(true);
+    assert_eq!(dock(&c), [DockEntry::Files, entry("a")]);
+    assert!(c.snapshot().settings.files_in_dock);
+    c.set_files_in_dock(true);
+    assert_eq!(dock(&c), [DockEntry::Files, entry("a")]);
+}
+
+#[test]
+fn showing_the_slot_absorbs_the_managers_pin() {
+    let pin = DockEntry::App {
+        key: tc_key(),
+        name: "TC".into(),
+        target: TC.into(),
+    };
+    let mut c = core(vec![entry("a"), pin], &[]);
+    c.set_file_manager(tc()).unwrap();
+    c.set_files_in_dock(true);
+    assert_eq!(dock(&c), [DockEntry::Files, entry("a")]);
+}
+
+#[test]
+fn dock_move_counts_the_files_slot() {
+    let mut c = core(vec![DockEntry::Files, entry("a"), entry("b")], &[]);
+    c.dock_move(&key("b"), 0).unwrap();
+    assert_eq!(dock(&c), [entry("b"), DockEntry::Files, entry("a")]);
+    let explorer = c.file_manager().key();
+    c.dock_move(&explorer, 2).unwrap();
+    assert_eq!(dock(&c), [entry("b"), entry("a"), DockEntry::Files]);
+}
+
+#[test]
+fn pinned_targets_include_the_slot() {
+    let mut c = core(vec![DockEntry::Files, SEP, entry("a")], &[]);
+    c.set_file_manager(tc()).unwrap();
+    assert_eq!(
+        c.pinned_targets(),
+        [
+            (tc_key(), TC.to_owned()),
+            (key("a"), "C:\\a.exe".to_owned())
+        ]
+    );
 }

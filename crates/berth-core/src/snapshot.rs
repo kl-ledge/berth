@@ -50,6 +50,10 @@ pub struct SettingsView {
     pub lol: crate::lol::LolSettings,
     /// Widgets shown in the middle of the top bar, in bar order.
     pub bar_widgets: Vec<WidgetKind>,
+    /// The file manager behind the Files slot and the search's "show in folder".
+    pub file_manager: crate::files::FileManager,
+    /// Whether the Files slot is in the dock.
+    pub files_in_dock: bool,
 }
 
 /// Whether the search shortcut is registered.

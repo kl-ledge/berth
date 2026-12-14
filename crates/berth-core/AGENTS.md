@@ -19,7 +19,7 @@ cargo doc -p berth-core --no-deps
 
 ## What lives here
 
-- `core`: intents and the snapshot. A refusal is `noRoom`, `locked`, or `unknownInstance` (camelCase on the wire). Lock refuses move, resize, and remove; add still succeeds.
+- `core`: intents and the snapshot. A refusal is `noRoom`, `locked`, `unknownInstance`, `emptyProgram`, or `filesSlot` (camelCase on the wire). Lock refuses move, resize, and remove; add still succeeds.
 - `layout`: grid, collision, monitor loss. Module 142×150, gutter 14. Pixels in this module are physical; rounding is `f64::round`. Do not reimplement placement in a widget or a view.
 - `settings`: schema version `SETTINGS_VERSION` (1). `migrate` knows version 1 only. Bump the constant and add an arm; do not rewrite a file whose version is newer (`LoadOutcome::Newer`). Clamp on load. `save` is atomic (temp file, then rename).
 - `snapshot`: the document the views render. A new field is camelCase in JSON and must be mirrored in `packages/widgets/src/snapshot.ts`.

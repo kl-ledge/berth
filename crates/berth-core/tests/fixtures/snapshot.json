@@ -24,7 +24,11 @@
     "barWidgets": [
       "music",
       "network"
-    ]
+    ],
+    "fileManager": {
+      "kind": "explorer"
+    },
+    "filesInDock": false
   },
   "tiles": [
     {
