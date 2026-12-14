@@ -10,6 +10,13 @@ vi.mock("@tauri-apps/api/core", async () => {
 
 import { Dock } from "./Dock";
 
+const flush = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+
+/** Routes commands to canned answers; anything else resolves `undefined`. */
+function answer(answers: Record<string, unknown>) {
+  invoke.mockImplementation((name: string) => Promise.resolve(answers[name]));
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   invoke.mockReset();
@@ -28,7 +35,7 @@ const magnify = () => screen.getByRole("switch", { name: "Loupe au survol" });
 test("Dock page shows size, spacing and magnification from the snapshot", () => {
   render(<Dock settings={settingsWith({ dockPct: 120, dockGap: 8, dockMagnify: false })} />);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Dock");
-  expect(screen.getByText("Taille, espacement et loupe.")).toBeTruthy();
+  expect(screen.getByText("Taille, espacement, loupe et gestionnaire de fichiers.")).toBeTruthy();
   expect([size().getAttribute("min"), size().getAttribute("max"), size().getAttribute("step")]).toEqual(["75", "150", "5"]);
   expect([gap().getAttribute("min"), gap().getAttribute("max")]).toEqual(["4", "24"]);
   expect(screen.getByText("120 %")).toBeTruthy();
@@ -50,4 +57,53 @@ test("the magnification switch sends set_dock_magnify", () => {
   render(<Dock settings={settingsWith({ dockMagnify: true })} />);
   fireEvent.click(magnify());
   expect(callsTo("set_dock_magnify")).toEqual([{ on: false }]);
+});
+
+const TC = "C:\\tc\\TOTALCMD64.EXE";
+const manager = () => screen.getByRole("combobox", { name: "Gestionnaire de fichiers" });
+const program = () => screen.getByRole("textbox", { name: "Programme" }) as HTMLInputElement;
+
+test("choosing Total Commander fills the detected program", async () => {
+  answer({ detect_total_commander: TC, file_program_exists: true });
+  render(<Dock settings={settingsWith({ fileManager: { kind: "explorer" } })} />);
+  fireEvent.change(manager(), { target: { value: "totalCommander" } });
+  await flush();
+  expect(callsTo("set_file_manager")).toEqual([{ manager: { kind: "totalCommander", exe: TC } }]);
+});
+
+test("Total Commander not found leaves the program empty and Explorer stored", async () => {
+  answer({ detect_total_commander: null });
+  render(<Dock settings={settingsWith({ fileManager: { kind: "explorer" } })} />);
+  fireEvent.change(manager(), { target: { value: "totalCommander" } });
+  await flush();
+  expect(callsTo("set_file_manager")).toEqual([]);
+  expect(program().value).toBe("");
+});
+
+test("a custom manager is sent once its program is filled", async () => {
+  answer({ file_program_exists: true });
+  render(<Dock settings={settingsWith({ fileManager: { kind: "explorer" } })} />);
+  fireEvent.change(manager(), { target: { value: "custom" } });
+  await flush();
+  expect(callsTo("set_file_manager")).toEqual([]);
+  fireEvent.change(program(), { target: { value: "C:\\x\\fm.exe" } });
+  fireEvent.blur(program());
+  await flush();
+  expect(callsTo("set_file_manager")).toEqual([
+    { manager: { kind: "custom", name: "", exe: "C:\\x\\fm.exe", openArgs: '"{chemin}"', revealArgs: "" } },
+  ]);
+});
+
+test("a missing program is flagged", async () => {
+  answer({ file_program_exists: false });
+  render(<Dock settings={settingsWith({ fileManager: { kind: "totalCommander", exe: TC } })} />);
+  await flush();
+  expect(screen.getByText("Programme introuvable")).toBeTruthy();
+  expect(program().getAttribute("aria-describedby")).toBeTruthy();
+});
+
+test("the switch shows or hides the slot", () => {
+  render(<Dock settings={settingsWith({ filesInDock: false })} />);
+  fireEvent.click(screen.getByRole("switch", { name: "Afficher dans le dock" }));
+  expect(callsTo("set_files_in_dock")).toEqual([{ on: true }]);
 });

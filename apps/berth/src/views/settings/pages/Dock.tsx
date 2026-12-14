@@ -4,15 +4,16 @@ import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Switch } from "../controls/Switch";
 import { Page } from "../Page";
+import { FileManagerGroup } from "./FileManagerGroup";
 import { send } from "./send";
 
 /**
- * The Dock page: size, spacing and magnification of the dock.
+ * The Dock page: size, spacing, magnification and file manager of the dock.
  * @param props - `settings` of the snapshot.
  */
 export function Dock({ settings }: { settings: SettingsView }) {
   return (
-    <Page title="Dock" subtitle="Taille, espacement et loupe.">
+    <Page title="Dock" subtitle="Taille, espacement, loupe et gestionnaire de fichiers.">
       <Group>
         <Range
           label="Taille"
@@ -41,6 +42,7 @@ export function Dock({ settings }: { settings: SettingsView }) {
           onChange={(on) => send("set_dock_magnify", intents.setDockMagnify(on))}
         />
       </Group>
+      <FileManagerGroup settings={settings} />
     </Page>
   );
 }
