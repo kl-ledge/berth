@@ -14,6 +14,9 @@ export type WidgetSize = "small" | "wide" | "large";
 /** How tiles are painted. */
 export type Surface = "opaque" | "translucent" | "liquid";
 
+/** Which screens show a dock: the primary one alone, or every connected screen. */
+export type DockScreens = "primary" | "all";
+
 /** The place weather is looked up for. */
 export interface Place {
   name: string;
@@ -40,6 +43,8 @@ export interface SettingsView {
   dockGap: number;
   /** Whether dock icons grow under the pointer. */
   dockMagnify: boolean;
+  /** Which screens show a dock: the primary one, or every screen. */
+  dockScreens: DockScreens;
   /** Whether Berth registers its global search shortcut. */
   searchHotkey: boolean;
   /** Margin around windows placed by Berth in pixels, within 0..24. */

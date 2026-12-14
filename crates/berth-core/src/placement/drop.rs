@@ -116,12 +116,12 @@ pub fn screen_at(cursor: (i32, i32), monitors: &[MonitorInfo]) -> Option<usize> 
 pub fn drop_zone_at(
     cursor: (i32, i32),
     monitors: &[MonitorInfo],
-    dock: Option<Rect>,
+    docks: &[Rect],
     gap: u16,
 ) -> Option<DragZone> {
     let monitor = screen_at(cursor, monitors)?;
     let m = &monitors[monitor];
-    let zone = free_zone(m, dock);
+    let zone = free_zone(m, docks);
     let margin = margin_px(gap, m.dpi_scale);
     let orientation = Orientation::of(m.bounds);
     let key = drop_zone(cursor, zone, margin, orientation, m.dpi_scale)?;

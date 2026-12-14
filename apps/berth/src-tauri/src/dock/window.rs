@@ -7,10 +7,11 @@ use tauri::{AppHandle, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use crate::windows::native_handle;
 
-/// Label of the dock window; the capability `dock` names it.
-pub const LABEL: &str = "dock";
+/// Start of the dock windows' labels, followed by a number; the capability `dock` names
+/// them (`dock-*`).
+pub const LABEL_PREFIX: &str = "dock-";
 
-/// Opens the dock window, hidden, and returns its handle.
+/// Opens the dock window labelled `label`, hidden, and returns its handle.
 ///
 /// Built like a bar window (see `bar::window::create`): owned by the bars' hidden owner
 /// and given `WS_EX_NOACTIVATE`, so it has no taskbar button and no Alt+Tab entry, and a
@@ -19,15 +20,15 @@ pub const LABEL: &str = "dock";
 ///
 /// Closing it (Alt+F4) does nothing: the dock would be gone until Berth starts again,
 /// while the core still places it. A change of the system theme dresses the
-/// glass plate again (`glass::retheme`).
+/// glass plates again (`glass::retheme`).
 ///
 /// # Errors
 ///
 /// When Tauri cannot create the owner or the window, or read the window's handle.
-pub fn create(app: &AppHandle) -> tauri::Result<WindowHandle> {
+pub fn create(app: &AppHandle, label: &str) -> tauri::Result<WindowHandle> {
     let owner = crate::bar::owner(app)?;
     let url = url(crate::surface::bench_theme());
-    let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(url.into()))
+    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
         .title("Berth")
         .owner(&owner)?
         .transparent(true)

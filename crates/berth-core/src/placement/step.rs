@@ -82,7 +82,7 @@ pub fn step(
     direction: Direction,
     state: &WindowState,
     monitors: &[MonitorInfo],
-    dock: Option<Rect>,
+    docks: &[Rect],
     gap: u16,
 ) -> Option<Step> {
     let from = screen_of(state.frame, monitors).or_else(|| {
@@ -93,7 +93,7 @@ pub fn step(
     let place = place_frame(
         key,
         &monitors[from],
-        dock,
+        docks,
         gap,
         state.frame,
         state.resizable,

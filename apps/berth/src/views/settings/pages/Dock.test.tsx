@@ -35,7 +35,7 @@ const magnify = () => screen.getByRole("switch", { name: "Loupe au survol" });
 test("Dock page shows size, spacing and magnification from the snapshot", () => {
   render(<Dock settings={settingsWith({ dockPct: 120, dockGap: 8, dockMagnify: false })} />);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Dock");
-  expect(screen.getByText("Taille, espacement, loupe et gestionnaire de fichiers.")).toBeTruthy();
+  expect(screen.getByText("Écrans, taille, espacement, loupe et gestionnaire de fichiers.")).toBeTruthy();
   expect([size().getAttribute("min"), size().getAttribute("max"), size().getAttribute("step")]).toEqual(["75", "150", "5"]);
   expect([gap().getAttribute("min"), gap().getAttribute("max")]).toEqual(["4", "24"]);
   expect(screen.getByText("120 %")).toBeTruthy();
@@ -157,4 +157,21 @@ test("the program is checked again when the settings window comes back", async (
   await flush();
   expect(screen.queryByText("Programme introuvable")).toBeNull();
   expect(callsTo("file_program_exists")).toEqual([{ path: TC }, { path: TC }, { path: TC }]);
+});
+
+const screensChoice = (name: string) => screen.getByRole("button", { name });
+
+test("the screens choice shows the saved one and sends set_dock_screens", () => {
+  render(<Dock settings={settingsWith({ dockScreens: "primary" })} />);
+  expect(screen.getByRole("group", { name: "Écrans" })).toBeTruthy();
+  expect(screensChoice("Écran principal").getAttribute("aria-pressed")).toBe("true");
+  expect(screensChoice("Tous les écrans").getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(screensChoice("Tous les écrans"));
+  expect(callsTo("set_dock_screens")).toEqual([{ screens: "all" }]);
+});
+
+test("a dock on every screen shows « Tous les écrans » chosen", () => {
+  render(<Dock settings={settingsWith({ dockScreens: "all" })} />);
+  expect(screensChoice("Tous les écrans").getAttribute("aria-pressed")).toBe("true");
+  expect(screensChoice("Écran principal").getAttribute("aria-pressed")).toBe("false");
 });

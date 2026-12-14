@@ -38,13 +38,13 @@ pub fn plan_move(
     key: PlaceKey,
     state: &WindowState,
     monitors: &[MonitorInfo],
-    dock: Option<Rect>,
+    docks: &[Rect],
     gap: u16,
 ) -> Option<Move> {
     let monitor = screen_of(state.frame, monitors)
         .map(|i| &monitors[i])
         .or_else(|| primary_of(monitors))?;
-    let target = place_frame(key, monitor, dock, gap, state.frame, state.resizable);
+    let target = place_frame(key, monitor, docks, gap, state.frame, state.resizable);
     Some(Move {
         restore_first: state.maximized,
         outer: outer_for(target, state.window, state.frame),
@@ -60,12 +60,12 @@ pub fn plan_move(
 pub fn place_frame(
     key: PlaceKey,
     monitor: &MonitorInfo,
-    dock: Option<Rect>,
+    docks: &[Rect],
     gap: u16,
     frame: Rect,
     resizable: bool,
 ) -> Rect {
-    let zone = free_zone(monitor, dock);
+    let zone = free_zone(monitor, docks);
     let margin = margin_px(gap, monitor.dpi_scale);
     let orientation = Orientation::of(monitor.bounds);
     let target = target_rect(key, zone, margin, orientation, frame);
@@ -106,7 +106,7 @@ mod tests {
             PlaceKey::LeftHalf,
             &state(true, true),
             &[primary()],
-            Some(DOCK),
+            &[DOCK],
             10,
         )
         .unwrap();
@@ -140,7 +140,7 @@ mod tests {
             resizable: false,
             maximized: false,
         };
-        let mv = plan_move(PlaceKey::LeftHalf, &s, &[primary()], Some(DOCK), 10).unwrap();
+        let mv = plan_move(PlaceKey::LeftHalf, &s, &[primary()], &[DOCK], 10).unwrap();
         assert!(!mv.restore_first);
         assert_eq!((mv.outer.w, mv.outer.h), (400, 300));
         // Centred in the left half (12, 52, 1902, 2011).
@@ -155,7 +155,7 @@ mod tests {
             w: 400,
             h: 300,
         };
-        let fixed = place_frame(PlaceKey::LeftHalf, &primary(), Some(DOCK), 10, frame, false);
+        let fixed = place_frame(PlaceKey::LeftHalf, &primary(), &[DOCK], 10, frame, false);
         assert_eq!(
             fixed,
             Rect {
@@ -165,7 +165,7 @@ mod tests {
                 h: 300
             }
         );
-        let free = place_frame(PlaceKey::LeftHalf, &primary(), Some(DOCK), 10, frame, true);
+        let free = place_frame(PlaceKey::LeftHalf, &primary(), &[DOCK], 10, frame, true);
         assert_eq!(
             free,
             Rect {
@@ -195,7 +195,7 @@ mod tests {
             resizable: true,
             maximized: false,
         };
-        let mv = plan_move(PlaceKey::Fill, &s, &[portrait(), primary()], None, 0).unwrap();
+        let mv = plan_move(PlaceKey::Fill, &s, &[portrait(), primary()], &[], 0).unwrap();
         assert_eq!(
             mv.outer,
             Rect {
@@ -210,7 +210,7 @@ mod tests {
     #[test]
     fn plan_without_screens_is_none() {
         assert_eq!(
-            plan_move(PlaceKey::Fill, &state(true, false), &[], None, 10),
+            plan_move(PlaceKey::Fill, &state(true, false), &[], &[], 10),
             None
         );
     }
@@ -224,7 +224,7 @@ mod tests {
             h: 600,
         };
         assert_eq!(
-            place_frame(PlaceKey::FirstThird, &portrait(), Some(DOCK), 10, f, true),
+            place_frame(PlaceKey::FirstThird, &portrait(), &[DOCK], 10, f, true),
             Rect {
                 x: -2145,
                 y: 63,
@@ -233,7 +233,7 @@ mod tests {
             }
         );
         assert_eq!(
-            place_frame(PlaceKey::FirstThird, &primary(), Some(DOCK), 10, f, true),
+            place_frame(PlaceKey::FirstThird, &primary(), &[DOCK], 10, f, true),
             Rect {
                 x: 12,
                 y: 52,
@@ -252,7 +252,7 @@ mod tests {
             h: 600,
         };
         assert_eq!(
-            place_frame(PlaceKey::BottomHalf, &portrait(), Some(DOCK), 10, f, true),
+            place_frame(PlaceKey::BottomHalf, &portrait(), &[DOCK], 10, f, true),
             Rect {
                 x: -2145,
                 y: 1951,
@@ -271,7 +271,7 @@ mod tests {
             h: 600,
         };
         assert_eq!(
-            place_frame(PlaceKey::FirstThird, &portrait(), Some(DOCK), 10, f, false),
+            place_frame(PlaceKey::FirstThird, &portrait(), &[DOCK], 10, f, false),
             Rect {
                 x: -1480,
                 y: 385,
@@ -295,7 +295,7 @@ mod tests {
             maximized: true,
         };
         let ms = [primary(), portrait()];
-        let mv = plan_move(PlaceKey::FirstThird, &st, &ms, Some(DOCK), 10).unwrap();
+        let mv = plan_move(PlaceKey::FirstThird, &st, &ms, &[DOCK], 10).unwrap();
         assert!(mv.restore_first);
         let third = Rect {
             x: -2145,

@@ -124,6 +124,7 @@ fn main() {
             commands::dock::set_dock_pct,
             commands::dock::set_dock_gap,
             commands::dock::set_dock_magnify,
+            commands::dock::set_dock_screens,
             commands::files::set_file_manager,
             commands::files::set_files_in_dock,
             commands::files::file_program_exists,

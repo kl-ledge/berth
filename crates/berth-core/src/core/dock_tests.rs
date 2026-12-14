@@ -228,7 +228,7 @@ fn fullscreen_primary_hides_the_dock() {
     use crate::bar::{Observation, WindowId};
     use crate::layout::MonitorId;
     let mut c = core(vec![entry("a")], &[]);
-    let p = c.dock_layout();
+    let p = c.dock_layouts().remove(0);
     assert!(p.visible);
     assert_eq!(p.monitor, MonitorId("a".into()));
     assert_eq!(p.reserve.h, 68);
@@ -237,9 +237,9 @@ fn fullscreen_primary_hides_the_dock() {
         covers: Some(MonitorId("a".into())),
         maximized_on: None,
     });
-    assert!(!c.dock_layout().visible);
+    assert!(!c.dock_layouts()[0].visible);
     c.set_fullscreen_hides_bar(false);
-    assert!(c.dock_layout().visible);
+    assert!(c.dock_layouts()[0].visible);
 }
 
 #[test]
@@ -247,9 +247,9 @@ fn an_app_joining_the_dock_leaves_its_window_where_it_stands() {
     // Moving the window for a wider shell showed one frame of the old picture at the new,
     // recentred origin, 27 px aside at 125 % (issue #36): the window must not move at all.
     let mut core = core(vec![entry("a")], &[]);
-    let before = core.dock_layout();
+    let before = core.dock_layouts().remove(0);
     core.set_running(vec![open("b"), open("c")]);
-    let after = core.dock_layout();
+    let after = core.dock_layouts().remove(0);
     assert_eq!(after.rect, before.rect);
     assert_eq!(after.hover_rect, before.hover_rect);
 }

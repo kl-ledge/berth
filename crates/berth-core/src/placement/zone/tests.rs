@@ -29,9 +29,9 @@ fn margin_matches_the_trial() {
 
 #[test]
 fn free_zone_stops_above_the_dock_on_its_screen_only() {
-    assert_eq!(free_zone(&primary(), Some(DOCK)), Z);
-    assert_eq!(free_zone(&portrait(), Some(DOCK)), portrait().work);
-    assert_eq!(free_zone(&primary(), None), primary().work);
+    assert_eq!(free_zone(&primary(), &[DOCK]), Z);
+    assert_eq!(free_zone(&portrait(), &[DOCK]), portrait().work);
+    assert_eq!(free_zone(&primary(), &[]), primary().work);
 }
 
 #[test]

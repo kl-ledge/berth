@@ -130,7 +130,7 @@ mod tests {
         // top, so the dock strip at the bottom never moves them; the bar strip does.
         let y = |work: Rect| {
             let monitor = &bench(work)[0];
-            grid_of(monitor, 125, Some(dock_reserve(monitor, 100)))
+            grid_of(monitor, 125, &[dock_reserve(monitor, 100)])
                 .tile_rect(Cell { col: 5, row: 6 }, Size::Small)
                 .y
         };

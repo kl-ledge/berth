@@ -42,7 +42,7 @@ thread_local! {
 pub fn show(
     monitor: &MonitorInfo,
     index: usize,
-    dock: Option<Rect>,
+    docks: &[Rect],
     gap: u16,
     hovered: Option<PlaceKey>,
     above: WindowHandle,
@@ -53,7 +53,7 @@ pub fn show(
         }
         let z = zones.as_mut()?;
         if z.painted != Some((index, hovered)) {
-            let zone = free_zone(monitor, dock);
+            let zone = free_zone(monitor, docks);
             let scale = monitor.dpi_scale;
             let margin = margin_px(gap, scale);
             let cells = drop_cells(zone, margin, Orientation::of(monitor.bounds), scale);

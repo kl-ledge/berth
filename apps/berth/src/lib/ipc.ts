@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppKey, Coords, FileManager, LolQueue, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
+import type { AppKey, Coords, DockScreens, FileManager, LolQueue, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
 export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind" | "emptyProgram" | "filesSlot";
@@ -198,6 +198,8 @@ export const intents = {
   setDockGap: (gap: number) => invoke<void>("set_dock_gap", { gap }),
   /** Turns the dock magnification under the pointer on or off. */
   setDockMagnify: (on: boolean) => invoke<void>("set_dock_magnify", { on }),
+  /** Shows the dock on the primary screen only or on every screen. */
+  setDockScreens: (screens: DockScreens) => invoke<void>("set_dock_screens", { screens }),
   /** Sets the file manager; rejects with {@link Refusal} `"emptyProgram"` when its program is blank. */
   setFileManager: (manager: FileManager) => invoke<void>("set_file_manager", { manager }),
   /** Shows or hides the Files slot in the dock. */

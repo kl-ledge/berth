@@ -53,7 +53,7 @@ Le propriétaire a choisi A le 2026-12-14.
 
 ### Le réglage `fileManager`
 
-Nouveau champ de `Settings`, version 9 :
+Nouveau champ de `Settings`, version 10 (la 9 a été prise par `dockScreens`, #82, fusionnée pendant ce travail) :
 
 ```json
 "fileManager": { "kind": "explorer" }
@@ -87,7 +87,7 @@ Règles sur le chemin, communes aux trois gestionnaires et reprises de `Launch::
 - `dock_target(key)` sur la case renvoie la commande « Lancer » du gestionnaire.
 - Changer de gestionnaire garde la case à sa place ; seules sa clé, son nom et son icône changent.
 
-### Migration 8 → 9
+### Migration 9 → 10
 
 Première migration qui transforme une donnée au lieu d'en ajouter une. L'épingle `App` de clé `exe:c:\windows\explorer.exe` devient la case `files`, à la même place. Sans cette épingle (l'utilisateur l'avait retirée), aucune case n'est ajoutée : l'interrupteur « Afficher dans le dock » est éteint chez lui. `fileManager` prend sa valeur par défaut. `default_dock()` renvoie `[DockEntry::Files]` : une nouvelle installation a la case.
 
@@ -137,5 +137,5 @@ Quand on choisit Total Commander, le champ Programme est prérempli s'il est tro
 - Les libellés d'erreur.
 - La signature de `normalize` (elle doit connaître la clé du gestionnaire), le rang que `dock_move` donne à la case, la relecture de l'icône épinglée quand le gestionnaire change, le nettoyage du chemin saisi (guillemets, espaces), l'état de brouillon de la page Dock pendant la saisie.
 - Saisie ou sélecteur de fichier pour le programme. L'application n'a pas encore de plugin de dialogue : une saisie suffit ; un sélecteur demande d'ajouter `tauri-plugin-dialog`.
-- Les tests : calcul des commandes (les trois gestionnaires, guillemets, `\` final, `revealArgs` vide), normalisation (case absente, en double, doublon d'`App`), migration 8 → 9 (avec et sans l'épingle de l'Explorateur), refus de désépingler, page Dock.
+- Les tests : calcul des commandes (les trois gestionnaires, guillemets, `\` final, `revealArgs` vide), normalisation (case absente, en double, doublon d'`App`), migration vers 10 (avec et sans l'épingle de l'Explorateur), refus de désépingler, page Dock.
 - La recette sur la machine du propriétaire, avec Total Commander : clic sur la case sans fenêtre puis avec, fenêtres listées, « Ouvrir le dossier » depuis la recherche (curseur sur le fichier ?), gestionnaire introuvable, retour à l'Explorateur.

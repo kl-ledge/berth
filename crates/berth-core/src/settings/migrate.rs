@@ -13,7 +13,7 @@ use crate::SETTINGS_VERSION;
 ///
 /// Up to version 9, each version only added fields. A document of an earlier version lacks
 /// them, and they take their defaults as it is read (`#[serde(default)]` on [`Settings`]), so
-/// one read covers those steps; 8 → 9 also rewrites the dock, the Explorer pin becoming the
+/// one read covers those steps; 9 → 10 also rewrites the dock, the Explorer pin becoming the
 /// Files slot:
 ///
 /// - 1 → 2: the top bar (`barPct`, `fullscreenHidesBar`, `trayPinned`);
@@ -23,7 +23,8 @@ use crate::SETTINGS_VERSION;
 /// - 5 → 6: the aircraft widget (`aircraft`: the weather place followed, 10 km, no key);
 /// - 6 → 7: widgets in the top bar (`barWidgets`, none);
 /// - 7 → 8: the League of Legends widget (`lol`: the solo queue);
-/// - 8 → 9: the file manager (`fileManager`, Explorer), and the Explorer pin turned into the Files slot.
+/// - 8 → 9: the dock's screens (`dockScreens`, the primary one);
+/// - 9 → 10: the file manager (`fileManager`, Explorer), and the Explorer pin turned into the Files slot.
 ///
 /// # Errors
 ///
@@ -33,7 +34,7 @@ pub fn migrate(value: serde_json::Value, from: u32) -> Result<Settings, Settings
     match from {
         1..=SETTINGS_VERSION => {
             let mut settings = serde_json::from_value::<Settings>(value)?.clamped();
-            if from < 9 {
+            if from < 10 {
                 let explorer = AppKey::exe(EXPLORER_EXE);
                 for entry in &mut settings.dock {
                     if matches!(entry, DockEntry::App { key, .. } if *key == explorer) {
@@ -223,6 +224,15 @@ mod tests {
     }
 
     #[test]
+    fn v8_to_v9_keeps_the_dock_on_the_primary_screen() {
+        let s = migrate(serde_json::json!({"version":8,"dockPct":120}), 8).unwrap();
+        assert_eq!((s.version, s.dock_pct), (SETTINGS_VERSION, 120));
+        assert_eq!(s.dock_screens, crate::dock::DockScreens::Primary);
+        let s = migrate(serde_json::json!({"version":9,"dockScreens":"all"}), 9).unwrap();
+        assert_eq!(s.dock_screens, crate::dock::DockScreens::All);
+    }
+
+    #[test]
     fn an_unknown_queue_falls_back_to_solo() {
         let s = migrate(serde_json::json!({"version":7,"lol":{"queue":"aram"}}), 7).unwrap();
         assert_eq!(s.lol.queue, crate::lol::Queue::Solo);
@@ -291,13 +301,25 @@ mod tests {
     }
 
     #[test]
-    fn v9_document_is_left_as_is() {
+    fn v9_explorer_pin_becomes_the_files_slot() {
+        let dock = serde_json::json!([explorer_pin()]);
+        let s = migrate(
+            serde_json::json!({"version":9,"dockScreens":"all","dock":dock}),
+            9,
+        )
+        .unwrap();
+        assert_eq!(s.dock, vec![DockEntry::Files]);
+        assert_eq!(s.dock_screens, crate::dock::DockScreens::All);
+    }
+
+    #[test]
+    fn v10_document_is_left_as_is() {
         let document = serde_json::json!({
-            "version": 9,
+            "version": 10,
             "dock": [explorer_pin()],
             "fileManager": {"kind":"totalCommander","exe":"C:\\tc\\TOTALCMD64.EXE"}
         });
-        let s = migrate(document, 9).unwrap();
+        let s = migrate(document, 10).unwrap();
         assert_eq!(s.dock.len(), 1);
         assert!(matches!(s.dock[0], DockEntry::App { .. }));
         assert_eq!(

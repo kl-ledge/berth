@@ -10,6 +10,7 @@ mod bar;
 #[cfg(test)]
 mod bar_tests;
 mod dock;
+mod dock_layout;
 #[cfg(test)]
 mod dock_tests;
 #[cfg(test)]
@@ -46,7 +47,7 @@ use crate::weather::WeatherView;
 
 pub use crate::snapshot::ActiveApp;
 pub use bar::BarPlacement;
-pub use dock::DockPlacement;
+pub use dock_layout::{DockPlacement, DockReveal};
 pub use refresh::WeatherRequest;
 
 /// Largest serialized size of one widget's data, in bytes.
@@ -102,7 +103,8 @@ pub struct Core {
     media: Option<MediaState>,
     fullscreen: Fullscreen,
     maximized_on: Option<MonitorId>,
-    dock_revealed: bool,
+    /// The monitor whose dock the pointer revealed before a maximized window.
+    dock_revealed: Option<MonitorId>,
     active_app: Option<ActiveApp>,
     tray: Vec<TrayIcon>,
     status: StatusView,
@@ -139,7 +141,7 @@ impl Core {
             media: None,
             fullscreen: Fullscreen::default(),
             maximized_on: None,
-            dock_revealed: false,
+            dock_revealed: None,
             active_app: None,
             tray: Vec::new(),
             status: StatusView {
@@ -183,7 +185,7 @@ impl Core {
             &self.monitors,
             self.settings.widget_pct,
             self.settings.surface,
-            self.dock_strip(),
+            &self.dock_strips(),
         )
     }
 
@@ -243,6 +245,7 @@ impl Core {
                 dock_pct: s.dock_pct,
                 dock_gap: s.dock_gap,
                 dock_magnify: s.dock_magnify,
+                dock_screens: s.dock_screens,
                 search_hotkey: s.search_hotkey,
                 window_gap: s.window_gap,
                 aircraft: s.aircraft.view(),
@@ -280,6 +283,7 @@ impl Core {
             let present: Vec<MonitorId> = monitors.iter().map(|m| m.id.clone()).collect();
             self.fullscreen.forget_monitors_except(&present);
             self.monitors = monitors;
+            self.forget_stale_reveal();
             self.sync_brightness();
         }
     }
@@ -342,7 +346,7 @@ impl Core {
     }
 
     fn grid(&self, monitor: &MonitorInfo) -> Grid {
-        grid_of(monitor, self.settings.widget_pct, self.dock_strip())
+        grid_of(monitor, self.settings.widget_pct, &self.dock_strips())
     }
 
     /// The instances as shown right now, which is what blocks a new tile.

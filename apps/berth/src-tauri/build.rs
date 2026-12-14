@@ -30,6 +30,7 @@ fn main() {
             "set_dock_pct",
             "set_dock_gap",
             "set_dock_magnify",
+            "set_dock_screens",
             "set_file_manager",
             "set_files_in_dock",
             "file_program_exists",

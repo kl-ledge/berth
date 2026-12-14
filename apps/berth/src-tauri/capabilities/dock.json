@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "dock",
-  "description": "The dock window: it reads the snapshot, listens to Berth's events, sends the dock's commands (its shell's rectangle included, for the glass plate) and opens or closes the dock menus.",
-  "windows": ["dock"],
+  "description": "The dock windows, one per screen that has a dock: each reads the snapshot, listens to Berth's events, sends the dock's commands (its shell's rectangle included, for the glass plate) and opens or closes the dock menus.",
+  "windows": ["dock-*"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",

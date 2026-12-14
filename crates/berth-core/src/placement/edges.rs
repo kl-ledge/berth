@@ -66,11 +66,7 @@ fn side_key(left: bool, y: i32, free: Rect, orientation: Orientation) -> PlaceKe
 /// `MiddleThird` above two thirds, `LastThird` below. The top edge, away from
 /// the side edges, gives `Fill`; the bottom edge gives nothing. `None` when the
 /// pointer is not in a zone or on any screen.
-pub fn zone_at(
-    cursor: (i32, i32),
-    monitors: &[MonitorInfo],
-    dock: Option<Rect>,
-) -> Option<DragZone> {
+pub fn zone_at(cursor: (i32, i32), monitors: &[MonitorInfo], docks: &[Rect]) -> Option<DragZone> {
     let (monitor, m) = monitors
         .iter()
         .enumerate()
@@ -83,7 +79,7 @@ pub fn zone_at(
 
     let (key, shared_edge) = if x < b.x + t || x >= b.x + b.w - t {
         let left = x < b.x + t;
-        let side = side_key(left, y, free_zone(m, dock), Orientation::of(b));
+        let side = side_key(left, y, free_zone(m, docks), Orientation::of(b));
         let shared = monitors.iter().any(|o| {
             let abuts = if left {
                 o.bounds.x + o.bounds.w == b.x
@@ -124,7 +120,7 @@ mod tests {
 
     #[test]
     fn portrait_left_edge_is_outer() {
-        let z = zone_at((-2158, 1500), &ms(), Some(DOCK)).unwrap();
+        let z = zone_at((-2158, 1500), &ms(), &[DOCK]).unwrap();
         assert_eq!(
             (z.monitor, z.key, z.shared_edge),
             (1, PlaceKey::MiddleThird, false)
@@ -134,9 +130,9 @@ mod tests {
     #[test]
     fn quarters_are_taken_on_the_free_zone_not_the_screen() {
         let m = ms();
-        let free = free_zone(&m[0], Some(DOCK));
+        let free = free_zone(&m[0], &[DOCK]);
         let q = free.h / 4;
-        let at = |y| zone_at((3836, y), &m, Some(DOCK)).map(|z| z.key);
+        let at = |y| zone_at((3836, y), &m, &[DOCK]).map(|z| z.key);
         assert_eq!(at(free.y + q - 1), Some(PlaceKey::TopRight));
         assert_eq!(at(free.y + q), Some(PlaceKey::RightHalf));
         assert_eq!(at(free.y + free.h - q - 1), Some(PlaceKey::RightHalf));
@@ -146,20 +142,20 @@ mod tests {
     #[test]
     fn shared_edges_are_those_another_screen_touches_at_the_pointer() {
         let m = ms();
-        assert!(zone_at((3, 1000), &m, None).unwrap().shared_edge);
-        assert!(zone_at((-3, 1000), &m, None).unwrap().shared_edge);
-        assert!(!zone_at((3836, 1000), &m, None).unwrap().shared_edge);
+        assert!(zone_at((3, 1000), &m, &[]).unwrap().shared_edge);
+        assert!(zone_at((-3, 1000), &m, &[]).unwrap().shared_edge);
+        assert!(!zone_at((3836, 1000), &m, &[]).unwrap().shared_edge);
     }
 
     #[test]
     fn a_pointer_outside_every_screen_has_no_zone() {
-        assert_eq!(zone_at((10_000, 10), &ms(), None), None);
+        assert_eq!(zone_at((10_000, 10), &ms(), &[]), None);
     }
 
     #[test]
     fn portrait_side_band_gives_corners_then_thirds() {
         let m = ms();
-        let at = |y| zone_at((-2158, y), &m, Some(DOCK)).map(|z| z.key);
+        let at = |y| zone_at((-2158, y), &m, &[DOCK]).map(|z| z.key);
         assert_eq!(at(521), Some(PlaceKey::TopLeft));
         assert_eq!(at(522), Some(PlaceKey::FirstThird));
         assert_eq!(at(1311), Some(PlaceKey::FirstThird));
@@ -172,13 +168,13 @@ mod tests {
 
     #[test]
     fn portrait_right_edge_is_shared_with_the_primary() {
-        let z = zone_at((-3, 1900), &ms(), Some(DOCK)).unwrap();
+        let z = zone_at((-3, 1900), &ms(), &[DOCK]).unwrap();
         assert_eq!(
             (z.monitor, z.key, z.shared_edge),
             (1, PlaceKey::MiddleThird, true)
         );
         assert_eq!(
-            zone_at((-3, 300), &ms(), Some(DOCK)).map(|z| z.key),
+            zone_at((-3, 300), &ms(), &[DOCK]).map(|z| z.key),
             Some(PlaceKey::TopRight)
         );
     }
@@ -186,18 +182,18 @@ mod tests {
     #[test]
     fn portrait_top_edge_fills_and_bottom_edge_gives_nothing() {
         assert_eq!(
-            zone_at((-1000, 2), &ms(), Some(DOCK)).map(|z| z.key),
+            zone_at((-1000, 2), &ms(), &[DOCK]).map(|z| z.key),
             Some(PlaceKey::Fill)
         );
-        assert_eq!(zone_at((-1000, 3835), &ms(), Some(DOCK)), None);
+        assert_eq!(zone_at((-1000, 3835), &ms(), &[DOCK]), None);
     }
 
     #[test]
     fn landscape_never_offers_a_third() {
         let m = ms();
-        let free = free_zone(&m[0], Some(DOCK));
+        let free = free_zone(&m[0], &[DOCK]);
         for y in (free.y..free.y + free.h).step_by(7) {
-            let key = zone_at((3836, y), &m, Some(DOCK)).map(|z| z.key);
+            let key = zone_at((3836, y), &m, &[DOCK]).map(|z| z.key);
             assert!(
                 matches!(
                     key,

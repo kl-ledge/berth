@@ -1,5 +1,5 @@
 import { intents } from "../../../lib/ipc";
-import type { SettingsView } from "../../../lib/snapshot";
+import type { DockScreens, SettingsView } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Switch } from "../controls/Switch";
@@ -7,13 +7,38 @@ import { Page } from "../Page";
 import { FileManagerGroup } from "./FileManagerGroup";
 import { send } from "./send";
 
+const SCREENS: readonly { screens: DockScreens; label: string }[] = [
+  { screens: "primary", label: "Écran principal" },
+  { screens: "all", label: "Tous les écrans" },
+];
+
 /**
- * The Dock page: size, spacing, magnification and file manager of the dock.
+ * The Dock page: the screens that show a dock, its size, spacing, magnification and file manager.
  * @param props - `settings` of the snapshot.
  */
 export function Dock({ settings }: { settings: SettingsView }) {
   return (
-    <Page title="Dock" subtitle="Taille, espacement, loupe et gestionnaire de fichiers.">
+    <Page title="Dock" subtitle="Écrans, taille, espacement, loupe et gestionnaire de fichiers.">
+      <Group>
+        <div className="berth-row berth-seg-row">
+          <span>
+            <span className="berth-row-label">Écrans</span>
+            <span className="berth-row-desc">En bas de l’écran principal, ou de chaque écran.</span>
+          </span>
+          <div className="berth-seg" role="group" aria-label="Écrans">
+            {SCREENS.map(({ screens, label }) => (
+              <button
+                key={screens}
+                type="button"
+                aria-pressed={settings.dockScreens === screens}
+                onClick={() => send("set_dock_screens", intents.setDockScreens(screens))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Group>
       <Group>
         <Range
           label="Taille"
