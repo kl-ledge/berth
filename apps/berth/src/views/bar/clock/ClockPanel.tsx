@@ -61,6 +61,15 @@ export function ClockPanel({ top, focusFirst, onClose }: ClockPanelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on opening.
   }, []);
 
+  // « Aujourd'hui » leaves when the current month comes on display, by its own click or at
+  // midnight; holding the focus, it would drop it to the body, out of the panel's keys.
+  const previous = useRef<HTMLButtonElement>(null);
+  const wasCurrent = useRef(current);
+  useLayoutEffect(() => {
+    if (current && !wasCurrent.current && !panel.current?.contains(document.activeElement)) previous.current?.focus();
+    wasCurrent.current = current;
+  }, [current]);
+
   usePressOutside(
     panel,
     useCallback(() => onClose("outside"), [onClose]),
@@ -104,7 +113,7 @@ export function ClockPanel({ top, focusFirst, onClose }: ClockPanelProps) {
               Aujourd&apos;hui
             </button>
           )}
-          <button type="button" className="berth-clock-nav" aria-label="Mois précédent" onClick={() => move(-1)}>
+          <button ref={previous} type="button" className="berth-clock-nav" aria-label="Mois précédent" onClick={() => move(-1)}>
             <svg
               aria-hidden="true"
               width="16"

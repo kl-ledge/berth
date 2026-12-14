@@ -116,3 +116,23 @@ test("Tab and Shift+Tab cycle inside the panel", () => {
   fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Tab", shiftKey: true });
   expect(document.activeElement).toBe(stops.at(-1));
 });
+
+test("after « Aujourd'hui », the panel keeps the focus, so Escape still closes it", () => {
+  const { onClose, dialog } = open();
+  fireEvent.click(screen.getByRole("button", { name: "Mois suivant" }));
+  const today = screen.getByRole("button", { name: "Aujourd'hui" });
+  today.focus();
+  fireEvent.click(today);
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+  expect(onClose).toHaveBeenCalledWith("escape");
+});
+
+test("when midnight makes the month on display the current one, the focus stays in the panel", () => {
+  const { dialog } = open(new Date(2026, 10, 30, 23, 59, 59));
+  fireEvent.click(screen.getByRole("button", { name: "Mois suivant" }));
+  screen.getByRole("button", { name: "Aujourd'hui" }).focus();
+  act(() => vi.advanceTimersByTime(1000));
+  expect(screen.queryByRole("button", { name: "Aujourd'hui" })).toBeNull();
+  expect(dialog.contains(document.activeElement)).toBe(true);
+});
