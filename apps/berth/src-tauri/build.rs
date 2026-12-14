@@ -30,6 +30,7 @@ fn main() {
             "set_dock_pct",
             "set_dock_gap",
             "set_dock_magnify",
+            "set_dock_screens",
             "set_fullscreen_hides_bar",
             "set_volume",
             "set_audio_output",

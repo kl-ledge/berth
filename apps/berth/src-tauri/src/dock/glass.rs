@@ -1,4 +1,4 @@
-//! The dock's glass. The dock window is wider and taller than its shell (room for the
+//! The docks' glass, one plate per dock window. A dock window is wider and taller than its shell (room for the
 //! magnified icons and their names), and DWM frosts a whole window rectangle (ADR 0004),
 //! so the dock window never wears the acrylic. Under a glass surface an empty plate
 //! ([`berth_shell::Plate`]) wears it instead, with DWM's round corners, on the shell's
@@ -21,10 +21,10 @@ use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::report::{ReportStamp, ReportedShell};
-use super::{accent, tuple, window, DockWindow, DOCK};
+use super::{accent, tuple, DockWindow, DOCKS};
 use crate::{log, surface};
 
-/// Sent to the dock window each time the plate's acrylic goes on or off; the payload is a
+/// Sent to a dock window each time its plate's acrylic goes on or off; the payload is a
 /// boolean.
 pub const DOCK_GLASS_EVENT: &str = "dock-glass";
 
@@ -108,10 +108,14 @@ impl DockWindow {
     pub(super) fn dress(&mut self, app: &AppHandle) {
         let wanted = plate_wanted(self.glass.surface, self.placement.visible).is_some();
         if wanted != self.glass.plate.is_some() {
-            self.glass.plate = if wanted { open(self.handle, app) } else { None };
+            self.glass.plate = if wanted {
+                open(self.handle, theme(app, &self.label))
+            } else {
+                None
+            };
             self.glass.at = None;
             if wanted == self.glass.plate.is_some() {
-                report(app, wanted);
+                report(app, &self.label, wanted);
             }
         }
         self.fit(app);
@@ -132,7 +136,7 @@ impl DockWindow {
         let shell = self.glass.shell.get();
         match (&self.glass.plate, shell) {
             (Some(plate), Some(shell)) => {
-                let rect = shell_to_physical(shell, scale(app), at);
+                let rect = shell_to_physical(shell, self.scale(app), at);
                 plate.move_with(tuple(rect), self.handle, tuple(at));
                 self.glass.at = Some(rect);
             }
@@ -151,7 +155,7 @@ impl DockWindow {
             .shell
             .get()
             .filter(|_| !self.slide.is_hidden())
-            .map(|shell| shell_to_physical(shell, scale(app), self.at()));
+            .map(|shell| shell_to_physical(shell, self.scale(app), self.at()));
         if at == self.glass.at {
             return;
         }
@@ -163,13 +167,13 @@ impl DockWindow {
     }
 }
 
-/// Records the shell's rectangle the dock view reports under every surface, stamped
-/// `stamp`, fits the plate to it when there is one, and checks the cursor against it
-/// ([`super::pointer`]). A report that comes before the one held is dropped
-/// (`report::ReportedShell`). Main thread only.
-pub fn set_shell(app: &AppHandle, shell: ShellRect, stamp: ReportStamp) {
-    DOCK.with_borrow_mut(|dock| {
-        if let Some(dock) = dock {
+/// Records the shell's rectangle the view of the dock window `label` reports under every
+/// surface, stamped `stamp`, fits that dock's plate to it when there is one, and checks
+/// the cursor against it ([`super::pointer`]). A report that comes before the one held is
+/// dropped (`report::ReportedShell`). Main thread only.
+pub fn set_shell(app: &AppHandle, label: &str, shell: ShellRect, stamp: ReportStamp) {
+    DOCKS.with_borrow_mut(|docks| {
+        if let Some(dock) = docks.by_label(label) {
             if dock.glass.shell.record(shell, stamp) {
                 dock.fit(app);
             }
@@ -178,29 +182,37 @@ pub fn set_shell(app: &AppHandle, shell: ShellRect, stamp: ReportStamp) {
     super::pointer::apply(app);
 }
 
-/// Whether the acrylic stands behind the dock's shell now. Main thread only.
-pub fn glass_on() -> bool {
-    DOCK.with_borrow(|dock| dock.as_ref().is_some_and(|dock| dock.glass.plate.is_some()))
+/// Whether the acrylic stands behind the shell of the dock window `label` now. Main
+/// thread only.
+pub fn glass_on(label: &str) -> bool {
+    DOCKS.with_borrow(|docks| {
+        docks
+            .windows
+            .iter()
+            .any(|dock| dock.label == label && dock.glass.plate.is_some())
+    })
 }
 
-/// Dresses the plate again in the theme now in force, after the system theme changed:
-/// the plate is a native window and DWM draws its acrylic dark or light from its own
+/// Dresses the plates again in the theme now in force, after the system theme changed:
+/// a plate is a native window and DWM draws its acrylic dark or light from its own
 /// frame attribute. Main thread only.
 pub fn retheme(app: &AppHandle) {
-    DOCK.with_borrow(|dock| {
-        if let Some(plate) = dock.as_ref().and_then(|dock| dock.glass.plate.as_ref()) {
-            accent::dress(plate.handle(), theme(app));
+    DOCKS.with_borrow(|docks| {
+        for dock in &docks.windows {
+            if let Some(plate) = &dock.glass.plate {
+                accent::dress(plate.handle(), theme(app, &dock.label));
+            }
         }
     });
 }
 
-/// Opens a plate beside the dock window and puts the acrylic on it; `None` when either
-/// fails.
-fn open(dock: berth_shell::WindowHandle, app: &AppHandle) -> Option<Plate> {
+/// Opens a plate beside the dock window and puts the acrylic on it, in `theme`; `None`
+/// when either fails.
+fn open(dock: berth_shell::WindowHandle, theme: Option<&str>) -> Option<Plate> {
     let plate = Plate::open(dock)
         .map_err(|e| log::line(&format!("dock plate: {e}")))
         .ok()?;
-    let dress = accent::dress(plate.handle(), theme(app))?;
+    let dress = accent::dress(plate.handle(), theme)?;
     log::line(&format!(
         "dock plate: \"{}\" open, {dress} accepted (hwnd {:#x})",
         berth_shell::PLATE_TITLE,
@@ -209,22 +221,25 @@ fn open(dock: berth_shell::WindowHandle, app: &AppHandle) -> Option<Plate> {
     Some(plate)
 }
 
-fn report(app: &AppHandle, on: bool) {
-    if let Err(e) = app.emit_to(window::LABEL, DOCK_GLASS_EVENT, on) {
-        log::line(&format!("dock: {e}"));
+fn report(app: &AppHandle, label: &str, on: bool) {
+    if let Err(e) = app.emit_to(label, DOCK_GLASS_EVENT, on) {
+        log::line(&format!("dock {label}: {e}"));
     }
 }
 
-/// The theme of the dock window, which follows the system's, or the bench's.
-fn theme(app: &AppHandle) -> Option<&'static str> {
-    surface::theme(app.get_webview_window(window::LABEL))
+/// The theme of the dock window `label`, which follows the system's, or the bench's.
+fn theme(app: &AppHandle, label: &str) -> Option<&'static str> {
+    surface::theme(app.get_webview_window(label))
 }
 
-/// The dock window's scale: physical pixels per logical pixel of its view.
-pub(super) fn scale(app: &AppHandle) -> f64 {
-    app.get_webview_window(window::LABEL)
-        .and_then(|window| window.scale_factor().ok())
-        .unwrap_or(1.0)
+impl DockWindow {
+    /// The dock window's scale: physical pixels per logical pixel of its view. Each
+    /// monitor has its own, so each dock its own.
+    pub(super) fn scale(&self, app: &AppHandle) -> f64 {
+        app.get_webview_window(&self.label)
+            .and_then(|window| window.scale_factor().ok())
+            .unwrap_or(1.0)
+    }
 }
 
 #[cfg(test)]

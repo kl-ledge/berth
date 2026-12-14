@@ -1,11 +1,11 @@
-//! What [`super::sync_dock`] must do to go from the placement it applied last to a new
-//! one.
+//! What [`super::sync_docks`] must do to go from the placements it applied last to new
+//! ones: which dock windows close, and what each remaining one does.
 //!
 //! Pure: it compares two placements and touches no window, so it is tested without
 //! Windows.
 
 use berth_core::core::DockPlacement;
-use berth_core::layout::Rect;
+use berth_core::layout::{MonitorId, Rect};
 
 /// One step that brings the dock window in line with a placement. None of them reserves
 /// a strip: the dock is no app bar (ADR 0011).
@@ -22,7 +22,17 @@ pub enum DockChange {
     Hide,
 }
 
-/// The changes from `previous`, the placement applied last (`None` before the window
+/// The monitors among `previous`, those whose dock window is open, that `now` gives no
+/// dock: a monitor gone, or the setting back to the primary screen alone.
+pub fn closed(previous: &[MonitorId], now: &[DockPlacement]) -> Vec<MonitorId> {
+    previous
+        .iter()
+        .filter(|monitor| !now.iter().any(|p| &p.monitor == *monitor))
+        .cloned()
+        .collect()
+}
+
+/// The changes of one dock window from `previous`, the placement applied last (`None` before the window
 /// exists), to `now`.
 ///
 /// The window stays on `hover_rect` at rest and while the pointer is on the shell, so
@@ -54,7 +64,7 @@ pub fn dock_changes(previous: Option<&DockPlacement>, now: &DockPlacement) -> Ve
 mod tests {
     use berth_core::bar::{Observation, WindowId};
     use berth_core::core::Core;
-    use berth_core::layout::{MonitorId, MonitorInfo};
+    use berth_core::layout::MonitorInfo;
     use berth_core::settings::Settings;
 
     use super::*;
@@ -120,6 +130,19 @@ mod tests {
     }
 
     #[test]
+    fn only_the_monitors_left_without_a_dock_close() {
+        let on = |m: &str| DockPlacement {
+            monitor: MonitorId(m.into()),
+            ..placement(304, true)
+        };
+        let open = [MonitorId("a".into()), MonitorId("b".into())];
+        assert_eq!(closed(&open, &[on("a"), on("b")]), []);
+        assert_eq!(closed(&open, &[on("a")]), [MonitorId("b".into())]);
+        assert_eq!(closed(&open, &[on("b"), on("c")]), [MonitorId("a".into())]);
+        assert_eq!(closed(&[], &[on("a")]), []);
+    }
+
+    #[test]
     fn hidden_for_a_maximized_window_then_shown_when_revealed() {
         let screen = r(0, 0, 3840, 2160);
         let monitor = MonitorInfo {
@@ -130,16 +153,16 @@ mod tests {
             primary: true,
         };
         let mut core = Core::new(Settings::default(), vec![monitor], "0");
-        let shown = core.dock_layout();
+        let shown = core.dock_layouts().remove(0);
         core.observe_window(Observation {
             window: WindowId(7),
             covers: None,
             maximized_on: Some(MonitorId("a".into())),
         });
-        let hidden = core.dock_layout();
+        let hidden = core.dock_layouts().remove(0);
         assert_eq!(dock_changes(Some(&shown), &hidden), [DockChange::Hide]);
-        assert!(core.set_dock_revealed(true));
-        let revealed = core.dock_layout();
+        assert!(core.set_dock_revealed(&MonitorId("a".into()), true));
+        let revealed = core.dock_layouts().remove(0);
         assert_eq!(dock_changes(Some(&hidden), &revealed), [DockChange::Show]);
     }
 }

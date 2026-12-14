@@ -51,6 +51,7 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.dockPct === "number" &&
     typeof value.dockGap === "number" &&
     typeof value.dockMagnify === "boolean" &&
+    (value.dockScreens === "primary" || value.dockScreens === "all") &&
     typeof value.searchHotkey === "boolean" &&
     typeof value.windowGap === "number" &&
     isAircraftSettings(value.aircraft) &&

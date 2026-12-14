@@ -1,17 +1,18 @@
-//! Whether the cursor is on the dock's shell, whether it reveals the dock before a
+//! Whether the cursor is on a dock's shell, whether it reveals a dock before a
 //! maximized window, and the watch that applies both.
 //!
-//! [`cursor_on_shell`] and [`click_through`] are pure: the shell rectangle the view
+//! [`cursor_on_shell`] and [`click_through`] are pure: the shell rectangle each dock view
 //! reports under every surface, mapped to the screen. [`apply`] reads the cursor and
-//! lets the dock window pass clicks through while the cursor is off that rectangle; until
-//! a first rectangle arrives the window takes every click, so a missing report never
+//! lets each dock window pass clicks through while the cursor is off its shell; until
+//! a first rectangle arrives a window takes every click, so a missing report never
 //! leaves a dock that cannot be clicked. [`start`] posts each check to the main thread,
-//! where the window lives, only while the dock is shown and the cursor moves
-//! ([`worth_a_check`]).
+//! where the windows live, only while a dock is shown and the cursor moves
+//! ([`worth_a_check`]). One watch serves every dock.
 //!
 //! The same watch reads the cursor for the reveal (`berth_core::dock::reveal_step`)
 //! while the core asks for it (`Core::dock_reveal`): the window in front is maximized on
-//! the dock's screen, or the dock is revealed. It posts only a change of the reveal
+//! a screen that has a dock, or that dock is revealed. Only that one dock is watched,
+//! since one window leads at a time. It posts only a change of the reveal
 //! ([`reveal_change`]); the main thread records it in the core, which shows or hides the
 //! dock. A dock hidden for a fullscreen window is not watched, even when that window is
 //! also maximized (`Core::dock_reveal`).
@@ -22,12 +23,11 @@ use std::thread;
 use std::time::Duration;
 
 use berth_core::dock::reveal_step;
-use berth_core::layout::Rect;
+use berth_core::layout::{MonitorId, Rect};
 use tauri::{AppHandle, Manager};
 
-use super::DOCK;
+use super::DOCKS;
 use crate::app::{self, Shared};
-use crate::dock::glass;
 
 /// Whether `cursor` (physical screen pixels) lies on `shell`.
 ///
@@ -51,17 +51,19 @@ pub fn click_through(cursor: (i32, i32), shell: Option<Rect>) -> bool {
     shell.is_some() && !cursor_on_shell(cursor, shell)
 }
 
-/// Whether the watch thread posts a check to the main thread: only while the dock is
+/// Whether the watch thread posts a check to the main thread: only while a dock is
 /// `shown`, and only once the cursor moved from where the last check read it (`last`).
 /// A shell or placement change while the cursor is still is checked by its own caller
-/// ([`super::sync_dock`], [`super::set_shell`]).
+/// ([`super::sync_docks`], [`super::set_shell`]).
 pub fn worth_a_check(shown: bool, last: Option<(i32, i32)>, cursor: (i32, i32)) -> bool {
     shown && last != Some(cursor)
 }
 
 /// What the watch thread needs to decide the reveal on its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reveal {
+    /// The monitor of the dock watched.
+    pub monitor: MonitorId,
     /// The reveal as last recorded, or as last posted.
     pub revealed: bool,
     /// The dock's strip, which spans its screen's width and ends at its bottom edge: all
@@ -71,69 +73,71 @@ pub struct Reveal {
     pub hover: Rect,
 }
 
-/// The reveal to post for the cursor at `cursor`, if it changes: `None` while nothing is
+/// The reveal to post for the cursor at `cursor`, with the monitor of its dock, if it
+/// changes: `None` while nothing is
 /// watched (`watch` is `None`) or the reveal stays. A change is kept in `watch` at once,
 /// so the same reading is not posted twice while the main thread has not recorded it.
-pub fn reveal_change(watch: &mut Option<Reveal>, cursor: (i32, i32)) -> Option<bool> {
+pub fn reveal_change(watch: &mut Option<Reveal>, cursor: (i32, i32)) -> Option<(MonitorId, bool)> {
     let watch = watch.as_mut()?;
     let next = reveal_step(watch.revealed, cursor, watch.screen, watch.hover);
     (next != watch.revealed).then(|| {
         watch.revealed = next;
-        next
+        (watch.monitor.clone(), next)
     })
 }
 
-/// Whether the dock is open and shown, as the main thread found it at the last [`apply`];
-/// read by the watch thread, which cannot reach the dock itself.
+/// Whether a dock is open and shown, as the main thread found it at the last [`apply`];
+/// read by the watch thread, which cannot reach the docks themselves.
 static SHOWN: AtomicBool = AtomicBool::new(false);
 
 /// The reveal the watch thread follows, as the main thread found it at the last
-/// [`apply`]; `None` while the core does not ask for it or the dock is closed.
+/// [`apply`]; `None` while the core does not ask for it or the dock watched is closed.
 static REVEAL: Mutex<Option<Reveal>> = Mutex::new(None);
 
-/// Reads the cursor against the shell and lets the dock window pass clicks through
-/// while the cursor is off it. Main thread only; also called after the dock closes, to
-/// stop the watch from posting.
+/// Reads the cursor against each dock's shell and lets each dock window pass clicks
+/// through while the cursor is off its shell. Main thread only; also called after the
+/// docks close, to stop the watch from posting.
 ///
 /// The style is set each time rather than compared to a cached flag:
 /// [`berth_shell::set_click_through`] reads the live extended style and writes only on
 /// a difference, so a style rewritten by the window library is put right at the next check.
 pub(super) fn apply(app: &AppHandle) {
     let cursor = berth_shell::cursor_position();
-    let scale = glass::scale(app);
-    let revealed = app.state::<Shared>().lock().dock_reveal();
-    let (shown, watch) = DOCK.with_borrow(|dock| {
-        let Some(dock) = dock else {
-            return (false, None);
-        };
-        berth_shell::set_click_through(
-            dock.handle,
-            click_through(cursor, dock.shell_screen(scale)),
-        );
-        let watch = revealed.map(|revealed| Reveal {
-            revealed,
-            screen: dock.placement.reserve,
-            hover: dock.placement.hover_rect,
+    let asked = app.state::<Shared>().lock().dock_reveal();
+    let (shown, watch) = DOCKS.with_borrow(|docks| {
+        for dock in &docks.windows {
+            let shell = dock.shell_screen(dock.scale(app));
+            berth_shell::set_click_through(dock.handle, click_through(cursor, shell));
+        }
+        let watch = asked.and_then(|asked| {
+            let dock = docks.get(&asked.monitor)?;
+            Some(Reveal {
+                monitor: asked.monitor,
+                revealed: asked.revealed,
+                screen: dock.placement.reserve,
+                hover: dock.placement.hover_rect,
+            })
         });
-        (dock.placement.visible, watch)
+        let shown = docks.windows.iter().any(|dock| dock.placement.visible);
+        (shown, watch)
     });
     SHOWN.store(shown, Ordering::SeqCst);
     *REVEAL.lock().unwrap_or_else(PoisonError::into_inner) = watch;
 }
 
-/// Records the reveal `on` in the core and, when it changes, syncs the windows. Main
-/// thread only, posted by the watch.
-fn reveal(app: &AppHandle, on: bool) {
-    if app.state::<Shared>().lock().set_dock_revealed(on) {
+/// Records the reveal `on` of `monitor`'s dock in the core and, when it changes, syncs
+/// the windows. Main thread only, posted by the watch.
+fn reveal(app: &AppHandle, monitor: &MonitorId, on: bool) {
+    if app.state::<Shared>().lock().set_dock_revealed(monitor, on) {
         app::sync_and_publish_later(app);
     }
 }
 
 /// Watches the cursor for the life of the process and applies [`apply`] on the main
 /// thread, at most one check in flight. The thread wakes every 16 ms but posts only
-/// what [`worth_a_check`] allows, so a hidden dock or a still cursor costs the main
+/// what [`worth_a_check`] allows, so hidden docks or a still cursor cost the main
 /// thread nothing, and a reveal only when it changes ([`reveal_change`]). A second call
-/// does nothing: one dock, one watch.
+/// does nothing: one watch for every dock.
 pub(super) fn start(app: AppHandle) {
     static STARTED: AtomicBool = AtomicBool::new(false);
     if STARTED.swap(true, Ordering::SeqCst) {
@@ -156,9 +160,12 @@ pub(super) fn start(app: AppHandle) {
                     &mut REVEAL.lock().unwrap_or_else(PoisonError::into_inner),
                     cursor,
                 );
-                if let Some(on) = change {
+                if let Some((monitor, on)) = change {
                     let posted = app.clone();
-                    if app.run_on_main_thread(move || reveal(&posted, on)).is_err() {
+                    if app
+                        .run_on_main_thread(move || reveal(&posted, &monitor, on))
+                        .is_err()
+                    {
                         break;
                     }
                 }
@@ -253,15 +260,17 @@ mod tests {
         let mut watch = None;
         assert_eq!(reveal_change(&mut watch, (1900, 2159)), None);
         watch = Some(Reveal {
+            monitor: MonitorId("a".into()),
             revealed: false,
             screen,
             hover,
         });
         assert_eq!(reveal_change(&mut watch, (1900, 2100)), None);
-        assert_eq!(reveal_change(&mut watch, (1900, 2159)), Some(true));
+        let a = || MonitorId("a".into());
+        assert_eq!(reveal_change(&mut watch, (1900, 2159)), Some((a(), true)));
         // Already posted: the same reading does not post again.
         assert_eq!(reveal_change(&mut watch, (1900, 2159)), None);
         assert_eq!(reveal_change(&mut watch, (1900, 2000)), None);
-        assert_eq!(reveal_change(&mut watch, (1900, 1994)), Some(false));
+        assert_eq!(reveal_change(&mut watch, (1900, 1994)), Some((a(), false)));
     }
 }

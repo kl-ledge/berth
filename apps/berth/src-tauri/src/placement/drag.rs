@@ -48,7 +48,8 @@ struct Session {
     start: Rect,
     tracker: DragTracker,
     monitors: Vec<MonitorInfo>,
-    dock: Option<Rect>,
+    /// The docks' strips, one per screen that has a dock.
+    docks: Vec<Rect>,
     gap: u16,
     /// Whether the window can be resized; one that cannot keeps its size in the place.
     resizable: bool,
@@ -81,7 +82,7 @@ enum Change {
 struct Drawn {
     monitor: MonitorInfo,
     index: usize,
-    dock: Option<Rect>,
+    docks: Vec<Rect>,
     gap: u16,
     hovered: Option<PlaceKey>,
 }
@@ -148,9 +149,9 @@ fn open(app: &AppHandle, window: WindowHandle) {
         return;
     };
     let shared = app.state::<Shared>();
-    let (gap, dock) = {
+    let (gap, docks) = {
         let core = shared.lock();
-        (core.window_gap(), core.dock_strip())
+        (core.window_gap(), core.dock_strips())
     };
     let monitors = berth_shell::monitors()
         .iter()
@@ -169,7 +170,7 @@ fn open(app: &AppHandle, window: WindowHandle) {
         start,
         tracker: DragTracker::new(start),
         monitors,
-        dock,
+        docks,
         gap,
         resizable: geometry.resizable,
         since: Instant::now(),
@@ -200,10 +201,10 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
         let frame = rect(geometry.frame);
         let zone = if ctrl {
             s.tracker
-                .update_zones(cursor, frame, &s.monitors, s.dock, s.gap)
+                .update_zones(cursor, frame, &s.monitors, &s.docks, s.gap)
         } else {
             let now = u64::try_from(s.since.elapsed().as_millis()).unwrap_or(u64::MAX);
-            s.tracker.update(cursor, frame, &s.monitors, s.dock, now)
+            s.tracker.update(cursor, frame, &s.monitors, &s.docks, now)
         };
         let screen = zones_screen(cursor, &s.monitors, ctrl, s.tracker.resized());
         if zone == s.zone && ctrl == s.ctrl && screen == s.screen {
@@ -214,13 +215,13 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
         s.screen = screen;
         let at = zone.and_then(|z| {
             let m = s.monitors.get(z.monitor)?;
-            Some(place_frame(z.key, m, s.dock, s.gap, frame, s.resizable))
+            Some(place_frame(z.key, m, &s.docks, s.gap, frame, s.resizable))
         });
         let drawn = screen.and_then(|index| {
             Some(Drawn {
                 monitor: s.monitors.get(index)?.clone(),
                 index,
-                dock: s.dock,
+                docks: s.docks.clone(),
                 gap: s.gap,
                 hovered: zone.map(|z| z.key),
             })
@@ -239,7 +240,7 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
         }
         Some(Change::Moved { window, at, drawn }) => {
             let above = match drawn {
-                Some(d) => zones::show(&d.monitor, d.index, d.dock, d.gap, d.hovered, window),
+                Some(d) => zones::show(&d.monitor, d.index, &d.docks, d.gap, d.hovered, window),
                 None => {
                     zones::hide();
                     None

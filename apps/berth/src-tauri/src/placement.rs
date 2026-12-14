@@ -11,7 +11,7 @@
 //! restored).
 //!
 //! Lock rule: a press runs on the hotkey thread (Ctrl Alt) or the `placement-win-arrows`
-//! thread (Win+arrows) and takes the core lock only to read the margin and the dock strip;
+//! thread (Win+arrows) and takes the core lock only to read the margin and the dock strips;
 //! no Win32 call happens under it.
 
 pub mod arranging;
@@ -90,16 +90,16 @@ fn place_in(
         return;
     };
     let shared = app.state::<Shared>();
-    let (gap, dock) = {
+    let (gap, docks) = {
         let core = shared.lock();
-        (core.window_gap(), core.dock_strip())
+        (core.window_gap(), core.dock_strips())
     };
     let all = berth_shell::monitors()
         .iter()
         .map(app::monitor_info)
         .collect();
     let monitors = target_screens(all, screen, &before);
-    if let Some(planned) = plan_move(key, &window_state(&geometry), &monitors, dock, gap) {
+    if let Some(planned) = plan_move(key, &window_state(&geometry), &monitors, &docks, gap) {
         let Rect { x, y, w, h } = planned.outer;
         berth_shell::move_window(window, (x, y, w, h), planned.restore_first);
     }
@@ -218,15 +218,15 @@ fn step_press(app: &AppHandle, direction: Direction) {
         return;
     };
     let shared = app.state::<Shared>();
-    let (gap, dock) = {
+    let (gap, docks) = {
         let core = shared.lock();
-        (core.window_gap(), core.dock_strip())
+        (core.window_gap(), core.dock_strips())
     };
     let monitors: Vec<MonitorInfo> = berth_shell::monitors()
         .iter()
         .map(app::monitor_info)
         .collect();
-    let Some(planned) = step(direction, &window_state(&geometry), &monitors, dock, gap) else {
+    let Some(planned) = step(direction, &window_state(&geometry), &monitors, &docks, gap) else {
         return;
     };
     let screen = monitors[planned.monitor].id.clone();

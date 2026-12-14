@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::bar::{MonitorBrightness, StatusView, TrayView};
-use crate::dock::DockView;
+use crate::dock::{DockScreens, DockView};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
 use crate::placement::PlaceKey;
@@ -40,6 +40,8 @@ pub struct SettingsView {
     pub dock_gap: u16,
     /// Whether dock icons grow under the pointer.
     pub dock_magnify: bool,
+    /// Whether the dock shows on the primary screen only or on every screen.
+    pub dock_screens: DockScreens,
     /// Whether Berth registers its global search shortcut.
     pub search_hotkey: bool,
     /// Margin around windows placed by Berth in pixels.

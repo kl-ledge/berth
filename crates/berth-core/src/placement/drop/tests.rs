@@ -117,7 +117,7 @@ fn ms() -> Vec<MonitorInfo> {
 
 /// The zone under `c` at a gap of 10, as (screen, place, shared edge).
 fn at(c: (i32, i32)) -> Option<(usize, PlaceKey, bool)> {
-    let z = drop_zone_at(c, &ms(), Some(DOCK), 10)?;
+    let z = drop_zone_at(c, &ms(), &[DOCK], 10)?;
     Some((z.monitor, z.key, z.shared_edge))
 }
 

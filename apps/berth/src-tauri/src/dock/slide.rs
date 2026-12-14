@@ -18,8 +18,7 @@ use berth_core::dock::{slide_distance, slide_held, Slide};
 use berth_core::layout::Rect;
 use tauri::AppHandle;
 
-use super::{pointer, tuple, DockWindow, DOCK};
-use crate::dock::glass;
+use super::{pointer, tuple, DockWindow, DOCKS};
 use crate::log;
 
 thread_local! {
@@ -97,7 +96,7 @@ impl DockWindow {
             .clock
             .replace(now)
             .map_or(0.0, |last| (now - last).as_secs_f64() * 1000.0);
-        let on_shell = pointer::cursor_on_shell(cursor, self.shell_screen(glass::scale(app)));
+        let on_shell = pointer::cursor_on_shell(cursor, self.shell_screen(self.scale(app)));
         let before = self.slide;
         let moving = self
             .slide
@@ -159,13 +158,20 @@ fn begin(app: &AppHandle) -> bool {
     }
 }
 
-/// One step on the main thread; stops the ticker once the dock has arrived.
+/// One step of every dock still on its way, on the main thread; stops the ticker once
+/// they have all arrived. One ticker serves every dock: a maximized window hides only its
+/// own screen's dock, but a fullscreen setting or a reveal may move several at once.
 fn frame(app: &AppHandle) {
     let cursor = berth_shell::cursor_position();
     let button = berth_shell::primary_button_down();
-    let moving = DOCK.with_borrow_mut(|dock| {
-        dock.as_mut()
-            .is_some_and(|dock| dock.advance(app, cursor, button))
+    let moving = DOCKS.with_borrow_mut(|docks| {
+        let mut moving = false;
+        for dock in &mut docks.windows {
+            if !dock.slide.arrived(!dock.placement.visible) {
+                moving |= dock.advance(app, cursor, button);
+            }
+        }
+        moving
     });
     if !moving {
         stop();
@@ -173,7 +179,7 @@ fn frame(app: &AppHandle) {
     }
 }
 
-/// Ends the ticker, if one runs. Main thread only; also called when the dock closes.
+/// Ends the ticker, if one runs. Main thread only; also called when the docks close.
 pub(super) fn stop() {
     if let Some(alive) = TICKER.with_borrow_mut(Option::take) {
         alive.store(false, Ordering::SeqCst);

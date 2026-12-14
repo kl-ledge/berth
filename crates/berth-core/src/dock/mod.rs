@@ -21,6 +21,19 @@ pub use slide::{slide_distance, slide_held, Slide, SLIDE_MS};
 pub use view::{dock_view, DockItemView, DockView, RunningApp};
 pub use visibility::reveal_step;
 
+/// Which screens show a dock.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DockScreens {
+    /// One dock on every connected screen, each with the same apps.
+    All,
+    /// One dock, on the primary screen; also what any other value in the settings file
+    /// reads as (`serde(other)` must sit on the last variant).
+    #[default]
+    #[serde(other)]
+    Primary,
+}
+
 /// Stable identifier of a dock app, persisted in the settings file.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -88,6 +101,18 @@ mod tests {
             ]
         );
         assert_eq!(serde_json::to_string(&dock).unwrap(), json);
+    }
+
+    #[test]
+    fn dock_screens_read_primary_unless_all() {
+        let read = |json: &str| serde_json::from_str::<DockScreens>(json).unwrap();
+        assert_eq!(read(r#""all""#), DockScreens::All);
+        assert_eq!(read(r#""primary""#), DockScreens::Primary);
+        assert_eq!(read(r#""left""#), DockScreens::Primary);
+        assert_eq!(
+            serde_json::to_string(&DockScreens::All).unwrap(),
+            r#""all""#
+        );
     }
 
     #[test]

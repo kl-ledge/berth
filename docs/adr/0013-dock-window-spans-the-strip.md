@@ -1,6 +1,6 @@
 # 0013 — The dock window spans its strip
 
-Status: written (issue #36). Replaces « Narrower than the reserved strip » in ADR 0007.
+Status: written (issue #36). Replaces « Narrower than the reserved strip » in ADR 0007. Holds for each dock once ADR 0015 puts one on every screen.
 
 > Captures cited here (`docs/screens/`, `docs/recette/captures/`) stay on the owner's machine, out of git.
 

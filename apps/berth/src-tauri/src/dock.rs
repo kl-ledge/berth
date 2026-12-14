@@ -1,12 +1,14 @@
-//! The dock window: one window labelled `dock` on the primary monitor, always on top,
-//! that reserves no strip.
+//! The dock windows: one window labelled `dock-<n>` per monitor that has a dock (the
+//! primary alone, or every monitor, as the setting `dockScreens` asks), always on top,
+//! that reserves no strip. Every dock shows the same apps.
 //!
-//! [`sync_dock`] makes the window match `Core::dock_layout()`, through the pure
-//! [`changes::dock_changes`]. The window stays on its hover rectangle, at rest and
+//! [`sync_docks`] makes the windows match `Core::dock_layouts()`, through the pure
+//! [`changes::dock_changes`] for each monitor and [`changes::closed`] for the monitors
+//! that lost their dock. Each window stays on its hover rectangle, at rest and
 //! while the pointer is on the shell, so the top edge never moves. While the cursor
-//! is off the shell the window lets clicks through ([`mod@pointer`]). The closing at the
-//! exit goes through [`crate::bar`]'s session, after the bars. The running applications,
-//! their icons and what the dock does to them are in [`running`].
+//! is off a dock's shell its window lets clicks through ([`mod@pointer`]). The closing at
+//! the exit goes through [`crate::bar`]'s session, after the bars. The running
+//! applications, their icons and what the dock does to them are in [`running`].
 //!
 //! The dock is no app bar: a maximized window reaches the bottom of the screen and the
 //! dock steps aside for it, until the pointer touches the bottom edge or the window no
@@ -20,8 +22,8 @@
 //! Under a glass surface a plate carries the acrylic behind the shell ([`glass`]). Hiding
 //! and coming back slide the window and its plate down and up together ([`slide`]).
 //!
-//! The window lives in a thread-local that only the main thread reaches, like the bars,
-//! since the main thread owns it.
+//! The windows live in a thread-local that only the main thread reaches, like the bars,
+//! since the main thread owns them.
 
 mod accent;
 mod changes;
@@ -37,7 +39,7 @@ use std::time::Instant;
 
 use berth_core::core::DockPlacement;
 use berth_core::dock::Slide;
-use berth_core::layout::Rect;
+use berth_core::layout::{MonitorId, Rect};
 use berth_core::settings::Surface;
 use berth_shell::WindowHandle;
 use tauri::{AppHandle, Emitter, Manager};
@@ -50,12 +52,23 @@ pub use glass::{glass_on, retheme, set_shell, ShellRect};
 pub use report::ReportStamp;
 
 thread_local! {
-    /// The dock window once opened; main thread only (see the module docs).
-    static DOCK: RefCell<Option<DockWindow>> = RefCell::default();
+    /// The open dock windows; main thread only (see the module docs).
+    static DOCKS: RefCell<Docks> = RefCell::default();
 }
 
-/// The open dock window.
+/// The open dock windows, one per monitor that has a dock.
+#[derive(Default)]
+struct Docks {
+    windows: Vec<DockWindow>,
+    /// Number of the last window opened; labels count up because monitor identifiers
+    /// are not valid window labels.
+    last: u32,
+}
+
+/// One monitor's dock window.
 struct DockWindow {
+    /// The window's label, `dock-<n>`.
+    label: String,
     handle: WindowHandle,
     /// The placement applied last.
     placement: DockPlacement,
@@ -67,27 +80,46 @@ struct DockWindow {
     clock: Option<Instant>,
 }
 
-/// Opens, moves, shows and hides the dock window so that it matches `placement`, dresses
-/// it for `surface` (its plate follows), then checks the cursor against it. Main thread
-/// only; called by `app::sync_and_publish_later`.
+/// Opens, moves, shows, hides and closes the dock windows so that they match `layout`,
+/// one per monitor that has a dock, dresses them for `surface` (their plates follow),
+/// then checks the cursor against them. Main thread only; called by
+/// `app::sync_and_publish_later`.
 ///
-/// The window is moved twice ([`place`]): the primary monitor may change to one of
-/// another scale, and the move onto it makes the window library keep the window's
-/// logical size.
-pub fn sync_dock(app: &AppHandle, placement: &DockPlacement, surface: Surface) {
-    let previous = DOCK.with_borrow(|dock| dock.as_ref().map(|dock| dock.placement.clone()));
+/// A window is moved twice ([`place`]): its monitor may change scale, and the move onto
+/// it makes the window library keep the window's logical size.
+pub fn sync_docks(app: &AppHandle, layout: &[DockPlacement], surface: Surface) {
+    let previous: Vec<MonitorId> = DOCKS.with_borrow(|docks| {
+        docks
+            .windows
+            .iter()
+            .map(|dock| dock.placement.monitor.clone())
+            .collect()
+    });
+    for monitor in changes::closed(&previous, layout) {
+        close_one(app, &monitor);
+    }
+    for placement in layout {
+        sync_one(app, placement);
+    }
+    with_docks(|dock| dock.follow(app, surface));
+    pointer::apply(app);
+}
+
+/// Brings the dock window of `placement`'s monitor in line with it, opening it first if
+/// the monitor has none yet.
+fn sync_one(app: &AppHandle, placement: &DockPlacement) {
+    let monitor = &placement.monitor;
+    let previous = DOCKS.with_borrow(|docks| docks.get(monitor).map(|d| d.placement.clone()));
     let changes = dock_changes(previous.as_ref(), placement);
-    with_dock(|dock| dock.placement = placement.clone());
+    with_dock(monitor, |dock| dock.placement = placement.clone());
     for change in changes {
         match change {
             DockChange::Create => create(app, placement.clone()),
-            DockChange::Place(_) => with_dock(|dock| place(dock.handle, tuple(dock.at()))),
-            DockChange::Show => with_dock(|dock| dock.show(app, slide::animate())),
-            DockChange::Hide => with_dock(|dock| dock.hide(app, slide::animate())),
+            DockChange::Place(_) => with_dock(monitor, |dock| place(dock.handle, tuple(dock.at()))),
+            DockChange::Show => with_dock(monitor, |dock| dock.show(app, slide::animate())),
+            DockChange::Hide => with_dock(monitor, |dock| dock.hide(app, slide::animate())),
         }
     }
-    with_dock(|dock| dock.follow(app, surface));
-    pointer::apply(app);
 }
 
 /// Event that tells the dock view a menu is shown (`true`) or hidden (`false`).
@@ -97,37 +129,64 @@ pub fn sync_dock(app: &AppHandle, placement: &DockPlacement, surface: Surface) {
 /// menu is open. Only a dock menu sends `true`.
 pub const DOCK_MENU_EVENT: &str = "dock-menu";
 
-/// Tells the dock view whether `open` (a dock menu is shown).
+/// Tells every dock view whether `open` (a dock menu is shown). Only the dock under the
+/// pointer shows a name pill, the others ignore it.
 pub fn menu_open(app: &AppHandle, open: bool) {
-    if let Err(e) = app.emit_to(window::LABEL, DOCK_MENU_EVENT, open) {
-        log::line(&format!("dock menu: {e}"));
+    for label in labels() {
+        if let Err(e) = app.emit_to(label.as_str(), DOCK_MENU_EVENT, open) {
+            log::line(&format!("dock menu: {e}"));
+        }
     }
 }
 
-/// Closes the dock window. Main thread only.
+/// Closes every dock window. Main thread only.
 pub fn close(app: &AppHandle) {
     slide::stop();
-    if let Some(dock) = DOCK.with_borrow_mut(Option::take) {
+    let closed = DOCKS.with_borrow_mut(|docks| std::mem::take(&mut docks.windows));
+    for dock in closed {
+        let label = dock.label.clone();
         drop(dock);
-        destroy(app);
+        destroy(app, &label);
     }
     // With no dock, the watch stops posting.
     pointer::apply(app);
 }
 
-/// Opens the dock window; the changes that follow [`DockChange::Create`] place and show
-/// it.
+/// Closes the dock window of `monitor`, its plate with it.
+fn close_one(app: &AppHandle, monitor: &MonitorId) {
+    let closed = DOCKS.with_borrow_mut(|docks| {
+        let at = docks
+            .windows
+            .iter()
+            .position(|dock| &dock.placement.monitor == monitor)?;
+        Some(docks.windows.remove(at))
+    });
+    if let Some(dock) = closed {
+        let label = dock.label.clone();
+        drop(dock);
+        destroy(app, &label);
+    }
+}
+
+/// Opens the dock window of `placement`'s monitor; the changes that follow
+/// [`DockChange::Create`] place and show it.
 fn create(app: &AppHandle, placement: DockPlacement) {
-    let handle = match window::create(app) {
+    let number = DOCKS.with_borrow_mut(|docks| {
+        docks.last += 1;
+        docks.last
+    });
+    let label = format!("{}{number}", window::LABEL_PREFIX);
+    let handle = match window::create(app, &label) {
         Ok(handle) => handle,
         Err(e) => {
-            log::line(&format!("dock: {e}"));
+            log::line(&format!("dock {label}: {e}"));
             return;
         }
     };
     // Clickable until the view reports its shell (`pointer::click_through`).
-    DOCK.with_borrow_mut(|dock| {
-        *dock = Some(DockWindow {
+    DOCKS.with_borrow_mut(|docks| {
+        docks.windows.push(DockWindow {
+            label,
             handle,
             slide: Slide::settled(!placement.visible),
             clock: None,
@@ -138,19 +197,47 @@ fn create(app: &AppHandle, placement: DockPlacement) {
     pointer::start(app.clone());
 }
 
-fn destroy(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(window::LABEL) {
+fn destroy(app: &AppHandle, label: &str) {
+    if let Some(window) = app.get_webview_window(label) {
         let _ = window.destroy();
     }
 }
 
-/// Runs `f` on the dock window, if it is open.
-fn with_dock(f: impl FnOnce(&mut DockWindow)) {
-    DOCK.with_borrow_mut(|dock| {
-        if let Some(dock) = dock {
+impl Docks {
+    fn get(&self, monitor: &MonitorId) -> Option<&DockWindow> {
+        self.windows
+            .iter()
+            .find(|dock| &dock.placement.monitor == monitor)
+    }
+
+    fn get_mut(&mut self, monitor: &MonitorId) -> Option<&mut DockWindow> {
+        self.windows
+            .iter_mut()
+            .find(|dock| &dock.placement.monitor == monitor)
+    }
+
+    fn by_label(&mut self, label: &str) -> Option<&mut DockWindow> {
+        self.windows.iter_mut().find(|dock| dock.label == label)
+    }
+}
+
+/// The labels of the open dock windows.
+fn labels() -> Vec<String> {
+    DOCKS.with_borrow(|docks| docks.windows.iter().map(|d| d.label.clone()).collect())
+}
+
+/// Runs `f` on the dock window of `monitor`, if it is open.
+fn with_dock(monitor: &MonitorId, f: impl FnOnce(&mut DockWindow)) {
+    DOCKS.with_borrow_mut(|docks| {
+        if let Some(dock) = docks.get_mut(monitor) {
             f(dock);
         }
     });
+}
+
+/// Runs `f` on every open dock window.
+fn with_docks(f: impl FnMut(&mut DockWindow)) {
+    DOCKS.with_borrow_mut(|docks| docks.windows.iter_mut().for_each(f));
 }
 
 fn tuple(rect: Rect) -> (i32, i32, i32, i32) {
