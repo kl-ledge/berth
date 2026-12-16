@@ -11,6 +11,7 @@ import controlCss from "../views/bar/control/control.css?inline";
 import clockCss from "../views/bar/clock/clock.css?inline";
 import trayCss from "../views/bar/tray/tray.css?inline";
 import settingsCss from "../views/settings/settings.css?inline";
+import settingsPageCss from "../views/settings/page.css?inline";
 import { expect, test } from "vitest";
 import { applyBenchTheme, glassRadius, shellShape, useRootGlass, useRootSurface, windowMargin } from "./surface";
 
@@ -143,13 +144,15 @@ test("the search card seen through wears the tiles' fill", () => {
 
 test("the settings card seen through wears the tiles' fill, its title bar, left column, search and groups washes over it", () => {
   const glass = ':root[data-surface="translucent"] .berth-settings[data-glass="on"]';
-  expect(backgroundsOf(settingsCss, glass)).toEqual(["var(--translucent-fill)", "var(--at-card)"]);
+  // The fill, then the pane's opaque base the reduced-transparency rule puts back.
+  expect(backgroundsOf(settingsCss, glass)).toEqual(["var(--translucent-fill)", "var(--at-pane)"]);
   for (const part of [".berth-set-title", ".berth-set-left"]) {
     expect(backgroundsOf(settingsCss, `${glass} ${part}`)).toEqual(["color-mix(in oklab, var(--at-ink) 4%, transparent)"]);
   }
   expect(backgroundsOf(settingsCss, `${glass} .berth-set-search`)).toEqual(["color-mix(in oklab, var(--at-ink) 6%, transparent)"]);
-  // The groups are an ink wash in every surface, never a solid card.
-  expect(backgroundsOf(settingsCss, ".berth-group")).toEqual(["var(--set-group)"]);
+  // The groups are opaque cards, and an ink wash under the glass, never a solid card there.
+  expect(backgroundsOf(settingsPageCss, ".berth-group")).toEqual(["var(--at-card)"]);
+  expect(backgroundsOf(settingsPageCss, `${glass} .berth-group`)).toEqual(["var(--set-group)"]);
   for (const group of settingsCss.matchAll(/--set-group:\s*([^;]+);/g)) expect(group[1]).toMatch(/^#[0-9a-f]{6}[0-9a-f]{2}$/i);
   // Under glass the window is the card alone, at DWM's corner.
   expect(settingsCss).toMatch(/\.berth-settings\[data-glass="on"\] \{[^}]*border-radius: var\(--glass-radius, 8px\);/);

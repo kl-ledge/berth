@@ -179,6 +179,17 @@ test("it opens Configuration when Rust switches the window to a widget page", as
   expect(current()).toEqual(["Météo"]);
 });
 
+test("a jump from Rust clears the search, so the page it opens is in the list", async () => {
+  render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+  fireEvent.change(search(), { target: { value: "dock" } });
+  expect(heading()).toBe("Dock");
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "about", highlight: false } }));
+  await waitFor(() => expect(heading()).toBe("À propos"));
+  expect(search().value).toBe("");
+  expect(current()).toEqual(["À propos"]);
+});
+
 test("starts on the page of its URL", async () => {
   render(<SettingsWindow page="widgets" />);
   await waitFor(() => expect(heading()).toBe("Widgets"));

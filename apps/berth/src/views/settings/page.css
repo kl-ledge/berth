@@ -1,0 +1,81 @@
+/* What every settings page draws (Page, Group), after Reglages.dc.html: a head (breadcrumb,
+   title, subtitle) and cards of rows. The pane (settings.css) pads and scrolls; the page does
+   neither. Loaded before controls.css, whose rows (.berth-seg-row, .berth-accent-row) narrow
+   the row padding. */
+.berth-set-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.berth-set-head h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.berth-set-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--at-ink2);
+}
+
+.berth-crumb {
+  font-size: 12px;
+  color: var(--at-ink2);
+  margin: 0;
+}
+
+/* The page head's p rule would size the breadcrumb at 14 px otherwise. */
+.berth-set-head .berth-crumb {
+  font-size: 12px;
+}
+
+.berth-set-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.berth-caption,
+.berth-row-desc {
+  margin: 0;
+  font-size: 12px;
+  color: var(--at-ink2);
+}
+
+.berth-row-desc {
+  display: block;
+}
+
+.berth-row-desc:empty {
+  display: none;
+}
+
+/* A card of rows: opaque card, hairline; under the glass an ink wash over the window's fill (R2). */
+.berth-group {
+  border-radius: 12px;
+  background: var(--at-card);
+  border: 1px solid var(--at-line);
+}
+
+:root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-group {
+  background: var(--set-group);
+}
+
+.berth-row {
+  box-sizing: border-box;
+  padding: 14px 16px;
+}
+
+.berth-row + .berth-row {
+  border-top: 1px solid var(--at-line);
+}
+
+.berth-row-label {
+  display: block;
+  font-size: 14px;
+}

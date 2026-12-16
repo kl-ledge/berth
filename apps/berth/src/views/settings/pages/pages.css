@@ -137,7 +137,7 @@
 /* The Windows page's list of shortcuts: label left, keys right (mockup `winKeys`). */
 .berth-keys {
   margin: 0;
-  padding: 6px 14px;
+  padding: 6px 16px;
   list-style: none;
 }
 

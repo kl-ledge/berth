@@ -1,6 +1,6 @@
 /* The settings window, after docs/mockups/motion-menus/Reglages.dc.html: card 1200 × 800,
    a 48 px title bar over a 480 px left column (preview, help, part list) and the page pane;
-   groups radius 12. */
+   the pages' head and cards of rows are in page.css. */
 :root[data-theme="dark"] {
   --set-group: #f3eee60a;
   --set-wall: linear-gradient(135deg, #2b2f3a, #1b1d24);
@@ -27,8 +27,8 @@
 /* Surfaces (ADR 0004): the settings window wears the « Transparence » glass as the popups
    do (Rust's `popup.rs`). While Rust reports it on (`data-glass`), the window is the card
    alone at DWM's 8 px corner, and the card wears the tiles' fill; the title bar, the left column
-   and the search become washes of the ink over it instead of solid fills, and the groups are washes already
-   (`--set-group`). Without the glass the card stays as it was. */
+   and the search become washes of the ink over it instead of solid fills, and the groups
+   (page.css) wear `--set-group`. Without the glass the card stays as it was. */
 .berth-settings[data-glass="on"] {
   border-radius: var(--glass-radius, 8px);
 }
@@ -49,7 +49,7 @@
 /* Transparency effects off: DWM draws the acrylic's flat colour, the card its full base. */
 @media (prefers-reduced-transparency: reduce) {
   :root[data-surface="translucent"] .berth-settings[data-glass="on"] {
-    background: var(--at-card);
+    background: var(--at-pane);
   }
 }
 
@@ -377,70 +377,4 @@
   from {
     opacity: 0;
   }
-}
-
-.berth-set-head {
-  flex: none;
-  padding: 22px 26px 14px;
-}
-
-.berth-set-head h1 {
-  margin: 0;
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.berth-set-head p,
-.berth-caption,
-.berth-row-desc {
-  margin: 0;
-  color: var(--at-ink2);
-}
-
-.berth-set-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  /* 2 px on top keep the coral ring of a selected card inside the scroll box. */
-  padding: 2px 26px 22px;
-  /* WebView2 draws a light classic scrollbar otherwise. */
-  scrollbar-width: thin;
-  scrollbar-color: var(--at-line3) transparent;
-}
-
-.berth-caption,
-.berth-row-desc {
-  font-size: 12px;
-}
-
-.berth-row-desc {
-  display: block;
-}
-
-.berth-row-desc:empty {
-  display: none;
-}
-
-.berth-group {
-  border-radius: 12px;
-  background: var(--set-group);
-  border: 1px solid var(--at-line2);
-}
-
-.berth-row {
-  box-sizing: border-box;
-  padding: 12px 14px;
-}
-
-.berth-row + .berth-row {
-  border-top: 1px solid var(--at-line2);
-}
-
-.berth-row-label {
-  display: block;
 }

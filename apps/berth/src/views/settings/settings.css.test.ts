@@ -1,10 +1,13 @@
 import { expect, test } from "vitest";
 import css from "./settings.css?inline";
+import controlsCss from "./controls/controls.css?inline";
+import pageCss from "./page.css?inline";
+import pagesCss from "./pages/pages.css?inline";
 
-/** The declarations of the first rule whose selector is exactly `selector`. */
-function body(selector: string): string {
+/** The declarations of the first rule whose selector is exactly `selector`, in `sheet` (the window's by default). */
+function body(selector: string, sheet: string = css): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?:^|\\}|\\*/)\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+  return new RegExp(`(?:^|\\}|\\*/)\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(sheet)?.[1] ?? "";
 }
 
 /** The body of the `@keyframes name` block. */
@@ -38,4 +41,37 @@ test("the rows, chips, search and columns keep the mockup's sizes", () => {
   expect(body(".berth-set-search")).toContain("width: 380px");
   expect(body(".berth-set-left")).toContain("overflow-y: auto");
   expect(body(".berth-settings")).toContain("grid-template-columns: 480px minmax(0, 1fr)");
+});
+
+test("the pages are cards of rows, as in the mockup", () => {
+  const group = body(".berth-group", pageCss);
+  expect(group).toMatch(/background: var\(--at-card\)/);
+  expect(group).toContain("border: 1px solid var(--at-line);");
+  expect(group).toContain("border-radius: 12px");
+  expect(body(".berth-row", pageCss)).toContain("padding: 14px 16px");
+  expect(body(".berth-row + .berth-row", pageCss)).toContain("border-top: 1px solid var(--at-line);");
+  expect(body(".berth-row-label", pageCss)).toContain("font-size: 14px");
+  expect(body(':root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-group', pageCss)).toContain("background: var(--set-group)");
+  expect(body(".berth-switch-row", controlsCss)).toContain("padding: 14px 16px");
+  expect(body(".berth-keys", pagesCss)).toContain("padding: 6px 16px");
+});
+
+test("the page head sits in the pane's padding, and only the pane scrolls", () => {
+  const head = body(".berth-set-head", pageCss);
+  expect(head).toContain("flex-direction: column");
+  expect(head).toContain("gap: 4px");
+  expect(head).not.toContain("padding");
+  const title = body(".berth-set-head h1", pageCss);
+  expect(title).toContain("font-size: 26px");
+  expect(title).toContain("line-height: 1.15");
+  expect(title).toContain("font-weight: 600");
+  expect(body(".berth-set-head p", pageCss)).toContain("font-size: 14px");
+  const crumb = body(".berth-crumb", pageCss);
+  expect(crumb).toContain("font-size: 12px");
+  expect(crumb).toContain("margin: 0");
+  const pageBody = body(".berth-set-body", pageCss);
+  expect(pageBody).toContain("gap: 18px");
+  expect(pageBody).not.toMatch(/overflow|padding/);
+  // The page rules live with the pages; the window's sheet keeps its frame and the part list.
+  expect(css).not.toMatch(/\.berth-(set-head|set-body|group|row)\b/);
 });

@@ -14,6 +14,7 @@ import { searchParts } from "./parts";
 import { ScreenPreview } from "./preview/ScreenPreview";
 import { TitleBar } from "./TitleBar";
 import "./settings.css";
+import "./page.css";
 import "./controls/controls.css";
 import "./controls/picker.css";
 import "./pages/pages.css";
@@ -59,6 +60,8 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
     const unlisten = listen<unknown>(SETTINGS_PAGE_EVENT, (event) => {
       const jump = parseSettingsJump(event.payload);
       if (!jump) return;
+      // A query would hide the page Rust opens from the part list.
+      setQuery("");
       setPage(jump.page);
       setOpening((n) => n + 1);
       if (jump.highlight) light();
