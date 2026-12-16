@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { intents, type SettingsPage } from "../../lib/ipc";
 import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
@@ -49,6 +49,15 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
   // window is only hidden between two of them.
   const [opening, setOpening] = useState(0);
   const [query, setQuery] = useState("");
+  const main = useRef<HTMLElement>(null);
+
+  // The pane is the same element for every page: back to the top at each change, and a lit jump scrolls its target card in.
+  useLayoutEffect(() => {
+    const pane = main.current;
+    if (!pane) return;
+    pane.scrollTop = 0;
+    if (lit) pane.querySelector("[data-target]")?.scrollIntoView({ block: "nearest" });
+  }, [page, key]); // eslint-disable-line react-hooks/exhaustive-deps -- `lit` only matters when the key moves with it
 
   // A page chosen by hand (preview, part list, search) is not the one a widget menu asked for: the light goes out.
   const select = (next: SettingsPage) => {
@@ -84,7 +93,7 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
         <p className="berth-set-help">Cliquez une partie de l&apos;écran pour la régler. L&apos;aperçu suit chaque changement.</p>
         <PartList page={page} query={query} snapshot={snapshot ?? undefined} onSelect={select} />
       </div>
-      <main className="berth-set-main">
+      <main className="berth-set-main" ref={main}>
         <div className="berth-set-pane" key={`${page}:${key}`} data-highlight={lit ? "on" : undefined}>
           <PageView page={page} snapshot={snapshot ?? undefined} opening={opening} />
         </div>

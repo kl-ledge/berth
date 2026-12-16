@@ -47,7 +47,12 @@ vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ minimize }
 
 import { SETTINGS_PAGE_EVENT, SettingsWindow } from "./SettingsWindow";
 
+const scrollIntoView = vi.fn();
+
 beforeEach(() => {
+  // jsdom has no layout, so no scrollIntoView.
+  Element.prototype.scrollIntoView = scrollIntoView;
+  scrollIntoView.mockClear();
   minimize.mockClear();
   handlers.clear();
   windowEvents.clear();
@@ -375,4 +380,22 @@ test("the card is see-through only once Rust says the window's glass is on", asy
   expect(card()?.getAttribute("data-glass")).toBe("on");
   act(() => windowEvents.get("popup-glass")?.({ payload: false }));
   expect(card()?.getAttribute("data-glass")).toBeNull();
+});
+
+test("a page change puts the pane back at the top, and a lit jump brings its target card into view", async () => {
+  const { container } = render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  const main = container.querySelector(".berth-set-main") as HTMLElement;
+  main.scrollTop = 300;
+  fireEvent.click(screen.getByRole("button", { name: "Fenêtres" }));
+  await waitFor(() => expect(heading()).toBe("Fenêtres"));
+  expect(main.scrollTop).toBe(0);
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  main.scrollTop = 300;
+  await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+  await waitFor(() => expect(heading()).toBe("Météo"));
+  expect(main.scrollTop).toBe(0);
+  expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  expect(scrollIntoView.mock.contexts[0]).toBe(container.querySelector("[data-target]"));
 });
