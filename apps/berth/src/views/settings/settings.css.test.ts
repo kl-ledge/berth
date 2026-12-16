@@ -119,3 +119,8 @@ test("the part list's buttons beat the window's font reset", () => {
   expect(body(".berth-settings .berth-part-group", partCss)).toContain("font-size: 11px");
   expect(body(".berth-settings .berth-part-sub", partCss)).toContain("font-size: 13px");
 });
+
+test("the scoped sub-row rule carries the size only, so the hover wash is not undone", () => {
+  expect(body(".berth-settings .berth-part-sub", partCss)).not.toContain("background");
+  expect(partCss.indexOf("\n.berth-part-sub {")).toBeLessThan(partCss.indexOf(".berth-part:hover,\n.berth-part-sub:hover"));
+});
