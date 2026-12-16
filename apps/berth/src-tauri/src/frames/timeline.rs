@@ -66,6 +66,12 @@ impl<F> Timeline<F> {
         }
     }
 
+    /// Whether the due entry under `key` was stopped, or replaced by a newer one, since
+    /// [`Timeline::take_due`]: its step must not run.
+    pub(crate) fn cancelled(&self, key: &'static str) -> bool {
+        self.stopped.contains(&key) || self.entries.iter().any(|(k, ..)| *k == key)
+    }
+
     /// Closes the frame [`Timeline::take_due`] opened.
     pub(crate) fn finish_frame(&mut self) {
         self.in_frame = false;
@@ -187,5 +193,29 @@ mod tests {
         line.put_back(key, start, old);
         line.finish_frame();
         assert_eq!(line.take_due(t0 + ms(20))[0].3, 2);
+    }
+
+    #[test]
+    fn a_key_stopped_before_its_turn_is_not_stepped() {
+        let t0 = Instant::now();
+        let mut line = Timeline::new();
+        line.insert("a", t0, 1);
+        line.insert("b", t0, 2);
+        let due = line.take_due(t0 + ms(16));
+        assert!(!line.cancelled("a") && !line.cancelled("b"));
+        line.remove("b"); // a's step stopped b
+        assert!(!line.cancelled("a"));
+        assert!(line.cancelled("b"));
+        drop(due);
+    }
+
+    #[test]
+    fn a_key_restarted_before_its_turn_is_not_stepped_with_the_old_step() {
+        let t0 = Instant::now();
+        let mut line = Timeline::new();
+        line.insert("b", t0, 1);
+        let _due = line.take_due(t0 + ms(16));
+        line.insert("b", t0 + ms(16), 2);
+        assert!(line.cancelled("b"));
     }
 }

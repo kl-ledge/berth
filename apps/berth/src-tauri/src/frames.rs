@@ -102,6 +102,10 @@ fn frame(app: &AppHandle) {
     let now = Instant::now();
     let due = LOOP.with_borrow_mut(|l| l.line.take_due(now));
     for (key, elapsed, start, mut step) in due {
+        // An earlier step may have stopped or restarted this key: no late step.
+        if LOOP.with_borrow(|l| l.line.cancelled(key)) {
+            continue;
+        }
         if step(app, elapsed) {
             LOOP.with_borrow_mut(|l| l.line.put_back(key, start, step));
         }
