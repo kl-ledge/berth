@@ -81,7 +81,10 @@ pub fn level(app: &AppHandle) -> MotionLevel;   // settings' Motion + berth_shel
 pub fn animate(app: &AppHandle, key: &'static str, step: impl FnMut(&AppHandle, f64) -> bool + 'static);
                                                 // step(app, elapsed_ms since this key started); false ends it; same key replaces
 pub fn stop(key: &'static str);                 // main thread only
-// popup.rs (+ popup/motion.rs)
+pub fn ticking() -> bool;                       // main thread only; whether the frame thread runs
+                                                // animate drops the animation without a step when the frame thread can't start;
+                                                // callers set their final state (check ticking() right after animate)
+// popup.rs (+ popup/motion.rs; shown, leave, out_done live in popup/leave.rs, re-exported from popup)
 pub const POPUP_SHOWN_EVENT: &str = "berth://popup-shown";   // payload PopupShown
 pub const POPUP_OUT_EVENT: &str = "berth://popup-out";       // payload: token u32
 #[derive(Serialize)] #[serde(rename_all = "camelCase")]
@@ -359,7 +362,7 @@ Spec lot A §5: replaces `plate_dress` / `Plate::set_fill`.
 
 - [ ] **Step 1:** Full gate green: `tools/check.sh` (or each command of the Global Constraints, with counts).
 - [ ] **Step 2:** Debug build on the bench, the owner warned, `bt idle 120` before each action. For Animations = Comme Windows (full), Réduites, Aucune, at Transparence 0 and 100: open and close the Berth menu, an application menu, « Fenêtre », the tray list, the control center (move the volume by click and by drag), the clock panel (open, change month), a tile's menu, a dock app's menu, the dock background's menu, the dock previews; for each, « entre depuis son ancre », « sort en un mouvement », « fondu seul » or « instantané » as the spec's table asks; a fast second opening during an exit (Review Focus 1); Escape and a click outside.
-- [ ] **Step 3:** Placement: drag a window to the left edge, a corner, the top, with Ctrl (the zones over the frame), at Transparence 0, 50, 100, both themes, accent Corail then Bleu; on the 150 % portrait screen (radius and stroke scaled); each level. Note any stutter of the frame at 4K under full (it is repainted at each frame of its 160 ms).
+- [ ] **Step 3:** Placement: drag a window to the left edge, a corner, the top, with Ctrl (the zones over the frame), at Transparence 0, 50, 100, both themes, accent Corail then Bleu; on the 150 % portrait screen (radius and stroke scaled); each level. Note any stutter of the frame at 4K under full (it is repainted at each frame of its 160 ms). Measure the frame timing on a 4K half zone under full (it reallocates and repaints at each frame of the .94→1 scale); fallback if it stutters: fade only, no scale, above an area threshold.
 - [ ] **Step 4:** Record « respecte / ne respecte pas / sans objet » per case in `docs/recette/motion-lot-a.md`; ask the owner to look at the previews' pictures landing after their cards.
 - [ ] **Step 5: Commit** `docs: record the motion lot A bench`.
 

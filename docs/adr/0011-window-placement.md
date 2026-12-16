@@ -90,6 +90,8 @@ This replaces the plate of Ruling 12 and its dress after the « Transparence » 
 - **How it appears.** In `DUR_GHOST_MS` = 160 ms ease-out under `full`: a fade from 0 and `scale(.94)` → 1 about the place's centre; a fade of `DUR_FADE_MS` = 150 ms only under `reduced`; at once under `none` (`placement/ghost.rs`, stepped by the one frame loop under the key `placement-ghost`). Going from one zone to another, it appears again at the new place. Hiding is instant. A fade sends Windows the blend alone; the pixels go again only for a new size or style, or after the frame was hidden.
 - **Ctrl.** As before, it stands just under the zone layer while Ctrl is held, and just under the dragged window otherwise; Ctrl pressed or released only moves it in the z-order.
 - **Bench.** Its title is « Berth placement » (`ACCENT_FRAME_TITLE`), which the bench's window lister shows instead of « Berth plate » for the preview.
+- **A refused frame.** If Windows refuses `AccentFrame::open`, the refusal is logged once and not tried again before the drag ends (`placement::preview::drag_ended`), so a pointer move neither retries nor logs.
+- **One frame loop, one exception.** The appearance runs on the one frame loop (`crate::frames`), as the spec asks (« une seule boucle »). The dock's slide (`dock/slide.rs`, ADR 0012) keeps its own `dock-slide` thread: it predates the loop, holds during a drag or the magnifier, and moves two windows in one batch, all tested as they are. It stays until lot B, whose glide is paced like it, decides whether both move onto `frames`; until then two DWM-paced threads may run at once, only while the dock slides.
 
 ### Drop zones under Ctrl (lot 6 bis)
 

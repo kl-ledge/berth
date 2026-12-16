@@ -181,3 +181,11 @@ Status: built on `feat/motion-menus` (spec lot A § 2), not yet seen by the owne
 - **Decision: tokens, not timers alone.** Each leave takes a fresh token (`popup/motion.rs`). A popup shown again during its leave cancels it, and the old leave's deadline or a late `popup_out_done` then hides nothing, since only the current token hides. A leaving popup asked to leave again keeps its first token.
 - **Decision: the view is told where it opens.** `popup::shown` sends `berth://popup-shown` with the anchor, in physical pixels from the window's top-left and clamped inside it, only when the view must know: it was hidden or leaving, the opening has no key, or the key changed.
 - **Consequences.** `popup_out_done` is granted to the windows that call it only (`menu` through `dock-menu.json`, `panel`, `preview`), never through `default.json`.
+
+## Glass fades, it does not move (2026-12-16, motion lot A, interim)
+
+Status: built on `feat/motion-menus`, interim until the A1 bench (lot A plan, Task 1) has measured the glass around a moving card.
+
+- **Context.** DWM's blur is the window's, not the card's: a card that grows, rises or sinks inside a translucent window moves against a glass that stays still, and its edge shows the window's rectangle during the movement. Whether that reads well is not measured yet.
+- **Decision: `GLASS_MOVES=no` for now.** Above « Transparence » 0 (`data-surface="translucent"`), the menus, the bar's panels and the dock preview only fade, in and out, under the motion level `full`; nothing scales or slides. The preview's window cards keep their rise, which happens inside the card. At 0 (opaque) the cards pop, rise and sink as the spec's table asks.
+- **Where the switch lives.** In `apps/berth/src/styles/motion.css`, the « Glass switch » rules on `:root[data-surface="translucent"][data-motion="full"]` (`berth-fade-in` / `berth-fade-out`, the preview's exit included); `apps/berth/src/lib/motion.css.test.ts` pins them. Going to `GLASS_MOVES=yes` after the bench means removing those rules; no Rust changes.
