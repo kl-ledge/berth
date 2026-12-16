@@ -12,75 +12,27 @@ use berth_core::layout::{InstanceId, Placed, Rect};
 use berth_core::motion::MotionLevel;
 use berth_core::settings::Surface;
 use berth_shell::{Corners, WindowHandle};
-use serde::{Deserialize, Serialize};
 
 use crate::surface;
-use tauri::{
-    AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
-};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 pub(crate) mod birth;
 pub(crate) mod glide;
 mod leaving;
 mod pending;
+mod settings;
 mod tiles;
 mod tween;
 
 use birth::Born;
 pub use pending::TileMotion;
+pub(crate) use settings::SETTINGS_LABEL;
+pub use settings::{
+    close_settings, open_settings, open_settings_later, SettingsJump, SettingsPage,
+};
 pub use tiles::Tiles;
 
 const TILE_PREFIX: &str = "tile-";
-/// Label of the settings window.
-pub(crate) const SETTINGS_LABEL: &str = "settings";
-
-/// Event that switches the open settings window to another page; its payload is the page.
-const SETTINGS_PAGE_EVENT: &str = "berth://settings-page";
-
-/// A page of the settings window.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SettingsPage {
-    /// Surfaces.
-    #[default]
-    Appearance,
-    /// Top bar size.
-    TopBar,
-    /// Dock size, spacing and magnification.
-    Dock,
-    /// Widget scale, lock, gallery.
-    Widgets,
-    /// The weather widget's place.
-    Weather,
-    /// The aircraft widget's position, radius and key.
-    Aircraft,
-    /// The League of Legends widget's queue.
-    Lol,
-    /// Behaviour around other windows: fullscreen.
-    Windows,
-    /// Start with Windows, quit.
-    General,
-    /// Version.
-    About,
-}
-
-impl SettingsPage {
-    fn as_str(self) -> &'static str {
-        match self {
-            SettingsPage::Appearance => "appearance",
-            SettingsPage::TopBar => "topbar",
-            SettingsPage::Dock => "dock",
-            SettingsPage::Widgets => "widgets",
-            SettingsPage::Weather => "weather",
-            SettingsPage::Aircraft => "aircraft",
-            SettingsPage::Lol => "lol",
-            SettingsPage::Windows => "windows",
-            SettingsPage::General => "general",
-            SettingsPage::About => "about",
-        }
-    }
-}
-
 /// Label of a tile window.
 fn tile_label(id: InstanceId) -> String {
     format!("{TILE_PREFIX}{}", id.0)
@@ -208,96 +160,6 @@ pub(crate) fn native_handle(window: &WebviewWindow) -> tauri::Result<WindowHandl
     Ok(WindowHandle(window.hwnd()?.0 as isize))
 }
 
-/// What [`open_settings`] does with the settings window.
-#[derive(Debug, PartialEq, Eq)]
-enum SettingsOpening {
-    /// Create it on this page.
-    Create(SettingsPage),
-    /// Show and focus the existing window; switch it to this page, if any.
-    Show(Option<SettingsPage>),
-}
-
-/// A new window opens on `page` (Appearance by default); an open one switches to
-/// `page`, or keeps its own without one.
-fn settings_opening(exists: bool, page: Option<SettingsPage>) -> SettingsOpening {
-    if exists {
-        SettingsOpening::Show(page)
-    } else {
-        SettingsOpening::Create(page.unwrap_or_default())
-    }
-}
-
-/// Shows and focuses the settings window on `page`, creating it if needed (see
-/// [`settings_opening`]). The window is frameless and transparent: the view draws
-/// a card with rounded corners. Main thread only.
-pub fn open_settings(app: &AppHandle, page: Option<SettingsPage>) {
-    let window = app.get_webview_window(SETTINGS_LABEL);
-    match settings_opening(window.is_some(), page) {
-        SettingsOpening::Show(page) => {
-            let Some(window) = window else { return };
-            if let Some(page) = page {
-                if let Err(e) = window.emit_to(SETTINGS_LABEL, SETTINGS_PAGE_EVENT, page) {
-                    crate::log::line(&format!("settings window: {e}"));
-                }
-            }
-            let _ = window.unminimize();
-            let _ = window.show();
-            let _ = window.set_focus();
-        }
-        SettingsOpening::Create(page) => {
-            if let Err(e) = create_settings(app, page) {
-                crate::log::line(&format!("settings window: {e}"));
-            }
-        }
-    }
-}
-
-/// Opens the settings window, focused, on `page`, dressed for the « Transparence »
-/// slider as the popups are (`popup::follow`, at every sync after). Closing it (Alt+F4
-/// included) only hides it, so that it reopens where it was.
-fn create_settings(app: &AppHandle, page: SettingsPage) -> tauri::Result<()> {
-    let url = WebviewUrl::App(
-        format!(
-            "index.html?view=settings&page={}{}",
-            page.as_str(),
-            surface::theme_query(None)
-        )
-        .into(),
-    );
-    let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, url)
-        .title("Réglages de Berth")
-        .inner_size(780.0, 500.0)
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .resizable(false)
-        .maximizable(false)
-        .center()
-        .focused(true)
-        .build()?;
-    crate::popup::follow(app, SETTINGS_LABEL, crate::popup::current_surface(app));
-    let hidden = window.clone();
-    window.on_window_event(move |event| {
-        if let WindowEvent::CloseRequested { api, .. } = event {
-            api.prevent_close();
-            let _ = hidden.hide();
-        }
-    });
-    Ok(())
-}
-
-/// Hides the settings window. Main thread only.
-pub fn close_settings(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(SETTINGS_LABEL) {
-        let _ = window.hide();
-    }
-}
-
-/// Posts [`open_settings`] to the main thread.
-pub fn open_settings_later(app: &AppHandle, page: Option<SettingsPage>) {
-    later(app, "settings window", move |app| open_settings(app, page));
-}
-
 /// Posts `f` to the main thread; a failure to post is logged after `prefix`, the
 /// caller's own log prefix.
 pub fn later(app: &AppHandle, prefix: &'static str, f: impl FnOnce(&AppHandle) + Send + 'static) {
@@ -306,6 +168,3 @@ pub fn later(app: &AppHandle, prefix: &'static str, f: impl FnOnce(&AppHandle) +
         crate::log::line(&format!("{prefix}: {e}"));
     }
 }
-
-#[cfg(test)]
-mod tests;
