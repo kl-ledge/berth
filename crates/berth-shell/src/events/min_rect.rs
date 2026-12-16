@@ -104,9 +104,9 @@ fn monitor_bounds(window: HWND) -> Option<(i32, i32, i32, i32)> {
 }
 
 /// Whether a non-null lParam may be read, given `InSendMessageEx`'s flags: sent
-/// (`SendMessage`, the sender blocked until the answer), and not yet replied to (after `ReplyMessage` the sender runs on and its
-/// `SHELLHOOKINFO` may be gone). Posted or notified messages carry a pointer nobody keeps
-/// alive for us.
+/// (`SendMessage`, the sender blocked until the answer), and not yet replied to (after
+/// `ReplyMessage` the sender runs on and its `SHELLHOOKINFO` may be gone). Posted or
+/// notified messages carry a pointer nobody keeps alive for us.
 /// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-insendmessageex>
 fn readable(flags: u32) -> bool {
     flags & (ISMEX_SEND | ISMEX_REPLIED) == ISMEX_SEND
