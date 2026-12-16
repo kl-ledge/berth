@@ -19,6 +19,8 @@
 #[cfg(windows)]
 mod accent;
 #[cfg(windows)]
+mod accent_frame;
+#[cfg(windows)]
 mod activation;
 #[cfg(windows)]
 mod app_info;
@@ -73,6 +75,8 @@ mod keyboard_hook;
 #[cfg(windows)]
 mod launch;
 #[cfg(windows)]
+mod layered;
+#[cfg(windows)]
 mod log;
 #[cfg(windows)]
 mod media;
@@ -124,6 +128,8 @@ mod zone_layer;
 
 #[cfg(windows)]
 pub use accent::{set_accent, Accent};
+#[cfg(windows)]
+pub use accent_frame::{paint_frame, AccentFrame, FrameStyle, TITLE as ACCENT_FRAME_TITLE};
 #[cfg(windows)]
 pub use activation::set_no_activate;
 #[cfg(windows)]
