@@ -89,6 +89,51 @@ test("Escape closes the gallery", async () => {
   expect(callsTo("close_gallery")).toEqual([["close_gallery"]]);
 });
 
+test("a double click on Ajouter adds one tile", async () => {
+  render(<GalleryWindow count={0} />);
+  await waitFor(() => expect(cards()).toHaveLength(8));
+  const add = within(screen.getByRole("group", { name: "Météo" })).getByRole("button", { name: "Ajouter" });
+  fireEvent.click(add);
+  fireEvent.click(add);
+  expect(callsTo("gallery_add")).toHaveLength(1);
+});
+
+test("after a refusal for lack of room, Ajouter can be tried again", async () => {
+  invoke.mockImplementation((name: string) => {
+    if (name === "get_snapshot") return Promise.resolve(fixture);
+    return name === "gallery_add" ? Promise.reject("noRoom") : Promise.resolve(undefined);
+  });
+  render(<GalleryWindow count={0} />);
+  await waitFor(() => expect(cards()).toHaveLength(8));
+  const weather = screen.getByRole("group", { name: "Météo" });
+  await act(async () => fireEvent.click(within(weather).getByRole("button", { name: "Ajouter" })));
+  await act(async () => fireEvent.click(within(weather).getByRole("button", { name: "Ajouter" })));
+  expect(callsTo("gallery_add")).toHaveLength(2);
+});
+
+test("a new opening lets Ajouter add again", async () => {
+  invoke.mockImplementation((name: string) => {
+    if (name === "get_snapshot") return Promise.resolve(fixture);
+    // The add stays pending, as while Rust closes the gallery.
+    return name === "gallery_add" ? new Promise(() => undefined) : Promise.resolve(undefined);
+  });
+  render(<GalleryWindow count={0} />);
+  await waitFor(() => expect(callsTo("show_gallery")).toHaveLength(1));
+  fireEvent.click(within(screen.getByRole("group", { name: "Météo" })).getByRole("button", { name: "Ajouter" }));
+  act(() => handlers.get(GALLERY_EVENT)?.({ payload: { count: 1 } }));
+  await waitFor(() => expect(callsTo("show_gallery")).toHaveLength(2));
+  fireEvent.click(within(screen.getByRole("group", { name: "Météo" })).getByRole("button", { name: "Ajouter" }));
+  expect(callsTo("gallery_add")).toHaveLength(2);
+});
+
+test("Escape closes the gallery when the focus is outside the card", async () => {
+  render(<GalleryWindow count={0} />);
+  await screen.findAllByRole("button", { name: "Ajouter" });
+  (document.activeElement as HTMLElement | null)?.blur();
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(callsTo("close_gallery")).toEqual([["close_gallery"]]);
+});
+
 test("a new opening event redraws and shows again with its count", async () => {
   invoke.mockImplementation((name: string) => {
     if (name === "get_snapshot") return Promise.resolve(fixture);

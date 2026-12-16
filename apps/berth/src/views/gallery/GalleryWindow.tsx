@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { intents } from "../../lib/ipc";
 import { useRootAccent } from "../../lib/accent";
 import { useRootMotion } from "../../lib/motion";
@@ -23,7 +23,7 @@ function isOpening(payload: unknown): payload is { count: number } {
  * URL's `count` first, then {@link GALLERY_EVENT}); once it listens and has the snapshot
  * (theme, surface, motion), the view asks to be shown with its card's size, and Rust fits
  * the window above the dock. The card rises from the dock ({@link usePopupMotion}) and is
- * redrawn afresh at each opening.
+ * redrawn afresh at each opening. Escape, wherever the focus is in the window, closes it.
  * @param props - `count` of the first opening.
  * @returns The gallery of the latest opening.
  */
@@ -83,14 +83,21 @@ export function GalleryWindow({ count: initial }: { count: number }) {
     void intents.showGallery(count, size).catch((error: unknown) => console.error("show_gallery failed", error));
   }, [count, drawn, listening, motion.listening]);
 
-  const close = useCallback(() => {
-    void intents.closeGallery().catch((error: unknown) => console.error("close_gallery failed", error));
+  useEffect(() => {
+    // On the window, not the card: Escape closes the gallery wherever its focus is.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      void intents.closeGallery().catch((error: unknown) => console.error("close_gallery failed", error));
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const { style, ...frameProps } = motion.frameProps;
   return (
     <div ref={frame} data-glass={glass ? "on" : undefined} {...frameProps} style={{ ...style, "--glass-radius": glassRadius(100) } as CSSProperties}>
-      {drawn ? <Gallery key={count} onClose={close} /> : null}
+      {drawn ? <Gallery key={count} /> : null}
     </div>
   );
 }
