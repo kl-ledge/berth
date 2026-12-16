@@ -38,7 +38,7 @@ pub fn shell_width(items: &[DockItemView], dock_pct: u16, gap: u16) -> f64 {
     2.0 * SHELL_PAD_X + content + gaps
 }
 
-fn physical(logical: f64, monitor: &MonitorInfo) -> i32 {
+pub(super) fn physical(logical: f64, monitor: &MonitorInfo) -> i32 {
     (logical * monitor.dpi_scale).round() as i32
 }
 
