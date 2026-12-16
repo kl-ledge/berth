@@ -10,6 +10,8 @@
 //! Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-registershellhookwindow>
 //! (`HSHELL_GETMINRECT`: lParam is a pointer to a `SHELLHOOKINFO`).
 
+use std::ptr;
+
 use windows::Win32::Foundation::{HWND, LRESULT, RECT};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
@@ -57,28 +59,32 @@ pub(super) fn on_get_min_rect(lparam: isize) -> LRESULT {
     }
     // SAFETY: no pointer is passed; the call only reports how the current message came.
     let flags = unsafe { InSendMessageEx(None) };
-    if !readable(lparam, flags) {
+    if !readable(flags) {
         return LRESULT(0);
     }
+    let info = lparam as *mut SHELLHOOKINFO;
     // SAFETY: Learn documents lParam of HSHELL_GETMINRECT as a pointer to a SHELLHOOKINFO
-    // the shell reads back; `readable` checked it is non-null and that its sender is
-    // blocked in SendMessage until this procedure returns, so the struct is alive and no
-    // other code touches it meanwhile. Whether Windows' pointer is readable in this
-    // process is what the bench spike (motion lot B, Task 1) records.
-    let info = unsafe { &mut *(lparam as *mut SHELLHOOKINFO) };
-    let Some(monitor) = monitor_bounds(info.hwnd) else {
+    // the shell reads back; it is non-null and `readable` checked that its sender is
+    // blocked in SendMessage until this procedure returns, so the struct is alive. Read by
+    // value, unaligned, and no reference is kept across the source call. Whether Windows'
+    // pointer is readable in this process is what the bench spike (motion lot B, Task 1)
+    // records.
+    let window = unsafe { ptr::addr_of!((*info).hwnd).read_unaligned() };
+    let Some(monitor) = monitor_bounds(window) else {
         return LRESULT(0);
     };
     let query = MinRectQuery {
-        window: WindowHandle(info.hwnd.0 as isize),
+        window: WindowHandle(window.0 as isize),
         monitor,
     };
     let answer = MIN_RECT.with_borrow(|source| source.as_ref().and_then(|ask| ask(query)));
-    if fill(info, answer) {
-        ANSWERED
-    } else {
-        LRESULT(0)
-    }
+    let Some(rc) = fill(answer) else {
+        return LRESULT(0);
+    };
+    // SAFETY: the same struct as above, its sender still blocked; only `rc` is written,
+    // unaligned, by value.
+    unsafe { ptr::addr_of_mut!((*info).rc).write_unaligned(rc) };
+    ANSWERED
 }
 
 /// Bounds of the monitor nearest to `window`; `None` when Windows does not describe it.
@@ -97,13 +103,13 @@ fn monitor_bounds(window: HWND) -> Option<(i32, i32, i32, i32)> {
         .then(|| rect_tuple(&info.rcMonitor))
 }
 
-/// Whether lParam may be read: non-null, sent (`SendMessage`, the sender blocked until the
-/// answer), and not yet replied to (after `ReplyMessage` the sender runs on and its
+/// Whether a non-null lParam may be read, given `InSendMessageEx`'s flags: sent
+/// (`SendMessage`, the sender blocked until the answer), and not yet replied to (after `ReplyMessage` the sender runs on and its
 /// `SHELLHOOKINFO` may be gone). Posted or notified messages carry a pointer nobody keeps
 /// alive for us.
 /// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-insendmessageex>
-fn readable(lparam: isize, flags: u32) -> bool {
-    lparam != 0 && flags & (ISMEX_SEND | ISMEX_REPLIED) == ISMEX_SEND
+fn readable(flags: u32) -> bool {
+    flags & (ISMEX_SEND | ISMEX_REPLIED) == ISMEX_SEND
 }
 
 /// `(x, y, w, h)` as the edges a `RECT` holds.
@@ -116,15 +122,9 @@ fn edges((x, y, w, h): (i32, i32, i32, i32)) -> RECT {
     }
 }
 
-/// Writes the answer into `info.rc`; true when there was one to write.
-fn fill(info: &mut SHELLHOOKINFO, answer: Option<(i32, i32, i32, i32)>) -> bool {
-    match answer {
-        Some(rect) => {
-            info.rc = edges(rect);
-            true
-        }
-        None => false,
-    }
+/// The `rc` to write back for the source's answer; `None` leaves `rc` untouched.
+fn fill(answer: Option<(i32, i32, i32, i32)>) -> Option<RECT> {
+    answer.map(edges)
 }
 
 #[cfg(test)]
@@ -147,30 +147,17 @@ mod tests {
 
     #[test]
     fn fill_writes_only_an_answer() {
-        let before = RECT {
-            left: 1,
-            top: 2,
-            right: 3,
-            bottom: 4,
-        };
-        let mut info = SHELLHOOKINFO {
-            hwnd: HWND::default(),
-            rc: before,
-        };
-        assert!(!fill(&mut info, None));
-        assert_eq!(info.rc, before);
-        assert!(fill(&mut info, Some((10, 20, 30, 40))));
-        assert_eq!(info.rc, edges((10, 20, 30, 40)));
+        assert_eq!(fill(None), None);
+        assert_eq!(fill(Some((10, 20, 30, 40))), Some(edges((10, 20, 30, 40))));
     }
 
     #[test]
     fn only_a_pending_send_is_read() {
-        assert!(readable(0x1000, ISMEX_SEND));
-        assert!(!readable(0, ISMEX_SEND));
-        assert!(!readable(0x1000, ISMEX_NOSEND));
-        assert!(!readable(0x1000, ISMEX_NOTIFY));
-        assert!(!readable(0x1000, ISMEX_CALLBACK));
-        assert!(!readable(0x1000, ISMEX_SEND | ISMEX_REPLIED));
+        assert!(readable(ISMEX_SEND));
+        assert!(!readable(ISMEX_NOSEND));
+        assert!(!readable(ISMEX_NOTIFY));
+        assert!(!readable(ISMEX_CALLBACK));
+        assert!(!readable(ISMEX_SEND | ISMEX_REPLIED));
     }
 
     fn panicking_source() {

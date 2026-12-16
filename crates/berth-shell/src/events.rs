@@ -119,9 +119,17 @@ impl EventListener {
     ///
     /// `min_rect` runs on that thread too, each time Windows asks where a window minimizes
     /// to or restores from, and gives the rectangle `(x, y, w, h)`, physical pixels, or
-    /// `None` to leave Windows' own choice. Windows waits for it while the other
-    /// application is blocked: it must only copy data it already has, never take a lock
-    /// another thread may hold for long, nor call into other windows.
+    /// `None` to leave Windows' own choice. The thread that minimizes waits for the answer,
+    /// and it can be one of Berth's own (the main thread minimizing a Berth window, any
+    /// synchronous `ShowWindow`): waiting on any lock that thread may hold deadlocks, however
+    /// briefly it is held. `min_rect` can also run in the middle of `on_event`, when
+    /// `on_event` makes a cross-thread Win32 call (`SetWindowPos` on another thread's
+    /// window, say) and this thread handles incoming sent messages meanwhile; a std `Mutex`
+    /// is not re-entrant, so it must not take a lock `on_event` may hold either.
+    ///
+    /// The rule for `min_rect`: never take the core lock; read only a snapshot behind a
+    /// short, data-only lock that no thread holds across a Win32 call (or an atomic); never
+    /// call Win32.
     ///
     /// # Requirements
     /// Call [`crate::init_dpi_awareness`] first, so that `fullscreen_on` compares physical
