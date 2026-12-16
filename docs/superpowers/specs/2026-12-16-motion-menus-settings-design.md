@@ -116,7 +116,7 @@ Ce sont les jetons de la maquette (`Spec.dc.html`). Ils sont posés une fois dan
 
 ### Lot D — Les widgets de la barre
 
-1. **Clic sur un widget de la barre** : un menu pend sous lui (nouvelle cible de panneau `BarWidget { kind }`, entrée du lot A). Il contient :
+1. **Clic sur un widget de la barre** : un menu pend sous lui (nouvelle cible de panneau `BarWidget { widget }` — `kind` est déjà la clé de type de `PanelTarget` —, entrée du lot A). Il contient :
    - un en-tête avec l'icône, le nom et la description courte ;
    - « Réglages du widget… », seulement si le widget a une page ;
    - « Modifier la barre… » ;
@@ -124,7 +124,7 @@ Ce sont les jetons de la maquette (`Spec.dc.html`). Ils sont posés une fois dan
    **Pas de Gauche / Droite.** Le bouton du widget prend l'état pressé de la barre, comme les autres boutons ouverts.
 2. **« Modifier la barre… »** ouvre le tiroir (cible `BarEdit`). C'est un panneau de 640 px, centré sous la barre, qui descend (260 ms). Il contient « Modifier la barre », l'aide « Glissez un widget dans la barre pour le déplacer, × pour le retirer. », le bouton « Terminé » à l'accent, et une carte par widget de barre absent (icône, nom, description, « + »). S'ils y sont tous : « Tous les widgets sont déjà dans la barre. ».
 3. **Pendant le tiroir, dans la barre** :
-   - Les widgets deviennent des puces : fond carte, liseré, et une pastille × dans le coin haut droit.
+   - Les widgets deviennent des puces de 24 px (la barre fait 32 px) : fond carte, liseré, et une pastille × de 16 px dans le coin haut droit.
    - Le groupe est entouré d'une zone en pointillés à l'accent.
    - **Glisser une puce** la soulève (`scale(1.04)`, ombre) et elle suit le pointeur. La place visée montre le **même fantôme que l'aperçu de placement** : cadre de 2 px à l'accent et fond à 12 %. Les autres puces glissent à leur nouvelle place en 220 ms ease-pop.
    - Au relâchement, un seul `setBarWidgets`.
