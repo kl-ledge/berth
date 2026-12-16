@@ -10,7 +10,7 @@ Maquettes : canevas <https://claude.ai/artifact/KHPYRc2X2SywyDHQSE3Jt6>, copie d
 - `Reglages.dc.html` : la nouvelle vue des réglages ;
 - `Widgets.dc.html` : le menu et les réglages de chaque widget.
 
-**Base.** Cette spec s'écrit contre `feat/customization`, plan de révision compris (`docs/superpowers/plans/2026-12-16-customization-revision.md`, R1 à R7, Pim). Elle suppose l'état **après R6** : un seul curseur « Transparence » 0–100, sans Verre liquide (R1) ; menus, panneaux, aperçus, recherche et Réglages portent le même verre que les tuiles (R2) ; l'accent se voit au survol, à la sélection et au focus (R3) ; il y a 5 préréglages et un sélecteur libre (R4) ; les interrupteurs sont lisibles (R5) ; la liste « Configuration » des widgets se replie (R6). L'exécution part de la tête de `feat/customization` une fois R6 commité, ou de `main` après sa fusion.
+**Base.** Cette spec s'écrit contre `feat/customization` à a70f5c2 (R1 à R6 commités), plan de révision compris (`docs/superpowers/plans/2026-12-16-customization-revision.md`, R1 à R7, Pim). Elle suppose l'état **après R6** : un seul curseur « Transparence » 0–100, sans Verre liquide (R1) ; menus, panneaux, aperçus, recherche et Réglages portent le même verre que les tuiles (R2) ; l'accent se voit au survol, à la sélection et au focus (R3) ; il y a 5 préréglages et un sélecteur libre (R4) ; les interrupteurs sont lisibles (R5) ; la liste « Configuration » des widgets se replie (R6). L'exécution part de la tête de `feat/customization` une fois R6 commité, ou de `main` après sa fusion.
 
 ## Intention
 
