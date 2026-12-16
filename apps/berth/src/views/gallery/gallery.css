@@ -112,3 +112,14 @@
   animation-duration: 160ms;
   transform-origin: 50% 100%;
 }
+
+/* Glass (ADR 0004, GLASS_MOVES=no): a translucent gallery only fades, with the spec's
+   durations, 260 ms in and 160 ms out. Lot A's glass switch (motion.css) weighs as much as
+   the rules above, so without these the import order would pick the durations. */
+:root[data-surface="translucent"][data-motion="full"] [data-popup-phase="in"][data-popup-from="rise"] > .berth-panel.berth-gallery {
+  animation: berth-fade-in var(--dur-rise) ease-out both;
+}
+
+:root[data-surface="translucent"][data-motion="full"] [data-popup-phase="out"][data-popup-from="rise"] > .berth-panel.berth-gallery {
+  animation: berth-fade-out 160ms ease-in both;
+}
