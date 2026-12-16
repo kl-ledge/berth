@@ -68,7 +68,7 @@ test("no widget chosen, no group", async () => {
   expect(document.querySelector(".berth-bar")?.hasAttribute("data-widgets")).toBe(false);
 });
 
-test("the music in the bar shows the cover the app sends, and no button", async () => {
+test("the music in the bar shows the cover the app sends, and no button inside its view", async () => {
   snapshotWith(["music"], { ...PLAYING, artId: "art-1" });
   const { container } = await renderBar();
   const music = screen.getByRole("group", { name: "Musique" });

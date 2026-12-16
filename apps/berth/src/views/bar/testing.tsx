@@ -73,7 +73,13 @@ export const fake = {
  * @returns The snapshot, as Rust would send it.
  */
 export function snapshotOf(bar: BarView) {
-  return { ...fixture, bar, settings: { ...fixture.settings, barPct: fake.pct, barWidgets: fake.barWidgets }, update: fake.update, media: fake.media };
+  return {
+    ...fixture,
+    bar,
+    settings: { ...fixture.settings, barPct: fake.pct, barWidgets: fake.barWidgets },
+    update: fake.update,
+    media: fake.media,
+  };
 }
 
 /**
