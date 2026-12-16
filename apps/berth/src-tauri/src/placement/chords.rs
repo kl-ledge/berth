@@ -53,6 +53,8 @@ impl ChordState {
 /// - The release of a key whose press was swallowed: swallowed, whatever the modifiers.
 /// - The left Alt's release after a swallowed chord: [`KeyAnswer::PassAfterNeutralKey`],
 ///   once.
+/// - A press of a swallowed key that passes (modifiers changed, a plain press after a lost
+///   release) forgets that key: its release passes too.
 /// - A key whose release was lost (Ctrl or the left Alt were let go since, seen on their
 ///   own release or on a later key press) places again: a stale entry never eats a chord.
 /// - Anything else passes, and so does every injected event. In the `bench` mode,
@@ -86,10 +88,10 @@ pub fn chord_verdict(
     if !(m.ctrl && m.left_alt) {
         state.modifiers_let_go();
     }
-    if !(m.ctrl && m.left_alt && !m.right_alt && !m.shift && !m.win) {
-        return (KeyAnswer::Pass, None);
-    }
-    let Some(place) = place_of(ev.key) else {
+    let chord_held = m.ctrl && m.left_alt && !m.right_alt && !m.shift && !m.win;
+    let Some(place) = place_of(ev.key).filter(|_| chord_held) else {
+        // A press that passes: its release must pass too, or the key stays down.
+        state.held.retain(|h| h.key != ev.key);
         return (KeyAnswer::Pass, None);
     };
     match state.held.iter_mut().find(|h| h.key == ev.key) {
@@ -441,6 +443,73 @@ mod tests {
         chord_verdict(&mut state, &key(LMENU, false, false, none), false);
         assert_eq!(
             chord_verdict(&mut state, &key(LMENU, true, false, CHORD), false),
+            (KeyAnswer::Pass, None)
+        );
+    }
+
+    #[test]
+    fn a_repeat_that_passes_gives_its_release_back() {
+        for modifiers in [
+            // Ctrl let go while D is held.
+            Modifiers {
+                ctrl: false,
+                ..CHORD
+            },
+            // Shift added.
+            Modifiers {
+                shift: true,
+                ..CHORD
+            },
+        ] {
+            let mut state = ChordState::default();
+            chord_verdict(&mut state, &down(D, CHORD), false);
+            assert_eq!(
+                chord_verdict(&mut state, &down(D, modifiers), false),
+                (KeyAnswer::Pass, None)
+            );
+            assert_eq!(
+                chord_verdict(&mut state, &up(D, modifiers), false),
+                (KeyAnswer::Pass, None)
+            );
+        }
+    }
+
+    #[test]
+    fn a_plain_press_after_a_lost_release_is_not_swallowed_on_release() {
+        let mut state = ChordState::default();
+        chord_verdict(&mut state, &down(D, CHORD), false);
+        let bare = Modifiers {
+            ctrl: false,
+            alt: false,
+            left_alt: false,
+            ..CHORD
+        };
+        assert_eq!(
+            chord_verdict(&mut state, &down(D, bare), false),
+            (KeyAnswer::Pass, None)
+        );
+        assert_eq!(
+            chord_verdict(&mut state, &up(D, bare), false),
+            (KeyAnswer::Pass, None)
+        );
+    }
+
+    #[test]
+    fn a_passed_press_of_one_key_keeps_the_other_swallowed_keys_release() {
+        let mut state = ChordState::default();
+        chord_verdict(&mut state, &down(D, CHORD), false);
+        chord_verdict(&mut state, &down(F, CHORD), false);
+        let shifted = Modifiers {
+            shift: true,
+            ..CHORD
+        };
+        chord_verdict(&mut state, &down(D, shifted), false);
+        assert_eq!(
+            chord_verdict(&mut state, &up(F, shifted), false),
+            (KeyAnswer::Swallow, None)
+        );
+        assert_eq!(
+            chord_verdict(&mut state, &up(D, shifted), false),
             (KeyAnswer::Pass, None)
         );
     }
