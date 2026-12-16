@@ -135,3 +135,11 @@ test("when midnight makes the month on display the current one, the focus stays 
   expect(screen.queryByRole("button", { name: "Aujourd'hui" })).toBeNull();
   expect(dialog.contains(document.activeElement)).toBe(true);
 });
+
+test("the days carry their row for the cascade", () => {
+  const { dialog } = open();
+  const rows = Array.from(dialog.querySelectorAll<HTMLElement>(".berth-clock-day")).map((day) => day.style.getPropertyValue("--row"));
+  expect(rows).toHaveLength(42);
+  expect(rows.slice(0, 7)).toEqual(Array(7).fill("0"));
+  expect(rows.slice(35)).toEqual(Array(7).fill("5"));
+});
