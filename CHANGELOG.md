@@ -2,6 +2,13 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.11.0 - 2026-12-16
+
+### Features
+
+- preview an app's windows from the dock (#97)
+- look for an update from the About page (#96)
+
 ## 0.10.0 - 2026-12-16
 
 ### Features
