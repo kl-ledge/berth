@@ -42,11 +42,11 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
   useRootMotion(snapshot?.settings.motion);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [page, setPage] = useState(initial);
+  // The pane is keyed by the lighting too, so that asking again for the same page replays both its entrance and the ring.
+  // A plain re-open clears what an earlier lit jump left.
+  const { lit, key, light, clear } = useTargetHighlight(highlight);
   // Counts the openings on a page, so that About starts over, its credits folded: the
   // window is only hidden between two of them.
-  // Only stored here: the target card reads it. A plain re-open clears what an earlier lit jump left.
-  const target = useTargetHighlight(highlight);
-  const { light, clear } = target;
   const [opening, setOpening] = useState(0);
   const [query, setQuery] = useState("");
 
@@ -79,7 +79,7 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
         <PartList page={page} query={query} snapshot={snapshot ?? undefined} onSelect={setPage} />
       </div>
       <main className="berth-set-main">
-        <div className="berth-set-pane" key={page}>
+        <div className="berth-set-pane" key={`${page}:${key}`} data-highlight={lit ? "on" : undefined}>
           <PageView page={page} snapshot={snapshot ?? undefined} opening={opening} />
         </div>
       </main>

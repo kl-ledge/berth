@@ -219,6 +219,66 @@ test("a window opened lit starts lit, a lit jump relights it and a plain re-open
   await waitFor(() => expect(heading()).toBe("Dock"));
 });
 
+/** The pane, when its target card is lit. */
+const litPane = (container: HTMLElement) => container.querySelector('.berth-set-pane[data-highlight="on"]');
+
+test("a jump with a highlight lights the target card for 1.2 s", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { container } = render(<SettingsWindow page="appearance" />);
+    await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    await waitFor(() => expect(heading()).toBe("Météo"));
+    expect(container.querySelector('.berth-set-pane[data-highlight="on"] [data-target]')).not.toBeNull();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1200)));
+    expect(container.querySelector("[data-highlight]")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("asking again replays the ring", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { container } = render(<SettingsWindow page="appearance" />);
+    await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    await waitFor(() => expect(litPane(container)).not.toBeNull());
+    const first = container.querySelector(".berth-set-pane");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1200)));
+    expect(litPane(container)).toBeNull();
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    expect(litPane(container)).not.toBeNull();
+    expect(container.querySelector(".berth-set-pane")).not.toBe(first);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a jump without a highlight lights nothing", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { container } = render(<SettingsWindow page="appearance" />);
+    await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "lol", highlight: false } }));
+    await waitFor(() => expect(heading()).toBe("League of Legends"));
+    expect(container.querySelector("[data-highlight]")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a window opened with a highlight lights at once", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { container } = render(<SettingsWindow page="lol" highlight />);
+    await waitFor(() => expect(heading()).toBe("League of Legends"));
+    expect(container.querySelector('.berth-set-pane[data-highlight="on"] [data-target]')).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("opening About again folds the credits", async () => {
   const { container } = render(<SettingsWindow page="about" />);
   const credits = () => container.querySelector("details");

@@ -83,7 +83,7 @@ test("the weather section changes the city", async () => {
   const city = screen.getByRole("menuitem", { name: /Changer de ville…/ });
   expect(city.textContent).toContain("Bruxelles");
   fireEvent.click(city);
-  expect(invoke.mock.calls).toEqual([["open_settings", { page: "weather" }]]);
+  expect(invoke.mock.calls).toEqual([["open_settings", { page: "weather", highlight: true }]]);
   await vi.waitFor(() => expect(sent()).toEqual(["open_settings", "close_menu"]));
 });
 
@@ -148,8 +148,23 @@ test("the accent-washed section appears only for a widget that has one", () => {
 test("« Réglages de Avions… » opens the aircraft page", async () => {
   draw(tileOf("aircraft"));
   fireEvent.click(screen.getByRole("menuitem", { name: "Réglages de Avions…" }));
-  expect(invoke.mock.calls).toEqual([["open_settings", { page: "aircraft" }]]);
+  expect(invoke.mock.calls).toEqual([["open_settings", { page: "aircraft", highlight: true }]]);
   await vi.waitFor(() => expect(sent()).toEqual(["open_settings", "close_menu"]));
+});
+
+test("every entry that opens a widget page asks settings to light its card", async () => {
+  for (const [kind, name, page] of [
+    ["weather", /^Réglages de Météo…$/, "weather"],
+    ["aircraft", /^Régler le lieu et le rayon…/, "aircraft"],
+    ["lol", /^Réglages de League of Legends…$/, "lol"],
+  ] as const) {
+    draw(tileOf(kind));
+    fireEvent.click(screen.getByRole("menuitem", { name }));
+    expect(invoke.mock.calls).toEqual([["open_settings", { page, highlight: true }]]);
+    await vi.waitFor(() => expect(sent()).toEqual(["open_settings", "close_menu"]));
+    cleanup();
+    invoke.mockClear();
+  }
 });
 
 test("Dupliquer sends widget_duplicate with the tile id, then closes", async () => {

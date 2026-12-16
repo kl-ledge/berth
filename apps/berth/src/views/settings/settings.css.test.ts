@@ -91,3 +91,15 @@ test("the snap preview is the placement preview's frame, in the accent", () => {
   expect(body(".berth-snap", pagesCss)).toContain("var(--set-wall)");
   expect(pagesCss).not.toContain("prefers-reduced-motion");
 });
+
+test("the lit target card wears an accent ring under full, an accent wash under reduced, and nothing under none", () => {
+  const full = body('[data-motion="full"] [data-highlight="on"] .berth-group[data-target]::after', pageCss);
+  expect(full).toContain("0 0 0 3px var(--at-coral)");
+  expect(full).toContain("1.2s");
+  const reduced = body('[data-motion="reduced"] [data-highlight="on"] .berth-group[data-target]::after', pageCss);
+  expect(reduced).toContain("color-mix(in oklab, var(--at-coral) 16%, transparent)");
+  expect(reduced).not.toContain("box-shadow");
+  expect(body(".berth-group[data-target]::after", pageCss)).toContain("pointer-events: none");
+  expect(pageCss).toContain("@keyframes berth-target-out");
+  for (const sheet of [css, pageCss, controlsCss]) expect(sheet).not.toMatch(/\[data-motion="none"\][^{]*data-target/);
+});

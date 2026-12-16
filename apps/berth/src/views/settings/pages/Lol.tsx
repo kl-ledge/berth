@@ -16,8 +16,12 @@ const QUEUES: readonly { queue: LolQueue; label: string }[] = [
  */
 export function Lol({ settings }: { settings: SettingsView }) {
   return (
-    <Page title="League of Legends" subtitle="Le rang et les dernières parties, lus sur le client du jeu.">
-      <Group>
+    <Page
+      title="League of Legends"
+      subtitle="Le rang et les dernières parties, lus sur le client du jeu."
+      crumb="Réglages › Widgets › League of Legends"
+    >
+      <Group target>
         <div className="berth-row berth-seg-row">
           <span>
             <span className="berth-row-label">File classée</span>

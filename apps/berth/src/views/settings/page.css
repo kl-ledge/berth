@@ -79,3 +79,37 @@
   display: block;
   font-size: 14px;
 }
+
+/* The card a widget menu opens on (« Réglages de X… »): for 1.2 s, an accent ring under full, an accent wash under
+   reduced; nothing under none. The ring sits 4 px outside the card, well inside the pane's 28 px padding. */
+.berth-group[data-target] {
+  position: relative;
+}
+
+.berth-group[data-target]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+
+[data-motion="full"] [data-highlight="on"] .berth-group[data-target]::after {
+  box-shadow: 0 0 0 3px var(--at-coral);
+  animation: berth-target-out 1.2s ease-out forwards;
+}
+
+[data-motion="reduced"] [data-highlight="on"] .berth-group[data-target]::after {
+  background: color-mix(in oklab, var(--at-coral) 16%, transparent);
+  animation: berth-target-out 1.2s ease-out forwards;
+}
+
+@keyframes berth-target-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}

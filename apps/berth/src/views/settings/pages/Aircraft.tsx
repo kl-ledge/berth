@@ -99,8 +99,8 @@ export function Aircraft({ settings }: { settings: SettingsView }) {
   const aircraft = settings.aircraft;
   const city = settings.place?.name;
   return (
-    <Page title="Avions" subtitle="Les avions qui passent au-dessus de la maison.">
-      <Group>
+    <Page title="Avions" subtitle="Les avions qui passent au-dessus de la maison." crumb="Réglages › Widgets › Avions">
+      <Group target>
         <Switch
           label="Même lieu que la météo"
           description={city ? `${city} : le centre de la ville, pas la maison.` : "Aucune ville choisie pour la météo."}
@@ -108,11 +108,7 @@ export function Aircraft({ settings }: { settings: SettingsView }) {
           onChange={(followWeather) => save(aircraft, { followWeather })}
         />
         {!aircraft.followWeather && <HouseField aircraft={aircraft} />}
-      </Group>
-      <Group>
         <Range label="Rayon" value={aircraft.radiusKm} min={2} max={30} step={1} unit="km" onCommit={(radiusKm) => save(aircraft, { radiusKm })} />
-      </Group>
-      <Group>
         <KeyField hasKey={aircraft.hasKey} />
       </Group>
       <p className="berth-caption">

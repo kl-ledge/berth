@@ -65,3 +65,19 @@ test("the key is sent once typed, never shown, and Retirer clears it", () => {
   fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
   expect(callsTo("set_aircraft_key")).toEqual([{ key: "abc" }, { key: null }]);
 });
+
+test("the page says where it sits, its settings in one card", () => {
+  const { container } = show({ followWeather: false });
+  expect(container.querySelector(".berth-crumb")?.textContent).toBe("Réglages › Widgets › Avions");
+  const targets = container.querySelectorAll("[data-target]");
+  expect(targets).toHaveLength(1);
+  const groups = container.querySelectorAll(".berth-group");
+  expect(groups).toHaveLength(1);
+  const card = groups[0] as HTMLElement;
+  expect(card).toBe(targets[0]);
+  expect(card.contains(screen.getByRole("switch", { name: "Même lieu que la météo" }))).toBe(true);
+  expect(card.contains(screen.getByRole("textbox", { name: "Coordonnées de la maison" }))).toBe(true);
+  expect(card.contains(screen.getByRole("slider", { name: "Rayon" }))).toBe(true);
+  expect(card.contains(screen.getByLabelText(/Clé adsb\.lol/))).toBe(true);
+  expect(card.nextElementSibling?.className).toBe("berth-caption");
+});
