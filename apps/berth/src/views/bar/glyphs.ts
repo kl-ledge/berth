@@ -16,7 +16,7 @@ export interface GlyphPart {
   /** Absolute path commands, in device pixels. */
   d: string;
   /** What the part is, for tests and styles. */
-  role: "body" | "wave" | "cross" | "dot" | "arc" | "slash" | "level";
+  role: "body" | "wave" | "cross" | "dot" | "arc" | "slash" | "level" | "bolt";
   /** Filled rather than stroked. */
   fill?: boolean;
   /** Drawn faint: a Wi-Fi bar the signal does not reach. */
@@ -132,13 +132,25 @@ export function networkGlyph(network: NetworkView, grid: PixelGrid): Glyph {
   return { name: "wired", parts: [{ d, role: "body" }] };
 }
 
+/** The charger's bolt, in design units: a filled outline that passes the case above and below. */
+const BOLT: [number, number][] = [
+  [8.5, 1],
+  [4.9, 8.8],
+  [7, 8.8],
+  [6, 15],
+  [9.6, 7.2],
+  [7.5, 7.2],
+];
+
 /**
- * The battery: its case and tip, and a charge bar of whole pixels inside it.
+ * The battery: its case and tip, a charge bar of whole pixels inside it, and a bolt over
+ * them while the charger is plugged in. `icons.tsx` cuts the bolt's outline out of the rest.
  * @param percent - The charge, 0 to 100 (outside values are clamped).
+ * @param charging - Whether the charger is plugged in.
  * @param grid - The pictogram's pixel grid.
  * @returns The pictogram.
  */
-export function batteryGlyph(percent: number, grid: PixelGrid): Glyph {
+export function batteryGlyph(percent: number, charging: boolean, grid: PixelGrid): Glyph {
   const { at, stroke } = grid;
   const [left, right, top, bottom] = [at(1.5), at(13), at(4.5), at(11.5)];
   const parts: GlyphPart[] = [
@@ -154,6 +166,10 @@ export function batteryGlyph(percent: number, grid: PixelGrid): Glyph {
   const width = share > 0 ? Math.max(1, Math.round((x1 - x0) * share)) : 0;
   if (width > 0) {
     parts.push({ d: `M${n(x0)} ${n(y0)}H${n(x0 + width)}V${n(y1)}H${n(x0)}Z`, role: "level", fill: true });
+  }
+  if (charging) {
+    const unit = grid.px / 16;
+    parts.push({ d: `M${BOLT.map(([x, y]) => `${n(x * unit)} ${n(y * unit)}`).join("L")}Z`, role: "bolt", fill: true });
   }
   return { name: "battery", parts };
 }

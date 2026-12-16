@@ -1,6 +1,6 @@
 // Renders the top bar's right side (pinned tray icons and the status pictograms) at the
 // screen scales of Windows (100, 125, 150 %) times bar scales (75 to 150 %), and the
-// speaker and Wi-Fi at every level, then lays the captures out on one sheet, each one
+// speaker, Wi-Fi and plugged-in battery at every level, then lays the captures out on one sheet, each one
 // magnified 4 times pixel for pixel so that a blurred line shows.
 // Usage: node tools/render/bar-icons.cjs <out.png> [theme=dark|light]
 // Needs `pnpm --filter @berth/app build`. The tray icons stand in for what applications give:
@@ -62,6 +62,14 @@ const ROWS = [
     cells: [{ kind: "wifi", bars: 1 }, { kind: "wifi", bars: 2 }, { kind: "wifi", bars: 3 }, { kind: "wifi", bars: 4 }, { kind: "offline" }].map(
       (network) => ({ dpr, pct: 100, status: { ...STATUS, volume: null, battery: null, network } }),
     ),
+  })),
+  ...SCALES.map((dpr) => ({
+    title: `Écran ${dpr * 100} %, barre 100 % : batterie à 80 %, puis branchée à 0, 10, 50, 80, 100 %`,
+    cells: [{ percent: 80, charging: false }, ...[0, 10, 50, 80, 100].map((percent) => ({ percent, charging: true }))].map((battery) => ({
+      dpr,
+      pct: 100,
+      status: { ...STATUS, volume: null, battery },
+    })),
   })),
 ];
 

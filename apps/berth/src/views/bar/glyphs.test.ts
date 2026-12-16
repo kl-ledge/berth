@@ -87,7 +87,7 @@ describe("networkGlyph", () => {
 describe("batteryGlyph", () => {
   test("keeps the charge bar a fifth of the icon high, whatever the stroke", () => {
     for (const grid of GRIDS) {
-      const fill = batteryGlyph(100, grid).parts.find((p) => p.fill);
+      const fill = batteryGlyph(100, false, grid).parts.find((p) => p.fill);
       const ys = [...(fill?.d ?? "").matchAll(/V(-?[\d.]+)/g)].map((m) => Number(m[1]));
       const top = Number(fill?.d.match(/^M[\d.]+ ([\d.]+)/)?.[1]);
       expect((ys[0] ?? 0) - top, `${grid.px} px`).toBeGreaterThanOrEqual(Math.max(2, Math.round(grid.px / 5)));
@@ -97,7 +97,7 @@ describe("batteryGlyph", () => {
   test("fills whole pixels, none when empty and the whole inside when full", () => {
     for (const grid of GRIDS) {
       const width = (percent: number) => {
-        const fill = batteryGlyph(percent, grid).parts.find((p) => p.fill);
+        const fill = batteryGlyph(percent, false, grid).parts.find((p) => p.fill);
         if (!fill) return 0;
         const [x0, x1] = [...fill.d.matchAll(/[MH](-?[\d.]+)/g)].map((m) => Number(m[1]));
         expect(Number.isInteger(x0) && Number.isInteger(x1)).toBe(true);
@@ -109,12 +109,26 @@ describe("batteryGlyph", () => {
       expect(width(130)).toBe(width(100));
     }
   });
+
+  test("adds a bolt over the same battery while the charger is plugged in", () => {
+    for (const grid of GRIDS) {
+      const unplugged = batteryGlyph(60, false, grid).parts;
+      const plugged = batteryGlyph(60, true, grid).parts;
+      expect(unplugged.some((p) => p.role === "bolt")).toBe(false);
+      expect(plugged.slice(0, -1)).toEqual(unplugged);
+      expect(plugged.at(-1)).toMatchObject({ role: "bolt", fill: true });
+    }
+  });
+
+  test("keeps the bolt on an empty battery", () => {
+    expect(batteryGlyph(0, true, pixelGrid(16, 1)).parts.map((p) => p.role)).toEqual(["body", "bolt"]);
+  });
 });
 
 // The Wi-Fi fan is arcs and a dot: no straight line to place.
 test("every straight line of every pictogram fills whole pixels, at every scale", () => {
   for (const grid of GRIDS) {
-    const glyphs = [...LEVELS.map((level) => volumeGlyph(level, grid)), networkGlyph({ kind: "wired" }, grid), batteryGlyph(60, grid)];
+    const glyphs = [...LEVELS.map((level) => volumeGlyph(level, grid)), networkGlyph({ kind: "wired" }, grid), batteryGlyph(60, true, grid)];
     for (const glyph of glyphs) {
       const lines = axisLines(glyph);
       expect(lines.length).toBeGreaterThan(0);
@@ -125,7 +139,7 @@ test("every straight line of every pictogram fills whole pixels, at every scale"
 
 test("every pictogram stays inside its box", () => {
   for (const grid of GRIDS) {
-    for (const glyph of [volumeGlyph("high", grid), networkGlyph({ kind: "wifi", bars: 4 }, grid), batteryGlyph(100, grid)]) {
+    for (const glyph of [volumeGlyph("high", grid), networkGlyph({ kind: "wifi", bars: 4 }, grid), batteryGlyph(100, true, grid)]) {
       for (const part of glyph.parts) {
         for (const value of (part.d.match(/-?\d*\.?\d+/g) ?? []).map(Number)) {
           expect(value).toBeGreaterThanOrEqual(0);

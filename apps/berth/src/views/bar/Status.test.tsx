@@ -80,6 +80,25 @@ test("the pictograms follow the readouts; no battery, no battery pictogram", asy
   expect(screen.getByRole("button", { name: /, batterie 80 %$/ }).querySelector('[data-icon="battery"]')).not.toBeNull();
 });
 
+test("a plugged-in charger puts a coral bolt on the battery, cut out of it", async () => {
+  const battery = () => screen.getByRole("group", { name: "État du système" }).querySelector('[data-icon="battery"]');
+  fake.bar = { ...fake.bar, status: { ...CONTROL_STATUS, battery: { percent: 80, charging: false } } };
+  await renderBar();
+  expect(battery()?.querySelector('[data-part="bolt"]')).toBeNull();
+  expect(battery()?.querySelector("mask")).toBeNull();
+  cleanup();
+  fake.bar = { ...fake.bar, status: { ...CONTROL_STATUS, battery: { percent: 80, charging: true } } };
+  await renderBar();
+  expect(screen.getByRole("button", { name: /, batterie 80 %, branchée$/ })).toBeTruthy();
+  const bolt = battery()?.querySelector('[data-part="bolt"]');
+  expect(bolt?.getAttribute("fill")).toBe("var(--at-coral)");
+  // The battery is drawn through the mask, the bolt over it.
+  const mask = battery()?.querySelector("mask");
+  const masked = battery()?.querySelector(`[mask="url(#${mask?.id})"]`);
+  expect(masked?.querySelector('[data-part="body"]')).not.toBeNull();
+  expect(masked?.contains(bolt ?? null)).toBe(false);
+});
+
 test("the speaker follows the volume level, from no wave to three", async () => {
   const levels: string[] = [];
   for (const percent of [0, 20, 50, 90]) {

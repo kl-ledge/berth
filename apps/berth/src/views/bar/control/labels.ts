@@ -51,7 +51,7 @@ export function statusButtonLabel(status: StatusView): string {
   const parts: string[] = [];
   if (status.volume) parts.push(status.volume.muted ? "volume coupé" : `volume ${status.volume.percent} %`);
   parts.push(NETWORK_IN_SENTENCE[status.network.kind]);
-  if (status.battery) parts.push(`batterie ${status.battery.percent} %`);
+  if (status.battery) parts.push(`batterie ${status.battery.percent} %${status.battery.charging ? ", branchée" : ""}`);
   return `Centre de contrôle : ${parts.join(", ")}`;
 }
 

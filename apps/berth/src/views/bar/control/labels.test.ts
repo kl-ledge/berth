@@ -35,6 +35,9 @@ test("the status button says what its pictograms show", () => {
       battery: { percent: 80, charging: false },
     }),
   ).toBe("Centre de contrôle : volume coupé, réseau Wi-Fi, batterie 80 %");
+  expect(statusButtonLabel({ ...wired, battery: { percent: 80, charging: true } })).toBe(
+    "Centre de contrôle : volume 65 %, réseau par câble, batterie 80 %, branchée",
+  );
   expect(statusButtonLabel({ ...wired, volume: null, network: { kind: "offline" } })).toBe("Centre de contrôle : réseau hors ligne");
 });
 
