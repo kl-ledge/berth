@@ -23,6 +23,8 @@ const TINTS: readonly (readonly [string, string, string])[] = [
   ["berth.css", berthCss, "--translucent-tint"],
   ["berth.css", berthCss, "--liquid-tint"],
   ["berth.css", berthCss, "--bar-liquid-tint"],
+  ["berth.css", berthCss, "--popup-translucent-tint"],
+  ["berth.css", berthCss, "--popup-liquid-tint"],
   ["dock.css", dockCss, "--dock-tint"],
   ["search.css", searchCss, "--search-translucent-tint"],
   ["search.css", searchCss, "--search-liquid-tint"],
@@ -83,4 +85,29 @@ test("the tiles' reduced-transparency rules come after their fill rules, or they
   expect(berthCss.indexOf("var(--liquid-solid)", reduced)).toBeGreaterThan(reduced);
   expect(berthCss.slice(reduced)).toContain(".berth-tile");
   expect(reduced).toBeGreaterThan(lastFill);
+});
+
+/** The `background` of every rule whose selector names `selector` in `css`. */
+function backgroundsOf(css: string, selector: string): string[] {
+  return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter((rule) => rule[1].split(",").some((part) => part.trim() === selector))
+    .flatMap((rule) => [...rule[2].matchAll(/background:\s*([^;]+);/g)].map((m) => m[1]));
+}
+
+test("the popups seen through wear the search's measured tints, not the tiles'", () => {
+  expect(berthCss).toMatch(/:root \{\s*--popup-translucent-tint-base: 92%;\s*--popup-liquid-tint-base: 92%;/);
+  expect(berthCss).toMatch(/:root\[data-theme="dark"\] \{\s*--popup-liquid-tint-base: 94%;/);
+  for (const card of ['[data-glass="on"] .berth-menu', '.berth-panel[data-glass="on"]', '[data-glass="on"] .berth-panel']) {
+    const translucent = backgroundsOf(berthCss, `:root[data-surface="translucent"] ${card}`);
+    const liquid = backgroundsOf(berthCss, `:root[data-surface="liquid"] ${card}`);
+    // The fill, then the full base the reduced-transparency rule puts back.
+    expect(translucent).toEqual(["var(--popup-translucent-fill)", "var(--at-card)"]);
+    expect(liquid).toEqual(["var(--popup-liquid-fill)", "var(--liquid-solid)"]);
+  }
+});
+
+test("in light, only the panels take the softer shadow: the context menus keep today's", () => {
+  expect(berthCss).toMatch(/:root:not\(\[data-theme="dark"\]\) \.berth-panel \{\s*--panel-drop: 0 20px 40px -12px rgba\(37, 30, 20, 0\.25\);/);
+  expect(berthCss).not.toMatch(/:root:not\(\[data-theme="dark"\]\) \.berth-menu/);
+  expect(berthCss).toMatch(/\.berth-menu,\s*\.berth-panel \{\s*--panel-drop: 0 20px 40px -12px rgba\(0, 0, 0, 0\.7\);/);
 });

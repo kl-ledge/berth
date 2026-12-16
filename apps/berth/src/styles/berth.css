@@ -159,17 +159,39 @@ body {
 /* Popups: the bar's panels in the panel window (`.berth-panel`, bar.css), the dock's
    preview (`.berth-panel` too) and the context menus (`.berth-menu`, menu.css) share one drop
    shadow and the same dresses. The light mockup (berth-proto-clair.dc.html) casts a
-   softer, warm shadow. Under liquid the card stands on the liquid dress at full base,
-   with the hairline. A card is see-through only while Rust reports the glass behind its
-   window (`data-glass="on"`, on the card or on an ancestor of a menu or a panel), since a
-   see-through tint over a window with no glass shows the raw desktop; translucent cards
-   stay opaque until then, liquid ones keep the full base. */
+   softer, warm shadow under the panels; the context menus keep today's in both themes.
+   Under liquid the card stands on the liquid dress at full base, with the hairline. A card
+   is see-through only while Rust reports the glass behind its window (`data-glass="on"`,
+   on the card or on an ancestor of a menu or a panel), since a see-through tint over a
+   window with no glass shows the raw desktop; translucent cards stay opaque until then,
+   liquid ones keep the full base.
+
+   Seen through, the popups float over application windows, often white, as the search
+   card does: they take the search's measured tints (search.css, ADR 0004), not the
+   tiles', whose 70 to 90 % leave the secondary ink under 4.5:1 over a white window
+   (ADR 0004: 3.55:1 at 88 %). Translucent 92 %; liquid 92 % in light, 94 % in dark;
+   each pushed toward 100 % by `--glass-k`, as the other tints are. */
+:root {
+  --popup-translucent-tint-base: 92%;
+  --popup-liquid-tint-base: 92%;
+}
+
+:root[data-theme="dark"] {
+  --popup-liquid-tint-base: 94%;
+}
+
+:root {
+  --popup-translucent-tint: calc(var(--popup-translucent-tint-base) + (100% - var(--popup-translucent-tint-base)) * var(--glass-k, 0));
+  --popup-liquid-tint: calc(var(--popup-liquid-tint-base) + (100% - var(--popup-liquid-tint-base)) * var(--glass-k, 0));
+  --popup-translucent-fill: color-mix(in oklab, var(--at-card) var(--popup-translucent-tint), transparent);
+  --popup-liquid-fill: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--popup-liquid-tint), transparent);
+}
+
 .berth-menu,
 .berth-panel {
   --panel-drop: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
 }
 
-:root:not([data-theme="dark"]) .berth-menu,
 :root:not([data-theme="dark"]) .berth-panel {
   --panel-drop: 0 20px 40px -12px rgba(37, 30, 20, 0.25);
 }
@@ -184,7 +206,7 @@ body {
 :root[data-surface="translucent"] [data-glass="on"] .berth-menu,
 :root[data-surface="translucent"] .berth-panel[data-glass="on"],
 :root[data-surface="translucent"] [data-glass="on"] .berth-panel {
-  background: var(--translucent-fill);
+  background: var(--popup-translucent-fill);
   /* The window is the card alone: no room for a shadow (DWM draws one). */
   box-shadow: none;
 }
@@ -192,7 +214,7 @@ body {
 :root[data-surface="liquid"] [data-glass="on"] .berth-menu,
 :root[data-surface="liquid"] .berth-panel[data-glass="on"],
 :root[data-surface="liquid"] [data-glass="on"] .berth-panel {
-  background: var(--liquid-fill);
+  background: var(--popup-liquid-fill);
   box-shadow: var(--liquid-edge);
 }
 
