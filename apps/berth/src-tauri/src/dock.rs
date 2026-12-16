@@ -28,6 +28,9 @@
 mod accent;
 mod changes;
 mod glass;
+// Task 5 of motion lot B wires it into the shell hook listener; drop the expectation then.
+#[expect(dead_code, reason = "not yet read by the shell hook listener")]
+pub mod min_rect;
 mod pointer;
 mod report;
 pub mod running;
