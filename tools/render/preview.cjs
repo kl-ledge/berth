@@ -1,11 +1,14 @@
 // Renders the built preview view with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/preview.cjs <outDir> [theme=dark|light]
-// The dock's window previews: 2, 3, 5 and 8 windows, as Rust sends them (cards 220 px wide for
-// 2 and 3, 164 for 5, a list for 8), with a window in front, sources of different ratios, one
-// without a picture, one with a title too long for its card, and one card hovered. Windows
-// paints each live picture over the rectangle the view reports in `preview_ready`; a coloured
-// stand-in is drawn there, above the page, so that a wrong rectangle shows. Each image is the
-// preview window as Rust fits it: the card plus 8 px on each side and 12 px below for the shadow.
+// The dock's window previews: 2, 3, 5 and 8 windows, as Rust sends them on a screen 860 logical
+// px wide, the mockup's (cards 220 px wide for 2 and 3, 164 for 5, a list for 8), with a window
+// in front, sources of different ratios, one without a picture, one with a title too long for its
+// card, and one card hovered. Windows paints each live picture over the rectangle the view reports
+// in `preview_ready`; a coloured stand-in is drawn there, above the page, so that a wrong rectangle
+// shows. Each image is the preview window as Rust fits it: the card plus 8 px on each side and
+// 12 px below for the shadow.
+// Exits with 1 when the view does not report one picture, with an area, for each window that has
+// a source, and none for the list.
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -69,6 +72,16 @@ const CASES = [
 ];
 const STAND_IN = ["#3f7fd6", "#d99a2b", "#4aa56b", "#9b5fc0", "#d6543d"];
 
+/** Throws when `shots`, as the view reported them, are not the pictures `content` calls for. */
+function checkShots(name, content, shots) {
+  const pictured = content.layout.kind === "list" ? [] : content.windows.filter((w) => w.source !== null);
+  const sorted = (items) => items.map((item) => item.id).sort((a, b) => a - b);
+  const [expected, got] = [sorted(pictured), sorted(shots)].map((ids) => JSON.stringify(ids));
+  if (expected !== got) throw new Error(`${name}: pictures reported for windows ${got}, expected ${expected}`);
+  const flat = shots.find((s) => !(s.width > 0 && s.height > 0));
+  if (flat) throw new Error(`${name}: the picture of window ${flat.id} has no area (${flat.width}x${flat.height})`);
+}
+
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff" };
 const dist = path.join(root, "apps/berth/dist");
 const server = http.createServer((req, res) => {
@@ -115,6 +128,7 @@ const server = http.createServer((req, res) => {
       await page.evaluate(() => document.fonts.ready);
       await page.waitForFunction(() => window.__ready !== null);
       const ready = await page.evaluate(() => window.__ready);
+      checkShots(shot.name, shot.content, ready.shots);
       await page.setViewportSize({ width: ready.card.width + 16, height: ready.card.height + 12 });
       // The window is transparent over the desktop; a wallpaper-like ground stands in for it.
       await page.addStyleTag({ content: `html{background:${theme === "dark" ? "#191612" : "#e1dcd6"} !important}` });
@@ -142,4 +156,7 @@ const server = http.createServer((req, res) => {
     await browser.close();
     server.close();
   }
-})();
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
