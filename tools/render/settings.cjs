@@ -81,6 +81,7 @@ const snapshotFor = (shot) => {
       ({ snap, results }) => {
         let callbacks = 0;
         window.__TAURI_INTERNALS__ = {
+          metadata: { currentWindow: { label: "settings" }, currentWebview: { windowLabel: "settings", label: "settings" } },
           transformCallback: () => ++callbacks,
           invoke: async (cmd, args) => {
             if (cmd === "get_snapshot") return snap;
@@ -106,11 +107,11 @@ const snapshotFor = (shot) => {
     await page.evaluate(() => document.fonts.ready);
     if (shot.credits) {
       await page.click(".berth-fold summary");
-      await page.evaluate(() => document.querySelector(".berth-set-body").scrollTo(0, 10000));
+      await page.evaluate(() => document.querySelector(".berth-set-main").scrollTo(0, 10000));
       await page.mouse.move(0, 0);
     } else if (shot.page === "about") {
       const overflow = await page.evaluate(() => {
-        const body = document.querySelector(".berth-set-body");
+        const body = document.querySelector(".berth-set-main");
         return body.scrollHeight - body.clientHeight;
       });
       if (overflow > 0) throw new Error(`${shot.name}: the page overflows by ${overflow} px`);
