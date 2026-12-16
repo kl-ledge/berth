@@ -30,3 +30,7 @@ test("the landing halo is an inset accent ring for --dur-halo", () => {
 test("nothing of a tile's birth or exit plays without motion", () => {
   expect(block(':root[data-motion="none"]')).toMatch(/animation:\s*none/);
 });
+
+test("a leaving tile no longer takes the pointer", () => {
+  expect(block("[data-leaving] {")).toMatch(/pointer-events:\s*none/);
+});

@@ -38,6 +38,11 @@
   animation: tile-halo var(--dur-halo) ease-out both;
 }
 
+/* A removed tile is gone for the pointer while its exit plays: no press, menu or pill. */
+[data-leaving] {
+  pointer-events: none;
+}
+
 :root[data-motion="full"] [data-leaving] .berth-tile-place {
   animation: tile-leave 140ms ease-in both;
   transform-origin: 50% 50%;

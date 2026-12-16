@@ -1,7 +1,8 @@
 //! When the size pill shows and hides, as a pure state machine over the pointer reports
 //! and a clock in milliseconds (spec lot C § 1): it shows [`SHOW_DELAY_MS`] after the
 //! pointer enters a tile, and hides [`LEAVE_GRACE_MS`] after the pointer has left both
-//! that tile and the pill. A locked layout never shows it; a dismissal needs a new entry.
+//! that tile and the pill. A locked layout or an open tile menu never shows it; a
+//! dismissal needs a new entry.
 
 use berth_core::layout::InstanceId;
 
@@ -92,9 +93,9 @@ impl Hover {
     }
 
     /// Acts on the deadline passed by `now_ms`: hides a pill left long enough, else shows
-    /// the pill of a tile rested on long enough, unless the layout is `locked` (that entry
-    /// is then spent).
-    pub fn tick(&mut self, now_ms: u64, locked: bool) -> Act {
+    /// the pill of a tile rested on long enough, unless the tiles are `held` (a locked
+    /// layout, an open tile menu): that entry is then spent.
+    pub fn tick(&mut self, now_ms: u64, held: bool) -> Act {
         if let (Some(_), Some(left)) = (self.shown, self.left) {
             if now_ms >= left + LEAVE_GRACE_MS {
                 self.shown = None;
@@ -106,7 +107,7 @@ impl Hover {
         match (self.shown, self.over, self.entered) {
             (None, Some(id), Some(entered)) if now_ms >= entered + SHOW_DELAY_MS => {
                 self.entered = None;
-                if locked {
+                if held {
                     return Act::Nothing;
                 }
                 self.shown = Some(id);

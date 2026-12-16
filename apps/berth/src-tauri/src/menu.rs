@@ -162,6 +162,11 @@ pub fn show(app: &AppHandle, drawn: MenuTarget, card: CardSize) {
     }
 }
 
+/// Whether a tile's menu is being opened or is open (see [`Opening::on_tile`]).
+pub fn on_tile(app: &AppHandle) -> bool {
+    app.state::<MenuState>().opening().on_tile()
+}
+
 /// Closes the menu after a choice: while the menu still holds the foreground (only the
 /// foreground process may pass it on), gives it back to the window that had it before
 /// the menu opened, then has the menu leave. Without such a window, Windows picks one.

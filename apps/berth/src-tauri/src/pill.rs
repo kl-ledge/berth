@@ -13,7 +13,7 @@
 //! the first time); the view asks to be shown with its card's size ([`show`]), and the window
 //! is put on the tile's bottom edge ([`place::pill_rect`]). The pill follows a gliding tile
 //! ([`follow`]), goes with a removed one ([`forget_tile`]), and is dismissed by a grab, the
-//! tile menu and the lock ([`dismiss`]).
+//! tile menu and the lock ([`dismiss`]); it does not show while a tile menu is open.
 
 mod hover;
 mod place;
@@ -77,7 +77,16 @@ fn now_ms() -> u64 {
 
 /// The pointer entered (`over`) or left tile `id`. Any thread.
 pub fn tile_hover(app: &AppHandle, id: InstanceId, over: bool) {
-    record(app, |hover, now| hover.tile(id, over, now));
+    let open = app.state::<windows::Tiles>().handle(id).is_some();
+    record(app, |hover, now| tile_report(hover, open, id, over, now));
+}
+
+/// Hands `hover` the report of tile `id`, unless its window is no longer `open`: a removed
+/// tile plays its exit outside the tile map, and must not show a pill meanwhile.
+fn tile_report(hover: &mut Hover, open: bool, id: InstanceId, over: bool, now_ms: u64) {
+    if open {
+        hover.tile(id, over, now_ms);
+    }
 }
 
 /// The pointer entered (`over`) or left the pill. Any thread.
@@ -146,14 +155,16 @@ fn start_timer(app: &AppHandle) -> Option<Sender<u64>> {
 }
 
 /// Acts on the deadline passed: shows the pill of a tile rested on (creating the window
-/// the first time, else telling the view), or hides it. The core's lock is released before
-/// any window call. Main thread only.
+/// the first time, else telling the view), or hides it. A locked layout or an open tile
+/// menu spends the entry instead. The core's lock is released before any window call.
+/// Main thread only.
 fn tick(app: &AppHandle) {
     let locked = app.state::<crate::app::Shared>().lock().settings().locked;
+    let held = locked || crate::menu::on_tile(app);
     let (act, count) = {
         let state = app.state::<PillState>();
         let mut pill = state.pill();
-        let act = pill.hover.tick(now_ms(), locked);
+        let act = pill.hover.tick(now_ms(), held);
         if let Act::Show(_) = act {
             pill.count = pill.count.wrapping_add(1);
         }
@@ -280,6 +291,15 @@ fn shrink(window: Rect, placed: Rect, card: Rect) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tile_whose_window_is_gone_reports_nothing() {
+        let mut h = Hover::default();
+        tile_report(&mut h, false, InstanceId(4), true, 0);
+        assert_eq!(h.deadline(), None);
+        tile_report(&mut h, true, InstanceId(4), true, 0);
+        assert_eq!(h.deadline(), Some(hover::SHOW_DELAY_MS));
+    }
 
     #[test]
     fn a_gliding_window_loses_the_card_s_margin() {
