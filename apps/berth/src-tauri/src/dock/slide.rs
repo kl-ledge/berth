@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use berth_core::dock::{slide_distance, slide_held, Slide};
 use berth_core::layout::Rect;
+use berth_core::motion::{motion_level, MotionLevel};
 use berth_core::settings::Motion;
 use tauri::AppHandle;
 
@@ -28,14 +29,11 @@ thread_local! {
     static TICKER: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
 }
 
-/// Whether a hide or a return slides: under « Comme Windows », Windows' « Animation
-/// effects » is on, or cannot be read (Windows' default is on), read at each change so the
-/// switch acts at once; under « Réduites » or « Aucune » it never does.
+/// Whether a hide or a return slides: only at the `Full` level, which is « Comme Windows »
+/// with Windows' « Animation effects » on (or unreadable, as Windows' default is on); under
+/// « Réduites » or « Aucune » it never does. Read at each change so the switch acts at once.
 pub(super) fn animate(motion: Motion) -> bool {
-    match motion {
-        Motion::System => berth_shell::animations_enabled().unwrap_or(true),
-        Motion::Reduced | Motion::None => false,
-    }
+    motion_level(motion, berth_shell::animations_enabled()) == MotionLevel::Full
 }
 
 /// The rectangle `hover` moved down by `offset` physical pixels.
