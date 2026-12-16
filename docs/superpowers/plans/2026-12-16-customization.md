@@ -121,16 +121,17 @@
 **Interfaces:**
 - Produces:
   - `pub struct Rgb(pub u8, pub u8, pub u8)` with `fn hex(&self) -> String` (`#rrggbb`).
-  - `pub enum AccentChoice { #[default] Coral, Amber, Sage, Lagoon, Blue, Lavender, Rose, Graphite, Windows }` (serde lowercase).
+  - `pub enum AccentChoice { #[default] Coral, Amber, Sage, Lagoon, Blue, Lavender, Rose, Graphite, Windows, Custom }` (serde lowercase).
+  - `pub fn parse_hex(s: &str) -> Option<Rgb>` (`#rrggbb`, case-insensitive).
   - `pub fn contrast(a: Rgb, b: Rgb) -> f64` (WCAG 2.x relative luminance ratio).
   - `pub fn ink_on(accent: Rgb) -> Rgb` — whichever of `#ffffff` and `#1b1712` contrasts more.
   - `pub fn fit(accent: Rgb, theme: Theme) -> Rgb` — unchanged if ≥ 3:1 against both the theme's card and pane, else OKLCH lightness stepped by 0.01 (darker in light theme, lighter in dark) until it is.
-  - `pub struct AccentPair { pub accent: String, pub ink: String, pub hover: String }` (`hover` = accent OKLCH L −0.05 in light, +0.05 in dark).
+  - `pub struct AccentPair { pub accent: String, pub ink: String, pub hover: String, pub adjusted: bool }` (`adjusted` = `fit` changed the colour) (`hover` = accent OKLCH L −0.05 in light, +0.05 in dark).
   - `pub struct AccentView { pub light: AccentPair, pub dark: AccentPair }` (serde camelCase).
-  - `pub fn resolve(choice: AccentChoice, system: Option<[Rgb; 8]>) -> AccentView` — palette values from the spec table; `Windows` takes `AccentPalette` index 4 (Dark1) for light and index 1 (Light2) for dark, through `fit`; `Windows` with `None` falls back to Coral.
+  - `pub fn resolve(choice: AccentChoice, custom: Rgb, system: Option<[Rgb; 8]>) -> AccentView` — palette values from the spec table; `Custom` takes `custom` for both themes through `fit`; `Windows` takes `AccentPalette` index 4 (Dark1) for light and index 1 (Light2) for dark, through `fit`; `Windows` with `None` falls back to Coral.
   - `pub enum Theme { Light, Dark }` local to this module.
 
-- [ ] **Step 1: Failing tests.** `contrast(#000,#fff)` = 21.0 ± 0.01; Coral resolves to exactly `#d6543d`/`#f27a63` with inks `#ffffff`/`#1b1712` (light/dark) and its ink contrast ≥ 4.5; every palette entry resolves to ≥ 3:1 on card and pane and ink ≥ 4.5:1 (table-driven); `fit` darkens a pale yellow `#ffe680` in light until ≥ 3:1; `resolve(Windows, None)` == `resolve(Coral, None)`.
+- [ ] **Step 1: Failing tests.** `contrast(#000,#fff)` = 21.0 ± 0.01; Coral resolves to exactly `#d6543d`/`#f27a63` with inks `#ffffff`/`#1b1712` (light/dark) and its ink contrast ≥ 4.5; every palette entry resolves to ≥ 3:1 on card and pane and ink ≥ 4.5:1 (table-driven); `fit` darkens a pale yellow `#ffe680` in light until ≥ 3:1; `resolve(Windows, _, None)` == `resolve(Coral, _, None)`; `resolve(Custom, #ffe680, _)` is adjusted in light (`adjusted: true`) and untouched in dark; `parse_hex` accepts `#A1b2C3`, rejects `a1b2c3`, `#abc`, `#gg0000`.
 - [ ] **Step 2: Run** `tools/win/berth-win cargo test -p berth-core appearance` — FAIL.
 - [ ] **Step 3: Implement.** If a palette value from the spec misses a threshold, adjust that value in the table (spec allows it) and note the measured ratio in a comment.
 - [ ] **Step 4: Run** — PASS.
@@ -152,15 +153,15 @@
 ### Task 7: Accent setting end to end
 
 **Files:**
-- Modify: settings schema (`accent: AccentChoice`), version 12, `Core::set_accent`, `SettingsView.accent`, new `SnapshotAppearance { accent: AccentView }` field on the snapshot (resolved with the system palette), TS mirror + guard + fixture
+- Modify: settings schema (`accent: AccentChoice`, `accent_custom: String` default `"#d6543d"`, invalid hex reset to the default in `clamped()`), version 12, `Core::set_accent_custom(hex) -> Result<(), String>` (rejects invalid hex), `Core::set_accent`, `SettingsView.accent`, new `SnapshotAppearance { accent: AccentView }` field on the snapshot (resolved with the system palette), TS mirror + guard + fixture
 - Create: `apps/berth/src/lib/accent.ts` (`useRootAccent(view: AccentView | undefined): void` — sets `--at-coral`, `--at-coral-ink`, `--primary`, `--primary-hover`, `--sidebar-primary`, `--ide-tab-front` on `:root` for the current `data-theme`, re-applies when `data-theme` changes)
-- Create: `apps/berth/src/views/settings/controls/Swatches.tsx` (radio group of round swatches, label in `title` and `aria-label`, current one ringed)
-- Modify: every view root that calls `useRootTheme`; `Appearance.tsx` (« Couleur d'accent »: Corail, Ambre, Sauge, Lagon, Bleu, Lavande, Rose, Graphite, Windows); `packages/widgets/src/calendar/Calendar.tsx:42` → `var(--at-coral-ink)`; `commands/widgets.rs` `set_accent` + registration
-- Test: migrate `v11_document_gets_coral`; `lib/accent.test.ts`; `Swatches` keyboard (← → move, Space selects); `Appearance.test.tsx` sends `set_accent` `"sage"`; snapshot guard rejects a malformed `appearance`
+- Create: `apps/berth/src/views/settings/controls/Swatches.tsx` (radio group of round swatches, label in `title` and `aria-label`, current one ringed; the last swatch « Personnalisée » shows `accent_custom` and wraps a visually hidden `<input type="color">` that sends `set_accent_custom` then `set_accent("custom")` on change)
+- Modify: every view root that calls `useRootTheme`; `Appearance.tsx` (« Couleur d'accent »: Corail, Ambre, Sauge, Lagon, Bleu, Lavande, Rose, Graphite, Windows, Personnalisée; « Ajustée pour rester lisible » under the row when the current theme's pair is `adjusted`); `packages/widgets/src/calendar/Calendar.tsx:42` → `var(--at-coral-ink)`; `commands/widgets.rs` `set_accent`, `set_accent_custom` + registration
+- Test: migrate `v11_document_gets_coral` (and `accentCustom` `#d6543d`); `set_accent_custom_rejects_bad_hex`; `clamped_resets_a_bad_custom_hex`; `lib/accent.test.ts`; `Swatches` keyboard (← → move, Space selects); `Appearance.test.tsx` sends `set_accent` `"sage"`; snapshot guard rejects a malformed `appearance`
 
 **Interfaces:**
 - Consumes: Task 5 `resolve`, `AccentView`; Task 6 `set_system_accent`; Task 4 `useRootTheme`.
-- Produces: `intents.setAccent(accent: AccentChoice)`; `useRootAccent`.
+- Produces: `intents.setAccent(accent: AccentChoice)`, `intents.setAccentCustom(hex: string)`; `useRootAccent`.
 
 - [ ] **Step 1: Failing tests** as listed; Review Focus 2: a new snapshot with another accent updates `--at-coral` without remounting.
 - [ ] **Step 2: Run** Rust core tests and `pnpm -r test` — FAIL.

@@ -32,7 +32,8 @@ Deux lots, livrés dans cet ordre :
 
 ### 2. Couleur d'accent
 
-- Réglage `accent` : **Corail** (défaut, inchangé), une palette fixe, ou **Windows** (couleur d'accentuation du système, suivie en direct).
+- Réglage `accent` : **Corail** (défaut, inchangé), une palette fixe, **Windows** (couleur d'accentuation du système, suivie en direct) ou **Personnalisée** (couleur libre, décision du propriétaire 2026-12-16 : « Laisse couleurs libre »).
+- Couleur libre : réglage `accent_custom` (`#rrggbb`, défaut `#d6543d`), gardé quand on repasse sur une couleur de la palette. La même couleur sert aux deux thèmes ; si elle ne tient pas les seuils dans l'un d'eux, elle y est assombrie ou éclaircie (même règle que l'accent Windows) et la page dit « Ajustée pour rester lisible ».
 - Palette (choix de l'agent, valeurs de départ, contraste à vérifier) :
 
   | Nom | Clair | Sombre |
@@ -49,7 +50,7 @@ Deux lots, livrés dans cet ordre :
 - Exigences : l'accent fait au moins 3:1 contre `--at-card` et `--at-pane` du thème ; l'encre posée sur l'accent (`--at-coral-ink`) fait au moins 4.5:1. L'encre est calculée (claire ou sombre, celle qui contraste le plus) par une fonction pure de `berth-core`, testée.
 - Accent Windows : lu par `berth-shell` (registre `Explorer\Accent\AccentPalette`, nuance foncée pour le thème clair, claire pour le thème sombre — choix de l'agent, à vérifier au banc) et suivi sur `WM_SETTINGCHANGE`. Si la nuance ne tient pas 3:1, elle est assombrie ou éclaircie en OKLCH jusqu'au seuil.
 - Mise en œuvre : les vues posent `--at-coral`, `--at-coral-ink`, `--primary`, `--primary-hover` depuis le snapshot sur la racine ; `tokens.css` (généré) n'est pas modifié. Le littéral de `Calendar.tsx:42` passe sur `var(--at-coral-ink)`. Les fonds coralisés des aperçus de surface dans `settings.css` restent tels quels (ils représentent un fond d'écran, pas l'accent).
-- Page Apparence : une rangée de pastilles rondes (une par couleur + Windows), la courante cerclée, nom en infobulle et pour les lecteurs d'écran.
+- Page Apparence : une rangée de pastilles rondes (une par couleur + Windows + Personnalisée), la courante cerclée, nom en infobulle et pour les lecteurs d'écran ; la pastille Personnalisée ouvre le sélecteur de couleur.
 
 ### 3. Intensité du verre
 
@@ -120,7 +121,7 @@ Buts :
 ## Hors périmètre
 
 - Réaffecter chaque raccourci de placement, changer la touche de la recherche.
-- Accent libre (sélecteur de couleur), accent par widget, accent tiré du fond d'écran.
+- Accent par widget, accent tiré du fond d'écran.
 - Thème programmé (coucher du soleil).
 - Arrondi des coins, profils de bureau, position du dock à gauche ou à droite.
 - Toucher au thème de Windows depuis le réglage Thème.
@@ -152,7 +153,7 @@ Une version par réglage, dans l'ordre de livraison (11 → 15) : `theme`, `acce
 
 ## Choix de l'agent à relire par le propriétaire
 
-1. Palette de 8 couleurs + Windows, Corail par défaut.
+1. Palette de 8 couleurs + Windows + Personnalisée, Corail par défaut.
 2. Animations « Réduites » garde les fondus.
 3. « Fenêtre qui le touche » ne regarde que la fenêtre au premier plan, contre la plaque du dock.
 4. Thème forcé : les icônes de la zone de notification peuvent mal contraster, accepté.
