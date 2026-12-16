@@ -53,7 +53,7 @@ test("shows itself once the tile of its URL is drawn", async () => {
   await waitFor(() => expect(shows()).toBe(1));
   // jsdom lays nothing out: the card measures 0 × 0 here, its real size in the webview.
   expect(showCalls()[0]).toEqual(["show_menu", { target: tile(3), card: { width: 0, height: 0 } }]);
-  expect(screen.getByRole("menuitemradio", { name: "Large" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("menuitemradio", { name: "2×1" }).getAttribute("aria-checked")).toBe("true");
 });
 
 test("asks to be shown only once it listens for openings", async () => {
@@ -79,7 +79,7 @@ test("an opening lost during the first load is answered by Rust's re-emit, then 
   });
   render(<MenuWindow target={tile(3)} />);
   await waitFor(() => expect(shownTargets()).toEqual([tile(3), tile(1)]));
-  expect(screen.getByRole("menuitemradio", { name: "Petite" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("menuitemradio", { name: "1×1" }).getAttribute("aria-checked")).toBe("true");
 });
 
 test("an opening for another tile redraws before showing again", async () => {
@@ -89,7 +89,7 @@ test("an opening for another tile redraws before showing again", async () => {
   const checkedWhenShown: (string | null)[] = [];
   invoke.mockImplementation((name: string) => {
     if (name === "show_menu") {
-      checkedWhenShown.push(screen.getByRole("menuitemradio", { name: "Petite" }).getAttribute("aria-checked"));
+      checkedWhenShown.push(screen.getByRole("menuitemradio", { name: "1×1" }).getAttribute("aria-checked"));
     }
     return Promise.resolve(undefined);
   });
@@ -105,17 +105,14 @@ test("opening the same tile again shows it again", async () => {
   await waitFor(() => expect(shows()).toBe(2));
 });
 
-test("tile menu still shows its six rows", async () => {
-  render(<MenuWindow target={tile(3)} />);
+test("the tile menu draws its header, sizes and rows", async () => {
+  render(<MenuWindow target={tile(1)} />);
   await screen.findByRole("menu", { name: "Menu du widget" });
+  expect(screen.getByText("Horloge")).toBeTruthy();
+  expect(screen.getByText("Heure de ce PC")).toBeTruthy();
   expect(screen.getByRole("group", { name: "Taille" })).toBeTruthy();
-  expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
-    "Ajouter un widget…",
-    "Retirer ce widget",
-    "Verrouiller la disposition",
-    "Réglages…",
-    "Quitter Berth",
-  ]);
+  expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual(["Dupliquer", "Ajouter un widget…", "Retirer ce widget"]);
+  expect(screen.getAllByRole("menuitemcheckbox")).toHaveLength(1);
 });
 
 test("a malformed opening event is ignored", async () => {
