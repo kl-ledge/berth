@@ -14,14 +14,13 @@ use windows::Win32::Devices::Display::{
     GetPhysicalMonitorsFromHMONITOR, SetMonitorBrightness, PHYSICAL_MONITOR,
 };
 
-use super::DdcReading;
+use super::BrightnessReading;
 use crate::log::log_line;
 use crate::monitors::handle_of;
 
 /// The brightness of the screen `monitor` (a [`crate::Monitor::id`]), from the first of its
-/// physical monitors that answers; [`DdcReading::Unsupported`] when the screen is gone or
-/// none answers.
-pub(super) fn read(monitor: &str) -> DdcReading {
+/// physical monitors that answers; `None` when the screen is gone or none answers.
+pub(super) fn read(monitor: &str) -> Option<BrightnessReading> {
     with_physical(monitor, |physical| {
         physical.iter().find_map(|p| {
             let (mut min, mut current, mut max) = (0u32, 0u32, 0u32);
@@ -31,16 +30,15 @@ pub(super) fn read(monitor: &str) -> DdcReading {
             let ok = unsafe {
                 GetMonitorBrightness(p.hPhysicalMonitor, &mut min, &mut current, &mut max)
             } != 0;
-            ok.then_some(DdcReading::Raw { min, current, max })
+            ok.then_some(BrightnessReading::Raw { min, current, max })
         })
     })
     .flatten()
-    .unwrap_or(DdcReading::Unsupported)
 }
 
-/// Sets `raw` on every physical monitor of the screen `monitor`; logs when none takes it.
-pub(super) fn write(monitor: &str, raw: u32) {
-    let set = with_physical(monitor, |physical| {
+/// Sets `raw` on every physical monitor of the screen `monitor`; whether one took it.
+pub(super) fn write(monitor: &str, raw: u32) -> bool {
+    with_physical(monitor, |physical| {
         let mut any = false;
         for p in physical {
             // SAFETY: `p` is a live physical handle from `with_physical`. Source:
@@ -48,10 +46,8 @@ pub(super) fn write(monitor: &str, raw: u32) {
             any |= unsafe { SetMonitorBrightness(p.hPhysicalMonitor, raw) } != 0;
         }
         any
-    });
-    if set != Some(true) {
-        log_line(&format!("brightness: {raw} not set on {monitor}"));
-    }
+    })
+    .unwrap_or(false)
 }
 
 /// Runs `f` on the physical monitors behind the screen `monitor`, then destroys their

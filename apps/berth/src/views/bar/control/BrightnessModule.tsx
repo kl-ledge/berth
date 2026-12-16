@@ -17,7 +17,7 @@ const NOTE: Partial<Record<Brightness["kind"], string>> = {
 /**
  * The Luminosité module, for the screen of the bar that opened the panel: a slider while
  * its level is known; disabled at 0 with « Lecture… » while it is read, disabled with
- * « Indisponible sur cet écran » when the screen does not answer DDC/CI.
+ * « Indisponible sur cet écran » when the screen does not answer.
  * @param props - `brightness`: what is known of this screen's brightness.
  * @returns The module.
  */

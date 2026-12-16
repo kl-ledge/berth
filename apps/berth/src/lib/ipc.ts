@@ -290,7 +290,7 @@ export const intents = {
   setDarkMode: (on: boolean) => invoke<void>("set_dark_mode", { on }),
   /**
    * Sets the brightness of the calling bar's screen in percent; ignored while that screen
-   * is not read yet or has no DDC/CI. The snapshot brings the new level.
+   * is not read yet or does not answer. The snapshot brings the new level.
    */
   setBrightness: (percent: number) => invoke<void>("set_brightness", { percent }),
   /** Reads the brightness of the calling bar's screen again; the snapshot brings it. */

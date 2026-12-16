@@ -37,7 +37,7 @@ pub async fn set_dark_mode(app: AppHandle, on: bool) {
 }
 
 /// Sets the brightness of the calling bar's screen, in percent. Nothing happens for a
-/// window that is no bar, nor for a screen not read yet or without DDC/CI.
+/// window that is no bar, nor for a screen not read yet or that does not answer.
 #[tauri::command]
 pub async fn set_brightness(app: AppHandle, window: WebviewWindow, percent: u8) {
     let label = window.label().to_owned();
