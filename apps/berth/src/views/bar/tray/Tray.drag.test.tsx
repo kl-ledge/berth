@@ -65,6 +65,28 @@ test("while the list is open, a bar icon dropped below the strip, onto the list,
   expect(sent()).toEqual([["tray_pin", { key: "guid:{d15c0}", pinned: false }]]);
 });
 
+test("while the list is open, a bar icon dropped below the strip beside the list changes nothing", async () => {
+  await renderBar();
+  // The list opens under the chevron, 220 px wide from its left edge.
+  vi.spyOn(chevron(), "getBoundingClientRect").mockReturnValue(new DOMRect(300, 0, 40, 24));
+  fireEvent.click(chevron(), { detail: 1 });
+  listOpen();
+  const discord = screen.getByRole("button", { name: "Discord" });
+  const below = window.innerHeight + 40;
+  for (const x of [299, 521]) {
+    fireEvent.pointerDown(discord, { button: 0, clientX: 100, clientY: 10 });
+    fireEvent.pointerMove(discord, { clientX: 110, clientY: 10 });
+    fireEvent.pointerMove(document, { clientX: x, clientY: below });
+    fireEvent.pointerUp(document, { clientX: x, clientY: below });
+  }
+  expect(sent()).toEqual([]);
+  // Under the list itself, it is hidden.
+  fireEvent.pointerDown(discord, { button: 0, clientX: 100, clientY: 10 });
+  fireEvent.pointerMove(discord, { clientX: 110, clientY: 10 });
+  fireEvent.pointerUp(document, { clientX: 400, clientY: below });
+  expect(sent()).toEqual([["tray_pin", { key: "guid:{d15c0}", pinned: false }]]);
+});
+
 test("without the list, a bar icon dropped below the strip changes nothing", async () => {
   await renderBar();
   const discord = screen.getByRole("button", { name: "Discord" });

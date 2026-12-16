@@ -69,7 +69,7 @@ interface HiddenTrayProps {
  * @returns The list.
  */
 function HiddenTray({ icons, focusFirst, onClose }: HiddenTrayProps) {
-  const drag = useTrayDrag({ above: "bar" });
+  const drag = useTrayDrag({ above: { zone: "bar" } });
   const images = useTrayImages(icons);
   const forward = (key: string, button: TrayButton) => {
     if (button !== "right") onClose();

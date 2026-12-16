@@ -1,9 +1,10 @@
-import type { KeyboardEvent, MouseEvent } from "react";
+import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import { intents, type TrayButton } from "../../../lib/ipc";
 import type { TrayView } from "../../../lib/snapshot";
 import { send } from "../send";
 import type { BarPanelState } from "../useBarPanel";
 import { iconInput, TrayImage, trayName, useTrayImages } from "./TrayIcon";
+import { LIST_WIDTH } from "./TrayList";
 import { useTrayDrag } from "./useTrayDrag";
 import "./tray.css";
 
@@ -21,7 +22,7 @@ export interface TrayProps {
  * The bar's notification area: the chevron with the number of hidden icons, which opens
  * their compact list in the panel window under the chevron, then the pinned icons. Icons
  * move between the two by dragging (or Alt+↑ and Alt+↓): a pinned icon dropped on the
- * chevron, or below the strip onto the open list, is hidden. Clicks go to the icons'
+ * chevron, or below the strip onto the open list, is hidden; dropped anywhere else, it stays. Clicks go to the icons'
  * applications, after an open panel closes, as it would cover the window or menu the
  * application opens. With nothing hidden the list does not open. The list itself is
  * drawn by the panel window (`views/panel`).
@@ -30,7 +31,11 @@ export interface TrayProps {
  */
 export function Tray({ tray, pct, panel }: TrayProps) {
   const listOpen = panel.open?.kind === "tray";
-  const drag = useTrayDrag(listOpen ? { below: "hidden" } : {});
+  // The list's left edge, as the chevron stood when it opened it: the panel window puts the
+  // card there, kept inside the screen.
+  const [listLeft, setListLeft] = useState(0);
+  const listFrom = Math.max(0, Math.min(listLeft, window.innerWidth - LIST_WIDTH));
+  const drag = useTrayDrag(listOpen ? { below: { zone: "hidden", from: listFrom, to: listFrom + LIST_WIDTH } } : {});
   const images = useTrayImages(tray.pinned);
   const count = tray.hidden.length;
 
@@ -38,7 +43,11 @@ export function Tray({ tray, pct, panel }: TrayProps) {
     panel.close();
     send("tray_click", intents.trayClick(key, button));
   };
-  const anchorX = (event: { currentTarget: Element }) => event.currentTarget.getBoundingClientRect().left;
+  const anchorX = (event: { currentTarget: Element }) => {
+    const left = event.currentTarget.getBoundingClientRect().left;
+    setListLeft(left);
+    return left;
+  };
   const toggle = (event: MouseEvent) => {
     // A click from the keyboard (Enter, Space) has no pointer position: detail 0.
     if (listOpen || count > 0) panel.toggle({ kind: "tray" }, anchorX(event), event.detail === 0);

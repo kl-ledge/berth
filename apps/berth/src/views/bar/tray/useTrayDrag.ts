@@ -31,21 +31,41 @@ export interface TrayDragState {
 export const DRAG_THRESHOLD = 4;
 
 /**
+ * A zone outside the window, over a stretch of its edge: from `from` to `to` (CSS px from
+ * the window's left edge), the whole edge when they are left out.
+ */
+export interface TrayEdge {
+  /** The zone there. */
+  zone: TrayZone;
+  /** The stretch's left end, inclusive. */
+  from?: number;
+  /** The stretch's right end, inclusive. */
+  to?: number;
+}
+
+/**
  * The zones that lie outside the window, past its top edge (`above`) or its bottom edge
  * (`below`): the bar strip above the panel window, the tray list under the bar window.
  * The pointer is still followed past the window while its button is down.
  */
 export interface TrayEdges {
   /** The zone over the window's top edge. */
-  above?: TrayZone;
+  above?: TrayEdge;
   /** The zone under the window's bottom edge. */
-  below?: TrayZone;
+  below?: TrayEdge;
 }
 
-/** The zone a release at `y` (CSS px from the window's top) falls in outside the window, if any. */
-function edgeZone(y: number, edges: TrayEdges): TrayZone | null {
-  if (y < 0) return edges.above ?? null;
-  if (y > window.innerHeight) return edges.below ?? null;
+/** The zone of `edge` at `x`, if `x` lies on its stretch. */
+function onStretch(x: number, edge: TrayEdge | undefined): TrayZone | null {
+  if (edge === undefined) return null;
+  if (x < (edge.from ?? -Infinity) || x > (edge.to ?? Infinity)) return null;
+  return edge.zone;
+}
+
+/** The zone a release at (`x`, `y`) (CSS px from the window's top left) falls in outside the window, if any. */
+function edgeZone(x: number, y: number, edges: TrayEdges): TrayZone | null {
+  if (y < 0) return onStretch(x, edges.above);
+  if (y > window.innerHeight) return onStretch(x, edges.below);
   return null;
 }
 
@@ -127,7 +147,7 @@ export function useTrayDrag(edges: TrayEdges = {}): TrayDragState {
       end();
       if (!moved) return;
       swallowNextClick();
-      const zone = edgeZone(up.clientY, outside.current) ?? zoneOf(up.target);
+      const zone = edgeZone(up.clientX, up.clientY, outside.current) ?? zoneOf(up.target);
       if (zone !== null && zone !== from) send("tray_pin", intents.trayPin(key, zone === "bar"));
     };
 
