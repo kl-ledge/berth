@@ -61,6 +61,8 @@ export interface SettingsView {
   accent: AccentChoice;
   /** The free colour of the « Personnalisée » accent, as `#rrggbb`. */
   accentCustom: string;
+  /** Glass intensity, within 0..100; 100 is today's glass. */
+  glassPct: number;
   /** Widget scale in percent, within 75..150. */
   widgetPct: number;
   locked: boolean;

@@ -29,6 +29,8 @@ pub struct SettingsView {
     pub accent: AccentChoice,
     /// The free colour behind the « Personnalisée » accent, as `#rrggbb`.
     pub accent_custom: String,
+    /// The glass intensity, `0..=100`; 100 is today's glass.
+    pub glass_pct: u16,
     /// Widget scale in percent.
     pub widget_pct: u16,
     /// Whether the layout is locked.

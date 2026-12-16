@@ -1,6 +1,40 @@
 // @vitest-environment jsdom
+import { renderHook } from "@testing-library/react";
+import berthCss from "../styles/berth.css?inline";
+import dockCss from "../views/dock/dock.css?inline";
+import searchCss from "../views/search/search.css?inline";
 import { expect, test } from "vitest";
-import { applyBenchTheme, glassRadius, shellShape, windowMargin } from "./surface";
+import { applyBenchTheme, glassRadius, shellShape, useRootGlass, windowMargin } from "./surface";
+
+test("useRootGlass puts the density on the root as --glass-k", () => {
+  const root = document.documentElement;
+  const { rerender } = renderHook(({ pct }) => useRootGlass(pct), { initialProps: { pct: 40 as number | undefined } });
+  expect(root.style.getPropertyValue("--glass-k")).toBe("0.6");
+  rerender({ pct: 100 });
+  expect(root.style.getPropertyValue("--glass-k")).toBe("0");
+  rerender({ pct: 0 });
+  expect(root.style.getPropertyValue("--glass-k")).toBe("1");
+  rerender({ pct: undefined });
+  expect(root.style.getPropertyValue("--glass-k")).toBe("0");
+});
+
+/** Every glass tint, with the stylesheet that computes it. */
+const TINTS: readonly (readonly [string, string, string])[] = [
+  ["berth.css", berthCss, "--translucent-tint"],
+  ["berth.css", berthCss, "--liquid-tint"],
+  ["berth.css", berthCss, "--bar-liquid-tint"],
+  ["dock.css", dockCss, "--dock-tint"],
+  ["search.css", searchCss, "--search-translucent-tint"],
+  ["search.css", searchCss, "--search-liquid-tint"],
+];
+
+test.each(TINTS)("%s computes %s from its base and --glass-k, and no rule sets it bare", (_file, css, name) => {
+  const declarations = [...css.matchAll(new RegExp(`(?<![\\w-])${name}:\\s*([^;]+);`, "g"))].map((m) => m[1]);
+  expect(declarations).toHaveLength(1);
+  expect(declarations[0]).toContain(`var(${name}-base)`);
+  expect(declarations[0]).toContain("var(--glass-k, 0)");
+  expect(css).toMatch(new RegExp(`${name}-base:`));
+});
 
 test("an opaque card keeps its shadow margin; a glass card's window is the card", () => {
   expect(windowMargin("opaque")).toEqual({ left: 6, top: 2 });

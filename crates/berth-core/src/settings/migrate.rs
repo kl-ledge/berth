@@ -26,7 +26,8 @@ use crate::SETTINGS_VERSION;
 /// - 8 → 9: the dock's screens (`dockScreens`, the primary one);
 /// - 9 → 10: the file manager (`fileManager`, Explorer), and the Explorer pin turned into the Files slot;
 /// - 10 → 11: Berth's theme (`theme`, auto: it follows Windows, as before);
-/// - 11 → 12: Berth's accent (`accent`, coral, and `accentCustom`, `#d6543d`).
+/// - 11 → 12: Berth's accent (`accent`, coral, and `accentCustom`, `#d6543d`);
+/// - 12 → 13: the glass intensity (`glassPct`, 100: the glass as it was).
 ///
 /// # Errors
 ///
@@ -338,6 +339,15 @@ mod tests {
         assert_eq!(
             (s.version, s.theme, s.dock_gap),
             (SETTINGS_VERSION, crate::settings::ThemeChoice::Auto, 8)
+        );
+    }
+
+    #[test]
+    fn v12_document_gets_glass_100() {
+        let s = migrate(serde_json::json!({"version":12,"dockGap":8}), 12).unwrap();
+        assert_eq!(
+            (s.version, s.glass_pct, s.dock_gap),
+            (SETTINGS_VERSION, 100, 8)
         );
     }
 

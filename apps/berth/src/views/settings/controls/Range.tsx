@@ -14,6 +14,10 @@ export interface RangeProps {
   step: number;
   /** Unit shown after the value, such as `%`. */
   unit: string;
+  /** Greys the slider out; its value stays. */
+  disabled?: boolean;
+  /** What the slider's two ends mean, shown under it. */
+  ends?: readonly [string, string];
   /** Called with a value the user settled on. */
   onCommit: (value: number) => void;
 }
@@ -25,7 +29,7 @@ export interface RangeProps {
  * windows, so one is never sent per pixel. Follows the snapshot otherwise.
  * @param props - See {@link RangeProps}.
  */
-export function Range({ label, value, min, max, step, unit, onCommit }: RangeProps) {
+export function Range({ label, value, min, max, step, unit, disabled, ends, onCommit }: RangeProps) {
   const labelId = useId();
   const [shown, setShown] = useState(value);
   const latest = useRef(value);
@@ -104,10 +108,17 @@ export function Range({ label, value, min, max, step, unit, onCommit }: RangePro
         value={shown}
         aria-labelledby={labelId}
         aria-valuetext={`${shown} ${unit}`}
+        disabled={disabled}
         style={fill}
         onPointerDown={onPointerDown}
         onChange={(event) => onChange(Number(event.target.value))}
       />
+      {ends && (
+        <span className="berth-range-ends" aria-hidden="true">
+          <span>{ends[0]}</span>
+          <span>{ends[1]}</span>
+        </span>
+      )}
     </label>
   );
 }

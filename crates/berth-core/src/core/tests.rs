@@ -417,6 +417,16 @@ fn set_accent_custom_rejects_bad_hex() {
 }
 
 #[test]
+fn set_glass_pct_is_clamped_and_reaches_the_snapshot() {
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    assert_eq!(c.snapshot().settings.glass_pct, 100);
+    c.set_glass_pct(40);
+    assert_eq!(c.snapshot().settings.glass_pct, 40);
+    c.set_glass_pct(500);
+    assert_eq!(c.snapshot().settings.glass_pct, 100);
+}
+
+#[test]
 fn the_snapshot_resolves_the_accent_again_when_its_inputs_change() {
     use crate::appearance::accent::{AccentChoice, Rgb};
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);

@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { intents, type MenuTarget } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
-import { glassRadius, POPUP_GLASS_EVENT, useRootSurface } from "../../lib/surface";
+import { glassRadius, POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
@@ -60,6 +60,7 @@ export function MenuWindow({ target }: { target: MenuTarget }) {
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
+  useRootGlass(snapshot?.settings.glassPct);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [opening, setOpening] = useState<Opening>({ target, count: 0 });
   // Rust may answer `show_menu` with an opening event: it must find the listener in place.

@@ -39,12 +39,14 @@
    halved sheen (4.65:1). Without the acrylic, translucent stays opaque and liquid wears
    its dress on the full base, as the bar's panels do (R19). */
 :root {
-  --search-translucent-tint: 92%;
-  --search-liquid-tint: 92%;
+  --search-translucent-tint-base: 92%;
+  --search-liquid-tint-base: 92%;
+  --search-translucent-tint: calc(var(--search-translucent-tint-base) + (100% - var(--search-translucent-tint-base)) * var(--glass-k, 0));
+  --search-liquid-tint: calc(var(--search-liquid-tint-base) + (100% - var(--search-liquid-tint-base)) * var(--glass-k, 0));
 }
 
 :root[data-theme="dark"] {
-  --search-liquid-tint: 94%;
+  --search-liquid-tint-base: 94%;
 }
 
 .berth-search[data-glass="on"] {

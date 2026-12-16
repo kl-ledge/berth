@@ -96,6 +96,15 @@ pub async fn set_accent_custom(app: AppHandle, hex: String) -> Result<(), Refusa
     })
 }
 
+/// Sets the glass intensity in percent, `0..=100` (clamped by the core).
+#[tauri::command]
+pub async fn set_glass_pct(app: AppHandle, pct: u16) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_glass_pct(pct);
+        Ok(())
+    })
+}
+
 /// Sets the widget scale in percent (clamped by the core).
 #[tauri::command]
 pub async fn set_widget_pct(app: AppHandle, pct: u16) -> Result<(), Refusal> {

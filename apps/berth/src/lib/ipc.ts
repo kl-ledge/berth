@@ -294,6 +294,8 @@ export const intents = {
   setAccent: (accent: AccentChoice) => invoke<void>("set_accent", { accent }),
   /** Sets the free colour behind the « Personnalisée » accent, as `#rrggbb`; a malformed one is refused (`badColour`). */
   setAccentCustom: (hex: string) => invoke<void>("set_accent_custom", { hex }),
+  /** Sets how see-through the glass surfaces are, 0 to 100 (100 is today's glass). */
+  setGlassPct: (pct: number) => invoke<void>("set_glass_pct", { pct }),
   /** Sets the dock scale in percent; the core snaps it to steps of 5 within 75..150. */
   setDockPct: (pct: number) => invoke<void>("set_dock_pct", { pct }),
   /** Sets the gap between dock icons in pixels; the core clamps it to 4..24. */

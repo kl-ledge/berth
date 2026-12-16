@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { intents } from "../../lib/ipc";
-import { useRootSurface } from "../../lib/surface";
+import { useRootGlass, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
@@ -36,6 +36,7 @@ export function SearchWindow() {
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
+  useRootGlass(snapshot?.settings.glassPct);
   const glass = useGlass(SEARCH_GLASS_EVENT, intents.searchGlass);
 
   useEffect(() => {

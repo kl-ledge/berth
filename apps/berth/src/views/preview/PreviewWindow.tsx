@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { intents, type PreviewContent, type PreviewShot, type PreviewWindow as WindowItem } from "../../lib/ipc";
 import { useImages } from "../../lib/useImages";
-import { glassRadius, POPUP_GLASS_EVENT, useRootSurface } from "../../lib/surface";
+import { glassRadius, POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
@@ -85,6 +85,7 @@ export function PreviewWindow() {
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
+  useRootGlass(snapshot?.settings.glassPct);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [content, setContent] = useState<PreviewContent | null>(null);
   const panel = useRef<HTMLDivElement>(null);

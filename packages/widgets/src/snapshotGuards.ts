@@ -74,6 +74,7 @@ function isSettings(value: unknown): value is SettingsView {
     ACCENTS.includes(value.accent) &&
     typeof value.accentCustom === "string" &&
     HEX.test(value.accentCustom) &&
+    typeof value.glassPct === "number" &&
     typeof value.widgetPct === "number" &&
     typeof value.locked === "boolean" &&
     typeof value.autostart === "boolean" &&

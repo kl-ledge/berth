@@ -15,7 +15,8 @@
 }
 
 .berth-dock-shell {
-  --dock-tint: 30%;
+  --dock-tint-base: 30%;
+  --dock-tint: calc(var(--dock-tint-base) + (100% - var(--dock-tint-base)) * var(--glass-k, 0));
   box-sizing: border-box;
   display: flex;
   align-items: flex-end;

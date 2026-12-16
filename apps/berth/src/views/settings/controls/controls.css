@@ -54,6 +54,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+.berth-range-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--at-ink2);
+  font-size: 12px;
+}
+
+.berth-rg:disabled {
+  opacity: 0.45;
+}
+
 .berth-rg {
   -webkit-appearance: none;
   appearance: none;

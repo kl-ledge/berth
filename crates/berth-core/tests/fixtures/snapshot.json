@@ -4,6 +4,7 @@
     "theme": "auto",
     "accent": "coral",
     "accentCustom": "#d6543d",
+    "glassPct": 100,
     "widgetPct": 100,
     "locked": false,
     "autostart": true,

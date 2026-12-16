@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import type { Surface } from "./snapshot";
 
 /** Event Rust sends a popup window (the menu, the dock's preview) each time its glass goes on or off; the payload is a boolean. */
@@ -13,6 +13,18 @@ export function useRootSurface(surface: Surface | undefined): void {
   useEffect(() => {
     if (surface) document.documentElement.dataset.surface = surface;
   }, [surface]);
+}
+
+/**
+ * Puts the glass density on the root as `--glass-k` (0 = today's glass, 1 = every tint at full
+ * strength), which `berth.css` and the dock and search sheets push each tint by. Runs before
+ * the paint, like the theme and the accent. With no value yet, the glass stays as it is today.
+ * @param pct - The `glassPct` setting, 0 to 100, or `undefined` until the first snapshot.
+ */
+export function useRootGlass(pct: number | undefined): void {
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty("--glass-k", String((100 - (pct ?? 100)) / 100));
+  }, [pct]);
 }
 
 /**

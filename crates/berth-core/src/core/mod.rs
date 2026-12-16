@@ -40,7 +40,9 @@ use crate::layout::{
 };
 use crate::media::MediaState;
 use crate::placement::PlaceKey;
-use crate::settings::{Settings, Surface, ThemeChoice, WIDGET_PCT_MAX, WIDGET_PCT_MIN};
+use crate::settings::{
+    Settings, Surface, ThemeChoice, GLASS_PCT_MAX, GLASS_PCT_MIN, WIDGET_PCT_MAX, WIDGET_PCT_MIN,
+};
 use crate::snapshot::{
     BarView, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance, TileView,
     WindowsView,
@@ -251,6 +253,7 @@ impl Core {
                 theme: s.theme,
                 accent: s.accent,
                 accent_custom: s.accent_custom.clone(),
+                glass_pct: s.glass_pct,
                 widget_pct: s.widget_pct,
                 locked: s.locked,
                 autostart: s.autostart,
@@ -342,6 +345,11 @@ impl Core {
     fn resolved_accent(&self) -> crate::appearance::accent::AccentView {
         let custom = parse_hex(&self.settings.accent_custom).unwrap_or(Rgb(0xd6, 0x54, 0x3d));
         accent::resolve(self.settings.accent, custom, self.system_accent)
+    }
+
+    /// Sets the glass intensity, clamped to `0..=100`.
+    pub fn set_glass_pct(&mut self, pct: u16) {
+        self.settings.glass_pct = pct.clamp(GLASS_PCT_MIN, GLASS_PCT_MAX);
     }
 
     /// Sets the widget scale, clamped to the allowed range. Stored cells stay.

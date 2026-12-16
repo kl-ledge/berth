@@ -77,3 +77,26 @@ test("a note says so when the current theme's accent was adjusted", () => {
   render(<Appearance settings={settingsWith({ accent: "custom" })} accent={base} />);
   expect(screen.queryByText("Ajustée pour rester lisible")).toBeNull();
 });
+
+test("the glass slider sends set_glass_pct and says what its ends mean", () => {
+  vi.useFakeTimers();
+  try {
+    render(<Appearance settings={settingsWith({ surface: "liquid", glassPct: 100 })} />);
+    const slider = screen.getByRole("slider", { name: "Transparence" }) as HTMLInputElement;
+    expect([slider.min, slider.max, slider.step, slider.value, slider.disabled]).toEqual(["0", "100", "5", "100", false]);
+    expect(screen.getByText("Opaque", { selector: ".berth-range-ends span" })).toBeTruthy();
+    expect(screen.getByText("Comme aujourd'hui")).toBeTruthy();
+    fireEvent.change(slider, { target: { value: "60" } });
+    vi.advanceTimersByTime(200);
+    expect(callsTo("set_glass_pct")).toEqual([{ pct: 60 }]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("the glass slider is disabled under Opaque, its value kept", () => {
+  render(<Appearance settings={settingsWith({ surface: "opaque", glassPct: 40 })} />);
+  const slider = screen.getByRole("slider", { name: "Transparence" }) as HTMLInputElement;
+  expect(slider.disabled).toBe(true);
+  expect(slider.value).toBe("40");
+});

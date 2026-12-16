@@ -2,6 +2,7 @@ import { useWornTheme } from "../../../lib/accent";
 import { intents } from "../../../lib/ipc";
 import type { AccentView, SettingsView, ThemeChoice } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
+import { Range } from "../controls/Range";
 import { Swatches } from "../controls/Swatches";
 import { Page } from "../Page";
 import { AVAILABLE_SURFACES, SURFACES } from "../surfaces";
@@ -52,6 +53,19 @@ export function Appearance({ settings, accent }: { settings: SettingsView; accen
             windows={settings.accent === "windows" ? accent?.light.accent : undefined}
           />
         </div>
+      </Group>
+      <Group>
+        <Range
+          label="Transparence"
+          value={settings.glassPct}
+          min={0}
+          max={100}
+          step={5}
+          unit="%"
+          disabled={settings.surface === "opaque"}
+          ends={["Opaque", "Comme aujourd'hui"]}
+          onCommit={(pct) => send("set_glass_pct", intents.setGlassPct(pct))}
+        />
       </Group>
       <p className="berth-caption">Les icônes de la zone de notification suivent le thème de Windows.</p>
       <div className="berth-surfaces">

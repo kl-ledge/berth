@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { intents, type SettingsPage } from "../../lib/ipc";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
+import { useRootGlass } from "../../lib/surface";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { About } from "./pages/About";
 import { Aircraft } from "./pages/Aircraft";
@@ -45,6 +46,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
   const snapshot = useSnapshot();
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
+  useRootGlass(snapshot?.settings.glassPct);
   const [page, setPage] = useState(initial);
   // Counts the openings on a page, so that About starts over, its credits folded: the
   // window is only hidden between two of them.

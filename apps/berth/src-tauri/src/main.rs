@@ -88,6 +88,7 @@ fn main() {
             commands::widgets::set_theme,
             commands::widgets::set_accent,
             commands::widgets::set_accent_custom,
+            commands::widgets::set_glass_pct,
             commands::widgets::set_surface,
             commands::widgets::set_widget_pct,
             commands::widgets::weather_search,

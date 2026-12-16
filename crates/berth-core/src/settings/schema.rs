@@ -31,6 +31,11 @@ pub const DOCK_GAP_MIN: u16 = 4;
 /// Largest allowed gap between dock icons, in pixels.
 pub const DOCK_GAP_MAX: u16 = 24;
 
+/// Smallest allowed glass intensity: the tint at full strength, opaque over the blur.
+pub const GLASS_PCT_MIN: u16 = 0;
+/// Largest allowed glass intensity: the glass as it has always been.
+pub const GLASS_PCT_MAX: u16 = 100;
+
 /// Smallest allowed margin around placed windows, in pixels.
 pub const WINDOW_GAP_MIN: u16 = 0;
 /// Largest allowed margin around placed windows, in pixels.
@@ -113,6 +118,9 @@ pub struct Settings {
     pub accent: AccentChoice,
     /// The free colour behind the « Personnalisée » accent, as `#rrggbb`.
     pub accent_custom: String,
+    /// How see-through the glass surfaces are, within `0..=100`; 100 is today's glass, lower
+    /// is denser, never more transparent.
+    pub glass_pct: u16,
     /// Widget scale in percent, within `75..=150`.
     pub widget_pct: u16,
     /// Whether the layout is locked against moves and removals.
@@ -163,6 +171,7 @@ impl Default for Settings {
             theme: ThemeChoice::Auto,
             accent: AccentChoice::Coral,
             accent_custom: DEFAULT_ACCENT_CUSTOM.to_owned(),
+            glass_pct: GLASS_PCT_MAX,
             widget_pct: 100,
             locked: false,
             autostart: true,
@@ -218,6 +227,7 @@ impl Settings {
     /// Returns the settings with the scale, gap and aircraft fields brought into their ranges,
     /// and the bar's widgets cleaned ([`bar_widgets`]).
     pub fn clamped(mut self) -> Settings {
+        self.glass_pct = self.glass_pct.clamp(GLASS_PCT_MIN, GLASS_PCT_MAX);
         self.widget_pct = self.widget_pct.clamp(WIDGET_PCT_MIN, WIDGET_PCT_MAX);
         self.bar_pct = self.bar_pct.clamp(BAR_PCT_MIN, BAR_PCT_MAX);
         self.dock_pct = self.dock_pct.clamp(DOCK_PCT_MIN, DOCK_PCT_MAX);
@@ -376,6 +386,25 @@ mod tests {
         }
         .clamped();
         assert_eq!(ok.accent_custom, "#1a2b3c");
+    }
+
+    #[test]
+    fn clamp_glass_pct() {
+        assert_eq!(Settings::default().glass_pct, 100);
+        let high = Settings {
+            glass_pct: 150,
+            ..Settings::default()
+        }
+        .clamped();
+        assert_eq!(high.glass_pct, GLASS_PCT_MAX);
+        assert_eq!(high.glass_pct, 100);
+        let ok = Settings {
+            glass_pct: 40,
+            ..Settings::default()
+        }
+        .clamped();
+        assert_eq!(ok.glass_pct, 40);
+        assert_eq!(serde_json::to_value(&ok).unwrap()["glassPct"], 40);
     }
 
     #[test]

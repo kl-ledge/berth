@@ -102,17 +102,22 @@ body {
    Liquid glass: 135° sheen, light top edge, white border at 26 %, over a tint dense
    enough for the secondary ink to reach 4.5:1 on the worst wallpaper measured (light:
    card at 80 %; dark: the darkest step at 90 % with the sheen halved). The materials are
-   tokens, worn by the tiles here and by the top bar in bar.css. */
+   tokens, worn by the tiles here and by the top bar in bar.css.
+
+   Glass intensity (Transparence): each tint is its measured value, kept as `--…-tint-base`,
+   pushed toward 100 % by `--glass-k` (0 = today's glass, 1 = the tint at full strength),
+   which the views put on the root. The slider never goes below today's density (owner,
+   2026-12-16). The `--…-tint` names are the ones the surfaces read. */
 :root {
-  --translucent-tint: 70%;
+  --translucent-tint-base: 70%;
   --liquid-base: var(--at-card);
-  --liquid-tint: 80%;
+  --liquid-tint-base: 80%;
   --liquid-sheen: rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.1);
 }
 
 :root[data-theme="dark"] {
   --liquid-base: var(--at-bench);
-  --liquid-tint: 90%;
+  --liquid-tint-base: 90%;
   --liquid-sheen: rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.015) 42%, rgba(255, 255, 255, 0.05);
 }
 
@@ -136,13 +141,19 @@ body {
    from --liquid-tint, which it only happens to equal. Dark keeps 70 %. */
 :root {
   --liquid-hairline: var(--liquid-line);
-  --bar-liquid-tint: var(--liquid-tint);
+  --bar-liquid-tint-base: var(--liquid-tint-base);
 }
 
 :root:not([data-theme="dark"]) {
   --liquid-hairline: var(--at-line2);
-  --bar-liquid-tint: 92%;
-  --translucent-tint: 80%;
+  --bar-liquid-tint-base: 92%;
+  --translucent-tint-base: 80%;
+}
+
+:root {
+  --translucent-tint: calc(var(--translucent-tint-base) + (100% - var(--translucent-tint-base)) * var(--glass-k, 0));
+  --liquid-tint: calc(var(--liquid-tint-base) + (100% - var(--liquid-tint-base)) * var(--glass-k, 0));
+  --bar-liquid-tint: calc(var(--bar-liquid-tint-base) + (100% - var(--bar-liquid-tint-base)) * var(--glass-k, 0));
 }
 
 /* Popups: the bar's panels in the panel window (`.berth-panel`, bar.css), the dock's
@@ -188,6 +199,14 @@ body {
 /* Windows' transparency effects off: DWM draws the acrylic's flat fallback colour, so the
    cards keep their full base. */
 @media (prefers-reduced-transparency: reduce) {
+  :root[data-surface="translucent"] .berth-tile {
+    background: var(--at-card);
+  }
+
+  :root[data-surface="liquid"] .berth-tile {
+    background: var(--liquid-solid);
+  }
+
   :root[data-surface="translucent"] [data-glass="on"] .berth-menu,
   :root[data-surface="translucent"] .berth-panel[data-glass="on"],
   :root[data-surface="translucent"] [data-glass="on"] .berth-panel {
