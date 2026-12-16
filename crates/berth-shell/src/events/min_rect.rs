@@ -5,7 +5,8 @@
 //! This module only answers: it reads the query, hands it to the source the app gave
 //! [`super::EventListener::spawn`], and writes back what the source says. Which rectangle
 //! that is, if any, is the caller's decision. A source that answers nothing leaves the
-//! message as it was before Berth answered it (`LRESULT(0)`, `rc` untouched).
+//! message as it was before Berth answered it (`LRESULT(0)`, `rc` untouched). Without a
+//! source, lParam is not even read.
 //!
 //! Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-registershellhookwindow>
 //! (`HSHELL_GETMINRECT`: lParam is a pointer to a `SHELLHOOKINFO`).
@@ -50,11 +51,11 @@ pub struct MinRectQuery {
 
 /// Answers one `HSHELL_GETMINRECT` whose lParam is `lparam`.
 ///
-/// Reads nothing when `lparam` is null or when the message was not sent by another thread
-/// that still waits for the answer ([`readable`]); then `LRESULT(0)`, as before Berth
-/// answered the message.
+/// Reads nothing when the listener has no source, when `lparam` is null, or when the
+/// message was not sent by another thread that still waits for the answer ([`readable`]);
+/// then `LRESULT(0)`, as before Berth answered the message.
 pub(super) fn on_get_min_rect(lparam: isize) -> LRESULT {
-    if lparam == 0 {
+    if lparam == 0 || MIN_RECT.with_borrow(Option::is_none) {
         return LRESULT(0);
     }
     // SAFETY: no pointer is passed; the call only reports how the current message came.
@@ -178,6 +179,34 @@ mod tests {
         assert_eq!(on_get_min_rect(0x10), LRESULT(0));
     }
 
+    /// A listener spawned without a source answers a query sent from another thread with
+    /// `LRESULT(0)` and never touches lParam: this one dangles, and reading it would crash
+    /// the test.
+    #[test]
+    fn a_listener_without_a_source_never_reads_the_pointer() {
+        use windows::core::w;
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{RegisterWindowMessageW, SendMessageW};
+
+        use crate::EventListener;
+
+        let listener = EventListener::spawn(|_| {}, None).expect("listener starts");
+        // SAFETY: no pointers in, a static string.
+        let shell_hook = unsafe { RegisterWindowMessageW(w!("SHELLHOOK")) };
+        // SAFETY: the lParam is a dangling value the listener must not read; nothing else
+        // is passed.
+        let answer = unsafe {
+            SendMessageW(
+                HWND(listener.window as *mut _),
+                shell_hook,
+                Some(WPARAM(HSHELL_GETMINRECT)),
+                Some(LPARAM(0x10)),
+            )
+        };
+        assert_eq!(answer, LRESULT(0));
+        drop(listener);
+    }
+
     /// The path Windows takes: `SHELLHOOK` with code 5, sent from another thread with a
     /// pointer to a `SHELLHOOKINFO`.
     #[test]
@@ -194,10 +223,10 @@ mod tests {
         let (asked, queries) = mpsc::channel();
         let listener = EventListener::spawn(
             |_| {},
-            move |query| {
+            Some(Box::new(move |query| {
                 let _ = asked.send(query);
                 Some((10, 20, 30, 40))
-            },
+            })),
         )
         .expect("listener starts");
         // SAFETY: no pointers in, a static string.

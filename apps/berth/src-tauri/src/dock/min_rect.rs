@@ -82,8 +82,9 @@ pub fn set_windows(app: &AppHandle, windows: Vec<(WindowHandle, AppKey)>) {
 /// Whether Berth answers the shell hook's minimize query at all. Off until the B1 spike
 /// (lot B plan, Task 1) shows on the bench that Windows takes the rectangle and that the
 /// `SHELLHOOKINFO` pointer is readable: an unverified pointer must not crash a bench build.
-/// Task 6 flips it after a GO, and ADR 0018 records it. While off, Windows animates a
-/// minimize as it does without Berth.
+/// While off, `app.rs` spawns the event listener without a source, so berth-shell answers
+/// the query `LRESULT(0)` without reading its lParam, and Windows animates a minimize as it
+/// does without Berth. Task 6 flips it after a GO, and ADR 0018 records it.
 pub const ANSWER_MIN_RECT: bool = false;
 
 /// The shell hook's answer, `(x, y, w, h)` in physical pixels. Takes the table's lock

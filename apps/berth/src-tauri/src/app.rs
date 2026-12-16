@@ -192,10 +192,12 @@ pub fn setup(app: &mut App) {
     crate::sources::start(app.handle());
     let handle = app.handle().clone();
     let min_handle = app.handle().clone();
-    match EventListener::spawn(
-        move |event| events::on_event(&handle, event),
-        move |query| dock::min_rect::answer(&min_handle, query),
-    ) {
+    // Without a source the shell hook never reads the query's pointer (see ANSWER_MIN_RECT).
+    let min_rect: Option<berth_shell::MinRectSource> =
+        dock::min_rect::ANSWER_MIN_RECT.then(|| -> berth_shell::MinRectSource {
+            Box::new(move |query| dock::min_rect::answer(&min_handle, query))
+        });
+    match EventListener::spawn(move |event| events::on_event(&handle, event), min_rect) {
         // Managed so that it lives as long as the app.
         Ok(listener) => {
             app.manage(listener);

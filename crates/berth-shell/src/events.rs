@@ -101,11 +101,15 @@ pub struct EventListener {
 }
 
 type Callback = Box<dyn Fn(ShellEvent)>;
-type MinRectSource = Box<dyn Fn(MinRectQuery) -> Option<(i32, i32, i32, i32)>>;
+/// The listener thread's own copy of the source; no longer needs to be `Send` there.
+type Source = Box<dyn Fn(MinRectQuery) -> Option<(i32, i32, i32, i32)>>;
+
+/// What answers « where does this window minimize to? » (see [`EventListener::spawn`]).
+pub type MinRectSource = Box<dyn Fn(MinRectQuery) -> Option<(i32, i32, i32, i32)> + Send>;
 
 thread_local! {
     static CALLBACK: RefCell<Option<Callback>> = const { RefCell::new(None) };
-    static MIN_RECT: RefCell<Option<MinRectSource>> = const { RefCell::new(None) };
+    static MIN_RECT: RefCell<Option<Source>> = const { RefCell::new(None) };
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
     static SHELL_HOOK: Cell<u32> = const { Cell::new(0) };
     static EXPLORER_TRAY: Cell<Option<isize>> = const { Cell::new(None) };
@@ -117,9 +121,11 @@ const DEBOUNCE_MS: u32 = 300;
 impl EventListener {
     /// Starts the listener thread; `on_event` runs on that thread for every event.
     ///
-    /// `min_rect` runs on that thread too, each time Windows asks where a window minimizes
-    /// to or restores from, and gives the rectangle `(x, y, w, h)`, physical pixels, or
-    /// `None` to leave Windows' own choice. The thread that minimizes waits for the answer,
+    /// `min_rect`, when given, runs on that thread too, each time Windows asks where a window
+    /// minimizes to or restores from, and gives the rectangle `(x, y, w, h)`, physical
+    /// pixels, or `None` to leave Windows' own choice. Without it (`None`) the question is
+    /// answered `LRESULT(0)` without reading its lParam at all, as before Berth answered it:
+    /// pass `None` until the bench verified that the `SHELLHOOKINFO` pointer is readable. The thread that minimizes waits for the answer,
     /// and it can be one of Berth's own (the main thread minimizing a Berth window, any
     /// synchronous `ShowWindow`): waiting on any lock that thread may hold deadlocks, however
     /// briefly it is held. `min_rect` can also run in the middle of `on_event`, when
@@ -145,12 +151,12 @@ impl EventListener {
     /// the process.
     pub fn spawn(
         on_event: impl Fn(ShellEvent) + Send + 'static,
-        min_rect: impl Fn(MinRectQuery) -> Option<(i32, i32, i32, i32)> + Send + 'static,
+        min_rect: Option<MinRectSource>,
     ) -> io::Result<EventListener> {
         let (ready, started) = mpsc::channel();
         let thread = thread::Builder::new()
             .name("berth-shell-events".into())
-            .spawn(move || listen(Box::new(on_event), Box::new(min_rect), ready))?;
+            .spawn(move || listen(Box::new(on_event), min_rect, ready))?;
         match started.recv() {
             Ok(Ok(window)) => Ok(EventListener {
                 window,
@@ -187,9 +193,13 @@ impl Drop for EventListener {
 }
 
 /// Body of the listener thread: set up, report readiness, pump messages until WM_CLOSE.
-fn listen(on_event: Callback, min_rect: MinRectSource, ready: mpsc::Sender<io::Result<isize>>) {
+fn listen(
+    on_event: Callback,
+    min_rect: Option<MinRectSource>,
+    ready: mpsc::Sender<io::Result<isize>>,
+) {
     CALLBACK.set(Some(on_event));
-    MIN_RECT.set(Some(min_rect));
+    MIN_RECT.set(min_rect.map(|source| -> Source { source }));
     // Read before any TaskbarCreated can arrive, so the first one is compared to it.
     EXPLORER_TRAY.set(explorer_tray());
     let window = match create_window() {
@@ -318,7 +328,7 @@ mod tests {
 
     #[test]
     fn listener_stops_when_dropped() {
-        let listener = EventListener::spawn(|_| {}, |_| None).expect("listener starts");
+        let listener = EventListener::spawn(|_| {}, None).expect("listener starts");
         drop(listener);
     }
 }

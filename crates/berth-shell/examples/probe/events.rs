@@ -11,7 +11,7 @@ pub fn run() -> std::io::Result<()> {
         move |event| {
             println!("{:>6} ms  {event:?}", start.elapsed().as_millis());
         },
-        |_| None,
+        None,
     )?;
     std::thread::sleep(Duration::from_secs(20));
     Ok(())

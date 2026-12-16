@@ -26,7 +26,7 @@ pub fn run() -> io::Result<()> {
                 println!("{:>6} ms  WindowsChanged", start.elapsed().as_millis());
             }
         },
-        |_| None,
+        None,
     )?;
     let before: Vec<isize> = task_windows().iter().map(|w| w.window.0).collect();
     println!(

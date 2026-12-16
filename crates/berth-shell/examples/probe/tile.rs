@@ -40,7 +40,7 @@ pub fn run() -> std::io::Result<()> {
                 println!("desktop in front: {desktop}");
             }
         },
-        |_| None,
+        None,
     )?;
     crate::pump_for(Duration::from_secs(30));
     // The tile goes first: it must leave the screen even if the listener is slow to stop.
