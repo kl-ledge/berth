@@ -4,6 +4,7 @@ import { intents, type MenuTarget } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
 import { glassRadius, POPUP_GLASS_EVENT, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
+import { useRootTheme } from "../../lib/theme";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { ContextMenu } from "./ContextMenu";
 import { DockBackgroundMenu, DockMenu } from "./DockMenu";
@@ -56,6 +57,7 @@ function menuOf(snapshot: Snapshot, { target, count }: Opening, onReady: () => v
 export function MenuWindow({ target }: { target: MenuTarget }) {
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
+  useRootTheme(snapshot?.settings.theme);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [opening, setOpening] = useState<Opening>({ target, count: 0 });
   // Rust may answer `show_menu` with an opening event: it must find the listener in place.

@@ -185,8 +185,8 @@ fn create(app: &AppHandle, placement: BarPlacement, surface: Surface) {
         accent_refused: false,
         app: app.clone(),
     };
-    // An opaque bar is left as Tauri made it, unless the bench forces a theme.
-    if let Some(theme) = surface::bench_theme() {
+    // An opaque bar is left as Tauri made it, unless a theme is forced.
+    if let Some(theme) = surface::forced_theme() {
         surface::wear(handle, None, Some(theme));
     }
     bar.dress();

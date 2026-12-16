@@ -193,7 +193,7 @@ pub fn glass_on(label: &str) -> bool {
     })
 }
 
-/// Dresses the plates again in the theme now in force, after the system theme changed:
+/// Dresses the plates again in the theme now in force, after the system theme or the Theme setting changed:
 /// a plate is a native window and DWM draws its acrylic dark or light from its own
 /// frame attribute. Main thread only.
 pub fn retheme(app: &AppHandle) {

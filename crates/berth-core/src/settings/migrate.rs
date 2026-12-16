@@ -11,7 +11,7 @@ use crate::SETTINGS_VERSION;
 /// Upgrades a settings document written at schema version `from` to the
 /// current [`Settings`], clamping out-of-range values.
 ///
-/// Up to version 9, each version only added fields. A document of an earlier version lacks
+/// Apart from 9 → 10, each version only added fields. A document of an earlier version lacks
 /// them, and they take their defaults as it is read (`#[serde(default)]` on [`Settings`]), so
 /// one read covers those steps; 9 → 10 also rewrites the dock, the Explorer pin becoming the
 /// Files slot:
@@ -24,7 +24,8 @@ use crate::SETTINGS_VERSION;
 /// - 6 → 7: widgets in the top bar (`barWidgets`, none);
 /// - 7 → 8: the League of Legends widget (`lol`: the solo queue);
 /// - 8 → 9: the dock's screens (`dockScreens`, the primary one);
-/// - 9 → 10: the file manager (`fileManager`, Explorer), and the Explorer pin turned into the Files slot.
+/// - 9 → 10: the file manager (`fileManager`, Explorer), and the Explorer pin turned into the Files slot;
+/// - 10 → 11: Berth's theme (`theme`, auto: it follows Windows, as before).
 ///
 /// # Errors
 ///
@@ -327,6 +328,15 @@ mod tests {
             FileManager::TotalCommander {
                 exe: "C:\\tc\\TOTALCMD64.EXE".into()
             }
+        );
+    }
+
+    #[test]
+    fn v10_document_gets_auto_theme() {
+        let s = migrate(serde_json::json!({"version":10,"dockGap":8}), 10).unwrap();
+        assert_eq!(
+            (s.version, s.theme, s.dock_gap),
+            (SETTINGS_VERSION, crate::settings::ThemeChoice::Auto, 8)
         );
     }
 }

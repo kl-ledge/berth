@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { intents, type CardSize, type PanelClose } from "../../lib/ipc";
 import { glassRadius, POPUP_GLASS_EVENT, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
+import { useRootTheme } from "../../lib/theme";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { send } from "../bar/send";
 import { panelOf, type PanelActions } from "./content";
@@ -39,6 +40,7 @@ function sizeOf(card: Element | null | undefined): CardSize {
 export function PanelWindow({ opening: first }: { opening: PanelOpening }) {
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
+  useRootTheme(snapshot?.settings.theme);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [opening, setOpening] = useState(first);
   // Rust may answer `show_panel` with an opening event: it must find the listener in place.

@@ -10,6 +10,7 @@ import type {
   Place,
   Snapshot,
   Surface,
+  ThemeChoice,
   WidgetKind,
   WidgetSize,
 } from "./snapshot";
@@ -286,6 +287,8 @@ export const intents = {
   setBarPct: (pct: number) => invoke<void>("set_bar_pct", { pct }),
   /** Sets the widgets shown in the middle of the top bar, in bar order. */
   setBarWidgets: (kinds: WidgetKind[]) => invoke<void>("set_bar_widgets", { kinds }),
+  /** Sets the theme of Berth's windows: Auto follows Windows, Light or Dark hold whatever Windows wears. */
+  setTheme: (theme: ThemeChoice) => invoke<void>("set_theme", { theme }),
   /** Sets the dock scale in percent; the core snaps it to steps of 5 within 75..150. */
   setDockPct: (pct: number) => invoke<void>("set_dock_pct", { pct }),
   /** Sets the gap between dock icons in pixels; the core clamps it to 4..24. */

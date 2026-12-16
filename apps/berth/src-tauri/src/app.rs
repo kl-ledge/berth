@@ -39,6 +39,7 @@ use crate::popup;
 use crate::publish::publish;
 use crate::search;
 use crate::startup::{decide, settings_at_start, Start};
+use crate::surface;
 use crate::taskbar;
 use crate::weather_http::{self, WeatherHttp};
 use crate::windows::{self, Tiles};
@@ -145,17 +146,20 @@ pub fn setup(app: &mut App) {
         settings_path,
         strip_catch_up: Mutex::new(StripCatchUp::default()),
     };
-    let (surface, bars, docks) = {
+    let (surface, theme, bars, docks) = {
         let core = shared.lock();
         if save_now {
             shared.save(&core);
         }
         (
             core.settings().surface,
+            core.settings().theme,
             core.bar_layout(),
             core.dock_layouts(),
         )
     };
+    // Before any window is dressed: the frames start in the theme the setting forces.
+    surface::follow_setting(theme);
     app.manage(shared);
     app.manage(Tiles::default());
     app.manage(MenuState::default());
@@ -243,6 +247,11 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
             )
         };
         let surface = snapshot.settings.surface;
+        if surface::follow_setting(snapshot.settings.theme) {
+            // The windows dressed so far keep their frame, and the plates their acrylic's.
+            surface::reframe(&handle);
+            dock::retheme(&handle);
+        }
         bar::sync_bars(&handle, &bars, surface);
         dock::sync_docks(&handle, &docks, surface);
         search::window::follow(&handle, surface);

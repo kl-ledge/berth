@@ -14,6 +14,9 @@ export type WidgetSize = "small" | "wide" | "large";
 /** How tiles are painted. */
 export type Surface = "opaque" | "translucent" | "liquid";
 
+/** The theme of Berth's windows: the system's, or always light or dark. */
+export type ThemeChoice = "auto" | "light" | "dark";
+
 /** Which screens show a dock: the primary one alone, or every connected screen. */
 export type DockScreens = "primary" | "all";
 
@@ -28,6 +31,7 @@ export interface Place {
 /** The persisted settings the views may show. */
 export interface SettingsView {
   surface: Surface;
+  theme: ThemeChoice;
   /** Widget scale in percent, within 75..150. */
   widgetPct: number;
   locked: boolean;

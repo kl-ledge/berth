@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useRootSurface } from "../../lib/surface";
+import { useRootTheme } from "../../lib/theme";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { Clock } from "./Clock";
 import { LeftMenus } from "./LeftMenus";
@@ -27,6 +28,7 @@ const DEFAULT_BAR_PCT = 100;
 export function BarWindow() {
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
+  useRootTheme(snapshot?.settings.theme);
   const glass = useBarGlass();
   // A bar window serves one monitor for its whole life (`index.html?view=bar&monitor=<id>`).
   const [monitor] = useState(() => new URLSearchParams(window.location.search).get("monitor"));

@@ -1,6 +1,7 @@
 {
   "settings": {
     "surface": "opaque",
+    "theme": "auto",
     "widgetPct": 100,
     "locked": false,
     "autostart": true,

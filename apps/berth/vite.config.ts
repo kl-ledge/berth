@@ -5,6 +5,6 @@ export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   // Tests read a stylesheet as text (`?inline`) to check what a rule puts where.
-  test: { css: { include: [/\.css\?inline/] } },
+  test: { setupFiles: ["./src/testSetup.ts"], css: { include: [/\.css\?inline/] } },
   server: { port: 1420, strictPort: true },
 });

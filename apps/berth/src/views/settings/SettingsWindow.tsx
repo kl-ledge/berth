@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { intents, type SettingsPage } from "../../lib/ipc";
+import { useRootTheme } from "../../lib/theme";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { About } from "./pages/About";
 import { Aircraft } from "./pages/Aircraft";
@@ -41,6 +42,7 @@ export function isSettingsPage(value: unknown): value is SettingsPage {
  */
 export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
   const snapshot = useSnapshot();
+  useRootTheme(snapshot?.settings.theme);
   const [page, setPage] = useState(initial);
   // Counts the openings on a page, so that About starts over, its credits folded: the
   // window is only hidden between two of them.

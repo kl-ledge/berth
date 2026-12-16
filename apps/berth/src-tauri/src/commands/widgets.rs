@@ -2,7 +2,7 @@
 
 use berth_core::core::Refusal;
 use berth_core::layout::{InstanceId, Size, WidgetKind};
-use berth_core::settings::{Place, Surface};
+use berth_core::settings::{Place, Surface, ThemeChoice};
 use berth_shell::MediaWatcher;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -61,6 +61,15 @@ pub async fn set_locked(app: AppHandle, locked: bool) -> Result<(), Refusal> {
 pub async fn set_surface(app: AppHandle, surface: Surface) -> Result<(), Refusal> {
     app::intent(&app, |core| {
         core.set_surface(surface);
+        Ok(())
+    })
+}
+
+/// Sets the theme of Berth's windows; Windows' own theme is never touched.
+#[tauri::command]
+pub async fn set_theme(app: AppHandle, theme: ThemeChoice) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_theme(theme);
         Ok(())
     })
 }

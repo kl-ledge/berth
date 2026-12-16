@@ -85,6 +85,7 @@ fn main() {
             commands::widgets::widget_remove,
             commands::widgets::widget_resize,
             commands::widgets::set_locked,
+            commands::widgets::set_theme,
             commands::widgets::set_surface,
             commands::widgets::set_widget_pct,
             commands::widgets::weather_search,

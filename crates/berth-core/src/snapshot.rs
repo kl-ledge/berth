@@ -12,7 +12,7 @@ use crate::dock::{DockScreens, DockView};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
 use crate::placement::PlaceKey;
-use crate::settings::{Place, Surface};
+use crate::settings::{Place, Surface, ThemeChoice};
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
 
@@ -22,6 +22,8 @@ use crate::weather::WeatherView;
 pub struct SettingsView {
     /// Tile surface style.
     pub surface: Surface,
+    /// The theme of Berth's windows.
+    pub theme: ThemeChoice,
     /// Widget scale in percent.
     pub widget_pct: u16,
     /// Whether the layout is locked.

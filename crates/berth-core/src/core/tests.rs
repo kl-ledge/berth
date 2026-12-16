@@ -397,3 +397,11 @@ fn wants_follows_the_placed_instances() {
     c.remove(id).unwrap();
     assert!(!c.wants(&k));
 }
+
+#[test]
+fn set_theme_is_published_in_the_snapshot() {
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    assert_eq!(c.snapshot().settings.theme, ThemeChoice::Auto);
+    c.set_theme(ThemeChoice::Dark);
+    assert_eq!(c.snapshot().settings.theme, ThemeChoice::Dark);
+}

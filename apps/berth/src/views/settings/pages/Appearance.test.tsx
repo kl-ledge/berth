@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { callsTo, invoke, settingsWith } from "../testing";
 
@@ -43,4 +43,18 @@ test("an available surface sends set_surface", () => {
 test("the caption says the surface reaches the top bar too", () => {
   render(<Appearance settings={settingsWith({ surface: "opaque" })} />);
   expect(screen.getByText("S'applique aux widgets et à la barre du haut.")).toBeTruthy();
+});
+
+test("the theme is chosen among Auto, Clair and Sombre", () => {
+  render(<Appearance settings={settingsWith({ theme: "auto" })} />);
+  const group = screen.getByRole("group", { name: "Thème" });
+  expect(within(group).getByRole("button", { name: "Auto" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(within(group).getByRole("button", { name: "Clair" }));
+  fireEvent.click(within(group).getByRole("button", { name: "Sombre" }));
+  expect(callsTo("set_theme")).toEqual([{ theme: "light" }, { theme: "dark" }]);
+});
+
+test("a note says the tray icons follow Windows' theme", () => {
+  render(<Appearance settings={settingsWith()} />);
+  expect(screen.getByText("Les icônes de la zone de notification suivent le thème de Windows.")).toBeTruthy();
 });

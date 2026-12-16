@@ -51,6 +51,19 @@ pub enum SettingsError {
     UnsupportedVersion(u32),
 }
 
+/// The theme Berth wears in its own windows, whatever Windows wears.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeChoice {
+    /// Follows the Windows theme.
+    #[default]
+    Auto,
+    /// Always light.
+    Light,
+    /// Always dark.
+    Dark,
+}
+
 /// How widget tiles are painted.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -93,6 +106,8 @@ pub struct Settings {
     pub version: u32,
     /// Tile surface style.
     pub surface: Surface,
+    /// The theme of Berth's windows; Windows' own theme is never touched.
+    pub theme: ThemeChoice,
     /// Widget scale in percent, within `75..=150`.
     pub widget_pct: u16,
     /// Whether the layout is locked against moves and removals.
@@ -140,6 +155,7 @@ impl Default for Settings {
         Settings {
             version: SETTINGS_VERSION,
             surface: Surface::Opaque,
+            theme: ThemeChoice::Auto,
             widget_pct: 100,
             locked: false,
             autostart: true,
@@ -320,5 +336,16 @@ mod tests {
         assert_eq!(json["dockScreens"], "primary");
         assert_eq!(json["dock"][0], serde_json::json!({"kind": "files"}));
         assert_eq!(json["dock"][1], serde_json::json!({"kind": "separator"}));
+    }
+
+    #[test]
+    fn theme_wire_format_is_lowercase() {
+        let mut s = Settings::default();
+        assert_eq!(s.theme, ThemeChoice::Auto);
+        assert_eq!(serde_json::to_value(&s).unwrap()["theme"], "auto");
+        s.theme = ThemeChoice::Dark;
+        assert_eq!(serde_json::to_value(&s).unwrap()["theme"], "dark");
+        let back: Settings = serde_json::from_value(serde_json::json!({"theme": "light"})).unwrap();
+        assert_eq!(back.theme, ThemeChoice::Light);
     }
 }

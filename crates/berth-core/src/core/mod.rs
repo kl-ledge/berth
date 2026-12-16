@@ -39,7 +39,7 @@ use crate::layout::{
 };
 use crate::media::MediaState;
 use crate::placement::PlaceKey;
-use crate::settings::{Settings, Surface, WIDGET_PCT_MAX, WIDGET_PCT_MIN};
+use crate::settings::{Settings, Surface, ThemeChoice, WIDGET_PCT_MAX, WIDGET_PCT_MIN};
 use crate::snapshot::{
     BarView, HotkeyState, SearchView, SettingsView, Snapshot, TileView, WindowsView,
 };
@@ -240,6 +240,7 @@ impl Core {
         Snapshot {
             settings: SettingsView {
                 surface: s.surface,
+                theme: s.theme,
                 widget_pct: s.widget_pct,
                 locked: s.locked,
                 autostart: s.autostart,
@@ -301,6 +302,11 @@ impl Core {
     /// Sets the tile surface style.
     pub fn set_surface(&mut self, surface: Surface) {
         self.settings.surface = surface;
+    }
+
+    /// Sets the theme of Berth's windows; Windows' own theme is left alone.
+    pub fn set_theme(&mut self, theme: ThemeChoice) {
+        self.settings.theme = theme;
     }
 
     /// Sets the widget scale, clamped to the allowed range. Stored cells stay.

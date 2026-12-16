@@ -113,7 +113,7 @@ pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_fro
             let _ = window.destroy();
         }
     }
-    let theme = surface::bench_theme();
+    let theme = surface::forced_theme();
     for p in placed {
         let id = p.instance.id;
         let rect = (p.window.x, p.window.y, p.window.w, p.window.h);
@@ -156,6 +156,7 @@ fn create_tile(
     desktop_in_front: bool,
 ) -> tauri::Result<WindowHandle> {
     let theme = surface::bench_theme();
+    let frame = surface::forced_theme();
     let url = format!(
         "index.html?view=widget&id={}{}",
         id.0,
@@ -175,8 +176,8 @@ fn create_tile(
     let handle = native_handle(&window)?;
     berth_shell::make_desktop_tile(handle);
     // An opaque tile is left as Tauri made it, so that it is drawn as it always was.
-    if surface.is_glass() || theme.is_some() {
-        dress_tile(handle, surface, theme);
+    if surface.is_glass() || frame.is_some() {
+        dress_tile(handle, surface, frame);
     }
     place(handle, rect);
     berth_shell::show(handle);

@@ -4,6 +4,7 @@ import { intents, type PreviewContent, type PreviewShot, type PreviewWindow as W
 import { useImages } from "../../lib/useImages";
 import { glassRadius, POPUP_GLASS_EVENT, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
+import { useRootTheme } from "../../lib/theme";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { send } from "../bar/send";
 import "../bar/bar.css";
@@ -81,6 +82,7 @@ function Shot({ window, icon }: { window: WindowItem; icon: string | null | unde
 export function PreviewWindow() {
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
+  useRootTheme(snapshot?.settings.theme);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [content, setContent] = useState<PreviewContent | null>(null);
   const panel = useRef<HTMLDivElement>(null);

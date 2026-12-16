@@ -15,6 +15,7 @@ import type { DockItemView } from "../../lib/snapshot";
 import { glassRadius, shellShape, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useImages } from "../../lib/useImages";
+import { useRootTheme } from "../../lib/theme";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { send } from "../bar/send";
 import { DockItem, slotKey } from "./DockItem";
@@ -100,6 +101,7 @@ export function DockWindow() {
   const drag = useDockDrag(items, { base, gap });
   const surface = snapshot?.settings.surface;
   useRootSurface(surface);
+  useRootTheme(snapshot?.settings.theme);
   const glass = useGlass(DOCK_GLASS_EVENT, intents.dockGlass);
   // The pointer is still over the icon while a menu or the panel is open: hover would keep the name pill visible under it.
   const menuOpen = useFlag(DOCK_MENU_EVENT);

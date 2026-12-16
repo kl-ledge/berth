@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, type KeyboardEv
 import { intents } from "../../lib/ipc";
 import { useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
+import { useRootTheme } from "../../lib/theme";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { Loupe } from "./glyphs";
 import { optionId, ResultList } from "./ResultList";
@@ -30,7 +31,9 @@ export function SearchWindow() {
   const field = useRef<HTMLInputElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const listId = useId();
-  useRootSurface(useSnapshot()?.settings.surface);
+  const snapshot = useSnapshot();
+  useRootSurface(snapshot?.settings.surface);
+  useRootTheme(snapshot?.settings.theme);
   const glass = useGlass(SEARCH_GLASS_EVENT, intents.searchGlass);
 
   useEffect(() => {

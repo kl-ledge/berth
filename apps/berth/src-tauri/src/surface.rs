@@ -6,9 +6,67 @@
 //! only: a bench tool for captures in both themes without touching Windows' theme.
 //! Unset, they follow the system theme.
 
-use berth_core::settings::Surface;
+use std::sync::atomic::{AtomicU8, Ordering};
+
+use berth_core::settings::{Surface, ThemeChoice};
 use berth_shell::{Accent, Corners, WindowHandle};
-use tauri::{Theme, WebviewWindow};
+use tauri::{AppHandle, Manager, Theme, WebviewWindow};
+
+/// The Theme setting now, as [`encode`] writes it; Berth's native frames follow it.
+static SETTING: AtomicU8 = AtomicU8::new(0);
+
+fn encode(choice: ThemeChoice) -> u8 {
+    match choice {
+        ThemeChoice::Auto => 0,
+        ThemeChoice::Light => 1,
+        ThemeChoice::Dark => 2,
+    }
+}
+
+/// The theme a choice forces on Berth's windows; `None` for Auto, which follows Windows.
+pub fn forced_of(choice: ThemeChoice) -> Option<&'static str> {
+    match choice {
+        ThemeChoice::Auto => None,
+        ThemeChoice::Light => Some("light"),
+        ThemeChoice::Dark => Some("dark"),
+    }
+}
+
+/// Records the Theme setting and returns whether it changed. The windows still wear the
+/// old frame until [`reframe`] runs.
+pub fn follow_setting(choice: ThemeChoice) -> bool {
+    SETTING.swap(encode(choice), Ordering::Relaxed) != encode(choice)
+}
+
+fn setting_theme() -> Option<&'static str> {
+    forced_of(match SETTING.load(Ordering::Relaxed) {
+        1 => ThemeChoice::Light,
+        2 => ThemeChoice::Dark,
+        _ => ThemeChoice::Auto,
+    })
+}
+
+/// The theme forced on the native frames and glass of Berth's windows: the bench's, else
+/// the Theme setting's; `None` while Windows' theme is followed.
+pub fn forced_theme() -> Option<&'static str> {
+    bench_theme().or_else(setting_theme)
+}
+
+/// Puts the theme now in force on every window's DWM frame, after the Theme setting
+/// changed: a window dressed earlier keeps the frame it was given otherwise. Main thread only.
+pub fn reframe(app: &AppHandle) {
+    for window in app.webview_windows().into_values() {
+        let Some(theme) = theme(Some(window.clone())) else {
+            continue;
+        };
+        let Ok(handle) = crate::windows::native_handle(&window) else {
+            continue;
+        };
+        if let Err(e) = berth_shell::set_dark_frame(handle, theme == "dark") {
+            crate::log::line(&format!("surface theme: {e}"));
+        }
+    }
+}
 
 /// The theme the bench forces, if any.
 pub fn bench_theme() -> Option<&'static str> {
@@ -23,10 +81,10 @@ fn parse_theme(value: Option<&str>) -> Option<&'static str> {
     }
 }
 
-/// The bench's forced theme, else `window`'s, which follows the system's; `None` without
-/// either.
+/// The forced theme ([`forced_theme`]: the bench's, else the setting's), else `window`'s,
+/// which follows the system's; `None` without either.
 pub fn theme(window: Option<WebviewWindow>) -> Option<&'static str> {
-    bench_theme().or_else(|| {
+    forced_theme().or_else(|| {
         let theme = window?.theme().ok()?;
         Some(if theme == Theme::Dark {
             "dark"
@@ -43,7 +101,7 @@ pub fn theme_query(theme: Option<&str>) -> String {
         .unwrap_or_default()
 }
 
-/// Puts on glass with `corners`, or takes it off (`None`), and the bench's forced theme.
+/// Puts on glass with `corners`, or takes it off (`None`), and the forced theme.
 /// Logs what fails and returns whether DWM accepted the glass. Main thread only.
 pub fn wear(window: WindowHandle, glass: Option<Corners>, theme: Option<&str>) -> bool {
     if let Some(theme) = theme {
@@ -138,6 +196,23 @@ mod tests {
         assert_eq!(parse_theme(Some("light")), Some("light"));
         assert_eq!(parse_theme(Some("blue")), None);
         assert_eq!(parse_theme(None), None);
+    }
+
+    #[test]
+    fn a_forced_setting_names_its_theme_and_auto_names_none() {
+        assert_eq!(forced_of(ThemeChoice::Light), Some("light"));
+        assert_eq!(forced_of(ThemeChoice::Dark), Some("dark"));
+        assert_eq!(forced_of(ThemeChoice::Auto), None);
+    }
+
+    #[test]
+    fn following_the_setting_reports_only_a_change() {
+        // One test owns the static: parallel tests must not race on it.
+        assert!(follow_setting(ThemeChoice::Dark));
+        assert_eq!(setting_theme(), Some("dark"));
+        assert!(!follow_setting(ThemeChoice::Dark));
+        assert!(follow_setting(ThemeChoice::Auto));
+        assert_eq!(setting_theme(), None);
     }
 
     #[test]

@@ -157,7 +157,7 @@ test("the fixture carries a dock of two pinned apps, a separator and a running a
     ["separator", false],
     ["Terminal", false, true, true],
   ]);
-  expect(fixture.settings).toMatchObject({ dockPct: 100, dockGap: 12, dockMagnify: true, dockScreens: "primary" });
+  expect(fixture.settings).toMatchObject({ dockPct: 100, dockGap: 12, dockMagnify: true, dockScreens: "primary", theme: "auto" });
 });
 
 test("isSnapshot rejects a malformed dock", () => {

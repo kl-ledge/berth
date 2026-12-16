@@ -42,6 +42,7 @@ function isSettings(value: unknown): value is SettingsView {
     isRecord(value) &&
     typeof value.surface === "string" &&
     SURFACES.includes(value.surface) &&
+    (value.theme === "auto" || value.theme === "light" || value.theme === "dark") &&
     typeof value.widgetPct === "number" &&
     typeof value.locked === "boolean" &&
     typeof value.autostart === "boolean" &&

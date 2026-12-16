@@ -37,7 +37,7 @@ impl BarWindow {
         let Some(wanted) = dress_change(self.glass, self.surface, self.accent_refused) else {
             return;
         };
-        let theme = surface::bench_theme();
+        let theme = surface::forced_theme();
         let Some(worn) = surface::dress(self.handle, wanted, Corners::Square, theme) else {
             return;
         };

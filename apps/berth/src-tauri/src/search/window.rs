@@ -177,7 +177,11 @@ pub fn follow(app: &AppHandle, surface: Surface) {
             return;
         }
     };
-    if !surface::wear(handle, on.then_some(Corners::Round), surface::bench_theme()) {
+    if !surface::wear(
+        handle,
+        on.then_some(Corners::Round),
+        surface::forced_theme(),
+    ) {
         return;
     }
     app.state::<SearchState>().lock().glass = on;
