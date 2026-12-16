@@ -13,6 +13,7 @@ apps/berth/src/styles/tokens.css
 
 # Mockups are exported from the design tool, not edited by hand.
 docs/mockups/*.html
+docs/mockups/*/
 
 # Prose: specs, ADRs, AGENTS.md and the CHANGELOG written by release-version
 # keep their own wrapping and tables.
