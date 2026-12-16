@@ -22,6 +22,8 @@ pub const SHARED_EDGE_DWELL_MS: u64 = 400;
 #[derive(Debug, Clone)]
 pub struct DragTracker {
     start: Rect,
+    /// Whether the window was maximized when the loop began.
+    maximized: bool,
     resized: bool,
     candidate: Option<(usize, PlaceKey)>,
     since_ms: u64,
@@ -32,13 +34,27 @@ impl DragTracker {
     pub fn new(start_frame: Rect) -> DragTracker {
         DragTracker {
             start: start_frame,
+            maximized: false,
             resized: false,
             candidate: None,
             since_ms: 0,
         }
     }
 
-    /// True once any frame seen had a different size from the start, for good.
+    /// Starts tracking a loop whose window begins maximized, at `start_frame`.
+    ///
+    /// Such a loop is always a move: a maximized window has no border to size it by, and
+    /// Windows restores it, so changes its size, once its title bar is dragged. Until
+    /// then no zone acts.
+    pub fn from_maximized(start_frame: Rect) -> DragTracker {
+        DragTracker {
+            maximized: true,
+            ..DragTracker::new(start_frame)
+        }
+    }
+
+    /// True once any frame seen had a different size from the start, for good; never for
+    /// a loop begun maximized ([`DragTracker::from_maximized`]).
     pub fn resized(&self) -> bool {
         self.resized
     }
@@ -56,7 +72,7 @@ impl DragTracker {
         docks: &[Rect],
         now_ms: u64,
     ) -> Option<DragZone> {
-        if self.note_size(frame, monitors) {
+        if self.note_size(frame, monitors) || self.still_maximized(frame) {
             return None;
         }
         let zone = zone_at(cursor, monitors, docks);
@@ -84,7 +100,7 @@ impl DragTracker {
         docks: &[Rect],
         gap: u16,
     ) -> Option<DragZone> {
-        if self.note_size(frame, monitors) {
+        if self.note_size(frame, monitors) || self.still_maximized(frame) {
             return None;
         }
         self.candidate = None;
@@ -97,10 +113,15 @@ impl DragTracker {
     /// Windows rescales a window that changes screen (`WM_DPICHANGED`).
     fn note_size(&mut self, frame: Rect, monitors: &[MonitorInfo]) -> bool {
         let same = frame.w == self.start.w && frame.h == self.start.h;
-        if !same && !rescaled(self.start, frame, monitors) {
+        if !self.maximized && !same && !rescaled(self.start, frame, monitors) {
             self.resized = true;
         }
         self.resized
+    }
+
+    /// Whether the window began maximized and has not left that frame yet.
+    fn still_maximized(&self, frame: Rect) -> bool {
+        self.maximized && frame == self.start
     }
 }
 
@@ -230,6 +251,32 @@ mod tests {
         };
         assert_eq!(t.update((2000, 1000), grown, &ms(), &[DOCK], 0), None);
         assert!(t.resized());
+    }
+
+    /// Windows restores a maximized window once its title bar is dragged, inside the same
+    /// loop: its size changes, and it is still a move.
+    #[test]
+    fn a_maximized_window_restored_by_its_drag_is_a_move() {
+        let maximized = primary().work;
+        let mut t = DragTracker::from_maximized(maximized);
+        let edge = (3836, 1000);
+        let zone = t.update(edge, F_MOVED, &ms(), &[DOCK], 10).map(|z| z.key);
+        assert_eq!(zone, Some(PlaceKey::RightHalf));
+        let drop = t.update_zones((1000, 1000), F_MOVED, &ms(), &[DOCK], 10);
+        assert_eq!(drop.map(|z| z.key), Some(PlaceKey::LeftHalf));
+        assert!(!t.resized());
+    }
+
+    #[test]
+    fn a_maximized_window_not_restored_yet_has_no_zone() {
+        let maximized = primary().work;
+        let mut t = DragTracker::from_maximized(maximized);
+        let edge = (3836, 1000);
+        assert_eq!(t.update(edge, maximized, &ms(), &[DOCK], 0), None);
+        let drop = t.update_zones((1000, 1000), maximized, &ms(), &[DOCK], 10);
+        assert_eq!(drop, None);
+        let zone = t.update(edge, F_MOVED, &ms(), &[DOCK], 20).map(|z| z.key);
+        assert_eq!(zone, Some(PlaceKey::RightHalf));
     }
 
     #[test]

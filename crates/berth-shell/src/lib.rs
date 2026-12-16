@@ -129,7 +129,7 @@ pub use appbar::{AppBar, AppBarNotice, Edge};
 #[cfg(windows)]
 pub use apps::{installed_apps, InstalledApp};
 #[cfg(windows)]
-pub use arranging::{set_window_arranging, window_arranging};
+pub use arranging::{edge_snapping, set_edge_snapping, window_arranging, EdgeSnapping};
 #[cfg(windows)]
 pub use autostart::set_autostart;
 #[cfg(windows)]

@@ -1,5 +1,6 @@
-//! Tests of [`super`] for [`RestoreAction::WindowArranging`]: its form in the marker, and
-//! its merge, which keeps one, the first recorded.
+//! Tests of [`super`] for [`RestoreAction::EdgeSnapping`] and the older
+//! [`RestoreAction::WindowArranging`]: their form in the marker, and their merge, which
+//! keeps one of each, the first recorded.
 
 use std::fs;
 
@@ -16,6 +17,13 @@ const NEXT: ProcessStamp = ProcessStamp {
 
 fn arranging(on: bool) -> RestoreAction {
     RestoreAction::WindowArranging { on }
+}
+
+fn edges(on: bool) -> RestoreAction {
+    RestoreAction::EdgeSnapping(EdgeSnapping {
+        dock_moving: on,
+        snap_sizing: on,
+    })
 }
 
 fn gone(_: u32) -> Seen {
@@ -104,4 +112,37 @@ fn a_runs_own_arranging_is_kept_when_nothing_is_inherited() {
     write_merged_at(&path, NEXT, gone, &[arranging(true)], &mut inherited).unwrap();
     write_merged_at(&path, NEXT, gone, &[arranging(false)], &mut inherited).unwrap();
     assert_eq!(written(&path, NEXT), Some(vec![arranging(false)]));
+}
+
+#[test]
+fn edge_snapping_round_trips() {
+    let (_d, path) = marker();
+    write_at(&path, CRASHED, &[edges(true)]).unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert_eq!(
+        json["actions"],
+        serde_json::json!([{ "action": "edgeSnapping", "dockMoving": true, "snapSizing": true }])
+    );
+    assert_eq!(written(&path, CRASHED), Some(vec![edges(true)]));
+}
+
+#[test]
+fn a_run_after_a_crash_keeps_the_users_edges() {
+    let (_d, path) = marker();
+    write_at(&path, CRASHED, &[edges(true)]).unwrap();
+    let mut inherited = Vec::new();
+    write_merged_at(&path, NEXT, gone, &[edges(false)], &mut inherited).unwrap();
+    assert_eq!(written(&path, NEXT), Some(vec![edges(true)]));
+}
+
+#[test]
+fn the_marker_of_an_older_berth_gives_arranging_back_beside_the_edges() {
+    let (_d, path) = marker();
+    write_at(&path, CRASHED, &[arranging(true)]).unwrap();
+    let mut inherited = Vec::new();
+    write_merged_at(&path, NEXT, gone, &[edges(true)], &mut inherited).unwrap();
+    assert_eq!(
+        written(&path, NEXT),
+        Some(vec![edges(true), arranging(true)])
+    );
 }
