@@ -1,8 +1,9 @@
 /* The context menus, after the mockup's `.mi` rows (docs/mockups/berth-proto.dc.html).
    The card sits at (8, 0) in its window, which Rust fits to the card plus the margin
    that holds the shadow: 8 px on each side, 28 px below. The tile menu's card is
-   232 × 212; a dock menu's is 220 wide, as tall as its rows. Its drop shadow and its
-   surface dresses (translucent, liquid, under `data-glass="on"`) are the panels' (berth.css). */
+   at least 232 wide and 212 tall; a dock menu's is 220 wide, as tall as its rows. Its drop
+   shadow and its surface dresses (translucent, liquid, under `data-glass="on"`) are the
+   panels' (berth.css). */
 .berth-menu {
   position: fixed;
   left: 8px;
@@ -64,6 +65,14 @@ button.berth-mi[aria-disabled="true"]:hover {
   background: var(--at-line2);
 }
 
+/* The tile menu's card is at least 232 wide and grows with its size row, so a wider
+   font or a larger Windows text size never pushes « Grande » out of the card; the view
+   measures the card and Rust fits the window to it. */
+.berth-menu.berth-tile-menu {
+  width: max-content;
+  min-width: 232px;
+}
+
 .berth-seg {
   display: flex;
   gap: 2px;
@@ -73,6 +82,7 @@ button.berth-mi[aria-disabled="true"]:hover {
 }
 
 .berth-seg button {
+  white-space: nowrap;
   height: 20px;
   padding: 0 7px;
   border: 0;

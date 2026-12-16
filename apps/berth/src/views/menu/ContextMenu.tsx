@@ -88,7 +88,7 @@ export function ContextMenu({ tile, locked }: { tile: TileView; locked: boolean 
   };
 
   return (
-    <div ref={menu} className="berth-menu" role="menu" aria-label="Menu du widget" onKeyDown={onKeyDown}>
+    <div ref={menu} className="berth-menu berth-tile-menu" role="menu" aria-label="Menu du widget" onKeyDown={onKeyDown}>
       <div className="berth-mi" role="none">
         <span aria-hidden="true">Taille</span>
         <div className="berth-seg" role="group" aria-label="Taille">
