@@ -28,8 +28,8 @@ export interface DockItemProps {
   offset: number;
   /** Whether this app is the one being dragged. */
   dragged: boolean;
-  /** Whether a dock menu is open: the name pill stays hidden under it. */
-  menuOpen: boolean;
+  /** Whether a dock menu or the previews' panel is open: the name pill stays hidden under it. */
+  tipHidden: boolean;
 }
 
 /** The style that moves a slot aside during a drag; none at rest. */
@@ -59,7 +59,7 @@ function initial(name: string): string {
  * @param props - See {@link DockItemProps}.
  * @returns The slot's element.
  */
-export function DockItem({ item, size, image, states, tabIndex, offset, dragged, menuOpen }: DockItemProps) {
+export function DockItem({ item, size, image, states, tabIndex, offset, dragged, tipHidden }: DockItemProps) {
   if (item.kind === "separator") {
     const style = { transform: shift(offset) };
     if (!item.removable || item.after === null) return <span className="sp" aria-hidden="true" style={style} />;
@@ -77,14 +77,14 @@ export function DockItem({ item, size, image, states, tabIndex, offset, dragged,
     );
   }
 
-  return <DockApp app={item} size={size} image={image} states={states} tabIndex={tabIndex} offset={offset} dragged={dragged} menuOpen={menuOpen} />;
+  return <DockApp app={item} size={size} image={image} states={states} tabIndex={tabIndex} offset={offset} dragged={dragged} tipHidden={tipHidden} />;
 }
 
 /** An app of the dock: {@link DockItemProps} with the slot narrowed to an app. */
 type DockAppProps = Omit<DockItemProps, "item"> & { app: Extract<DockItemView, { kind: "app" }> };
 
 /** An app's button, with its name pill kept inside the window. */
-function DockApp({ app: item, size, image, states, tabIndex, offset, dragged, menuOpen }: DockAppProps) {
+function DockApp({ app: item, size, image, states, tabIndex, offset, dragged, tipHidden }: DockAppProps) {
   const button = useRef<HTMLButtonElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
   useTipClamp(button, tip);
@@ -118,7 +118,7 @@ function DockApp({ app: item, size, image, states, tabIndex, offset, dragged, me
           {initial(item.name)}
         </span>
       )}
-      {menuOpen ? null : (
+      {tipHidden ? null : (
         <span ref={tip} className="tip" aria-hidden="true">
           {item.name}
         </span>

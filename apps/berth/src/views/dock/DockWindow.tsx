@@ -21,6 +21,7 @@ import { DockItem, slotKey } from "./DockItem";
 import { magnifiedSize, pointerRank } from "./magnify";
 import { rankMove } from "./reorder";
 import { useDockDrag } from "./useDockDrag";
+import { useDockHover } from "./useDockHover";
 import { useShellRect } from "./useShellRect";
 import "./dock.css";
 
@@ -35,19 +36,22 @@ export const DOCK_GLASS_EVENT = "dock-glass";
 /** Sent by Rust when a dock menu is shown (`true`) or hidden (`false`). */
 export const DOCK_MENU_EVENT = "dock-menu";
 
-/** Whether a dock menu is open. The name pill stays hidden for that time: the pointer is still over the icon, so hover would keep it visible under the menu. */
-function useMenuOpen(): boolean {
+/** Sent by Rust when the window previews' panel is shown (`true`) or hidden (`false`). */
+export const DOCK_PREVIEW_EVENT = "dock-preview";
+
+/** Whether Rust last said `true` with the event `name`, which carries a boolean; `false` until it says. */
+function useFlag(name: string): boolean {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     let live = true;
-    const unlisten = getCurrentWebviewWindow().listen<boolean>(DOCK_MENU_EVENT, (event) => {
+    const unlisten = getCurrentWebviewWindow().listen<boolean>(name, (event) => {
       if (live) setOpen(event.payload === true);
     });
     return () => {
       live = false;
       void unlisten.then((stop) => stop());
     };
-  }, []);
+  }, [name]);
   return open;
 }
 
@@ -67,11 +71,11 @@ const MOVES: Record<string, (at: number, count: number) => number> = {
  * shell, which keeps its height. The window stays the size of the magnified dock.
  * The shell reports its rectangle under every surface ({@link useShellRect}): Rust lets
  * clicks through the window while the pointer is off it, and keeps the window clickable
- * until a first rectangle arrives. Hover never moves the window and is not sent to Rust.
+ * until a first rectangle arrives. Hover never moves the window and is not sent to Rust; the app under the pointer is, to open its window previews ({@link useDockHover}).
  * The dock is a toolbar with one Tab stop: ← → (Home, End) move the focus, Enter or Space
  * clicks. A right click opens the menu of the app under it, or the dock's own menu on the
- * shell between the icons; a left press closes an open menu, which keeps the focus
- * otherwise, as the dock never takes it. An app dragged sideways, or moved with Alt+← →,
+ * shell between the icons; a left press closes an open menu, any press closes the previews' panel, and the
+ * focus stays where it was, as the dock never takes it. An app dragged sideways, or moved with Alt+← →,
  * changes place ({@link useDockDrag}).
  * Under a glass surface the shell is a card with DWM's 8 px corners and no drop shadow,
  * over a glass plate that Rust fits under the same reported rectangle; it is see-through
@@ -95,7 +99,11 @@ export function DockWindow() {
   const surface = snapshot?.settings.surface;
   useRootSurface(surface);
   const glass = useGlass(DOCK_GLASS_EVENT, intents.dockGlass);
-  const menuOpen = useMenuOpen();
+  // The pointer is still over the icon while a menu or the panel is open: hover would keep the name pill visible under it.
+  const menuOpen = useFlag(DOCK_MENU_EVENT);
+  const panelOpen = useFlag(DOCK_PREVIEW_EVENT);
+  const tipHidden = menuOpen || panelOpen;
+  const hover = useDockHover(drag.dragging !== null);
   const [shell, setShell] = useState<HTMLDivElement | null>(null);
   useShellRect(shell);
   const toolbar = useRef<HTMLDivElement>(null);
@@ -164,6 +172,7 @@ export function DockWindow() {
   };
   const onMouseDown = (event: MouseEvent<HTMLDivElement>) => {
     if (event.button === 0) send("close_menu", intents.closeMenu());
+    send("dock_dismiss_preview", intents.dockDismissPreview());
   };
   const onFocus = (event: FocusEvent<HTMLDivElement>) => {
     const slot = (event.target as HTMLElement).dataset.slot;
@@ -184,8 +193,12 @@ export function DockWindow() {
           onPointerMove={(event) => {
             onPointerMove(event);
             drag.handlers.onPointerMove(event);
+            hover.onPointerMove(event);
           }}
-          onPointerLeave={onPointerLeave}
+          onPointerLeave={() => {
+            onPointerLeave();
+            hover.onPointerLeave();
+          }}
           onLostPointerCapture={onLostPointerCapture}
         >
           {items.map((item, index) => (
@@ -195,7 +208,7 @@ export function DockWindow() {
               size={magnifiedSize(index, drag.offsets ? null : pointer, base, magnify)}
               offset={drag.offsets?.[index] ?? 0}
               dragged={item.kind === "app" && item.key === drag.dragging}
-              menuOpen={menuOpen}
+              tipHidden={tipHidden}
               image={item.kind === "app" && item.iconId !== null ? images.get(item.iconId) : null}
               states={states}
               tabIndex={slotKey(item) === stop ? 0 : -1}

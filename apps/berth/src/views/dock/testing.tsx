@@ -42,12 +42,14 @@ export function resetFake(invoke: Mock): void {
 
 /**
  * The commands sent so far, with their arguments, without the snapshot request, the icon
- * reads and the glass plate's traffic.
+ * reads, the glass plate's traffic and the preview's (`dock_hover`, `dock_dismiss_preview`).
  * @param invoke - The mocked `invoke`.
  * @returns The calls, oldest first.
  */
 export const sentBy = (invoke: Mock) =>
-  invoke.mock.calls.filter((call) => !["get_snapshot", "dock_icon", "dock_glass", "dock_shell"].includes(call[0] as string));
+  invoke.mock.calls.filter(
+    (call) => !["get_snapshot", "dock_icon", "dock_glass", "dock_shell", "dock_hover", "dock_dismiss_preview"].includes(call[0] as string),
+  );
 
 /**
  * Renders the dock and waits for its first snapshot.
