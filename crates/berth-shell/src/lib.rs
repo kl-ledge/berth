@@ -1,6 +1,6 @@
 //! Windows integration for Berth: monitors, reserved space (top app bars), native bar,
 //! desktop layer, notification area, system media session, guard process, start with Windows,
-//! glass, the run log, screen brightness over DDC/CI, for the dock the taskbar's windows and
+//! glass, the run log, screen brightness, for the dock the taskbar's windows and
 //! target icons, and for the search: the installed applications, the Windows Search files
 //! index, launching a result or finding its running window, the clipboard and the global
 //! Alt+Space hotkey; both launch through `launch`. For window placement: another
@@ -136,7 +136,7 @@ pub use arranging::{edge_snapping, set_edge_snapping, window_arranging, EdgeSnap
 #[cfg(windows)]
 pub use autostart::set_autostart;
 #[cfg(windows)]
-pub use brightness::{BrightnessWorker, DdcReading};
+pub use brightness::{BrightnessReading, BrightnessWorker};
 #[cfg(windows)]
 pub use click_through::set_click_through;
 #[cfg(windows)]

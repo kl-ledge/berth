@@ -3,31 +3,31 @@
 //! Every reading is stored in the core as a [`Brightness`] and published; the last raw
 //! range of each screen is kept here, since a percentage from the view is written in the
 //! screen's own scale. Screens are read at start, whenever the monitors change and when a
-//! bar asks. Nothing here waits for a screen: the worker runs DDC/CI on its own thread.
+//! bar asks. Nothing here waits for a screen: the worker asks them on its own thread.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
 use berth_core::bar::{percent_of, raw_of, Brightness};
 use berth_core::layout::MonitorId;
-use berth_shell::{BrightnessWorker, DdcReading};
+use berth_shell::{BrightnessReading, BrightnessWorker};
 use tauri::{AppHandle, Manager};
 
 use crate::app::{sync_and_publish_later, Shared};
 use crate::log;
 
-/// The DDC/CI range `(min, max)` of each screen whose last reading was raw, by screen id.
+/// The range `(min, max)` of each screen whose last reading was raw, by screen id.
 #[derive(Default)]
 struct Ranges(HashMap<String, (u32, u32)>);
 
 impl Ranges {
     /// Keeps the range of a raw reading; a screen that no longer answers loses its range.
-    fn record(&mut self, monitor: &str, reading: &DdcReading) {
+    fn record(&mut self, monitor: &str, reading: &BrightnessReading) {
         match *reading {
-            DdcReading::Raw { min, max, .. } => {
+            BrightnessReading::Raw { min, max, .. } => {
                 self.0.insert(monitor.to_owned(), (min, max));
             }
-            DdcReading::Unsupported => {
+            BrightnessReading::Unsupported => {
                 self.0.remove(monitor);
             }
         }
@@ -77,7 +77,7 @@ pub fn read(app: &AppHandle, monitors: impl IntoIterator<Item = MonitorId>) {
 }
 
 /// Sets `monitor` to `percent` (over 100 counts as 100), in its own scale; nothing
-/// happens while its range is unknown (not read yet, or no DDC/CI).
+/// happens while its range is unknown (not read yet, or no answer).
 pub fn set(app: &AppHandle, monitor: &MonitorId, percent: u8) {
     let raw = lock(&app.state::<Known>()).raw_for(&monitor.0, percent);
     if let (Some(raw), Some(worker)) = (raw, app.try_state::<BrightnessWorker>()) {
@@ -86,7 +86,7 @@ pub fn set(app: &AppHandle, monitor: &MonitorId, percent: u8) {
 }
 
 /// Runs on the worker thread after each read and each write.
-fn on_read(app: &AppHandle, monitor: String, reading: DdcReading) {
+fn on_read(app: &AppHandle, monitor: String, reading: BrightnessReading) {
     lock(&app.state::<Known>()).record(&monitor, &reading);
     app.state::<Shared>()
         .lock()
@@ -95,10 +95,10 @@ fn on_read(app: &AppHandle, monitor: String, reading: DdcReading) {
 }
 
 /// The core's view of a reading.
-fn view_of(reading: &DdcReading) -> Brightness {
+fn view_of(reading: &BrightnessReading) -> Brightness {
     match *reading {
-        DdcReading::Unsupported => Brightness::Unsupported,
-        DdcReading::Raw { min, current, max } => Brightness::Level {
+        BrightnessReading::Unsupported => Brightness::Unsupported,
+        BrightnessReading::Raw { min, current, max } => Brightness::Level {
             percent: percent_of(min, current, max),
         },
     }
@@ -114,7 +114,7 @@ mod tests {
 
     #[test]
     fn a_raw_reading_becomes_a_level() {
-        let reading = DdcReading::Raw {
+        let reading = BrightnessReading::Raw {
             min: 20,
             current: 70,
             max: 120,
@@ -124,7 +124,10 @@ mod tests {
 
     #[test]
     fn unsupported_stays_unsupported() {
-        assert_eq!(view_of(&DdcReading::Unsupported), Brightness::Unsupported);
+        assert_eq!(
+            view_of(&BrightnessReading::Unsupported),
+            Brightness::Unsupported
+        );
     }
 
     #[test]
@@ -133,7 +136,7 @@ mod tests {
         assert_eq!(ranges.raw_for("a", 50), None);
         ranges.record(
             "a",
-            &DdcReading::Raw {
+            &BrightnessReading::Raw {
                 min: 0,
                 current: 10,
                 max: 200,
@@ -141,7 +144,7 @@ mod tests {
         );
         assert_eq!(ranges.raw_for("a", 50), Some(100));
         assert_eq!(ranges.raw_for("a", 150), Some(200));
-        ranges.record("a", &DdcReading::Unsupported);
+        ranges.record("a", &BrightnessReading::Unsupported);
         assert_eq!(ranges.raw_for("a", 50), None);
     }
 }
