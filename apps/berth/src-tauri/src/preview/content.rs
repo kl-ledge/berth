@@ -129,9 +129,86 @@ pub fn shot_to_physical(shot: Shot, scale: f64) -> Option<(i32, i32, i32, i32)> 
     (finite && width > 0 && height > 0).then_some((x, y, width, height))
 }
 
+/// Whether `cursor` counts as on the panel, and what is still held after it: on the `card`,
+/// or on `held`, the card it replaced for the same app. Closing a window shrinks the card
+/// around the icon and leaves the pointer outside; the old card counts until the pointer
+/// enters the new one or leaves the old, so that several windows can be closed in a row.
+pub fn on_panel(cursor: (i32, i32), card: Rect, held: Option<Rect>) -> (bool, Option<Rect>) {
+    if cursor_on_shell(cursor, Some(card)) {
+        return (true, None);
+    }
+    let held = held.filter(|held| cursor_on_shell(cursor, Some(*held)));
+    (held.is_some(), held)
+}
+
+/// `card` from the top of the `held` one when that is higher: what keeps the dock revealed
+/// before a maximized window.
+pub fn reach(card: Rect, held: Option<Rect>) -> Rect {
+    let top = held.map_or(card.y, |held| held.y.min(card.y));
+    Rect {
+        y: top,
+        h: card.y + card.h - top,
+        ..card
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Three cards above an icon, then the two left once an outer one is closed.
+    const OLD: Rect = Rect {
+        x: 100,
+        y: 800,
+        w: 680,
+        h: 184,
+    };
+    const NEW: Rect = Rect {
+        x: 212,
+        y: 800,
+        w: 456,
+        h: 184,
+    };
+
+    #[test]
+    fn the_new_card_takes_over_from_the_old_one() {
+        assert_eq!(on_panel((300, 900), NEW, Some(OLD)), (true, None));
+        assert_eq!(on_panel((300, 900), NEW, None), (true, None));
+    }
+
+    #[test]
+    fn the_old_card_still_counts_while_the_pointer_stays_on_it() {
+        assert_eq!(on_panel((750, 900), NEW, Some(OLD)), (true, Some(OLD)));
+        assert_eq!(on_panel((750, 900), NEW, None), (false, None));
+    }
+
+    #[test]
+    fn the_old_card_is_forgotten_once_left() {
+        let (on, held) = on_panel((900, 900), NEW, Some(OLD));
+        assert_eq!((on, held), (false, None));
+        // Back where it was: no longer on the panel.
+        assert_eq!(on_panel((750, 900), NEW, held), (false, None));
+    }
+
+    #[test]
+    fn the_old_card_is_forgotten_once_the_new_one_is_entered() {
+        let (_, held) = on_panel((300, 900), NEW, Some(OLD));
+        assert_eq!(on_panel((750, 900), NEW, held), (false, None));
+    }
+
+    #[test]
+    fn the_reveal_reaches_the_higher_of_both_cards() {
+        // A list loses a row from its top; its bottom stays above the dock.
+        let list = |y, h| Rect {
+            x: 100,
+            y,
+            w: 300,
+            h,
+        };
+        assert_eq!(reach(list(840, 144), Some(list(800, 184))), list(800, 184));
+        assert_eq!(reach(list(800, 184), Some(list(840, 144))), list(800, 184));
+        assert_eq!(reach(list(840, 144), None), list(840, 144));
+    }
 
     fn hover() -> Option<Hover> {
         Some(Hover {

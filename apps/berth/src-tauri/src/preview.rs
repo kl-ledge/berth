@@ -28,7 +28,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::dock::{cursor_on_shell, running};
 use crate::windows;
-use content::PreviewContent;
+use content::{on_panel, reach, PreviewContent};
 pub use opening::ready;
 use opening::{close, list, open, Panel};
 
@@ -46,6 +46,16 @@ pub struct Target {
     pub monitor: MonitorId,
     /// The icon's centre, in physical pixels on the screen.
     pub center_x: i32,
+}
+
+/// The card on the screen.
+struct Shown {
+    /// The app it shows.
+    key: AppKey,
+    card: Rect,
+    /// The card it replaced for the same app, while the pointer stays on it
+    /// ([`content::on_panel`]).
+    held: Option<Rect>,
 }
 
 struct Preview {
@@ -66,8 +76,8 @@ struct Preview {
     /// `None` until the view is sent a content. While the panel moves to another app it
     /// stays that of the app before, with an older number.
     panel: Option<Panel>,
-    /// The card on the screen; `None` while the window is hidden.
-    shown: Option<Rect>,
+    /// `None` while the window is hidden.
+    shown: Option<Shown>,
 }
 
 impl Preview {
@@ -129,11 +139,13 @@ pub fn hovered_on() -> Option<MonitorId> {
     PREVIEW.with_borrow(|p| p.hovered.as_ref().map(|t| t.monitor.clone()))
 }
 
-/// The panel's card on the screen of `monitor`, while it is shown there.
+/// The panel's card on the screen of `monitor`, while it is shown there, as far up as the
+/// pointer may be on it ([`content::reach`]).
 pub fn shown_on(monitor: &MonitorId) -> Option<Rect> {
     PREVIEW.with_borrow(|p| {
-        p.shown
-            .filter(|_| p.target.as_ref().is_some_and(|t| &t.monitor == monitor))
+        let there = p.target.as_ref().is_some_and(|t| &t.monitor == monitor);
+        let shown = p.shown.as_ref().filter(|_| there)?;
+        Some(reach(shown.card, shown.held))
     })
 }
 
@@ -148,15 +160,19 @@ pub fn cursor(app: &AppHandle, at: (i32, i32), on_shell: bool) {
         if !on_shell {
             p.hovered = None;
         }
-        let on_panel = cursor_on_shell(at, p.shown);
+        let on_panel = p.shown.as_mut().is_some_and(|shown| {
+            let (on_panel, held) = on_panel(at, shown.card, shown.held);
+            shown.held = held;
+            on_panel
+        });
         let step = p.tracker.cursor(p.now(), on_shell, on_panel);
-        Some((step, p.window.filter(|_| p.shown.is_some()), on_panel))
+        Some((step, p.window.zip(p.shown.as_ref().map(|s| s.card))))
     });
-    let Some((step, window, on_panel)) = read else {
+    let Some((step, shown)) = read else {
         return;
     };
-    if let Some(window) = window {
-        berth_shell::set_click_through(window, !on_panel);
+    if let Some((window, card)) = shown {
+        berth_shell::set_click_through(window, !cursor_on_shell(at, Some(card)));
     }
     run(app, step);
 }

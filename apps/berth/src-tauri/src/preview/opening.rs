@@ -16,7 +16,7 @@ use super::content::{
     answers, keeps_open, shot_to_physical, PanelSize, PreviewContent, PreviewWindow, Shot,
     SourceSize,
 };
-use super::{dismiss, later, window, Target, PREVIEW};
+use super::{dismiss, later, window, Shown, Target, PREVIEW};
 use crate::app::{monitor_info, Shared};
 use crate::dock;
 use crate::dock::running::{self, ListedWindow};
@@ -35,14 +35,28 @@ pub(super) struct Panel {
     pictures: Rc<Vec<(u32, Thumbnail)>>,
 }
 
-impl Panel {
-    /// Whether it already shows `windows`: the same ones, under the same titles.
-    fn lists(&self, windows: &[ListedWindow]) -> bool {
-        self.handles
-            .iter()
-            .zip(&self.content.windows)
-            .map(|(handle, shown)| (*handle, &shown.title))
-            .eq(windows.iter().map(|w| (w.window, &w.title)))
+/// What a new reading of the windows changes in the panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Change {
+    /// Nothing.
+    Nothing,
+    /// Only which window is in front: the cards and their pictures stay.
+    Front,
+    /// The windows, their order or their titles.
+    Windows,
+}
+
+/// Compares the windows `shown`, whose handles are `handles`, with those `listed` now.
+fn change(handles: &[WindowHandle], shown: &[PreviewWindow], listed: &[ListedWindow]) -> Change {
+    let before = handles.iter().zip(shown).map(|(h, w)| (*h, &w.title));
+    if !before.eq(listed.iter().map(|w| (w.window, &w.title))) {
+        return Change::Windows;
+    }
+    let front = shown.iter().map(|w| w.current);
+    if front.eq(listed.iter().map(|w| w.current)) {
+        Change::Nothing
+    } else {
+        Change::Front
     }
 }
 
@@ -51,6 +65,9 @@ impl Panel {
 pub(super) fn open(app: &AppHandle, key: &AppKey) {
     let opening = PREVIEW.with_borrow_mut(|p| {
         p.target = p.hovered.clone().filter(|t| &t.key == key);
+        if let Some(shown) = &mut p.shown {
+            shown.held = None;
+        }
         p.target.is_some().then(|| p.next_opening())
     });
     match opening {
@@ -71,23 +88,35 @@ pub(super) fn list(app: &AppHandle, key: AppKey, opening: u32) {
 
 /// Takes the `windows` listed for `opening`: drops them when it is no longer the current
 /// one, closes under two windows, and else sends the view a content, under a new number
-/// when the opening already has one and the windows changed since.
+/// when the opening already has one and the windows changed since. When only the window in
+/// front changed, the same content goes again with its mark moved: same number, ids and
+/// pictures, so nothing flickers and the panel is not placed again.
 fn listed(app: &AppHandle, opening: u32, windows: Vec<ListedWindow>) {
+    let mut marked = None;
     let current = PREVIEW.with_borrow_mut(|p| {
         if !answers(p.opening, opening) {
             return None;
         }
         let target = p.target.clone()?;
-        match &p.panel {
-            Some(panel) if panel.content.opening == opening => {
-                if panel.lists(&windows) {
-                    return None;
+        let sent = p.panel.as_mut().filter(|x| x.content.opening == opening);
+        let Some(panel) = sent else {
+            return Some((target, opening));
+        };
+        match change(&panel.handles, &panel.content.windows, &windows) {
+            Change::Nothing => None,
+            Change::Front => {
+                for (shown, listed) in panel.content.windows.iter_mut().zip(&windows) {
+                    shown.current = listed.current;
                 }
-                Some((target, p.next_opening()))
+                marked = Some(panel.content.clone());
+                None
             }
-            _ => Some((target, opening)),
+            Change::Windows => Some((target, p.next_opening())),
         }
     });
+    if let Some(content) = marked {
+        emit(app, content);
+    }
     let Some((target, opening)) = current else {
         return;
     };
@@ -149,10 +178,15 @@ fn send(app: &AppHandle, target: &Target, opening: u32, windows: Vec<ListedWindo
             pictures: Rc::new(pictures),
         });
     });
+    emit(app, content);
+    true
+}
+
+/// Gives the view its `content`.
+fn emit(app: &AppHandle, content: PreviewContent) {
     if let Err(e) = app.emit_to(window::LABEL, PREVIEW_EVENT, content) {
         log::line(&format!("preview: {e}"));
     }
-    true
 }
 
 /// The view has drawn `opening`, on a card of size `card` with a place for each picture:
@@ -186,7 +220,20 @@ pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
             log::line(&format!("preview: picture not drawn: {e}"));
         }
     }
-    let opens = PREVIEW.with_borrow_mut(|p| p.shown.replace(at.panel).is_none());
+    let opens = PREVIEW.with_borrow_mut(|p| {
+        let before = p.shown.take();
+        let opens = before.is_none();
+        // A card still held goes on counting: the pointer is on it, not on the last one.
+        let held = before
+            .filter(|before| before.key == target.key)
+            .map(|before| before.held.unwrap_or(before.card));
+        p.shown = Some(Shown {
+            key: target.key,
+            card: at.panel,
+            held,
+        });
+        opens
+    });
     if opens {
         berth_shell::set_layer(&[window], true);
         berth_shell::show(window);
@@ -230,4 +277,69 @@ fn screen(app: &AppHandle, id: &MonitorId) -> Option<(MonitorInfo, u16)> {
         .find(|m| &m.id == id)?;
     let dock_pct = app.state::<Shared>().lock().settings().dock_pct;
     Some((monitor, dock_pct))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two windows, the first in front.
+    fn listed() -> Vec<ListedWindow> {
+        let window = |handle, title: &str, current| ListedWindow {
+            window: WindowHandle(handle),
+            title: title.into(),
+            current,
+        };
+        vec![window(1, "Inbox", true), window(2, "Page", false)]
+    }
+
+    /// What `windows` change in a panel that shows [`listed`].
+    fn change_to(windows: &[ListedWindow]) -> Change {
+        let shown: Vec<PreviewWindow> = listed()
+            .into_iter()
+            .zip(7..)
+            .map(|(w, id)| PreviewWindow {
+                id,
+                title: w.title,
+                current: w.current,
+                source: None,
+            })
+            .collect();
+        change(&[WindowHandle(1), WindowHandle(2)], &shown, windows)
+    }
+
+    #[test]
+    fn the_same_windows_change_nothing() {
+        assert_eq!(change_to(&listed()), Change::Nothing);
+    }
+
+    #[test]
+    fn another_window_in_front_changes_only_the_mark() {
+        let mut windows = listed();
+        windows[0].current = false;
+        // No window of the app in front: a Berth window, or another application's.
+        assert_eq!(change_to(&windows), Change::Front);
+        windows[1].current = true;
+        assert_eq!(change_to(&windows), Change::Front);
+    }
+
+    #[test]
+    fn other_windows_or_titles_change_the_panel() {
+        let mut retitled = listed();
+        retitled[1].title = "Other page".into();
+        assert_eq!(change_to(&retitled), Change::Windows);
+        assert_eq!(change_to(&listed()[..1]), Change::Windows);
+        let mut opened = listed();
+        opened.push(ListedWindow {
+            window: WindowHandle(3),
+            ..opened[1].clone()
+        });
+        assert_eq!(change_to(&opened), Change::Windows);
+        // Replaced by another window under the same title, whatever is in front.
+        let mut replaced = listed();
+        replaced[1].window = WindowHandle(9);
+        assert_eq!(change_to(&replaced), Change::Windows);
+        replaced[0].current = false;
+        assert_eq!(change_to(&replaced), Change::Windows);
+    }
 }
