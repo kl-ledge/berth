@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { applyTheme, initialTheme, useRootTheme } from "./theme";
+import { applyTheme, bootTheme, initialTheme, useRootTheme } from "./theme";
 import type { ThemeChoice } from "./snapshot";
 
 type Listener = () => void;
@@ -119,4 +119,20 @@ test("the snapshot's choice then wins over the URL's", () => {
   expect(theme()).toBe("dark");
   rerender(<Root choice="light" />);
   expect(theme()).toBe("light");
+});
+
+test("a window booted under Auto keeps a theme forced later when Windows' theme changes", () => {
+  const media = mockMedia(true);
+  bootTheme();
+  expect(theme()).toBe("light");
+  function Root() {
+    useRootTheme("dark");
+    return null;
+  }
+  render(<Root />);
+  expect(theme()).toBe("dark");
+  act(() => media.set(false));
+  act(() => media.set(true));
+  expect(theme()).toBe("dark");
+  expect(media.listeners.size).toBe(0);
 });

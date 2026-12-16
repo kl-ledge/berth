@@ -43,6 +43,16 @@ export function initialTheme(): "light" | "dark" | undefined {
 }
 
 /**
+ * Puts the theme on the root at boot, before React mounts. A theme the URL forces is
+ * written as is; under Auto the system's theme of the moment is written once, without
+ * following it: the root's `useRootTheme` subscribes before the first paint, and only
+ * that subscription ends when the setting changes.
+ */
+export function bootTheme(): void {
+  applyTheme(initialTheme())();
+}
+
+/**
  * Keeps the window's root in the theme the setting asks for, the same root across
  * changes, so that no view remounts. The bench's forced theme (the `theme` URL
  * parameter, see `applyBenchTheme`) wins over the setting.
