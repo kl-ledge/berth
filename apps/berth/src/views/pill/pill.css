@@ -30,6 +30,11 @@
   cursor: default;
 }
 
+/* The pointer over a free size: the accent wash of the menu rows (menu.css). */
+.berth-pill button:hover:not([aria-pressed="true"]):not([aria-disabled="true"]) {
+  background: var(--at-wash);
+}
+
 .berth-pill button[aria-pressed="true"] {
   background: var(--at-coral);
   color: var(--at-coral-ink);

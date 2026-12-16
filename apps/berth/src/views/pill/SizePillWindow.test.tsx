@@ -150,3 +150,13 @@ test("reduced only fades the pill, none leaves it still", () => {
   const reduced = rules(pillCss).filter(([sel]) => sel.includes('[data-motion="reduced"]'));
   expect(reduced.map(([, body]) => body).join("")).toContain("berth-fade-in 150ms");
 });
+
+test("a free size the pointer is over takes the accent wash, as a menu row does", () => {
+  const hover = rules(pillCss).filter(([sel]) => sel.includes(":hover"));
+  expect(hover).toHaveLength(1);
+  const [sel, body] = hover[0] ?? ["", ""];
+  expect(body).toContain("var(--at-wash)");
+  // The pressed size keeps its coral; a size without room stays as it is.
+  expect(sel).toContain(':not([aria-pressed="true"])');
+  expect(sel).toContain(':not([aria-disabled="true"])');
+});
