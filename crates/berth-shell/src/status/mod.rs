@@ -1,4 +1,5 @@
-//! Volume, audio outputs, network, battery, Bluetooth, dark mode and do-not-disturb, read
+//! Volume, audio outputs, network, battery, Bluetooth, dark mode, the Windows accent palette
+//! and do-not-disturb, read
 //! from Windows and reported when they change, and the actions the control center asks for.
 //!
 //! It reads the default output's volume, the active outputs, the internet connection, the
@@ -18,6 +19,7 @@
 //! A [`Control`] is queued on a channel and the thread woken with `WM_CONTROL`; it runs the
 //! action there, then reads again as after a notice.
 
+mod accent;
 mod audio;
 mod coalesce;
 mod control;
@@ -30,6 +32,7 @@ mod radio;
 mod theme;
 mod watcher;
 
+pub use accent::accent_palette;
 pub use control::Control;
 
 use std::time::Duration;
@@ -87,6 +90,8 @@ pub struct SystemStatus {
     pub dark_mode: Option<bool>,
     /// Whether do-not-disturb is on; `None` when not read.
     pub dnd: Option<bool>,
+    /// The eight accent slots as `[r, g, b]` (see [`accent_palette`]); `None` when not read.
+    pub accent: Option<[[u8; 3]; 8]>,
 }
 
 /// Running status watcher; it stops, releasing every registration, when dropped.

@@ -6,8 +6,8 @@ export const BAR_GLASS_EVENT = "bar-glass";
 
 /**
  * Whether Windows' acrylic is behind this bar window now, as Rust reports it. The strip
- * is see-through only while it is: before an open panel's window folds and the acrylic
- * is back, a see-through strip would show the raw desktop.
+ * is see-through only while it is: whenever Windows refuses or drops it, a see-through
+ * strip would show the raw desktop.
  * @returns `true` while the acrylic is on; `false` until Rust says so.
  */
 export function useBarGlass(): boolean {

@@ -82,12 +82,12 @@ test("an opaque card sits inside its shadow margin and marks the root opaque", a
 });
 
 test("a glass card fills its window and marks the root with its surface", async () => {
-  snapshot = { ...fixture, settings: { ...fixture.settings, surface: "liquid" } };
+  snapshot = { ...fixture, settings: { ...fixture.settings, surface: "translucent", glassPct: 100 } };
   const { container } = render(<WidgetWindow id={1} />);
   await waitFor(() => expect(container.firstElementChild).not.toBeNull());
   const card = container.firstElementChild?.firstElementChild as HTMLElement;
   expect([card.style.left, card.style.top]).toEqual(["0px", "0px"]);
-  expect(document.documentElement.dataset.surface).toBe("liquid");
+  expect(document.documentElement.dataset.surface).toBe("translucent");
 });
 
 test("the frame carries the glass radius for the widget scale", async () => {

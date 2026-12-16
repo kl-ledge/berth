@@ -1,15 +1,32 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import type { Surface } from "./snapshot";
+
+/** Event Rust sends a popup window (the menu, the dock's preview) each time its glass goes on or off; the payload is a boolean. */
+export const POPUP_GLASS_EVENT = "popup-glass";
 
 /**
  * Puts the window's surface on the root as `data-surface`, which the surface rules of
- * `berth.css` key off; each tile and bar window has its own root. Follows later changes.
+ * `berth.css` key off; every window has its own root. Runs before the paint, like the glass
+ * density, so the first frame after the snapshot never shows the opaque card. Follows later changes.
  * @param surface - The surface from the snapshot, or `undefined` until the first one.
  */
 export function useRootSurface(surface: Surface | undefined): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (surface) document.documentElement.dataset.surface = surface;
   }, [surface]);
+}
+
+/**
+ * Puts the glass density on the root as `--glass-k` (0 = the full glass at slider 100, 1 = every
+ * tint at full strength), which `berth.css` and the dock and search sheets push each tint by. At
+ * slider 0 the surface is opaque and no tint is read. Runs before the paint, like the theme and the
+ * accent. With no value yet, `--glass-k` is 0; no surface is on the root until the first snapshot.
+ * @param pct - The `glassPct` setting, 0 to 100, or `undefined` until the first snapshot.
+ */
+export function useRootGlass(pct: number | undefined): void {
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty("--glass-k", String((100 - (pct ?? 100)) / 100));
+  }, [pct]);
 }
 
 /**
@@ -55,5 +72,5 @@ export function glassRadius(widgetPct: number): string {
  * @returns The shell's `data-shape`.
  */
 export function shellShape(surface: Surface | undefined): "glass" | "pill" {
-  return surface === "translucent" || surface === "liquid" ? "glass" : "pill";
+  return surface === "translucent" ? "glass" : "pill";
 }

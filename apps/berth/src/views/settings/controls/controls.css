@@ -8,6 +8,21 @@
   padding: 8px 14px;
 }
 
+/* The off track is an ink fill with a ring, read against the group wash (ink 4 % dark, 3 % light)
+   over the card, opaque or at the glass' most transparent tint, on a white or a black desktop.
+   Measured track:group contrast, worst case (see Switch.test.tsx): dark 70 % ink = 3.02:1
+   (white desktop), light 54 % = 3.09:1 (black desktop); the opaque card gives 6.4 and 3.6. */
+:root {
+  --sw-off: color-mix(in srgb, var(--at-ink) 54%, transparent);
+  --sw-knob-off: white;
+}
+
+:root[data-theme="dark"] {
+  --sw-off: color-mix(in srgb, var(--at-ink) 70%, transparent);
+  /* The dark track is light: the knob turns dark so it stays seen on it. */
+  --sw-knob-off: var(--at-card);
+}
+
 .berth-switch {
   flex: none;
   display: flex;
@@ -17,24 +32,35 @@
   padding: 2px;
   border: 0;
   border-radius: 10px;
-  background: var(--at-raise);
+  background: var(--sw-off);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--at-ink) 30%, transparent);
+}
+
+/* The background fade stays under "reduced"; the knob's slide is movement, "full" only. */
+[data-motion="full"] .berth-switch,
+[data-motion="reduced"] .berth-switch {
   transition: background 0.15s;
 }
 
 .berth-switch[aria-checked="true"] {
   background: var(--at-coral);
+  box-shadow: none;
 }
 
 .berth-switch span {
   width: 16px;
   height: 16px;
   border-radius: 8px;
-  background: white;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  background: var(--sw-knob-off);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+[data-motion="full"] .berth-switch span {
   transition: transform 0.18s cubic-bezier(0.3, 1.22, 0.42, 1);
 }
 
 .berth-switch[aria-checked="true"] span {
+  background: white;
   transform: translateX(16px);
 }
 
@@ -52,6 +78,17 @@
 .berth-range-value {
   color: var(--at-ink2);
   font-variant-numeric: tabular-nums;
+}
+
+.berth-range-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--at-ink2);
+  font-size: 12px;
+}
+
+.berth-rg:disabled {
+  opacity: 0.45;
 }
 
 .berth-rg {
@@ -181,4 +218,49 @@
 
 .berth-seg button:focus-visible {
   box-shadow: 0 0 0 1px var(--at-coral);
+}
+
+/* The accent swatches: round, the current one ringed; the last one shows the free colour (picker.css). */
+.berth-accent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding-block: 8px;
+}
+
+.berth-swatches {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 260px;
+}
+
+.berth-swatch {
+  position: relative;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px var(--at-line3);
+  cursor: default;
+  outline: none;
+}
+
+.berth-swatch[aria-checked="true"] {
+  box-shadow:
+    0 0 0 2px var(--at-card),
+    0 0 0 4px var(--at-ink);
+}
+
+.berth-swatch:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--at-card),
+    0 0 0 4px var(--at-coral);
 }

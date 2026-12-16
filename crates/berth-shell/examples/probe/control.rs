@@ -1,6 +1,6 @@
 //! `--control`: what the control center reads, printed once. Audio outputs and the default
-//! one, the radios, the theme, the do-not-disturb state and each screen's DDC/CI
-//! brightness with the time each read took.
+//! one, the radios, the theme, the Windows accent palette, the do-not-disturb state and each
+//! screen's DDC/CI brightness with the time each read took.
 //!
 //! It only reads, except with `--write-dnd` (switches do not disturb, reads it back, then
 //! switches it back) and `--write-brightness` (writes each screen's current brightness
@@ -38,6 +38,7 @@ pub fn run() -> std::io::Result<()> {
     outputs();
     radios();
     theme();
+    accent();
     let write_dnd = std::env::args().any(|a| a == "--write-dnd");
     dnd(write_dnd);
     brightness(std::env::args().any(|a| a == "--write-brightness"));
@@ -118,6 +119,20 @@ fn theme() {
         dword(windows::core::w!("AppsUseLightTheme")),
         dword(windows::core::w!("SystemUsesLightTheme"))
     );
+}
+
+fn accent() {
+    const SLOTS: [&str; 8] = [
+        "Light3", "Light2", "Light1", "Accent", "Dark1", "Dark2", "Dark3", "unused",
+    ];
+    match berth_shell::accent_palette() {
+        Ok(palette) => {
+            for (name, [r, g, b]) in SLOTS.iter().zip(palette) {
+                println!("accent {name:<7} #{r:02x}{g:02x}{b:02x}");
+            }
+        }
+        Err(e) => println!("accent: {e}"),
+    }
 }
 
 fn read_quiet() -> Option<(u32, u32)> {

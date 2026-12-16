@@ -47,3 +47,11 @@ pub async fn show_menu(app: AppHandle, target: MenuTarget, card: CardSize) {
 pub async fn close_menu(app: AppHandle) {
     menu::later(&app, menu::close);
 }
+
+/// Whether Windows' glass is behind the calling popup `window` (the menu, the dock's
+/// preview) now. Synchronous, so that Tauri runs it on the main thread, where the popups
+/// are dressed.
+#[tauri::command]
+pub fn popup_glass(window: tauri::WebviewWindow) -> bool {
+    crate::popup::glass_on(window.label())
+}

@@ -16,16 +16,6 @@
   border-bottom: 1px solid var(--at-line2);
 }
 
-/* The window's area under the bar while a menu is open; a click there closes it. */
-.berth-bar-backdrop {
-  position: fixed;
-  inset: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: default;
-}
-
 .berth-bar-group {
   display: flex;
   align-items: center;
@@ -52,7 +42,7 @@
 
 button.bb:hover,
 button.bb[aria-expanded="true"] {
-  background: var(--at-raise);
+  background: var(--at-wash);
 }
 
 button.bb:focus {
@@ -142,18 +132,14 @@ button.bb:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* The material of every panel drawn in the bar window (the menus, the tray list, the
-   control center), whatever its shape: card, hairline and drop shadow. */
+/* The material of every panel of the bar (the menus, the tray list, the control center,
+   the clock panel), drawn in the panel window, whatever its shape: card, hairline and
+   drop shadow. Its drop shadow
+   and its glass dresses are shared with the popup windows (berth.css). */
 .berth-panel {
-  --panel-drop: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
   background: var(--at-card);
   border: 1px solid var(--at-line2);
   box-shadow: var(--panel-drop);
-}
-
-/* The light mockup (berth-proto-clair.dc.html) casts a softer, warm shadow. */
-:root:not([data-theme="dark"]) .berth-panel {
-  --panel-drop: 0 20px 40px -12px rgba(37, 30, 20, 0.25);
 }
 
 /* A menu under a bar button: rows are the tile menu's `.berth-mi` (menu.css). */
@@ -165,35 +151,16 @@ button.bb:focus-visible {
   outline: none;
 }
 
-/* Surfaces, with the tiles' materials (berth.css, ADR 0004). The strip spans its
+/* Surfaces, with the tiles' material (berth.css, ADR 0004). The strip spans its
    screen's top edge: square corners (DWM is told not to round them) and only the bottom
-   hairline, as in the mockups' surface switch. It is see-through only while Rust reports
-   the acrylic behind it (`data-glass`): an open panel grows the window, which then drops
-   its acrylic, as it would frost the whole grown rectangle (bar/panel.rs). Without it,
-   the strip and the panels stand on a full base, since a see-through tint over a white
-   window brings the secondary ink under 4.5:1 (R19): translucent panels stay opaque, and
-   liquid ones wear the liquid dress on its full base. The strip's hairline and light
-   tints (`--liquid-hairline`, `--bar-liquid-tint`, `--translucent-tint`) are in
-   berth.css; the dock shares the hairline only. */
+   hairline. It is see-through only while Rust reports the glass behind it (`data-glass`),
+   which it keeps while a panel is open, the panels being drawn in a window of their own.
+   Without it, the strip stands on a full base, since a see-through tint over a white
+   window brings the secondary ink under 4.5:1 (R19). Its tint (`--translucent-tint`) is in
+   berth.css. */
 
 :root[data-surface="translucent"] .berth-bar[data-glass="on"] {
   background: var(--translucent-fill);
-}
-
-:root[data-surface="liquid"] .berth-bar {
-  background: var(--liquid-solid);
-  border-bottom-color: var(--liquid-hairline);
-  box-shadow: var(--liquid-edge);
-}
-
-:root[data-surface="liquid"] .berth-bar[data-glass="on"] {
-  background: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--bar-liquid-tint), transparent);
-}
-
-:root[data-surface="liquid"] .berth-panel {
-  background: var(--liquid-solid);
-  border-color: var(--liquid-hairline);
-  box-shadow: var(--liquid-edge), var(--panel-drop);
 }
 
 /* Windows' transparency effects off: DWM draws the acrylic's flat fallback colour; the
@@ -201,10 +168,6 @@ button.bb:focus-visible {
 @media (prefers-reduced-transparency: reduce) {
   :root[data-surface="translucent"] .berth-bar[data-glass="on"] {
     background: var(--at-card);
-  }
-
-  :root[data-surface="liquid"] .berth-bar[data-glass="on"] {
-    background: var(--liquid-solid);
   }
 }
 

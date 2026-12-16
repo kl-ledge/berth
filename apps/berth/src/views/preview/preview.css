@@ -19,6 +19,13 @@
   scrollbar-width: none;
 }
 
+/* A window that wears glass is the card alone (`preview_place`): the card sits at its corner. */
+.berth-preview[data-glass="on"] {
+  left: 0;
+  /* DWM rounds the window at 8 px; the card takes that radius (`--glass-radius`, as a tile's). */
+  border-radius: var(--glass-radius, 8px);
+}
+
 .berth-preview[data-layout="list"] {
   flex-direction: column;
   width: 300px;
@@ -32,7 +39,7 @@
 }
 
 .berth-preview-card:hover {
-  background: var(--at-raise);
+  background: var(--at-wash);
 }
 
 .berth-preview-pick,

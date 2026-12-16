@@ -75,7 +75,6 @@ mod tests {
         BarPlacement {
             monitor: MonitorId(monitor.into()),
             rect,
-            open_rect: Rect { h: h + 600, ..rect },
             visible,
         }
     }

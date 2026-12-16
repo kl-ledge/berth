@@ -18,12 +18,12 @@ fn id(m: &str) -> MonitorId {
     MonitorId(m.into())
 }
 
-/// The dock the core asks the pointer to be watched for.
-fn watched(m: &str, revealed: bool) -> Option<DockReveal> {
-    Some(DockReveal {
+/// The one dock the core asks the pointer to be watched for.
+fn watched(m: &str, revealed: bool) -> Vec<DockReveal> {
+    vec![DockReveal {
         monitor: id(m),
         revealed,
-    })
+    }]
 }
 
 /// What the shell reports when the window in front is maximized on `on`.
@@ -39,7 +39,7 @@ fn maximized(c: &mut Core, on: Option<&str>) {
 fn dock_hides_while_a_maximized_window_leads_its_screen() {
     let mut c = bench();
     assert!(c.dock_layouts()[0].visible);
-    assert_eq!(c.dock_reveal(), None);
+    assert_eq!(c.dock_reveal(), []);
     maximized(&mut c, Some("primary"));
     assert!(!c.dock_layouts()[0].visible);
     assert_eq!(c.dock_reveal(), watched("primary", false));
@@ -50,7 +50,7 @@ fn dock_hides_while_a_maximized_window_leads_its_screen() {
     maximized(&mut c, None);
     assert_eq!(c.dock_reveal(), watched("primary", true));
     assert!(c.set_dock_revealed(&id("primary"), false));
-    assert_eq!(c.dock_reveal(), None);
+    assert_eq!(c.dock_reveal(), []);
     maximized(&mut c, Some("primary"));
     assert!(!c.dock_layouts()[0].visible);
     maximized(&mut c, None);
@@ -62,7 +62,7 @@ fn a_window_maximized_on_another_screen_keeps_the_dock() {
     let mut c = bench();
     maximized(&mut c, Some("portrait"));
     assert!(c.dock_layouts()[0].visible);
-    assert_eq!(c.dock_reveal(), None);
+    assert_eq!(c.dock_reveal(), []);
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn a_dock_hidden_for_fullscreen_is_not_watched_even_when_maximized() {
         maximized_on: Some(MonitorId("primary".into())),
     });
     assert!(!c.dock_layouts()[0].visible);
-    assert_eq!(c.dock_reveal(), None);
+    assert_eq!(c.dock_reveal(), []);
     // The setting lets the fullscreen window keep the dock: the maximized rule applies.
     c.set_fullscreen_hides_bar(false);
     assert_eq!(c.dock_reveal(), watched("primary", false));
@@ -155,14 +155,14 @@ fn each_dock_steps_aside_only_on_its_own_screen() {
     });
     let visible: Vec<_> = c.dock_layouts().iter().map(|p| p.visible).collect();
     assert_eq!(visible, [true, false]);
-    assert_eq!(c.dock_reveal(), None);
+    assert_eq!(c.dock_reveal(), []);
 }
 
 #[test]
 fn a_screen_without_a_dock_is_not_watched() {
     let mut c = bench();
     maximized(&mut c, Some("portrait"));
-    assert_eq!(c.dock_reveal(), None);
+    assert_eq!(c.dock_reveal(), []);
     c.set_dock_screens(DockScreens::All);
     assert_eq!(c.dock_reveal(), watched("portrait", false));
 }
@@ -180,13 +180,15 @@ fn tiles_stop_above_the_dock_of_their_own_screen() {
 }
 
 #[test]
-fn the_maximized_screen_is_watched_before_a_reveal_held_elsewhere() {
+fn the_maximized_screen_is_watched_beside_a_reveal_held_elsewhere() {
     let mut c = bench_all();
     maximized(&mut c, Some("primary"));
     assert!(c.set_dock_revealed(&id("primary"), true));
     // An app opened from the primary dock comes up maximized on the portrait screen.
     maximized(&mut c, Some("portrait"));
-    assert_eq!(c.dock_reveal(), watched("portrait", false));
+    let mut both = watched("primary", true);
+    both.extend(watched("portrait", false));
+    assert_eq!(c.dock_reveal(), both);
     assert!(c.set_dock_revealed(&id("portrait"), true));
     assert!(c.dock_layouts().iter().all(|p| p.visible));
 }
@@ -206,7 +208,7 @@ fn a_reveal_on_a_screen_that_lost_its_dock_is_forgotten() {
     assert!(c.set_dock_revealed(&id("portrait"), true));
     c.set_monitors(vec![primary()]);
     maximized(&mut c, None);
-    assert_eq!(c.dock_reveal(), None);
+    assert_eq!(c.dock_reveal(), []);
 }
 
 #[test]

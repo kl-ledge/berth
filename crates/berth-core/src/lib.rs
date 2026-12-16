@@ -6,6 +6,7 @@
 #![warn(missing_docs)]
 
 pub mod aircraft;
+pub mod appearance;
 pub mod bar;
 pub mod core;
 pub mod dock;
@@ -24,14 +25,14 @@ pub mod update;
 pub mod weather;
 
 /// Version of the settings file schema written by this build.
-pub const SETTINGS_VERSION: u32 = 10;
+pub const SETTINGS_VERSION: u32 = 16;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn settings_version_is_nine() {
-        assert_eq!(SETTINGS_VERSION, 10);
+    fn settings_version_is_sixteen() {
+        assert_eq!(SETTINGS_VERSION, 16);
     }
 }

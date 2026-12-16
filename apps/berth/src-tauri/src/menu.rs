@@ -22,9 +22,13 @@ use tauri::{
 use crate::log;
 use crate::windows;
 use opening::{Opening, Show};
+pub(crate) use place::{margin, Rect};
+pub(crate) use target::encode;
 pub use target::{CardSize, MenuTarget};
 
-const MENU_LABEL: &str = "menu";
+/// The menu window's label; the capabilities `default` and `dock-menu` name it.
+pub const LABEL: &str = "menu";
+const MENU_LABEL: &str = LABEL;
 
 /// Event that reopens the existing menu window on another target; its payload is the
 /// [`MenuTarget`].
@@ -81,6 +85,8 @@ fn create(app: &AppHandle, target: &MenuTarget) -> tauri::Result<WebviewWindow> 
         .focused(false)
         .visible(false)
         .build()?;
+    // The first dress, before the first show: a surface change dresses it at every sync.
+    crate::popup::follow(app, MENU_LABEL, crate::popup::current_surface(app));
     let menu = window.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::Focused(false) = event {
@@ -120,10 +126,16 @@ pub fn show(app: &AppHandle, drawn: MenuTarget, card: CardSize) {
     let decision = app.state::<MenuState>().opening().show(&drawn);
     match decision {
         Show::At(cursor) => {
+            let above = drawn.above_cursor();
+            let dock_top = above
+                .then(|| app.state::<crate::app::Shared>().lock().dock_top_at(cursor))
+                .flatten();
             let rect = place::menu_rect(
                 cursor,
                 card.clamped(),
-                drawn.above_cursor(),
+                above,
+                crate::popup::glass_on(MENU_LABEL),
+                dock_top,
                 &berth_shell::monitors(),
             );
             match (windows::native_handle(&window), rect) {

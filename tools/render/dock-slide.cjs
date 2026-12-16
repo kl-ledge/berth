@@ -3,7 +3,7 @@
 // `berth-core::dock::Slide` lowers it. Under glass a stand-in plate (a CSS blur of the
 // wallpaper; the real one is Windows' acrylic) is drawn on the shell and lowered with it, as
 // `Plate::move_with` moves both in one batch.
-// Usage: node tools/render/dock-slide.cjs <outDir> [theme=dark|light] [opaque|translucent|liquid]
+// Usage: node tools/render/dock-slide.cjs <outDir> [theme=dark|light] [opaque|translucent]
 // Needs `pnpm --filter @berth/app build`.
 const path = require("path");
 const fs = require("fs");
@@ -13,7 +13,7 @@ const { chromium } = require("playwright");
 const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
 const [outDir, theme = "dark", surface = "opaque"] = process.argv.slice(2);
-if (!outDir) throw new Error("usage: dock-slide.cjs <outDir> [theme] [opaque|translucent|liquid]");
+if (!outDir) throw new Error("usage: dock-slide.cjs <outDir> [theme] [opaque|translucent]");
 const glass = surface !== "opaque";
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -64,7 +64,11 @@ const server = http.createServer((req, res) => {
 
   // 1. The dock window alone, transparent around the shell, and where the shell stands in it.
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
-  const snapshot = { ...fixture, settings: { ...fixture.settings, surface }, dock: { items, pct: PCT, gap: GAP, magnify: true } };
+  const snapshot = {
+    ...fixture,
+    settings: { ...fixture.settings, surface, glassPct: glass ? 100 : 0 },
+    dock: { items, pct: PCT, gap: GAP, magnify: true },
+  };
   await context.addInitScript(
     ({ snap, icons, glassOn }) => {
       let callbacks = 0;

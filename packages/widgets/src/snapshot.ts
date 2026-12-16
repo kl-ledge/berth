@@ -11,11 +11,58 @@ export type WidgetKind = string;
 /** The three tile sizes: 1 cell, 2 × 1 cells, 2 × 2 cells. */
 export type WidgetSize = "small" | "wide" | "large";
 
-/** How tiles are painted. */
-export type Surface = "opaque" | "translucent" | "liquid";
+/** How Berth's windows are painted, derived by Rust from `glassPct`: opaque at 0, translucent above. */
+export type Surface = "opaque" | "translucent";
+
+/** The theme of Berth's windows: the system's, or always light or dark. */
+export type ThemeChoice = "auto" | "light" | "dark";
+
+/** How much Berth moves: as Windows says, reduced, or none. */
+export type Motion = "system" | "reduced" | "none";
+
+/** The accent Berth's windows wear: one of five presets, the Windows accent, or a free colour. */
+export type AccentChoice = "coral" | "amber" | "sage" | "blue" | "lavender" | "windows" | "custom";
+
+/** One theme's accent, as `#rrggbb` strings. */
+export interface AccentPair {
+  /** The accent itself. */
+  accent: string;
+  /** The ink to draw on the accent. */
+  ink: string;
+  /** The hover variant of the accent. */
+  hover: string;
+  /** Whether the colour was changed to stay legible on this theme. */
+  adjusted: boolean;
+}
+
+/** The accent in both themes, resolved by Rust. */
+export interface AccentView {
+  light: AccentPair;
+  dark: AccentPair;
+}
+
+/** The Windows accent as each theme would wear it, as `#rrggbb` strings. */
+export interface SystemAccent {
+  light: string;
+  dark: string;
+}
+
+/** The colours the views wear, resolved from the settings. */
+export interface SnapshotAppearance {
+  accent: AccentView;
+  /** The accent the « Windows » choice would give each theme, read from Windows whatever the choice; `null` when Windows gave no palette. */
+  systemAccent: SystemAccent | null;
+}
 
 /** Which screens show a dock: the primary one alone, or every connected screen. */
 export type DockScreens = "primary" | "all";
+
+/**
+ * When the dock steps aside (« Masquer le dock »): before a maximized window, also before
+ * the window in front when it touches the dock, or always; the pointer at the bottom of
+ * the screen brings it back.
+ */
+export type DockHide = "maximized" | "touching" | "always";
 
 /** The place weather is looked up for. */
 export interface Place {
@@ -27,7 +74,16 @@ export interface Place {
 
 /** The persisted settings the views may show. */
 export interface SettingsView {
+  /** Derived from `glassPct` (0 opaque, else translucent); never stored. */
   surface: Surface;
+  theme: ThemeChoice;
+  accent: AccentChoice;
+  /** The free colour of the « Personnalisée » accent, as `#rrggbb`. */
+  accentCustom: string;
+  /** The « Transparence » slider, within 0..100: 0 opaque, 100 the full translucent glass. */
+  glassPct: number;
+  /** How much Berth moves. */
+  motion: Motion;
   /** Widget scale in percent, within 75..150. */
   widgetPct: number;
   locked: boolean;
@@ -45,6 +101,8 @@ export interface SettingsView {
   dockMagnify: boolean;
   /** Which screens show a dock: the primary one, or every screen. */
   dockScreens: DockScreens;
+  /** When the dock steps aside. */
+  dockHide: DockHide;
   /** Whether Berth registers its global search shortcut. */
   searchHotkey: boolean;
   /** Margin around windows placed by Berth in pixels, within 0..24. */
@@ -166,6 +224,26 @@ export interface BarView {
   status: StatusView;
   /** One entry per connected monitor, in monitor order. */
   brightness: MonitorBrightness[];
+  /** The open bar panel, so that its button shows pressed; `null` while none is. */
+  panel: BarPanelView | null;
+}
+
+/** What a bar panel shows: a menu of the bar's left side, the tray list, the control center or the clock's panel. */
+export type PanelTarget =
+  | { kind: "berthMenu" }
+  | { kind: "appMenu"; /** Position of the menu in the application's menu row. */ index: number }
+  | { kind: "windowMenu" }
+  | { kind: "help" }
+  | { kind: "tray" }
+  | { kind: "control" }
+  | { kind: "clock" };
+
+/** The open bar panel. */
+export interface BarPanelView {
+  /** The monitor of the bar the panel hangs from. */
+  monitor: string;
+  /** What the panel shows. */
+  target: PanelTarget;
 }
 
 /** Stable identity of a dock app, what the dock intents take. */
@@ -226,33 +304,6 @@ export type HotkeyState = "active" | "taken" | "off";
 export interface SearchView {
   /** Whether Alt+Space opens the search; General shows a caption when it is `taken`. */
   hotkey: HotkeyState;
-}
-
-/**
- * A named place a window can be sent to; most have a shortcut. `topHalf` and
- * `bottomHalf` are reached only by a Ctrl drag on a portrait screen.
- */
-export type PlaceKey =
-  | "leftHalf"
-  | "rightHalf"
-  | "fill"
-  | "center"
-  | "topLeft"
-  | "topRight"
-  | "bottomLeft"
-  | "bottomRight"
-  | "firstThird"
-  | "middleThird"
-  | "lastThird"
-  | "firstTwoThirds"
-  | "lastTwoThirds"
-  | "topHalf"
-  | "bottomHalf";
-
-/** What the Windows settings page shows. */
-export interface WindowsView {
-  /** Placement shortcuts another application already holds. */
-  taken: PlaceKey[];
 }
 
 /** One placed widget instance. */
@@ -327,13 +378,13 @@ export type UpdateView =
 /** Everything a view renders from. */
 export interface Snapshot {
   settings: SettingsView;
+  appearance: SnapshotAppearance;
   tiles: TileView[];
   weather: WeatherView;
   media: MediaState | null;
   bar: BarView;
   dock: DockView;
   search: SearchView;
-  windows: WindowsView;
   /** Per-widget data by kind; each widget owns the shape of its entry. */
   widgets: Record<string, unknown>;
   appVersion: string;

@@ -175,3 +175,22 @@ test("a dock on every screen shows « Tous les écrans » chosen", () => {
   expect(screensChoice("Tous les écrans").getAttribute("aria-pressed")).toBe("true");
   expect(screensChoice("Écran principal").getAttribute("aria-pressed")).toBe("false");
 });
+
+const hideChoice = (name: string) => screen.getByRole("button", { name });
+
+test("« Masquer le dock » shows the saved mode and sends set_dock_hide", () => {
+  render(<Dock settings={settingsWith({ dockHide: "maximized" })} />);
+  expect(screen.getByRole("group", { name: "Masquer le dock" })).toBeTruthy();
+  expect(hideChoice("Fenêtre agrandie").getAttribute("aria-pressed")).toBe("true");
+  expect(hideChoice("Fenêtre qui le touche").getAttribute("aria-pressed")).toBe("false");
+  expect(hideChoice("Toujours").getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(hideChoice("Fenêtre qui le touche"));
+  fireEvent.click(hideChoice("Toujours"));
+  expect(callsTo("set_dock_hide")).toEqual([{ mode: "touching" }, { mode: "always" }]);
+});
+
+test("a dock always hidden shows « Toujours » chosen", () => {
+  render(<Dock settings={settingsWith({ dockHide: "always" })} />);
+  expect(hideChoice("Toujours").getAttribute("aria-pressed")).toBe("true");
+  expect(hideChoice("Fenêtre agrandie").getAttribute("aria-pressed")).toBe("false");
+});

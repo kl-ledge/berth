@@ -15,7 +15,8 @@
 }
 
 .berth-dock-shell {
-  --dock-tint: 30%;
+  --dock-tint-base: 30%;
+  --dock-tint: calc(var(--dock-tint-base) + (100% - var(--dock-tint-base)) * var(--glass-k, 0));
   box-sizing: border-box;
   display: flex;
   align-items: flex-end;
@@ -34,10 +35,8 @@
    reports the plate's acrylic (`data-glass`); without it, it stands on a full base (R19).
    The tiles' and the bar's tints (70 %, 80 to 94 %) are dense for their text's contrast;
    the shell holds no text, only icons and the open-app dot, so at those tints the plate
-   read as a flat grey (owner, 2026-12-07). The shell takes its own, `--dock-tint`, under
-   both glass surfaces: translucent, the card at that tint; liquid glass, the liquid base
-   (light: the card; dark: #12100c) at that tint with the tiles' sheen, light top edge and
-   white ring at 26 %. The ring and the plate's DWM shadow set it off a light wallpaper. */
+   read as a flat grey (owner, 2026-12-07). The shell takes its own, `--dock-tint`: the
+   card at that tint. The ring and the plate's DWM shadow set it off a light wallpaper. */
 .berth-dock-shell[data-shape="glass"] {
   border-radius: var(--glass-radius, 8px);
   box-shadow: inset 0 0 0 1px var(--at-line2);
@@ -47,35 +46,9 @@
   background: color-mix(in oklab, var(--at-card) var(--dock-tint), transparent);
 }
 
-:root[data-surface="liquid"] .berth-dock-shell {
-  background: var(--liquid-solid);
-  box-shadow:
-    inset 0 0 0 1px var(--liquid-hairline),
-    var(--liquid-edge);
-}
-
-:root[data-surface="liquid"] .berth-dock-shell[data-glass="on"] {
-  background: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--dock-tint), transparent);
-  box-shadow:
-    inset 0 0 0 1px var(--liquid-line),
-    var(--liquid-edge);
-}
-
-/* The name's pill stands over the bare desktop, out of the plate: always a full base. */
-:root[data-surface="liquid"] .dk .tip {
-  background: var(--liquid-solid);
-  box-shadow:
-    0 0 0 1px var(--liquid-hairline),
-    var(--liquid-edge);
-}
-
 @media (prefers-reduced-transparency: reduce) {
   :root[data-surface="translucent"] .berth-dock-shell[data-glass="on"] {
     background: var(--at-card);
-  }
-
-  :root[data-surface="liquid"] .berth-dock-shell[data-glass="on"] {
-    background: var(--liquid-solid);
   }
 }
 
@@ -90,6 +63,10 @@
   font: inherit;
   color: inherit;
   cursor: default;
+}
+
+/* The magnifier's growth is movement: only under data-motion="full" (lib/motion.ts). */
+[data-motion="full"] .dk {
   transition:
     width 0.1s linear,
     height 0.1s linear;
@@ -121,7 +98,7 @@
   position: absolute;
   left: 50%;
   top: -34px;
-  transform: translate(calc(-50% + var(--tip-shift, 0px)), 4px);
+  transform: translate(calc(-50% + var(--tip-shift, 0px)), 0);
   padding: 2px 10px;
   border-radius: 8px;
   background: var(--at-card);
@@ -131,17 +108,30 @@
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
+}
+
+.dk:hover .tip {
+  opacity: 1;
+}
+
+/* The fade stays under "reduced"; the name rising into place is movement, "full" only. */
+[data-motion="full"] .dk .tip,
+[data-motion="reduced"] .dk .tip {
+  transition: opacity 0.15s ease;
+}
+
+[data-motion="full"] .dk .tip {
+  transform: translate(calc(-50% + var(--tip-shift, 0px)), 4px);
   transition:
     opacity 0.15s ease,
     transform 0.2s ease;
 }
 
-.dk:hover .tip {
-  opacity: 1;
+[data-motion="full"] .dk:hover .tip {
   transform: translate(calc(-50% + var(--tip-shift, 0px)), 0);
 }
 
-/* Open: a 4 px grey dot 9 px under the icon; in front: a 12 × 3 coral line. */
+/* Open: a 4 px accent dot 9 px under the icon; in front: a 12 × 3 coral line. */
 .dk .dot {
   position: absolute;
   left: 50%;
@@ -150,7 +140,7 @@
   height: 4px;
   margin-left: -2px;
   border-radius: 2px;
-  background: var(--at-ink2);
+  background: var(--at-coral);
 }
 
 .dk[data-on="true"] .dot {
@@ -180,8 +170,8 @@ button.sp:hover {
 /* During a drag (useDockDrag.ts) the neighbours slide aside in 150 ms; the dragged app
    follows the pointer, above them, and no name shows. Out of a drag nothing animates its
    place, so the new order from the snapshot does not slide in from the old one. */
-.berth-dock-shell[data-dragging="true"] .dk,
-.berth-dock-shell[data-dragging="true"] .sp {
+[data-motion="full"] .berth-dock-shell[data-dragging="true"] .dk,
+[data-motion="full"] .berth-dock-shell[data-dragging="true"] .sp {
   transition:
     width 0.1s linear,
     height 0.1s linear,
@@ -190,6 +180,9 @@ button.sp:hover {
 
 .berth-dock-shell[data-dragging="true"] .dk[data-dragging="true"] {
   z-index: 1;
+}
+
+[data-motion="full"] .berth-dock-shell[data-dragging="true"] .dk[data-dragging="true"] {
   transition:
     width 0.1s linear,
     height 0.1s linear;
@@ -208,13 +201,4 @@ button.sp:hover {
 .sp:focus-visible {
   outline: 2px solid var(--at-coral);
   outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dk,
-  .dk .tip,
-  .berth-dock-shell[data-dragging="true"] .dk,
-  .berth-dock-shell[data-dragging="true"] .sp {
-    transition: none;
-  }
 }

@@ -13,7 +13,6 @@ beforeEach(() => {
 
 test("every bar command has an intent with its own argument names", async () => {
   const calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][] = [
-    [() => intents.barPanel(true), "bar_panel", { open: true }],
     [() => intents.setBarPct(120), "set_bar_pct", { pct: 120 }],
     [() => intents.setBarWidgets(["music", "network"]), "set_bar_widgets", { kinds: ["music", "network"] }],
     [() => intents.setFullscreenHidesBar(false), "set_fullscreen_hides_bar", { on: false }],
@@ -58,8 +57,27 @@ test("every dock command has an intent with its own argument names", async () =>
     [() => intents.setDockPct(130), "set_dock_pct", { pct: 130 }],
     [() => intents.setDockGap(20), "set_dock_gap", { gap: 20 }],
     [() => intents.setDockMagnify(false), "set_dock_magnify", { on: false }],
+    [() => intents.setDockHide("touching"), "set_dock_hide", { mode: "touching" }],
+    [() => intents.setTheme("dark"), "set_theme", { theme: "dark" }],
+    [() => intents.setAccent("sage"), "set_accent", { accent: "sage" }],
+    [() => intents.setGlassPct(40), "set_glass_pct", { pct: 40 }],
+    [() => intents.setMotion("reduced"), "set_motion", { motion: "reduced" }],
+    [() => intents.setAccentCustom("#10aa55"), "set_accent_custom", { hex: "#10aa55" }],
   ];
   await expectCalls(calls);
+});
+
+test("the panel commands carry their monitor, target, place and opening", async () => {
+  const monitor = "\\\\.\\DISPLAY1";
+  const target = { kind: "appMenu", index: 0 } as const;
+  const size = { width: 230, height: 248 };
+  await expectCalls([
+    [() => intents.openPanel(monitor, target, 52.5, true), "open_panel", { monitor, target, anchorX: 52.5, focusFirst: true }],
+    [() => intents.showPanel(3, size), "show_panel", { count: 3, size }],
+    [() => intents.closePanel("dismiss"), "close_panel", { choice: "dismiss" }],
+    [() => intents.closePanel("page"), "close_panel", { choice: "page" }],
+    [() => intents.walkPanel(-1), "walk_panel", { step: -1 }],
+  ]);
 });
 
 test("the menu commands carry their target", async () => {

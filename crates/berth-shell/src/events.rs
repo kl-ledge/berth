@@ -64,6 +64,14 @@ pub enum ShellEvent {
         /// it covers none, is minimised, hidden or destroyed.
         covers: Option<String>,
     },
+    /// The foreground window moved or changed size (`EVENT_OBJECT_LOCATIONCHANGE` on the
+    /// window itself), by the user or not, minimizing and restoring included. Sent at every
+    /// step of a move, whatever Windows' snapping; windows of this process do not count.
+    /// Keep its handling short: a drag sends one per pointer move.
+    ForegroundMoved {
+        /// The window that moved; it may be gone by the time the event is handled.
+        window: WindowHandle,
+    },
     /// A popup menu of another process closed (`EVENT_SYSTEM_MENUPOPUPEND`), such as the
     /// menu an application shows for its notification icon. A submenu closing sends it too.
     MenuEnded,

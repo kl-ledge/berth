@@ -31,8 +31,10 @@ mod log;
 mod lol_http;
 mod media;
 mod menu;
+mod panel;
 mod placement;
 mod png;
+mod popup;
 mod preview;
 mod publish;
 mod search;
@@ -83,7 +85,11 @@ fn main() {
             commands::widgets::widget_remove,
             commands::widgets::widget_resize,
             commands::widgets::set_locked,
-            commands::widgets::set_surface,
+            commands::widgets::set_theme,
+            commands::widgets::set_accent,
+            commands::widgets::set_accent_custom,
+            commands::widgets::set_glass_pct,
+            commands::widgets::set_motion,
             commands::widgets::set_widget_pct,
             commands::widgets::weather_search,
             commands::widgets::weather_set_place,
@@ -93,7 +99,11 @@ fn main() {
             commands::menu::open_menu,
             commands::menu::show_menu,
             commands::menu::close_menu,
-            commands::bar::bar_panel,
+            commands::menu::popup_glass,
+            commands::panel::open_panel,
+            commands::panel::show_panel,
+            commands::panel::close_panel,
+            commands::panel::walk_panel,
             commands::bar::bar_glass,
             commands::bar::set_bar_pct,
             commands::bar::set_bar_widgets,
@@ -133,6 +143,7 @@ fn main() {
             commands::dock::set_dock_gap,
             commands::dock::set_dock_magnify,
             commands::dock::set_dock_screens,
+            commands::dock::set_dock_hide,
             commands::files::set_file_manager,
             commands::files::set_files_in_dock,
             commands::files::file_program_exists,

@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use berth_core::dock::{slide_distance, slide_held, Slide};
 use berth_core::layout::Rect;
+use berth_core::settings::Motion;
 use tauri::AppHandle;
 
 use super::{pointer, tuple, DockWindow, DOCKS};
@@ -27,10 +28,14 @@ thread_local! {
     static TICKER: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
 }
 
-/// Whether a hide or a return slides: Windows' « Animation effects » is on, or cannot be
-/// read (Windows' default is on). Read at each change, so the switch acts at once.
-pub(super) fn animate() -> bool {
-    berth_shell::animations_enabled().unwrap_or(true)
+/// Whether a hide or a return slides: under « Comme Windows », Windows' « Animation
+/// effects » is on, or cannot be read (Windows' default is on), read at each change so the
+/// switch acts at once; under « Réduites » or « Aucune » it never does.
+pub(super) fn animate(motion: Motion) -> bool {
+    match motion {
+        Motion::System => berth_shell::animations_enabled().unwrap_or(true),
+        Motion::Reduced | Motion::None => false,
+    }
 }
 
 /// The rectangle `hover` moved down by `offset` physical pixels.
@@ -189,6 +194,16 @@ pub(super) fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_comme_windows_can_slide_and_it_follows_windows() {
+        assert!(!animate(Motion::Reduced));
+        assert!(!animate(Motion::None));
+        assert_eq!(
+            animate(Motion::System),
+            berth_shell::animations_enabled().unwrap_or(true)
+        );
+    }
 
     #[test]
     fn the_window_is_lowered_by_the_slide_offset_only() {

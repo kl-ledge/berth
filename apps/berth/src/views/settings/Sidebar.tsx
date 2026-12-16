@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { SettingsPage } from "../../lib/ipc";
 import { Logo } from "./Logo";
 
@@ -29,12 +30,39 @@ const ENTRIES: readonly { page: SettingsPage; label: string; icon: string; sub?:
   { page: "about", label: "À propos", icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5h.01" },
 ];
 
+/** Id of the folded list of widget configurations, the target of the disclosure's `aria-controls`. */
+const CONFIG_ID = "berth-nv-config";
+
+/** One sidebar entry as a page button. */
+function Entry({ entry, page, onSelect }: { entry: (typeof ENTRIES)[number]; page: SettingsPage; onSelect: (page: SettingsPage) => void }) {
+  return (
+    <button
+      type="button"
+      className={entry.sub ? "berth-nv berth-nv-sub" : "berth-nv"}
+      aria-current={entry.page === page ? "page" : undefined}
+      onClick={() => onSelect(entry.page)}
+    >
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
+        <path d={entry.icon} />
+      </svg>
+      <span>{entry.label}</span>
+    </button>
+  );
+}
+
 /**
  * The settings sidebar: logo and « Réglages » (a drag handle for the window), then
- * one entry per page, the widgets' configurations indented under « Configuration »; the current one carries `aria-current="page"`.
+ * one entry per page; the widgets' configurations sit in a « Configuration des widgets » disclosure,
+ * folded by default and opened whenever the current page is one of them. The current page carries `aria-current="page"`.
  * @param props - The current `page`, and `onSelect`, called with the chosen page.
  */
 export function Sidebar({ page, onSelect }: { page: SettingsPage; onSelect: (page: SettingsPage) => void }) {
+  const onWidgetPage = ENTRIES.some((entry) => entry.sub && entry.page === page);
+  const [open, setOpen] = useState(onWidgetPage);
+  // Rust can switch the open window to a widget page; show where it landed.
+  useEffect(() => {
+    if (onWidgetPage) setOpen(true);
+  }, [onWidgetPage, page]);
   return (
     <aside className="berth-set-side">
       <div className="berth-set-brand" data-tauri-drag-region>
@@ -44,22 +72,29 @@ export function Sidebar({ page, onSelect }: { page: SettingsPage; onSelect: (pag
       <nav aria-label="Pages des réglages">
         {ENTRIES.map((entry, index) => [
           entry.sub && !ENTRIES[index - 1]?.sub && (
-            <div key="configuration" className="berth-nv-section">
-              Configuration
+            <button
+              key="configuration"
+              type="button"
+              className="berth-nv-section"
+              aria-expanded={open}
+              aria-controls={CONFIG_ID}
+              aria-label="Configuration des widgets"
+              onClick={() => setOpen(!open)}
+            >
+              <svg className="berth-nv-chevron" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24">
+                <path d="M9 6l6 6-6 6" />
+              </svg>
+              <span aria-hidden="true">Configuration</span>
+            </button>
+          ),
+          !entry.sub && <Entry key={entry.page} entry={entry} page={page} onSelect={onSelect} />,
+          entry.sub && !ENTRIES[index + 1]?.sub && (
+            <div key="config-list" id={CONFIG_ID} hidden={!open}>
+              {ENTRIES.filter((e) => e.sub).map((e) => (
+                <Entry key={e.page} entry={e} page={page} onSelect={onSelect} />
+              ))}
             </div>
           ),
-          <button
-            key={entry.page}
-            type="button"
-            className={entry.sub ? "berth-nv berth-nv-sub" : "berth-nv"}
-            aria-current={entry.page === page ? "page" : undefined}
-            onClick={() => onSelect(entry.page)}
-          >
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
-              <path d={entry.icon} />
-            </svg>
-            <span>{entry.label}</span>
-          </button>,
         ])}
       </nav>
     </aside>

@@ -41,6 +41,8 @@
   --term-ansi-12: #0550ae; --term-ansi-13: #6639ba; --term-ansi-14: #136061; --term-ansi-15: #424a53;
   --term-selection: #0969da33;
   --edge-hot: rgba(0,0,0,.06);
+  /* The accent as a wash for hover and selection rows: see through, so it works over glass; text on it stays --at-ink. */
+  --at-wash: color-mix(in oklab, var(--at-coral) 14%, transparent);
 }
 :root[data-theme="dark"] {
   /* GENERATED from skin.ts (Établi, dark) */
@@ -72,6 +74,7 @@
   --term-ansi-12: #79c0ff; --term-ansi-13: #d2a8ff; --term-ansi-14: #56d4dd; --term-ansi-15: #ffffff;
   --term-selection: #58a6ff40;
   --edge-hot: rgba(255,255,255,.08);
+  --at-wash: color-mix(in oklab, var(--at-coral) 16%, transparent);
 }
 
 /* Scales shared by both themes. Durations and easings are Ledge's MOTION.hover / MOTION.pop. */
@@ -83,4 +86,9 @@
   --dur-hover: 150ms; --dur-pop: 260ms; --ease-out: ease-out; --ease-pop: cubic-bezier(.34, 1.3, .64, 1);
   /* The window's close button on hover, as Windows draws it, in both themes. */
   --close-hover: #c42b1c; --close-fg: #fff;
+}
+
+/* Selected text wears the accent wash; the ink stays the text colour. */
+::selection {
+  background: color-mix(in oklab, var(--at-coral) 30%, transparent);
 }

@@ -1,22 +1,20 @@
 //! The tray list held open under an application's menu, and its end.
 //!
 //! A right click from the open tray list opens the application's menu over the list, and
-//! the view keeps the list through that loss of the keyboard. When the menu ends, Windows
-//! gives the foreground to another window, never back to the bar, so the view would keep a
-//! list it has no keyboard for. Here the hold ends: the bar takes the foreground back when
-//! Windows allows it, else its panel folds and the view is told to close its menu.
+//! the panel window keeps the list through that loss of the keyboard ([`holding`]). When
+//! the menu ends, Windows gives the foreground to another window, never back to the
+//! panel, which would keep a list it has no keyboard for. Here the hold ends: the panel
+//! takes the foreground back when Windows allows it, else it folds
+//! ([`crate::panel::reclaim`]).
 //!
 //! [`MenuHold`] remembers which process the click went to; [`outcome`] is the pure rule.
 
 use std::sync::{Mutex, PoisonError};
 
 use berth_shell::WindowHandle;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
-use super::{later, BARS};
-
-/// Event sent to a bar whose panel was folded from Rust: its view closes its menu.
-pub const PANEL_FOLDED_EVENT: &str = "bar-panel-folded";
+use super::later;
 
 /// What the event listener saw while a hold may be on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,7 +37,7 @@ pub enum Outcome {
     Keep,
     /// Berth has the keyboard again: the hold is over and nothing is left to do.
     Release,
-    /// The menu ended elsewhere: give the bar the keyboard back or fold its panel.
+    /// The menu ended elsewhere: give the panel the keyboard back or fold it.
     End,
 }
 
@@ -68,6 +66,17 @@ pub fn begin(app: &AppHandle, window: WindowHandle) {
     *state.0.lock().unwrap_or_else(PoisonError::into_inner) = berth_shell::window_process(window);
 }
 
+/// Whether a hold is on: the panel keeps the tray list while it loses the keyboard.
+pub fn holding(app: &AppHandle) -> bool {
+    app.try_state::<MenuHold>().is_some_and(|state| {
+        state
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+    })
+}
+
 /// Applies what the event listener saw to the hold, if one is on.
 pub fn seen(app: &AppHandle, seen: Seen) {
     let Some(state) = app.try_state::<MenuHold>() else {
@@ -91,27 +100,7 @@ pub fn seen(app: &AppHandle, seen: Seen) {
         }
     };
     if ended {
-        later(app, reclaim);
-    }
-}
-
-/// Every bar with an open panel but without the foreground takes it back, or folds its
-/// panel and tells its view. Main thread only.
-fn reclaim(app: &AppHandle) {
-    let folded: Vec<String> = BARS.with_borrow_mut(|bars| {
-        bars.windows
-            .iter_mut()
-            .filter(|bar| bar.panel.is_some())
-            .filter(|bar| berth_shell::foreground_window() != Some(bar.handle))
-            .filter(|bar| !berth_shell::give_foreground(bar.handle))
-            .filter_map(|bar| bar.fold().map(|_| bar.label.clone()))
-            .collect()
-    });
-    for label in folded {
-        crate::log::line(&format!("bar: {label} folded its panel after a tray menu"));
-        if let Err(e) = app.emit_to(label.as_str(), PANEL_FOLDED_EVENT, ()) {
-            crate::log::line(&format!("bar: {e}"));
-        }
+        later(app, crate::panel::reclaim);
     }
 }
 

@@ -7,12 +7,12 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::bar::{MonitorBrightness, StatusView, TrayView};
+use crate::appearance::accent::{AccentChoice, AccentView};
+use crate::bar::{BarPanelView, MonitorBrightness, StatusView, TrayView};
 use crate::dock::{DockScreens, DockView};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
-use crate::placement::PlaceKey;
-use crate::settings::{Place, Surface};
+use crate::settings::{DockHide, Motion, Place, Surface, ThemeChoice};
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
 
@@ -20,8 +20,18 @@ use crate::weather::WeatherView;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsView {
-    /// Tile surface style.
+    /// The surface Berth's windows wear, derived from `glass_pct` (0 opaque, else glass).
     pub surface: Surface,
+    /// The theme of Berth's windows.
+    pub theme: ThemeChoice,
+    /// The accent colour chosen.
+    pub accent: AccentChoice,
+    /// The free colour behind the « Personnalisée » accent, as `#rrggbb`.
+    pub accent_custom: String,
+    /// The « Transparence » slider, `0..=100`: 0 opaque, 100 the full translucent glass.
+    pub glass_pct: u16,
+    /// How much Berth's windows move.
+    pub motion: Motion,
     /// Widget scale in percent.
     pub widget_pct: u16,
     /// Whether the layout is locked.
@@ -42,6 +52,8 @@ pub struct SettingsView {
     pub dock_magnify: bool,
     /// Whether the dock shows on the primary screen only or on every screen.
     pub dock_screens: DockScreens,
+    /// When the dock steps aside.
+    pub dock_hide: DockHide,
     /// Whether Berth registers its global search shortcut.
     pub search_hotkey: bool,
     /// Margin around windows placed by Berth in pixels.
@@ -78,14 +90,6 @@ pub struct SearchView {
     pub hotkey: HotkeyState,
 }
 
-/// What the Windows settings page shows.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WindowsView {
-    /// Placement shortcuts another application already holds.
-    pub taken: Vec<PlaceKey>,
-}
-
 /// The application in front, as the bar names it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -108,6 +112,8 @@ pub struct BarView {
     pub status: StatusView,
     /// One entry per connected monitor, in monitor order.
     pub brightness: Vec<MonitorBrightness>,
+    /// The open bar panel, so that its button shows pressed; `None` while none is.
+    pub panel: Option<BarPanelView>,
 }
 
 /// One widget tile as a view needs it.
@@ -124,12 +130,35 @@ pub struct TileView {
     pub can_grow: Vec<Size>,
 }
 
+/// What the views dress themselves with, resolved from the settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SnapshotAppearance {
+    /// The accent in both themes, resolved with the Windows palette when it is the choice.
+    pub accent: AccentView,
+    /// The accent the « Windows » choice would give each theme, read from Windows whatever
+    /// the choice, for the Windows swatch; `None` when Windows gave no palette.
+    pub system_accent: Option<SystemAccent>,
+}
+
+/// The Windows accent as each theme would wear it, as `#rrggbb` strings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemAccent {
+    /// The accent of the light theme.
+    pub light: String,
+    /// The accent of the dark theme.
+    pub dark: String,
+}
+
 /// Everything the views render.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     /// User settings.
     pub settings: SettingsView,
+    /// The colours the views wear.
+    pub appearance: SnapshotAppearance,
     /// Shown tiles, by instance id.
     pub tiles: Vec<TileView>,
     /// Weather state.
@@ -142,8 +171,6 @@ pub struct Snapshot {
     pub dock: DockView,
     /// Search state.
     pub search: SearchView,
-    /// Window placement state.
-    pub windows: WindowsView,
     /// Per-widget data, by kind; each widget owns the shape of its entry.
     pub widgets: BTreeMap<WidgetKind, serde_json::Value>,
     /// Berth version string.

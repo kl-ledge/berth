@@ -11,6 +11,8 @@ pub const SNAPSHOT_EVENT: &str = "berth://snapshot";
 
 /// Sends `snapshot` to every window.
 pub fn publish(app: &AppHandle, snapshot: &Snapshot) {
+    // Windows created from now on open in the accent of this snapshot.
+    crate::surface::follow_accent(&snapshot.appearance.accent);
     if let Err(e) = app.emit(SNAPSHOT_EVENT, snapshot) {
         crate::log::line(&format!("publish: {e}"));
     }

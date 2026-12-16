@@ -35,9 +35,11 @@ use crate::log;
 use crate::media;
 use crate::menu::MenuState;
 use crate::placement;
+use crate::popup;
 use crate::publish::publish;
 use crate::search;
 use crate::startup::{decide, settings_at_start, Start};
+use crate::surface;
 use crate::taskbar;
 use crate::weather_http::{self, WeatherHttp};
 use crate::windows::{self, Tiles};
@@ -144,17 +146,23 @@ pub fn setup(app: &mut App) {
         settings_path,
         strip_catch_up: Mutex::new(StripCatchUp::default()),
     };
-    let (surface, bars, docks) = {
+    let (surface, theme, motion, bars, docks) = {
         let core = shared.lock();
         if save_now {
             shared.save(&core);
         }
         (
-            core.settings().surface,
+            core.settings().surface(),
+            core.settings().theme,
+            core.settings().motion,
             core.bar_layout(),
             core.dock_layouts(),
         )
     };
+    // Before any window is dressed: the frames start in the theme the setting forces,
+    // and the first paint in the accent chosen.
+    surface::follow_setting(theme);
+    surface::follow_accent(&shared.snapshot().appearance.accent);
     app.manage(shared);
     app.manage(Tiles::default());
     app.manage(MenuState::default());
@@ -176,6 +184,7 @@ pub fn setup(app: &mut App) {
     brightness::start(app.handle(), monitor_ids);
     search::start(app.handle());
     placement::start(app.handle(), snapping_off);
+    bar::front_rect::start(app.handle());
     crate::sources::start(app.handle());
     let handle = app.handle().clone();
     match EventListener::spawn(move |event| events::on_event(&handle, event)) {
@@ -186,7 +195,7 @@ pub fn setup(app: &mut App) {
         Err(e) => log::line(&format!("event listener: {e}")),
     }
     bar::sync_bars(app.handle(), &bars, surface);
-    dock::sync_docks(app.handle(), &docks, surface);
+    dock::sync_docks(app.handle(), &docks, surface, motion);
     // Posted, not run here: Tauri queues the script that gives the search page its event
     // handler until setup returns, while the page may already have asked for the glass
     // during the WebView2 creations above; an event sent now would find no handler.
@@ -242,9 +251,17 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
             )
         };
         let surface = snapshot.settings.surface;
+        bar::front_rect::follow_mode(snapshot.settings.dock_hide);
+        if surface::follow_setting(snapshot.settings.theme) {
+            // The windows dressed so far keep their frame, and the plates their acrylic's.
+            surface::reframe(&handle);
+            dock::retheme(&handle);
+            surface::redress_glass(&handle);
+        }
         bar::sync_bars(&handle, &bars, surface);
-        dock::sync_docks(&handle, &docks, surface);
+        dock::sync_docks(&handle, &docks, surface, snapshot.settings.motion);
         search::window::follow(&handle, surface);
+        popup::follow_all(&handle, surface);
         windows::sync(&handle, &placed, surface, shared.desktop_in_front());
         publish(&handle, &snapshot);
     });

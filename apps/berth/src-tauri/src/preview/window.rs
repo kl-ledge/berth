@@ -43,6 +43,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<WindowHandle> {
     // its thumbnails on a window already so (ADR 0016). The first show then takes no click
     // beside the card either; the cursor watch makes the card clickable.
     berth_shell::set_click_through(handle, true);
+    // The first dress, before the first show: a surface change dresses it at every sync.
+    crate::popup::follow(app, LABEL, crate::popup::current_surface(app));
     window.on_window_event(|event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();

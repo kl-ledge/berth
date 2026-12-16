@@ -113,7 +113,7 @@ pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_fro
             let _ = window.destroy();
         }
     }
-    let theme = surface::bench_theme();
+    let theme = surface::forced_theme();
     for p in placed {
         let id = p.instance.id;
         let rect = (p.window.x, p.window.y, p.window.w, p.window.h);
@@ -132,6 +132,17 @@ pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_fro
                 }
                 Err(e) => crate::log::line(&format!("tile {}: {e}", p.instance.id.0)),
             },
+        }
+    }
+}
+
+/// Dresses the glass tiles again in the forced theme, after the Theme setting changed.
+/// Main thread only.
+pub fn redress(app: &AppHandle) {
+    let theme = surface::forced_theme();
+    for (handle, worn) in app.state::<Tiles>().map().values() {
+        if surface::theme_change_redresses(*worn) {
+            dress_tile(*handle, *worn, theme);
         }
     }
 }
@@ -156,6 +167,7 @@ fn create_tile(
     desktop_in_front: bool,
 ) -> tauri::Result<WindowHandle> {
     let theme = surface::bench_theme();
+    let frame = surface::forced_theme();
     let url = format!(
         "index.html?view=widget&id={}{}",
         id.0,
@@ -175,8 +187,8 @@ fn create_tile(
     let handle = native_handle(&window)?;
     berth_shell::make_desktop_tile(handle);
     // An opaque tile is left as Tauri made it, so that it is drawn as it always was.
-    if surface.is_glass() || theme.is_some() {
-        dress_tile(handle, surface, theme);
+    if surface.is_glass() || frame.is_some() {
+        dress_tile(handle, surface, frame);
     }
     place(handle, rect);
     berth_shell::show(handle);
@@ -239,10 +251,18 @@ pub fn open_settings(app: &AppHandle, page: Option<SettingsPage>) {
     }
 }
 
-/// Opens the settings window, focused, on `page`. Closing it (Alt+F4 included)
-/// only hides it, so that it reopens where it was.
+/// Opens the settings window, focused, on `page`, dressed for the « Transparence »
+/// slider as the popups are (`popup::follow`, at every sync after). Closing it (Alt+F4
+/// included) only hides it, so that it reopens where it was.
 fn create_settings(app: &AppHandle, page: SettingsPage) -> tauri::Result<()> {
-    let url = WebviewUrl::App(format!("index.html?view=settings&page={}", page.as_str()).into());
+    let url = WebviewUrl::App(
+        format!(
+            "index.html?view=settings&page={}{}",
+            page.as_str(),
+            surface::theme_query(None)
+        )
+        .into(),
+    );
     let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, url)
         .title("Réglages de Berth")
         .inner_size(780.0, 500.0)
@@ -254,6 +274,7 @@ fn create_settings(app: &AppHandle, page: SettingsPage) -> tauri::Result<()> {
         .center()
         .focused(true)
         .build()?;
+    crate::popup::follow(app, SETTINGS_LABEL, crate::popup::current_surface(app));
     let hidden = window.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {

@@ -241,7 +241,10 @@ unsafe extern "system" fn on_event(
         EVENT_OBJECT_LOCATIONCHANGE
             if whole_window && foreground_window() == Some(WindowHandle(window.0 as isize)) =>
         {
-            observe(window)
+            observe(window);
+            emit(ShellEvent::ForegroundMoved {
+                window: WindowHandle(window.0 as isize),
+            });
         }
         _ => {}
     }

@@ -6,6 +6,8 @@
 import { isBar } from "./barGuards";
 import { isNullableString, isRecord } from "./guardBasics";
 import type {
+  AccentPair,
+  AccentView,
   Day,
   DockItemView,
   DockView,
@@ -14,14 +16,45 @@ import type {
   SearchView,
   SettingsView,
   Snapshot,
+  SnapshotAppearance,
+  SystemAccent,
   TileView,
   UpdateView,
   WeatherView,
-  WindowsView,
 } from "./snapshot";
 
+const ACCENTS: readonly string[] = ["coral", "amber", "sage", "blue", "lavender", "windows", "custom"];
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function isAccentPair(value: unknown): value is AccentPair {
+  return (
+    isRecord(value) &&
+    typeof value.accent === "string" &&
+    HEX.test(value.accent) &&
+    typeof value.ink === "string" &&
+    HEX.test(value.ink) &&
+    typeof value.hover === "string" &&
+    HEX.test(value.hover) &&
+    typeof value.adjusted === "boolean"
+  );
+}
+
+function isAccentView(value: unknown): value is AccentView {
+  return isRecord(value) && isAccentPair(value.light) && isAccentPair(value.dark);
+}
+
+function isSystemAccent(value: unknown): value is SystemAccent {
+  return isRecord(value) && typeof value.light === "string" && HEX.test(value.light) && typeof value.dark === "string" && HEX.test(value.dark);
+}
+
+function isAppearance(value: unknown): value is SnapshotAppearance {
+  return isRecord(value) && isAccentView(value.accent) && (value.systemAccent === null || isSystemAccent(value.systemAccent));
+}
+
 const SIZES: readonly string[] = ["small", "wide", "large"];
-const SURFACES: readonly string[] = ["opaque", "translucent", "liquid"];
+const MOTIONS: readonly string[] = ["system", "reduced", "none"];
+const DOCK_HIDES: readonly string[] = ["maximized", "touching", "always"];
+const SURFACES: readonly string[] = ["opaque", "translucent"];
 const SKIES: readonly string[] = ["clear", "partlyCloudy", "cloudy", "fog", "drizzle", "rain", "snow", "showers", "thunder"];
 
 function isTile(value: unknown): value is TileView {
@@ -42,6 +75,14 @@ function isSettings(value: unknown): value is SettingsView {
     isRecord(value) &&
     typeof value.surface === "string" &&
     SURFACES.includes(value.surface) &&
+    (value.theme === "auto" || value.theme === "light" || value.theme === "dark") &&
+    typeof value.accent === "string" &&
+    ACCENTS.includes(value.accent) &&
+    typeof value.accentCustom === "string" &&
+    HEX.test(value.accentCustom) &&
+    typeof value.glassPct === "number" &&
+    typeof value.motion === "string" &&
+    MOTIONS.includes(value.motion) &&
     typeof value.widgetPct === "number" &&
     typeof value.locked === "boolean" &&
     typeof value.autostart === "boolean" &&
@@ -52,6 +93,8 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.dockGap === "number" &&
     typeof value.dockMagnify === "boolean" &&
     (value.dockScreens === "primary" || value.dockScreens === "all") &&
+    typeof value.dockHide === "string" &&
+    DOCK_HIDES.includes(value.dockHide) &&
     typeof value.searchHotkey === "boolean" &&
     typeof value.windowGap === "number" &&
     isAircraftSettings(value.aircraft) &&
@@ -101,28 +144,6 @@ const HOTKEY_STATES: readonly string[] = ["active", "taken", "off"];
 
 function isSearch(value: unknown): value is SearchView {
   return isRecord(value) && typeof value.hotkey === "string" && HOTKEY_STATES.includes(value.hotkey);
-}
-
-const PLACE_KEYS: readonly string[] = [
-  "leftHalf",
-  "rightHalf",
-  "fill",
-  "center",
-  "topLeft",
-  "topRight",
-  "bottomLeft",
-  "bottomRight",
-  "firstThird",
-  "middleThird",
-  "lastThird",
-  "firstTwoThirds",
-  "lastTwoThirds",
-  "topHalf",
-  "bottomHalf",
-];
-
-function isWindows(value: unknown): value is WindowsView {
-  return isRecord(value) && Array.isArray(value.taken) && value.taken.every((key) => typeof key === "string" && PLACE_KEYS.includes(key));
 }
 
 function isDockItem(value: unknown): value is DockItemView {
@@ -228,6 +249,7 @@ export function isSnapshot(value: unknown): value is Snapshot {
   return (
     isRecord(value) &&
     isSettings(value.settings) &&
+    isAppearance(value.appearance) &&
     Array.isArray(value.tiles) &&
     value.tiles.every(isTile) &&
     isWeather(value.weather) &&
@@ -235,7 +257,6 @@ export function isSnapshot(value: unknown): value is Snapshot {
     isBar(value.bar) &&
     isDock(value.dock) &&
     isSearch(value.search) &&
-    isWindows(value.windows) &&
     isRecord(value.widgets) &&
     !Array.isArray(value.widgets) &&
     typeof value.appVersion === "string" &&

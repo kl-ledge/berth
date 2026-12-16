@@ -17,10 +17,6 @@ function next(list: HTMLElement[], from: Element | null, step: 1 | -1): HTMLElem
 export interface PopupProps {
   /** The menu's accessible name. */
   label: string;
-  /** Left edge in the window, in CSS pixels. */
-  left: number;
-  /** Top edge in the window, in CSS pixels. */
-  top: number;
   /** Width in CSS pixels. */
   width: number;
   /** Whether the first item takes the focus when the menu appears; otherwise the menu does. */
@@ -33,11 +29,12 @@ export interface PopupProps {
   children: ReactNode;
 }
 
-/** What every menu of the bar passes on to its {@link Popup}: place, focus and moves. */
+/** What every menu of the bar passes on to its {@link Popup}: focus and moves. */
 export type MenuFrame = Omit<PopupProps, "label" | "width" | "children">;
 
 /**
- * A panel under a bar button, `role="menu"`: ↑ and ↓ move between its items (disabled
+ * A menu of the bar in the panel window, `role="menu"`, its card at the window's
+ * corner (panel.css): ↑ and ↓ move between its items (disabled
  * ones included, which do nothing when chosen), Home and End jump to the ends, Enter and
  * Space choose, Escape and Tab close, ← and → move to the neighbouring menu. The menu
  * holds the focus while it has no item yet; with `focusFirst`, the first item to appear
@@ -49,7 +46,7 @@ export type MenuFrame = Omit<PopupProps, "label" | "width" | "children">;
  * @param props - See {@link PopupProps}.
  * @returns The menu panel.
  */
-export function Popup({ label, left, top, width, focusFirst, onClose, onSwitch, children }: PopupProps) {
+export function Popup({ label, width, focusFirst, onClose, onSwitch, children }: PopupProps) {
   const menu = useRef<HTMLDivElement>(null);
   // Whether the first item has had the focus `focusFirst` promised; items may arrive late
   // (the window list), and once the user moved, the focus is theirs.
@@ -124,15 +121,7 @@ export function Popup({ label, left, top, width, focusFirst, onClose, onSwitch, 
   };
 
   return (
-    <div
-      ref={menu}
-      className="berth-panel berth-popup"
-      role="menu"
-      aria-label={label}
-      tabIndex={-1}
-      style={{ left, top, width }}
-      onKeyDown={onKeyDown}
-    >
+    <div ref={menu} className="berth-panel berth-popup" role="menu" aria-label={label} tabIndex={-1} style={{ width }} onKeyDown={onKeyDown}>
       {children}
     </div>
   );

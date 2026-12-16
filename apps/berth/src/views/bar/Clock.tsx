@@ -1,8 +1,7 @@
-import { useRef, type KeyboardEvent, type MouseEvent } from "react";
-import { createPortal } from "react-dom";
+import type { KeyboardEvent, MouseEvent } from "react";
 import { useNow } from "../../lib/useNow";
-import { ClockPanel, type ClockClosedBy } from "./clock/ClockPanel";
-import type { OpenMenuState } from "./useOpenMenu";
+import { CLOCK_PANEL_WIDTH } from "./clock/ClockPanel";
+import type { BarPanelState } from "./useBarPanel";
 
 const DATE = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short" });
 const TIME = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -28,70 +27,50 @@ export function formatBarTime(now: Date): string {
 /** Two digits, for the `datetime` attribute. */
 const two = (n: number) => String(n).padStart(2, "0");
 
-/** Room between the bar's bottom edge and the panel, at any scale, from the mockup. */
-const PANEL_GAP = 6;
-/** The bar's height at 100 %. */
-const BAR_HEIGHT = 32;
+/** The clock panel's room from the bar's right edge, from the mockup. */
+const EDGE = 8;
 
 /** What a {@link Clock} needs. */
 export interface ClockProps {
-  /** The bar scale in percent, which places the panel under the bar. */
-  pct: number;
-  /** The bar's open menu; the clock panel is one of them. */
-  menus: OpenMenuState;
+  /** The bar's panel; the clock panel is one of them. */
+  panel: BarPanelState;
 }
 
 /**
  * The date in the second ink and the time in tabular digits, refreshed on the minute: one
- * button that opens the clock panel, like a menu of the bar (↓ too). The panel is drawn
- * outside the bar's zoom, so its size does not follow the bar scale.
+ * button that opens the clock panel in the panel window, 8 px from the bar's right edge,
+ * like a menu of the bar (↓ too).
  * @param props - See {@link ClockProps}.
- * @returns The clock of the bar and, when open, its panel.
+ * @returns The clock of the bar.
  */
-export function Clock({ pct, menus }: ClockProps) {
+export function Clock({ panel }: ClockProps) {
   const now = useNow();
-  const { open, show, close } = menus;
-  const button = useRef<HTMLButtonElement>(null);
-  const panelOpen = open?.menu === "clock";
   const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}T${two(now.getHours())}:${two(now.getMinutes())}`;
+  const anchorX = () => window.innerWidth - EDGE - CLOCK_PANEL_WIDTH;
 
   const toggle = (event: MouseEvent) => {
-    if (panelOpen) close();
     // A click from the keyboard (Enter, Space) has no pointer position: detail 0.
-    else show("clock", event.detail === 0);
+    panel.toggle({ kind: "clock" }, anchorX(), event.detail === 0);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "ArrowDown") return;
     event.preventDefault();
-    show("clock", true);
-  };
-  const onClose = (by: ClockClosedBy) => {
-    close();
-    if (by === "escape") button.current?.focus();
+    panel.show({ kind: "clock" }, anchorX(), true);
   };
 
   return (
-    <>
-      <button
-        ref={button}
-        type="button"
-        className="bb berth-bar-clock"
-        aria-haspopup="dialog"
-        aria-expanded={panelOpen}
-        onClick={toggle}
-        onKeyDown={onKeyDown}
-      >
-        <time dateTime={stamp}>
-          <span className="berth-bar-date">{formatBarDate(now)}</span>
-          <span className="berth-bar-time">{formatBarTime(now)}</span>
-        </time>
-      </button>
-      {panelOpen
-        ? createPortal(
-            <ClockPanel top={Math.round((BAR_HEIGHT * pct) / 100) + PANEL_GAP} focusFirst={open.focusFirst} onClose={onClose} />,
-            document.body,
-          )
-        : null}
-    </>
+    <button
+      type="button"
+      className="bb berth-bar-clock"
+      aria-haspopup="dialog"
+      aria-expanded={panel.open?.kind === "clock"}
+      onClick={toggle}
+      onKeyDown={onKeyDown}
+    >
+      <time dateTime={stamp}>
+        <span className="berth-bar-date">{formatBarDate(now)}</span>
+        <span className="berth-bar-time">{formatBarTime(now)}</span>
+      </time>
+    </button>
   );
 }

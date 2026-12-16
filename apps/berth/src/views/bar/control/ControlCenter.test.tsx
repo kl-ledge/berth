@@ -28,7 +28,7 @@ function open(status: StatusView = STATUS, brightness: Brightness = { kind: "lev
       <button type="button" aria-haspopup="dialog">
         Centre
       </button>
-      <ControlCenter status={status} brightness={brightness} top={38} focusFirst={focusFirst} onClose={onClose} />
+      <ControlCenter status={status} brightness={brightness} focusFirst={focusFirst} onClose={onClose} />
     </>,
   );
   return { onClose, dialog: screen.getByRole("dialog", { name: "Centre de contrôle" }) };
@@ -37,9 +37,8 @@ function open(status: StatusView = STATUS, brightness: Brightness = { kind: "lev
 const focusables = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled])")).filter((e) => e.tabIndex >= 0);
 
-test("opens under the bar on the right, reads the brightness once, focuses itself", () => {
+test("reads the brightness once and focuses itself", () => {
   const { dialog } = open();
-  expect(dialog.style.top).toBe("38px");
   expect(document.activeElement).toBe(dialog);
   expect(invoke.mock.calls.filter((call) => (call as unknown[])[0] === "read_brightness")).toHaveLength(1);
 });

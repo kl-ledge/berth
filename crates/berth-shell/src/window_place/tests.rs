@@ -110,3 +110,36 @@ fn moving_a_window_of_ours_sets_its_outer_rect() {
     read.expect("window rect");
     assert_eq!(rect_tuple(&rect), (240, 260, 420, 330));
 }
+
+#[test]
+fn a_shown_window_has_its_visible_frame_in_front() {
+    let window = framed_window((200, 200, 400, 300));
+    let frame = front_frame(window);
+    let geometry = window_geometry(window);
+    destroy(window);
+    assert_eq!(frame, geometry.map(|g| g.frame));
+}
+
+#[test]
+fn a_hidden_minimized_or_destroyed_window_has_no_frame_in_front() {
+    use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWMINNOACTIVE};
+    let window = framed_window((200, 200, 400, 300));
+    // SAFETY: the window was created on this thread and is alive.
+    let _ = unsafe { ShowWindow(window.hwnd(), SW_SHOWMINNOACTIVE) };
+    let minimized = front_frame(window);
+    // SAFETY: as above.
+    let _ = unsafe { ShowWindow(window.hwnd(), SW_HIDE) };
+    let hidden = front_frame(window);
+    destroy(window);
+    assert_eq!((minimized, hidden, front_frame(window)), (None, None, None));
+}
+
+#[test]
+fn the_desktop_has_no_frame_in_front() {
+    use windows::Win32::UI::WindowsAndMessaging::GetShellWindow;
+    // SAFETY: takes no arguments.
+    let shell = unsafe { GetShellWindow() };
+    if !shell.is_invalid() {
+        assert_eq!(front_frame(WindowHandle(shell.0 as isize)), None);
+    }
+}

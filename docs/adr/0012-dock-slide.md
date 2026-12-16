@@ -1,6 +1,6 @@
 # 0012 — The dock slides as it hides and comes back
 
-Status: written (issue #29). Measured on the bench at 125 % on 2026-12-08 (`docs/recette/issue-29.md`); 150 % and liquid are not measured yet.
+Status: written (issue #29). Measured on the bench at 125 % on 2026-12-08 (`docs/recette/issue-29.md`); 150 % is not measured yet (liquid glass was removed on 2026-12-16, ADR 0004 « Revision »).
 
 ## Context
 
@@ -27,4 +27,4 @@ Two windows make the dock under glass: the dock window (a WebView) and the plate
 
 ## To measure
 
-Still to measure: 150 %, and liquid. The list the first bench followed, at 125 %, under opaque and translucent: a maximized window brought to the front (the dock glides down in about 200 ms, the plate on the shell at every frame of a capture); the pointer at the bottom edge (it rises back); the pointer leaving halfway (it turns back without a jump); Windows' animation effects off (no slide); a window dragged while it would hide (it waits for the drop); the cursor on the shell when a maximized window comes in front by the keyboard (it waits until the pointer leaves).
+Still to measure: 150 %. The list the first bench followed, at 125 %, under opaque and translucent: a maximized window brought to the front (the dock glides down in about 200 ms, the plate on the shell at every frame of a capture); the pointer at the bottom edge (it rises back); the pointer leaving halfway (it turns back without a jump); Windows' animation effects off (no slide); a window dragged while it would hide (it waits for the drop); the cursor on the shell when a maximized window comes in front by the keyboard (it waits until the pointer leaves).

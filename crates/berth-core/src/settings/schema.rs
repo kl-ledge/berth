@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::aircraft::AircraftSettings;
+use crate::appearance::accent::{parse_hex, AccentChoice};
 use crate::bar::TrayKey;
 use crate::dock::{default_dock, DockEntry, DockScreens};
 use crate::files::FileManager;
@@ -30,6 +31,11 @@ pub const DOCK_GAP_MIN: u16 = 4;
 /// Largest allowed gap between dock icons, in pixels.
 pub const DOCK_GAP_MAX: u16 = 24;
 
+/// Smallest allowed glass intensity: the tint at full strength, opaque over the blur.
+pub const GLASS_PCT_MIN: u16 = 0;
+/// Largest allowed glass intensity: the glass as it has always been.
+pub const GLASS_PCT_MAX: u16 = 100;
+
 /// Smallest allowed margin around placed windows, in pixels.
 pub const WINDOW_GAP_MIN: u16 = 0;
 /// Largest allowed margin around placed windows, in pixels.
@@ -51,23 +57,77 @@ pub enum SettingsError {
     UnsupportedVersion(u32),
 }
 
-/// How widget tiles are painted.
+/// The theme Berth wears in its own windows, whatever Windows wears.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeChoice {
+    /// Follows the Windows theme.
+    #[default]
+    Auto,
+    /// Always light.
+    Light,
+    /// Always dark.
+    Dark,
+}
+
+/// How much Berth's windows move.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Motion {
+    /// As Windows says: CSS follows `prefers-reduced-motion`, the dock's slide follows
+    /// Windows' « Animation effects ».
+    #[default]
+    System,
+    /// No movement (slide, magnifier, reorder, rising name, sliding switch knob); the
+    /// 150 ms fades and colour changes stay.
+    Reduced,
+    /// Everything is instant.
+    None,
+}
+
+/// When the dock steps aside (« Masquer le dock »). A dock hidden this way comes back
+/// while the pointer touches the bottom of its screen (`dock::reveal_step`); a fullscreen
+/// window hides it whatever the mode, with no way back.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DockHide {
+    /// « Fenêtre agrandie »: while the window in front is maximized on its screen, as
+    /// before.
+    #[default]
+    Maximized,
+    /// « Fenêtre qui le touche »: also while the window in front, not one of Berth's,
+    /// crosses the dock's plate.
+    Touching,
+    /// « Toujours »: always, and its strip is left to the tiles and the placed windows.
+    Always,
+}
+
+/// How Berth's windows are painted, derived from the « Transparence » slider
+/// ([`Settings::surface`]); never stored.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Surface {
-    /// Solid card.
+    /// Solid card: the slider at 0.
     #[default]
     Opaque,
-    /// Blurred translucent card.
+    /// Blurred translucent card: the slider above 0.
     Translucent,
-    /// Liquid-glass card.
-    Liquid,
 }
 
 impl Surface {
-    /// Whether the card is glass: Windows' acrylic behind a see-through tint.
+    /// The surface the « Transparence » slider at `glass_pct` gives: opaque at 0, glass
+    /// above.
+    pub fn of_glass_pct(glass_pct: u16) -> Surface {
+        if glass_pct == 0 {
+            Surface::Opaque
+        } else {
+            Surface::Translucent
+        }
+    }
+
+    /// Whether the card is glass: Windows' blur behind a see-through tint.
     pub fn is_glass(self) -> bool {
-        matches!(self, Surface::Translucent | Surface::Liquid)
+        self == Surface::Translucent
     }
 }
 
@@ -91,8 +151,18 @@ pub struct Place {
 pub struct Settings {
     /// Schema version of the file.
     pub version: u32,
-    /// Tile surface style.
-    pub surface: Surface,
+    /// The theme of Berth's windows; Windows' own theme is never touched.
+    pub theme: ThemeChoice,
+    /// The accent colour of Berth's windows.
+    pub accent: AccentChoice,
+    /// The free colour behind the « Personnalisée » accent, as `#rrggbb`.
+    pub accent_custom: String,
+    /// The « Transparence » slider, within `0..=100`: 0 is opaque (no glass), 100 the
+    /// translucent glass as it was before the slider, in between denser; never more
+    /// transparent. The only surface control: [`Settings::surface`] derives from it.
+    pub glass_pct: u16,
+    /// How much Berth's windows move.
+    pub motion: Motion,
     /// Widget scale in percent, within `75..=150`.
     pub widget_pct: u16,
     /// Whether the layout is locked against moves and removals.
@@ -121,6 +191,8 @@ pub struct Settings {
     pub dock: Vec<DockEntry>,
     /// Whether the dock shows on the primary screen only or on every screen.
     pub dock_screens: DockScreens,
+    /// When the dock steps aside.
+    pub dock_hide: DockHide,
     /// The file manager behind the dock's Files slot and "show in folder".
     pub file_manager: FileManager,
     /// Whether Berth registers its global search shortcut.
@@ -139,7 +211,11 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             version: SETTINGS_VERSION,
-            surface: Surface::Opaque,
+            theme: ThemeChoice::Auto,
+            accent: AccentChoice::Coral,
+            accent_custom: DEFAULT_ACCENT_CUSTOM.to_owned(),
+            glass_pct: GLASS_PCT_MIN,
+            motion: Motion::System,
             widget_pct: 100,
             locked: false,
             autostart: true,
@@ -154,6 +230,7 @@ impl Default for Settings {
             dock_magnify: true,
             dock: default_dock(),
             dock_screens: DockScreens::Primary,
+            dock_hide: DockHide::Maximized,
             file_manager: FileManager::default(),
             search_hotkey: true,
             window_gap: WINDOW_GAP_DEFAULT,
@@ -165,6 +242,12 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The surface Berth's windows wear: opaque when the « Transparence » slider is at 0,
+    /// glass otherwise.
+    pub fn surface(&self) -> Surface {
+        Surface::of_glass_pct(self.glass_pct)
+    }
+
     /// Default settings with the five starter tiles on the `primary` monitor.
     pub fn first_run(primary: &MonitorId) -> Settings {
         let tiles = [
@@ -195,16 +278,23 @@ impl Settings {
     /// Returns the settings with the scale, gap and aircraft fields brought into their ranges,
     /// and the bar's widgets cleaned ([`bar_widgets`]).
     pub fn clamped(mut self) -> Settings {
+        self.glass_pct = self.glass_pct.clamp(GLASS_PCT_MIN, GLASS_PCT_MAX);
         self.widget_pct = self.widget_pct.clamp(WIDGET_PCT_MIN, WIDGET_PCT_MAX);
         self.bar_pct = self.bar_pct.clamp(BAR_PCT_MIN, BAR_PCT_MAX);
         self.dock_pct = self.dock_pct.clamp(DOCK_PCT_MIN, DOCK_PCT_MAX);
         self.dock_gap = self.dock_gap.clamp(DOCK_GAP_MIN, DOCK_GAP_MAX);
         self.window_gap = self.window_gap.clamp(WINDOW_GAP_MIN, WINDOW_GAP_MAX);
+        if parse_hex(&self.accent_custom).is_none() {
+            self.accent_custom = DEFAULT_ACCENT_CUSTOM.to_owned();
+        }
         self.aircraft = self.aircraft.clamped();
         self.bar_widgets = bar_widgets(self.bar_widgets);
         self
     }
 }
+
+/// The free accent colour until the user picks one: Berth's own coral.
+pub const DEFAULT_ACCENT_CUSTOM: &str = "#d6543d";
 
 /// The most widgets the top bar holds; past it the list is cut, which only a hand-edited
 /// file reaches (the settings page offers fewer kinds).
@@ -261,15 +351,35 @@ mod tests {
     fn wire_format_is_camel_case() {
         let json = serde_json::to_value(Settings::default()).unwrap();
         assert_eq!(json["widgetPct"], 100);
-        assert_eq!(json["surface"], "opaque");
+        assert!(
+            json.get("surface").is_none(),
+            "surface is derived, never written"
+        );
         assert!(json["nextId"].is_number());
     }
 
     #[test]
-    fn translucent_and_liquid_are_glass_opaque_is_not() {
+    fn translucent_is_glass_opaque_is_not() {
         assert!(!Surface::Opaque.is_glass());
         assert!(Surface::Translucent.is_glass());
-        assert!(Surface::Liquid.is_glass());
+    }
+
+    #[test]
+    fn default_settings_are_opaque() {
+        let s = Settings::default();
+        assert_eq!(s.glass_pct, 0);
+        assert_eq!(s.surface(), Surface::Opaque);
+    }
+
+    #[test]
+    fn surface_is_derived_from_glass_pct() {
+        let at = |glass_pct| Settings {
+            glass_pct,
+            ..Settings::default()
+        };
+        assert_eq!(at(0).surface(), Surface::Opaque);
+        assert_eq!(at(1).surface(), Surface::Translucent);
+        assert_eq!(at(100).surface(), Surface::Translucent);
     }
 
     #[test]
@@ -320,5 +430,98 @@ mod tests {
         assert_eq!(json["dockScreens"], "primary");
         assert_eq!(json["dock"][0], serde_json::json!({"kind": "files"}));
         assert_eq!(json["dock"][1], serde_json::json!({"kind": "separator"}));
+    }
+
+    #[test]
+    fn theme_wire_format_is_lowercase() {
+        let mut s = Settings::default();
+        assert_eq!(s.theme, ThemeChoice::Auto);
+        assert_eq!(serde_json::to_value(&s).unwrap()["theme"], "auto");
+        s.theme = ThemeChoice::Dark;
+        assert_eq!(serde_json::to_value(&s).unwrap()["theme"], "dark");
+        let back: Settings = serde_json::from_value(serde_json::json!({"theme": "light"})).unwrap();
+        assert_eq!(back.theme, ThemeChoice::Light);
+    }
+
+    #[test]
+    fn clamped_resets_a_bad_custom_hex() {
+        let s = Settings {
+            accent_custom: "not a colour".into(),
+            ..Settings::default()
+        }
+        .clamped();
+        assert_eq!(s.accent_custom, "#d6543d");
+        let ok = Settings {
+            accent_custom: "#1a2b3c".into(),
+            ..Settings::default()
+        }
+        .clamped();
+        assert_eq!(ok.accent_custom, "#1a2b3c");
+    }
+
+    #[test]
+    fn motion_defaults_to_system_and_is_lowercase_on_the_wire() {
+        assert_eq!(Settings::default().motion, Motion::System);
+        for (motion, wire) in [
+            (Motion::System, "system"),
+            (Motion::Reduced, "reduced"),
+            (Motion::None, "none"),
+        ] {
+            let s = Settings {
+                motion,
+                ..Settings::default()
+            };
+            let json = serde_json::to_value(&s).unwrap();
+            assert_eq!(json["motion"], wire);
+            let back: Settings = serde_json::from_value(json).unwrap();
+            assert_eq!(back.motion, motion);
+        }
+    }
+
+    #[test]
+    fn dock_hide_defaults_to_maximized_and_is_lowercase_on_the_wire() {
+        assert_eq!(Settings::default().dock_hide, DockHide::Maximized);
+        for (dock_hide, wire) in [
+            (DockHide::Maximized, "maximized"),
+            (DockHide::Touching, "touching"),
+            (DockHide::Always, "always"),
+        ] {
+            let s = Settings {
+                dock_hide,
+                ..Settings::default()
+            };
+            let json = serde_json::to_value(&s).unwrap();
+            assert_eq!(json["dockHide"], wire);
+            let back: Settings = serde_json::from_value(json).unwrap();
+            assert_eq!(back.dock_hide, dock_hide);
+        }
+    }
+
+    #[test]
+    fn clamp_glass_pct() {
+        let high = Settings {
+            glass_pct: 150,
+            ..Settings::default()
+        }
+        .clamped();
+        assert_eq!(high.glass_pct, GLASS_PCT_MAX);
+        assert_eq!(high.glass_pct, 100);
+        let ok = Settings {
+            glass_pct: 40,
+            ..Settings::default()
+        }
+        .clamped();
+        assert_eq!(ok.glass_pct, 40);
+        assert_eq!(serde_json::to_value(&ok).unwrap()["glassPct"], 40);
+    }
+
+    #[test]
+    fn accent_wire_format_is_lowercase() {
+        let s = Settings::default();
+        let json = serde_json::to_value(&s).unwrap();
+        assert_eq!(
+            (json["accent"].as_str(), json["accentCustom"].as_str()),
+            (Some("coral"), Some("#d6543d"))
+        );
     }
 }

@@ -2,6 +2,8 @@
 
 Status: written (lot 3). The bench measures of task 13 are added to « Consequences » once the acceptance run is done. Partly superseded by ADR 0013: « Narrower than the reserved strip » and the matching line of « Consequences of the dock window »; the window now spans the strip. Partly superseded (lot 6): the « App bar of the bottom edge, in the guard marker » decision, and the parts of « Placement » and « Consequences » that follow from it (the reserved strip, Explorer's lift, the reservation kept under a fullscreen window), are replaced by ADR 0011. The dock window, its click-through and its glass plate stand. Extended by ADR 0012: the dock and its plate slide as the dock hides and comes back. Extended by ADR 0015: a setting may put a dock, built the same way, on every screen.
 
+> Amended on 2026-12-16: liquid glass was removed and the surface now derives from the « Transparence » slider (ADR 0004, « Revision »). The liquid passages below are the record of that time.
+
 > Captures cited here (`docs/screens/`, `docs/recette/captures/`) stay on the owner's machine, out of git.
 
 ## Context

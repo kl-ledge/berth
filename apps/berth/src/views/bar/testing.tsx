@@ -1,9 +1,12 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
 import type { AppWindowItem } from "../../lib/ipc";
-import type { BarView, MonitorBrightness, StatusView, TrayView, UpdateView } from "../../lib/snapshot";
+import type { BarView, MonitorBrightness, PanelTarget, StatusView, TrayView, UpdateView } from "../../lib/snapshot";
 import { BarWindow } from "./BarWindow";
+
+/** The monitor of the bar under test, as its window's address gives it. */
+export const MONITOR = "\\\\.\\DISPLAY1";
 
 /** The active application of the bar tests. */
 export const NOTEPAD: BarView["app"] = { name: "Bloc-notes", iconId: "icon-1" };
@@ -52,6 +55,8 @@ export const fake = {
   trayImages: {} as Record<string, string>,
   /** What `bar_glass` answers: whether Rust put the acrylic behind this bar. */
   glass: false,
+  /** What `popup_glass` answers: whether Rust put the glass behind the panel window. */
+  popupGlass: false,
   /** What `app_maximized` answers: whether the window in front is maximized. */
   maximized: false,
   /** Where Berth's own update stands. */
@@ -80,6 +85,7 @@ export function resetFake(invoke: Mock): void {
     windowsReply: null,
     trayImages: {},
     glass: false,
+    popupGlass: false,
     maximized: false,
     update: { state: "idle" },
   });
@@ -96,6 +102,8 @@ export function resetFake(invoke: Mock): void {
         return Promise.resolve(ICON);
       case "bar_glass":
         return Promise.resolve(fake.glass);
+      case "popup_glass":
+        return Promise.resolve(fake.popupGlass);
       case "app_maximized":
         return Promise.resolve(fake.maximized);
       case "tray_image":
@@ -107,7 +115,7 @@ export function resetFake(invoke: Mock): void {
 }
 
 /** Reads that change nothing, left out of {@link sentBy}. */
-const READS = new Set(["get_snapshot", "bar_glass", "app_maximized"]);
+const READS = new Set(["get_snapshot", "bar_glass", "popup_glass", "app_maximized"]);
 
 /**
  * The commands sent so far, with their arguments, without the reads (snapshot, glass,
@@ -118,21 +126,31 @@ const READS = new Set(["get_snapshot", "bar_glass", "app_maximized"]);
 export const sentBy = (invoke: Mock) => invoke.mock.calls.filter((call) => !READS.has(call[0] as string));
 
 /**
- * Renders the bar and waits for its first snapshot.
+ * Renders the bar of {@link MONITOR} (unless the address already names a monitor) and
+ * waits for its first snapshot.
  * @returns The render result.
  */
 export async function renderBar() {
+  if (!new URLSearchParams(window.location.search).has("monitor")) {
+    window.history.replaceState(null, "", `/?view=bar&monitor=${encodeURIComponent(MONITOR)}`);
+  }
   const view = render(<BarWindow />);
   await screen.findByRole("button", { name: "Menu Berth" });
   return view;
 }
 
 /**
- * Opens a menu of the bar by clicking its button.
- * @param name - The button's accessible name.
- * @returns The menu.
+ * The bar with `target`'s panel open on {@link MONITOR}, or none.
+ * @param target - The open panel's target, `null` for none.
+ * @returns The bar of {@link fake} with that panel.
  */
-export async function openMenu(name: string | RegExp) {
-  fireEvent.click(screen.getByRole("button", { name }));
-  return screen.findByRole("menu");
+export function withPanel(target: PanelTarget | null): BarView {
+  return { ...fake.bar, panel: target ? { monitor: MONITOR, target } : null };
 }
+
+/**
+ * The `open_panel` and `close_panel` calls so far.
+ * @param invoke - The mocked `invoke`.
+ * @returns The calls, oldest first.
+ */
+export const panelCalls = (invoke: Mock) => invoke.mock.calls.filter((call) => call[0] === "open_panel" || call[0] === "close_panel");

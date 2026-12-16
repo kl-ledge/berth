@@ -2,7 +2,7 @@
 
 use berth_core::bar::TrayKey;
 use berth_core::core::Refusal;
-use tauri::{AppHandle, WebviewWindow};
+use tauri::AppHandle;
 
 use crate::app;
 use crate::foreground::{self, ActivateRefusal, AppAction, AppWindowItem};
@@ -39,11 +39,11 @@ pub async fn app_icon(app: AppHandle, id: String) -> Option<String> {
     foreground::icon(&app, &id)
 }
 
-/// Closes the calling bar's menu, then performs `action` on the window in front, without
+/// Closes the bar's panel, then performs `action` on the window in front, without
 /// waiting for it.
 #[tauri::command]
-pub async fn app_action(app: AppHandle, window: WebviewWindow, action: AppAction) {
-    foreground::act_from_menu(&app, window.label(), action);
+pub async fn app_action(app: AppHandle, action: AppAction) {
+    foreground::act_from_menu(&app, action);
 }
 
 /// Whether the window in front is maximized.
@@ -63,18 +63,14 @@ pub async fn app_windows(app: AppHandle) -> Vec<AppWindowItem> {
         })
 }
 
-/// Closes the calling bar's menu, giving the foreground to the window `id` names in the
-/// last `app_windows` list. A stale id still closes the menu.
+/// Closes the bar's panel, giving the foreground to the window `id` names in the last
+/// `app_windows` list. A stale id still closes the panel.
 ///
 /// # Errors
 ///
 /// [`ActivateRefusal::StaleWindow`] when the id is from an older list or the active
 /// application changed since.
 #[tauri::command]
-pub async fn app_activate(
-    app: AppHandle,
-    window: WebviewWindow,
-    id: u32,
-) -> Result<(), ActivateRefusal> {
-    foreground::activate_from_menu(&app, window.label(), id)
+pub async fn app_activate(app: AppHandle, id: u32) -> Result<(), ActivateRefusal> {
+    foreground::activate_from_menu(&app, id)
 }

@@ -1,6 +1,7 @@
 //! The system events the shell's listener reports, applied to the core and the windows:
-//! screens, the foreground, menus, the taskbar's windows, fullscreen windows and Explorer
-//! restarts. It runs on the listener thread and never waits on the main thread.
+//! screens, the foreground (which may close the bar's panel), menus, the taskbar's
+//! windows, fullscreen windows and Explorer restarts. It runs on the listener thread and
+//! never waits on the main thread.
 
 use std::sync::atomic::Ordering;
 
@@ -17,11 +18,16 @@ use crate::dock;
 use crate::foreground;
 use crate::front;
 use crate::menu;
+use crate::panel;
 use crate::taskbar;
 use crate::windows::Tiles;
 
 /// Reacts to a system event; runs on the listener thread.
 pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
+    // First, and never waiting: « Fenêtre qui le touche » reads the window in front again.
+    if bar::front_rect::follows(&event) {
+        bar::front_rect::wake();
+    }
     let shared = app.state::<Shared>();
     match event {
         ShellEvent::DisplaysChanged => {
@@ -41,6 +47,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
                     pid: None,
                 },
             );
+            // After the hold: a tray menu that ended may give the panel the foreground back.
+            panel::later(app, panel::foreground_changed);
             front::own_later(app, window, berth_shell::secondary_button_down());
         }
         ShellEvent::ForegroundChanged {
@@ -51,6 +59,7 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
         } => {
             let pid = berth_shell::window_process(window);
             hold::seen(app, Seen::Foreground { own: false, pid });
+            panel::later(app, panel::foreground_changed);
             crate::placement::front_changed(window);
             observe(app, window, fullscreen_on);
             front::foreign_later(app, window);
@@ -61,6 +70,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
             // Last: it reads the application's executable.
             foreground::foreign(app, window, desktop);
         }
+        // Read by `bar::front_rect` above, and by nothing else.
+        ShellEvent::ForegroundMoved { .. } => {}
         ShellEvent::MenuEnded => hold::seen(app, Seen::MenuEnded),
         // Windows may end the process as soon as this returns.
         ShellEvent::SessionEnding => taskbar::session_ending(app),

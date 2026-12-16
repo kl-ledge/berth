@@ -15,7 +15,7 @@ const { chromium } = require("playwright");
 const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
 const [outDir, theme = "dark", surface = "opaque"] = process.argv.slice(2);
-if (!outDir) throw new Error("usage: dock.cjs <outDir> [theme] [opaque|translucent|liquid]");
+if (!outDir) throw new Error("usage: dock.cjs <outDir> [theme] [opaque|translucent]");
 const glass = surface !== "opaque";
 /** With a surface named, only the surface sheet's shots, over the sample wallpaper. */
 const sheet = process.argv.length > 4;
@@ -108,7 +108,7 @@ const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%,
     const rest = Math.round(10 + icon + 26);
     const height = shot.hover || shot.drag ? rest + Math.round(0.62 * icon) + 44 : rest;
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
-    const settings = { ...fixture.settings, surface };
+    const settings = { ...fixture.settings, surface, glassPct: glass ? 100 : 0 };
     const snapshot = { ...fixture, settings, dock: { items, pct: shot.pct, gap, magnify: true } };
     await context.addInitScript(
       ({ snap, icons, glassOn }) => {

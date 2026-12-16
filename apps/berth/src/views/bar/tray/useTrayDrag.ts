@@ -30,6 +30,45 @@ export interface TrayDragState {
 /** Movement in CSS pixels after which a press is a drag rather than a click. */
 export const DRAG_THRESHOLD = 4;
 
+/**
+ * A zone outside the window, over a stretch of its edge: from `from` to `to` (CSS px from
+ * the window's left edge), the whole edge when they are left out.
+ */
+export interface TrayEdge {
+  /** The zone there. */
+  zone: TrayZone;
+  /** The stretch's left end, inclusive. */
+  from?: number;
+  /** The stretch's right end, inclusive. */
+  to?: number;
+}
+
+/**
+ * The zones that lie outside the window, past its top edge (`above`) or its bottom edge
+ * (`below`): the bar strip above the panel window, the tray list under the bar window.
+ * The pointer is still followed past the window while its button is down.
+ */
+export interface TrayEdges {
+  /** The zone over the window's top edge. */
+  above?: TrayEdge;
+  /** The zone under the window's bottom edge. */
+  below?: TrayEdge;
+}
+
+/** The zone of `edge` at `x`, if `x` lies on its stretch. */
+function onStretch(x: number, edge: TrayEdge | undefined): TrayZone | null {
+  if (edge === undefined) return null;
+  if (x < (edge.from ?? -Infinity) || x > (edge.to ?? Infinity)) return null;
+  return edge.zone;
+}
+
+/** The zone a release at (`x`, `y`) (CSS px from the window's top left) falls in outside the window, if any. */
+function edgeZone(x: number, y: number, edges: TrayEdges): TrayZone | null {
+  if (y < 0) return onStretch(x, edges.above);
+  if (y > window.innerHeight) return onStretch(x, edges.below);
+  return null;
+}
+
 /** The drop zone that holds `target`: the closest element with a `data-tray-zone`. */
 function zoneOf(target: EventTarget | null): TrayZone | null {
   if (!(target instanceof Element)) return null;
@@ -55,15 +94,22 @@ function swallowNextClick(): void {
  * Pin and hide by dragging, with pointer events rather than HTML drag and drop (whose
  * ghost image and drop effects the webview draws its own way). The zones are elements
  * marked `data-tray-zone="bar"` or `"hidden"`; the pointer is not captured, so the
- * element under it is the event's target. A drop from the list on the bar pins the icon,
+ * element under it is the event's target. The list and the pinned icons live in two
+ * windows (the panel's and the bar's), so a release past the window's top or bottom edge
+ * falls in the zone `edges` names there. A drop from the list on the bar pins the icon,
  * a drop from the bar on the list or the chevron hides it, and any other drop does
  * nothing. Escape, the window losing the focus or a cancelled pointer end the gesture
  * without a drop; the listeners go with it, so no later release can apply it.
+ * @param edges - The zones outside the window, read at the release.
  * @returns The drag in progress and the function that follows a press.
  */
-export function useTrayDrag(): TrayDragState {
+export function useTrayDrag(edges: TrayEdges = {}): TrayDragState {
   const [dragging, setDragging] = useState<TrayDrag | null>(null);
   const stopFollowing = useRef<(() => void) | null>(null);
+  const outside = useRef(edges);
+  useEffect(() => {
+    outside.current = edges;
+  });
 
   useEffect(() => () => stopFollowing.current?.(), []);
 
@@ -101,7 +147,7 @@ export function useTrayDrag(): TrayDragState {
       end();
       if (!moved) return;
       swallowNextClick();
-      const zone = zoneOf(up.target);
+      const zone = edgeZone(up.clientX, up.clientY, outside.current) ?? zoneOf(up.target);
       if (zone !== null && zone !== from) send("tray_pin", intents.trayPin(key, zone === "bar"));
     };
 

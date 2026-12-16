@@ -24,7 +24,7 @@ use super::coalesce::Coalescer;
 use super::control::{self, Control};
 use super::network::{self, NetworkEvents};
 use super::radio::Radios;
-use super::{power, quiet, theme, SystemStatus, POLL};
+use super::{accent, power, quiet, theme, SystemStatus, POLL};
 use crate::log::log_line;
 
 /// Thread message: something may have changed.
@@ -214,6 +214,7 @@ fn serve(
             bluetooth: radios.as_ref().and_then(Radios::read),
             dark_mode: theme::read(),
             dnd: quiet::read(),
+            accent: accent::read(),
         };
         if let Some(status) = coalescer.settle(now, read) {
             on_change(status);
@@ -269,8 +270,8 @@ unsafe extern "system" fn window_proc(
         return LRESULT(1);
     }
     if msg == WM_SETTINGCHANGE {
-        // Settings broadcasts it with "ImmersiveColorSet" when the theme changes; other
-        // settings cost one extra read. When `theme::set` broadcasts from this thread, the
+        // Settings broadcasts it with "ImmersiveColorSet" when the theme or the accent
+        // changes; the one read covers both. Other settings cost one extra read. When `theme::set` broadcasts from this thread, the
         // call lands here synchronously and only posts, so nothing re-enters the loop.
         // SAFETY: takes no arguments.
         post(unsafe { GetCurrentThreadId() }, WM_STATUS);

@@ -30,7 +30,7 @@ export function appActionFromMenu(action: AppAction, onChosen: () => void): () =
 /**
  * The menu of the active application's name: window commands for the window in front.
  * « Agrandir » reads « Restaurer » while that window is maximized.
- * @param props - The application's name, for the menu's label, and where the menu sits;
+ * @param props - The application's name, for the menu's label, and how the menu closes and moves;
  * see {@link ChosenFrame}.
  * @returns The application menu.
  */

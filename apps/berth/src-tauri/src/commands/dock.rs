@@ -6,6 +6,7 @@
 
 use berth_core::core::Refusal;
 use berth_core::dock::{AppKey, DockScreens};
+use berth_core::settings::DockHide;
 use tauri::{AppHandle, WebviewWindow};
 
 use crate::app;
@@ -150,6 +151,16 @@ pub async fn set_dock_gap(app: AppHandle, gap: u16) -> Result<(), Refusal> {
 pub async fn set_dock_screens(app: AppHandle, screens: DockScreens) -> Result<(), Refusal> {
     app::intent(&app, |core| {
         core.set_dock_screens(screens);
+        Ok(())
+    })
+}
+
+/// Chooses when the dock steps aside (« Masquer le dock »); the docks, the tiles and the
+/// placement zones follow.
+#[tauri::command]
+pub async fn set_dock_hide(app: AppHandle, mode: DockHide) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_dock_hide(mode);
         Ok(())
     })
 }

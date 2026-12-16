@@ -1,8 +1,9 @@
 use super::tests::{core_with, mid, monitor};
 use super::*;
+use crate::appearance::accent::Rgb;
 use crate::bar::{
-    Brightness, MonitorBrightness, NetworkView, Observation, StatusView, Toggle, TrayIcon, TrayKey,
-    WindowId,
+    BarPanelView, Brightness, MonitorBrightness, NetworkView, Observation, PanelTarget, StatusView,
+    Toggle, TrayIcon, TrayKey, WindowId,
 };
 use crate::layout::WidgetKind;
 use crate::snapshot::ActiveApp;
@@ -74,13 +75,15 @@ fn removing_a_monitor_forgets_its_fullscreen_window() {
 }
 
 #[test]
-fn bar_layout_gives_the_open_rect_below_the_bar() {
-    let bars = two_monitors().bar_layout();
-    let open: Vec<_> = bars
-        .iter()
-        .map(|b| (b.open_rect.y, b.open_rect.h))
-        .collect();
-    assert_eq!(open, [(0, 740), (0, 888)]);
+fn an_open_panel_leaves_the_bar_layout_alone() {
+    // The panels have a window of their own: no bar grows under them.
+    let mut c = two_monitors();
+    let before = c.bar_layout();
+    c.set_bar_panel(Some(BarPanelView {
+        monitor: before[0].monitor.clone(),
+        target: PanelTarget::Control,
+    }));
+    assert_eq!(c.bar_layout(), before);
 }
 
 #[test]
@@ -272,4 +275,29 @@ fn bar_widgets_ignore_the_layout_lock() {
     c.set_locked(true);
     c.set_bar_widgets(vec![WidgetKind::from_static("music")]);
     assert_eq!(c.snapshot().settings.bar_widgets.len(), 1);
+}
+
+#[test]
+fn the_snapshot_tells_which_bar_panel_is_open() {
+    let mut c = two_monitors();
+    assert_eq!(c.snapshot().bar.panel, None);
+    let open = BarPanelView {
+        monitor: mid("b"),
+        target: PanelTarget::AppMenu { index: 1 },
+    };
+    c.set_bar_panel(Some(open.clone()));
+    assert_eq!(c.snapshot().bar.panel, Some(open));
+    c.set_bar_panel(None);
+    assert_eq!(c.snapshot().bar.panel, None);
+}
+
+#[test]
+fn the_system_accent_is_kept_until_replaced() {
+    let mut core = two_monitors();
+    assert_eq!(core.system_accent(), None);
+    let palette: [Rgb; 8] = std::array::from_fn(|i| Rgb(i as u8, 2 * i as u8, 3 * i as u8));
+    core.set_system_accent(Some(palette));
+    assert_eq!(core.system_accent(), Some(&palette));
+    core.set_system_accent(None);
+    assert_eq!(core.system_accent(), None);
 }

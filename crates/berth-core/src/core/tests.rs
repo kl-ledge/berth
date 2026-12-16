@@ -1,5 +1,6 @@
 use super::*;
 use crate::layout::{Rect, WidgetKind};
+use crate::settings::Surface;
 
 pub(super) fn mid(s: &str) -> MonitorId {
     MonitorId(s.into())
@@ -205,7 +206,7 @@ fn drop_window_at_adds_no_margin_under_a_glass_surface() {
     let a = c
         .add(WidgetKind::from_static("clock"), Size::Small, None)
         .unwrap();
-    c.set_surface(Surface::Translucent);
+    c.set_glass_pct(60);
     // The window is the card: x 322 is the tile's own corner, x 323 rounds to col 2.
     assert_eq!(
         c.drop_window_at(a, &mid("a"), (322, 55)).unwrap(),
@@ -218,12 +219,12 @@ fn drop_window_at_adds_no_margin_under_a_glass_surface() {
 }
 
 #[test]
-fn set_surface_changes_the_windows_not_the_cells() {
+fn glass_pct_crossing_zero_changes_the_windows_not_the_cells() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
     c.add(WidgetKind::from_static("clock"), Size::Small, None)
         .unwrap();
     let opaque = c.placed()[0].clone();
-    c.set_surface(Surface::Liquid);
+    c.set_glass_pct(1);
     let glass = c.placed()[0].clone();
     assert_eq!(glass.cell, opaque.cell);
     assert_eq!(
@@ -396,4 +397,103 @@ fn wants_follows_the_placed_instances() {
     assert!(c.wants(&k));
     c.remove(id).unwrap();
     assert!(!c.wants(&k));
+}
+
+#[test]
+fn set_theme_is_published_in_the_snapshot() {
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    assert_eq!(c.snapshot().settings.theme, ThemeChoice::Auto);
+    c.set_theme(ThemeChoice::Dark);
+    assert_eq!(c.snapshot().settings.theme, ThemeChoice::Dark);
+}
+
+#[test]
+fn set_accent_custom_rejects_bad_hex() {
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    assert!(c.set_accent_custom("#12ab9").is_err());
+    assert!(c.set_accent_custom("blue").is_err());
+    assert_eq!(c.snapshot().settings.accent_custom, "#d6543d");
+    assert!(c.set_accent_custom("#12AB9f").is_ok());
+    assert_eq!(c.snapshot().settings.accent_custom, "#12ab9f");
+}
+
+#[test]
+fn set_glass_pct_is_clamped_and_reaches_the_snapshot() {
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    assert_eq!(c.snapshot().settings.glass_pct, 0);
+    assert_eq!(c.snapshot().settings.surface, Surface::Opaque);
+    c.set_glass_pct(40);
+    assert_eq!(c.snapshot().settings.glass_pct, 40);
+    assert_eq!(c.snapshot().settings.surface, Surface::Translucent);
+    c.set_glass_pct(500);
+    assert_eq!(c.snapshot().settings.glass_pct, 100);
+}
+
+#[test]
+fn set_motion_reaches_the_snapshot() {
+    use crate::settings::Motion;
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    assert_eq!(c.snapshot().settings.motion, Motion::System);
+    c.set_motion(Motion::Reduced);
+    assert_eq!(c.snapshot().settings.motion, Motion::Reduced);
+    c.set_motion(Motion::None);
+    assert_eq!(c.snapshot().settings.motion, Motion::None);
+}
+
+#[test]
+fn the_snapshot_resolves_the_accent_again_when_its_inputs_change() {
+    use crate::appearance::accent::{AccentChoice, Rgb};
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    let coral = c.snapshot().appearance.accent;
+    assert_eq!(coral.light.accent, "#d6543d");
+    c.set_accent(AccentChoice::Sage);
+    let sage = c.snapshot().appearance.accent;
+    assert_ne!(sage, coral);
+    assert_eq!(c.snapshot().settings.accent, AccentChoice::Sage);
+    c.set_accent(AccentChoice::Custom);
+    c.set_accent_custom("#2040c0").unwrap();
+    assert_ne!(c.snapshot().appearance.accent, sage);
+    // Windows: the palette read by the shell reaches the snapshot.
+    c.set_accent(AccentChoice::Windows);
+    let before = c.snapshot().appearance.accent;
+    c.set_system_accent(Some([Rgb(0, 120, 212); 8]));
+    assert_ne!(c.snapshot().appearance.accent, before);
+}
+
+#[test]
+fn the_snapshot_carries_the_windows_accent_whatever_the_choice() {
+    use crate::appearance::accent::{AccentChoice, Rgb};
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    // Nothing read from Windows: the page shows its own fallback.
+    assert_eq!(c.snapshot().appearance.system_accent, None);
+    // The bench's red palette (`AccentPalette`, 2026-12-16), with Corail chosen: the
+    // Windows swatch shows the shade the light theme would wear.
+    let red = [
+        Rgb(0xfa, 0xa6, 0x83),
+        Rgb(0xf3, 0x80, 0x64),
+        Rgb(0xe7, 0x3d, 0x2e),
+        Rgb(0xe2, 0x24, 0x1a),
+        Rgb(0xc2, 0x1c, 0x14),
+        Rgb(0x9a, 0x12, 0x0d),
+        Rgb(0x6b, 0x06, 0x05),
+        Rgb(0, 0, 0),
+    ];
+    c.set_system_accent(Some(red));
+    assert_eq!(c.snapshot().settings.accent, AccentChoice::Coral);
+    let shown = c.snapshot().appearance.system_accent.unwrap();
+    // Both themes: Dark1 for light, Light2 for dark (the dark one is not coral's #f27a63).
+    assert_eq!(
+        (shown.light.as_str(), shown.dark.as_str()),
+        ("#c21c14", "#f38064")
+    );
+    c.set_accent(AccentChoice::Windows);
+    let snapshot = c.snapshot();
+    let worn = snapshot.appearance.accent;
+    assert_eq!(
+        snapshot.appearance.system_accent,
+        Some(crate::snapshot::SystemAccent {
+            light: worn.light.accent,
+            dark: worn.dark.accent,
+        })
+    );
 }

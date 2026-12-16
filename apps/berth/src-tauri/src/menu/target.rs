@@ -70,7 +70,7 @@ impl CardSize {
 }
 
 /// Percent-encodes every byte of `value` outside the URL's unreserved characters.
-fn encode(value: &str) -> String {
+pub(crate) fn encode(value: &str) -> String {
     value
         .bytes()
         .map(|b| {

@@ -1,6 +1,11 @@
 {
   "settings": {
     "surface": "opaque",
+    "theme": "auto",
+    "accent": "coral",
+    "accentCustom": "#d6543d",
+    "glassPct": 0,
+    "motion": "system",
     "widgetPct": 100,
     "locked": false,
     "autostart": true,
@@ -11,6 +16,7 @@
     "dockGap": 12,
     "dockMagnify": true,
     "dockScreens": "primary",
+    "dockHide": "maximized",
     "searchHotkey": true,
     "windowGap": 10,
     "aircraft": {
@@ -30,6 +36,23 @@
       "kind": "explorer"
     },
     "filesInDock": false
+  },
+  "appearance": {
+    "accent": {
+      "light": {
+        "accent": "#d6543d",
+        "ink": "#ffffff",
+        "hover": "#c4442e",
+        "adjusted": false
+      },
+      "dark": {
+        "accent": "#f27a63",
+        "ink": "#250e0a",
+        "hover": "#e06a54",
+        "adjusted": false
+      }
+    },
+    "systemAccent": null
   },
   "tiles": [
     {
@@ -111,7 +134,8 @@
           "kind": "reading"
         }
       }
-    ]
+    ],
+    "panel": null
   },
   "dock": {
     "items": [
@@ -165,9 +189,6 @@
   },
   "search": {
     "hotkey": "off"
-  },
-  "windows": {
-    "taken": []
   },
   "widgets": {},
   "appVersion": "0.1.0",

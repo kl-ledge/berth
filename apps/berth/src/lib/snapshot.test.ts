@@ -71,7 +71,33 @@ test("the fixture carries an empty bar with an unknown network and a brightness 
     tray: { pinned: [], hidden: [] },
     status: { volume: null, network: { kind: "unknown" }, battery: null, ...controlFields },
     brightness: [{ monitor: "primary", brightness: { kind: "reading" } }],
+    panel: null,
   });
+});
+
+test("isSnapshot checks the open bar panel", () => {
+  const withPanel = (panel: unknown) => ({ ...fixture, bar: { ...fixture.bar, panel } });
+  for (const target of [
+    { kind: "berthMenu" },
+    { kind: "appMenu", index: 2 },
+    { kind: "windowMenu" },
+    { kind: "help" },
+    { kind: "tray" },
+    { kind: "control" },
+    { kind: "clock" },
+  ]) {
+    expect(isSnapshot(withPanel({ monitor: "a", target }))).toBe(true);
+  }
+  expect(isSnapshot(withPanel(null))).toBe(true);
+  for (const bad of [
+    undefined,
+    { monitor: "a", target: { kind: "dock" } },
+    { monitor: "a", target: { kind: "appMenu" } },
+    { monitor: 1, target: { kind: "help" } },
+    { monitor: "a" },
+  ]) {
+    expect(isSnapshot(withPanel(bad))).toBe(false);
+  }
 });
 
 test("isSnapshot checks the control center's readouts and brightness", () => {
@@ -115,6 +141,7 @@ test("isSnapshot accepts a bar with an app and tray icons", () => {
       ...controlFields,
     },
     brightness: [],
+    panel: null,
   };
   expect(isSnapshot({ ...fixture, bar })).toBe(true);
   expect(isSnapshot({ ...fixture, bar: { ...bar, tray: { pinned: [{ key: 1 }], hidden: [] } } })).toBe(false);
@@ -130,7 +157,7 @@ test("the fixture carries a dock of two pinned apps, a separator and a running a
     ["separator", false],
     ["Terminal", false, true, true],
   ]);
-  expect(fixture.settings).toMatchObject({ dockPct: 100, dockGap: 12, dockMagnify: true, dockScreens: "primary" });
+  expect(fixture.settings).toMatchObject({ dockPct: 100, dockGap: 12, dockMagnify: true, dockScreens: "primary", theme: "auto" });
 });
 
 test("isSnapshot rejects a malformed dock", () => {
@@ -169,4 +196,53 @@ test("isSnapshot rejects a dock app without files", () => {
   const without: Record<string, unknown> = { ...first };
   delete without.files;
   expect(isSnapshot({ ...fixture, dock: { ...fixture.dock, items: [without, ...rest] } })).toBe(false);
+});
+
+test("isSnapshot rejects a malformed appearance", () => {
+  expect(isSnapshot({ ...fixture, appearance: undefined })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { accent: { light: fixture.appearance.accent.light } } })).toBe(false);
+  const bad = { ...fixture.appearance.accent.dark, accent: "red" };
+  expect(isSnapshot({ ...fixture, appearance: { accent: { ...fixture.appearance.accent, dark: bad } } })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { accent: fixture.appearance.accent } })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: "red" } })).toBe(false);
+  // Both themes' shade of the Windows accent, not the light one alone.
+  expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: "#c21c14" } })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: { light: "#c21c14" } } })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: { light: "#c21c14", dark: "red" } } })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: { light: "#c21c14", dark: "#f38064" } } })).toBe(true);
+});
+
+test("isSnapshot knows the five presets, Windows and the free colour, not the retired accents", () => {
+  for (const accent of ["coral", "amber", "sage", "blue", "lavender", "windows", "custom"]) {
+    expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, accent } })).toBe(true);
+  }
+  for (const accent of ["lagoon", "rose", "graphite"]) {
+    expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, accent } })).toBe(false);
+  }
+});
+
+test("the fixture is opaque at Transparence 0, and isSnapshot rejects the liquid surface", () => {
+  expect([fixture.settings.glassPct, fixture.settings.surface]).toEqual([0, "opaque"]);
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, surface: "translucent" } })).toBe(true);
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, surface: "liquid" } })).toBe(false);
+});
+
+test("isSnapshot rejects a glass that is not a number", () => {
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, glassPct: "100" } })).toBe(false);
+});
+
+test("the fixture's dock hides before a maximized window, and isSnapshot rejects an unknown mode", () => {
+  expect(fixture.settings.dockHide).toBe("maximized");
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, dockHide: "never" } })).toBe(false);
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, dockHide: undefined } })).toBe(false);
+});
+
+test("the fixture's motion is Comme Windows, and isSnapshot rejects an unknown one", () => {
+  expect(fixture.settings.motion).toBe("system");
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, motion: "fast" } })).toBe(false);
+});
+
+test("isSnapshot rejects an unknown accent or a bad custom colour", () => {
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, accent: "neon" } })).toBe(false);
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, accentCustom: "blue" } })).toBe(false);
 });

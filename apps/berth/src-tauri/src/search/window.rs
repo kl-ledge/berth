@@ -141,6 +141,20 @@ pub fn hide(app: &AppHandle) {
     }
 }
 
+/// Dresses the search window's glass again in the forced theme, after the Theme setting
+/// changed; bare, it is left as it is. Main thread only.
+pub fn redress(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(SEARCH_LABEL) else {
+        return;
+    };
+    if !glass(app) {
+        return;
+    }
+    if let Ok(handle) = windows::native_handle(&window) {
+        surface::wear(handle, Some(Corners::Round), surface::forced_theme());
+    }
+}
+
 /// The card height the view reports, bounded; a value that is not a number gives the
 /// field's height.
 pub fn card_height(height: f64) -> f64 {
@@ -167,8 +181,7 @@ pub fn follow(app: &AppHandle, surface: Surface) {
         return;
     };
     let worn = glass(app);
-    // The search window has no panel area that would grow it, unlike a bar.
-    let Some(on) = glass_change(worn, surface, false) else {
+    let Some(on) = glass_change(worn, surface) else {
         return;
     };
     let handle = match windows::native_handle(&window) {
@@ -178,7 +191,11 @@ pub fn follow(app: &AppHandle, surface: Surface) {
             return;
         }
     };
-    if !surface::wear(handle, on.then_some(Corners::Round), surface::bench_theme()) {
+    if !surface::wear(
+        handle,
+        on.then_some(Corners::Round),
+        surface::forced_theme(),
+    ) {
         return;
     }
     app.state::<SearchState>().lock().glass = on;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { fake, openMenu, renderBar, resetFake, snapshotOf } from "./testing";
+import { fake, renderBar, resetFake, snapshotOf, withPanel } from "./testing";
 
 type Handler = (event: { payload: unknown }) => void;
 let pushSnapshot: Handler | undefined;
@@ -47,33 +47,10 @@ test("the bar window takes its surface from the snapshot", async () => {
 
 test("the bar follows a surface change without a relaunch", async () => {
   await renderBar();
-  publish("liquid");
-  await waitFor(() => expect(document.documentElement.dataset.surface).toBe("liquid"));
   publish("translucent");
   await waitFor(() => expect(document.documentElement.dataset.surface).toBe("translucent"));
-});
-
-test("an open panel switches surface with the bar and stays open", async () => {
-  await renderBar();
-  const menu = await openMenu("Menu Berth");
-  expect(menu.classList.contains("berth-popup")).toBe(true);
-  publish("liquid");
-  await waitFor(() => expect(document.documentElement.dataset.surface).toBe("liquid"));
-  expect(screen.getByRole("menu")).toBe(menu);
-});
-
-test("the menus and the control center wear the same panel material in every surface", async () => {
-  await renderBar();
-  expect((await openMenu("Menu Berth")).classList.contains("berth-panel")).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: "Menu Berth" }));
-  fireEvent.click(screen.getByRole("button", { name: /^Centre de contrôle/ }));
-  const panel = screen.getByRole("dialog", { name: "Centre de contrôle" });
-  for (const surface of ["liquid", "translucent", "opaque"]) {
-    publish(surface);
-    await waitFor(() => expect(document.documentElement.dataset.surface).toBe(surface));
-    expect(screen.getByRole("dialog")).toBe(panel);
-    expect(panel.classList.contains("berth-panel")).toBe(true);
-  }
+  publish("opaque");
+  await waitFor(() => expect(document.documentElement.dataset.surface).toBe("opaque"));
 });
 
 /** Rust reports whether this bar wears the acrylic, as `dress` does. */
@@ -93,15 +70,22 @@ test("without the acrylic the strip stands on its full base", async () => {
   expect(stripOf(container).dataset.glass).toBeUndefined();
 });
 
-test("after a panel closes the strip stays on its full base until the acrylic is back", async () => {
+test("the strip keeps its glass while a panel is open under it", async () => {
   fake.glass = true;
   const { container } = await renderBar();
   await waitFor(() => expect(stripOf(container).dataset.glass).toBe("on"));
-  await openMenu("Menu Berth");
+  act(() => pushSnapshot?.({ payload: snapshotOf(withPanel({ kind: "berthMenu" })) }));
+  expect(screen.getByRole("button", { name: "Menu Berth" }).getAttribute("aria-expanded")).toBe("true");
+  expect(stripOf(container).dataset.glass).toBe("on");
+  // The panel is drawn in its own window: none in the bar's.
+  expect(document.querySelector(".berth-panel")).toBeNull();
+});
+
+test("the strip goes to its full base whenever Rust takes its acrylic off", async () => {
+  fake.glass = true;
+  const { container } = await renderBar();
+  await waitFor(() => expect(stripOf(container).dataset.glass).toBe("on"));
   reportGlass(false);
-  expect(stripOf(container).dataset.glass).toBeUndefined();
-  fireEvent.click(screen.getByRole("button", { name: "Menu Berth" }));
-  expect(screen.queryByRole("menu")).toBeNull();
   expect(stripOf(container).dataset.glass).toBeUndefined();
   reportGlass(true);
   expect(stripOf(container).dataset.glass).toBe("on");

@@ -1,8 +1,9 @@
 //! Volume, audio outputs, network and battery, from berth-shell's [`StatusWatcher`] to the core.
 //!
 //! Each reading becomes a [`StatusView`] on the watcher thread, which takes the core lock
-//! for `set_status` alone and posts the publication. It reads nothing itself.
+//! for `set_status` and `set_system_accent` alone and posts the publication. It reads nothing itself.
 
+use berth_core::appearance::accent::Rgb;
 use berth_core::bar::{BatteryView, NetworkView, OutputView, StatusView, Toggle, VolumeView};
 use berth_shell::{Network, StatusWatcher, SystemStatus};
 use tauri::{AppHandle, Manager};
@@ -15,10 +16,12 @@ use crate::log;
 pub fn start(app: &AppHandle) {
     let handle = app.clone();
     let spawned = StatusWatcher::spawn(move |status| {
-        handle
-            .state::<Shared>()
-            .lock()
-            .set_status(status_view(status));
+        let accent = status.accent.map(accent_palette);
+        let shared = handle.state::<Shared>();
+        let mut core = shared.lock();
+        core.set_system_accent(accent);
+        core.set_status(status_view(status));
+        drop(core);
         sync_and_publish_later(&handle);
     });
     match spawned {
@@ -27,6 +30,11 @@ pub fn start(app: &AppHandle) {
         }
         Err(e) => log::line(&format!("status: watcher not started: {e}")),
     }
+}
+
+/// The shell's accent slots as the core's colours.
+fn accent_palette(slots: [[u8; 3]; 8]) -> [Rgb; 8] {
+    slots.map(|[r, g, b]| Rgb(r, g, b))
 }
 
 /// The core's view of a reading.
@@ -86,7 +94,16 @@ mod tests {
             bluetooth: None,
             dark_mode: None,
             dnd: None,
+            accent: None,
         }
+    }
+
+    #[test]
+    fn the_shell_palette_becomes_core_colours() {
+        let slots = std::array::from_fn(|i| [i as u8, 10 + i as u8, 20 + i as u8]);
+        let palette = accent_palette(slots);
+        assert_eq!(palette[0], Rgb(0, 10, 20));
+        assert_eq!(palette[7], Rgb(7, 17, 27));
     }
 
     #[test]

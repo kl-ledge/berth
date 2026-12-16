@@ -18,6 +18,10 @@ vi.mock("@tauri-apps/api/event", () => ({
   },
 }));
 
+vi.mock("@tauri-apps/api/webviewWindow", () => ({
+  getCurrentWebviewWindow: () => ({ listen: () => Promise.resolve(() => undefined) }),
+}));
+
 import { MenuWindow } from "./MenuWindow";
 
 beforeEach(() => {

@@ -1,8 +1,9 @@
 //! Commands of the desktop tiles: placement, scale, weather and media.
 
+use berth_core::appearance::accent::AccentChoice;
 use berth_core::core::Refusal;
 use berth_core::layout::{InstanceId, Size, WidgetKind};
-use berth_core::settings::{Place, Surface};
+use berth_core::settings::{Motion, Place, ThemeChoice};
 use berth_shell::MediaWatcher;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -56,11 +57,51 @@ pub async fn set_locked(app: AppHandle, locked: bool) -> Result<(), Refusal> {
     })
 }
 
-/// Sets the tile surface style.
+/// Sets the theme of Berth's windows; Windows' own theme is never touched.
 #[tauri::command]
-pub async fn set_surface(app: AppHandle, surface: Surface) -> Result<(), Refusal> {
+pub async fn set_theme(app: AppHandle, theme: ThemeChoice) -> Result<(), Refusal> {
     app::intent(&app, |core| {
-        core.set_surface(surface);
+        core.set_theme(theme);
+        Ok(())
+    })
+}
+
+/// Sets Berth's accent colour; Windows' own is never touched.
+#[tauri::command]
+pub async fn set_accent(app: AppHandle, accent: AccentChoice) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_accent(accent);
+        Ok(())
+    })
+}
+
+/// Sets the free colour behind the « Personnalisée » accent.
+///
+/// # Errors
+///
+/// [`Refusal::BadColour`] when `hex` is not `#rrggbb`; nothing changes then.
+#[tauri::command]
+pub async fn set_accent_custom(app: AppHandle, hex: String) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_accent_custom(&hex).map_err(|_| Refusal::BadColour)
+    })
+}
+
+/// Sets the « Transparence » slider in percent, `0..=100` (clamped by the core): 0 is
+/// opaque, above it glass. Crossing 0 re-dresses every window at the sync after the intent.
+#[tauri::command]
+pub async fn set_glass_pct(app: AppHandle, pct: u16) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_glass_pct(pct);
+        Ok(())
+    })
+}
+
+/// Sets how much Berth's windows move: as Windows says, reduced, or none.
+#[tauri::command]
+pub async fn set_motion(app: AppHandle, motion: Motion) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_motion(motion);
         Ok(())
     })
 }

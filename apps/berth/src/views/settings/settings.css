@@ -2,16 +2,10 @@
    berth-proto-clair.dc.html (light): card 780 × 500, sidebar 208, groups radius 12. */
 :root[data-theme="dark"] {
   --set-group: #f3eee60a;
-  --set-wall: #3a2620;
-  --set-wall2: #5a3026;
-  --set-window: #191612;
 }
 
 :root[data-theme="light"] {
   --set-group: #251e1408;
-  --set-wall: #ecd3c8;
-  --set-wall2: #e2ad9d;
-  --set-window: #efebe5;
 }
 
 .berth-settings {
@@ -24,6 +18,30 @@
   overflow: hidden;
   background: var(--at-card);
   border: 1px solid var(--at-line2);
+}
+
+/* Surfaces (ADR 0004): the settings window wears the « Transparence » glass as the popups
+   do (Rust's `popup.rs`). While Rust reports it on (`data-glass`), the window is the card
+   alone at DWM's 8 px corner, and the card wears the tiles' fill; the sidebar becomes a wash
+   of the ink over it instead of the solid pane, and the groups are washes already
+   (`--set-group`). Without the glass the card stays as it was. */
+.berth-settings[data-glass="on"] {
+  border-radius: var(--glass-radius, 8px);
+}
+
+:root[data-surface="translucent"] .berth-settings[data-glass="on"] {
+  background: var(--translucent-fill);
+}
+
+:root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-set-side {
+  background: color-mix(in oklab, var(--at-ink) 4%, transparent);
+}
+
+/* Transparency effects off: DWM draws the acrylic's flat colour, the card its full base. */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-surface="translucent"] .berth-settings[data-glass="on"] {
+    background: var(--at-card);
+  }
 }
 
 /* Only the element under the pointer drags the window (Tauri), so its children let the press through. */
@@ -84,7 +102,7 @@
 }
 
 .berth-nv:hover {
-  background: var(--at-raise);
+  background: var(--at-wash);
 }
 
 .berth-nv svg,
@@ -136,7 +154,7 @@
 }
 
 .berth-set-close:hover {
-  background: var(--at-raise);
+  background: color-mix(in oklab, var(--at-ink) 8%, transparent);
 }
 
 .berth-set-head {
@@ -207,11 +225,45 @@
 
 /* « Configuration » under Widgets: one smaller, indented entry per widget that has settings. */
 .berth-nv-section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
   padding: 6px 10px 2px 30px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
   font-size: 11px;
   line-height: 16px;
   letter-spacing: 0.02em;
   color: var(--at-ink2);
+}
+
+.berth-nv-section:hover {
+  color: var(--at-ink);
+}
+
+.berth-nv-chevron {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.berth-nv-section[aria-expanded="true"] .berth-nv-chevron {
+  transform: rotate(90deg);
+}
+
+/* Movement only under the « full » motion setting; otherwise the chevron turns instantly. */
+[data-motion="full"] .berth-nv-chevron {
+  transition: transform 160ms ease;
+}
+
+#berth-nv-config[hidden] {
+  display: none;
 }
 
 .berth-nv-sub {

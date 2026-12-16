@@ -1,13 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "preview",
-  "description": "The dock's preview panel alone: it reads its content and the snapshot, listens to Berth's events, fetches the application's icon, says once it is drawn, and brings forward or closes one of the windows it shows.",
+  "description": "The dock's preview panel alone: it reads its content and the snapshot, listens to Berth's events, asks whether its glass is on, fetches the application's icon, says once it is drawn, and brings forward or closes one of the windows it shows.",
   "windows": ["preview"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "allow-get-snapshot",
     "allow-dock-icon",
+    "allow-popup-glass",
     "allow-preview-content",
     "allow-preview-ready",
     "allow-preview-activate",

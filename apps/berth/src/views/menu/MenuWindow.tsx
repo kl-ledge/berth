@@ -1,7 +1,12 @@
 import { listen } from "@tauri-apps/api/event";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { intents, type MenuTarget } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
+import { glassRadius, POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
+import { useGlass } from "../../lib/useGlass";
+import { useRootMotion } from "../../lib/motion";
+import { useRootTheme } from "../../lib/theme";
+import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { ContextMenu } from "./ContextMenu";
 import { DockBackgroundMenu, DockMenu } from "./DockMenu";
@@ -45,12 +50,20 @@ function menuOf(snapshot: Snapshot, { target, count }: Opening, onReady: () => v
  * app's menu once its windows are listed), the view asks to be shown for it with its
  * card's size, so the previous menu never flashes and the window fits the card. Rust
  * shows only the latest opening and answers an older target with {@link MENU_EVENT}
- * again (an event can be sent before the view listens).
+ * again (an event can be sent before the view listens). The card wears the snapshot's
+ * surface; under glass it is see-through only while Rust reports the window's glass on
+ * ({@link POPUP_GLASS_EVENT}), so it never shows the raw desktop behind it.
  * @param props - `target` of the first opening.
  * @returns The menu of the latest opening.
  */
 export function MenuWindow({ target }: { target: MenuTarget }) {
   const snapshot = useSnapshot();
+  useRootSurface(snapshot?.settings.surface);
+  useRootTheme(snapshot?.settings.theme);
+  useRootAccent(snapshot?.appearance.accent);
+  useRootGlass(snapshot?.settings.glassPct);
+  useRootMotion(snapshot?.settings.motion);
+  const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [opening, setOpening] = useState<Opening>({ target, count: 0 });
   // Rust may answer `show_menu` with an opening event: it must find the listener in place.
   const [listening, setListening] = useState(false);
@@ -84,5 +97,9 @@ export function MenuWindow({ target }: { target: MenuTarget }) {
     void intents.showMenu(opening.target, size).catch((error: unknown) => console.error("show_menu failed", error));
   }, [opening, final, listening]);
 
-  return <div ref={frame}>{drawn?.menu}</div>;
+  return (
+    <div ref={frame} data-glass={glass ? "on" : undefined} style={{ "--glass-radius": glassRadius(100) } as CSSProperties}>
+      {drawn?.menu}
+    </div>
+  );
 }

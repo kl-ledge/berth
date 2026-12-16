@@ -1,125 +1,93 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { AppWindowItem } from "../../lib/ipc";
-import { fake, openMenu, renderBar, resetFake, sentBy } from "./testing";
+import type { PanelTarget } from "../../lib/snapshot";
+import { fake, MONITOR, panelCalls, renderBar, resetFake, snapshotOf, TRAY, withPanel } from "./testing";
+import { PANEL_WALK_EVENT } from "./useBarPanel";
 
+type Handler = (event: { payload: unknown }) => void;
+let pushSnapshot: Handler | undefined;
+/** The bar window's own listeners, by event name. */
+const windowEvents = new Map<string, Handler>();
 const invoke = vi.fn();
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (_name: string, handler: Handler) => {
+    pushSnapshot = handler;
+    return Promise.resolve(() => undefined);
+  },
+}));
 vi.mock("@tauri-apps/api/webviewWindow", () => ({
-  getCurrentWebviewWindow: () => ({ listen: () => Promise.resolve(() => undefined) }),
+  getCurrentWebviewWindow: () => ({
+    listen: (name: string, handler: Handler) => {
+      windowEvents.set(name, handler);
+      return Promise.resolve(() => undefined);
+    },
+  }),
 }));
 
-beforeEach(() => resetFake(invoke));
+beforeEach(() => {
+  resetFake(invoke);
+  windowEvents.clear();
+  fake.bar = { ...fake.bar, tray: TRAY };
+});
 afterEach(cleanup);
 
-const sent = () => sentBy(invoke);
+/** The `open_panel` call for `target` from the keyboard, at `anchorX`. */
+const opened = (target: PanelTarget, anchorX: number, focusFirst = true) => ["open_panel", { monitor: MONITOR, target, anchorX, focusFirst }];
 
-/** The `bar_panel` calls so far. */
-const panelCalls = () => sent().filter((call) => call[0] === "bar_panel");
-
-test("Escape closes the menu, a second click on its button too", async () => {
+test("Enter, Space and ↓ on a menu button open its panel with the first item focused", async () => {
   await renderBar();
-  const menu = await openMenu("Menu Berth");
-  fireEvent.keyDown(menu, { key: "Escape" });
-  expect(screen.queryByRole("menu")).toBeNull();
-  await openMenu("Menu Berth");
-  fireEvent.click(screen.getByRole("button", { name: "Menu Berth" }));
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(sent().filter((call) => call[0] === "bar_panel")).toEqual([
-    ["bar_panel", { open: true }],
-    ["bar_panel", { open: false }],
-    ["bar_panel", { open: true }],
-    ["bar_panel", { open: false }],
+  const berth = screen.getByRole("button", { name: "Menu Berth" });
+  // Enter and Space reach a button as a click without a pointer position: detail 0.
+  fireEvent.click(berth, { detail: 0 });
+  fireEvent.keyDown(berth, { key: "ArrowDown" });
+  fireEvent.keyDown(berth, { key: "ArrowUp" });
+  fireEvent.click(berth, { detail: 1 });
+  expect(panelCalls(invoke)).toEqual([opened({ kind: "berthMenu" }, 8), opened({ kind: "berthMenu" }, 8), opened({ kind: "berthMenu" }, 8, false)]);
+});
+
+test("↓ opens the control center, the clock panel and the tray list too; an empty tray opens nothing", async () => {
+  await renderBar();
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Centre de contrôle/ }), { key: "ArrowDown" });
+  fireEvent.keyDown(screen.getByRole("button", { name: /\d\d:\d\d/ }), { key: "ArrowDown" });
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Icônes masquées/ }), { key: "ArrowDown" });
+  expect(panelCalls(invoke).map((call) => (call[1] as { target: PanelTarget }).target.kind)).toEqual(["control", "clock", "tray"]);
+  expect(panelCalls(invoke).every((call) => (call[1] as { focusFirst: boolean }).focusFirst)).toBe(true);
+  cleanup();
+  invoke.mockClear();
+  fake.bar = { ...fake.bar, tray: { pinned: [...TRAY.pinned, ...TRAY.hidden], hidden: [] } };
+  await renderBar();
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Icônes masquées/ }), { key: "ArrowDown" });
+  fireEvent.click(screen.getByRole("button", { name: /^Icônes masquées/ }), { detail: 0 });
+  expect(panelCalls(invoke)).toEqual([]);
+});
+
+/** Rust relays ← or → from the panel to this bar. */
+const walk = (target: PanelTarget, step: 1 | -1) => act(() => windowEvents.get(PANEL_WALK_EVENT)?.({ payload: { target, step } }));
+
+test("← and → from the panel open the neighbouring menu at its button, wrapping", async () => {
+  await renderBar();
+  act(() => pushSnapshot?.({ payload: snapshotOf(withPanel({ kind: "berthMenu" })) }));
+  walk({ kind: "berthMenu" }, 1);
+  walk({ kind: "berthMenu" }, -1);
+  walk({ kind: "help" }, 1);
+  walk({ kind: "appMenu", index: 0 }, 1);
+  expect(panelCalls(invoke).map((call) => (call[1] as { target: PanelTarget }).target)).toEqual([
+    { kind: "appMenu", index: 0 },
+    { kind: "help" },
+    { kind: "berthMenu" },
+    { kind: "windowMenu" },
   ]);
+  expect(panelCalls(invoke).every((call) => (call[1] as { focusFirst: boolean }).focusFirst)).toBe(true);
 });
 
-test("the window losing the keyboard closes the menu", async () => {
+test("on the desktop the Berth menu has no neighbour, and the right side's panels walk nowhere", async () => {
+  fake.bar = { ...fake.bar, app: null };
   await renderBar();
-  await openMenu("Menu Berth");
-  act(() => {
-    window.dispatchEvent(new Event("blur"));
-  });
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(sent().at(-1)).toEqual(["bar_panel", { open: false }]);
-});
-
-test("arrows move within a menu, left and right move between menus", async () => {
-  await renderBar();
-  fireEvent.keyDown(screen.getByRole("button", { name: "Menu Berth" }), { key: "ArrowDown" });
-  const menu = await screen.findByRole("menu");
-  expect(document.activeElement?.textContent).toBe("À propos de Berth");
-  fireEvent.keyDown(menu, { key: "ArrowDown" });
-  expect(document.activeElement?.textContent).toBe("Réglages de Berth…");
-  fireEvent.keyDown(menu, { key: "ArrowUp" });
-  fireEvent.keyDown(menu, { key: "ArrowUp" });
-  expect(document.activeElement?.textContent).toBe("Quitter Berth");
-  fireEvent.keyDown(menu, { key: "ArrowRight" });
-  expect(screen.getByRole("menu", { name: "Bloc-notes" })).toBeTruthy();
-  expect(document.activeElement?.textContent).toBe("Réduire");
-  fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowLeft" });
-  fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowLeft" });
-  expect(screen.getByRole("menu", { name: "Aide" })).toBeTruthy();
-});
-
-test("« Fenêtre » from the keyboard focuses the first window once the list arrives", async () => {
-  fake.windows = [{ id: 4, title: "notes.txt - Bloc-notes", current: true }];
-  let resolve: (list: AppWindowItem[]) => void = () => undefined;
-  fake.windowsReply = () => new Promise((done) => (resolve = done));
-  await renderBar();
-  fireEvent.keyDown(screen.getByRole("button", { name: "Fenêtre" }), { key: "ArrowDown" });
-  const menu = await screen.findByRole("menu");
-  expect(document.activeElement).toBe(menu);
-  await act(async () => resolve(fake.windows));
-  expect(document.activeElement?.textContent).toBe("notes.txt - Bloc-notes");
-  fireEvent.keyDown(menu, { key: "Escape" });
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(panelCalls()).toEqual([
-    ["bar_panel", { open: true }],
-    ["bar_panel", { open: false }],
-  ]);
-});
-
-test("Escape closes « Fenêtre » while its list is still loading", async () => {
-  fake.windowsReply = () => new Promise(() => undefined);
-  await renderBar();
-  fireEvent.keyDown(screen.getByRole("button", { name: "Fenêtre" }), { key: "ArrowDown" });
-  const menu = await screen.findByRole("menu");
-  expect(document.activeElement).toBe(menu);
-  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(panelCalls().at(-1)).toEqual(["bar_panel", { open: false }]);
-});
-
-test("« Aucune fenêtre » takes the focus from the keyboard and Escape still closes", async () => {
-  await renderBar();
-  fireEvent.keyDown(screen.getByRole("button", { name: "Fenêtre" }), { key: "ArrowDown" });
-  await screen.findByText("Aucune fenêtre");
-  expect(document.activeElement?.textContent).toBe("Aucune fenêtre");
-  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
-  expect(screen.queryByRole("menu")).toBeNull();
-});
-
-test("a disabled item is reached by the arrows and does nothing on Enter", async () => {
-  fake.binEmpty = true;
-  await renderBar();
-  fireEvent.keyDown(screen.getByRole("button", { name: "Menu Berth" }), { key: "ArrowDown" });
-  const menu = await screen.findByRole("menu");
-  await waitFor(() => expect(invoke).toHaveBeenCalledWith("recycle_bin_is_empty"));
-  for (let i = 0; i < 4; i++) fireEvent.keyDown(menu, { key: "ArrowDown" });
-  expect(document.activeElement?.textContent).toBe("Vider la Corbeille…");
-  expect(document.activeElement?.getAttribute("aria-disabled")).toBe("true");
-  fireEvent.keyDown(menu, { key: "Enter" });
-  expect(invoke).not.toHaveBeenCalledWith("session_action", { action: "emptyRecycleBin" });
-  expect(screen.getByRole("menu")).toBeTruthy();
-});
-
-test("Tab closes the menu", async () => {
-  await renderBar();
-  const menu = await openMenu("Menu Berth");
-  fireEvent.keyDown(menu, { key: "Tab" });
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(panelCalls().at(-1)).toEqual(["bar_panel", { open: false }]);
+  walk({ kind: "berthMenu" }, 1);
+  walk({ kind: "clock" }, -1);
+  walk({ kind: "tray" }, 1);
+  expect(panelCalls(invoke)).toEqual([]);
 });

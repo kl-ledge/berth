@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { intents } from "../../lib/ipc";
-import { useRootSurface } from "../../lib/surface";
+import { useRootGlass, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
+import { useRootMotion } from "../../lib/motion";
+import { useRootTheme } from "../../lib/theme";
+import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { Loupe } from "./glyphs";
 import { optionId, ResultList } from "./ResultList";
@@ -30,7 +33,12 @@ export function SearchWindow() {
   const field = useRef<HTMLInputElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const listId = useId();
-  useRootSurface(useSnapshot()?.settings.surface);
+  const snapshot = useSnapshot();
+  useRootSurface(snapshot?.settings.surface);
+  useRootTheme(snapshot?.settings.theme);
+  useRootAccent(snapshot?.appearance.accent);
+  useRootGlass(snapshot?.settings.glassPct);
+  useRootMotion(snapshot?.settings.motion);
   const glass = useGlass(SEARCH_GLASS_EVENT, intents.searchGlass);
 
   useEffect(() => {

@@ -1,0 +1,16 @@
+/* The bar's panels in the panel window (spec § 7): the card sits at (8, 0), and the
+   window, which Rust fits to the card (`panel_rect`), keeps 8 px on each side and 28 px
+   below for its shadow. Under glass the window is the card alone: the card sits at its
+   corner, rounded like DWM rounds the window (`--glass-radius`), without a drop shadow
+   (berth.css). The cards' own rules (bar.css, menu.css, tray.css, control.css,
+   clock.css) give their material, padding and width. */
+.berth-panel-window .berth-panel {
+  position: fixed;
+  left: 8px;
+  top: 0;
+}
+
+.berth-panel-window[data-glass="on"] .berth-panel {
+  left: 0;
+  border-radius: var(--glass-radius, 8px);
+}

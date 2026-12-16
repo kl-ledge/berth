@@ -2,8 +2,10 @@
 //!
 //! These intents never touch the layout lock: it guards widgets only.
 
+use crate::appearance::accent::Rgb;
 use crate::bar::{
-    bar_rect, open_rect, Brightness, MonitorBrightness, Observation, StatusView, TrayIcon, TrayKey,
+    bar_rect, BarPanelView, Brightness, MonitorBrightness, Observation, StatusView, TrayIcon,
+    TrayKey,
 };
 use crate::layout::{MonitorId, Rect, WidgetKind};
 use crate::settings::{bar_widgets, BAR_PCT_MAX, BAR_PCT_MIN};
@@ -18,9 +20,6 @@ pub struct BarPlacement {
     pub monitor: MonitorId,
     /// The bar's rectangle in physical pixels.
     pub rect: Rect,
-    /// The window's rectangle while a panel is open: the bar extended downwards. Only
-    /// the window grows; the reservation stays [`BarPlacement::rect`].
-    pub open_rect: Rect,
     /// False while a fullscreen window covers the monitor and the setting
     /// asks the bar to step aside.
     pub visible: bool,
@@ -34,7 +33,6 @@ impl Core {
             .map(|m| BarPlacement {
                 monitor: m.id.clone(),
                 rect: bar_rect(m, self.settings.bar_pct),
-                open_rect: open_rect(m, self.settings.bar_pct),
                 visible: !(self.settings.fullscreen_hides_bar
                     && self.fullscreen.is_fullscreen(&m.id)),
             })
@@ -72,6 +70,11 @@ impl Core {
         self.active_app = app;
     }
 
+    /// Records the open bar panel; `None` once it closed.
+    pub fn set_bar_panel(&mut self, panel: Option<BarPanelView>) {
+        self.bar_panel = panel;
+    }
+
     /// Replaces the icons present in the notification area.
     pub fn set_tray(&mut self, icons: Vec<TrayIcon>) {
         self.tray = icons;
@@ -93,6 +96,18 @@ impl Core {
     /// Stores the readouts the status area and the control center show.
     pub fn set_status(&mut self, status: StatusView) {
         self.status = status;
+    }
+
+    /// Stores the Windows accent palette the « Windows » accent resolves from (slots as
+    /// `AccentPalette` holds them, see `appearance::accent::resolve`); `None` when it could
+    /// not be read.
+    pub fn set_system_accent(&mut self, palette: Option<[Rgb; 8]>) {
+        self.system_accent = palette;
+    }
+
+    /// The Windows accent palette last stored, if any.
+    pub fn system_accent(&self) -> Option<&[Rgb; 8]> {
+        self.system_accent.as_ref()
     }
 }
 

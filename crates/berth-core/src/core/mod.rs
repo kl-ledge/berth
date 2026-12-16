@@ -10,6 +10,8 @@ mod bar;
 #[cfg(test)]
 mod bar_tests;
 mod dock;
+#[cfg(test)]
+mod dock_hide_tests;
 mod dock_layout;
 #[cfg(test)]
 mod dock_tests;
@@ -28,19 +30,23 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
+use crate::appearance::accent::{self, parse_hex, AccentChoice, Rgb};
 use crate::bar::{
-    tray_view, Fullscreen, MonitorBrightness, NetworkView, StatusView, Toggle, TrayIcon,
+    tray_view, BarPanelView, Fullscreen, MonitorBrightness, NetworkView, StatusView, Toggle,
+    TrayIcon,
 };
 use crate::dock::{normalize, AppKey, DockEntry, RunningApp};
 use crate::layout::{
     fits, grid_of, is_free, nearest_free, primary_of, resolve, Cell, Grid, Instance, InstanceId,
-    MonitorId, MonitorInfo, Placed, Size, WidgetKind,
+    MonitorId, MonitorInfo, Placed, Rect, Size, WidgetKind,
 };
 use crate::media::MediaState;
-use crate::placement::PlaceKey;
-use crate::settings::{Settings, Surface, WIDGET_PCT_MAX, WIDGET_PCT_MIN};
+use crate::settings::{
+    Motion, Settings, ThemeChoice, GLASS_PCT_MAX, GLASS_PCT_MIN, WIDGET_PCT_MAX, WIDGET_PCT_MIN,
+};
 use crate::snapshot::{
-    BarView, HotkeyState, SearchView, SettingsView, Snapshot, TileView, WindowsView,
+    BarView, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance, SystemAccent,
+    TileView,
 };
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
@@ -91,6 +97,9 @@ pub enum Refusal {
     /// The Files slot is not an app to unpin; it is hidden from the settings.
     #[error("the Files slot cannot be unpinned")]
     FilesSlot,
+    /// A colour is not `#rrggbb`.
+    #[error("not a #rrggbb colour")]
+    BadColour,
 }
 
 /// The state holder views render from and send intents to.
@@ -103,17 +112,25 @@ pub struct Core {
     media: Option<MediaState>,
     fullscreen: Fullscreen,
     maximized_on: Option<MonitorId>,
-    /// The monitor whose dock the pointer revealed before a maximized window.
-    dock_revealed: Option<MonitorId>,
+    /// The monitors whose dock the pointer revealed, in the order revealed.
+    dock_revealed: Vec<MonitorId>,
+    /// The visible frame of the window in front, Berth's own windows aside, as the app
+    /// last read it; `None` for none, the desktop or a minimized window.
+    front_rect: Option<Rect>,
+    /// Each dock's plate, as its view last reported it: the shell, at rest.
+    dock_plates: Vec<(MonitorId, Rect)>,
     active_app: Option<ActiveApp>,
+    /// The open bar panel, as the app last told it.
+    bar_panel: Option<BarPanelView>,
     tray: Vec<TrayIcon>,
     status: StatusView,
+    /// The Windows accent palette, as the shell last read it.
+    system_accent: Option<[Rgb; 8]>,
     running: Vec<RunningApp>,
     active_key: Option<AppKey>,
     pinned_icons: HashMap<AppKey, String>,
     brightness: Vec<MonitorBrightness>,
     hotkey: HotkeyState,
-    place_keys_taken: Vec<PlaceKey>,
     widget_data: BTreeMap<WidgetKind, serde_json::Value>,
     app_version: String,
     update: UpdateView,
@@ -141,8 +158,11 @@ impl Core {
             media: None,
             fullscreen: Fullscreen::default(),
             maximized_on: None,
-            dock_revealed: None,
+            dock_revealed: Vec::new(),
+            front_rect: None,
+            dock_plates: Vec::new(),
             active_app: None,
+            bar_panel: None,
             tray: Vec::new(),
             status: StatusView {
                 volume: None,
@@ -153,12 +173,12 @@ impl Core {
                 dark_mode: None,
                 dnd: None,
             },
+            system_accent: None,
             running: Vec::new(),
             active_key: None,
             pinned_icons: HashMap::new(),
             brightness: Vec::new(),
             hotkey: HotkeyState::Off,
-            place_keys_taken: Vec::new(),
             widget_data: BTreeMap::new(),
             app_version: app_version.to_owned(),
             update: UpdateView::Idle,
@@ -184,7 +204,7 @@ impl Core {
             &self.settings.instances,
             &self.monitors,
             self.settings.widget_pct,
-            self.settings.surface,
+            self.settings.surface(),
             &self.dock_strips(),
         )
     }
@@ -235,7 +255,12 @@ impl Core {
             .collect();
         Snapshot {
             settings: SettingsView {
-                surface: s.surface,
+                surface: s.surface(),
+                theme: s.theme,
+                accent: s.accent,
+                accent_custom: s.accent_custom.clone(),
+                glass_pct: s.glass_pct,
+                motion: s.motion,
                 widget_pct: s.widget_pct,
                 locked: s.locked,
                 autostart: s.autostart,
@@ -246,6 +271,7 @@ impl Core {
                 dock_gap: s.dock_gap,
                 dock_magnify: s.dock_magnify,
                 dock_screens: s.dock_screens,
+                dock_hide: s.dock_hide,
                 search_hotkey: s.search_hotkey,
                 window_gap: s.window_gap,
                 aircraft: s.aircraft.view(),
@@ -253,6 +279,16 @@ impl Core {
                 bar_widgets: s.bar_widgets.clone(),
                 file_manager: s.file_manager.clone(),
                 files_in_dock: s.dock.contains(&DockEntry::Files),
+            },
+            appearance: SnapshotAppearance {
+                accent: self.resolved_accent(),
+                system_accent: self.system_accent.map(|palette| {
+                    let view = accent::resolve(AccentChoice::Windows, Rgb(0, 0, 0), Some(palette));
+                    SystemAccent {
+                        light: view.light.accent,
+                        dark: view.dark.accent,
+                    }
+                }),
             },
             tiles,
             weather: self.weather.clone(),
@@ -262,13 +298,11 @@ impl Core {
                 tray: tray_view(&self.tray, &s.tray_pinned),
                 status: self.status.clone(),
                 brightness: self.brightness.clone(),
+                panel: self.bar_panel.clone(),
             },
             dock: self.dock_snapshot(),
             search: SearchView {
                 hotkey: self.hotkey,
-            },
-            windows: WindowsView {
-                taken: self.place_keys_taken.clone(),
             },
             widgets: self.widget_data.clone(),
             app_version: self.app_version.clone(),
@@ -293,9 +327,42 @@ impl Core {
         self.settings.locked = locked;
     }
 
-    /// Sets the tile surface style.
-    pub fn set_surface(&mut self, surface: Surface) {
-        self.settings.surface = surface;
+    /// Sets the theme of Berth's windows; Windows' own theme is left alone.
+    pub fn set_theme(&mut self, theme: ThemeChoice) {
+        self.settings.theme = theme;
+    }
+
+    /// Sets the accent colour of Berth's windows.
+    pub fn set_accent(&mut self, accent: AccentChoice) {
+        self.settings.accent = accent;
+    }
+
+    /// Sets the free colour behind the « Personnalisée » accent; stored as lowercase `#rrggbb`.
+    ///
+    /// # Errors
+    ///
+    /// A message when `hex` is not `#rrggbb`; the stored colour is kept.
+    pub fn set_accent_custom(&mut self, hex: &str) -> Result<(), String> {
+        let rgb = parse_hex(hex).ok_or_else(|| format!("not a #rrggbb colour: {hex:?}"))?;
+        self.settings.accent_custom = rgb.hex();
+        Ok(())
+    }
+
+    /// The accent in both themes, from the choice, the free colour and the Windows palette.
+    fn resolved_accent(&self) -> crate::appearance::accent::AccentView {
+        let custom = parse_hex(&self.settings.accent_custom).unwrap_or(Rgb(0xd6, 0x54, 0x3d));
+        accent::resolve(self.settings.accent, custom, self.system_accent)
+    }
+
+    /// Sets the « Transparence » slider, clamped to `0..=100`; 0 makes every window opaque,
+    /// above it glass ([`Settings::surface`]).
+    pub fn set_glass_pct(&mut self, pct: u16) {
+        self.settings.glass_pct = pct.clamp(GLASS_PCT_MIN, GLASS_PCT_MAX);
+    }
+
+    /// Sets how much Berth's windows move.
+    pub fn set_motion(&mut self, motion: Motion) {
+        self.settings.motion = motion;
     }
 
     /// Sets the widget scale, clamped to the allowed range. Stored cells stay.

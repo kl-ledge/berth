@@ -30,23 +30,13 @@
   box-shadow: 0 20px 40px -12px rgba(37, 30, 20, 0.25);
 }
 
-/* Surfaces (ADR 0004). The search card is a window of its own, so it wears Windows'
-   acrylic as the tiles do: while Rust reports it on (`data-glass`), the window is the
-   card alone (berth_core::search::panel_margin), DWM rounds it at 8 px and draws its
-   shadow. Tints are denser than the tiles' so that the second ink reaches 4.5:1 over the
-   worst acrylic measured (lot 1 and R20), sRGB estimate: translucent 92 % (4.62:1 dark,
-   4.80:1 light), liquid light card 92 % (4.82:1), liquid dark #12100c 94 % with the
-   halved sheen (4.65:1). Without the acrylic, translucent stays opaque and liquid wears
-   its dress on the full base, as the bar's panels do (R19). */
-:root {
-  --search-translucent-tint: 92%;
-  --search-liquid-tint: 92%;
-}
-
-:root[data-theme="dark"] {
-  --search-liquid-tint: 94%;
-}
-
+/* Surfaces (ADR 0004). The search card is a window of its own, so it wears the glass as
+   the tiles do: while Rust reports it on (`data-glass`), the window is the card alone
+   (berth_core::search::panel_margin), DWM rounds it at 8 px and draws its shadow. Seen
+   through, it wears the tiles' fill at the same slider value (owner, 2026-12-16), no
+   longer the denser tint measured for its secondary ink (ADR 0004, « Every surface as
+   transparent as the tiles »). Without the glass, the card stays opaque, as the bar's
+   panels do (R19). */
 .berth-search[data-glass="on"] {
   left: 0;
   top: 0;
@@ -56,30 +46,13 @@
 }
 
 :root[data-surface="translucent"] .berth-search[data-glass="on"] {
-  background: color-mix(in oklab, var(--at-card) var(--search-translucent-tint), transparent);
-}
-
-:root[data-surface="liquid"] .berth-search {
-  background: var(--liquid-solid);
-  border-color: var(--liquid-line);
-  box-shadow:
-    var(--liquid-edge),
-    0 20px 40px -12px rgba(0, 0, 0, 0.7);
-}
-
-:root[data-surface="liquid"] .berth-search[data-glass="on"] {
-  background: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--search-liquid-tint), transparent);
-  box-shadow: var(--liquid-edge);
+  background: var(--translucent-fill);
 }
 
 /* Transparency effects off: DWM draws the acrylic's flat colour, the card its full base. */
 @media (prefers-reduced-transparency: reduce) {
   :root[data-surface="translucent"] .berth-search[data-glass="on"] {
     background: var(--at-card);
-  }
-
-  :root[data-surface="liquid"] .berth-search[data-glass="on"] {
-    background: var(--liquid-solid);
   }
 }
 
@@ -161,17 +134,11 @@
 }
 
 .berth-search-row[aria-selected="true"] {
-  background: var(--at-raise);
+  background: var(--at-wash);
 }
 
-/* Under glass the card's colour depends on what lies behind it: the acrylic darkens a light
-   ground until the translucent card meets the opaque --at-raise (bench of issue #34, dark,
-   over a white window: row 53,49,45 on a card at 51,49,44). A wash of the ink sits on the
-   card instead, so the row keeps its step whatever the ground: 10 % lifts a dark card by
-   about 20 levels and darkens a light one by about 20, the opaque light card's own step. */
-.berth-search[data-glass="on"] .berth-search-row[aria-selected="true"] {
-  background: color-mix(in oklab, var(--at-ink) 10%, transparent);
-}
+/* The wash is see-through, so the row keeps its step over any ground behind the glass (issue #34:
+   a solid --at-raise met the translucent card at 53 against 51); the accent shows on it. */
 
 .berth-search-icon {
   flex: none;

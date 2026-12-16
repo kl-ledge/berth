@@ -28,7 +28,7 @@ use crate::hidden_window::{self, pump};
 /// Identifier of the one hotkey, unique within the thread's window.
 const HOTKEY_ID: i32 = 1;
 
-/// Why a hotkey, or a whole [`crate::HotkeySet`], could not be registered.
+/// Why a hotkey could not be registered.
 #[derive(Debug, Clone, PartialEq)]
 pub enum HotkeyError {
     /// Another application, or another registration of this process, already holds

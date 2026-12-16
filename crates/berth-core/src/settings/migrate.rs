@@ -11,7 +11,7 @@ use crate::SETTINGS_VERSION;
 /// Upgrades a settings document written at schema version `from` to the
 /// current [`Settings`], clamping out-of-range values.
 ///
-/// Up to version 9, each version only added fields. A document of an earlier version lacks
+/// Apart from 9 → 10, each version only added fields. A document of an earlier version lacks
 /// them, and they take their defaults as it is read (`#[serde(default)]` on [`Settings`]), so
 /// one read covers those steps; 9 → 10 also rewrites the dock, the Explorer pin becoming the
 /// Files slot:
@@ -24,7 +24,15 @@ use crate::SETTINGS_VERSION;
 /// - 6 → 7: widgets in the top bar (`barWidgets`, none);
 /// - 7 → 8: the League of Legends widget (`lol`: the solo queue);
 /// - 8 → 9: the dock's screens (`dockScreens`, the primary one);
-/// - 9 → 10: the file manager (`fileManager`, Explorer), and the Explorer pin turned into the Files slot.
+/// - 9 → 10: the file manager (`fileManager`, Explorer), and the Explorer pin turned into the Files slot;
+/// - 10 → 11: Berth's theme (`theme`, auto: it follows Windows, as before);
+/// - 11 → 12: Berth's accent (`accent`, coral, and `accentCustom`, `#d6543d`);
+/// - 12 → 13: the glass intensity (`glassPct`, 100: the glass as it was);
+/// - 13 → 14: how much Berth moves (`motion`, `system`: as Windows says);
+/// - 14 → 15: when the dock steps aside (`dockHide`, `maximized`: before a maximized window, as before);
+/// - 15 → 16: one « Transparence » slider: the stored `surface` goes, `glassPct` alone says
+///   it ([`glass_from_surface`]); and five accent presets: Lagon, Rose and Graphite become the
+///   free colour, holding their light shade ([`accent_from_retired`]).
 ///
 /// # Errors
 ///
@@ -33,6 +41,11 @@ use crate::SETTINGS_VERSION;
 pub fn migrate(value: serde_json::Value, from: u32) -> Result<Settings, SettingsError> {
     match from {
         1..=SETTINGS_VERSION => {
+            let mut value = value;
+            if from < 16 {
+                glass_from_surface(&mut value);
+                accent_from_retired(&mut value);
+            }
             let mut settings = serde_json::from_value::<Settings>(value)?.clamped();
             if from < 10 {
                 let explorer = AppKey::exe(EXPLORER_EXE);
@@ -49,11 +62,46 @@ pub fn migrate(value: serde_json::Value, from: u32) -> Result<Settings, Settings
     }
 }
 
+/// 15 → 16: folds the old `surface` choice into `glassPct`. Opaque, or no surface (the
+/// default), becomes 0; translucent or liquid keeps its `glassPct`, 100 when the document
+/// predates it (v12 and earlier). The stale `surface` field is dropped.
+fn glass_from_surface(value: &mut serde_json::Value) {
+    let Some(doc) = value.as_object_mut() else {
+        return;
+    };
+    let glass = matches!(
+        doc.remove("surface").as_ref().and_then(|s| s.as_str()),
+        Some("translucent" | "liquid")
+    );
+    if !glass {
+        doc.insert("glassPct".into(), 0.into());
+    } else if !doc.contains_key("glassPct") {
+        doc.insert("glassPct".into(), 100.into());
+    }
+}
+
+/// 15 → 16: the accents that left the palette (Lagon, Rose, Graphite) become `custom`, the
+/// free colour set to their light shade, so the colour stays; the old free colour is replaced.
+fn accent_from_retired(value: &mut serde_json::Value) {
+    let Some(doc) = value.as_object_mut() else {
+        return;
+    };
+    let hex = match doc.get("accent").and_then(|a| a.as_str()) {
+        Some("lagoon") => "#1f7a80",
+        Some("rose") => "#c2416f",
+        Some("graphite") => "#5b5650",
+        _ => return,
+    };
+    doc.insert("accent".into(), "custom".into());
+    doc.insert("accentCustom".into(), hex.into());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::dock::{AppKey, DockEntry};
     use crate::files::FileManager;
+    use crate::settings::Surface;
 
     #[test]
     fn widget_pct_is_clamped() {
@@ -327,6 +375,144 @@ mod tests {
             FileManager::TotalCommander {
                 exe: "C:\\tc\\TOTALCMD64.EXE".into()
             }
+        );
+    }
+
+    #[test]
+    fn v10_document_gets_auto_theme() {
+        let s = migrate(serde_json::json!({"version":10,"dockGap":8}), 10).unwrap();
+        assert_eq!(
+            (s.version, s.theme, s.dock_gap),
+            (SETTINGS_VERSION, crate::settings::ThemeChoice::Auto, 8)
+        );
+    }
+
+    #[test]
+    fn v14_document_gets_maximized() {
+        let s = migrate(serde_json::json!({"version":14,"dockGap":8}), 14).unwrap();
+        assert_eq!(
+            (s.version, s.dock_hide, s.dock_gap),
+            (SETTINGS_VERSION, crate::settings::DockHide::Maximized, 8)
+        );
+    }
+
+    #[test]
+    fn v13_document_gets_motion_system() {
+        let s = migrate(serde_json::json!({"version":13,"dockGap":8}), 13).unwrap();
+        assert_eq!(
+            (s.version, s.motion, s.dock_gap),
+            (SETTINGS_VERSION, crate::settings::Motion::System, 8)
+        );
+    }
+
+    #[test]
+    fn v12_translucent_document_gets_glass_100() {
+        let s = migrate(
+            serde_json::json!({"version":12,"surface":"translucent","dockGap":8}),
+            12,
+        )
+        .unwrap();
+        assert_eq!(
+            (s.version, s.glass_pct, s.dock_gap),
+            (SETTINGS_VERSION, 100, 8)
+        );
+    }
+
+    #[test]
+    fn v10_translucent_without_glass_pct_gets_100() {
+        let s = migrate(
+            serde_json::json!({"version":10,"surface":"translucent"}),
+            10,
+        )
+        .unwrap();
+        assert_eq!((s.glass_pct, s.surface()), (100, Surface::Translucent));
+    }
+
+    #[test]
+    fn v15_opaque_document_gets_glass_0() {
+        for document in [
+            serde_json::json!({"version":15,"surface":"opaque","glassPct":40}),
+            serde_json::json!({"version":15,"glassPct":40}),
+            serde_json::json!({"version":13,"surface":"opaque","glassPct":40}),
+        ] {
+            let from = document["version"].as_u64().unwrap() as u32;
+            let s = migrate(document, from).unwrap();
+            assert_eq!(
+                (s.version, s.glass_pct, s.surface()),
+                (SETTINGS_VERSION, 0, Surface::Opaque),
+                "from {from}"
+            );
+        }
+    }
+
+    #[test]
+    fn v15_liquid_document_keeps_its_glass_pct() {
+        let s = migrate(
+            serde_json::json!({"version":15,"surface":"liquid","glassPct":40}),
+            15,
+        )
+        .unwrap();
+        assert_eq!((s.glass_pct, s.surface()), (40, Surface::Translucent));
+        let s = migrate(serde_json::json!({"version":15,"surface":"liquid"}), 15).unwrap();
+        assert_eq!(s.glass_pct, 100);
+        let s = migrate(
+            serde_json::json!({"version":15,"surface":"translucent","glassPct":55}),
+            15,
+        )
+        .unwrap();
+        assert_eq!(s.glass_pct, 55);
+    }
+
+    #[test]
+    fn v16_document_keeps_its_glass_pct() {
+        let s = migrate(serde_json::json!({"version":16,"glassPct":35}), 16).unwrap();
+        assert_eq!(s.glass_pct, 35);
+        let s = migrate(serde_json::json!({"version":16}), 16).unwrap();
+        assert_eq!(s.glass_pct, 0);
+    }
+
+    #[test]
+    fn v15_lagoon_rose_graphite_become_custom_with_their_hex() {
+        use crate::appearance::accent::AccentChoice;
+        for (from, choice, hex) in [
+            (15, "lagoon", "#1f7a80"),
+            (15, "rose", "#c2416f"),
+            (12, "graphite", "#5b5650"),
+        ] {
+            let s = migrate(
+                serde_json::json!({"version":from,"accent":choice,"accentCustom":"#2040c0"}),
+                from,
+            )
+            .unwrap();
+            assert_eq!(
+                (s.accent, s.accent_custom.as_str()),
+                (AccentChoice::Custom, hex),
+                "{choice}"
+            );
+        }
+        // The five presets, Windows and a free colour are left as they were.
+        let s = migrate(
+            serde_json::json!({"version":15,"accent":"sage","accentCustom":"#2040c0"}),
+            15,
+        )
+        .unwrap();
+        assert_eq!(
+            (s.accent, s.accent_custom.as_str()),
+            (AccentChoice::Sage, "#2040c0")
+        );
+    }
+
+    #[test]
+    fn v11_document_gets_coral() {
+        let s = migrate(serde_json::json!({"version":11,"dockGap":8}), 11).unwrap();
+        assert_eq!(
+            (s.version, s.accent, s.accent_custom.as_str(), s.dock_gap),
+            (
+                SETTINGS_VERSION,
+                crate::appearance::accent::AccentChoice::Coral,
+                "#d6543d",
+                8
+            )
         );
     }
 }
