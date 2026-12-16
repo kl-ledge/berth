@@ -5,8 +5,9 @@
 //! The glides run in lot A's frame loop ([`frames::animate`], one key for all of them) and
 //! live in a main-thread map, one per tile. Each frame moves every gliding tile a step with
 //! [`berth_shell::place`]; the last one puts it exactly on its rectangle with
-//! [`super::place`] (twice, for `WM_DPICHANGED`), runs its [`End`] and drops it. No borrow
-//! of the map is held over a window call: a move delivers messages.
+//! [`super::place`] (twice, for `WM_DPICHANGED`), runs its [`End`] and drops it. A tile's
+//! size pill follows it at every step ([`crate::pill::follow`]). No borrow of the map is
+//! held over a window call: a move delivers messages.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -132,6 +133,7 @@ pub fn sync_moves(app: &AppHandle, tiles: &[(InstanceId, WindowHandle, Rect, Rec
             _ => {
                 stop(app, id);
                 super::place(handle, tuple(to));
+                crate::pill::follow(app, id);
             }
         }
     }
@@ -148,7 +150,7 @@ fn step(app: &AppHandle) -> bool {
                 done.push(*id);
             } else {
                 glide.now = glide.tween.at(ms);
-                moves.push((glide.handle, glide.now));
+                moves.push((*id, glide.handle, glide.now));
             }
         }
         let landed: Vec<_> = done
@@ -157,8 +159,9 @@ fn step(app: &AppHandle) -> bool {
             .collect();
         (moves, landed)
     });
-    for (handle, rect) in moves {
+    for (id, handle, rect) in moves {
         berth_shell::place(handle, tuple(rect));
+        crate::pill::follow(app, id);
     }
     for (id, glide) in landed {
         land(app, id, glide);
@@ -169,6 +172,7 @@ fn step(app: &AppHandle) -> bool {
 /// Puts a glide's tile exactly on its rectangle and runs its end.
 fn land(app: &AppHandle, id: InstanceId, glide: Gliding) {
     super::place(glide.handle, tuple(glide.tween.to()));
+    crate::pill::follow(app, id);
     match glide.end {
         End::Nothing => {}
         End::Landed => birth::landed(app, id),

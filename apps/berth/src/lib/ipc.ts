@@ -294,6 +294,12 @@ export const intents = {
   showGallery: (count: number, card: CardSize) => invoke<void>("show_gallery", { count, card }),
   /** Closes the gallery, handing the foreground back to the window that had it. */
   closeGallery: () => invoke<void>("close_gallery"),
+  /** The pointer entered (`over`) or left tile `id`: its size pill shows 300 ms after an entry, and hides 250 ms after the pointer left the tile and the pill. */
+  sizePillHover: (id: number, over: boolean) => invoke<void>("size_pill_hover", { id, over }),
+  /** The pointer entered (`over`) or left the size pill, which stays while the pointer is on it. */
+  sizePillPointer: (over: boolean) => invoke<void>("size_pill_pointer", { over }),
+  /** Fits the size pill to `card` on tile `id`'s bottom edge and shows it without activating it, once the view has drawn opening `count`. */
+  showSizePill: (id: number, count: number, card: CardSize) => invoke<void>("show_size_pill", { id, count, card }),
   /**
    * Adds a widget of `kind` at 1×1 on the gallery's screen, flying from `card` (its card in
    * the gallery); the gallery then closes. Rejects with {@link Refusal} `"noRoom"` when the

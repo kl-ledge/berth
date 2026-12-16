@@ -104,6 +104,14 @@ test("the gallery commands carry where it opens, its opening and the widget's ca
   ]);
 });
 
+test("the size pill commands carry the tile, the pointer and the card", async () => {
+  await expectCalls([
+    [() => intents.sizePillHover(3, true), "size_pill_hover", { id: 3, over: true }],
+    [() => intents.sizePillPointer(false), "size_pill_pointer", { over: false }],
+    [() => intents.showSizePill(3, 2, { width: 132, height: 32 }), "show_size_pill", { id: 3, count: 2, card: { width: 132, height: 32 } }],
+  ]);
+});
+
 async function expectCalls(calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][]) {
   for (const [call, command, args] of calls) {
     invoke.mockClear();

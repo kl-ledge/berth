@@ -115,6 +115,13 @@ function onPress(id: number) {
   };
 }
 
+/** Reports the pointer entering (`over`) or leaving tile `id`, for its size pill. */
+function hover(id: number, over: boolean) {
+  return () => {
+    void intents.sizePillHover(id, over).catch((error: unknown) => console.error("size_pill_hover failed", error));
+  };
+}
+
 /** Opens the tile menu at the cursor in place of the webview's own menu. */
 function openMenu(id: number) {
   return (event: MouseEvent) => {
@@ -160,7 +167,14 @@ export function WidgetWindow({ id, born }: { id: number; born?: Born | null | un
   const margin = windowMargin(snapshot.settings.surface);
   const place: CSSProperties = { position: "absolute", left: margin.left, top: margin.top };
   return (
-    <div style={frame} {...birth} onMouseDown={onPress(id)} onContextMenu={openMenu(id)}>
+    <div
+      style={frame}
+      {...birth}
+      onMouseDown={onPress(id)}
+      onContextMenu={openMenu(id)}
+      onPointerEnter={hover(id, true)}
+      onPointerLeave={hover(id, false)}
+    >
       <div className="berth-tile-place" style={place}>
         <WidgetActionsContext.Provider value={actions}>
           {manifest ? (

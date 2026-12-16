@@ -77,13 +77,17 @@ pub async fn widget_resize(app: AppHandle, id: InstanceId, size: Size) -> Result
     })
 }
 
-/// Locks or unlocks the layout.
+/// Locks or unlocks the layout; locking takes the size pill off.
 #[tauri::command]
 pub async fn set_locked(app: AppHandle, locked: bool) -> Result<(), Refusal> {
     app::intent(&app, |core| {
         core.set_locked(locked);
         Ok(())
-    })
+    })?;
+    if locked {
+        windows::later(&app, "size pill", crate::pill::dismiss);
+    }
+    Ok(())
 }
 
 /// Sets the theme of Berth's windows; Windows' own theme is never touched.

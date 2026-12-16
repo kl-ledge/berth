@@ -35,6 +35,7 @@ mod media;
 mod menu;
 mod motion;
 mod panel;
+mod pill;
 mod placement;
 mod png;
 mod popup;
@@ -110,6 +111,9 @@ fn main() {
             commands::gallery::show_gallery,
             commands::gallery::close_gallery,
             commands::gallery::gallery_add,
+            commands::pill::size_pill_hover,
+            commands::pill::size_pill_pointer,
+            commands::pill::show_size_pill,
             commands::panel::open_panel,
             commands::panel::show_panel,
             commands::panel::close_panel,

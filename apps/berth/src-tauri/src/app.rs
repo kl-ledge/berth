@@ -35,6 +35,7 @@ use crate::lifecycle;
 use crate::log;
 use crate::media;
 use crate::menu::MenuState;
+use crate::pill::PillState;
 use crate::placement;
 use crate::popup;
 use crate::publish::publish;
@@ -169,6 +170,7 @@ pub fn setup(app: &mut App) {
     app.manage(TileMotion::default());
     app.manage(MenuState::default());
     app.manage(GalleryState::default());
+    app.manage(PillState::default());
     app.manage(FrontState::default());
     app.manage(ActiveState::default());
     // Before the running-apps worker (it writes the table at once) and the shell hook

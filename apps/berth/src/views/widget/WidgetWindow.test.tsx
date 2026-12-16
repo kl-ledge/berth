@@ -74,6 +74,17 @@ test("a right click opens the tile menu instead of the webview's", async () => {
   expect(invoke).toHaveBeenCalledWith("open_menu", { target: { kind: "tile", id: 1 } });
 });
 
+test("the pointer entering and leaving the tile is reported for the pill", async () => {
+  const { container } = render(<WidgetWindow id={3} />);
+  await waitFor(() => expect(container.firstElementChild).not.toBeNull());
+  const tile = container.firstElementChild as Element;
+  invoke.mockClear();
+  fireEvent.pointerEnter(tile);
+  expect(invoke.mock.calls).toContainEqual(["size_pill_hover", { id: 3, over: true }]);
+  fireEvent.pointerLeave(tile);
+  expect(invoke.mock.calls.at(-1)).toEqual(["size_pill_hover", { id: 3, over: false }]);
+});
+
 test("a left press on a tile closes an open menu, which keeps the focus otherwise", async () => {
   const { container } = render(<WidgetWindow id={1} />);
   await waitFor(() => expect(container.firstElementChild).not.toBeNull());
