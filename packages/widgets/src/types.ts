@@ -48,6 +48,8 @@ export interface WidgetManifest<D = unknown> {
    * a tile of the widget is placed.
    */
   Bar?: ComponentType<BarWidgetProps<D>>;
+  /** One short line for the bar's widget menu and the bar editor; required with `Bar`. */
+  barHint?: string;
   /**
    * Whether the bar view has nothing to show for `data`; the bar then leaves the widget
    * out, separator included, until it has. Absent: always shown.

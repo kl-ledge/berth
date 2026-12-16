@@ -15,4 +15,5 @@ export const networkManifest: WidgetManifest<NetworkData | null> = {
   parse: parseNetwork,
   Component: Network,
   Bar: NetworkBar,
+  barHint: "Débit montant et descendant",
 };

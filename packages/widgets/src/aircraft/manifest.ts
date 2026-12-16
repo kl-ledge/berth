@@ -28,4 +28,5 @@ export const aircraftManifest: WidgetManifest<AircraftView | null> = {
   parse: parseAircraft,
   Component: Aircraft,
   Bar: AircraftBar,
+  barHint: "Les avions qui passent au-dessus",
 };

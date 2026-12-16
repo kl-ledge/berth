@@ -75,6 +75,12 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("c
     }
   });
 
+  test("a widget with a bar view has a short bar line", () => {
+    expect(manifest.Bar === undefined || (typeof manifest.barHint === "string" && manifest.barHint.length > 0 && manifest.barHint.length <= 40)).toBe(
+      true,
+    );
+  });
+
   test("renders its bar view, when it has one and something to show, from the fixture's data", () => {
     if (!manifest.Bar) return;
     const data = manifest.select(fixture as unknown as Snapshot);
@@ -88,6 +94,16 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("c
 
 test("music, system, network and aircraft have a bar view", () => {
   expect(barManifests().map((manifest) => manifest.kind)).toEqual(["music", "system", "network", "aircraft"]);
+});
+
+test("the bar lines read as in the mockup", () => {
+  const lines = Object.fromEntries(barManifests().map((manifest) => [manifest.kind, manifest.barHint]));
+  expect(lines).toEqual({
+    music: "Ce qui joue, masqué sinon",
+    system: "Processeur et mémoire",
+    network: "Débit montant et descendant",
+    aircraft: "Les avions qui passent au-dessus",
+  });
 });
 
 test("weather, aircraft and lol are the widgets with a settings page", () => {

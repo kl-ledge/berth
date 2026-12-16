@@ -1,14 +1,15 @@
 //! The bar's panel window: one `panel` window for every bar, which shows the panels of
 //! the top bar (the Berth menu, the application's menus, « Fenêtre », « Aide », the
-//! notification area's list, the control center, the clock's panel) as a card of its
-//! own, dressed for the Surface setting like the menus ([`crate::popup`]). The bar keeps
-//! its strip, and its glass, meanwhile.
+//! notification area's list, the control center, the clock's panel, the menu of a bar
+//! widget, the bar editor's drawer) as a card of its own, dressed for the Surface setting
+//! like the menus ([`crate::popup`]). The bar keeps its strip, and its glass, meanwhile.
 //!
 //! A bar button opens it ([`open`]): Rust records the opening ([`opening`]) and tells the
 //! view what to draw ([`PANEL_EVENT`]); the view draws it, then asks to be shown with its
 //! card's size ([`show`]), and the window goes under the bar's strip at the button
-//! ([`place`]). Another target while one is open replaces it; the shown one asked again
-//! closes. Closing ([`close`]) hands the foreground on as decided by
+//! ([`place`]; the bar editor's drawer goes centred under the bar instead,
+//! `place::drawer_rect`). Another target while one is open replaces it; the shown one
+//! asked again closes. Closing ([`close`]) hands the foreground on as decided by
 //! [`crate::bar::closing`]. A shown panel also closes when the foreground goes to another
 //! window than itself or a bar ([`foreground_changed`]), even one Windows never let take
 //! the foreground; a tray menu opened from its list holds it ([`crate::bar::hold`]).
@@ -74,7 +75,7 @@ pub fn open(
         toggles(
             panels.current(),
             &monitor,
-            target,
+            &target,
             window.as_ref().is_some_and(shown),
         )
     });
@@ -90,7 +91,7 @@ pub fn open(
     let opening = PANELS.with_borrow_mut(|panels| {
         panels.open(
             monitor.clone(),
-            target,
+            target.clone(),
             anchor_x,
             pointer,
             focus_first,
@@ -151,20 +152,25 @@ pub fn show(app: &AppHandle, count: u32, card: CardSize) {
         }
     };
     let (x, y, _, height) = strip.rect;
+    let glass = popup::glass_on(LABEL);
     let anchor = (x + (open.anchor_x * monitor.dpi_scale).round() as i32, y);
-    let rect = place::panel_rect(
-        anchor,
-        card.clamped(),
-        popup::glass_on(LABEL),
-        monitor,
-        height,
-    );
+    // The bar editor hangs centred under its bar, whatever button asked; the others hang at
+    // the button, their card growing from the click.
+    let (rect, origin) = if open.target == PanelTarget::BarEdit {
+        let rect = place::drawer_rect(strip.rect, card.clamped(), glass, monitor);
+        (rect, place::drawer_anchor(strip.rect, rect))
+    } else {
+        let rect = place::panel_rect(anchor, card.clamped(), glass, monitor, height);
+        (
+            rect,
+            place::origin_anchor(open.pointer, strip.rect, anchor.0),
+        )
+    };
     windows::place(handle, rect);
     let _ = window.show();
     // The click that opened the panel went to this process, which may therefore set the
     // foreground (see `give_foreground`).
     berth_shell::give_foreground(handle);
-    let origin = place::origin_anchor(open.pointer, strip.rect, anchor.0);
     popup::shown(app, LABEL, Some(open.count), origin, rect);
 }
 
@@ -283,9 +289,11 @@ pub fn reclaim(app: &AppHandle) {
 /// Tells the bar under the open panel to open its menu `step` away from the open one
 /// (`1`: →, `-1`: ←). Nothing when no panel is open or its bar is gone. Main thread only.
 pub fn walk(app: &AppHandle, step: i8) {
-    let Some((monitor, target)) =
-        PANELS.with_borrow(|panels| panels.current().map(|o| (o.monitor.clone(), o.target)))
-    else {
+    let Some((monitor, target)) = PANELS.with_borrow(|panels| {
+        panels
+            .current()
+            .map(|o| (o.monitor.clone(), o.target.clone()))
+    }) else {
         return;
     };
     let Some(label) = bar::label_of(&monitor) else {

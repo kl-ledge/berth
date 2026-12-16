@@ -137,6 +137,8 @@ export interface MenuItemProps {
   keys?: string;
   /** Greys the item out; it stays reachable but does nothing. */
   disabled?: boolean;
+  /** Draws the item in the danger tone (`data-tone="danger"`, menu.css), for a destructive choice. */
+  danger?: boolean;
   /** Called when the item is chosen. */
   onSelect: () => void;
 }
@@ -146,7 +148,7 @@ export interface MenuItemProps {
  * @param props - See {@link MenuItemProps}.
  * @returns The menu item.
  */
-export function MenuItem({ label, shortcut, keys, disabled = false, onSelect }: MenuItemProps) {
+export function MenuItem({ label, shortcut, keys, disabled = false, danger = false, onSelect }: MenuItemProps) {
   return (
     <button
       type="button"
@@ -155,6 +157,7 @@ export function MenuItem({ label, shortcut, keys, disabled = false, onSelect }: 
       tabIndex={-1}
       aria-disabled={disabled}
       aria-keyshortcuts={keys}
+      data-tone={danger ? "danger" : undefined}
       onClick={disabled ? undefined : onSelect}
     >
       <span>{label}</span>

@@ -85,6 +85,8 @@ test("isSnapshot checks the open bar panel", () => {
     { kind: "tray" },
     { kind: "control" },
     { kind: "clock" },
+    { kind: "barWidget", widget: "music" },
+    { kind: "barEdit" },
   ]) {
     expect(isSnapshot(withPanel({ monitor: "a", target }))).toBe(true);
   }
@@ -93,6 +95,8 @@ test("isSnapshot checks the open bar panel", () => {
     undefined,
     { monitor: "a", target: { kind: "dock" } },
     { monitor: "a", target: { kind: "appMenu" } },
+    { monitor: "a", target: { kind: "barWidget" } },
+    { monitor: "a", target: { kind: "barWidget", widget: 3 } },
     { monitor: 1, target: { kind: "help" } },
     { monitor: "a" },
   ]) {

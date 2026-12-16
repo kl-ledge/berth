@@ -53,7 +53,7 @@ impl Open {
     /// What to tell the view about this opening.
     pub fn opening(&self) -> PanelOpening {
         PanelOpening {
-            target: self.target,
+            target: self.target.clone(),
             monitor: self.monitor.clone(),
             anchor_x: self.anchor_x,
             count: self.count,
@@ -147,10 +147,10 @@ impl Panels {
 pub fn toggles(
     current: Option<&Open>,
     monitor: &MonitorId,
-    target: PanelTarget,
+    target: &PanelTarget,
     shown: bool,
 ) -> bool {
-    shown && current.is_some_and(|open| open.monitor == *monitor && open.target == target)
+    shown && current.is_some_and(|open| open.monitor == *monitor && open.target == *target)
 }
 
 /// Whether a close the view asked for opening number `count` comes too late: another
@@ -182,7 +182,7 @@ pub fn dismisses(shown: bool, front: Option<Front>, held: bool) -> bool {
 
 /// What the bar under the panel is told when ← or → is pressed in it: it opens the
 /// neighbouring menu itself, since only it knows where its buttons are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Walk {
     /// The panel open when the arrow was pressed.
     pub target: PanelTarget,
@@ -204,6 +204,7 @@ pub fn at_opening(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use berth_core::layout::WidgetKind;
 
     const BAR: WindowHandle = WindowHandle(1);
     const PANEL: WindowHandle = WindowHandle(2);
@@ -360,17 +361,17 @@ mod tests {
         assert!(!toggles(
             panels.current(),
             &mid("a"),
-            PanelTarget::Clock,
+            &PanelTarget::Clock,
             true
         ));
         panels.open(mid("a"), PanelTarget::Clock, 900.0, None, false, Some(APP));
         let current = panels.current();
-        assert!(toggles(current, &mid("a"), PanelTarget::Clock, true));
+        assert!(toggles(current, &mid("a"), &PanelTarget::Clock, true));
         // Not shown yet (a second click while the view draws it): drawn again instead.
-        assert!(!toggles(current, &mid("a"), PanelTarget::Clock, false));
+        assert!(!toggles(current, &mid("a"), &PanelTarget::Clock, false));
         // Another panel, or the same one from another bar, replaces it.
-        assert!(!toggles(current, &mid("a"), PanelTarget::Control, true));
-        assert!(!toggles(current, &mid("b"), PanelTarget::Clock, true));
+        assert!(!toggles(current, &mid("a"), &PanelTarget::Control, true));
+        assert!(!toggles(current, &mid("b"), &PanelTarget::Clock, true));
         panels.open(
             mid("a"),
             PanelTarget::AppMenu { index: 0 },
@@ -382,9 +383,25 @@ mod tests {
         assert!(!toggles(
             panels.current(),
             &mid("a"),
-            PanelTarget::AppMenu { index: 1 },
+            &PanelTarget::AppMenu { index: 1 },
             true
         ));
+    }
+
+    #[test]
+    fn a_bar_widget_menu_asked_again_closes_but_another_widget_replaces_it() {
+        let music = PanelTarget::BarWidget {
+            widget: WidgetKind::from_static("music"),
+        };
+        let mut panels = Panels::default();
+        panels.open(mid("a"), music.clone(), 600.0, None, false, Some(APP));
+        let current = panels.current();
+        assert!(toggles(current, &mid("a"), &music, true));
+        let system = PanelTarget::BarWidget {
+            widget: WidgetKind::from_static("system"),
+        };
+        assert!(!toggles(current, &mid("a"), &system, true));
+        assert!(!toggles(current, &mid("a"), &PanelTarget::BarEdit, true));
     }
 
     #[test]

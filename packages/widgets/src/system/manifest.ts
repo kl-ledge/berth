@@ -15,4 +15,5 @@ export const systemManifest: WidgetManifest<SystemData | null> = {
   parse: parseSystem,
   Component: System,
   Bar: SystemBar,
+  barHint: "Processeur et mémoire",
 };
