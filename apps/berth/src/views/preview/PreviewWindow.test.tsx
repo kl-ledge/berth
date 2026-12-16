@@ -161,3 +161,26 @@ test("the same opening sent again moves the mark and reports nothing more", asyn
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(calls("preview_ready")).toHaveLength(1);
 });
+
+test("an event that comes before the first answer wins over it", async () => {
+  let answer: (value: PreviewContent) => void = () => undefined;
+  invoke.mockImplementation((name: string) => {
+    if (name === "get_snapshot") return Promise.resolve(fixture);
+    if (name === "preview_content") return new Promise((resolve) => (answer = resolve));
+    return Promise.resolve(undefined);
+  });
+  render(<PreviewWindow />);
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("preview_content"));
+  const newer = content({
+    opening: 2,
+    windows: [
+      { id: 9, title: "Agenda", current: true, source: null },
+      { id: 10, title: "Drive", current: false, source: null },
+    ],
+  });
+  act(() => handlers.get("berth://preview")?.({ payload: newer }));
+  await act(async () => answer(content({ opening: 1 })));
+  expect(screen.getByRole("button", { name: "Agenda" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Gmail" })).toBeNull();
+  await waitFor(() => expect(calls("preview_ready").map((ready) => ready.opening)).toEqual([2]));
+});
