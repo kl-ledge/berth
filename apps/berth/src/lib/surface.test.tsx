@@ -141,12 +141,13 @@ test("the search card seen through wears the tiles' fill", () => {
   ]);
 });
 
-test("the settings card seen through wears the tiles' fill, its sidebar and groups washes over it", () => {
+test("the settings card seen through wears the tiles' fill, its title bar, left column, search and groups washes over it", () => {
   const glass = ':root[data-surface="translucent"] .berth-settings[data-glass="on"]';
   expect(backgroundsOf(settingsCss, glass)).toEqual(["var(--translucent-fill)", "var(--at-card)"]);
-  const side = backgroundsOf(settingsCss, `${glass} .berth-set-side`);
-  expect(side).toHaveLength(1);
-  expect(side[0]).toMatch(/^color-mix\(in \w+, var\(--at-ink\) \d+%, transparent\)$/);
+  for (const part of [".berth-set-title", ".berth-set-left"]) {
+    expect(backgroundsOf(settingsCss, `${glass} ${part}`)).toEqual(["color-mix(in oklab, var(--at-ink) 4%, transparent)"]);
+  }
+  expect(backgroundsOf(settingsCss, `${glass} .berth-set-search`)).toEqual(["color-mix(in oklab, var(--at-ink) 6%, transparent)"]);
   // The groups are an ink wash in every surface, never a solid card.
   expect(backgroundsOf(settingsCss, ".berth-group")).toEqual(["var(--set-group)"]);
   for (const group of settingsCss.matchAll(/--set-group:\s*([^;]+);/g)) expect(group[1]).toMatch(/^#[0-9a-f]{6}[0-9a-f]{2}$/i);

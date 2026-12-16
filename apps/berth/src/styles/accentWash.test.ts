@@ -21,7 +21,7 @@ test("the accent wash is 16 % of the accent in dark and 14 % in light", async ()
   expect(ruleBody(tokens, ':root, :root[data-theme="light"]')).toContain("--at-wash: color-mix(in oklab, var(--at-coral) 14%, transparent)");
 });
 
-test("menu rows, bar buttons, search rows, previews and settings nav wear the wash, not a solid raise", async () => {
+test("menu rows, bar buttons, search rows, previews and settings parts wear the wash, not a solid raise", async () => {
   const menu = await read("../views/menu/menu.css");
   expect(ruleBody(menu, "button.berth-mi:hover,\nbutton.berth-mi:focus-visible")).toContain(WASH);
   const bar = await read("../views/bar/bar.css");
@@ -29,8 +29,8 @@ test("menu rows, bar buttons, search rows, previews and settings nav wear the wa
   const search = await read("../views/search/search.css");
   expect(ruleBody(search, '.berth-search-row[aria-selected="true"]')).toContain(WASH);
   const settings = await read("../views/settings/settings.css");
-  expect(ruleBody(settings, ".berth-nv:hover")).toContain(WASH);
-  expect(ruleBody(settings, ".berth-set-close:hover")).toMatch(/color-mix\(in oklab, var\(--at-ink\) \d+%, transparent\)/);
+  expect(ruleBody(settings, ".berth-part:hover,\n.berth-part-sub:hover")).toContain(WASH);
+  expect(ruleBody(settings, ".berth-set-winbtn:hover")).toMatch(/color-mix\(in oklab, var\(--at-ink\) \d+%, transparent\)/);
   const pages = await read("../views/settings/pages/pages.css");
   expect(ruleBody(pages, ".berth-city-results button:hover")).toMatch(/color-mix\(in oklab, var\(--at-ink\) \d+%, transparent\)/);
   const preview = await read("../views/preview/preview.css");

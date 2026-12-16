@@ -7,19 +7,12 @@ import { useRootAccent } from "../../lib/accent";
 import { POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useSnapshot } from "../../lib/useSnapshot";
-import { About } from "./pages/About";
-import { Aircraft } from "./pages/Aircraft";
-import { Appearance } from "./pages/Appearance";
-import { Dock } from "./pages/Dock";
-import { General } from "./pages/General";
-import { Lol } from "./pages/Lol";
-import { TopBar } from "./pages/TopBar";
-import { Weather } from "./pages/Weather";
-import { Windows } from "./pages/Windows";
-import { Widgets } from "./pages/Widgets";
-import { send } from "./pages/send";
 import { parseSettingsJump, useTargetHighlight } from "./jump";
-import { Sidebar } from "./Sidebar";
+import { PageView } from "./PageView";
+import { PartList } from "./PartList";
+import { searchParts } from "./parts";
+import { ScreenPreview } from "./preview/ScreenPreview";
+import { TitleBar } from "./TitleBar";
 import "./settings.css";
 import "./controls/controls.css";
 import "./controls/picker.css";
@@ -29,9 +22,11 @@ import "./pages/pages.css";
 export const SETTINGS_PAGE_EVENT = "berth://settings-page";
 
 /**
- * The view of the settings window: a 780 × 500 card with radius 16 (the window
- * around it is transparent), the sidebar, the current page and a close cross
- * that hides the window. It wears the « Transparence » glass as the popups do: Rust dresses
+ * The view of the settings window: a 1200 × 800 card with radius 14 (the window
+ * around it is transparent). The title bar spans the top (brand, search, minimise and close);
+ * below it, the left column holds the screen preview, its help line and the part list, and
+ * the right pane the current page, which enters again at each change. Typing in the search
+ * opens its first hit at once. It wears the « Transparence » glass as the popups do: Rust dresses
  * the window (`popup.rs`), and the card is see-through only while that glass is on
  * (`data-glass`), at DWM's 8 px corner. Starts on `page`; Rust switches it with
  * {@link SETTINGS_PAGE_EVENT} when the window is already open.
@@ -52,6 +47,13 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
   const target = useTargetHighlight(highlight);
   const { light, clear } = target;
   const [opening, setOpening] = useState(0);
+  const [query, setQuery] = useState("");
+
+  const search = (next: string) => {
+    setQuery(next);
+    const first = searchParts(next)[0];
+    if (next.trim() !== "" && first) setPage(first);
+  };
 
   useEffect(() => {
     const unlisten = listen<unknown>(SETTINGS_PAGE_EVENT, (event) => {
@@ -65,33 +67,18 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
     return () => void unlisten.then((stop) => stop());
   }, [light, clear]);
 
-  const settings = snapshot?.settings;
   return (
     <div className="berth-settings" data-glass={glass ? "on" : undefined}>
-      <Sidebar page={page} onSelect={setPage} />
+      <TitleBar query={query} onQuery={search} />
+      <div className="berth-set-left">
+        {snapshot && <ScreenPreview settings={snapshot.settings} page={page} onSelect={setPage} />}
+        <p className="berth-set-help">Cliquez une partie de l&apos;écran pour la régler. L&apos;aperçu suit chaque changement.</p>
+        <PartList page={page} query={query} snapshot={snapshot ?? undefined} onSelect={setPage} />
+      </div>
       <main className="berth-set-main">
-        <button
-          type="button"
-          className="berth-set-close"
-          aria-label="Fermer les réglages"
-          onClick={() => send("close_settings", intents.closeSettings())}
-        >
-          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24">
-            <path d="M5 5l14 14M19 5L5 19" />
-          </svg>
-        </button>
-        {settings && page === "appearance" && (
-          <Appearance settings={settings} accent={snapshot?.appearance.accent} systemAccent={snapshot?.appearance.systemAccent} />
-        )}
-        {settings && page === "topbar" && <TopBar settings={settings} />}
-        {settings && page === "dock" && <Dock settings={settings} />}
-        {settings && page === "widgets" && <Widgets settings={settings} />}
-        {settings && page === "weather" && <Weather settings={settings} />}
-        {settings && page === "aircraft" && <Aircraft settings={settings} />}
-        {settings && page === "lol" && <Lol settings={settings} />}
-        {snapshot && settings && page === "windows" && <Windows settings={settings} />}
-        {snapshot && settings && page === "general" && <General settings={settings} hotkey={snapshot.search.hotkey} />}
-        {snapshot && page === "about" && <About key={opening} version={snapshot.appVersion} update={snapshot.update} />}
+        <div className="berth-set-pane" key={page}>
+          <PageView page={page} snapshot={snapshot ?? undefined} opening={opening} />
+        </div>
       </main>
     </div>
   );
