@@ -103,7 +103,11 @@ const snapshotFor = (shot) => {
       await page.fill(".berth-field", shot.search);
       await page.waitForSelector(".berth-city-results button");
     }
-    if (shot.query) await page.fill('input[type="search"]', shot.query);
+    if (shot.query) {
+      await page.fill('input[type="search"]', shot.query);
+      // Let the zone frame transition settle before the shot.
+      await page.waitForTimeout(400);
+    }
     await page.evaluate(() => document.fonts.ready);
     if (shot.credits) {
       await page.click(".berth-fold summary");
