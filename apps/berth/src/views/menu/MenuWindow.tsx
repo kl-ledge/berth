@@ -4,6 +4,7 @@ import { intents, type MenuTarget } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
 import { glassRadius, POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
+import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
@@ -61,6 +62,7 @@ export function MenuWindow({ target }: { target: MenuTarget }) {
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
   useRootGlass(snapshot?.settings.glassPct);
+  useRootMotion(snapshot?.settings.motion);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [opening, setOpening] = useState<Opening>({ target, count: 0 });
   // Rust may answer `show_menu` with an opening event: it must find the listener in place.

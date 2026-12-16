@@ -1,6 +1,6 @@
 import { useWornTheme } from "../../../lib/accent";
 import { intents } from "../../../lib/ipc";
-import type { AccentView, SettingsView, ThemeChoice } from "../../../lib/snapshot";
+import type { AccentView, Motion, SettingsView, ThemeChoice } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Swatches } from "../controls/Swatches";
@@ -15,6 +15,12 @@ const THEMES: readonly { theme: ThemeChoice; label: string }[] = [
   { theme: "auto", label: "Auto" },
   { theme: "light", label: "Clair" },
   { theme: "dark", label: "Sombre" },
+];
+
+const MOTIONS: readonly { motion: Motion; label: string }[] = [
+  { motion: "system", label: "Comme Windows" },
+  { motion: "reduced", label: "Réduites" },
+  { motion: "none", label: "Aucune" },
 ];
 
 /**
@@ -66,6 +72,26 @@ export function Appearance({ settings, accent }: { settings: SettingsView; accen
           ends={["Opaque", "Comme aujourd'hui"]}
           onCommit={(pct) => send("set_glass_pct", intents.setGlassPct(pct))}
         />
+      </Group>
+      <Group>
+        <div className="berth-row berth-seg-row">
+          <span>
+            <span className="berth-row-label">Animations</span>
+            <span className="berth-row-desc">Réduites : plus de mouvement, les fondus restent. Aucune : tout est instantané.</span>
+          </span>
+          <div className="berth-seg" role="group" aria-label="Animations">
+            {MOTIONS.map(({ motion, label }) => (
+              <button
+                key={motion}
+                type="button"
+                aria-pressed={settings.motion === motion}
+                onClick={() => send("set_motion", intents.setMotion(motion))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       </Group>
       <p className="berth-caption">Les icônes de la zone de notification suivent le thème de Windows.</p>
       <div className="berth-surfaces">

@@ -70,6 +70,21 @@ pub enum ThemeChoice {
     Dark,
 }
 
+/// How much Berth's windows move.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Motion {
+    /// As Windows says: CSS follows `prefers-reduced-motion`, the dock's slide follows
+    /// Windows' « Animation effects ».
+    #[default]
+    System,
+    /// No movement (slide, magnifier, reorder, rising name, sliding switch knob); the
+    /// 150 ms fades and colour changes stay.
+    Reduced,
+    /// Everything is instant.
+    None,
+}
+
 /// How widget tiles are painted.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -121,6 +136,8 @@ pub struct Settings {
     /// How see-through the glass surfaces are, within `0..=100`; 100 is today's glass, lower
     /// is denser, never more transparent.
     pub glass_pct: u16,
+    /// How much Berth's windows move.
+    pub motion: Motion,
     /// Widget scale in percent, within `75..=150`.
     pub widget_pct: u16,
     /// Whether the layout is locked against moves and removals.
@@ -172,6 +189,7 @@ impl Default for Settings {
             accent: AccentChoice::Coral,
             accent_custom: DEFAULT_ACCENT_CUSTOM.to_owned(),
             glass_pct: GLASS_PCT_MAX,
+            motion: Motion::System,
             widget_pct: 100,
             locked: false,
             autostart: true,
@@ -386,6 +404,25 @@ mod tests {
         }
         .clamped();
         assert_eq!(ok.accent_custom, "#1a2b3c");
+    }
+
+    #[test]
+    fn motion_defaults_to_system_and_is_lowercase_on_the_wire() {
+        assert_eq!(Settings::default().motion, Motion::System);
+        for (motion, wire) in [
+            (Motion::System, "system"),
+            (Motion::Reduced, "reduced"),
+            (Motion::None, "none"),
+        ] {
+            let s = Settings {
+                motion,
+                ..Settings::default()
+            };
+            let json = serde_json::to_value(&s).unwrap();
+            assert_eq!(json["motion"], wire);
+            let back: Settings = serde_json::from_value(json).unwrap();
+            assert_eq!(back.motion, motion);
+        }
     }
 
     #[test]

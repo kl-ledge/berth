@@ -100,3 +100,16 @@ test("the glass slider is disabled under Opaque, its value kept", () => {
   expect(slider.disabled).toBe(true);
   expect(slider.value).toBe("40");
 });
+
+test("the animations segments send set_motion, and the current one is pressed", () => {
+  render(<Appearance settings={settingsWith({ motion: "reduced" })} />);
+  const group = screen.getByRole("group", { name: "Animations" });
+  const labels = Array.from(group.querySelectorAll("button")).map((b) => [b.textContent, b.getAttribute("aria-pressed")]);
+  expect(labels).toEqual([
+    ["Comme Windows", "false"],
+    ["Réduites", "true"],
+    ["Aucune", "false"],
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "Aucune" }));
+  expect(callsTo("set_motion")).toEqual([{ motion: "none" }]);
+});

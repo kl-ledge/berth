@@ -17,6 +17,9 @@ export type Surface = "opaque" | "translucent" | "liquid";
 /** The theme of Berth's windows: the system's, or always light or dark. */
 export type ThemeChoice = "auto" | "light" | "dark";
 
+/** How much Berth moves: as Windows says, reduced, or none. */
+export type Motion = "system" | "reduced" | "none";
+
 /** The accent Berth's windows wear: a palette entry, the Windows accent, or a free colour. */
 export type AccentChoice = "coral" | "amber" | "sage" | "lagoon" | "blue" | "lavender" | "rose" | "graphite" | "windows" | "custom";
 
@@ -63,6 +66,8 @@ export interface SettingsView {
   accentCustom: string;
   /** Glass intensity, within 0..100; 100 is today's glass. */
   glassPct: number;
+  /** How much Berth moves. */
+  motion: Motion;
   /** Widget scale in percent, within 75..150. */
   widgetPct: number;
   locked: boolean;

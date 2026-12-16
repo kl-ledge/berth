@@ -91,6 +91,10 @@
   font: inherit;
   color: inherit;
   cursor: default;
+}
+
+/* The magnifier's growth is movement: only under data-motion="full" (lib/motion.ts). */
+[data-motion="full"] .dk {
   transition:
     width 0.1s linear,
     height 0.1s linear;
@@ -122,7 +126,7 @@
   position: absolute;
   left: 50%;
   top: -34px;
-  transform: translate(calc(-50% + var(--tip-shift, 0px)), 4px);
+  transform: translate(calc(-50% + var(--tip-shift, 0px)), 0);
   padding: 2px 10px;
   border-radius: 8px;
   background: var(--at-card);
@@ -132,13 +136,26 @@
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
+}
+
+.dk:hover .tip {
+  opacity: 1;
+}
+
+/* The fade stays under "reduced"; the name rising into place is movement, "full" only. */
+[data-motion="full"] .dk .tip,
+[data-motion="reduced"] .dk .tip {
+  transition: opacity 0.15s ease;
+}
+
+[data-motion="full"] .dk .tip {
+  transform: translate(calc(-50% + var(--tip-shift, 0px)), 4px);
   transition:
     opacity 0.15s ease,
     transform 0.2s ease;
 }
 
-.dk:hover .tip {
-  opacity: 1;
+[data-motion="full"] .dk:hover .tip {
   transform: translate(calc(-50% + var(--tip-shift, 0px)), 0);
 }
 
@@ -181,8 +198,8 @@ button.sp:hover {
 /* During a drag (useDockDrag.ts) the neighbours slide aside in 150 ms; the dragged app
    follows the pointer, above them, and no name shows. Out of a drag nothing animates its
    place, so the new order from the snapshot does not slide in from the old one. */
-.berth-dock-shell[data-dragging="true"] .dk,
-.berth-dock-shell[data-dragging="true"] .sp {
+[data-motion="full"] .berth-dock-shell[data-dragging="true"] .dk,
+[data-motion="full"] .berth-dock-shell[data-dragging="true"] .sp {
   transition:
     width 0.1s linear,
     height 0.1s linear,
@@ -191,6 +208,9 @@ button.sp:hover {
 
 .berth-dock-shell[data-dragging="true"] .dk[data-dragging="true"] {
   z-index: 1;
+}
+
+[data-motion="full"] .berth-dock-shell[data-dragging="true"] .dk[data-dragging="true"] {
   transition:
     width 0.1s linear,
     height 0.1s linear;
@@ -209,13 +229,4 @@ button.sp:hover {
 .sp:focus-visible {
   outline: 2px solid var(--at-coral);
   outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dk,
-  .dk .tip,
-  .berth-dock-shell[data-dragging="true"] .dk,
-  .berth-dock-shell[data-dragging="true"] .sp {
-    transition: none;
-  }
 }

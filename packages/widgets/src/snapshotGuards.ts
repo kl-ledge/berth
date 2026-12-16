@@ -48,6 +48,7 @@ function isAppearance(value: unknown): value is SnapshotAppearance {
 }
 
 const SIZES: readonly string[] = ["small", "wide", "large"];
+const MOTIONS: readonly string[] = ["system", "reduced", "none"];
 const SURFACES: readonly string[] = ["opaque", "translucent", "liquid"];
 const SKIES: readonly string[] = ["clear", "partlyCloudy", "cloudy", "fog", "drizzle", "rain", "snow", "showers", "thunder"];
 
@@ -75,6 +76,8 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.accentCustom === "string" &&
     HEX.test(value.accentCustom) &&
     typeof value.glassPct === "number" &&
+    typeof value.motion === "string" &&
+    MOTIONS.includes(value.motion) &&
     typeof value.widgetPct === "number" &&
     typeof value.locked === "boolean" &&
     typeof value.autostart === "boolean" &&

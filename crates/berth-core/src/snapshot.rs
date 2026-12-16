@@ -13,7 +13,7 @@ use crate::dock::{DockScreens, DockView};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
 use crate::placement::PlaceKey;
-use crate::settings::{Place, Surface, ThemeChoice};
+use crate::settings::{Motion, Place, Surface, ThemeChoice};
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
 
@@ -31,6 +31,8 @@ pub struct SettingsView {
     pub accent_custom: String,
     /// The glass intensity, `0..=100`; 100 is today's glass.
     pub glass_pct: u16,
+    /// How much Berth's windows move.
+    pub motion: Motion,
     /// Widget scale in percent.
     pub widget_pct: u16,
     /// Whether the layout is locked.

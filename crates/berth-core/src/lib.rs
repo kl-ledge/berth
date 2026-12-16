@@ -25,14 +25,14 @@ pub mod update;
 pub mod weather;
 
 /// Version of the settings file schema written by this build.
-pub const SETTINGS_VERSION: u32 = 13;
+pub const SETTINGS_VERSION: u32 = 14;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn settings_version_is_thirteen() {
-        assert_eq!(SETTINGS_VERSION, 13);
+    fn settings_version_is_fourteen() {
+        assert_eq!(SETTINGS_VERSION, 14);
     }
 }

@@ -4,6 +4,7 @@ import { intents, type PreviewContent, type PreviewShot, type PreviewWindow as W
 import { useImages } from "../../lib/useImages";
 import { glassRadius, POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
+import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
@@ -86,6 +87,7 @@ export function PreviewWindow() {
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
   useRootGlass(snapshot?.settings.glassPct);
+  useRootMotion(snapshot?.settings.motion);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [content, setContent] = useState<PreviewContent | null>(null);
   const panel = useRef<HTMLDivElement>(null);

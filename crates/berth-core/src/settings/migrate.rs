@@ -27,7 +27,8 @@ use crate::SETTINGS_VERSION;
 /// - 9 → 10: the file manager (`fileManager`, Explorer), and the Explorer pin turned into the Files slot;
 /// - 10 → 11: Berth's theme (`theme`, auto: it follows Windows, as before);
 /// - 11 → 12: Berth's accent (`accent`, coral, and `accentCustom`, `#d6543d`);
-/// - 12 → 13: the glass intensity (`glassPct`, 100: the glass as it was).
+/// - 12 → 13: the glass intensity (`glassPct`, 100: the glass as it was);
+/// - 13 → 14: how much Berth moves (`motion`, `system`: as Windows says).
 ///
 /// # Errors
 ///
@@ -339,6 +340,15 @@ mod tests {
         assert_eq!(
             (s.version, s.theme, s.dock_gap),
             (SETTINGS_VERSION, crate::settings::ThemeChoice::Auto, 8)
+        );
+    }
+
+    #[test]
+    fn v13_document_gets_motion_system() {
+        let s = migrate(serde_json::json!({"version":13,"dockGap":8}), 13).unwrap();
+        assert_eq!(
+            (s.version, s.motion, s.dock_gap),
+            (SETTINGS_VERSION, crate::settings::Motion::System, 8)
         );
     }
 

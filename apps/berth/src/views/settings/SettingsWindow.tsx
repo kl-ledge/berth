@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { intents, type SettingsPage } from "../../lib/ipc";
+import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
 import { useRootGlass } from "../../lib/surface";
@@ -47,6 +48,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
   useRootGlass(snapshot?.settings.glassPct);
+  useRootMotion(snapshot?.settings.motion);
   const [page, setPage] = useState(initial);
   // Counts the openings on a page, so that About starts over, its credits folded: the
   // window is only hidden between two of them.

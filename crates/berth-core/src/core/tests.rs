@@ -427,6 +427,17 @@ fn set_glass_pct_is_clamped_and_reaches_the_snapshot() {
 }
 
 #[test]
+fn set_motion_reaches_the_snapshot() {
+    use crate::settings::Motion;
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    assert_eq!(c.snapshot().settings.motion, Motion::System);
+    c.set_motion(Motion::Reduced);
+    assert_eq!(c.snapshot().settings.motion, Motion::Reduced);
+    c.set_motion(Motion::None);
+    assert_eq!(c.snapshot().settings.motion, Motion::None);
+}
+
+#[test]
 fn the_snapshot_resolves_the_accent_again_when_its_inputs_change() {
     use crate::appearance::accent::{AccentChoice, Rgb};
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);

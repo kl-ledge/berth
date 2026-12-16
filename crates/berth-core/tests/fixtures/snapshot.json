@@ -5,6 +5,7 @@
     "accent": "coral",
     "accentCustom": "#d6543d",
     "glassPct": 100,
+    "motion": "system",
     "widgetPct": 100,
     "locked": false,
     "autostart": true,

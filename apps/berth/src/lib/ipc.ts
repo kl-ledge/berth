@@ -11,6 +11,7 @@ import type {
   Place,
   Snapshot,
   Surface,
+  Motion,
   ThemeChoice,
   WidgetKind,
   WidgetSize,
@@ -296,6 +297,8 @@ export const intents = {
   setAccentCustom: (hex: string) => invoke<void>("set_accent_custom", { hex }),
   /** Sets how see-through the glass surfaces are, 0 to 100 (100 is today's glass). */
   setGlassPct: (pct: number) => invoke<void>("set_glass_pct", { pct }),
+  /** Sets how much Berth moves: `system` (as Windows says), `reduced` or `none`. */
+  setMotion: (motion: Motion) => invoke<void>("set_motion", { motion }),
   /** Sets the dock scale in percent; the core snaps it to steps of 5 within 75..150. */
   setDockPct: (pct: number) => invoke<void>("set_dock_pct", { pct }),
   /** Sets the gap between dock icons in pixels; the core clamps it to 4..24. */

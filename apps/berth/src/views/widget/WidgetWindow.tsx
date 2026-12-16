@@ -11,6 +11,7 @@ import { useMemo, type CSSProperties, type MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
 import { glassRadius, useRootGlass, useRootSurface, windowMargin } from "../../lib/surface";
 import { useNow } from "../../lib/useNow";
+import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
@@ -76,6 +77,7 @@ export function WidgetWindow({ id }: { id: number }) {
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
   useRootGlass(snapshot?.settings.glassPct);
+  useRootMotion(snapshot?.settings.motion);
   const tile = snapshot?.tiles.find((candidate) => candidate.id === id);
   const kind = tile?.kind;
   const actions = useMemo(() => actionsFor(kind, id), [kind, id]);

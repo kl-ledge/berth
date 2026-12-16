@@ -41,7 +41,8 @@ use crate::layout::{
 use crate::media::MediaState;
 use crate::placement::PlaceKey;
 use crate::settings::{
-    Settings, Surface, ThemeChoice, GLASS_PCT_MAX, GLASS_PCT_MIN, WIDGET_PCT_MAX, WIDGET_PCT_MIN,
+    Motion, Settings, Surface, ThemeChoice, GLASS_PCT_MAX, GLASS_PCT_MIN, WIDGET_PCT_MAX,
+    WIDGET_PCT_MIN,
 };
 use crate::snapshot::{
     BarView, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance, TileView,
@@ -254,6 +255,7 @@ impl Core {
                 accent: s.accent,
                 accent_custom: s.accent_custom.clone(),
                 glass_pct: s.glass_pct,
+                motion: s.motion,
                 widget_pct: s.widget_pct,
                 locked: s.locked,
                 autostart: s.autostart,
@@ -350,6 +352,11 @@ impl Core {
     /// Sets the glass intensity, clamped to `0..=100`.
     pub fn set_glass_pct(&mut self, pct: u16) {
         self.settings.glass_pct = pct.clamp(GLASS_PCT_MIN, GLASS_PCT_MAX);
+    }
+
+    /// Sets how much Berth's windows move.
+    pub fn set_motion(&mut self, motion: Motion) {
+        self.settings.motion = motion;
     }
 
     /// Sets the widget scale, clamped to the allowed range. Stored cells stay.

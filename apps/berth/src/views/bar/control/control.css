@@ -121,10 +121,9 @@
   color: var(--cc-on-ink);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .berth-cc-chip {
-    transition: background 0.15s;
-  }
+[data-motion="full"] .berth-cc-chip,
+[data-motion="reduced"] .berth-cc-chip {
+  transition: background 0.15s;
 }
 
 .berth-cc-text {

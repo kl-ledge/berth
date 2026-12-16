@@ -40,7 +40,7 @@ use std::time::Instant;
 use berth_core::core::DockPlacement;
 use berth_core::dock::Slide;
 use berth_core::layout::{MonitorId, Rect};
-use berth_core::settings::Surface;
+use berth_core::settings::{Motion, Surface};
 use berth_shell::WindowHandle;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -92,7 +92,7 @@ struct DockWindow {
 ///
 /// A window is moved twice ([`place`]): its monitor may change scale, and the move onto
 /// it makes the window library keep the window's logical size.
-pub fn sync_docks(app: &AppHandle, layout: &[DockPlacement], surface: Surface) {
+pub fn sync_docks(app: &AppHandle, layout: &[DockPlacement], surface: Surface, motion: Motion) {
     let previous: Vec<MonitorId> = DOCKS.with_borrow(|docks| {
         docks
             .windows
@@ -104,7 +104,7 @@ pub fn sync_docks(app: &AppHandle, layout: &[DockPlacement], surface: Surface) {
         close_one(app, &monitor);
     }
     for placement in layout {
-        sync_one(app, placement);
+        sync_one(app, placement, motion);
     }
     with_docks(|dock| dock.follow(app, surface));
     pointer::apply(app);
@@ -112,7 +112,7 @@ pub fn sync_docks(app: &AppHandle, layout: &[DockPlacement], surface: Surface) {
 
 /// Brings the dock window of `placement`'s monitor in line with it, opening it first if
 /// the monitor has none yet.
-fn sync_one(app: &AppHandle, placement: &DockPlacement) {
+fn sync_one(app: &AppHandle, placement: &DockPlacement, motion: Motion) {
     let monitor = &placement.monitor;
     let previous = DOCKS.with_borrow(|docks| docks.get(monitor).map(|d| d.placement.clone()));
     let changes = dock_changes(previous.as_ref(), placement);
@@ -128,8 +128,8 @@ fn sync_one(app: &AppHandle, placement: &DockPlacement) {
         match change {
             DockChange::Create => create(app, placement.clone()),
             DockChange::Place(_) => with_dock(monitor, |dock| place(dock.handle, tuple(dock.at()))),
-            DockChange::Show => with_dock(monitor, |dock| dock.show(app, slide::animate())),
-            DockChange::Hide => with_dock(monitor, |dock| dock.hide(app, slide::animate())),
+            DockChange::Show => with_dock(monitor, |dock| dock.show(app, slide::animate(motion))),
+            DockChange::Hide => with_dock(monitor, |dock| dock.hide(app, slide::animate(motion))),
         }
     }
 }

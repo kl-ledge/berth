@@ -210,6 +210,11 @@ test("the fixture's glass is today's, and isSnapshot rejects a glass that is not
   expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, glassPct: "100" } })).toBe(false);
 });
 
+test("the fixture's motion is Comme Windows, and isSnapshot rejects an unknown one", () => {
+  expect(fixture.settings.motion).toBe("system");
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, motion: "fast" } })).toBe(false);
+});
+
 test("isSnapshot rejects an unknown accent or a bad custom colour", () => {
   expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, accent: "neon" } })).toBe(false);
   expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, accentCustom: "blue" } })).toBe(false);

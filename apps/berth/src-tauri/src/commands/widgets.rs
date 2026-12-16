@@ -3,7 +3,7 @@
 use berth_core::appearance::accent::AccentChoice;
 use berth_core::core::Refusal;
 use berth_core::layout::{InstanceId, Size, WidgetKind};
-use berth_core::settings::{Place, Surface, ThemeChoice};
+use berth_core::settings::{Motion, Place, Surface, ThemeChoice};
 use berth_shell::MediaWatcher;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -101,6 +101,15 @@ pub async fn set_accent_custom(app: AppHandle, hex: String) -> Result<(), Refusa
 pub async fn set_glass_pct(app: AppHandle, pct: u16) -> Result<(), Refusal> {
     app::intent(&app, |core| {
         core.set_glass_pct(pct);
+        Ok(())
+    })
+}
+
+/// Sets how much Berth's windows move: as Windows says, reduced, or none.
+#[tauri::command]
+pub async fn set_motion(app: AppHandle, motion: Motion) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_motion(motion);
         Ok(())
     })
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useRootGlass, useRootSurface } from "../../lib/surface";
+import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
@@ -32,6 +33,7 @@ export function BarWindow() {
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
   useRootGlass(snapshot?.settings.glassPct);
+  useRootMotion(snapshot?.settings.motion);
   const glass = useBarGlass();
   // A bar window serves one monitor for its whole life (`index.html?view=bar&monitor=<id>`).
   const [monitor] = useState(() => new URLSearchParams(window.location.search).get("monitor"));
