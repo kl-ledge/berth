@@ -151,20 +151,25 @@ pub fn show(app: &AppHandle, count: u32, card: CardSize) {
         }
     };
     let (x, y, _, height) = strip.rect;
+    let glass = popup::glass_on(LABEL);
     let anchor = (x + (open.anchor_x * monitor.dpi_scale).round() as i32, y);
-    let rect = place::panel_rect(
-        anchor,
-        card.clamped(),
-        popup::glass_on(LABEL),
-        monitor,
-        height,
-    );
+    // The bar editor hangs centred under its bar, whatever button asked; the others hang at
+    // the button, their card growing from the click.
+    let (rect, origin) = if open.target == PanelTarget::BarEdit {
+        let rect = place::drawer_rect(strip.rect, card.clamped(), glass, monitor);
+        (rect, place::drawer_anchor(strip.rect, rect))
+    } else {
+        let rect = place::panel_rect(anchor, card.clamped(), glass, monitor, height);
+        (
+            rect,
+            place::origin_anchor(open.pointer, strip.rect, anchor.0),
+        )
+    };
     windows::place(handle, rect);
     let _ = window.show();
     // The click that opened the panel went to this process, which may therefore set the
     // foreground (see `give_foreground`).
     berth_shell::give_foreground(handle);
-    let origin = place::origin_anchor(open.pointer, strip.rect, anchor.0);
     popup::shown(app, LABEL, Some(open.count), origin, rect);
 }
 
