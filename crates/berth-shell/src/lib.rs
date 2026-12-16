@@ -145,7 +145,8 @@ pub use clipboard::set_clipboard_text;
 pub use desktop_layer::{hide, make_desktop_tile, place, set_layer, show, show_at, WindowHandle};
 #[cfg(windows)]
 pub use drag::{
-    cursor_position, follow_cursor, monitor_at, primary_button_down, secondary_button_down,
+    cursor_position, follow_cursor, is_window, monitor_at, primary_button_down,
+    secondary_button_down,
 };
 #[cfg(windows)]
 pub use events::{EventListener, ShellEvent};

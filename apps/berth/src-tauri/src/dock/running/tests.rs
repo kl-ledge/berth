@@ -147,8 +147,8 @@ fn listed_ids_are_fresh() {
 fn windows_keep_the_order_they_were_first_seen_in() {
     let (a, b, c) = (WindowHandle(1), WindowHandle(2), WindowHandle(3));
     let mut running = Running::default();
-    running.see(&[a, b]);
-    running.see(&[b, a, c]);
+    running.see(&[a, b], |_| true);
+    running.see(&[b, a, c], |_| true);
     assert_eq!(running.first_seen_order(&[c, b, a]), vec![a, b, c]);
     // A window opened since the last reading goes last.
     let new = WindowHandle(9);
@@ -156,13 +156,25 @@ fn windows_keep_the_order_they_were_first_seen_in() {
 }
 
 #[test]
-fn a_window_gone_loses_its_place() {
+fn a_window_that_no_longer_exists_loses_its_place() {
     let (a, b) = (WindowHandle(1), WindowHandle(2));
     let mut running = Running::default();
-    running.see(&[a, b]);
-    running.see(&[b]);
-    running.see(&[a, b]);
+    running.see(&[a, b], |_| true);
+    running.see(&[b], |window| window != a);
+    // A new window under the same handle.
+    running.see(&[a, b], |_| true);
     assert_eq!(running.first_seen_order(&[a, b]), vec![b, a]);
+}
+
+#[test]
+fn a_window_absent_from_one_list_keeps_its_place() {
+    let (a, b) = (WindowHandle(1), WindowHandle(2));
+    let mut running = Running::default();
+    running.see(&[a, b], |_| true);
+    // On another virtual desktop: it leaves the taskbar's list, then comes back.
+    running.see(&[b], |_| true);
+    running.see(&[b, a], |_| true);
+    assert_eq!(running.first_seen_order(&[b, a]), vec![a, b]);
 }
 
 #[test]

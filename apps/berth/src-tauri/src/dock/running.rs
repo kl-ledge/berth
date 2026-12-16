@@ -107,7 +107,7 @@ struct Running {
     /// The last window list of the preview panel, apart from `listed` so that neither
     /// makes the other's ids stale.
     previewed: Vec<(u32, WindowHandle)>,
-    /// Every taskbar window, in the order they were first seen.
+    /// Every window seen in the taskbar that still exists, in the order they were first seen.
     seen: Vec<WindowHandle>,
     /// The id the next listed window gets; ids are never reused.
     next_id: u32,
@@ -202,9 +202,12 @@ impl Running {
         window_of(&self.previewed, id)
     }
 
-    /// Records the taskbar windows open now: a new one goes last, one gone loses its place.
-    fn see(&mut self, windows: &[WindowHandle]) {
-        self.seen.retain(|seen| windows.contains(seen));
+    /// Records the taskbar windows open now: a new one goes last. One that left the list
+    /// keeps its place while it `exists`: it may only be on another virtual desktop, or a
+    /// suspended Store window, and come back.
+    fn see(&mut self, windows: &[WindowHandle], exists: impl Fn(WindowHandle) -> bool) {
+        self.seen
+            .retain(|seen| windows.contains(seen) || exists(*seen));
         for window in windows {
             if !self.seen.contains(window) {
                 self.seen.push(*window);
@@ -266,7 +269,7 @@ pub(super) fn read_running(app: &AppHandle) {
     let open: Vec<WindowHandle> = groups.iter().flat_map(|g| g.windows.clone()).collect();
     let given = {
         let mut running = state.running();
-        running.see(&open);
+        running.see(&open, berth_shell::is_window);
         for (key, name, png) in read {
             running.learn(key, name, png.as_deref());
         }
