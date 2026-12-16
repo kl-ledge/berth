@@ -1,6 +1,7 @@
 import { barManifests } from "@berth/widgets";
 import { intents } from "../../../lib/ipc";
 import { Group } from "../controls/Group";
+import { SwitchButton } from "../controls/Switch";
 import { moved, rowsOf, toggled } from "./barWidgets";
 import { send } from "./send";
 
@@ -60,16 +61,7 @@ export function BarWidgetsGroup({ chosen }: { chosen: readonly string[] }) {
                   </button>
                 </>
               ) : null}
-              <button
-                type="button"
-                role="switch"
-                className="berth-switch"
-                aria-checked={on}
-                aria-label={`${manifest.name} dans la barre`}
-                onClick={() => update(toggled(chosen, kind, !on))}
-              >
-                <span aria-hidden="true" />
-              </button>
+              <SwitchButton label={`${manifest.name} dans la barre`} checked={on} onChange={(next) => update(toggled(chosen, kind, next))} />
             </span>
           </div>
         );

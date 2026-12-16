@@ -87,12 +87,17 @@
   background: var(--cc-module);
 }
 
+/* Washes, not a solid raise, so the panel's glass shows through: the accent for a choice
+   (an option), the ink for the rest. */
 .berth-cc-row:hover,
 .berth-cc .berth-cc-tile:hover,
 .berth-cc-output:hover,
-.berth-cc-link:hover,
+.berth-cc-link:hover {
+  background: color-mix(in oklab, var(--at-ink) 8%, transparent);
+}
+
 .berth-cc-option:hover {
-  background: var(--at-raise);
+  background: var(--at-wash);
 }
 
 .berth-cc [aria-disabled="true"] {
@@ -113,10 +118,13 @@
   align-items: center;
   justify-content: center;
   background: var(--cc-off);
+  /* The off chip has a ring: the ink wash alone is too faint on its module. */
+  box-shadow: inset 0 0 0 1px var(--at-line3);
   color: var(--at-ink);
 }
 
 .berth-cc-chip[data-on="true"] {
+  box-shadow: none;
   background: var(--at-coral);
   color: var(--cc-on-ink);
 }

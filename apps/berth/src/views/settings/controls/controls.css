@@ -8,6 +8,21 @@
   padding: 8px 14px;
 }
 
+/* The off track is an ink fill with a ring, read against the group wash (ink 4 % dark, 3 % light)
+   over the card, opaque or at the glass' most transparent tint, on a white or a black desktop.
+   Measured track:group contrast, worst case (see Switch.test.tsx): dark 70 % ink = 3.02:1
+   (white desktop), light 54 % = 3.09:1 (black desktop); the opaque card gives 6.4 and 3.6. */
+:root {
+  --sw-off: color-mix(in srgb, var(--at-ink) 54%, transparent);
+  --sw-knob-off: white;
+}
+
+:root[data-theme="dark"] {
+  --sw-off: color-mix(in srgb, var(--at-ink) 70%, transparent);
+  /* The dark track is light: the knob turns dark so it stays seen on it. */
+  --sw-knob-off: var(--at-card);
+}
+
 .berth-switch {
   flex: none;
   display: flex;
@@ -17,7 +32,8 @@
   padding: 2px;
   border: 0;
   border-radius: 10px;
-  background: var(--at-raise);
+  background: var(--sw-off);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--at-ink) 30%, transparent);
 }
 
 /* The background fade stays under "reduced"; the knob's slide is movement, "full" only. */
@@ -28,14 +44,15 @@
 
 .berth-switch[aria-checked="true"] {
   background: var(--at-coral);
+  box-shadow: none;
 }
 
 .berth-switch span {
   width: 16px;
   height: 16px;
   border-radius: 8px;
-  background: white;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  background: var(--sw-knob-off);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 [data-motion="full"] .berth-switch span {
@@ -43,6 +60,7 @@
 }
 
 .berth-switch[aria-checked="true"] span {
+  background: white;
   transform: translateX(16px);
 }
 

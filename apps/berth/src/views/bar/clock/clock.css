@@ -102,7 +102,7 @@
 
 .berth-clock-nav:hover,
 .berth-clock-today:hover {
-  background: var(--at-raise);
+  background: color-mix(in oklab, var(--at-ink) 8%, transparent);
 }
 
 .berth-clock-grid {
