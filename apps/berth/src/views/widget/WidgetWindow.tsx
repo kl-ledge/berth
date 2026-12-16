@@ -12,6 +12,7 @@ import { intents } from "../../lib/ipc";
 import { glassRadius, useRootSurface, windowMargin } from "../../lib/surface";
 import { useNow } from "../../lib/useNow";
 import { useRootTheme } from "../../lib/theme";
+import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { UnavailableTile } from "./Unavailable";
 import { WidgetBoundary } from "./WidgetBoundary";
@@ -73,6 +74,7 @@ export function WidgetWindow({ id }: { id: number }) {
   const now = useNow();
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
+  useRootAccent(snapshot?.appearance.accent);
   const tile = snapshot?.tiles.find((candidate) => candidate.id === id);
   const kind = tile?.kind;
   const actions = useMemo(() => actionsFor(kind, id), [kind, id]);

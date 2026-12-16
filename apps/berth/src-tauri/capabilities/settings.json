@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "settings",
-  "description": "The settings window alone: it hides itself, is dragged by its header (data-tauri-drag-region) sets Berth's theme, the aircraft widget's position and adsb.lol key and the League of Legends widget's queue, chooses the file manager (with its program checks), looks for and installs Berth's update, and opens the About page's web links, which tiles must not do.",
+  "description": "The settings window alone: it hides itself, is dragged by its header (data-tauri-drag-region) sets Berth's theme and accent, the aircraft widget's position and adsb.lol key and the League of Legends widget's queue, chooses the file manager (with its program checks), looks for and installs Berth's update, and opens the About page's web links, which tiles must not do.",
   "windows": ["settings"],
   "permissions": [
     "allow-close-settings",
@@ -9,6 +9,8 @@
     "allow-check-for-update",
     "allow-install-update",
     "allow-set-theme",
+    "allow-set-accent",
+    "allow-set-accent-custom",
     "allow-set-aircraft",
     "allow-set-aircraft-key",
     "allow-set-lol-queue",

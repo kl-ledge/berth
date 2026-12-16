@@ -6,6 +6,8 @@
 import { isBar } from "./barGuards";
 import { isNullableString, isRecord } from "./guardBasics";
 import type {
+  AccentPair,
+  AccentView,
   Day,
   DockItemView,
   DockView,
@@ -14,11 +16,36 @@ import type {
   SearchView,
   SettingsView,
   Snapshot,
+  SnapshotAppearance,
   TileView,
   UpdateView,
   WeatherView,
   WindowsView,
 } from "./snapshot";
+
+const ACCENTS: readonly string[] = ["coral", "amber", "sage", "lagoon", "blue", "lavender", "rose", "graphite", "windows", "custom"];
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function isAccentPair(value: unknown): value is AccentPair {
+  return (
+    isRecord(value) &&
+    typeof value.accent === "string" &&
+    HEX.test(value.accent) &&
+    typeof value.ink === "string" &&
+    HEX.test(value.ink) &&
+    typeof value.hover === "string" &&
+    HEX.test(value.hover) &&
+    typeof value.adjusted === "boolean"
+  );
+}
+
+function isAccentView(value: unknown): value is AccentView {
+  return isRecord(value) && isAccentPair(value.light) && isAccentPair(value.dark);
+}
+
+function isAppearance(value: unknown): value is SnapshotAppearance {
+  return isRecord(value) && isAccentView(value.accent);
+}
 
 const SIZES: readonly string[] = ["small", "wide", "large"];
 const SURFACES: readonly string[] = ["opaque", "translucent", "liquid"];
@@ -43,6 +70,10 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.surface === "string" &&
     SURFACES.includes(value.surface) &&
     (value.theme === "auto" || value.theme === "light" || value.theme === "dark") &&
+    typeof value.accent === "string" &&
+    ACCENTS.includes(value.accent) &&
+    typeof value.accentCustom === "string" &&
+    HEX.test(value.accentCustom) &&
     typeof value.widgetPct === "number" &&
     typeof value.locked === "boolean" &&
     typeof value.autostart === "boolean" &&
@@ -229,6 +260,7 @@ export function isSnapshot(value: unknown): value is Snapshot {
   return (
     isRecord(value) &&
     isSettings(value.settings) &&
+    isAppearance(value.appearance) &&
     Array.isArray(value.tiles) &&
     value.tiles.every(isTile) &&
     isWeather(value.weather) &&

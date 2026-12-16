@@ -197,3 +197,15 @@ test("isSnapshot rejects a dock app without files", () => {
   delete without.files;
   expect(isSnapshot({ ...fixture, dock: { ...fixture.dock, items: [without, ...rest] } })).toBe(false);
 });
+
+test("isSnapshot rejects a malformed appearance", () => {
+  expect(isSnapshot({ ...fixture, appearance: undefined })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { accent: { light: fixture.appearance.accent.light } } })).toBe(false);
+  const bad = { ...fixture.appearance.accent.dark, accent: "red" };
+  expect(isSnapshot({ ...fixture, appearance: { accent: { ...fixture.appearance.accent, dark: bad } } })).toBe(false);
+});
+
+test("isSnapshot rejects an unknown accent or a bad custom colour", () => {
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, accent: "neon" } })).toBe(false);
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, accentCustom: "blue" } })).toBe(false);
+});

@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { intents, type SettingsPage } from "../../lib/ipc";
 import { useRootTheme } from "../../lib/theme";
+import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { About } from "./pages/About";
 import { Aircraft } from "./pages/Aircraft";
@@ -43,6 +44,7 @@ export function isSettingsPage(value: unknown): value is SettingsPage {
 export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
   const snapshot = useSnapshot();
   useRootTheme(snapshot?.settings.theme);
+  useRootAccent(snapshot?.appearance.accent);
   const [page, setPage] = useState(initial);
   // Counts the openings on a page, so that About starts over, its credits folded: the
   // window is only hidden between two of them.
@@ -72,7 +74,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
             <path d="M5 5l14 14M19 5L5 19" />
           </svg>
         </button>
-        {settings && page === "appearance" && <Appearance settings={settings} />}
+        {settings && page === "appearance" && <Appearance settings={settings} accent={snapshot?.appearance.accent} />}
         {settings && page === "topbar" && <TopBar settings={settings} />}
         {settings && page === "dock" && <Dock settings={settings} />}
         {settings && page === "widgets" && <Widgets settings={settings} />}

@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::aircraft::AircraftSettings;
+use crate::appearance::accent::{parse_hex, AccentChoice};
 use crate::bar::TrayKey;
 use crate::dock::{default_dock, DockEntry, DockScreens};
 use crate::files::FileManager;
@@ -108,6 +109,10 @@ pub struct Settings {
     pub surface: Surface,
     /// The theme of Berth's windows; Windows' own theme is never touched.
     pub theme: ThemeChoice,
+    /// The accent colour of Berth's windows.
+    pub accent: AccentChoice,
+    /// The free colour behind the « Personnalisée » accent, as `#rrggbb`.
+    pub accent_custom: String,
     /// Widget scale in percent, within `75..=150`.
     pub widget_pct: u16,
     /// Whether the layout is locked against moves and removals.
@@ -156,6 +161,8 @@ impl Default for Settings {
             version: SETTINGS_VERSION,
             surface: Surface::Opaque,
             theme: ThemeChoice::Auto,
+            accent: AccentChoice::Coral,
+            accent_custom: DEFAULT_ACCENT_CUSTOM.to_owned(),
             widget_pct: 100,
             locked: false,
             autostart: true,
@@ -216,11 +223,17 @@ impl Settings {
         self.dock_pct = self.dock_pct.clamp(DOCK_PCT_MIN, DOCK_PCT_MAX);
         self.dock_gap = self.dock_gap.clamp(DOCK_GAP_MIN, DOCK_GAP_MAX);
         self.window_gap = self.window_gap.clamp(WINDOW_GAP_MIN, WINDOW_GAP_MAX);
+        if parse_hex(&self.accent_custom).is_none() {
+            self.accent_custom = DEFAULT_ACCENT_CUSTOM.to_owned();
+        }
         self.aircraft = self.aircraft.clamped();
         self.bar_widgets = bar_widgets(self.bar_widgets);
         self
     }
 }
+
+/// The free accent colour until the user picks one: Berth's own coral.
+pub const DEFAULT_ACCENT_CUSTOM: &str = "#d6543d";
 
 /// The most widgets the top bar holds; past it the list is cut, which only a hand-edited
 /// file reaches (the settings page offers fewer kinds).
@@ -347,5 +360,31 @@ mod tests {
         assert_eq!(serde_json::to_value(&s).unwrap()["theme"], "dark");
         let back: Settings = serde_json::from_value(serde_json::json!({"theme": "light"})).unwrap();
         assert_eq!(back.theme, ThemeChoice::Light);
+    }
+
+    #[test]
+    fn clamped_resets_a_bad_custom_hex() {
+        let s = Settings {
+            accent_custom: "not a colour".into(),
+            ..Settings::default()
+        }
+        .clamped();
+        assert_eq!(s.accent_custom, "#d6543d");
+        let ok = Settings {
+            accent_custom: "#1a2b3c".into(),
+            ..Settings::default()
+        }
+        .clamped();
+        assert_eq!(ok.accent_custom, "#1a2b3c");
+    }
+
+    #[test]
+    fn accent_wire_format_is_lowercase() {
+        let s = Settings::default();
+        let json = serde_json::to_value(&s).unwrap();
+        assert_eq!(
+            (json["accent"].as_str(), json["accentCustom"].as_str()),
+            (Some("coral"), Some("#d6543d"))
+        );
     }
 }

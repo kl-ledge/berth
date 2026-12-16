@@ -7,13 +7,37 @@
 //! Unset, they follow the system theme.
 
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Mutex;
 
+use berth_core::appearance::accent::AccentView;
 use berth_core::settings::{Surface, ThemeChoice};
 use berth_shell::{Accent, Corners, WindowHandle};
 use tauri::{AppHandle, Manager, Theme, WebviewWindow};
 
 /// The Theme setting now, as [`encode`] writes it; Berth's native frames follow it.
 static SETTING: AtomicU8 = AtomicU8::new(0);
+
+/// The accent now in force as the `accentset` URL value ([`accent_param`]); empty until the
+/// first snapshot is known.
+static ACCENT: Mutex<String> = Mutex::new(String::new());
+
+/// The URL value that carries an accent to a window's first paint: the light pair's accent,
+/// ink and hover, then the dark pair's, as six `rrggbb` values (no `#`) joined by commas.
+pub fn accent_param(view: &AccentView) -> String {
+    [&view.light, &view.dark]
+        .into_iter()
+        .flat_map(|p| [&p.accent, &p.ink, &p.hover])
+        .map(|hex| hex.trim_start_matches('#'))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Records the accent windows created from now on wear from their first paint.
+pub fn follow_accent(view: &AccentView) {
+    if let Ok(mut now) = ACCENT.lock() {
+        *now = accent_param(view);
+    }
+}
 
 fn encode(choice: ThemeChoice) -> u8 {
     match choice {
@@ -104,7 +128,13 @@ pub fn theme_query(theme: Option<&str>) -> String {
     let set = setting_theme()
         .map(|theme| format!("&themeset={theme}"))
         .unwrap_or_default();
-    format!("{bench}{set}")
+    let accent = ACCENT
+        .lock()
+        .ok()
+        .filter(|value| !value.is_empty())
+        .map(|value| format!("&accentset={value}"))
+        .unwrap_or_default();
+    format!("{bench}{set}{accent}")
 }
 
 /// Whether a change of the forced theme must dress again a window wearing `surface`:
@@ -260,5 +290,16 @@ mod tests {
     fn a_forced_theme_reaches_the_view() {
         assert_eq!(theme_query(Some("light")), "&theme=light");
         assert_eq!(theme_query(None), "");
+    }
+
+    #[test]
+    fn the_accent_reaches_the_url_as_six_hex_values() {
+        use berth_core::appearance::accent::{resolve, AccentChoice, Rgb};
+        let view = resolve(AccentChoice::Coral, Rgb(0xd6, 0x54, 0x3d), None);
+        let param = accent_param(&view);
+        let values: Vec<&str> = param.split(',').collect();
+        assert_eq!(values.len(), 6);
+        assert_eq!(values[0], "d6543d");
+        assert!(values.iter().all(|v| v.len() == 6 && !v.contains('#')));
     }
 }

@@ -5,6 +5,7 @@ import { useImages } from "../../lib/useImages";
 import { glassRadius, POPUP_GLASS_EVENT, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useRootTheme } from "../../lib/theme";
+import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { send } from "../bar/send";
 import "../bar/bar.css";
@@ -83,6 +84,7 @@ export function PreviewWindow() {
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
+  useRootAccent(snapshot?.appearance.accent);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [content, setContent] = useState<PreviewContent | null>(null);
   const panel = useRef<HTMLDivElement>(null);

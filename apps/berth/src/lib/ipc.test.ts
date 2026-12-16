@@ -58,6 +58,8 @@ test("every dock command has an intent with its own argument names", async () =>
     [() => intents.setDockGap(20), "set_dock_gap", { gap: 20 }],
     [() => intents.setDockMagnify(false), "set_dock_magnify", { on: false }],
     [() => intents.setTheme("dark"), "set_theme", { theme: "dark" }],
+    [() => intents.setAccent("sage"), "set_accent", { accent: "sage" }],
+    [() => intents.setAccentCustom("#10aa55"), "set_accent_custom", { hex: "#10aa55" }],
   ];
   await expectCalls(calls);
 });

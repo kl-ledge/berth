@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::appearance::accent::{AccentChoice, AccentView};
 use crate::bar::{BarPanelView, MonitorBrightness, StatusView, TrayView};
 use crate::dock::{DockScreens, DockView};
 use crate::layout::{InstanceId, Size, WidgetKind};
@@ -24,6 +25,10 @@ pub struct SettingsView {
     pub surface: Surface,
     /// The theme of Berth's windows.
     pub theme: ThemeChoice,
+    /// The accent colour chosen.
+    pub accent: AccentChoice,
+    /// The free colour behind the « Personnalisée » accent, as `#rrggbb`.
+    pub accent_custom: String,
     /// Widget scale in percent.
     pub widget_pct: u16,
     /// Whether the layout is locked.
@@ -128,12 +133,22 @@ pub struct TileView {
     pub can_grow: Vec<Size>,
 }
 
+/// What the views dress themselves with, resolved from the settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SnapshotAppearance {
+    /// The accent in both themes, resolved with the Windows palette when it is the choice.
+    pub accent: AccentView,
+}
+
 /// Everything the views render.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     /// User settings.
     pub settings: SettingsView,
+    /// The colours the views wear.
+    pub appearance: SnapshotAppearance,
     /// Shown tiles, by instance id.
     pub tiles: Vec<TileView>,
     /// Weather state.

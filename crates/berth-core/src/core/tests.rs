@@ -405,3 +405,33 @@ fn set_theme_is_published_in_the_snapshot() {
     c.set_theme(ThemeChoice::Dark);
     assert_eq!(c.snapshot().settings.theme, ThemeChoice::Dark);
 }
+
+#[test]
+fn set_accent_custom_rejects_bad_hex() {
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    assert!(c.set_accent_custom("#12ab9").is_err());
+    assert!(c.set_accent_custom("blue").is_err());
+    assert_eq!(c.snapshot().settings.accent_custom, "#d6543d");
+    assert!(c.set_accent_custom("#12AB9f").is_ok());
+    assert_eq!(c.snapshot().settings.accent_custom, "#12ab9f");
+}
+
+#[test]
+fn the_snapshot_resolves_the_accent_again_when_its_inputs_change() {
+    use crate::appearance::accent::{AccentChoice, Rgb};
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    let coral = c.snapshot().appearance.accent;
+    assert_eq!(coral.light.accent, "#d6543d");
+    c.set_accent(AccentChoice::Sage);
+    let sage = c.snapshot().appearance.accent;
+    assert_ne!(sage, coral);
+    assert_eq!(c.snapshot().settings.accent, AccentChoice::Sage);
+    c.set_accent(AccentChoice::Custom);
+    c.set_accent_custom("#2040c0").unwrap();
+    assert_ne!(c.snapshot().appearance.accent, sage);
+    // Windows: the palette read by the shell reaches the snapshot.
+    c.set_accent(AccentChoice::Windows);
+    let before = c.snapshot().appearance.accent;
+    c.set_system_accent(Some([Rgb(0, 120, 212); 8]));
+    assert_ne!(c.snapshot().appearance.accent, before);
+}

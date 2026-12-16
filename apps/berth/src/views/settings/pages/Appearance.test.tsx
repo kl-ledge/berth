@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { callsTo, invoke, settingsWith } from "../testing";
+import { callsTo, invoke, settingsWith, snapshot } from "../testing";
 
 vi.mock("@tauri-apps/api/core", async () => {
   const { invoke } = await import("../testing");
@@ -57,4 +57,23 @@ test("the theme is chosen among Auto, Clair and Sombre", () => {
 test("a note says the tray icons follow Windows' theme", () => {
   render(<Appearance settings={settingsWith()} />);
   expect(screen.getByText("Les icônes de la zone de notification suivent le thème de Windows.")).toBeTruthy();
+});
+
+test("the accent is chosen among the swatches and sends set_accent", () => {
+  render(<Appearance settings={settingsWith({ accent: "coral" })} />);
+  const group = screen.getByRole("radiogroup", { name: "Couleur d'accent" });
+  expect(within(group).getByRole("radio", { name: "Corail" }).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(within(group).getByRole("radio", { name: "Sauge" }));
+  expect(callsTo("set_accent")).toEqual([{ accent: "sage" }]);
+});
+
+test("a note says so when the current theme's accent was adjusted", () => {
+  const base = snapshot.appearance.accent;
+  document.documentElement.dataset.theme = "light";
+  const adjusted = { ...base, light: { ...base.light, adjusted: true }, dark: { ...base.dark, adjusted: false } };
+  const { unmount } = render(<Appearance settings={settingsWith({ accent: "custom" })} accent={adjusted} />);
+  expect(screen.getByText("Ajustée pour rester lisible")).toBeTruthy();
+  unmount();
+  render(<Appearance settings={settingsWith({ accent: "custom" })} accent={base} />);
+  expect(screen.queryByText("Ajustée pour rester lisible")).toBeNull();
 });

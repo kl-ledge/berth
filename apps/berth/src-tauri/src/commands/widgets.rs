@@ -1,5 +1,6 @@
 //! Commands of the desktop tiles: placement, scale, weather and media.
 
+use berth_core::appearance::accent::AccentChoice;
 use berth_core::core::Refusal;
 use berth_core::layout::{InstanceId, Size, WidgetKind};
 use berth_core::settings::{Place, Surface, ThemeChoice};
@@ -71,6 +72,27 @@ pub async fn set_theme(app: AppHandle, theme: ThemeChoice) -> Result<(), Refusal
     app::intent(&app, |core| {
         core.set_theme(theme);
         Ok(())
+    })
+}
+
+/// Sets Berth's accent colour; Windows' own is never touched.
+#[tauri::command]
+pub async fn set_accent(app: AppHandle, accent: AccentChoice) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_accent(accent);
+        Ok(())
+    })
+}
+
+/// Sets the free colour behind the « Personnalisée » accent.
+///
+/// # Errors
+///
+/// [`Refusal::BadColour`] when `hex` is not `#rrggbb`; nothing changes then.
+#[tauri::command]
+pub async fn set_accent_custom(app: AppHandle, hex: String) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_accent_custom(&hex).map_err(|_| Refusal::BadColour)
     })
 }
 

@@ -3,6 +3,7 @@ import { intents } from "../../lib/ipc";
 import { useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useRootTheme } from "../../lib/theme";
+import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { Loupe } from "./glyphs";
 import { optionId, ResultList } from "./ResultList";
@@ -34,6 +35,7 @@ export function SearchWindow() {
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
+  useRootAccent(snapshot?.appearance.accent);
   const glass = useGlass(SEARCH_GLASS_EVENT, intents.searchGlass);
 
   useEffect(() => {

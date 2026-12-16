@@ -33,6 +33,8 @@ fn main() {
             "set_bar_pct",
             "set_bar_widgets",
             "set_theme",
+            "set_accent",
+            "set_accent_custom",
             "set_dock_pct",
             "set_dock_gap",
             "set_dock_magnify",

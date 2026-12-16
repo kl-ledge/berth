@@ -17,6 +17,32 @@ export type Surface = "opaque" | "translucent" | "liquid";
 /** The theme of Berth's windows: the system's, or always light or dark. */
 export type ThemeChoice = "auto" | "light" | "dark";
 
+/** The accent Berth's windows wear: a palette entry, the Windows accent, or a free colour. */
+export type AccentChoice = "coral" | "amber" | "sage" | "lagoon" | "blue" | "lavender" | "rose" | "graphite" | "windows" | "custom";
+
+/** One theme's accent, as `#rrggbb` strings. */
+export interface AccentPair {
+  /** The accent itself. */
+  accent: string;
+  /** The ink to draw on the accent. */
+  ink: string;
+  /** The hover variant of the accent. */
+  hover: string;
+  /** Whether the colour was changed to stay legible on this theme. */
+  adjusted: boolean;
+}
+
+/** The accent in both themes, resolved by Rust. */
+export interface AccentView {
+  light: AccentPair;
+  dark: AccentPair;
+}
+
+/** The colours the views wear, resolved from the settings. */
+export interface SnapshotAppearance {
+  accent: AccentView;
+}
+
 /** Which screens show a dock: the primary one alone, or every connected screen. */
 export type DockScreens = "primary" | "all";
 
@@ -32,6 +58,9 @@ export interface Place {
 export interface SettingsView {
   surface: Surface;
   theme: ThemeChoice;
+  accent: AccentChoice;
+  /** The free colour of the « Personnalisée » accent, as `#rrggbb`. */
+  accentCustom: string;
   /** Widget scale in percent, within 75..150. */
   widgetPct: number;
   locked: boolean;
@@ -351,6 +380,7 @@ export type UpdateView =
 /** Everything a view renders from. */
 export interface Snapshot {
   settings: SettingsView;
+  appearance: SnapshotAppearance;
   tiles: TileView[];
   weather: WeatherView;
   media: MediaState | null;

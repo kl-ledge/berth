@@ -1,6 +1,8 @@
+import { useWornTheme } from "../../../lib/accent";
 import { intents } from "../../../lib/ipc";
-import type { SettingsView, ThemeChoice } from "../../../lib/snapshot";
+import type { AccentView, SettingsView, ThemeChoice } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
+import { Swatches } from "../controls/Swatches";
 import { Page } from "../Page";
 import { AVAILABLE_SURFACES, SURFACES } from "../surfaces";
 import { send } from "./send";
@@ -17,9 +19,11 @@ const THEMES: readonly { theme: ThemeChoice; label: string }[] = [
 /**
  * The Appearance page: the theme of Berth's windows, then one card per tile surface, each
  * with a preview of the material. Only {@link AVAILABLE_SURFACES} can be chosen.
- * @param props - `settings` of the snapshot.
+ * @param props - `settings` of the snapshot, and its resolved `accent` (to tell when it was adjusted).
  */
-export function Appearance({ settings }: { settings: SettingsView }) {
+export function Appearance({ settings, accent }: { settings: SettingsView; accent?: AccentView }) {
+  const worn = useWornTheme();
+  const adjusted = accent?.[worn].adjusted === true;
   return (
     <Page title="Apparence" subtitle="La matière des surfaces de Berth.">
       <Group>
@@ -35,6 +39,18 @@ export function Appearance({ settings }: { settings: SettingsView }) {
               </button>
             ))}
           </div>
+        </div>
+        <div className="berth-row berth-accent-row">
+          <span>
+            <span className="berth-row-label">Couleur d'accent</span>
+            <span className="berth-row-desc">Celle des boutons, des sélections et des widgets.</span>
+            {adjusted && <span className="berth-row-desc">Ajustée pour rester lisible</span>}
+          </span>
+          <Swatches
+            accent={settings.accent}
+            custom={settings.accentCustom}
+            windows={settings.accent === "windows" ? accent?.light.accent : undefined}
+          />
         </div>
       </Group>
       <p className="berth-caption">Les icônes de la zone de notification suivent le thème de Windows.</p>

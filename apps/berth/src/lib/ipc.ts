@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AccentChoice,
   AppKey,
   Coords,
   DockScreens,
@@ -16,7 +17,7 @@ import type {
 } from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
-export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind" | "emptyProgram" | "filesSlot";
+export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind" | "emptyProgram" | "filesSlot" | "badColour";
 
 /** Why a place search failed: the request or its answer did not go through. */
 export type SearchError = "offline";
@@ -289,6 +290,10 @@ export const intents = {
   setBarWidgets: (kinds: WidgetKind[]) => invoke<void>("set_bar_widgets", { kinds }),
   /** Sets the theme of Berth's windows: Auto follows Windows, Light or Dark hold whatever Windows wears. */
   setTheme: (theme: ThemeChoice) => invoke<void>("set_theme", { theme }),
+  /** Sets Berth's accent colour; Windows' own is never touched. */
+  setAccent: (accent: AccentChoice) => invoke<void>("set_accent", { accent }),
+  /** Sets the free colour behind the « Personnalisée » accent, as `#rrggbb`; a malformed one is refused (`badColour`). */
+  setAccentCustom: (hex: string) => invoke<void>("set_accent_custom", { hex }),
   /** Sets the dock scale in percent; the core snaps it to steps of 5 within 75..150. */
   setDockPct: (pct: number) => invoke<void>("set_dock_pct", { pct }),
   /** Sets the gap between dock icons in pixels; the core clamps it to 4..24. */

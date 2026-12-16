@@ -25,7 +25,8 @@ use crate::SETTINGS_VERSION;
 /// - 7 → 8: the League of Legends widget (`lol`: the solo queue);
 /// - 8 → 9: the dock's screens (`dockScreens`, the primary one);
 /// - 9 → 10: the file manager (`fileManager`, Explorer), and the Explorer pin turned into the Files slot;
-/// - 10 → 11: Berth's theme (`theme`, auto: it follows Windows, as before).
+/// - 10 → 11: Berth's theme (`theme`, auto: it follows Windows, as before);
+/// - 11 → 12: Berth's accent (`accent`, coral, and `accentCustom`, `#d6543d`).
 ///
 /// # Errors
 ///
@@ -337,6 +338,20 @@ mod tests {
         assert_eq!(
             (s.version, s.theme, s.dock_gap),
             (SETTINGS_VERSION, crate::settings::ThemeChoice::Auto, 8)
+        );
+    }
+
+    #[test]
+    fn v11_document_gets_coral() {
+        let s = migrate(serde_json::json!({"version":11,"dockGap":8}), 11).unwrap();
+        assert_eq!(
+            (s.version, s.accent, s.accent_custom.as_str(), s.dock_gap),
+            (
+                SETTINGS_VERSION,
+                crate::appearance::accent::AccentChoice::Coral,
+                "#d6543d",
+                8
+            )
         );
     }
 }

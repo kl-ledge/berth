@@ -28,7 +28,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
-use crate::appearance::accent::Rgb;
+use crate::appearance::accent::{self, parse_hex, AccentChoice, Rgb};
 use crate::bar::{
     tray_view, BarPanelView, Fullscreen, MonitorBrightness, NetworkView, StatusView, Toggle,
     TrayIcon,
@@ -42,7 +42,8 @@ use crate::media::MediaState;
 use crate::placement::PlaceKey;
 use crate::settings::{Settings, Surface, ThemeChoice, WIDGET_PCT_MAX, WIDGET_PCT_MIN};
 use crate::snapshot::{
-    BarView, HotkeyState, SearchView, SettingsView, Snapshot, TileView, WindowsView,
+    BarView, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance, TileView,
+    WindowsView,
 };
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
@@ -93,6 +94,9 @@ pub enum Refusal {
     /// The Files slot is not an app to unpin; it is hidden from the settings.
     #[error("the Files slot cannot be unpinned")]
     FilesSlot,
+    /// A colour is not `#rrggbb`.
+    #[error("not a #rrggbb colour")]
+    BadColour,
 }
 
 /// The state holder views render from and send intents to.
@@ -245,6 +249,8 @@ impl Core {
             settings: SettingsView {
                 surface: s.surface,
                 theme: s.theme,
+                accent: s.accent,
+                accent_custom: s.accent_custom.clone(),
                 widget_pct: s.widget_pct,
                 locked: s.locked,
                 autostart: s.autostart,
@@ -262,6 +268,9 @@ impl Core {
                 bar_widgets: s.bar_widgets.clone(),
                 file_manager: s.file_manager.clone(),
                 files_in_dock: s.dock.contains(&DockEntry::Files),
+            },
+            appearance: SnapshotAppearance {
+                accent: self.resolved_accent(),
             },
             tiles,
             weather: self.weather.clone(),
@@ -311,6 +320,28 @@ impl Core {
     /// Sets the theme of Berth's windows; Windows' own theme is left alone.
     pub fn set_theme(&mut self, theme: ThemeChoice) {
         self.settings.theme = theme;
+    }
+
+    /// Sets the accent colour of Berth's windows.
+    pub fn set_accent(&mut self, accent: AccentChoice) {
+        self.settings.accent = accent;
+    }
+
+    /// Sets the free colour behind the « Personnalisée » accent; stored as lowercase `#rrggbb`.
+    ///
+    /// # Errors
+    ///
+    /// A message when `hex` is not `#rrggbb`; the stored colour is kept.
+    pub fn set_accent_custom(&mut self, hex: &str) -> Result<(), String> {
+        let rgb = parse_hex(hex).ok_or_else(|| format!("not a #rrggbb colour: {hex:?}"))?;
+        self.settings.accent_custom = rgb.hex();
+        Ok(())
+    }
+
+    /// The accent in both themes, from the choice, the free colour and the Windows palette.
+    fn resolved_accent(&self) -> crate::appearance::accent::AccentView {
+        let custom = parse_hex(&self.settings.accent_custom).unwrap_or(Rgb(0xd6, 0x54, 0x3d));
+        accent::resolve(self.settings.accent, custom, self.system_accent)
     }
 
     /// Sets the widget scale, clamped to the allowed range. Stored cells stay.

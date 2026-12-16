@@ -158,8 +158,10 @@ pub fn setup(app: &mut App) {
             core.dock_layouts(),
         )
     };
-    // Before any window is dressed: the frames start in the theme the setting forces.
+    // Before any window is dressed: the frames start in the theme the setting forces,
+    // and the first paint in the accent chosen.
     surface::follow_setting(theme);
+    surface::follow_accent(&shared.snapshot().appearance.accent);
     app.manage(shared);
     app.manage(Tiles::default());
     app.manage(MenuState::default());

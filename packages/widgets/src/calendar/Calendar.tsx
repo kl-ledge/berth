@@ -39,7 +39,7 @@ function MonthGrid({ now, cell, fontSize }: { now: Date; cell: number; fontSize:
               lineHeight: `${cell}px`,
               borderRadius: cell / 2 + 1,
               background: day === today ? "var(--at-coral)" : "transparent",
-              color: day === today ? "#250e0a" : "var(--at-ink)",
+              color: day === today ? "var(--at-coral-ink)" : "var(--at-ink)",
               fontWeight: day === today ? 600 : 400,
             }}
           >

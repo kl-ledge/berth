@@ -4,6 +4,7 @@ import { intents, type CardSize, type PanelClose } from "../../lib/ipc";
 import { glassRadius, POPUP_GLASS_EVENT, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useRootTheme } from "../../lib/theme";
+import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { send } from "../bar/send";
 import { panelOf, type PanelActions } from "./content";
@@ -41,6 +42,7 @@ export function PanelWindow({ opening: first }: { opening: PanelOpening }) {
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
+  useRootAccent(snapshot?.appearance.accent);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [opening, setOpening] = useState(first);
   // Rust may answer `show_panel` with an opening event: it must find the listener in place.
