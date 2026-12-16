@@ -1,5 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from "react";
-import { intents } from "../../lib/ipc";
+import { intents, type DockHover } from "../../lib/ipc";
 import type { AppKey } from "../../lib/snapshot";
 import { send } from "../bar/send";
 import { nextStamp } from "./stamp";
@@ -30,21 +30,24 @@ export function useDockHover(dragging: boolean): DockHoverHandlers {
     if (!dragging) last.current = null;
   }, [dragging]);
 
-  const report = (key: AppKey | null, center: number) => {
+  const report = (hover: DockHover | null) => {
+    const key = hover?.key ?? null;
     if (last.current === key) return;
     last.current = key;
-    send("dock_hover", intents.dockHover(key === null ? null : { key, center }, nextStamp()));
+    send("dock_hover", intents.dockHover(hover, nextStamp()));
   };
 
   return {
     onPointerMove: (event) => {
       if (dragging) return;
       const button = (event.target as Element).closest<HTMLElement>("button.dk");
-      const rect = button?.getBoundingClientRect();
-      report(button?.dataset.slot ?? null, rect ? rect.left + rect.width / 2 : 0);
+      const key = button?.dataset.slot;
+      if (!button || key === undefined) return report(null);
+      const rect = button.getBoundingClientRect();
+      report({ key, center: rect.left + rect.width / 2 });
     },
     onPointerLeave: () => {
-      if (!dragging) report(null, 0);
+      if (!dragging) report(null);
     },
   };
 }

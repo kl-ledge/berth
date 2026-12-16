@@ -44,8 +44,9 @@ impl Thumbnail {
 
     /// Width and height in physical px; `None` when DWM has none, or either is 0.
     ///
-    /// DWM measures the whole window, frame and title bar included. A minimized window has
-    /// no surface to measure: what DWM gives for it is checked by the trial of ADR 0016.
+    /// DWM measures the whole window, frame and title bar included. A window minimized one
+    /// second earlier kept its size and its picture in the trial of ADR 0016; one minimized
+    /// for long was not measured.
     /// Source: <https://learn.microsoft.com/windows/win32/api/dwmapi/nf-dwmapi-dwmquerythumbnailsourcesize>
     pub fn source_size(&self) -> Option<(i32, i32)> {
         // SAFETY: the id this value registered and has not yet unregistered; DWM fills the

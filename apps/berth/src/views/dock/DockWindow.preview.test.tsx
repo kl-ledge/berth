@@ -65,12 +65,11 @@ async function renderLaidOut() {
 }
 
 test("reports an app once while the pointer moves on it", async () => {
-  const { shell, notepad } = await renderLaidOut();
+  const { notepad } = await renderLaidOut();
   fireEvent.pointerMove(notepad, { clientX: 330 });
   fireEvent.pointerMove(notepad, { clientX: 340 });
   // Notepad is the third slot: x from 300 to 400.
   expect(hovers()).toEqual([hoverCall({ key: NOTEPAD, center: 350 })]);
-  expect(shell).toBeTruthy();
 });
 
 test("reports null between icons and off the dock", async () => {

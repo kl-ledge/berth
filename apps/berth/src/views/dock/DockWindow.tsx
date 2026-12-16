@@ -72,12 +72,13 @@ const MOVES: Record<string, (at: number, count: number) => number> = {
  * shell, which keeps its height. The window stays the size of the magnified dock.
  * The shell reports its rectangle under every surface ({@link useShellRect}): Rust lets
  * clicks through the window while the pointer is off it, and keeps the window clickable
- * until a first rectangle arrives. Hover never moves the window and is not sent to Rust; the app under the pointer is, to open its window previews ({@link useDockHover}).
+ * until a first rectangle arrives. Hover never moves the window. Only the app under the
+ * pointer is sent to Rust, to open its window previews ({@link useDockHover}).
  * The dock is a toolbar with one Tab stop: ← → (Home, End) move the focus, Enter or Space
  * clicks. A right click opens the menu of the app under it, or the dock's own menu on the
- * shell between the icons; a left press closes an open menu, any press closes the previews' panel, and the
- * focus stays where it was, as the dock never takes it. An app dragged sideways, or moved with Alt+← →,
- * changes place ({@link useDockDrag}).
+ * shell between the icons; a left press closes an open menu, any press closes the
+ * previews' panel, and the focus stays where it was, as the dock never takes it. An app
+ * dragged sideways, or moved with Alt+← →, changes place ({@link useDockDrag}).
  * Under a glass surface the shell is a card with DWM's 8 px corners and no drop shadow,
  * over a glass plate that Rust fits under the same reported rectangle; it is see-through
  * only while Rust says the plate's acrylic is on, and stands on a full base otherwise.
