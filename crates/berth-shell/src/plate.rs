@@ -22,7 +22,7 @@ use std::marker::PhantomData;
 
 use windows::core::w;
 use windows::Win32::Foundation::{
-    ERROR_CLASS_ALREADY_EXISTS, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM,
+    ERROR_CLASS_ALREADY_EXISTS, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM,
 };
 use windows::Win32::Graphics::Dwm::{
     DwmEnableBlurBehindWindow, DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND,
@@ -33,10 +33,10 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindow, RegisterClassW, SetWindowPos,
-    GW_OWNER, HTTRANSPARENT, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_SHOWWINDOW, WINDOWPOS,
-    WINDOW_EX_STYLE, WINDOW_STYLE, WM_MOUSEACTIVATE, WM_NCCALCSIZE, WM_NCHITTEST,
-    WM_WINDOWPOSCHANGING, WNDCLASSW, WS_CAPTION, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOPMOST,
-    WS_EX_TRANSPARENT, WS_SYSMENU,
+    GW_OWNER, HTTRANSPARENT, MA_NOACTIVATE, MINMAXINFO, SWP_NOACTIVATE, SWP_NOMOVE, SWP_SHOWWINDOW,
+    WINDOWPOS, WINDOW_EX_STYLE, WINDOW_STYLE, WM_GETMINMAXINFO, WM_MOUSEACTIVATE, WM_NCCALCSIZE,
+    WM_NCHITTEST, WM_WINDOWPOSCHANGING, WNDCLASSW, WS_CAPTION, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE,
+    WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_SYSMENU,
 };
 
 mod slide;
@@ -184,8 +184,8 @@ impl Drop for Plate {
     }
 }
 
-/// Lets every click through to what lies under the plate, never activates it, and keeps
-/// it on the origin [`Plate::place_below`] gave it.
+/// Lets every click through to what lies under the plate, never activates it, keeps it on
+/// the origin [`Plate::place_below`] gave it, and lets it be as small as asked.
 unsafe extern "system" fn plate_proc(
     hwnd: HWND,
     msg: u32,
@@ -199,6 +199,19 @@ unsafe extern "system" fn plate_proc(
         WM_NCCALCSIZE => LRESULT(0),
         WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        // Windows holds a captioned window to a minimum size (`SM_CXMINTRACK`, 136 px at
+        // 100 %), even when a program sizes it: a dock of one or two icons is narrower, and
+        // its glass stuck out on the right of the shell.
+        // Source: <https://learn.microsoft.com/windows/win32/winmsg/wm-getminmaxinfo>
+        WM_GETMINMAXINFO => {
+            // SAFETY: the default procedure of the same window, with the same arguments; for
+            // this message `lParam` points to a MINMAXINFO the procedure may edit.
+            unsafe {
+                let result = DefWindowProcW(hwnd, msg, wparam, lparam);
+                (*(lparam.0 as *mut MINMAXINFO)).ptMinTrackSize = POINT::default();
+                result
+            }
+        }
         WM_WINDOWPOSCHANGING => {
             // SAFETY: for this message `lParam` points to the WINDOWPOS of the coming
             // change, which the procedure may edit.
@@ -287,6 +300,20 @@ mod tests {
         // SAFETY: as above.
         unsafe { GetWindowRect(plate.handle().hwnd(), &mut rect) }.expect("window rect");
         assert_eq!(crate::monitors::rect_tuple(&rect), (1700, 2075, 440, 73));
+    }
+
+    #[test]
+    fn a_plate_is_as_small_as_asked() {
+        let plate = Plate::open(WindowHandle(0)).expect("plate");
+        // A dock of one pinned app and one open one at 100 %, then smaller than Windows'
+        // minimum both ways (136 x 39).
+        for rect in [(40, 100, 112, 58), (40, 100, 60, 30)] {
+            plate.place_below(rect, WindowHandle(0));
+            let mut window = RECT::default();
+            // SAFETY: the plate's window, and a rectangle that lives for the call.
+            unsafe { GetWindowRect(plate.handle().hwnd(), &mut window) }.expect("window rect");
+            assert_eq!(crate::monitors::rect_tuple(&window), rect);
+        }
     }
 
     #[test]
