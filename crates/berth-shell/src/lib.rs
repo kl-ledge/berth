@@ -4,7 +4,7 @@
 //! target icons, and for the search: the installed applications, the Windows Search files
 //! index, launching a result or finding its running window, the clipboard and the global
 //! Alt+Space hotkey; both launch through `launch`. For window placement: another
-//! application's window geometry, moving it, a set of global hotkeys, a low-level keyboard
+//! application's window geometry, moving it, a low-level keyboard
 //! hook, a hook on windows being moved or sized, whether Ctrl is held, the layer that shows the
 //! drop zones, and Windows' own window arrangement (Snap). For the dock's slide: Windows'
 //! animation setting, DWM's frame pace, and moving the plate with its window in one batch. For
@@ -62,8 +62,6 @@ mod guard;
 mod hidden_window;
 #[cfg(windows)]
 mod hotkey;
-#[cfg(windows)]
-mod hotkeys;
 #[cfg(windows)]
 mod image;
 #[cfg(windows)]
@@ -171,11 +169,9 @@ pub use guard::{restore, run_guard, spawn_guard, GUARD_ARG};
 #[cfg(windows)]
 pub use hotkey::{Hotkey, HotkeyError};
 #[cfg(windows)]
-pub use hotkeys::{Chord, HotkeySet};
-#[cfg(windows)]
 pub use instance::{announce_exit, wait_for_exit, PreviousExit};
 #[cfg(windows)]
-pub use key_state::{ctrl_held, right_alt_held};
+pub use key_state::ctrl_held;
 #[cfg(windows)]
 pub use keyboard_hook::{KeyAnswer, KeyEvent, KeyboardHook, Modifiers, NEUTRAL_KEY};
 #[cfg(windows)]

@@ -297,33 +297,6 @@ export interface SearchView {
   hotkey: HotkeyState;
 }
 
-/**
- * A named place a window can be sent to; most have a shortcut. `topHalf` and
- * `bottomHalf` are reached only by a Ctrl drag on a portrait screen.
- */
-export type PlaceKey =
-  | "leftHalf"
-  | "rightHalf"
-  | "fill"
-  | "center"
-  | "topLeft"
-  | "topRight"
-  | "bottomLeft"
-  | "bottomRight"
-  | "firstThird"
-  | "middleThird"
-  | "lastThird"
-  | "firstTwoThirds"
-  | "lastTwoThirds"
-  | "topHalf"
-  | "bottomHalf";
-
-/** What the Windows settings page shows. */
-export interface WindowsView {
-  /** Placement shortcuts another application already holds. */
-  taken: PlaceKey[];
-}
-
 /** One placed widget instance. */
 export interface TileView {
   id: number;
@@ -403,7 +376,6 @@ export interface Snapshot {
   bar: BarView;
   dock: DockView;
   search: SearchView;
-  windows: WindowsView;
   /** Per-widget data by kind; each widget owns the shape of its entry. */
   widgets: Record<string, unknown>;
   appVersion: string;

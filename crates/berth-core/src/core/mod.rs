@@ -41,14 +41,12 @@ use crate::layout::{
     MonitorId, MonitorInfo, Placed, Rect, Size, WidgetKind,
 };
 use crate::media::MediaState;
-use crate::placement::PlaceKey;
 use crate::settings::{
     Motion, Settings, Surface, ThemeChoice, GLASS_PCT_MAX, GLASS_PCT_MIN, WIDGET_PCT_MAX,
     WIDGET_PCT_MIN,
 };
 use crate::snapshot::{
     BarView, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance, TileView,
-    WindowsView,
 };
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
@@ -133,7 +131,6 @@ pub struct Core {
     pinned_icons: HashMap<AppKey, String>,
     brightness: Vec<MonitorBrightness>,
     hotkey: HotkeyState,
-    place_keys_taken: Vec<PlaceKey>,
     widget_data: BTreeMap<WidgetKind, serde_json::Value>,
     app_version: String,
     update: UpdateView,
@@ -182,7 +179,6 @@ impl Core {
             pinned_icons: HashMap::new(),
             brightness: Vec::new(),
             hotkey: HotkeyState::Off,
-            place_keys_taken: Vec::new(),
             widget_data: BTreeMap::new(),
             app_version: app_version.to_owned(),
             update: UpdateView::Idle,
@@ -300,9 +296,6 @@ impl Core {
             dock: self.dock_snapshot(),
             search: SearchView {
                 hotkey: self.hotkey,
-            },
-            windows: WindowsView {
-                taken: self.place_keys_taken.clone(),
             },
             widgets: self.widget_data.clone(),
             app_version: self.app_version.clone(),

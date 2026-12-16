@@ -20,7 +20,6 @@ import type {
   TileView,
   UpdateView,
   WeatherView,
-  WindowsView,
 } from "./snapshot";
 
 const ACCENTS: readonly string[] = ["coral", "amber", "sage", "lagoon", "blue", "lavender", "rose", "graphite", "windows", "custom"];
@@ -142,28 +141,6 @@ function isSearch(value: unknown): value is SearchView {
   return isRecord(value) && typeof value.hotkey === "string" && HOTKEY_STATES.includes(value.hotkey);
 }
 
-const PLACE_KEYS: readonly string[] = [
-  "leftHalf",
-  "rightHalf",
-  "fill",
-  "center",
-  "topLeft",
-  "topRight",
-  "bottomLeft",
-  "bottomRight",
-  "firstThird",
-  "middleThird",
-  "lastThird",
-  "firstTwoThirds",
-  "lastTwoThirds",
-  "topHalf",
-  "bottomHalf",
-];
-
-function isWindows(value: unknown): value is WindowsView {
-  return isRecord(value) && Array.isArray(value.taken) && value.taken.every((key) => typeof key === "string" && PLACE_KEYS.includes(key));
-}
-
 function isDockItem(value: unknown): value is DockItemView {
   if (!isRecord(value)) return false;
   switch (value.kind) {
@@ -275,7 +252,6 @@ export function isSnapshot(value: unknown): value is Snapshot {
     isBar(value.bar) &&
     isDock(value.dock) &&
     isSearch(value.search) &&
-    isWindows(value.windows) &&
     isRecord(value.widgets) &&
     !Array.isArray(value.widgets) &&
     typeof value.appVersion === "string" &&

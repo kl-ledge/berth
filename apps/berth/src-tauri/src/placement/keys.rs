@@ -1,23 +1,26 @@
 //! The placement shortcuts: which chord does what.
 //!
-//! It registers nothing and touches no window: [`super::start`] registers the chords, and
-//! a press is carried out by [`super`]. The Win+arrows are not chords: Explorer holds
-//! them, so a keyboard hook takes them ([`super::win_hook`]).
+//! The key table only: it registers nothing and touches no window. The keyboard hook
+//! ([`super::win_hook`]) reads the chords through [`super::chords`], and a press is
+//! carried out by [`super`]. The Win+arrows are not chords: Explorer holds them, and the
+//! same hook takes them.
 
 use berth_core::placement::PlaceKey;
-use berth_shell::Chord;
 
-/// The place a press of chord `index` asks for, from the state of right Alt: `None` with
-/// right Alt down, or past the chords. AltGr reaches Windows as Ctrl plus right Alt, so
-/// `RegisterHotKey` reports AltGr+D as Ctrl Alt D (bench, Belgian AZERTY, issue #8): with
-/// right Alt down the chord places nothing. Ctrl with the left Alt still places, on every
-/// layout. `index` is the chord's index in [`bindings`], which is its place's in
-/// [`PlaceKey::ALL`].
-pub fn place_for(index: usize, right_alt: bool) -> Option<PlaceKey> {
-    if right_alt {
-        return None;
-    }
-    PlaceKey::ALL.get(index).copied()
+/// Ctrl, Alt and a virtual-key code: the key table's entry for a place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Chord {
+    /// Ctrl is held.
+    pub ctrl: bool,
+    /// Alt is held.
+    pub alt: bool,
+    /// Shift is held.
+    pub shift: bool,
+    /// A Windows key is held.
+    pub win: bool,
+    /// The virtual-key code, such as `0x25` for the left arrow.
+    /// Source: <https://learn.microsoft.com/windows/win32/inputdev/virtual-key-codes>
+    pub key: u16,
 }
 
 /// Ctrl Alt and the key of `key`'s place; `None` for the places only a Ctrl drag gives.
@@ -58,7 +61,7 @@ pub fn chorded() -> Vec<PlaceKey> {
         .collect()
 }
 
-/// The shortcuts to register: every Ctrl Alt one, in [`PlaceKey::ALL`]'s order, so
+/// The Ctrl Alt chords: every one, in [`PlaceKey::ALL`]'s order, so
 /// a chord's index is its place's. The places without a chord sit last in that order,
 /// so skipping them keeps every index.
 pub fn bindings() -> Vec<Chord> {
@@ -103,20 +106,5 @@ mod tests {
             vec![0x25, 0x27, 0x26, 0x28, 0x55, 0x49, 0x4A, 0x4B, 0x44, 0x46, 0x47, 0x52, 0x59]
         );
         assert_eq!(chorded(), PlaceKey::ALL[..13].to_vec());
-    }
-
-    #[test]
-    fn altgr_places_nothing_and_ctrl_left_alt_places_the_chord_s_place() {
-        // Windows reports AltGr+D as Ctrl Alt D: right Alt down means AltGr.
-        for (index, &key) in PlaceKey::ALL.iter().enumerate() {
-            assert_eq!(place_for(index, true), None);
-            assert_eq!(place_for(index, false), Some(key));
-        }
-    }
-
-    #[test]
-    fn an_index_past_the_places_places_nothing() {
-        assert_eq!(place_for(PlaceKey::ALL.len(), false), None);
-        assert_eq!(place_for(usize::MAX, false), None);
     }
 }

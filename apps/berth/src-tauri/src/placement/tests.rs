@@ -2,21 +2,6 @@ use super::front::{should_observe, FrontState};
 use super::*;
 
 #[test]
-fn the_taken_indices_name_their_places() {
-    // Ctrl Alt ←, K, D and Y; an index past the end is ignored.
-    assert_eq!(
-        taken_places(&[0, 7, 8, 12, 40]),
-        vec![
-            PlaceKey::LeftHalf,
-            PlaceKey::BottomRight,
-            PlaceKey::FirstThird,
-            PlaceKey::LastTwoThirds,
-        ]
-    );
-    assert!(taken_places(&[]).is_empty());
-}
-
-#[test]
 fn the_window_geometry_becomes_the_core_s_window_state() {
     let geometry = WindowGeometry {
         window: (-7, 33, 3854, 2134),

@@ -85,7 +85,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
         {settings && page === "weather" && <Weather settings={settings} />}
         {settings && page === "aircraft" && <Aircraft settings={settings} />}
         {settings && page === "lol" && <Lol settings={settings} />}
-        {snapshot && settings && page === "windows" && <Windows settings={settings} windows={snapshot.windows} />}
+        {snapshot && settings && page === "windows" && <Windows settings={settings} />}
         {snapshot && settings && page === "general" && <General settings={settings} hotkey={snapshot.search.hotkey} />}
         {snapshot && page === "about" && <About key={opening} version={snapshot.appVersion} update={snapshot.update} />}
       </main>

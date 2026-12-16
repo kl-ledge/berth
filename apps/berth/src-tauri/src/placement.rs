@@ -5,17 +5,18 @@
 //! application's menu through [`place`], which may wait for a maximized window to be
 //! restored, the drag ([`drag`]) through [`place_on`], which names the pointer's screen
 //! and never waits. The geometry is `berth-core::placement`'s; the Win32 calls are
-//! `berth-shell`'s. It keeps no state of its own besides the registered shortcuts, the
-//! keyboard hook of the Win+arrows ([`win_hook`]), the drag's session and zones, the window in
-//! front ([`front`], which tells the core when a window in front is maximized or
-//! restored).
+//! `berth-shell`'s. It keeps no state of its own besides the keyboard hook ([`win_hook`],
+//! which carries the Ctrl left-Alt chords ([`chords`]) and, with snapping off, the
+//! Win+arrows), the drag's session and zones, the window in front ([`front`], which tells
+//! the core when a window in front is maximized or restored).
 //!
-//! Lock rule: a press runs on the hotkey thread (Ctrl Alt) or the `placement-win-arrows`
-//! thread (Win+arrows) and takes the core lock only to read the margin and the dock strips;
-//! no Win32 call happens under it.
+//! Lock rule: a press runs on the `placement-keys` thread (chords and Win+arrows alike)
+//! and takes the core lock only to read the margin and the dock strips; no Win32 call
+//! happens under it.
 
 pub mod arranging;
 mod chords;
+mod decide;
 mod drag;
 mod front;
 mod keys;
@@ -28,13 +29,12 @@ use std::time::Duration;
 
 use berth_core::layout::{MonitorId, MonitorInfo, Rect};
 use berth_core::placement::{plan_move, screen_of, step, Direction, PlaceKey, WindowState};
-use berth_shell::{HotkeySet, WindowGeometry, WindowHandle};
+use berth_shell::{WindowGeometry, WindowHandle};
 use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
 use crate::log;
 pub(crate) use front::{front_changed, moved};
-use keys::{bindings, chorded};
 
 /// How long a placement waits for a maximized window to be restored before placing it
 /// with its maximized geometry.
@@ -44,8 +44,8 @@ const RESTORE_WAIT: Duration = Duration::from_millis(300);
 ///
 /// Gives up on a window Berth may not place (see [`berth_shell::placeable`]) or that no
 /// longer exists. A maximized window is restored first and its restored geometry read
-/// again, which may block up to [`RESTORE_WAIT`]: call it off the main thread (the hotkey
-/// thread, the Win+arrows thread, or a blocking task for the menu). It never sends the
+/// again, which may block up to [`RESTORE_WAIT`]: call it off the main thread (the keys
+/// thread, or a blocking task for the menu). It never sends the
 /// window a message, so a frozen application costs that bound and no more.
 pub fn place(app: &AppHandle, window: WindowHandle, key: PlaceKey) {
     place_in(app, window, key, None, true);
@@ -106,45 +106,22 @@ fn place_in(
     }
 }
 
-/// Registers the placement shortcuts and keeps them as managed state, for the app's life,
-/// then installs the drag's hook ([`drag::start`]) and the keyboard hook of the
-/// Win+arrows ([`win_hook::start`]). Records in the core the shortcuts that could not be
-/// registered (all of them when the set itself fails), then publishes.
+/// Installs the drag's hook ([`drag::start`], only with Windows' snapping off) and the
+/// keyboard hook ([`win_hook::start`]), which carries the Ctrl left-Alt chords always and
+/// the Win+arrows with snapping off.
 ///
 /// `snapping_off` is [`arranging::take_over`]'s answer. While Windows' snapping is still
 /// on, the drag and the Win+arrows are left to Windows, as two snapping systems on one
-/// drag would fight; the Ctrl Alt chords are registered in every case.
-/// Blocks while the hotkey thread registers: call it at start, never from a press.
+/// drag would fight; the chords are taken in every case, by the hook, so that AltGr
+/// typing (Ctrl plus right Alt) always reaches the application (issue #67).
 pub fn start(app: &AppHandle, snapping_off: bool) {
     if !snapping_off {
         log::line("placement: Windows' snapping is on, the drag and Win+arrows stay Windows'");
     }
-    let handle = app.clone();
-    let on_press = move |index: usize| {
-        // AltGr is Ctrl plus right Alt: Windows reports AltGr+D as Ctrl Alt D.
-        if let Some(key) = keys::place_for(index, berth_shell::right_alt_held()) {
-            press(&handle, key);
-        }
-    };
-    match HotkeySet::register(bindings(), on_press) {
-        Ok((set, taken)) => {
-            app.manage(set);
-            app.state::<Shared>()
-                .lock()
-                .set_place_keys_taken(taken_places(&taken));
-            app::sync_and_publish_later(app);
-        }
-        Err(e) => {
-            log::line(&format!("placement: shortcuts: {e}"));
-            // None registered: the Fenêtres page says so for every place with a chord.
-            app.state::<Shared>().lock().set_place_keys_taken(chorded());
-            app::sync_and_publish_later(app);
-        }
-    }
     if snapping_off {
         drag::start(app);
-        win_hook::start(app);
     }
+    win_hook::start(app, snapping_off);
 }
 
 /// The screens a placement may use: the one `screen` names, else, for a window that was
@@ -232,15 +209,6 @@ fn step_press(app: &AppHandle, direction: Direction) {
     };
     let screen = monitors[planned.monitor].id.clone();
     place_in(app, window, planned.key, Some(&screen), true);
-}
-
-/// The places of the shortcuts Windows refused, from their `taken` indices in
-/// [`PlaceKey::ALL`]'s order; an index past the end is ignored.
-fn taken_places(taken: &[usize]) -> Vec<PlaceKey> {
-    taken
-        .iter()
-        .filter_map(|&i| PlaceKey::ALL.get(i).copied())
-        .collect()
 }
 
 /// The core's view of a window's geometry.

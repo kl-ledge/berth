@@ -14,15 +14,8 @@ test("widgets must be an object; what it holds is each widget's business", () =>
   expect(isSnapshot({ ...fixture, widgets: [] })).toBe(false);
 });
 
-test("the five thirds are known place names", () => {
-  const taken = ["firstThird", "middleThird", "lastThird", "firstTwoThirds", "lastTwoThirds"];
-  expect(isSnapshot({ ...fixture, windows: { taken } })).toBe(true);
-  expect(isSnapshot({ ...fixture, windows: { taken: ["secondThird"] } })).toBe(false);
-});
-
-test("the top and bottom halves are known place names", () => {
-  expect(isSnapshot({ ...fixture, windows: { taken: ["topHalf", "bottomHalf"] } })).toBe(true);
-  expect(isSnapshot({ ...fixture, windows: { taken: ["leftThird"] } })).toBe(false);
+test("the snapshot has no windows section any more", () => {
+  expect("windows" in fixture).toBe(false);
 });
 
 test("the six update states pass the check", () => {

@@ -12,7 +12,6 @@ use crate::bar::{BarPanelView, MonitorBrightness, StatusView, TrayView};
 use crate::dock::{DockScreens, DockView};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
-use crate::placement::PlaceKey;
 use crate::settings::{DockHide, Motion, Place, Surface, ThemeChoice};
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
@@ -91,14 +90,6 @@ pub struct SearchView {
     pub hotkey: HotkeyState,
 }
 
-/// What the Windows settings page shows.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WindowsView {
-    /// Placement shortcuts another application already holds.
-    pub taken: Vec<PlaceKey>,
-}
-
 /// The application in front, as the bar names it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -167,8 +158,6 @@ pub struct Snapshot {
     pub dock: DockView,
     /// Search state.
     pub search: SearchView,
-    /// Window placement state.
-    pub windows: WindowsView,
     /// Per-widget data, by kind; each widget owns the shape of its entry.
     pub widgets: BTreeMap<WidgetKind, serde_json::Value>,
     /// Berth version string.
