@@ -57,7 +57,7 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
     if (!pane) return;
     pane.scrollTop = 0;
     if (lit) pane.querySelector("[data-target]")?.scrollIntoView({ block: "nearest" });
-  }, [page, key]); // eslint-disable-line react-hooks/exhaustive-deps -- `lit` only matters when the key moves with it
+  }, [page, key, snapshot !== null]); // eslint-disable-line react-hooks/exhaustive-deps -- `lit` only matters when the key moves with it; the page mounts with the snapshot
 
   // A page chosen by hand (preview, part list, search) is not the one a widget menu asked for: the light goes out.
   const select = (next: SettingsPage) => {

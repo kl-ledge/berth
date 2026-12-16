@@ -399,3 +399,15 @@ test("a page change puts the pane back at the top, and a lit jump brings its tar
   expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
   expect(scrollIntoView.mock.contexts[0]).toBe(container.querySelector("[data-target]"));
 });
+
+test("a window opened lit before its snapshot scrolls the target in once the snapshot is there", async () => {
+  let publish: (value: unknown) => void = () => undefined;
+  invoke.mockImplementation((name: string) =>
+    name === "get_snapshot" ? new Promise((resolve) => (publish = resolve)) : Promise.resolve(undefined),
+  );
+  render(<SettingsWindow page="weather" highlight />);
+  await waitFor(() => expect(callsTo("get_snapshot").length).toBeGreaterThan(0));
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  await act(async () => publish(snapshot));
+  await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" }));
+});
