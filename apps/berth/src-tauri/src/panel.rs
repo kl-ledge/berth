@@ -1,14 +1,15 @@
 //! The bar's panel window: one `panel` window for every bar, which shows the panels of
 //! the top bar (the Berth menu, the application's menus, « Fenêtre », « Aide », the
-//! notification area's list, the control center, the clock's panel) as a card of its
-//! own, dressed for the Surface setting like the menus ([`crate::popup`]). The bar keeps
-//! its strip, and its glass, meanwhile.
+//! notification area's list, the control center, the clock's panel, the menu of a bar
+//! widget, the bar editor's drawer) as a card of its own, dressed for the Surface setting
+//! like the menus ([`crate::popup`]). The bar keeps its strip, and its glass, meanwhile.
 //!
 //! A bar button opens it ([`open`]): Rust records the opening ([`opening`]) and tells the
 //! view what to draw ([`PANEL_EVENT`]); the view draws it, then asks to be shown with its
 //! card's size ([`show`]), and the window goes under the bar's strip at the button
-//! ([`place`]). Another target while one is open replaces it; the shown one asked again
-//! closes. Closing ([`close`]) hands the foreground on as decided by
+//! ([`place`]; the bar editor's drawer goes centred under the bar instead,
+//! `place::drawer_rect`). Another target while one is open replaces it; the shown one
+//! asked again closes. Closing ([`close`]) hands the foreground on as decided by
 //! [`crate::bar::closing`]. A shown panel also closes when the foreground goes to another
 //! window than itself or a bar ([`foreground_changed`]), even one Windows never let take
 //! the foreground; a tray menu opened from its list holds it ([`crate::bar::hold`]).
