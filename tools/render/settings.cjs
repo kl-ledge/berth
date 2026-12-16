@@ -58,6 +58,8 @@ const SHOTS = [
   { name: "about-downloading", page: "about", update: { state: "downloading", version: "0.11.0" } },
   { name: "about-ready", page: "about", update: { state: "ready", version: "0.11.0" } },
   { name: "about-failed", page: "about", update: { state: "failed" } },
+  { name: "search", page: "appearance", query: "dock" },
+  { name: "search-none", page: "appearance", query: "xyz" },
   { name: "about-credits", page: "about", credits: true },
 ];
 
@@ -74,7 +76,7 @@ const snapshotFor = (shot) => {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
   for (const shot of SHOTS) {
-    const context = await browser.newContext({ viewport: { width: 780, height: 500 }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
+    const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
     await context.addInitScript(
       ({ snap, results }) => {
         let callbacks = 0;
@@ -100,6 +102,7 @@ const snapshotFor = (shot) => {
       await page.fill(".berth-field", shot.search);
       await page.waitForSelector(".berth-city-results button");
     }
+    if (shot.query) await page.fill('input[type="search"]', shot.query);
     await page.evaluate(() => document.fonts.ready);
     if (shot.credits) {
       await page.click(".berth-fold summary");

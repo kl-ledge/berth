@@ -29,7 +29,7 @@ User-visible strings are French, as in `ContextMenu.tsx` and the settings pages.
 
 Widgets are imported from `@berth/widgets`. Pass `WidgetActionsContext` from the host. Do not reach into a widget folder for a private component.
 
-Settings pages talk to Rust only through `intents` (see `views/settings/pages/send.ts`). The settings title and page titles carry `data-tauri-drag-region`; other surfaces do not.
+Settings pages talk to Rust only through `intents` (see `views/settings/pages/send.ts`). The title bar's brand and empty cells and the page titles carry `data-tauri-drag-region`; the search field and window buttons never sit inside one. Other surfaces have none.
 
 ## Commands that run here
 
