@@ -149,7 +149,7 @@ Une fenêtre « Réglages » de 780 × 500, ouverte depuis le menu Berth, avec u
 | Dock | taille en %, espacement 4–24 px, loupe au survol |
 | Widgets | taille en %, un interrupteur par widget avec une ligne de description |
 | Général | lancer Berth au démarrage de Windows ; ouvrir la recherche avec Alt+Espace ; remplacer Alt+Tab ; rappel que la barre Windows revient si Berth s'arrête |
-| À propos | logo, nom, version, état des mises à jour avec « Rechercher » puis « Installer » |
+| À propos | logo, nom, version, licence, présentation en une phrase ; état des mises à jour avec « Rechercher » puis « Installer » ; liens vers le code, les notes de version et le signalement d'un problème ; crédits et mentions légales repliés |
 
 Le menu Berth gagne « Quitter Berth ».
 

@@ -42,10 +42,15 @@ export function isSettingsPage(value: unknown): value is SettingsPage {
 export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
   const snapshot = useSnapshot();
   const [page, setPage] = useState(initial);
+  // Counts the openings on a page, so that About starts over, its credits folded: the
+  // window is only hidden between two of them.
+  const [opening, setOpening] = useState(0);
 
   useEffect(() => {
     const unlisten = listen<unknown>(SETTINGS_PAGE_EVENT, (event) => {
-      if (isSettingsPage(event.payload)) setPage(event.payload);
+      if (!isSettingsPage(event.payload)) return;
+      setPage(event.payload);
+      setOpening((n) => n + 1);
     });
     return () => void unlisten.then((stop) => stop());
   }, []);
@@ -74,7 +79,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
         {settings && page === "lol" && <Lol settings={settings} />}
         {snapshot && settings && page === "windows" && <Windows settings={settings} windows={snapshot.windows} />}
         {snapshot && settings && page === "general" && <General settings={settings} hotkey={snapshot.search.hotkey} />}
-        {snapshot && page === "about" && <About version={snapshot.appVersion} update={snapshot.update} />}
+        {snapshot && page === "about" && <About key={opening} version={snapshot.appVersion} update={snapshot.update} />}
       </main>
     </div>
   );
