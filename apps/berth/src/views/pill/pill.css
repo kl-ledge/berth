@@ -1,0 +1,74 @@
+/*
+ * The size pill (spec lot C § 1, mockup motion-menus/Main.dc.html:73-77). The window is the
+ * card alone, at (0, 0): Rust fits it to the card and hangs it 14 px below the tile's bottom
+ * edge. Three sizes measure 132 px (6 + 3 × 40 + 2 × 2 + 2), the mockup's width.
+ */
+.berth-pill {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  box-sizing: border-box;
+  border: 1px solid var(--at-line2);
+  border-radius: 10px;
+  background: var(--at-raise);
+}
+
+.berth-pill button {
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--at-ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: default;
+}
+
+.berth-pill button[aria-pressed="true"] {
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+}
+
+.berth-pill button[aria-disabled="true"] {
+  opacity: 0.4;
+}
+
+/* Seen through, the pill wears the tiles' fill and DWM's corner (berth.css). */
+:root[data-surface="translucent"] [data-glass="on"] .berth-pill {
+  border-radius: var(--glass-radius, 8px);
+  background: var(--translucent-fill);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-surface="translucent"] [data-glass="on"] .berth-pill {
+    background: var(--at-raise);
+  }
+}
+
+/* Entrance at each opening (the card is drawn afresh): full fades and rises 4 px, reduced
+   fades, none shows it at once. Glass switch (ADR 0004, GLASS_MOVES=no, ruling C-F2): a
+   translucent pill only fades, it does not move against its window's edge. */
+@keyframes pill-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+:root[data-motion="full"] .berth-pill {
+  animation: pill-in 150ms ease-out both;
+}
+
+:root[data-surface="translucent"][data-motion="full"] .berth-pill {
+  animation: berth-fade-in 150ms ease-out both;
+}
+
+:root[data-motion="reduced"] .berth-pill {
+  animation: berth-fade-in 150ms ease-out both;
+}

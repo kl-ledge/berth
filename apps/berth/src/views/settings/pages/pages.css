@@ -1,28 +1,4 @@
-/* What only one settings page draws: city search, gallery rows, About. */
-.berth-section {
-  margin: 0 0 8px;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 600;
-}
-
-.berth-add-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 14px;
-}
-
-.berth-add-sizes {
-  display: flex;
-  gap: 6px;
-}
-
-.berth-no-room {
-  color: var(--at-coral);
-}
-
+/* What only one settings page draws: city search, About. */
 .berth-city {
   display: flex;
   flex-direction: column;

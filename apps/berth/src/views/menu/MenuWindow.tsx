@@ -32,7 +32,7 @@ function menuOf(snapshot: Snapshot, { target, count }: Opening, onReady: () => v
     case "tile": {
       const tile = snapshot.tiles.find((candidate) => candidate.id === target.id);
       if (!tile) return null;
-      return { menu: <ContextMenu key={count} tile={tile} locked={snapshot.settings.locked} />, instant: true };
+      return { menu: <ContextMenu key={count} tile={tile} snapshot={snapshot} />, instant: true };
     }
     case "dockApp": {
       const app = snapshot.dock.items.find((item) => item.kind === "app" && item.key === target.key);

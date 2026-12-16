@@ -88,12 +88,12 @@ function HiddenTray({ icons, focusFirst, onClose }: HiddenTrayProps) {
  * @returns What to draw.
  */
 export function panelOf(snapshot: Snapshot, opening: PanelOpening, actions: PanelActions): Drawn {
-  const { target, count: key, focusFirst } = opening;
+  const { target, count: key, focusFirst, monitor } = opening;
   const frame = { focusFirst, onClose: actions.dismiss, onSwitch: actions.walk };
   const app = snapshot.bar.app;
   switch (target.kind) {
     case "berthMenu":
-      return { node: <BerthMenu key={key} update={snapshot.update} {...frame} />, instant: true };
+      return { node: <BerthMenu key={key} update={snapshot.update} monitor={monitor} {...frame} />, instant: true };
     case "appMenu":
       return app ? { node: <AppMenu key={key} name={app.name} onChosen={actions.chosen} {...frame} />, instant: true } : GONE;
     case "windowMenu":

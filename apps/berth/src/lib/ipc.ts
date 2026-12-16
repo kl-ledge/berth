@@ -37,6 +37,21 @@ export interface CardSize {
   height: number;
 }
 
+/** Where the widget gallery opens: the screen of a tile, or a screen by its id (a bar's). */
+export type GalleryAt = { kind: "tile"; id: number } | { kind: "monitor"; id: string };
+
+/** A rectangle of a view, in logical pixels from the window's top-left. */
+export interface CardRect {
+  /** Left edge. */
+  x: number;
+  /** Top edge. */
+  y: number;
+  /** Width. */
+  width: number;
+  /** Height. */
+  height: number;
+}
+
 /**
  * Why the panel view closes the bar's panel: `"dismiss"` (Escape, a press outside, a
  * choice handled elsewhere) gives the foreground back to the window in front at the
@@ -269,6 +284,28 @@ export const intents = {
   showMenu: (target: MenuTarget, card: CardSize) => invoke<void>("show_menu", { target, card }),
   /** Hides the menu window. */
   closeMenu: () => invoke<void>("close_menu"),
+  /**
+   * Opens the widget gallery above the dock of the screen `at` names (a tile's, a bar's);
+   * without `at`, of the screen under the calling window. Rejects with {@link Refusal}
+   * `"unknownInstance"` for a tile that is not shown.
+   */
+  openWidgetGallery: (at?: GalleryAt) => invoke<void>("open_widget_gallery", at ? { at } : {}),
+  /** Fits the gallery window to `card` above the dock and shows it, once the view has drawn opening `count`. */
+  showGallery: (count: number, card: CardSize) => invoke<void>("show_gallery", { count, card }),
+  /** Closes the gallery, handing the foreground back to the window that had it. */
+  closeGallery: () => invoke<void>("close_gallery"),
+  /** The pointer entered (`over`) or left tile `id`: its size pill shows 300 ms after an entry, and hides 250 ms after the pointer left the tile and the pill. */
+  sizePillHover: (id: number, over: boolean) => invoke<void>("size_pill_hover", { id, over }),
+  /** The pointer entered (`over`) or left the size pill, which stays while the pointer is on it. */
+  sizePillPointer: (over: boolean) => invoke<void>("size_pill_pointer", { over }),
+  /** Fits the size pill to `card` on tile `id`'s bottom edge and shows it without activating it, once the view has drawn opening `count`. */
+  showSizePill: (id: number, count: number, card: CardSize) => invoke<void>("show_size_pill", { id, count, card }),
+  /**
+   * Adds a widget of `kind` at 1×1 on the gallery's screen, flying from `card` (its card in
+   * the gallery); the gallery then closes. Rejects with {@link Refusal} `"noRoom"` when the
+   * screen is full, and the gallery stays.
+   */
+  galleryAdd: (kind: WidgetKind, card: CardRect) => invoke<number>("gallery_add", { kind, card }),
   /**
    * Opens the panel window on `target` under the bar of `monitor`, its card's left edge
    * `anchorX` logical px from the bar's left edge (the strip's zoom included, as

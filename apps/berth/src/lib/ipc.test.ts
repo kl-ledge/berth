@@ -92,6 +92,26 @@ test("the menu commands carry their target", async () => {
   ]);
 });
 
+test("the gallery commands carry where it opens, its opening and the widget's card", async () => {
+  const card = { x: 18, y: 50, width: 147, height: 136 };
+  await expectCalls([
+    [() => intents.openWidgetGallery(), "open_widget_gallery", {}],
+    [() => intents.openWidgetGallery({ kind: "tile", id: 7 }), "open_widget_gallery", { at: { kind: "tile", id: 7 } }],
+    [() => intents.openWidgetGallery({ kind: "monitor", id: "DISPLAY1" }), "open_widget_gallery", { at: { kind: "monitor", id: "DISPLAY1" } }],
+    [() => intents.showGallery(2, { width: 660, height: 212 }), "show_gallery", { count: 2, card: { width: 660, height: 212 } }],
+    [() => intents.closeGallery(), "close_gallery", undefined],
+    [() => intents.galleryAdd("weather", card), "gallery_add", { kind: "weather", card }],
+  ]);
+});
+
+test("the size pill commands carry the tile, the pointer and the card", async () => {
+  await expectCalls([
+    [() => intents.sizePillHover(3, true), "size_pill_hover", { id: 3, over: true }],
+    [() => intents.sizePillPointer(false), "size_pill_pointer", { over: false }],
+    [() => intents.showSizePill(3, 2, { width: 132, height: 32 }), "show_size_pill", { id: 3, count: 2, card: { width: 132, height: 32 } }],
+  ]);
+});
+
 async function expectCalls(calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][]) {
   for (const [call, command, args] of calls) {
     invoke.mockClear();

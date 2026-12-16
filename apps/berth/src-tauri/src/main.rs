@@ -26,6 +26,7 @@ mod files;
 mod foreground;
 mod frames;
 mod front;
+mod gallery;
 mod grants;
 mod lifecycle;
 mod log;
@@ -34,6 +35,7 @@ mod media;
 mod menu;
 mod motion;
 mod panel;
+mod pill;
 mod placement;
 mod png;
 mod popup;
@@ -105,6 +107,13 @@ fn main() {
             commands::menu::close_menu,
             commands::menu::popup_glass,
             commands::menu::popup_out_done,
+            commands::gallery::open_widget_gallery,
+            commands::gallery::show_gallery,
+            commands::gallery::close_gallery,
+            commands::gallery::gallery_add,
+            commands::pill::size_pill_hover,
+            commands::pill::size_pill_pointer,
+            commands::pill::show_size_pill,
             commands::panel::open_panel,
             commands::panel::show_panel,
             commands::panel::close_panel,

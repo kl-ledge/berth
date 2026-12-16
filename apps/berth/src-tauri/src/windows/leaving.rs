@@ -25,12 +25,13 @@ pub fn leave_delay(level: MotionLevel) -> Option<Duration> {
     }
 }
 
-/// Takes tile `id`'s window away: stops its glide and its birth's wait, then destroys the
-/// window after its exit ([`leave_delay`]), or at once without motion. The caller has
-/// already removed it from the tile map. Main thread only.
+/// Takes tile `id`'s window away: stops its glide, its birth's wait and its size pill,
+/// then destroys the window after its exit ([`leave_delay`]), or at once without motion.
+/// The caller has already removed it from the tile map. Main thread only.
 pub fn leave(app: &AppHandle, id: InstanceId, level: MotionLevel) {
     glide::stop(app, id);
     birth::forget(id);
+    crate::pill::forget_tile(app, id);
     let label = tile_label(id);
     let Some(window) = app.get_webview_window(&label) else {
         return;

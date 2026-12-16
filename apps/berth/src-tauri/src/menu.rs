@@ -52,6 +52,10 @@ impl MenuState {
 /// is, focused, until then: hiding it would hand the foreground to another window.
 /// Creates the window the first time. Main thread only.
 pub fn open(app: &AppHandle, target: MenuTarget) {
+    if let MenuTarget::Tile { .. } = target {
+        // The menu takes over from the tile's size pill.
+        crate::pill::dismiss(app);
+    }
     let cursor = berth_shell::cursor_position();
     let foreground = berth_shell::foreground_window().map(|w| (w, berth_shell::is_own_window(w)));
     app.state::<MenuState>()

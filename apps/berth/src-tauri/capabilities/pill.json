@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "pill",
+  "description": "The size pill window: it reads the snapshot, follows its glass, reports the pointer on itself, shows itself and resizes its tile.",
+  "windows": ["pill"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-snapshot",
+    "allow-popup-glass",
+    "allow-widget-resize",
+    "allow-show-size-pill",
+    "allow-size-pill-pointer"
+  ]
+}

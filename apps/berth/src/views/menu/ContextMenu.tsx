@@ -1,56 +1,70 @@
-import { manifestFor, renderSize } from "@berth/widgets";
+import { manifestFor } from "@berth/widgets";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { intents } from "../../lib/ipc";
-import type { TileView, WidgetSize } from "../../lib/snapshot";
+import { intents, type Refusal } from "../../lib/ipc";
+import type { Snapshot, TileView } from "../../lib/snapshot";
 import "./menu.css";
+import { MenuHeader } from "./MenuHeader";
+import { MenuSwitch } from "./MenuSwitch";
+import { OwnSection } from "./OwnSection";
+import { ownEntries, runMenuIntent } from "./ownEntries";
 import { close, next, send } from "./rows";
+import { SizeSegment } from "./SizeSegment";
+import { NO_ROOM } from "./sizes";
 
-/** The segment's choices, in display order. */
-const SIZES: readonly { size: WidgetSize; label: string }[] = [
-  { size: "small", label: "Petite" },
-  { size: "wide", label: "Large" },
-  { size: "large", label: "Grande" },
-];
-
-const NO_ROOM = "Pas de place sur cet écran";
-
-/** The focus stops of the menu, top to bottom: the segment's roving size, then each enabled item. */
+/** The menu's focus stops, top to bottom: each segment's roving choice, each enabled item, each checkbox. */
 function stops(menu: HTMLElement): HTMLElement[] {
-  return Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitemradio"][tabindex="0"], [role="menuitem"]:not([aria-disabled="true"])'));
+  return Array.from(
+    menu.querySelectorAll<HTMLElement>(
+      '[role="menuitemradio"][tabindex="0"], [role="menuitem"]:not([aria-disabled="true"]), [role="menuitemcheckbox"]',
+    ),
+  );
 }
 
+/** The enabled choices of the segment that holds `radio`. */
+function segmentOf(radio: Element): HTMLElement[] {
+  const group = radio.closest('[role="group"]');
+  return group ? Array.from(group.querySelectorAll<HTMLElement>('[role="menuitemradio"]:not([aria-disabled="true"])')) : [];
+}
+
+/** Sends `name`'s call and closes the menu once it has answered, so a window it opens comes forward. */
+const openThenClose = (name: string, call: () => Promise<unknown>) => () => send(name, call().finally(close));
+
 /**
- * The right-click menu of a tile: size, add, remove, lock, settings, quit.
- * Every choice sends its command, then closes the menu. Focuses its first
- * row when it mounts; remount it (with a new `key`) for each opening.
- * @param props - `tile` the menu acts on; `locked`, the layout lock.
+ * The right-click menu of a tile, built around its widget: a header (icon, name, where the data
+ * comes from), the sizes, the widget's own section, « Réglages de <Nom>… », « Dupliquer »,
+ * « Ajouter un widget… », the layout lock and « Retirer ce widget ». ↑ ↓ walk the rows, ← → stay
+ * in a segment, Escape closes. Focuses the size segment when it mounts; remount it (with a new
+ * `key`) for each opening.
+ * @param props - `tile` the menu acts on; `snapshot`, the state its rows read.
+ * @returns The menu card.
  */
-export function ContextMenu({ tile, locked }: { tile: TileView; locked: boolean }) {
+export function ContextMenu({ tile, snapshot }: { tile: TileView; snapshot: Snapshot }) {
   const menu = useRef<HTMLDivElement>(null);
-  const offered = manifestFor(tile.kind)?.sizes ?? [tile.size];
-  // A tile stored at an undeclared size has no button of its own: the roving stop starts on the size it is drawn at.
-  const [roving, setRoving] = useState<WidgetSize>(offered.includes(tile.size) ? tile.size : renderSize(offered, tile.size));
+  const [noRoom, setNoRoom] = useState(false);
+  const manifest = manifestFor(tile.kind);
+  const { locked } = snapshot.settings;
+  const settingsPage = manifest?.settingsPage;
 
   useLayoutEffect(() => {
     if (menu.current) stops(menu.current)[0]?.focus();
   }, []);
 
-  const hasRoom = (size: WidgetSize) => tile.canGrow.includes(size);
-
-  const choose = (size: WidgetSize) => {
-    if (!hasRoom(size)) return;
-    if (size !== tile.size) send("widget_resize", intents.resize(tile.id, size));
-    close();
-  };
-
-  const act = (name: string, call: () => Promise<unknown>) => () => {
-    send(name, call());
-    close();
+  const duplicate = () => {
+    intents.duplicate(tile.id).then(close, (refusal: Refusal) => {
+      // Lack of room is said on the row and the menu stays; any other refusal is only logged.
+      if (refusal === "noRoom") {
+        setNoRoom(true);
+        return;
+      }
+      console.error("widget_duplicate refused", refusal);
+      close();
+    });
   };
 
   const remove = () => {
     if (locked) return;
-    act("widget_remove", () => intents.remove(tile.id))();
+    send("widget_remove", intents.remove(tile.id));
+    close();
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -63,16 +77,11 @@ export function ContextMenu({ tile, locked }: { tile: TileView; locked: boolean 
         next(stops(root), active, event.key === "ArrowDown" ? 1 : -1)?.focus();
         break;
       case "ArrowLeft":
-      case "ArrowRight": {
+      case "ArrowRight":
+        // The focused choice's own segment only; the choice that takes the focus becomes its stop.
         if (active?.getAttribute("role") !== "menuitemradio") return;
-        const radios = Array.from(root.querySelectorAll<HTMLElement>('[role="menuitemradio"]:not([aria-disabled="true"])'));
-        const target = next(radios, active, event.key === "ArrowRight" ? 1 : -1);
-        const size = target?.dataset.size as WidgetSize | undefined;
-        if (!target || !size) return;
-        setRoving(size);
-        target.focus();
+        next(segmentOf(active), active, event.key === "ArrowRight" ? 1 : -1)?.focus();
         break;
-      }
       case "Enter":
       case " ":
         // Handled here so that the native activation of a focused button does not fire twice.
@@ -89,45 +98,50 @@ export function ContextMenu({ tile, locked }: { tile: TileView; locked: boolean 
 
   return (
     <div ref={menu} className="berth-menu berth-tile-menu" role="menu" aria-label="Menu du widget" onKeyDown={onKeyDown}>
-      <div className="berth-mi" role="none">
-        <span aria-hidden="true">Taille</span>
-        <div className="berth-seg" role="group" aria-label="Taille">
-          {SIZES.filter(({ size }) => offered.includes(size)).map(({ size, label }) => {
-            const room = hasRoom(size);
-            return (
-              <button
-                key={size}
-                type="button"
-                role="menuitemradio"
-                data-size={size}
-                aria-checked={size === tile.size}
-                aria-disabled={!room}
-                title={room ? undefined : NO_ROOM}
-                tabIndex={size === roving ? 0 : -1}
-                onClick={() => choose(size)}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={act("open_settings", () => intents.openSettings("widgets"))}>
+      <MenuHeader glyph={manifest?.glyph} name={manifest?.name ?? tile.kind} line={manifest?.source(snapshot) ?? "Widget indisponible"} />
+      <SizeSegment tile={tile} />
+      {manifest && <OwnSection entries={ownEntries(manifest, snapshot)} />}
+      {manifest && settingsPage && (
+        <button
+          type="button"
+          className="berth-mi"
+          role="menuitem"
+          tabIndex={-1}
+          onClick={openThenClose("open_settings", () => runMenuIntent({ intent: "openSettings", page: settingsPage }))}
+        >
+          Réglages de {manifest.name}…
+        </button>
+      )}
+      <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={duplicate}>
+        <span>Dupliquer</span>
+        <span className="berth-mi-hint berth-mi-note" role="status">
+          {noRoom ? NO_ROOM : ""}
+        </span>
+      </button>
+      <button
+        type="button"
+        className="berth-mi"
+        role="menuitem"
+        tabIndex={-1}
+        onClick={openThenClose("open_widget_gallery", () => intents.openWidgetGallery({ kind: "tile", id: tile.id }))}
+      >
         Ajouter un widget…
       </button>
-      <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} aria-disabled={locked} onClick={remove}>
+      <div className="berth-rule" role="separator" />
+      <button
+        type="button"
+        className="berth-mi"
+        role="menuitemcheckbox"
+        aria-checked={locked}
+        tabIndex={-1}
+        onClick={() => send("set_locked", intents.setLocked(!locked))}
+      >
+        <span>Verrouiller la disposition</span>
+        <MenuSwitch on={locked} />
+      </button>
+      <div className="berth-rule" role="separator" />
+      <button type="button" className="berth-mi" role="menuitem" data-tone="danger" tabIndex={-1} aria-disabled={locked} onClick={remove}>
         Retirer ce widget
-      </button>
-      <div className="berth-rule" role="separator" />
-      <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={act("set_locked", () => intents.setLocked(!locked))}>
-        {locked ? "Déverrouiller la disposition" : "Verrouiller la disposition"}
-      </button>
-      <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={act("open_settings", () => intents.openSettings())}>
-        Réglages…
-      </button>
-      <div className="berth-rule" role="separator" />
-      <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={act("quit", () => intents.quit())}>
-        Quitter Berth
       </button>
     </div>
   );

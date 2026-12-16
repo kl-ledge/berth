@@ -4,11 +4,11 @@ import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Switch } from "../controls/Switch";
 import { Page } from "../Page";
-import { AddWidget } from "./AddWidget";
 import { send } from "./send";
 
 /**
- * The Widgets page: tile scale, layout lock and the gallery; the weather city is on the Weather page.
+ * The Widgets page: tile scale and layout lock; the weather city is on the Weather page. Widgets
+ * are added from the gallery (the tile menu, the Berth menu).
  * @param props - `settings` of the snapshot.
  */
 export function Widgets({ settings }: { settings: SettingsView }) {
@@ -33,7 +33,6 @@ export function Widgets({ settings }: { settings: SettingsView }) {
           onChange={(locked) => send("set_locked", intents.setLocked(locked))}
         />
       </Group>
-      <AddWidget />
     </Page>
   );
 }

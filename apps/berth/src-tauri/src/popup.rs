@@ -1,5 +1,5 @@
 //! The glass of the popup windows: the context menu, the dock's preview panel, the bar's
-//! panel window and the settings window (spec 2026-12-16 § 8, « toutes les fenêtres »).
+//! panel window, the widget gallery, the size pill and the settings window (spec 2026-12-16 § 8, « toutes les fenêtres »).
 //! Each wears the Surface setting's dress ([`surface::popup_dress`]) with DWM's round
 //! corner, as the tiles do (ADR 0004), when it is created and at every sync, and tells its
 //! view each time the glass goes on or off ([`POPUP_GLASS_EVENT`]): the card is see-through
@@ -166,16 +166,19 @@ pub fn leaving(label: &str) -> bool {
     MOTION.with_borrow(|m| m.leaving(label))
 }
 
-/// The windows dressed here: the menu, the preview, the bar's panel and the settings.
-const LABELS: [&str; 4] = [
+/// The windows dressed here: the menu, the preview, the bar's panel, the settings, the
+/// widget gallery and the size pill.
+const LABELS: [&str; 6] = [
     crate::menu::LABEL,
+    crate::gallery::LABEL,
+    crate::pill::LABEL,
     crate::preview::LABEL,
     crate::panel::LABEL,
     crate::windows::SETTINGS_LABEL,
 ];
 
-/// Dresses the menu, the preview, the bar's panel and the settings windows, those that
-/// exist, as `surface` asks. Main thread only.
+/// Dresses the menu, the preview, the bar's panel, the settings, the gallery and the size
+/// pill windows, those that exist, as `surface` asks. Main thread only.
 pub fn follow_all(app: &AppHandle, surface: Surface) {
     for label in LABELS {
         follow(app, label, surface);
@@ -210,6 +213,8 @@ mod tests {
             crate::menu::LABEL,
             crate::preview::LABEL,
             crate::panel::LABEL,
+            crate::gallery::LABEL,
+            crate::pill::LABEL,
         ] {
             assert!(LABELS.contains(&label), "{label}");
         }

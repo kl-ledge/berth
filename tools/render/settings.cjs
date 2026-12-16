@@ -51,7 +51,6 @@ const SHOTS = [
     aircraft: { followWeather: false, position: { latitude: 48.8566, longitude: 2.3522 }, radiusKm: 10, hasKey: false },
   },
   { name: "lol", page: "lol" },
-  { name: "widgets-gallery", page: "widgets", scroll: true },
   { name: "general", page: "general" },
   { name: "general-taken", page: "general", hotkey: "taken" },
   { name: "about", page: "about" },
@@ -101,12 +100,6 @@ const snapshotFor = (shot) => {
     if (shot.search) {
       await page.fill(".berth-field", shot.search);
       await page.waitForSelector(".berth-city-results button");
-    }
-    if (shot.scroll) {
-      await page.click(".berth-add-row:nth-child(2) .berth-small:last-child");
-      await page.waitForSelector(".berth-no-room:not(:empty)");
-      await page.evaluate(() => document.querySelector(".berth-set-body").scrollTo(0, 10000));
-      await page.mouse.move(0, 0);
     }
     await page.evaluate(() => document.fonts.ready);
     if (shot.credits) {
