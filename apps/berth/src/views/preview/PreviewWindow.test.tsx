@@ -6,6 +6,9 @@ import type { PreviewContent } from "../../lib/ipc";
 
 type Handler = (event: { payload: unknown }) => void;
 const handlers = new Map<string, Handler>();
+/** The preview window's own event listeners, by event name. */
+const windowHandlers = new Map<string, Handler>();
+let surface = "opaque";
 const invoke = vi.fn();
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
@@ -14,6 +17,15 @@ vi.mock("@tauri-apps/api/event", () => ({
     handlers.set(name, h);
     return Promise.resolve(() => undefined);
   },
+}));
+
+vi.mock("@tauri-apps/api/webviewWindow", () => ({
+  getCurrentWebviewWindow: () => ({
+    listen: (name: string, h: Handler) => {
+      windowHandlers.set(name, h);
+      return Promise.resolve(() => undefined);
+    },
+  }),
 }));
 
 import { PreviewWindow } from "./PreviewWindow";
@@ -35,10 +47,14 @@ let pending: PreviewContent | null;
 
 beforeEach(() => {
   handlers.clear();
+  windowHandlers.clear();
+  surface = "opaque";
+  delete document.documentElement.dataset.surface;
   pending = content();
   invoke.mockReset();
   invoke.mockImplementation((name: string) => {
-    if (name === "get_snapshot") return Promise.resolve(fixture);
+    if (name === "get_snapshot") return Promise.resolve({ ...fixture, settings: { ...fixture.settings, surface } });
+    if (name === "popup_glass") return Promise.resolve(false);
     if (name === "preview_content") return Promise.resolve(pending);
     if (name === "dock_icon") return Promise.resolve("data:image/png;base64,AAAA");
     return Promise.resolve(undefined);
@@ -183,4 +199,17 @@ test("an event that comes before the first answer wins over it", async () => {
   expect(screen.getByRole("button", { name: "Agenda" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Gmail" })).toBeNull();
   await waitFor(() => expect(calls("preview_ready").map((ready) => ready.opening)).toEqual([2]));
+});
+
+test("the root takes the surface and the card is see-through only while Rust says the glass is on", async () => {
+  surface = "translucent";
+  render(<PreviewWindow />);
+  const group = await screen.findByRole("group", { name: "Fenêtres de Google Chrome" });
+  await waitFor(() => expect(document.documentElement.dataset.surface).toBe("translucent"));
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("popup_glass"));
+  expect(group.dataset.glass).toBeUndefined();
+  act(() => windowHandlers.get("popup-glass")?.({ payload: true }));
+  expect(group.dataset.glass).toBe("on");
+  act(() => windowHandlers.get("popup-glass")?.({ payload: false }));
+  expect(group.dataset.glass).toBeUndefined();
 });

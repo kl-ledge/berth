@@ -32,6 +32,7 @@ mod lol_http;
 mod media;
 mod menu;
 mod placement;
+mod popup;
 mod png;
 mod preview;
 mod publish;
@@ -93,6 +94,7 @@ fn main() {
             commands::menu::open_menu,
             commands::menu::show_menu,
             commands::menu::close_menu,
+            commands::menu::popup_glass,
             commands::bar::bar_panel,
             commands::bar::bar_glass,
             commands::bar::set_bar_pct,

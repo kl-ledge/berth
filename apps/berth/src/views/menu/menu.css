@@ -1,7 +1,8 @@
 /* The context menus, after the mockup's `.mi` rows (docs/mockups/berth-proto.dc.html).
    The card sits at (8, 0) in its window, which Rust fits to the card plus the margin
    that holds the shadow: 8 px on each side, 28 px below. The tile menu's card is
-   232 × 212; a dock menu's is 220 wide, as tall as its rows. */
+   232 × 212; a dock menu's is 220 wide, as tall as its rows. Its drop shadow and its
+   surface dresses (translucent, liquid, under `data-glass="on"`) are the panels' (berth.css). */
 .berth-menu {
   position: fixed;
   left: 8px;
@@ -12,7 +13,7 @@
   border-radius: 12px;
   background: var(--at-card);
   border: 1px solid var(--at-line2);
-  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
+  box-shadow: var(--panel-drop);
 }
 
 .berth-mi {

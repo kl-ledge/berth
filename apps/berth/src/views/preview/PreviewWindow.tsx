@@ -2,7 +2,8 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { intents, type PreviewContent, type PreviewShot, type PreviewWindow as WindowItem } from "../../lib/ipc";
 import { useImages } from "../../lib/useImages";
-import { useRootSurface } from "../../lib/surface";
+import { POPUP_GLASS_EVENT, useRootSurface } from "../../lib/surface";
+import { useGlass } from "../../lib/useGlass";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { send } from "../bar/send";
 import "../bar/bar.css";
@@ -73,12 +74,14 @@ function Shot({ window, icon }: { window: WindowItem; icon: string | null | unde
  * so nothing here stands over a picture. Rust opens the window hidden; the view listens
  * for contents, reads the current one, draws it, and, in a layout effect, tells Rust the
  * card's size and the pictures' rectangles for that opening. Rust shows the panel then.
- * Nothing takes the focus.
+ * Nothing takes the focus. The card wears the snapshot's surface; under glass it is
+ * see-through only while Rust reports the window's glass on ({@link POPUP_GLASS_EVENT}).
  * @returns The panel of the latest content.
  */
 export function PreviewWindow() {
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
+  const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [content, setContent] = useState<PreviewContent | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   // The opening Rust was last told about: a content sent again under it reports nothing.
@@ -129,6 +132,7 @@ export function PreviewWindow() {
       ref={panel}
       className="berth-panel berth-preview"
       data-layout={content.layout.kind}
+      data-glass={glass ? "on" : undefined}
       role="group"
       aria-label={`Fenêtres de ${content.name}`}
       style={style}

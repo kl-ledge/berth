@@ -143,17 +143,12 @@ button.bb:focus-visible {
 }
 
 /* The material of every panel drawn in the bar window (the menus, the tray list, the
-   control center), whatever its shape: card, hairline and drop shadow. */
+   control center), whatever its shape: card, hairline and drop shadow. Its drop shadow
+   and its glass dresses are shared with the popup windows (berth.css). */
 .berth-panel {
-  --panel-drop: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
   background: var(--at-card);
   border: 1px solid var(--at-line2);
   box-shadow: var(--panel-drop);
-}
-
-/* The light mockup (berth-proto-clair.dc.html) casts a softer, warm shadow. */
-:root:not([data-theme="dark"]) .berth-panel {
-  --panel-drop: 0 20px 40px -12px rgba(37, 30, 20, 0.25);
 }
 
 /* A menu under a bar button: rows are the tile menu's `.berth-mi` (menu.css). */
@@ -172,7 +167,7 @@ button.bb:focus-visible {
    its acrylic, as it would frost the whole grown rectangle (bar/panel.rs). Without it,
    the strip and the panels stand on a full base, since a see-through tint over a white
    window brings the secondary ink under 4.5:1 (R19): translucent panels stay opaque, and
-   liquid ones wear the liquid dress on its full base. The strip's hairline and light
+   liquid ones wear the liquid dress on its full base (`.berth-panel`, berth.css). The strip's hairline and light
    tints (`--liquid-hairline`, `--bar-liquid-tint`, `--translucent-tint`) are in
    berth.css; the dock shares the hairline only. */
 
@@ -188,12 +183,6 @@ button.bb:focus-visible {
 
 :root[data-surface="liquid"] .berth-bar[data-glass="on"] {
   background: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--bar-liquid-tint), transparent);
-}
-
-:root[data-surface="liquid"] .berth-panel {
-  background: var(--liquid-solid);
-  border-color: var(--liquid-hairline);
-  box-shadow: var(--liquid-edge), var(--panel-drop);
 }
 
 /* Windows' transparency effects off: DWM draws the acrylic's flat fallback colour; the

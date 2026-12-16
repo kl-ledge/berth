@@ -35,6 +35,7 @@ use crate::log;
 use crate::media;
 use crate::menu::MenuState;
 use crate::placement;
+use crate::popup;
 use crate::publish::publish;
 use crate::search;
 use crate::startup::{decide, settings_at_start, Start};
@@ -245,6 +246,7 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
         bar::sync_bars(&handle, &bars, surface);
         dock::sync_docks(&handle, &docks, surface);
         search::window::follow(&handle, surface);
+        popup::follow_all(&handle, surface);
         windows::sync(&handle, &placed, surface, shared.desktop_in_front());
         publish(&handle, &snapshot);
     });

@@ -375,6 +375,8 @@ export const intents = {
   searchResize: (height: number) => invoke<void>("search_resize", { height }),
   /** Whether Windows' acrylic is behind the search window now. */
   searchGlass: () => invoke<boolean>("search_glass"),
+  /** Whether Windows' glass is behind the calling popup window (the menu, the dock's preview) now. */
+  popupGlass: () => invoke<boolean>("popup_glass"),
   /** The application icon `id` of a result as a data URL, or `null` when there is none. */
   searchIcon: (id: string) => invoke<string | null>("search_icon", { id }),
   /** Turns the Alt+Space hotkey of the search on or off. */

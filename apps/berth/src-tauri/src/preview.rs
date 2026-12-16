@@ -34,6 +34,7 @@ use content::{on_panel, reach, PreviewContent};
 use listings::Listings;
 pub use opening::ready;
 use opening::{close, list, open, Panel};
+pub use window::LABEL;
 
 thread_local! {
     /// The panel; main thread only (see the module docs).
@@ -219,6 +220,7 @@ pub fn destroy(app: &AppHandle) {
         if let Some(window) = app.get_webview_window(window::LABEL) {
             let _ = window.destroy();
         }
+        crate::popup::forget(window::LABEL);
     }
 }
 

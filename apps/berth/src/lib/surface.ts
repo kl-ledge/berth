@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import type { Surface } from "./snapshot";
 
+/** Event Rust sends a popup window (the menu, the dock's preview) each time its glass goes on or off; the payload is a boolean. */
+export const POPUP_GLASS_EVENT = "popup-glass";
+
 /**
  * Puts the window's surface on the root as `data-surface`, which the surface rules of
  * `berth.css` key off; each tile and bar window has its own root. Follows later changes.

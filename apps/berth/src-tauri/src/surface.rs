@@ -89,6 +89,16 @@ pub fn dress_of(surface: Surface) -> Option<Dress> {
     }
 }
 
+/// The dress of a popup window (the context menu, the dock's preview) under `surface`:
+/// [`dress_of`], except that the acrylic stands in for the accent once Windows refused it
+/// (`accent_refused`), as a bar's does (`bar::panel::dress_wanted`).
+pub fn popup_dress(surface: Surface, accent_refused: bool) -> Option<Dress> {
+    match dress_of(surface) {
+        Some(Dress::Accent) if accent_refused => Some(Dress::Acrylic),
+        dress => dress,
+    }
+}
+
 /// Puts `dress` on `window` with `corners`, or takes both off (`None`), and the bench's
 /// forced theme. The other dress goes first, so the two are never on together. When
 /// Windows refuses the accent, or the acrylic does not come off for it, the window wears
@@ -135,6 +145,15 @@ mod tests {
         assert_eq!(dress_of(Surface::Translucent), Some(Dress::Accent));
         assert_eq!(dress_of(Surface::Liquid), Some(Dress::Acrylic));
         assert_eq!(dress_of(Surface::Opaque), None);
+    }
+
+    #[test]
+    fn popup_dress_follows_the_surface() {
+        assert_eq!(popup_dress(Surface::Opaque, false), None);
+        assert_eq!(popup_dress(Surface::Translucent, false), Some(Dress::Accent));
+        assert_eq!(popup_dress(Surface::Liquid, false), Some(Dress::Acrylic));
+        assert_eq!(popup_dress(Surface::Translucent, true), Some(Dress::Acrylic));
+        assert_eq!(popup_dress(Surface::Opaque, true), None);
     }
 
     #[test]

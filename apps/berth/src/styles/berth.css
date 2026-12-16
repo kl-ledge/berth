@@ -145,6 +145,55 @@ body {
   --translucent-tint: 80%;
 }
 
+/* Popups: the panels of the bar window (`.berth-panel`, bar.css), the dock's preview
+   (`.berth-panel` too) and the context menus (`.berth-menu`, menu.css) share one drop
+   shadow and the same dresses. The light mockup (berth-proto-clair.dc.html) casts a
+   softer, warm shadow. Under liquid the card stands on the liquid dress at full base,
+   with the hairline. A card is see-through only while Rust reports the glass behind its
+   window (`data-glass="on"`, on the card or on an ancestor of a menu), since a
+   see-through tint over a window with no glass shows the raw desktop; translucent cards
+   stay opaque until then, liquid ones keep the full base. */
+.berth-menu,
+.berth-panel {
+  --panel-drop: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
+}
+
+:root:not([data-theme="dark"]) .berth-menu,
+:root:not([data-theme="dark"]) .berth-panel {
+  --panel-drop: 0 20px 40px -12px rgba(37, 30, 20, 0.25);
+}
+
+:root[data-surface="liquid"] .berth-menu,
+:root[data-surface="liquid"] .berth-panel {
+  background: var(--liquid-solid);
+  border-color: var(--liquid-hairline);
+  box-shadow: var(--liquid-edge), var(--panel-drop);
+}
+
+:root[data-surface="translucent"] [data-glass="on"] .berth-menu,
+:root[data-surface="translucent"] .berth-panel[data-glass="on"] {
+  background: var(--translucent-fill);
+}
+
+:root[data-surface="liquid"] [data-glass="on"] .berth-menu,
+:root[data-surface="liquid"] .berth-panel[data-glass="on"] {
+  background: var(--liquid-fill);
+}
+
+/* Windows' transparency effects off: DWM draws the acrylic's flat fallback colour, so the
+   cards keep their full base. */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-surface="translucent"] [data-glass="on"] .berth-menu,
+  :root[data-surface="translucent"] .berth-panel[data-glass="on"] {
+    background: var(--at-card);
+  }
+
+  :root[data-surface="liquid"] [data-glass="on"] .berth-menu,
+  :root[data-surface="liquid"] .berth-panel[data-glass="on"] {
+    background: var(--liquid-solid);
+  }
+}
+
 :root[data-surface="translucent"] .berth-tile,
 :root[data-surface="liquid"] .berth-tile {
   /* Set per tile window by the view: DWM's 8 px corner, undone of the widget zoom. */
