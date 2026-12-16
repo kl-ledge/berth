@@ -2,10 +2,12 @@
    berth-proto-clair.dc.html (light): card 780 × 500, sidebar 208, groups radius 12. */
 :root[data-theme="dark"] {
   --set-group: #f3eee60a;
+  --set-wall: linear-gradient(135deg, #2b2f3a, #1b1d24);
 }
 
 :root[data-theme="light"] {
   --set-group: #251e1408;
+  --set-wall: linear-gradient(135deg, #d9dde8, #bfc6d6);
 }
 
 .berth-settings {
