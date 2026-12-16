@@ -6,6 +6,7 @@
 #![warn(missing_docs)]
 
 pub mod aircraft;
+pub mod appearance;
 pub mod bar;
 pub mod core;
 pub mod dock;
