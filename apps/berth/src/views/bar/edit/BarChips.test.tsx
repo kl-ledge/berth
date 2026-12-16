@@ -22,8 +22,8 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
 /** The editor's target. */
 const EDIT: PanelTarget = { kind: "barEdit" };
 
-/** Where the browser lays the chips and the zone out, in viewport px, at zoom 1. */
-const RECTS: Record<string, [number, number]> = { music: [0, 210], system: [218, 368], network: [376, 476], zone: [0, 400] };
+/** Where the browser lays the chips and the zone out, in viewport px: 12 px padding, 8 px gap. */
+const RECTS: Record<string, [number, number]> = { music: [12, 222], system: [230, 380], network: [388, 488], zone: [0, 440] };
 
 /** A box from `left` to `right`, 24 px high. */
 const box = (left: number, right: number) =>
@@ -168,7 +168,7 @@ test("an unknown kind in the settings survives a drag", async () => {
 
 test("the editor closing, for whatever reason, returns the bar to normal", async () => {
   fake.barWidgets = ["network", "system"];
-  RECTS.network = [0, 210];
+  RECTS.network = [12, 222];
   try {
     await renderBar();
     fireEvent.pointerDown(chip("network"), { button: 0, pointerId: 1, clientX: 100 });
@@ -186,7 +186,7 @@ test("the editor closing, for whatever reason, returns the bar to normal", async
     expect(chips().map((item) => item.dataset.kind)).toEqual(["network", "system"]);
     expect(setCalls()).toEqual([]);
   } finally {
-    RECTS.network = [376, 476];
+    RECTS.network = [388, 488];
   }
 });
 
@@ -220,4 +220,63 @@ test("a removed chip shrinks in place, under full only", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Retirer Musique" }));
   publish(["system"]);
   expect(chips().map((item) => item.dataset.kind)).toEqual(["system"]);
+});
+
+test("a dropped order Rust did not take gives way to the next snapshot's", async () => {
+  await renderBar();
+  drag(100, [300]);
+  fireEvent.pointerUp(chip("music"), { pointerId: 1, clientX: 300 });
+  expect(chips().map((item) => item.dataset.kind)).toEqual(["system", "music"]);
+  publish(["music", "system"]);
+  expect(chips().map((item) => item.dataset.kind)).toEqual(["music", "system"]);
+});
+
+test("a saved drop is not drawn again when the order later comes back to the old one", async () => {
+  await renderBar();
+  document.documentElement.dataset.motion = "none";
+  drag(100, [300]);
+  fireEvent.pointerUp(chip("music"), { pointerId: 1, clientX: 300 });
+  publish(["system", "music"]);
+  fireEvent.click(screen.getByRole("button", { name: "Retirer Système" }));
+  publish(["music"]);
+  publish(["music", "system"]);
+  expect(chips().map((item) => item.dataset.kind)).toEqual(["music", "system"]);
+});
+
+test("a drag whose pointer capture is lost ends without sending", async () => {
+  await renderBar();
+  drag(100, [300]);
+  fireEvent.lostPointerCapture(chip("music"), { pointerId: 1 });
+  expect(document.querySelector(".berth-chip-ghost, [data-dragging]")).toBeNull();
+  expect(chips().map((item) => item.dataset.kind)).toEqual(["music", "system"]);
+  fireEvent.pointerUp(chip("music"), { pointerId: 1, clientX: 300 });
+  expect(setCalls()).toEqual([]);
+});
+
+test("at 125 % the ghost and the lift are in the strip's unzoomed px", async () => {
+  fake.pct = 125;
+  await renderBar();
+  drag(100, [300]);
+  // left 212; the slot after system is at 12 + 150 + 8 × 1.25 = 172.
+  const ghost = document.querySelector<HTMLElement>(".berth-chip-ghost");
+  expect(ghost?.style.left).toBe("137.6px");
+  expect(ghost?.style.width).toBe("168px");
+  expect(chip("music").style.getPropertyValue("--dx")).toBe("32px");
+});
+
+test("a chip dragged to the edge stops inside the zone's padding", async () => {
+  await renderBar();
+  // Held at 440 − 12 − 210 = 218 instead of 230; its slot after system is at 170.
+  drag(100, [1000]);
+  expect(chip("music").style.getPropertyValue("--dx")).toBe("48px");
+});
+
+test("× on the only chip empties the bar and leaves the zone", async () => {
+  fake.barWidgets = ["system"];
+  await renderBar();
+  fireEvent.click(screen.getByRole("button", { name: "Retirer Système" }));
+  expect(setCalls()).toEqual([["set_bar_widgets", { kinds: [] }]]);
+  publish([]);
+  expect(zone().getAttribute("data-editing")).toBe("on");
+  expect(document.querySelector(".berth-bar")?.getAttribute("data-widgets")).toBe("on");
 });

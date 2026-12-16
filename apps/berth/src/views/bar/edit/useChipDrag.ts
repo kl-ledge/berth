@@ -1,8 +1,11 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { clampLeft, previewOrder, sameOrder, slots } from "./reorder";
 
 /** The gap between two chips, in CSS px before the strip's zoom (`.berth-bar-widgets[data-editing]`). */
 export const CHIP_GAP = 8;
+
+/** The zone's inner padding on each side, in CSS px before the strip's zoom. */
+const ZONE_PAD = 12;
 
 /** How far the pointer goes before a press becomes a drag, in px, as the tray's drags. */
 const DRAG_THRESHOLD = 4;
@@ -25,6 +28,11 @@ export interface ChipDragOptions {
   order: readonly string[];
   /** The strip's zoom (`barPct / 100`). */
   zoom: number;
+  /**
+   * The snapshot's settings, compared by identity: a dropped order stays drawn until the
+   * next snapshot, which either carries it or puts the chips back.
+   */
+  source: object;
   /** Called once on a release that changed the order, with the new order. */
   onDrop: (order: string[]) => void;
 }
@@ -35,6 +43,7 @@ export interface ChipHandlers {
   onPointerMove: (event: PointerEvent<HTMLElement>) => void;
   onPointerUp: (event: PointerEvent<HTMLElement>) => void;
   onPointerCancel: (event: PointerEvent<HTMLElement>) => void;
+  onLostPointerCapture: (event: PointerEvent<HTMLElement>) => void;
 }
 
 /** What a press measured, kept until the release. */
@@ -45,39 +54,56 @@ interface Press {
   grab: number;
   widths: Record<string, number>;
   start: number;
-  zone: { left: number; right: number; inset: number };
+  /** The zone's padding box (`left`, `right`), its border-box left (`origin`) and border width (`inset`, unzoomed). */
+  zone: { left: number; right: number; origin: number; inset: number };
   started: boolean;
   preview: string[];
   /** The snapshot's order at the press: a drag whose order changes under it is dropped. */
   base: readonly string[];
 }
 
-/** The live drag, or the order a drop sent while Rust has not answered yet. */
-type Live = { preview: string[]; drag: ChipDrag | null; base: readonly string[] };
+/**
+ * The live drag (`drag` set, valid while the snapshot's order is `base`), or the order a
+ * drop sent (`drag` null, valid while the snapshot is still `source`).
+ */
+type Live = { preview: string[]; drag: ChipDrag | null; base: readonly string[]; source: object };
 
 /**
  * The bar's chips dragged sideways to reorder them. A press past 4 px starts a drag; each
  * move previews the order the chip would drop into (D6's {@link previewOrder}); the release
- * calls `onDrop` once when that order differs from `order`, a cancel drops nothing. Until
- * the snapshot's order changes, the dropped order stays drawn, so the chips do not jump
- * back while Rust saves it.
+ * calls `onDrop` once when that order differs from `order`; a cancel, a lost pointer
+ * capture or the window losing the focus drops nothing. The dropped order stays drawn
+ * until the next snapshot, so the chips do not jump back while Rust saves it, and is
+ * forgotten then, whatever that snapshot holds.
  * @param options - See {@link ChipDragOptions}.
  * @returns `preview`, the order to draw; `drag`, the dragged chip or `null`; `bind(kind)`, a chip's handlers.
  */
-export function useChipDrag({ order, zoom, onDrop }: ChipDragOptions): {
+export function useChipDrag({ order, zoom, source, onDrop }: ChipDragOptions): {
   preview: readonly string[];
   drag: ChipDrag | null;
   bind: (kind: string) => ChipHandlers;
 } {
   const press = useRef<Press | null>(null);
   const [live, setLive] = useState<Live | null>(null);
-  // A held drop is dropped as soon as the snapshot's order moves on.
-  const current = live && sameOrder(live.base, order) ? live : null;
+  // A held drop lasts until the next snapshot; a drag, while the order under it holds.
+  const stale = live !== null && (live.drag === null ? live.source !== source : !sameOrder(live.base, order));
+  if (stale) setLive(null);
+  const current = stale ? null : live;
 
   const reset = () => {
     press.current = null;
     setLive(null);
   };
+
+  useEffect(() => {
+    const onBlur = () => {
+      if (press.current === null) return;
+      press.current = null;
+      setLive(null);
+    };
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, []);
 
   const bind = (kind: string): ChipHandlers => ({
     onPointerDown: (event) => {
@@ -103,7 +129,12 @@ export function useChipDrag({ order, zoom, onDrop }: ChipDragOptions): {
         grab: event.clientX - rect.left,
         widths,
         start: Number.isFinite(start) ? start : zone.left,
-        zone: { left: zone.left, right: zone.right, inset: zoneEl.clientLeft },
+        zone: {
+          left: zone.left + (zoneEl.clientLeft + ZONE_PAD) * zoom,
+          right: zone.right - (zoneEl.clientLeft + ZONE_PAD) * zoom,
+          origin: zone.left,
+          inset: zoneEl.clientLeft,
+        },
         started: false,
         preview: [...(current?.preview ?? order)],
         base: order,
@@ -126,7 +157,8 @@ export function useChipDrag({ order, zoom, onDrop }: ChipDragOptions): {
       setLive({
         preview: p.preview,
         base: order,
-        drag: { kind: p.kind, dx: (left - slotLeft) / zoom, ghostLeft: (slotLeft - p.zone.left) / zoom - p.zone.inset, width: width / zoom },
+        source,
+        drag: { kind: p.kind, dx: (left - slotLeft) / zoom, ghostLeft: (slotLeft - p.zone.origin) / zoom - p.zone.inset, width: width / zoom },
       });
     },
     onPointerUp: (event) => {
@@ -135,12 +167,16 @@ export function useChipDrag({ order, zoom, onDrop }: ChipDragOptions): {
       press.current = null;
       if (p.started && sameOrder(p.base, order) && !sameOrder(p.preview, order)) {
         onDrop(p.preview);
-        setLive({ preview: p.preview, base: order, drag: null });
+        setLive({ preview: p.preview, base: order, source, drag: null });
       } else {
         setLive(null);
       }
     },
     onPointerCancel: (event) => {
+      if (press.current?.pointerId === event.pointerId) reset();
+    },
+    // After a release `press` is already null: only a capture lost mid-drag resets.
+    onLostPointerCapture: (event) => {
       if (press.current?.pointerId === event.pointerId) reset();
     },
   });

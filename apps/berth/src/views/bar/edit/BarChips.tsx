@@ -1,6 +1,7 @@
 import { manifestFor, type Snapshot, type WidgetManifest } from "@berth/widgets";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { intents } from "../../../lib/ipc";
+import { motionLevel as motion } from "../../../lib/motion";
 import type { WidgetKind } from "../../../lib/snapshot";
 import { useNow } from "../../../lib/useNow";
 import { toggled } from "../../settings/pages/barWidgets";
@@ -23,12 +24,6 @@ const GONE_MS = { full: 160, reduced: 150 } as const;
 
 /** How long a new chip wears `data-born`, in ms, by motion level (`none`: not at all). */
 const BORN_MS = { full: 380, reduced: 150 } as const;
-
-/** The window's motion level, as the root carries it; `full` before one is set. */
-function motion(): "full" | "reduced" | "none" {
-  const level = document.documentElement.dataset.motion;
-  return level === "reduced" || level === "none" ? level : "full";
-}
 
 /**
  * The kinds that appeared in `kinds` since the previous render, for the length of their
@@ -110,6 +105,7 @@ export function BarChips({ snapshot, zoom }: { snapshot: Snapshot; zoom: number 
   const { preview, drag, bind } = useChipDrag({
     order,
     zoom,
+    source: snapshot.settings,
     // Kinds this build does not know are not chips: they keep their place after the others.
     onDrop: (next) => save([...next, ...chosen.filter((kind) => !order.includes(kind))]),
   });

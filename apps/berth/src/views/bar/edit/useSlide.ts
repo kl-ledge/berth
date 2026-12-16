@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { motionLevel } from "../../../lib/motion";
 import { shifts } from "./reorder";
 
 /** The chips' slide when they make room, in ms: the spec's 220 ms. */
@@ -32,7 +33,7 @@ export function useSlide(zone: RefObject<HTMLElement | null>, preview: readonly 
       chips.set(kind, el);
       after[kind] = el.getBoundingClientRect().left;
     }
-    if (document.documentElement.dataset.motion === "full") {
+    if (motionLevel() === "full") {
       for (const [kind, d] of Object.entries(shifts(before.current, after))) {
         const el = chips.get(kind);
         if (typeof el?.animate !== "function") continue;

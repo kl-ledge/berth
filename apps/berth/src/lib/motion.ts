@@ -35,3 +35,13 @@ export function applyMotion(choice: Motion | undefined): () => void {
 export function useRootMotion(choice: Motion | undefined): void {
   useLayoutEffect(() => applyMotion(choice), [choice]);
 }
+
+/**
+ * The level the window's root carries now (`data-motion`), for code that moves elements
+ * itself; without the attribute no motion rule applies, so it reads as `none`.
+ * @returns The current level.
+ */
+export function motionLevel(): MotionLevel {
+  const level = document.documentElement.dataset.motion;
+  return level === "full" || level === "reduced" ? level : "none";
+}
