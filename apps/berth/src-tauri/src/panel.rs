@@ -86,8 +86,16 @@ pub fn open(
         .as_ref()
         .and_then(|window| windows::native_handle(window).ok());
     let give_back = at_opening(berth_shell::foreground_window(), strip.handle, panel);
+    let pointer = Some(berth_shell::cursor_position());
     let opening = PANELS.with_borrow_mut(|panels| {
-        panels.open(monitor.clone(), target, anchor_x, focus_first, give_back)
+        panels.open(
+            monitor.clone(),
+            target,
+            anchor_x,
+            pointer,
+            focus_first,
+            give_back,
+        )
     });
     tell_core(app, Some(BarPanelView { monitor, target }));
     match window {
@@ -107,7 +115,8 @@ pub fn open(
 /// Answers the view, which has drawn opening number `count` on a card of size `card`:
 /// for the latest opening, fits the window to the card under the bar's strip
 /// ([`place::panel_rect`]), shows it and gives it the foreground (for the keyboard, and
-/// so that losing it closes the panel); for an older one, sends the latest again. When
+/// so that losing it closes the panel), its card growing from the click that opened it
+/// ([`place::origin_anchor`]); for an older one, sends the latest again. When
 /// its bar is gone or hidden, its screen unknown or the window unreachable, the panel
 /// folds instead, so that its bar's button is not left pressed. Main thread only.
 pub fn show(app: &AppHandle, count: u32, card: CardSize) {
@@ -155,13 +164,15 @@ pub fn show(app: &AppHandle, count: u32, card: CardSize) {
     // The click that opened the panel went to this process, which may therefore set the
     // foreground (see `give_foreground`).
     berth_shell::give_foreground(handle);
+    let origin = place::origin_anchor(open.pointer, strip.rect, anchor.0);
+    popup::shown(app, LABEL, Some(open.count), origin, rect);
 }
 
 /// Closes the panel for `choice` (see [`closing`]): gives the foreground where the choice
-/// wants it while the panel still holds it, hides the window, and returns the action to
-/// run next, which may block, off the main thread. A choice made while the panel was
-/// already closed still gives its window the foreground and returns its action.
-/// Main thread only.
+/// wants it while the panel still holds it, has the window leave ([`popup::leave`]), and
+/// returns the action to run next, which may block, off the main thread. A choice made
+/// while the panel was already closed still gives its window the foreground and returns
+/// its action. Main thread only.
 pub fn close(app: &AppHandle, choice: Choice) -> Option<AppAction> {
     let window = app.get_webview_window(LABEL);
     let in_front = window
@@ -174,9 +185,7 @@ pub fn close(app: &AppHandle, choice: Choice) -> Option<AppAction> {
     if let Some(window) = give_to {
         hand_foreground(window);
     }
-    if let Some(window) = window {
-        let _ = window.hide();
-    }
+    popup::leave(app, LABEL);
     if let Some(open) = open {
         closed(app, open.count);
     }
@@ -211,9 +220,7 @@ pub fn fold(app: &AppHandle, monitor: &MonitorId) {
     let Some(open) = open else {
         return;
     };
-    if let Some(window) = app.get_webview_window(LABEL) {
-        let _ = window.hide();
-    }
+    popup::leave(app, LABEL);
     closed(app, open.count);
 }
 
@@ -300,9 +307,10 @@ fn hand_foreground(window: WindowHandle) {
     }
 }
 
-/// Whether the panel window is on screen.
+/// Whether the panel window is on screen and staying: a panel playing its exit neither
+/// toggles, nor is dismissed again, nor takes the foreground back.
 fn shown(window: &WebviewWindow) -> bool {
-    window.is_visible().unwrap_or(false)
+    window.is_visible().unwrap_or(false) && !popup::leaving(LABEL)
 }
 
 /// The monitor of the bar the window `label` stands for: a bar's own, or, for the panel

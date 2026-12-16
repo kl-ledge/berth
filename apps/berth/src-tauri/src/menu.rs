@@ -1,9 +1,10 @@
 //! The context menus: one reusable `menu` window, opened at the cursor on a tile, a dock
-//! app or the dock's background ([`MenuTarget`]), and hidden as soon as it loses the focus.
+//! app or the dock's background ([`MenuTarget`]), and taken off as soon as it loses the focus.
 //!
 //! Rust records the opening ([`opening`]) and tells the view which target it is for; the
 //! view draws that target, then asks to be shown for it with its card's size ([`show`]),
-//! so the previous menu never flashes and the window fits the card ([`place`]).
+//! so the previous menu never flashes and the window fits the card ([`place`]). It grows
+//! from the cursor and leaves through [`crate::popup::leave`], which plays its exit.
 //! Closing after a choice gives the foreground back to the window that had it before;
 //! closing because another window took the focus leaves it there.
 //! The window functions run on the main thread; commands post them. The menu decides
@@ -70,7 +71,7 @@ fn resend(app: &AppHandle, target: &MenuTarget) {
 }
 
 /// Opens the menu window, hidden, on `target`. When a window of another process takes
-/// the focus, the menu hides and that window keeps the foreground (see
+/// the focus, the menu leaves and that window keeps the foreground (see
 /// [`Opening::lost_focus`] for Berth's own windows).
 fn create(app: &AppHandle, target: &MenuTarget) -> tauri::Result<WebviewWindow> {
     let url = WebviewUrl::App(url(target, crate::surface::bench_theme()).into());
@@ -97,7 +98,7 @@ fn create(app: &AppHandle, target: &MenuTarget) -> tauri::Result<WebviewWindow> 
                 .opening()
                 .lost_focus(to_own);
             if hide {
-                let _ = menu.hide();
+                crate::popup::leave(menu.app_handle(), MENU_LABEL);
                 crate::dock::menu_open(menu.app_handle(), false);
             }
         }
@@ -118,7 +119,8 @@ fn url(target: &MenuTarget, theme: Option<&str>) -> String {
 /// Answers the view, which has drawn `drawn` on a card of size `card`: for the latest
 /// opening, fits the window to the card where [`place::menu_rect`] puts it, shows it and
 /// gives it the focus (for the keyboard, and so that losing it closes the menu); for an
-/// older target, sends the latest one again. Main thread only.
+/// older target, sends the latest one again. The view hears where the cursor is in the
+/// window, to grow the card from it. Main thread only.
 pub fn show(app: &AppHandle, drawn: MenuTarget, card: CardSize) {
     let Some(window) = app.get_webview_window(MENU_LABEL) else {
         return;
@@ -138,12 +140,19 @@ pub fn show(app: &AppHandle, drawn: MenuTarget, card: CardSize) {
                 dock_top,
                 &berth_shell::monitors(),
             );
-            match (windows::native_handle(&window), rect) {
-                (Ok(handle), Some(rect)) => windows::place(handle, rect),
-                (Err(e), _) => log::line(&format!("menu: {e}")),
+            let rect = match (windows::native_handle(&window), rect) {
+                (Ok(handle), Some(rect)) => {
+                    windows::place(handle, rect);
+                    rect
+                }
+                (Err(e), _) => {
+                    log::line(&format!("menu: {e}"));
+                    return;
+                }
                 (Ok(_), None) => return,
-            }
+            };
             let _ = window.show();
+            crate::popup::shown(app, MENU_LABEL, None, cursor, rect);
             let _ = window.set_focus();
             // The pointer stays on the icon, so the name pill would show under this menu.
             crate::dock::menu_open(app, !matches!(drawn, MenuTarget::Tile { .. }));
@@ -155,7 +164,7 @@ pub fn show(app: &AppHandle, drawn: MenuTarget, card: CardSize) {
 
 /// Closes the menu after a choice: while the menu still holds the foreground (only the
 /// foreground process may pass it on), gives it back to the window that had it before
-/// the menu opened, then hides the menu. Without such a window, Windows picks one.
+/// the menu opened, then has the menu leave. Without such a window, Windows picks one.
 /// Main thread only.
 pub fn close(app: &AppHandle) {
     let window = app.get_webview_window(MENU_LABEL);
@@ -167,21 +176,17 @@ pub fn close(app: &AppHandle) {
     if let Some(previous) = previous {
         berth_shell::give_foreground(previous);
     }
-    if let Some(window) = window {
-        let _ = window.hide();
-    }
+    crate::popup::leave(app, MENU_LABEL);
     crate::dock::menu_open(app, false);
 }
 
-/// Hides the menu when another program took the foreground while it was open (see
+/// Takes the menu off when another program took the foreground while it was open (see
 /// [`Opening::foreground_changed`]); a Berth window in front changes nothing.
 /// Main thread only.
 pub fn foreground_changed(app: &AppHandle, own: bool) {
     let hide = app.state::<MenuState>().opening().foreground_changed(own);
     if hide {
-        if let Some(window) = app.get_webview_window(MENU_LABEL) {
-            let _ = window.hide();
-        }
+        crate::popup::leave(app, MENU_LABEL);
         crate::dock::menu_open(app, false);
     }
 }

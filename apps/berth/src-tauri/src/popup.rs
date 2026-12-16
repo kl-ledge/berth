@@ -34,11 +34,9 @@ use motion::{Leave, PopupMotion};
 pub const POPUP_GLASS_EVENT: &str = "popup-glass";
 
 /// Sent to a popup's view when it is shown anew; the payload is a [`PopupShown`].
-#[allow(dead_code)] // Task 7 wires the popups to `shown`
 pub const POPUP_SHOWN_EVENT: &str = "berth://popup-shown";
 
 /// Sent to a popup's view when it is asked to leave; the payload is the leave's token.
-#[allow(dead_code)] // Task 7 wires the popups to `leave`
 pub const POPUP_OUT_EVENT: &str = "berth://popup-out";
 
 /// Where a popup's card grows from: the anchor, in physical pixels from the window's
@@ -154,12 +152,13 @@ pub fn glass_on(label: &str) -> bool {
     POPUPS.with_borrow(|popups| popups.get(label).is_some_and(|w| w.dress.is_some()))
 }
 
-/// Forgets the popup window `label`, which was destroyed: the next one starts bare.
-/// Main thread only.
+/// Forgets the popup window `label`, which was destroyed: the next one starts bare, and
+/// its first show is announced to its view. Main thread only.
 pub fn forget(label: &str) {
     POPUPS.with_borrow_mut(|popups| {
         popups.remove(label);
     });
+    MOTION.with_borrow_mut(|m| m.hidden(label));
 }
 
 /// The anchor `(x, y)` (screen pixels) seen from the origin of `window` `(x, y, w, h)`,
@@ -175,7 +174,6 @@ fn anchor_in(anchor: (i32, i32), window: (i32, i32, i32, i32)) -> (i32, i32) {
 /// Records that the popup `label` is shown, at `window` `(x, y, w, h)`, with `key` naming
 /// what it shows, and tells its view where to grow from `anchor` (screen pixels) unless
 /// it already shows that. A leave in progress is cancelled. Main thread only.
-#[allow(dead_code)] // Task 7 wires the popups to it
 pub fn shown(
     app: &AppHandle,
     label: &str,
@@ -207,7 +205,9 @@ fn hide(app: &AppHandle, label: &str) {
 /// Takes the popup `label` off: at once, or, when it is shown and the motion level moves,
 /// by asking its view to play its exit and hiding it at the view's answer or after
 /// [`OUT_DEADLINE_MS`], whichever comes first. Main thread only.
-#[allow(dead_code)] // Task 7 wires the popups to it
+///
+/// It reads the motion level ([`crate::motion::level`]), which takes the core's lock: never
+/// call it while holding that lock.
 pub fn leave(app: &AppHandle, label: &str) {
     // Read before the state is borrowed: the level takes the core's lock.
     let level = crate::motion::level(app);
@@ -237,7 +237,6 @@ pub fn out_done(app: &AppHandle, label: &str, token: u32) {
 }
 
 /// Whether the popup `label` is leaving now. Main thread only.
-#[allow(dead_code)] // Task 7 wires the popups to it
 pub fn leaving(label: &str) -> bool {
     MOTION.with_borrow(|m| m.leaving(label))
 }
@@ -276,6 +275,14 @@ mod tests {
         assert_eq!(anchor_in((150, 40), (100, 30, 200, 100)), (50, 10));
         assert_eq!(anchor_in((50, 40), (100, 30, 200, 100)), (0, 10));
         assert_eq!(anchor_in((150, 500), (100, 30, 200, 100)), (50, 100));
+    }
+
+    #[test]
+    fn a_forgotten_popup_is_announced_again() {
+        const L: &str = "forgotten";
+        MOTION.with_borrow_mut(|m| m.show(L, Some(1)));
+        forget(L);
+        assert!(MOTION.with_borrow_mut(|m| m.show(L, Some(1))));
     }
 
     #[test]

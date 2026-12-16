@@ -1,4 +1,5 @@
-//! Where the panel window goes: under the strip of its bar, at the button that opened it.
+//! Where the panel window goes: under the strip of its bar, at the button that opened it,
+//! and where its card grows from ([`origin_anchor`]).
 //!
 //! Pure geometry, tested without windows; `panel` applies the result.
 
@@ -35,6 +36,20 @@ pub fn panel_rect(
     let x = x.min(wx + ww - w).max(wx);
     let y = y.min(wy + wh - h).max(wy);
     (x, y, w, h)
+}
+
+/// Where the panel's card grows from, in physical pixels on the screen: at the pointer's
+/// x when the pointer is on the bar's `strip` (x, y, width, height), the click that opened
+/// it, else at the card's left edge `card_x` (an opening from the keyboard); always on the
+/// strip's bottom edge.
+pub fn origin_anchor(
+    pointer: Option<(i32, i32)>,
+    strip: (i32, i32, i32, i32),
+    card_x: i32,
+) -> (i32, i32) {
+    let (x, y, w, h) = strip;
+    let on_strip = pointer.filter(|&(px, py)| (x..x + w).contains(&px) && (y..y + h).contains(&py));
+    (on_strip.map_or(card_x, |(px, _)| px), y + h)
 }
 
 #[cfg(test)]
@@ -125,5 +140,26 @@ mod tests {
             panel_rect((-1000, 0), tall, false, &portrait(), 48),
             (-1012, 48, 474, 4542)
         );
+    }
+
+    /// The primary's strip, 0..40 high across its width.
+    const STRIP: (i32, i32, i32, i32) = (0, 0, 3840, 40);
+
+    #[test]
+    fn a_click_anchors_the_panel_at_the_pointer() {
+        assert_eq!(origin_anchor(Some((520, 20)), STRIP, 500), (520, 40));
+        // On the portrait screen's strip, left of the primary.
+        assert_eq!(
+            origin_anchor(Some((-990, 10)), (-2160, 0, 2160, 48), -1000),
+            (-990, 48)
+        );
+    }
+
+    #[test]
+    fn a_keyboard_opening_anchors_it_at_the_card() {
+        assert_eq!(origin_anchor(None, STRIP, 500), (500, 40));
+        // The pointer away from the strip: below it, or on another screen.
+        assert_eq!(origin_anchor(Some((520, 400)), STRIP, 500), (500, 40));
+        assert_eq!(origin_anchor(Some((-990, 10)), STRIP, 500), (500, 40));
     }
 }
