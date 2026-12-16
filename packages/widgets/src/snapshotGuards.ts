@@ -208,6 +208,7 @@ function isUpdate(value: unknown): value is UpdateView {
   switch (value.state) {
     case "idle":
     case "checking":
+    case "upToDate":
     case "failed":
       return true;
     case "downloading":

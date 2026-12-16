@@ -2,8 +2,8 @@
 // Usage: node tools/render/settings.cjs <outDir> [theme=dark|light]
 // One image per page, plus the Widgets page scrolled to its gallery, the Weather page with search
 // results, the Aircraft page with the house's position entered,
-// the General page with Alt+Space taken by another application, and the Windows page with
-// two placement shortcuts taken.
+// the General page with Alt+Space taken by another application, the Windows page with
+// two placement shortcuts taken, and the About page at each step of an update.
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -54,11 +54,16 @@ const SHOTS = [
   { name: "general", page: "general" },
   { name: "general-taken", page: "general", hotkey: "taken" },
   { name: "about", page: "about" },
+  { name: "about-up-to-date", page: "about", update: { state: "upToDate" } },
+  { name: "about-downloading", page: "about", update: { state: "downloading", version: "0.11.0" } },
+  { name: "about-ready", page: "about", update: { state: "ready", version: "0.11.0" } },
+  { name: "about-failed", page: "about", update: { state: "failed" } },
 ];
 
 const snapshotFor = (shot) => {
   if (shot.aircraft) return { ...snapshot, settings: { ...snapshot.settings, aircraft: shot.aircraft } };
   if (shot.hotkey) return { ...snapshot, search: { ...snapshot.search, hotkey: shot.hotkey } };
+  if (shot.update) return { ...snapshot, update: shot.update };
   if (shot.taken) return { ...snapshot, windows: { taken: shot.taken } };
   return snapshot;
 };

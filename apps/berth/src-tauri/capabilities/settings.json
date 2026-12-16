@@ -1,11 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "settings",
-  "description": "The settings window alone: it hides itself, is dragged by its header (data-tauri-drag-region) and sets the aircraft widget's position and adsb.lol key and the League of Legends widget's queue, and chooses the file manager (with its program checks), which tiles must not change.",
+  "description": "The settings window alone: it hides itself, is dragged by its header (data-tauri-drag-region) and sets the aircraft widget's position and adsb.lol key and the League of Legends widget's queue, chooses the file manager (with its program checks), and looks for and installs Berth's update, which tiles must not do.",
   "windows": ["settings"],
   "permissions": [
     "allow-close-settings",
     "core:window:allow-start-dragging",
+    "allow-check-for-update",
+    "allow-install-update",
     "allow-set-aircraft",
     "allow-set-aircraft-key",
     "allow-set-lol-queue",

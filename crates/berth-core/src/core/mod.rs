@@ -323,6 +323,17 @@ impl Core {
         &self.update
     }
 
+    /// Claims an update check: when one may run ([`UpdateView::wants_check`]), the state
+    /// becomes [`UpdateView::Checking`] and it returns `true`. The periodic check and the
+    /// user's go through here, so two never run at once.
+    pub fn begin_update_check(&mut self) -> bool {
+        let wants = self.update.wants_check();
+        if wants {
+            self.update = UpdateView::Checking;
+        }
+        wants
+    }
+
     /// Stores where Berth's own update stands, to publish.
     pub fn set_update(&mut self, update: UpdateView) {
         self.update = update;

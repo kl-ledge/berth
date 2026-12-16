@@ -160,6 +160,12 @@ export const intents = {
   /** Quits Berth. */
   quit: () => invoke<void>("quit"),
   /**
+   * Looks for a newer Berth now, without waiting for the periodic check, and downloads it;
+   * the snapshot's `update` follows. Does nothing while a check or a download runs, or once
+   * an update is ready.
+   */
+  checkForUpdate: () => invoke<void>("check_for_update"),
+  /**
    * Installs the downloaded update: Berth quits, the installer runs, then starts the new
    * version. Does nothing when no update is ready.
    */

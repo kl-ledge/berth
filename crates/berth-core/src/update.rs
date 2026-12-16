@@ -1,8 +1,8 @@
 //! Berth's own updates: when to look for one and what the views show.
 //!
 //! The app checks the release feed, downloads a newer installer in the
-//! background and keeps it until the user picks « Mise à jour prête ». No HTTP
-//! here: the app reports each step and asks how long to wait.
+//! background and keeps it until the user installs it, from the Berth menu or the
+//! About page. No HTTP here: the app reports each step and asks how long to wait.
 
 use std::time::Duration;
 
@@ -23,11 +23,13 @@ pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum UpdateView {
-    /// No check running and nothing to install.
+    /// No check has run yet.
     #[default]
     Idle,
     /// Asking the release feed for a newer version.
     Checking,
+    /// The last check found nothing newer than this version.
+    UpToDate,
     /// A newer version is downloading.
     Downloading {
         /// Version being downloaded.
@@ -43,12 +45,15 @@ pub enum UpdateView {
 }
 
 impl UpdateView {
-    /// Whether a periodic check should run now.
+    /// Whether a check, periodic or asked for by the user, may run now.
     ///
     /// Once an installer is ready, or while one is on its way, there is
     /// nothing more to ask the feed.
     pub fn wants_check(&self) -> bool {
-        matches!(self, UpdateView::Idle | UpdateView::Failed)
+        matches!(
+            self,
+            UpdateView::Idle | UpdateView::UpToDate | UpdateView::Failed
+        )
     }
 }
 
@@ -98,6 +103,7 @@ mod tests {
     #[test]
     fn checks_only_when_nothing_is_pending() {
         assert!(UpdateView::Idle.wants_check());
+        assert!(UpdateView::UpToDate.wants_check());
         assert!(UpdateView::Failed.wants_check());
         assert!(!UpdateView::Checking.wants_check());
         let v = "0.3.0".to_owned();
@@ -122,6 +128,10 @@ mod tests {
         assert_eq!(
             serde_json::to_value(UpdateView::Idle).unwrap(),
             serde_json::json!({"state": "idle"})
+        );
+        assert_eq!(
+            serde_json::to_value(UpdateView::UpToDate).unwrap(),
+            serde_json::json!({"state": "upToDate"})
         );
     }
 }

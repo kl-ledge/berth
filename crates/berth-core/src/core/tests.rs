@@ -51,6 +51,23 @@ fn update_state_reaches_the_snapshot() {
 }
 
 #[test]
+fn an_update_check_begins_once_at_a_time() {
+    use crate::update::UpdateView;
+    let mut core = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
+    assert!(core.begin_update_check());
+    assert_eq!(core.update(), &UpdateView::Checking);
+    assert!(!core.begin_update_check());
+    core.set_update(UpdateView::UpToDate);
+    assert!(core.begin_update_check());
+    let ready = UpdateView::Ready {
+        version: "0.3.0".into(),
+    };
+    core.set_update(ready.clone());
+    assert!(!core.begin_update_check());
+    assert_eq!(core.update(), &ready);
+}
+
+#[test]
 fn search_hotkey_setting_and_state_reach_the_snapshot() {
     let mut core = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
     assert_eq!(core.snapshot().search.hotkey, HotkeyState::Off);
