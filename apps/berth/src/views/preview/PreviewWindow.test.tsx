@@ -150,3 +150,14 @@ test("a malformed event is ignored", async () => {
   act(() => handlers.get("berth://preview")?.({ payload: 1 }));
   expect(screen.getByRole("button", { name: "Gmail" })).toBeTruthy();
 });
+
+test("the same opening sent again moves the mark and reports nothing more", async () => {
+  render(<PreviewWindow />);
+  await waitFor(() => expect(calls("preview_ready")).toHaveLength(1));
+  const moved = content().windows.map((window) => ({ ...window, current: !window.current }));
+  act(() => handlers.get("berth://preview")?.({ payload: content({ windows: moved }) }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "GitHub" }).getAttribute("aria-current")).toBe("true"));
+  expect(screen.getByRole("button", { name: "Gmail" }).getAttribute("aria-current")).toBeNull();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(calls("preview_ready")).toHaveLength(1);
+});

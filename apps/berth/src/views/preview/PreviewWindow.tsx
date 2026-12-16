@@ -81,6 +81,8 @@ export function PreviewWindow() {
   useRootSurface(snapshot?.settings.surface);
   const [content, setContent] = useState<PreviewContent | null>(null);
   const panel = useRef<HTMLDivElement>(null);
+  // The opening Rust was last told about: a content sent again under it reports nothing.
+  const reported = useRef<number | null>(null);
   const images = useImages([content?.iconId ?? null], intents.dockIcon, "dock_icon");
 
   useEffect(() => {
@@ -106,7 +108,8 @@ export function PreviewWindow() {
 
   useLayoutEffect(() => {
     const card = panel.current;
-    if (!content || !card) return;
+    if (!content || !card || reported.current === content.opening) return;
+    reported.current = content.opening;
     const box = card.getBoundingClientRect();
     const shots: PreviewShot[] = Array.from(card.querySelectorAll<HTMLElement>("[data-shot]"), (element) => {
       const { x, y, width, height } = element.getBoundingClientRect();
