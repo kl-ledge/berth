@@ -202,6 +202,9 @@ pub fn resolve(choice: AccentChoice, custom: Rgb, system: Option<[Rgb; 8]>) -> A
         // the light accent is only 4.04:1, but the default must not change.
         view.light.ink = WHITE.hex();
         view.dark.ink = Rgb(0x25, 0x0e, 0x0a).hex();
+        // And its hover tokens (the dark one is darker, unlike the generated rule).
+        view.light.hover = Rgb(0xc4, 0x44, 0x2e).hex();
+        view.dark.hover = Rgb(0xe0, 0x6a, 0x54).hex();
     }
     view
 }
@@ -267,6 +270,10 @@ mod tests {
         // Coral keeps today's inks on purpose (4.04:1 in light).
         assert_eq!(v.light.ink, "#ffffff");
         assert_eq!(v.dark.ink, "#250e0a");
+        assert_eq!(
+            (v.light.hover.as_str(), v.dark.hover.as_str()),
+            ("#c4442e", "#e06a54")
+        );
         assert!(!v.light.adjusted && !v.dark.adjusted);
     }
 
@@ -376,7 +383,8 @@ mod tests {
 
     #[test]
     fn hover_moves_lightness_by_five_hundredths() {
-        let v = resolve(AccentChoice::Coral, rgb("#000000"), None);
+        // Coral is exempt: it keeps today's hover tokens, see `coral_is_exact`.
+        let v = resolve(AccentChoice::Sage, rgb("#000000"), None);
         let lum = |h: &str| contrast(rgb(h), Rgb(0, 0, 0));
         assert!(lum(&v.light.hover) < lum(&v.light.accent));
         assert!(lum(&v.dark.hover) > lum(&v.dark.accent));
