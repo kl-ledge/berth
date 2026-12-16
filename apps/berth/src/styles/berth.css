@@ -199,14 +199,6 @@ body {
 /* Windows' transparency effects off: DWM draws the acrylic's flat fallback colour, so the
    cards keep their full base. */
 @media (prefers-reduced-transparency: reduce) {
-  :root[data-surface="translucent"] .berth-tile {
-    background: var(--at-card);
-  }
-
-  :root[data-surface="liquid"] .berth-tile {
-    background: var(--liquid-solid);
-  }
-
   :root[data-surface="translucent"] [data-glass="on"] .berth-menu,
   :root[data-surface="translucent"] .berth-panel[data-glass="on"],
   :root[data-surface="translucent"] [data-glass="on"] .berth-panel {
@@ -235,4 +227,15 @@ body {
   background: var(--liquid-fill);
   border-color: var(--liquid-line);
   box-shadow: var(--liquid-edge);
+}
+
+/* The tiles' fills are set just above, so their reduced-transparency rule comes after them. */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-surface="translucent"] .berth-tile {
+    background: var(--at-card);
+  }
+
+  :root[data-surface="liquid"] .berth-tile {
+    background: var(--liquid-solid);
+  }
 }

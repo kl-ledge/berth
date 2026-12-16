@@ -72,3 +72,15 @@ test("the dock's shell is the pill unless a glass surface is known", () => {
   expect(shellShape("translucent")).toBe("glass");
   expect(shellShape("liquid")).toBe("glass");
 });
+
+test("the tiles' reduced-transparency rules come after their fill rules, or they would lose", () => {
+  const lastFill = Math.max(
+    berthCss.lastIndexOf('[data-surface="translucent"] .berth-tile {\n  background: var(--translucent-fill)'),
+    berthCss.lastIndexOf('[data-surface="liquid"] .berth-tile {\n  background: var(--liquid-fill)'),
+  );
+  const reduced = berthCss.lastIndexOf("prefers-reduced-transparency");
+  expect(lastFill).toBeGreaterThan(-1);
+  expect(berthCss.indexOf("var(--liquid-solid)", reduced)).toBeGreaterThan(reduced);
+  expect(berthCss.slice(reduced)).toContain(".berth-tile");
+  expect(reduced).toBeGreaterThan(lastFill);
+});
