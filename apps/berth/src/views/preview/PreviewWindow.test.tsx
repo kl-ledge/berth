@@ -29,6 +29,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
 }));
 
 import previewCss from "./preview.css?inline";
+import { glassRadius } from "../../lib/surface";
 import { PreviewWindow } from "./PreviewWindow";
 
 const content = (over: Partial<PreviewContent> = {}): PreviewContent => ({
@@ -226,7 +227,10 @@ test("under glass the card sits at the window's corner, otherwise 8 px in for it
   act(() => windowHandlers.get("popup-glass")?.({ payload: true }));
   expect(getComputedStyle(group).left).toBe("0px");
   expect(getComputedStyle(group).top).toBe("0px");
+  // DWM rounds the window at 8 px: the card takes `glassRadius(100)`, not its own 16 px.
+  expect(getComputedStyle(group).borderRadius).toBe(glassRadius(100));
   act(() => windowHandlers.get("popup-glass")?.({ payload: false }));
   expect(getComputedStyle(group).left).toBe("8px");
+  expect(getComputedStyle(group).borderRadius).toBe("16px");
   style.remove();
 });

@@ -20,6 +20,8 @@
    the card sits at the window's corner, with no room for a shadow. */
 [data-glass="on"] .berth-menu {
   left: 0;
+  /* DWM rounds the window at 8 px; the card takes that radius (`--glass-radius`, as a tile's). */
+  border-radius: var(--glass-radius, 8px);
 }
 
 .berth-mi {

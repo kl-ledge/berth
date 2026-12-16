@@ -21,6 +21,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
 }));
 
 import menuCss from "./menu.css?inline";
+import { glassRadius } from "../../lib/surface";
 import { MenuWindow } from "./MenuWindow";
 
 beforeEach(() => {
@@ -68,7 +69,10 @@ test("under glass the card sits at the window's corner, otherwise 8 px in for it
   act(() => windowEvents.get("popup-glass")?.({ payload: true }));
   expect(getComputedStyle(card).left).toBe("0px");
   expect(getComputedStyle(card).top).toBe("0px");
+  // DWM rounds the window at 8 px: the card takes `glassRadius(100)`, not its own 12 px.
+  expect(getComputedStyle(card).borderRadius).toBe(glassRadius(100));
   act(() => windowEvents.get("popup-glass")?.({ payload: false }));
   expect(getComputedStyle(card).left).toBe("8px");
+  expect(getComputedStyle(card).borderRadius).toBe("12px");
   style.remove();
 });

@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { intents, type PreviewContent, type PreviewShot, type PreviewWindow as WindowItem } from "../../lib/ipc";
 import { useImages } from "../../lib/useImages";
-import { POPUP_GLASS_EVENT, useRootSurface } from "../../lib/surface";
+import { glassRadius, POPUP_GLASS_EVENT, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { send } from "../bar/send";
@@ -124,7 +124,7 @@ export function PreviewWindow() {
 
   if (!content) return null;
   const list = content.layout.kind === "list";
-  const style: CSSProperties = { maxHeight: `${content.maxHeight}px` };
+  const style = { maxHeight: `${content.maxHeight}px`, "--glass-radius": glassRadius(100) } as CSSProperties;
   const icon = content.iconId === null ? null : images.get(content.iconId);
 
   return (

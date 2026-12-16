@@ -1,8 +1,8 @@
 import { listen } from "@tauri-apps/api/event";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { intents, type MenuTarget } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
-import { POPUP_GLASS_EVENT, useRootSurface } from "../../lib/surface";
+import { glassRadius, POPUP_GLASS_EVENT, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { ContextMenu } from "./ContextMenu";
@@ -91,7 +91,7 @@ export function MenuWindow({ target }: { target: MenuTarget }) {
   }, [opening, final, listening]);
 
   return (
-    <div ref={frame} data-glass={glass ? "on" : undefined}>
+    <div ref={frame} data-glass={glass ? "on" : undefined} style={{ "--glass-radius": glassRadius(100) } as CSSProperties}>
       {drawn?.menu}
     </div>
   );
