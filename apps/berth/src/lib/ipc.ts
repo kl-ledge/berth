@@ -49,6 +49,59 @@ export interface AppWindowItem {
  */
 export type ActivateRefusal = "staleWindow";
 
+/** How the preview panel lays its windows out: cards `width` logical px wide, or a list of titles. */
+export type PreviewLayout = { kind: "cards"; width: number } | { kind: "list" };
+
+/** A window of the preview panel. */
+export interface PreviewWindow {
+  /** Id to pass to {@link intents.previewActivate} and {@link intents.previewCloseWindow}, valid until the next content. */
+  id: number;
+  /** The window's title. */
+  title: string;
+  /** Whether it is the window in front. */
+  current: boolean;
+  /** The window's size as DWM measures it; `null` when Windows gives no picture of it. */
+  source: { width: number; height: number } | null;
+}
+
+/** What the preview panel draws. */
+export interface PreviewContent {
+  /** The opening this content is for; {@link intents.previewReady} sends it back. */
+  opening: number;
+  /** The application's name. */
+  name: string;
+  /** The application's icon, for {@link intents.dockIcon}. */
+  iconId: string | null;
+  /** The tallest the panel may be, in logical px. */
+  maxHeight: number;
+  /** Cards or a list. */
+  layout: PreviewLayout;
+  /** The windows, in the order Berth first saw them. */
+  windows: PreviewWindow[];
+}
+
+/** Where a window's picture goes, in logical px from the preview view's top-left. */
+export interface PreviewShot {
+  /** The window's id. */
+  id: number;
+  /** Left edge. */
+  x: number;
+  /** Top edge. */
+  y: number;
+  /** Width. */
+  width: number;
+  /** Height. */
+  height: number;
+}
+
+/** The dock app under the pointer, with its icon's centre in logical px from the dock view's left. */
+export interface DockHover {
+  /** The app. */
+  key: AppKey;
+  /** The icon's centre. */
+  center: number;
+}
+
 /** The kind of a search result, which is also the group it is listed in. */
 export type Kind = "app" | "setting" | "file" | "calc" | "web";
 
@@ -276,6 +329,18 @@ export const intents = {
   dockMove: (key: AppKey, to: number) => invoke<void>("dock_move", { key, to }),
   /** Lists the windows of the app `key`; the ids are valid until the next call. */
   dockWindows: (key: AppKey) => invoke<AppWindowItem[]>("dock_windows", { key }),
+  /** Tells which app is under the pointer on the dock, or `null` between two icons. */
+  dockHover: (hover: DockHover | null) => invoke<void>("dock_hover", { hover }),
+  /** Closes the preview panel at once. */
+  dockDismissPreview: () => invoke<void>("dock_dismiss_preview"),
+  /** The open preview panel's content; `null` while it is closed. */
+  previewContent: () => invoke<PreviewContent | null>("preview_content"),
+  /** Says that `opening` is drawn on a card of size `card`, its pictures at `shots`; Rust then places and shows the panel. */
+  previewReady: (opening: number, card: CardSize, shots: PreviewShot[]) => invoke<void>("preview_ready", { opening, card, shots }),
+  /** Closes the panel and brings forward window `id`; rejects with {@link ActivateRefusal} for a stale id. */
+  previewActivate: (id: number) => invoke<void>("preview_activate", { id }),
+  /** Asks window `id`, and no other, to close; rejects with {@link ActivateRefusal} for a stale id. */
+  previewCloseWindow: (id: number) => invoke<void>("preview_close_window", { id }),
   /** Brings forward window `id` of the last dock list; rejects with {@link ActivateRefusal} for a stale id. */
   dockActivateWindow: (id: number) => invoke<void>("dock_activate_window", { id }),
   /** Asks every window of the app `key` to close. */

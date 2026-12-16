@@ -1,0 +1,165 @@
+/* The dock's preview panel, after the mockup's `.panel` (docs/mockups/berth-dock-previews.html).
+   The card sits at (8, 0) in its window, which Rust fits to the card plus the margin that
+   holds the shadow: 8 px at the sides, 12 below. The window is hidden while this view is
+   measured, at any size: nothing here depends on the viewport. The material is
+   `.berth-panel` (bar.css). */
+.berth-preview {
+  position: fixed;
+  left: 8px;
+  top: 0;
+  box-sizing: border-box;
+  width: max-content;
+  padding: 6px;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  border-radius: 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.berth-preview[data-layout="list"] {
+  flex-direction: column;
+  width: 300px;
+}
+
+.berth-preview-card {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  border-radius: 10px;
+}
+
+.berth-preview-card:hover {
+  background: var(--at-raise);
+}
+
+.berth-preview-pick,
+.berth-preview-x {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
+  outline: none;
+}
+
+.berth-preview-pick {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px 8px;
+  text-align: left;
+  border-radius: 10px;
+}
+
+.berth-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.berth-preview-card:hover .berth-preview-head {
+  padding-right: 26px;
+}
+
+.berth-preview-front {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--at-coral);
+}
+
+.berth-preview-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Windows draws the live image in `.berth-preview-image`: square corners, nothing over it. */
+.berth-preview-shot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+
+.berth-preview-image {
+  display: block;
+  /* A hairline just outside the image, so that a white page stands off the light card. */
+  outline: 1px solid var(--at-line2);
+}
+
+.berth-preview-image[data-fit="width"] {
+  width: 100%;
+  height: auto;
+}
+
+.berth-preview-image[data-fit="height"] {
+  width: auto;
+  height: 100%;
+}
+
+.berth-preview-none {
+  background: color-mix(in srgb, var(--at-ink) 6%, transparent);
+}
+
+.berth-preview-none img {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+
+.berth-preview-x {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  opacity: 0;
+}
+
+.berth-preview-card:hover .berth-preview-x {
+  opacity: 1;
+}
+
+.berth-preview-x:hover {
+  background: var(--at-coral);
+  color: var(--at-card);
+}
+
+.berth-preview-x svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Too many windows for one row: titles only. */
+.berth-preview[data-layout="list"] .berth-preview-card {
+  border-radius: 8px;
+}
+
+.berth-preview[data-layout="list"] .berth-preview-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 34px 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.berth-preview[data-layout="list"] .berth-preview-x {
+  top: 3px;
+}
