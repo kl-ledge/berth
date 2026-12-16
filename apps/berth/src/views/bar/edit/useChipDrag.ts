@@ -58,6 +58,8 @@ interface Press {
   zone: { left: number; right: number; origin: number; inset: number };
   started: boolean;
   preview: string[];
+  /** The order drawn at the press (a held drop's, else the snapshot's): what a release is compared with. */
+  from: readonly string[];
   /** The snapshot's order at the press: a drag whose order changes under it is dropped. */
   base: readonly string[];
 }
@@ -71,7 +73,7 @@ type Live = { preview: string[]; drag: ChipDrag | null; base: readonly string[];
 /**
  * The bar's chips dragged sideways to reorder them. A press past 4 px starts a drag; each
  * move previews the order the chip would drop into (D6's {@link previewOrder}); the release
- * calls `onDrop` once when that order differs from `order`; a cancel, a lost pointer
+ * calls `onDrop` once when that order differs from the one drawn at the press; a cancel, a lost pointer
  * capture or the window losing the focus drops nothing. The dropped order stays drawn
  * until the next snapshot, so the chips do not jump back while Rust saves it, and is
  * forgotten then, whatever that snapshot holds.
@@ -137,6 +139,7 @@ export function useChipDrag({ order, zoom, source, onDrop }: ChipDragOptions): {
         },
         started: false,
         preview: [...(current?.preview ?? order)],
+        from: current?.preview ?? order,
         base: order,
       };
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -165,7 +168,7 @@ export function useChipDrag({ order, zoom, source, onDrop }: ChipDragOptions): {
       const p = press.current;
       if (!p || p.pointerId !== event.pointerId) return;
       press.current = null;
-      if (p.started && sameOrder(p.base, order) && !sameOrder(p.preview, order)) {
+      if (p.started && sameOrder(p.base, order) && !sameOrder(p.preview, p.from)) {
         onDrop(p.preview);
         setLive({ preview: p.preview, base: order, source, drag: null });
       } else {

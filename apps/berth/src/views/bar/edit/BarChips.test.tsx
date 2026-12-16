@@ -250,6 +250,22 @@ test("a saved drop is not drawn again when the order later comes back to the old
   expect(chips().map((item) => item.dataset.kind)).toEqual(["music", "system"]);
 });
 
+test("a second drag back to the old order during a held drop sends it", async () => {
+  await renderBar();
+  const system = () => chip("system");
+  fireEvent.pointerDown(system(), { button: 0, pointerId: 1, clientX: 300, clientY: 16 });
+  fireEvent.pointerMove(system(), { pointerId: 1, buttons: 1, clientX: 20, clientY: 16 });
+  fireEvent.pointerUp(system(), { pointerId: 1, clientX: 20 });
+  expect(setCalls()).toEqual([["set_bar_widgets", { kinds: ["system", "music"] }]]);
+  fireEvent.pointerDown(system(), { button: 0, pointerId: 1, clientX: 100, clientY: 16 });
+  fireEvent.pointerMove(system(), { pointerId: 1, buttons: 1, clientX: 400, clientY: 16 });
+  fireEvent.pointerUp(system(), { pointerId: 1, clientX: 400 });
+  expect(setCalls()).toEqual([
+    ["set_bar_widgets", { kinds: ["system", "music"] }],
+    ["set_bar_widgets", { kinds: ["music", "system"] }],
+  ]);
+});
+
 test("the dragged chip's node stays where it is while the drag reorders the chips", async () => {
   await renderBar();
   const music = chip("music");
