@@ -57,7 +57,7 @@ test("runMenuIntent sends each intent with the command's own arguments", async (
   expect(invoke.mock.calls).toEqual([
     ["media_command", { action: "next" }],
     ["set_lol_queue", { queue: "flex" }],
-    ["open_settings", { page: "aircraft" }],
+    ["open_settings", { page: "aircraft", highlight: true }],
     ["set_bar_widgets", { kinds: ["music"] }],
   ]);
 });

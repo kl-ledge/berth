@@ -1,0 +1,115 @@
+/* What every settings page draws (Page, Group), after Reglages.dc.html: a head (breadcrumb,
+   title, subtitle) and cards of rows. The pane (settings.css) pads and scrolls; the page does
+   neither. Loaded before controls.css, whose rows (.berth-seg-row, .berth-accent-row) narrow
+   the row padding. */
+.berth-set-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.berth-set-head h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.berth-set-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--at-ink2);
+}
+
+.berth-crumb {
+  font-size: 12px;
+  color: var(--at-ink2);
+  margin: 0;
+}
+
+/* The page head's p rule would size the breadcrumb at 14 px otherwise. */
+.berth-set-head .berth-crumb {
+  font-size: 12px;
+}
+
+.berth-set-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.berth-caption,
+.berth-row-desc {
+  margin: 0;
+  font-size: 12px;
+  color: var(--at-ink2);
+}
+
+.berth-row-desc {
+  display: block;
+}
+
+.berth-row-desc:empty {
+  display: none;
+}
+
+/* A card of rows: opaque card, hairline; under the glass an ink wash over the window's fill (R2). */
+.berth-group {
+  border-radius: 12px;
+  background: var(--at-card);
+  border: 1px solid var(--at-line);
+}
+
+:root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-group {
+  background: var(--set-group);
+}
+
+.berth-row {
+  box-sizing: border-box;
+  padding: 14px 16px;
+}
+
+.berth-row + .berth-row {
+  border-top: 1px solid var(--at-line);
+}
+
+.berth-row-label {
+  display: block;
+  font-size: 14px;
+}
+
+/* The card a widget menu opens on (« Réglages de X… »): for 1.2 s, an accent ring under full, an accent wash under
+   reduced; nothing under none. The ring sits 4 px outside the card, well inside the pane's 28 px padding. */
+.berth-group[data-target] {
+  position: relative;
+}
+
+.berth-group[data-target]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+
+[data-motion="full"] [data-highlight="on"] .berth-group[data-target]::after {
+  box-shadow: 0 0 0 3px var(--at-coral);
+  animation: berth-target-out 1.2s ease-out forwards;
+}
+
+[data-motion="reduced"] [data-highlight="on"] .berth-group[data-target]::after {
+  background: color-mix(in oklab, var(--at-coral) 16%, transparent);
+  animation: berth-target-out 1.2s ease-out forwards;
+}
+
+@keyframes berth-target-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}

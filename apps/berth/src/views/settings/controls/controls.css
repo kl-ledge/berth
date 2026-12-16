@@ -5,7 +5,7 @@
   justify-content: space-between;
   gap: 16px;
   min-height: 52px;
-  padding: 8px 14px;
+  padding: 14px 16px;
 }
 
 /* The off track is an ink fill with a ring, read against the group wash (ink 4 % dark, 3 % light)

@@ -47,3 +47,11 @@ test("the page says where the profile comes from", () => {
   expect(screen.getByText("Le rang, le taux de victoire et les parties suivent cette file.")).toBeTruthy();
   expect(screen.getByText("Le profil vient du client League of Legends ouvert sur ce PC. Rien n’est envoyé sur Internet.")).toBeTruthy();
 });
+
+test("the page says where it sits", () => {
+  const { container } = show({ queue: "solo" });
+  expect(container.querySelector(".berth-crumb")?.textContent).toBe("Réglages › Widgets › League of Legends");
+  const targets = container.querySelectorAll("[data-target]");
+  expect(targets).toHaveLength(1);
+  expect(targets[0]?.contains(screen.getByRole("group", { name: "File classée" }))).toBe(true);
+});

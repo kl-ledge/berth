@@ -29,7 +29,8 @@ export function ownEntries(manifest: WidgetManifest, snapshot: Snapshot): MenuEn
 }
 
 /**
- * Sends what a menu entry asks of the app, with the command's own arguments.
+ * Sends what a menu entry asks of the app, with the command's own arguments. A widget page
+ * opened from a menu lights its target card (`highlight`).
  * @param run - The entry's intent.
  * @returns The command's pending result.
  */
@@ -40,7 +41,7 @@ export function runMenuIntent(run: MenuIntent): Promise<unknown> {
     case "setLolQueue":
       return intents.setLolQueue(run.queue);
     case "openSettings":
-      return intents.openSettings(run.page);
+      return intents.openSettings(run.page, { highlight: true });
     case "setBarWidgets":
       return intents.setBarWidgets(run.kinds);
   }

@@ -100,3 +100,11 @@ test("the current city is shown with Retirer, which clears it", () => {
   fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
   expect(callsTo("weather_set_place")).toEqual([{ place: null }]);
 });
+
+test("the page says where it sits", () => {
+  const { container } = render(<Weather settings={settingsWith()} />);
+  expect(container.querySelector(".berth-crumb")?.textContent).toBe("Réglages › Widgets › Météo");
+  const targets = container.querySelectorAll("[data-target]");
+  expect(targets).toHaveLength(1);
+  expect(targets[0]?.contains(search())).toBe(true);
+});

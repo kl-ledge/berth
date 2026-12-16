@@ -223,7 +223,7 @@ pub fn setup(app: &mut App) {
     let placed = app.state::<Shared>().lock().placed();
     windows::sync(app.handle(), &placed, surface, false);
     if let Some(page) = settings_at_start(placed.len()) {
-        windows::open_settings(app.handle(), Some(page));
+        windows::open_settings(app.handle(), Some(page.into()));
     }
 }
 

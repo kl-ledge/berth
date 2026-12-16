@@ -137,7 +137,7 @@
 /* The Windows page's list of shortcuts: label left, keys right (mockup `winKeys`). */
 .berth-keys {
   margin: 0;
-  padding: 6px 14px;
+  padding: 6px 16px;
   list-style: none;
 }
 
@@ -155,4 +155,77 @@
 
 .berth-field[aria-invalid="true"] {
   border-color: var(--at-coral);
+}
+
+/* The tiles on the desktop (Widgets page). */
+.berth-placed {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.berth-placed li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--at-well);
+  font-size: 13px;
+}
+
+.berth-placed-size {
+  color: var(--at-ink2);
+}
+
+.berth-settings .berth-accent-button {
+  height: 34px;
+  margin-top: 10px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.berth-snap {
+  position: relative;
+  height: 92px;
+  margin-top: 10px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--set-wall);
+}
+
+.berth-snap-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: var(--frame-stroke) solid var(--at-coral);
+  background: color-mix(in oklab, var(--at-coral) var(--frame-fill), transparent);
+}
+
+[data-motion="full"] .berth-snap-frame {
+  transition:
+    left var(--dur-resize, 260ms) var(--ease-pop, cubic-bezier(0.34, 1.3, 0.64, 1)),
+    top var(--dur-resize, 260ms) var(--ease-pop, cubic-bezier(0.34, 1.3, 0.64, 1)),
+    bottom var(--dur-resize, 260ms) var(--ease-pop, cubic-bezier(0.34, 1.3, 0.64, 1)),
+    right var(--dur-resize, 260ms) var(--ease-pop, cubic-bezier(0.34, 1.3, 0.64, 1));
+}
+
+.berth-snap-win {
+  position: absolute;
+  box-sizing: border-box;
+  left: 58%;
+  top: 22px;
+  width: 120px;
+  height: 56px;
+  border-radius: 6px;
+  background: var(--at-pane);
+  border: 1px solid var(--at-line2);
 }

@@ -8,7 +8,8 @@ import { targetFromParams } from "./views/menu/target";
 import { SizePillWindow } from "./views/pill/SizePillWindow";
 import { PreviewWindow } from "./views/preview/PreviewWindow";
 import { SearchWindow } from "./views/search/SearchWindow";
-import { isSettingsPage, SettingsWindow } from "./views/settings/SettingsWindow";
+import { isSettingsPage } from "./views/settings/jump";
+import { SettingsWindow } from "./views/settings/SettingsWindow";
 import { bornFromParams, WidgetWindow } from "./views/widget/WidgetWindow";
 
 const params = new URLSearchParams(window.location.search);
@@ -46,7 +47,7 @@ export function App() {
   }
   if (params.get("view") === "settings") {
     const page = params.get("page");
-    return <SettingsWindow page={isSettingsPage(page) ? page : "appearance"} />;
+    return <SettingsWindow page={isSettingsPage(page) ? page : "appearance"} highlight={params.get("highlight") === "1"} />;
   }
   if (params.get("view") === "search") {
     return <SearchWindow />;

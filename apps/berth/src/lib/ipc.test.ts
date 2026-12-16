@@ -89,6 +89,8 @@ test("the menu commands carry their target", async () => {
     [() => intents.showMenu(target, card), "show_menu", { target, card }],
     [() => intents.closeMenu(), "close_menu", undefined],
     [() => intents.openSettings("dock"), "open_settings", { page: "dock" }],
+    [() => intents.openSettings("weather", { highlight: true }), "open_settings", { page: "weather", highlight: true }],
+    [() => intents.openSettings("lol", { highlight: false }), "open_settings", { page: "lol" }],
   ]);
 });
 

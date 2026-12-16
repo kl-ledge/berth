@@ -5,6 +5,7 @@ import { Range } from "../controls/Range";
 import { Switch } from "../controls/Switch";
 import { Page } from "../Page";
 import { send } from "./send";
+import { SnapPreview } from "./SnapPreview";
 
 /** The shortcuts as the page lists them: what they do, and their keys. */
 const SHORTCUTS: readonly (readonly [label: string, keys: string])[] = [
@@ -34,6 +35,7 @@ export function Windows({ settings }: { settings: SettingsView }) {
           unit="px"
           onCommit={(gap) => send("set_window_gap", intents.setWindowGap(gap))}
         />
+        <SnapPreview gap={settings.windowGap} />
       </Group>
       <Group>
         <Switch

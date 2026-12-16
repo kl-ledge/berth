@@ -89,3 +89,8 @@ test("the credits start folded", () => {
     "Berth n’est pas approuvé par Riot Games et ne reflète pas l’avis de Riot Games ni des personnes qui produisent ou gèrent ses jeux. League of Legends et Riot Games sont des marques ou des marques déposées de Riot Games, Inc.",
   );
 });
+
+test("the title has no breadcrumb outside widget pages", () => {
+  const { container } = show({ state: "idle" });
+  expect(container.querySelector(".berth-crumb")).toBeNull();
+});

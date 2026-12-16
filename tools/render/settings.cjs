@@ -1,6 +1,6 @@
 // Renders the built settings window with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/settings.cjs <outDir> [theme=dark|light]
-// One image per page, plus the Widgets page scrolled to its gallery, the Weather page with search
+// One image per page, plus the Weather page with search
 // results, the Aircraft page with the house's position entered,
 // the General page with Alt+Space taken by another application, the Windows page with
 // two placement shortcuts taken, and the About page at each step of an update, then with its
@@ -58,6 +58,8 @@ const SHOTS = [
   { name: "about-downloading", page: "about", update: { state: "downloading", version: "0.11.0" } },
   { name: "about-ready", page: "about", update: { state: "ready", version: "0.11.0" } },
   { name: "about-failed", page: "about", update: { state: "failed" } },
+  { name: "search", page: "appearance", query: "dock" },
+  { name: "search-none", page: "appearance", query: "xyz" },
   { name: "about-credits", page: "about", credits: true },
 ];
 
@@ -74,11 +76,12 @@ const snapshotFor = (shot) => {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
   for (const shot of SHOTS) {
-    const context = await browser.newContext({ viewport: { width: 780, height: 500 }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
+    const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
     await context.addInitScript(
       ({ snap, results }) => {
         let callbacks = 0;
         window.__TAURI_INTERNALS__ = {
+          metadata: { currentWindow: { label: "settings" }, currentWebview: { windowLabel: "settings", label: "settings" } },
           transformCallback: () => ++callbacks,
           invoke: async (cmd, args) => {
             if (cmd === "get_snapshot") return snap;
@@ -100,14 +103,19 @@ const snapshotFor = (shot) => {
       await page.fill(".berth-field", shot.search);
       await page.waitForSelector(".berth-city-results button");
     }
+    if (shot.query) {
+      await page.fill('input[type="search"]', shot.query);
+      // Let the zone frame transition settle before the shot.
+      await page.waitForTimeout(400);
+    }
     await page.evaluate(() => document.fonts.ready);
     if (shot.credits) {
       await page.click(".berth-fold summary");
-      await page.evaluate(() => document.querySelector(".berth-set-body").scrollTo(0, 10000));
+      await page.evaluate(() => document.querySelector(".berth-set-main").scrollTo(0, 10000));
       await page.mouse.move(0, 0);
     } else if (shot.page === "about") {
       const overflow = await page.evaluate(() => {
-        const body = document.querySelector(".berth-set-body");
+        const body = document.querySelector(".berth-set-main");
         return body.scrollHeight - body.clientHeight;
       });
       if (overflow > 0) throw new Error(`${shot.name}: the page overflows by ${overflow} px`);
