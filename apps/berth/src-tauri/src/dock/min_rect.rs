@@ -37,12 +37,12 @@ impl MinRectState {
         Arc::clone(&self.0.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
-    /// Replaces the table with one built from the current one; the lock is held for the
-    /// clone of the pointer and for the swap, not while `edit` runs.
+    /// Replaces the table with one built from the current one. The lock is held across
+    /// `edit`, so two writers cannot lose each other's field; `edit` only clones data (no
+    /// core lock, no Win32), so a reader waits at most one clone.
     fn update(&self, edit: impl FnOnce(&MinRects) -> MinRects) {
-        let old = self.snapshot();
-        let new = Arc::new(edit(&old));
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = new;
+        let mut table = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        *table = Arc::new(edit(&table));
     }
 }
 
@@ -174,5 +174,35 @@ mod tests {
         state.update(|_| MinRects::default());
         assert_eq!(answer_from(&snapshot, query(0x10)), Some(icon()));
         assert_eq!(answer_from(&state.snapshot(), query(0x10)), None);
+    }
+
+    #[test]
+    fn concurrent_writers_keep_each_other_s_fields() {
+        let state = Arc::new(MinRectState::default());
+        for round in 0..200 {
+            let targets = table(Motion::System).targets;
+            let a = Arc::clone(&state);
+            let b = Arc::clone(&state);
+            let first = std::thread::spawn(move || {
+                a.update(|t| MinRects {
+                    targets,
+                    motion: Motion::Reduced,
+                    windows: t.windows.clone(),
+                })
+            });
+            let second = std::thread::spawn(move || {
+                b.update(|t| MinRects {
+                    targets: t.targets.clone(),
+                    motion: t.motion,
+                    windows: vec![(WindowHandle(0x10), key("c"))],
+                })
+            });
+            first.join().unwrap();
+            second.join().unwrap();
+            let t = state.snapshot();
+            assert_eq!(t.targets.len(), 1, "targets lost in round {round}");
+            assert_eq!(t.windows.len(), 1, "windows lost in round {round}");
+            state.update(|_| MinRects::default());
+        }
     }
 }
