@@ -43,13 +43,16 @@ pub(crate) fn front_changed(window: WindowHandle) {
 }
 
 /// A window moved or changed size (the drag's hook, on its thread). When it is the window
-/// in front and [`should_observe`] says so, the core hears where it is maximized now
+/// in front, its frame is read again ([`crate::bar::front_rect::wake`]), and when
+/// [`should_observe`] says so, the core hears where it is maximized now
 /// ([`crate::bar::observe_foreground`]). A window that stays restored is not observed, so
 /// a drag posts nothing for it.
 pub(crate) fn moved(app: &AppHandle, window: WindowHandle) {
     if berth_shell::foreground_window() != Some(window) {
         return;
     }
+    // Where it stands now, for « Fenêtre qui le touche »: read on the `front-rect` thread.
+    crate::bar::front_rect::wake();
     let maximized = berth_shell::is_maximized(window);
     if lock().moved(window.0, maximized) {
         windows::later(app, "placement", crate::bar::observe_foreground);

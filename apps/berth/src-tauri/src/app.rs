@@ -184,6 +184,7 @@ pub fn setup(app: &mut App) {
     brightness::start(app.handle(), monitor_ids);
     search::start(app.handle());
     placement::start(app.handle(), snapping_off);
+    bar::front_rect::start(app.handle());
     crate::sources::start(app.handle());
     let handle = app.handle().clone();
     match EventListener::spawn(move |event| events::on_event(&handle, event)) {

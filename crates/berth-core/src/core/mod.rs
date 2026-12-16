@@ -10,6 +10,8 @@ mod bar;
 #[cfg(test)]
 mod bar_tests;
 mod dock;
+#[cfg(test)]
+mod dock_hide_tests;
 mod dock_layout;
 #[cfg(test)]
 mod dock_tests;
@@ -36,7 +38,7 @@ use crate::bar::{
 use crate::dock::{normalize, AppKey, DockEntry, RunningApp};
 use crate::layout::{
     fits, grid_of, is_free, nearest_free, primary_of, resolve, Cell, Grid, Instance, InstanceId,
-    MonitorId, MonitorInfo, Placed, Size, WidgetKind,
+    MonitorId, MonitorInfo, Placed, Rect, Size, WidgetKind,
 };
 use crate::media::MediaState;
 use crate::placement::PlaceKey;
@@ -112,8 +114,13 @@ pub struct Core {
     media: Option<MediaState>,
     fullscreen: Fullscreen,
     maximized_on: Option<MonitorId>,
-    /// The monitor whose dock the pointer revealed before a maximized window.
-    dock_revealed: Option<MonitorId>,
+    /// The monitors whose dock the pointer revealed, in the order revealed.
+    dock_revealed: Vec<MonitorId>,
+    /// The visible frame of the window in front, Berth's own windows aside, as the app
+    /// last read it; `None` for none, the desktop or a minimized window.
+    front_rect: Option<Rect>,
+    /// Each dock's plate, as its view last reported it: the shell, at rest.
+    dock_plates: Vec<(MonitorId, Rect)>,
     active_app: Option<ActiveApp>,
     /// The open bar panel, as the app last told it.
     bar_panel: Option<BarPanelView>,
@@ -154,7 +161,9 @@ impl Core {
             media: None,
             fullscreen: Fullscreen::default(),
             maximized_on: None,
-            dock_revealed: None,
+            dock_revealed: Vec::new(),
+            front_rect: None,
+            dock_plates: Vec::new(),
             active_app: None,
             bar_panel: None,
             tray: Vec::new(),
@@ -266,6 +275,7 @@ impl Core {
                 dock_gap: s.dock_gap,
                 dock_magnify: s.dock_magnify,
                 dock_screens: s.dock_screens,
+                dock_hide: s.dock_hide,
                 search_hotkey: s.search_hotkey,
                 window_gap: s.window_gap,
                 aircraft: s.aircraft.view(),

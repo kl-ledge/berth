@@ -13,7 +13,7 @@ use crate::dock::{DockScreens, DockView};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
 use crate::placement::PlaceKey;
-use crate::settings::{Motion, Place, Surface, ThemeChoice};
+use crate::settings::{DockHide, Motion, Place, Surface, ThemeChoice};
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
 
@@ -53,6 +53,8 @@ pub struct SettingsView {
     pub dock_magnify: bool,
     /// Whether the dock shows on the primary screen only or on every screen.
     pub dock_screens: DockScreens,
+    /// When the dock steps aside.
+    pub dock_hide: DockHide,
     /// Whether Berth registers its global search shortcut.
     pub search_hotkey: bool,
     /// Margin around windows placed by Berth in pixels.

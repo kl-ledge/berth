@@ -1,10 +1,14 @@
 //! Where the docks go: one per screen that has a dock, the primary alone or every screen
-//! (`dock_screens`), and whether each is shown before a fullscreen or maximized window.
+//! (`dock_screens`), and whether each is shown: a fullscreen window hides it, and the
+//! « Masquer le dock » mode (`dock_hide`) hides it before a maximized window, before the
+//! window in front when it touches the dock's plate, or always, until the pointer
+//! reveals it.
 //!
 //! It places no window; the app turns each placement into a dock window.
 
 use crate::dock::{dock_rect, dock_reserve, hover_rect, DockScreens};
 use crate::layout::{MonitorId, MonitorInfo, Rect};
+use crate::settings::DockHide;
 
 use super::Core;
 
@@ -24,13 +28,13 @@ pub struct DockPlacement {
     /// with room for the magnified icons and their names (ADR 0007).
     pub hover_rect: Rect,
     /// False while a fullscreen window covers the monitor and the setting
-    /// asks the dock to step aside, or while the window in front is maximized on the
-    /// monitor and the pointer has not revealed the dock.
+    /// asks the dock to step aside, or while the `dock_hide` mode hides it (see
+    /// [`Core::dock_reveal`]) and the pointer has not revealed it.
     pub visible: bool,
 }
 
-/// The dock the pointer is watched for: its monitor, and whether the pointer revealed
-/// it before a maximized window ([`Core::dock_reveal`]).
+/// A dock the pointer is watched for: its monitor, and whether the pointer revealed it
+/// ([`Core::dock_reveal`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DockReveal {
     /// The monitor of the dock watched.
@@ -51,15 +55,46 @@ impl Core {
     /// The placement of `m`'s dock.
     fn dock_placement(&self, m: &MonitorInfo) -> DockPlacement {
         let pct = self.settings.dock_pct;
-        let revealed = self.dock_revealed.as_ref() == Some(&m.id);
+        let revealed = self.is_revealed(&m.id);
         DockPlacement {
             monitor: m.id.clone(),
             reserve: dock_reserve(m, pct),
             rect: dock_rect(m, pct),
             hover_rect: hover_rect(m, pct),
             visible: !(self.dock_hidden_for_fullscreen(&m.id)
-                || (self.maximized_on.as_ref() == Some(&m.id) && !revealed)),
+                || (self.hidden_by_mode(&m.id) && !revealed)),
         }
+    }
+
+    /// Whether the `dock_hide` mode hides `monitor`'s dock, reveal aside: the window in
+    /// front is maximized on it, or (« Fenêtre qui le touche ») crosses its plate, or
+    /// (« Toujours ») always.
+    fn hidden_by_mode(&self, monitor: &MonitorId) -> bool {
+        let maximized = self.maximized_on.as_ref() == Some(monitor);
+        match self.settings.dock_hide {
+            DockHide::Maximized => maximized,
+            DockHide::Touching => {
+                maximized
+                    || self
+                        .front_rect
+                        .zip(self.dock_plate(monitor))
+                        .is_some_and(|(front, plate)| front.intersects(&plate))
+            }
+            DockHide::Always => true,
+        }
+    }
+
+    /// The plate `monitor`'s dock view last reported, if any.
+    fn dock_plate(&self, monitor: &MonitorId) -> Option<Rect> {
+        self.dock_plates
+            .iter()
+            .find(|(m, _)| m == monitor)
+            .map(|(_, plate)| *plate)
+    }
+
+    /// Whether the pointer revealed `monitor`'s dock.
+    fn is_revealed(&self, monitor: &MonitorId) -> bool {
+        self.dock_revealed.contains(monitor)
     }
 
     /// The monitors that have a dock, the primary first.
@@ -79,54 +114,73 @@ impl Core {
 
     /// The docks' strips ([`DockPlacement::reserve`]), one per monitor that has a dock,
     /// shown or not. The free zone and the tile grid of a monitor stop above the strip
-    /// that lies on it; a monitor without one keeps its work area.
+    /// that lies on it; a monitor without one keeps its work area. With « Toujours »
+    /// there is none: the dock, hidden but when called, floats over the tiles and the
+    /// placed windows, which reach the bottom of the screen.
     pub fn dock_strips(&self) -> Vec<Rect> {
+        if self.settings.dock_hide == DockHide::Always {
+            return Vec::new();
+        }
         self.dock_layouts().into_iter().map(|p| p.reserve).collect()
     }
 
-    /// Records whether the pointer reveals `monitor`'s dock before a maximized window (see
-    /// [`crate::dock::reveal_step`]). Returns true when the value changes. One dock at
-    /// most is revealed: the window in front is maximized on one screen at a time.
+    /// Records whether the pointer reveals `monitor`'s dock (see
+    /// [`crate::dock::reveal_step`]). Returns true when the value changes. Each dock has
+    /// its own reveal: with « Toujours » every dock is hidden at once.
     pub fn set_dock_revealed(&mut self, monitor: &MonitorId, on: bool) -> bool {
-        let next = match (on, &self.dock_revealed) {
-            (true, _) => Some(monitor.clone()),
-            (false, Some(held)) if held == monitor => None,
-            (false, held) => held.clone(),
-        };
-        std::mem::replace(&mut self.dock_revealed, next.clone()) != next
-    }
-
-    /// Whether the pointer must be watched for the reveal, and if so for which dock and
-    /// the reveal now. The screen the window in front is maximized on comes first, when
-    /// its dock can be watched: a reveal held on another screen must not keep that dock
-    /// out of reach. Otherwise a revealed dock is watched, as a reveal outlives the
-    /// maximized window that asked for it, until the pointer ends it. A dock hidden for a
-    /// fullscreen window is not watched, even when that window is also maximized: the
-    /// pointer cannot bring it back; nor is a screen without a dock.
-    pub fn dock_reveal(&self) -> Option<DockReveal> {
-        let watchable = |m: &MonitorId| self.has_dock(m) && !self.dock_hidden_for_fullscreen(m);
-        if let Some(m) = self.maximized_on.as_ref().filter(|m| watchable(m)) {
-            return Some(DockReveal {
-                monitor: m.clone(),
-                revealed: self.dock_revealed.as_ref() == Some(m),
-            });
+        match (on, self.is_revealed(monitor)) {
+            (true, false) => self.dock_revealed.push(monitor.clone()),
+            (false, true) => self.dock_revealed.retain(|m| m != monitor),
+            _ => return false,
         }
-        let m = self.dock_revealed.as_ref().filter(|m| watchable(m))?;
-        Some(DockReveal {
-            monitor: m.clone(),
-            revealed: true,
-        })
+        true
     }
 
-    /// Forgets a reveal whose monitor no longer has a dock: it could never be ended by
-    /// the pointer, and would show that dock unasked if the monitor got one back.
+    /// The docks the pointer must be watched for, in dock order, each with its reveal
+    /// now: every dock the `dock_hide` mode hides, and every revealed dock, as a reveal
+    /// outlives what asked for it (a maximized window, a window on the plate) until the
+    /// pointer ends it. Empty when nothing is to be watched. A dock hidden for a
+    /// fullscreen window is not watched, even when the mode would hide it too: the
+    /// pointer cannot bring it back.
+    pub fn dock_reveal(&self) -> Vec<DockReveal> {
+        self.dock_monitors()
+            .filter(|m| !self.dock_hidden_for_fullscreen(&m.id))
+            .filter(|m| self.hidden_by_mode(&m.id) || self.is_revealed(&m.id))
+            .map(|m| DockReveal {
+                monitor: m.id.clone(),
+                revealed: self.is_revealed(&m.id),
+            })
+            .collect()
+    }
+
+    /// Forgets the reveals and plates of monitors that no longer have a dock: such a
+    /// reveal could never be ended by the pointer, and would show that dock unasked if
+    /// the monitor got one back; its view reports a new plate when it opens again.
     pub(super) fn forget_stale_reveal(&mut self) {
-        if self
-            .dock_revealed
-            .as_ref()
-            .is_some_and(|m| !self.has_dock(m))
-        {
-            self.dock_revealed = None;
+        let docked: Vec<MonitorId> = self.dock_monitors().map(|m| m.id.clone()).collect();
+        self.dock_revealed.retain(|m| docked.contains(m));
+        self.dock_plates.retain(|(m, _)| docked.contains(m));
+    }
+
+    /// Chooses when the dock steps aside (« Masquer le dock »).
+    pub fn set_dock_hide(&mut self, mode: DockHide) {
+        self.settings.dock_hide = mode;
+    }
+
+    /// Records the visible frame of the window in front, Berth's own windows aside, for
+    /// « Fenêtre qui le touche »; `None` when no window counts (the desktop, a minimized
+    /// window).
+    pub fn set_front_rect(&mut self, rect: Option<Rect>) {
+        self.front_rect = rect;
+    }
+
+    /// Records the plate of `monitor`'s dock: the shell its view reports, on the screen at
+    /// rest, in physical pixels; `None` forgets it. A window in front that crosses it hides
+    /// the dock under « Fenêtre qui le touche ». A monitor without a dock is ignored.
+    pub fn set_dock_plate(&mut self, monitor: &MonitorId, plate: Option<Rect>) {
+        self.dock_plates.retain(|(m, _)| m != monitor);
+        if let Some(plate) = plate.filter(|_| self.has_dock(monitor)) {
+            self.dock_plates.push((monitor.clone(), plate));
         }
     }
 

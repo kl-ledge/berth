@@ -11,15 +11,16 @@ use std::time::{Duration, Instant};
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongW, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed, SetWindowPos,
-    ShowWindowAsync, GWL_STYLE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
-    SWP_NOZORDER, SW_RESTORE, WS_CAPTION, WS_THICKFRAME,
+    GetShellWindow, GetWindowLongW, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed,
+    SetWindowPos, ShowWindowAsync, GWL_STYLE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
+    SWP_NOOWNERZORDER, SWP_NOZORDER, SW_RESTORE, WS_CAPTION, WS_THICKFRAME,
 };
 
 use crate::focus::is_own_window;
-use crate::fullscreen::{class_name, covered_monitor, is_cloaked};
+use crate::fullscreen::{class_name, covered_monitor, is_cloaked, is_shell_host};
 use crate::log::log_line;
 use crate::monitors::rect_tuple;
+use crate::process::window_image_path;
 use crate::window_actions::shell::is_shell_class;
 use crate::WindowHandle;
 
@@ -69,6 +70,31 @@ pub fn window_geometry(window: WindowHandle) -> Option<WindowGeometry> {
         resizable: style & WS_THICKFRAME.0 != 0,
         maximized: zoomed.as_bool(),
     })
+}
+
+/// The frame the user sees of `window` (as [`WindowGeometry::frame`]) when it is a window
+/// that can sit on the dock: shown, neither minimized nor cloaked, and not the shell's
+/// (the desktop, the taskbars, the shell window, Windows Search and the Start menu).
+/// `None` otherwise, and for a window that no longer exists. Berth's own windows are not
+/// told apart here: what they mean is the caller's business.
+pub fn front_frame(window: WindowHandle) -> Option<(i32, i32, i32, i32)> {
+    let hwnd = window.hwnd();
+    // SAFETY: each call takes a window handle by value; a stale handle yields FALSE.
+    let (shown, shell) = unsafe {
+        (
+            IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool(),
+            GetShellWindow(),
+        )
+    };
+    if !shown
+        || hwnd == shell
+        || is_cloaked(hwnd)
+        || is_shell_class(&class_name(hwnd))
+        || window_image_path(window.0).is_some_and(|path| is_shell_host(&path))
+    {
+        return None;
+    }
+    window_geometry(window).map(|geometry| geometry.frame)
 }
 
 /// Whether Berth may place `window`, by keyboard or by mouse.

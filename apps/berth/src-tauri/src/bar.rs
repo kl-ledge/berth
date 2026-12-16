@@ -9,7 +9,7 @@
 //! Hiding the native taskbar is not this module's business; [`session`] gives the bars'
 //! handles, registers them again after Explorer and closes them all at the exit, then
 //! closes the dock ([`crate::dock`]), which is no app bar. What the window in front covers
-//! or fills is told to the core by [`observe`].
+//! or fills is told to the core by [`observe`], and where it stands by [`front_rect`].
 //!
 //! An [`AppBar`] is neither `Send` nor `Sync` and must stay on its window's thread, the
 //! main thread, so the windows live in a thread-local [`Bars`] that only the main thread
@@ -19,6 +19,7 @@
 //! instead of being handled in place.
 
 mod changes;
+pub(crate) mod front_rect;
 mod glass;
 pub mod hold;
 mod observe;

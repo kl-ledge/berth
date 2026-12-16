@@ -49,6 +49,13 @@ export interface SnapshotAppearance {
 /** Which screens show a dock: the primary one alone, or every connected screen. */
 export type DockScreens = "primary" | "all";
 
+/**
+ * When the dock steps aside (« Masquer le dock »): before a maximized window, also before
+ * the window in front when it touches the dock, or always; the pointer at the bottom of
+ * the screen brings it back.
+ */
+export type DockHide = "maximized" | "touching" | "always";
+
 /** The place weather is looked up for. */
 export interface Place {
   name: string;
@@ -85,6 +92,8 @@ export interface SettingsView {
   dockMagnify: boolean;
   /** Which screens show a dock: the primary one, or every screen. */
   dockScreens: DockScreens;
+  /** When the dock steps aside. */
+  dockHide: DockHide;
   /** Whether Berth registers its global search shortcut. */
   searchHotkey: boolean;
   /** Margin around windows placed by Berth in pixels, within 0..24. */

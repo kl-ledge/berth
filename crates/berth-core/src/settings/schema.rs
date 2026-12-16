@@ -85,6 +85,23 @@ pub enum Motion {
     None,
 }
 
+/// When the dock steps aside (« Masquer le dock »). A dock hidden this way comes back
+/// while the pointer touches the bottom of its screen (`dock::reveal_step`); a fullscreen
+/// window hides it whatever the mode, with no way back.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DockHide {
+    /// « Fenêtre agrandie »: while the window in front is maximized on its screen, as
+    /// before.
+    #[default]
+    Maximized,
+    /// « Fenêtre qui le touche »: also while the window in front, not one of Berth's,
+    /// crosses the dock's plate.
+    Touching,
+    /// « Toujours »: always, and its strip is left to the tiles and the placed windows.
+    Always,
+}
+
 /// How widget tiles are painted.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -166,6 +183,8 @@ pub struct Settings {
     pub dock: Vec<DockEntry>,
     /// Whether the dock shows on the primary screen only or on every screen.
     pub dock_screens: DockScreens,
+    /// When the dock steps aside.
+    pub dock_hide: DockHide,
     /// The file manager behind the dock's Files slot and "show in folder".
     pub file_manager: FileManager,
     /// Whether Berth registers its global search shortcut.
@@ -204,6 +223,7 @@ impl Default for Settings {
             dock_magnify: true,
             dock: default_dock(),
             dock_screens: DockScreens::Primary,
+            dock_hide: DockHide::Maximized,
             file_manager: FileManager::default(),
             search_hotkey: true,
             window_gap: WINDOW_GAP_DEFAULT,
@@ -422,6 +442,25 @@ mod tests {
             assert_eq!(json["motion"], wire);
             let back: Settings = serde_json::from_value(json).unwrap();
             assert_eq!(back.motion, motion);
+        }
+    }
+
+    #[test]
+    fn dock_hide_defaults_to_maximized_and_is_lowercase_on_the_wire() {
+        assert_eq!(Settings::default().dock_hide, DockHide::Maximized);
+        for (dock_hide, wire) in [
+            (DockHide::Maximized, "maximized"),
+            (DockHide::Touching, "touching"),
+            (DockHide::Always, "always"),
+        ] {
+            let s = Settings {
+                dock_hide,
+                ..Settings::default()
+            };
+            let json = serde_json::to_value(&s).unwrap();
+            assert_eq!(json["dockHide"], wire);
+            let back: Settings = serde_json::from_value(json).unwrap();
+            assert_eq!(back.dock_hide, dock_hide);
         }
     }
 

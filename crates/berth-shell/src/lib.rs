@@ -229,6 +229,8 @@ pub use window_actions::{
     AppWindow, WindowAction,
 };
 #[cfg(windows)]
-pub use window_place::{move_window, placeable, restore_and_wait, window_geometry, WindowGeometry};
+pub use window_place::{
+    front_frame, move_window, placeable, restore_and_wait, window_geometry, WindowGeometry,
+};
 #[cfg(windows)]
 pub use zone_layer::{ZoneLayer, TITLE as ZONES_TITLE};

@@ -80,6 +80,22 @@ pub struct Rect {
     pub h: i32,
 }
 
+impl Rect {
+    /// Whether `self` and `other` share at least one pixel. The right and bottom edges are
+    /// outside, as for a window rectangle, so two rectangles edge to edge do not; an empty
+    /// rectangle shares none.
+    pub fn intersects(&self, other: &Rect) -> bool {
+        self.w > 0
+            && self.h > 0
+            && other.w > 0
+            && other.h > 0
+            && self.x < other.x.saturating_add(other.w)
+            && other.x < self.x.saturating_add(self.w)
+            && self.y < other.y.saturating_add(other.h)
+            && other.y < self.y.saturating_add(self.h)
+    }
+}
+
 /// The widget grid of one monitor.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -179,6 +195,22 @@ impl Grid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rects_intersect_only_when_they_share_a_pixel() {
+        let r = |x, y, w, h| Rect { x, y, w, h };
+        let plate = r(100, 100, 50, 20);
+        assert!(plate.intersects(&r(140, 110, 100, 100)));
+        assert!(plate.intersects(&r(0, 0, 400, 400)));
+        assert!(r(0, 0, 400, 400).intersects(&plate));
+        // Edge to edge: the right and bottom edges are outside.
+        assert!(!plate.intersects(&r(150, 100, 10, 10)));
+        assert!(!plate.intersects(&r(100, 120, 10, 10)));
+        assert!(!plate.intersects(&r(0, 0, 100, 100)));
+        assert!(plate.intersects(&r(0, 0, 101, 101)));
+        // Empty rectangles touch nothing.
+        assert!(!plate.intersects(&r(110, 110, 0, 5)));
+    }
 
     fn trial() -> Grid {
         Grid::for_work_area(

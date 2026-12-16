@@ -3,6 +3,7 @@ import type {
   AccentChoice,
   AppKey,
   Coords,
+  DockHide,
   DockScreens,
   FileManager,
   LolQueue,
@@ -307,6 +308,8 @@ export const intents = {
   setDockMagnify: (on: boolean) => invoke<void>("set_dock_magnify", { on }),
   /** Shows the dock on the primary screen only or on every screen. */
   setDockScreens: (screens: DockScreens) => invoke<void>("set_dock_screens", { screens }),
+  /** Sets when the dock steps aside: `maximized` (as before), `touching` or `always`. */
+  setDockHide: (mode: DockHide) => invoke<void>("set_dock_hide", { mode }),
   /** Sets the file manager; rejects with {@link Refusal} `"emptyProgram"` when its program is blank. */
   setFileManager: (manager: FileManager) => invoke<void>("set_file_manager", { manager }),
   /** Shows or hides the Files slot in the dock. */

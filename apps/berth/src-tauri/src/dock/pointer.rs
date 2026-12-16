@@ -1,5 +1,5 @@
-//! Whether the cursor is on a dock's shell, whether it reveals a dock before a
-//! maximized window, and the watch that applies both.
+//! Whether the cursor is on a dock's shell, whether it reveals a hidden dock, and the
+//! watch that applies both.
 //!
 //! [`cursor_on_shell`] and [`click_through`] are pure: the shell rectangle each dock view
 //! reports under every surface, mapped to the screen. [`apply`] reads the cursor and
@@ -9,13 +9,13 @@
 //! where the windows live, only while a dock is shown and the cursor moves
 //! ([`worth_a_check`]). One watch serves every dock.
 //!
-//! The same watch reads the cursor for the reveal (`berth_core::dock::reveal_step`)
-//! while the core asks for it (`Core::dock_reveal`): the window in front is maximized on
-//! a screen that has a dock, or that dock is revealed. Only that one dock is watched,
-//! since one window leads at a time. It posts only a change of the reveal
-//! ([`reveal_change`]); the main thread records it in the core, which shows or hides the
-//! dock. A dock hidden for a fullscreen window is not watched, even when that window is
-//! also maximized (`Core::dock_reveal`).
+//! The same watch reads the cursor for the reveal (`berth_core::dock::reveal_step`) of
+//! each dock the core asks for (`Core::dock_reveal`): the « Masquer le dock » mode hides
+//! it (a maximized window, a window on its plate, or always), or it is revealed. Each
+//! dock has its own reveal. It posts only a change of a reveal ([`reveal_change`]); the
+//! main thread records it in the core, which shows or hides the dock. A dock hidden for a
+//! fullscreen window is not watched (`Core::dock_reveal`). An open preview panel
+//! ([`held_hover`]) or dock menu ([`hold_for_menu`]) keeps a revealed dock shown.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -73,6 +73,9 @@ pub struct Reveal {
     /// The dock window's hover rectangle, from the top of a preview panel open over it
     /// ([`held_hover`]).
     pub hover: Rect,
+    /// Whether a dock menu is open: the pointer on the menu, above the dock, does not end
+    /// the reveal.
+    pub held: bool,
 }
 
 /// Where the dock's `hover` rectangle starts for the reveal while the preview `panel` is
@@ -87,26 +90,43 @@ pub fn held_hover(hover: Rect, panel: Option<Rect>) -> Rect {
     }
 }
 
-/// The reveal to post for the cursor at `cursor`, with the monitor of its dock, if it
-/// changes: `None` while nothing is
-/// watched (`watch` is `None`) or the reveal stays. A change is kept in `watch` at once,
-/// so the same reading is not posted twice while the main thread has not recorded it.
-pub fn reveal_change(watch: &mut Option<Reveal>, cursor: (i32, i32)) -> Option<(MonitorId, bool)> {
-    let watch = watch.as_mut()?;
-    let next = reveal_step(watch.revealed, cursor, watch.screen, watch.hover);
-    (next != watch.revealed).then(|| {
-        watch.revealed = next;
-        (watch.monitor.clone(), next)
-    })
+/// The reveals to post for the cursor at `cursor`, each with the monitor of its dock:
+/// those that change, in `watch` order; none while nothing is watched or every reveal
+/// stays. A held reveal ([`Reveal::held`]) does not end. A change is kept in `watch` at
+/// once, so the same reading is not posted twice while the main thread has not recorded
+/// it.
+pub fn reveal_change(watch: &mut [Reveal], cursor: (i32, i32)) -> Vec<(MonitorId, bool)> {
+    watch
+        .iter_mut()
+        .filter_map(|watch| {
+            let next = reveal_step(watch.revealed, cursor, watch.screen, watch.hover);
+            (next != watch.revealed && (next || !watch.held)).then(|| {
+                watch.revealed = next;
+                (watch.monitor.clone(), next)
+            })
+        })
+        .collect()
 }
 
 /// Whether a dock is open and shown, as the main thread found it at the last [`apply`];
 /// read by the watch thread, which cannot reach the docks themselves.
 static SHOWN: AtomicBool = AtomicBool::new(false);
 
-/// The reveal the watch thread follows, as the main thread found it at the last
-/// [`apply`]; `None` while the core does not ask for it or the dock watched is closed.
-static REVEAL: Mutex<Option<Reveal>> = Mutex::new(None);
+/// The reveals the watch thread follows, as the main thread found them at the last
+/// [`apply`]; empty while the core asks for none or the docks watched are closed.
+static REVEAL: Mutex<Vec<Reveal>> = Mutex::new(Vec::new());
+
+/// Whether a dock menu is open, as [`hold_for_menu`] last heard; main thread only.
+static MENU: AtomicBool = AtomicBool::new(false);
+
+/// A dock menu opened (`open`) or closed: while it is open, the pointer on it does not
+/// end a dock's reveal, so the dock stays under the menu in every « Masquer le dock »
+/// mode. Main thread only.
+pub(super) fn hold_for_menu(app: &AppHandle, open: bool) {
+    if MENU.swap(open, Ordering::SeqCst) != open {
+        apply(app);
+    }
+}
 
 /// Reads the cursor against each dock's shell and lets each dock window pass clicks
 /// through while the cursor is off its shell, then tells the preview panel where the
@@ -121,9 +141,11 @@ pub(super) fn apply(app: &AppHandle) {
     let asked = app.state::<Shared>().lock().dock_reveal();
     // Read first: the docks and the panel are never borrowed together.
     let hovered = preview::hovered_on();
-    let panel = asked
-        .as_ref()
-        .and_then(|asked| preview::shown_on(&asked.monitor));
+    let panels: Vec<Option<Rect>> = asked
+        .iter()
+        .map(|asked| preview::shown_on(&asked.monitor))
+        .collect();
+    let held = MENU.load(Ordering::SeqCst);
     let (shown, watch, on_shell) = DOCKS.with_borrow(|docks| {
         let mut on_shell = false;
         for dock in &docks.windows {
@@ -132,15 +154,20 @@ pub(super) fn apply(app: &AppHandle) {
             on_shell |=
                 hovered.as_ref() == Some(&dock.placement.monitor) && cursor_on_shell(cursor, shell);
         }
-        let watch = asked.and_then(|asked| {
-            let dock = docks.get(&asked.monitor)?;
-            Some(Reveal {
-                monitor: asked.monitor,
-                revealed: asked.revealed,
-                screen: dock.placement.reserve,
-                hover: held_hover(dock.placement.hover_rect, panel),
+        let watch: Vec<Reveal> = asked
+            .into_iter()
+            .zip(panels)
+            .filter_map(|(asked, panel)| {
+                let dock = docks.get(&asked.monitor)?;
+                Some(Reveal {
+                    monitor: asked.monitor,
+                    revealed: asked.revealed,
+                    screen: dock.placement.reserve,
+                    hover: held_hover(dock.placement.hover_rect, panel),
+                    held,
+                })
             })
-        });
+            .collect();
         let shown = docks.windows.iter().any(|dock| dock.placement.visible);
         (shown, watch, on_shell)
     });
@@ -172,7 +199,7 @@ pub(super) fn start(app: AppHandle) {
         .name("dock-cursor".into())
         .spawn(move || {
             let mut last = None;
-            loop {
+            'watch: loop {
                 thread::sleep(Duration::from_millis(16));
                 let shown = SHOWN.load(Ordering::SeqCst);
                 if !shown {
@@ -180,17 +207,17 @@ pub(super) fn start(app: AppHandle) {
                     last = None;
                 }
                 let cursor = berth_shell::cursor_position();
-                let change = reveal_change(
+                let changes = reveal_change(
                     &mut REVEAL.lock().unwrap_or_else(PoisonError::into_inner),
                     cursor,
                 );
-                if let Some((monitor, on)) = change {
+                for (monitor, on) in changes {
                     let posted = app.clone();
                     if app
                         .run_on_main_thread(move || reveal(&posted, &monitor, on))
                         .is_err()
                     {
-                        break;
+                        break 'watch;
                     }
                 }
                 // A check still in flight leaves `last` alone, so this move is read again.
@@ -218,119 +245,4 @@ pub(super) fn start(app: AppHandle) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_cursor_is_on_the_shell_only_inside_its_rectangle() {
-        // The shell the view reports, mapped at 125 %: x 35 → 1812, 173.2 × 58 → 216 × 73,
-        // top on the window's bottom edge (2075). The hover window starts 80 px higher.
-        let shell = Rect {
-            x: 1812,
-            y: 2075,
-            w: 216,
-            h: 73,
-        };
-        assert!(cursor_on_shell((1812, 2075), Some(shell)));
-        assert!(cursor_on_shell((2027, 2147), Some(shell)));
-        assert!(!cursor_on_shell((1811, 2075), Some(shell)));
-        assert!(!cursor_on_shell((2028, 2075), Some(shell)));
-        assert!(!cursor_on_shell((1812, 2148), Some(shell)));
-        // Above the pill, still inside the hover window: clicks pass through.
-        assert!(!cursor_on_shell((1900, 2074), Some(shell)));
-        assert!(!cursor_on_shell((1900, 2000), Some(shell)));
-        assert!(!cursor_on_shell((1900, 2075), None));
-    }
-
-    #[test]
-    fn the_window_lets_clicks_through_only_off_a_reported_shell() {
-        let shell = Rect {
-            x: 1812,
-            y: 2075,
-            w: 216,
-            h: 73,
-        };
-        assert!(!click_through((1900, 2100), Some(shell)));
-        assert!(click_through((1900, 2000), Some(shell)));
-        // No report yet: the dock stays clickable, so a missing report never kills it.
-        assert!(!click_through((1900, 2000), None));
-        assert!(!click_through((1900, 2100), None));
-    }
-
-    #[test]
-    fn the_watch_checks_only_a_shown_dock_under_a_moved_cursor() {
-        assert!(worth_a_check(true, None, (10, 10)));
-        assert!(worth_a_check(true, Some((10, 10)), (11, 10)));
-        assert!(!worth_a_check(true, Some((10, 10)), (10, 10)));
-        // Hidden for a fullscreen app, or closed: nothing is posted, however the cursor moves.
-        assert!(!worth_a_check(false, Some((10, 10)), (500, 10)));
-        assert!(!worth_a_check(false, None, (10, 10)));
-    }
-
-    #[test]
-    fn the_reveal_is_watched_only_while_asked_and_changes_once() {
-        let screen = Rect {
-            x: 0,
-            y: 2075,
-            w: 3840,
-            h: 85,
-        };
-        let hover = Rect {
-            x: 1768,
-            y: 1995,
-            w: 304,
-            h: 165,
-        };
-        let mut watch = None;
-        assert_eq!(reveal_change(&mut watch, (1900, 2159)), None);
-        watch = Some(Reveal {
-            monitor: MonitorId("a".into()),
-            revealed: false,
-            screen,
-            hover,
-        });
-        assert_eq!(reveal_change(&mut watch, (1900, 2100)), None);
-        let a = || MonitorId("a".into());
-        assert_eq!(reveal_change(&mut watch, (1900, 2159)), Some((a(), true)));
-        // Already posted: the same reading does not post again.
-        assert_eq!(reveal_change(&mut watch, (1900, 2159)), None);
-        assert_eq!(reveal_change(&mut watch, (1900, 2000)), None);
-        assert_eq!(reveal_change(&mut watch, (1900, 1994)), Some((a(), false)));
-    }
-
-    #[test]
-    fn an_open_panel_holds_the_reveal() {
-        let hover = Rect {
-            x: 1768,
-            y: 1995,
-            w: 304,
-            h: 165,
-        };
-        let panel = Rect {
-            x: 1635,
-            y: 1820,
-            w: 570,
-            h: 230,
-        };
-        let watched = |panel| {
-            Some(Reveal {
-                monitor: MonitorId("a".into()),
-                revealed: true,
-                screen: Rect {
-                    x: 0,
-                    y: 2075,
-                    w: 3840,
-                    h: 85,
-                },
-                hover: held_hover(hover, panel),
-            })
-        };
-        let ended = Some((MonitorId("a".into()), false));
-        assert_eq!(reveal_change(&mut watched(Some(panel)), (1900, 1900)), None);
-        assert_eq!(
-            reveal_change(&mut watched(Some(panel)), (1900, 1819)),
-            ended
-        );
-        assert_eq!(reveal_change(&mut watched(None), (1900, 1900)), ended);
-    }
-}
+mod tests;

@@ -1,5 +1,5 @@
 import { intents } from "../../../lib/ipc";
-import type { DockScreens, SettingsView } from "../../../lib/snapshot";
+import type { DockHide, DockScreens, SettingsView } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Switch } from "../controls/Switch";
@@ -12,8 +12,15 @@ const SCREENS: readonly { screens: DockScreens; label: string }[] = [
   { screens: "all", label: "Tous les écrans" },
 ];
 
+const HIDES: readonly { mode: DockHide; label: string }[] = [
+  { mode: "maximized", label: "Fenêtre agrandie" },
+  { mode: "touching", label: "Fenêtre qui le touche" },
+  { mode: "always", label: "Toujours" },
+];
+
 /**
- * The Dock page: the screens that show a dock, its size, spacing, magnification and file manager.
+ * The Dock page: the screens that show a dock, when it hides, its size, spacing, magnification and
+ * file manager.
  * @param props - `settings` of the snapshot.
  */
 export function Dock({ settings }: { settings: SettingsView }) {
@@ -32,6 +39,24 @@ export function Dock({ settings }: { settings: SettingsView }) {
                 type="button"
                 aria-pressed={settings.dockScreens === screens}
                 onClick={() => send("set_dock_screens", intents.setDockScreens(screens))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="berth-row berth-seg-row">
+          <span>
+            <span className="berth-row-label">Masquer le dock</span>
+            <span className="berth-row-desc">Le pointeur en bas de l’écran le fait revenir.</span>
+          </span>
+          <div className="berth-seg" role="group" aria-label="Masquer le dock">
+            {HIDES.map(({ mode, label }) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={settings.dockHide === mode}
+                onClick={() => send("set_dock_hide", intents.setDockHide(mode))}
               >
                 {label}
               </button>

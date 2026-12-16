@@ -22,6 +22,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use super::report::{ReportStamp, ReportedShell};
 use super::{accent, tuple, DockWindow, DOCKS};
+use crate::app::{self, Shared};
 use crate::{log, surface};
 
 /// Sent to a dock window each time its plate's acrylic goes on or off; the payload is a
@@ -168,18 +169,55 @@ impl DockWindow {
 }
 
 /// Records the shell's rectangle the view of the dock window `label` reports under every
-/// surface, stamped `stamp`, fits that dock's plate to it when there is one, and checks
-/// the cursor against it ([`super::pointer`]). A report that comes before the one held is
-/// dropped (`report::ReportedShell`). Main thread only.
+/// surface, stamped `stamp`, fits that dock's plate to it when there is one, tells the
+/// core where the shell stands at rest (`report_plates`), and checks the cursor against
+/// it ([`super::pointer`]). A report that comes before the one held is dropped
+/// (`report::ReportedShell`). Main thread only.
 pub fn set_shell(app: &AppHandle, label: &str, shell: ShellRect, stamp: ReportStamp) {
-    DOCKS.with_borrow_mut(|docks| {
-        if let Some(dock) = docks.by_label(label) {
-            if dock.glass.shell.record(shell, stamp) {
-                dock.fit(app);
-            }
+    let recorded = DOCKS.with_borrow_mut(|docks| {
+        let dock = docks.by_label(label)?;
+        let recorded = dock.glass.shell.record(shell, stamp);
+        if recorded {
+            dock.fit(app);
         }
+        Some(recorded)
     });
+    if recorded == Some(true) {
+        report_plates(app);
+    }
     super::pointer::apply(app);
+}
+
+/// Tells the core each dock's plate: its shell as last reported, on the screen at rest
+/// (on its hover rectangle, whatever its slide), or `None` before a first report.
+/// « Fenêtre qui le touche » hides a dock when the window in front crosses it. Syncs and
+/// publishes when that shows or hides a dock. Main thread only; not under the docks'
+/// borrow.
+pub(super) fn report_plates(app: &AppHandle) {
+    let plates: Vec<_> = DOCKS.with_borrow(|docks| {
+        docks
+            .windows
+            .iter()
+            .map(|dock| {
+                let rest = dock.glass.shell.get().map(|shell| {
+                    shell_to_physical(shell, dock.scale(app), dock.placement.hover_rect)
+                });
+                (dock.placement.monitor.clone(), rest)
+            })
+            .collect()
+    });
+    let shared = app.state::<Shared>();
+    let changed = {
+        let mut core = shared.lock();
+        let before = core.dock_layouts();
+        for (monitor, plate) in &plates {
+            core.set_dock_plate(monitor, *plate);
+        }
+        core.dock_layouts() != before
+    };
+    if changed {
+        app::sync_and_publish_later(app);
+    }
 }
 
 /// Whether the acrylic stands behind the shell of the dock window `label` now. Main

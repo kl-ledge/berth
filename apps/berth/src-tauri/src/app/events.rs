@@ -46,6 +46,7 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
             // After the hold: a tray menu that ended may give the panel the foreground back.
             panel::later(app, panel::foreground_changed);
             front::own_later(app, window, berth_shell::secondary_button_down());
+            bar::front_rect::wake();
         }
         ShellEvent::ForegroundChanged {
             window,
@@ -58,6 +59,7 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
             panel::later(app, panel::foreground_changed);
             crate::placement::front_changed(window);
             observe(app, window, fullscreen_on);
+            bar::front_rect::wake();
             front::foreign_later(app, window);
             menu::later(app, |app| menu::foreground_changed(app, false));
             shared.desktop_in_front.store(desktop, Ordering::SeqCst);
@@ -71,6 +73,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
         ShellEvent::SessionEnding => taskbar::session_ending(app),
         ShellEvent::WindowObserved { window, covers } => observe(app, window, covers),
         ShellEvent::WindowsChanged => {
+            // The window that counted for « Fenêtre qui le touche » may be gone.
+            bar::front_rect::wake();
             dock::running::refresh(app);
             foreground::recheck(app);
         }

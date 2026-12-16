@@ -164,7 +164,7 @@ fn is_maximized_window(style: u32, zoomed: bool) -> bool {
 
 /// Whether `path` is one of the shell's full-screen hosts (Windows Search, the Start menu),
 /// which cover a monitor while open without being a fullscreen application.
-fn is_shell_host(path: &str) -> bool {
+pub(crate) fn is_shell_host(path: &str) -> bool {
     let name = path.rsplit(['\\', '/']).next().unwrap_or(path);
     ["SearchHost.exe", "StartMenuExperienceHost.exe"]
         .iter()

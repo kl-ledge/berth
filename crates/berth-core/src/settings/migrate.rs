@@ -28,7 +28,8 @@ use crate::SETTINGS_VERSION;
 /// - 10 → 11: Berth's theme (`theme`, auto: it follows Windows, as before);
 /// - 11 → 12: Berth's accent (`accent`, coral, and `accentCustom`, `#d6543d`);
 /// - 12 → 13: the glass intensity (`glassPct`, 100: the glass as it was);
-/// - 13 → 14: how much Berth moves (`motion`, `system`: as Windows says).
+/// - 13 → 14: how much Berth moves (`motion`, `system`: as Windows says);
+/// - 14 → 15: when the dock steps aside (`dockHide`, `maximized`: before a maximized window, as before).
 ///
 /// # Errors
 ///
@@ -340,6 +341,15 @@ mod tests {
         assert_eq!(
             (s.version, s.theme, s.dock_gap),
             (SETTINGS_VERSION, crate::settings::ThemeChoice::Auto, 8)
+        );
+    }
+
+    #[test]
+    fn v14_document_gets_maximized() {
+        let s = migrate(serde_json::json!({"version":14,"dockGap":8}), 14).unwrap();
+        assert_eq!(
+            (s.version, s.dock_hide, s.dock_gap),
+            (SETTINGS_VERSION, crate::settings::DockHide::Maximized, 8)
         );
     }
 

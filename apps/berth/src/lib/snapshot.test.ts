@@ -210,6 +210,12 @@ test("the fixture's glass is today's, and isSnapshot rejects a glass that is not
   expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, glassPct: "100" } })).toBe(false);
 });
 
+test("the fixture's dock hides before a maximized window, and isSnapshot rejects an unknown mode", () => {
+  expect(fixture.settings.dockHide).toBe("maximized");
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, dockHide: "never" } })).toBe(false);
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, dockHide: undefined } })).toBe(false);
+});
+
 test("the fixture's motion is Comme Windows, and isSnapshot rejects an unknown one", () => {
   expect(fixture.settings.motion).toBe("system");
   expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, motion: "fast" } })).toBe(false);
