@@ -111,8 +111,19 @@ pub fn click(app: &AppHandle, key: &AppKey, new_instance: bool) -> Result<(), Re
     Ok(())
 }
 
-/// Lists the windows of the application `key`, topmost first, with fresh ids.
-pub fn windows(app: &AppHandle, key: &AppKey) -> Vec<AppWindowItem> {
+/// A window of an application, before it gets an id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedWindow {
+    /// The window.
+    pub window: WindowHandle,
+    /// Its title.
+    pub title: String,
+    /// Whether it is the window in front.
+    pub current: bool,
+}
+
+/// The titled windows of the application `key`, topmost first.
+fn titled_windows(key: &AppKey) -> Vec<ListedWindow> {
     let windows = windows_of(key);
     let mut pids: Vec<u32> = windows.iter().map(|w| w.pid).collect();
     pids.sort_unstable();
@@ -121,25 +132,82 @@ pub fn windows(app: &AppHandle, key: &AppKey) -> Vec<AppWindowItem> {
         .into_iter()
         .flat_map(berth_shell::app_windows)
         .collect();
-    let listed: Vec<(WindowHandle, String)> = windows
+    let front = berth_shell::foreground_window();
+    windows
         .iter()
         .filter_map(|w| {
             let found = titled.iter().find(|t| t.window == w.window)?;
-            Some((w.window, found.title.clone()))
+            Some(ListedWindow {
+                window: w.window,
+                title: found.title.clone(),
+                current: front == Some(w.window),
+            })
         })
-        .collect();
-    let front = berth_shell::foreground_window();
-    let handles: Vec<WindowHandle> = listed.iter().map(|&(w, _)| w).collect();
+        .collect()
+}
+
+/// Lists the windows of the application `key`, topmost first, with fresh ids.
+pub fn windows(app: &AppHandle, key: &AppKey) -> Vec<AppWindowItem> {
+    let listed = titled_windows(key);
+    let handles: Vec<WindowHandle> = listed.iter().map(|w| w.window).collect();
     let ids = app.state::<RunningState>().running().list(&handles);
     listed
         .into_iter()
         .zip(ids)
-        .map(|((window, title), id)| AppWindowItem {
+        .map(|(w, id)| AppWindowItem {
             id,
-            title,
-            current: front == Some(window),
+            title: w.title,
+            current: w.current,
         })
         .collect()
+}
+
+/// The windows of the application `key` for the preview panel, in the order they were first
+/// seen, so that each keeps its place from one opening to the next. They get their ids from
+/// [`number_preview`] once the panel takes the list: a list read for an opening already
+/// replaced must not make the panel's ids stale.
+pub fn preview_windows(app: &AppHandle, key: &AppKey) -> Vec<ListedWindow> {
+    let mut listed = titled_windows(key);
+    let handles: Vec<WindowHandle> = listed.iter().map(|w| w.window).collect();
+    let order = app
+        .state::<RunningState>()
+        .running()
+        .first_seen_order(&handles);
+    listed.sort_by_key(|w| order.iter().position(|o| *o == w.window));
+    listed
+}
+
+/// Replaces the preview panel's window list with `windows`; returns their new ids, in order.
+pub fn number_preview(app: &AppHandle, windows: &[WindowHandle]) -> Vec<u32> {
+    app.state::<RunningState>().running().list_preview(windows)
+}
+
+/// The window `id` names in the preview panel's list.
+///
+/// # Errors
+///
+/// [`ActivateRefusal::StaleWindow`] when the id is not in the last list.
+pub fn previewed_window(app: &AppHandle, id: u32) -> Result<WindowHandle, ActivateRefusal> {
+    app.state::<RunningState>()
+        .running()
+        .previewed(id)
+        .ok_or(ActivateRefusal::StaleWindow)
+}
+
+/// How many windows the application `key` had at the last refresh; 0 when it is not running.
+pub fn window_count(app: &AppHandle, key: &AppKey) -> u32 {
+    let state = app.state::<RunningState>();
+    let running = state.running();
+    let mut apps = running.given.iter().flat_map(|(apps, _)| apps);
+    apps.find(|a| a.key == *key).map_or(0, |a| a.windows)
+}
+
+/// The name and icon id of the running application `key`, once it was read.
+pub fn identity(app: &AppHandle, key: &AppKey) -> Option<(String, Option<String>)> {
+    let state = app.state::<RunningState>();
+    let running = state.running();
+    let known = running.known.get(key)?;
+    Some((known.name.clone(), known.icon_id.clone()))
 }
 
 /// The window `id` names in the last [`windows`] list, to bring forward.

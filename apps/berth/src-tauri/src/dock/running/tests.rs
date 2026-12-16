@@ -144,6 +144,44 @@ fn listed_ids_are_fresh() {
 }
 
 #[test]
+fn windows_keep_the_order_they_were_first_seen_in() {
+    let (a, b, c) = (WindowHandle(1), WindowHandle(2), WindowHandle(3));
+    let mut running = Running::default();
+    running.see(&[a, b]);
+    running.see(&[b, a, c]);
+    assert_eq!(running.first_seen_order(&[c, b, a]), vec![a, b, c]);
+    // A window opened since the last reading goes last.
+    let new = WindowHandle(9);
+    assert_eq!(running.first_seen_order(&[new, b, a]), vec![a, b, new]);
+}
+
+#[test]
+fn a_window_gone_loses_its_place() {
+    let (a, b) = (WindowHandle(1), WindowHandle(2));
+    let mut running = Running::default();
+    running.see(&[a, b]);
+    running.see(&[b]);
+    running.see(&[a, b]);
+    assert_eq!(running.first_seen_order(&[a, b]), vec![b, a]);
+}
+
+#[test]
+fn a_menu_list_does_not_invalidate_the_preview_ids() {
+    let (a, b) = (WindowHandle(1), WindowHandle(2));
+    let mut running = Running::default();
+    let first = running.list_preview(&[a, b]);
+    let menu = running.list(&[a, b]);
+    assert_eq!(running.previewed(first[0]), Some(a));
+    assert_eq!(running.previewed(first[1]), Some(b));
+    assert!(!first.contains(&menu[0]));
+    let second = running.list_preview(&[a, b]);
+    assert_eq!(running.previewed(first[0]), None);
+    assert_eq!(running.previewed(second[1]), Some(b));
+    // Nor the other way round.
+    assert_eq!(running.listed(menu[0]), Some(a));
+}
+
+#[test]
 fn queued_jobs_make_one_turn() {
     let burst = [Job::Running, Job::Running, Job::Pinned, Job::Running];
     assert_eq!(

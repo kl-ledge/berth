@@ -33,6 +33,7 @@ mod media;
 mod menu;
 mod placement;
 mod png;
+mod preview;
 mod publish;
 mod search;
 mod sources;
@@ -121,6 +122,12 @@ fn main() {
             commands::dock::dock_windows,
             commands::dock::dock_activate_window,
             commands::dock::dock_close,
+            commands::preview::dock_hover,
+            commands::preview::dock_dismiss_preview,
+            commands::preview::preview_content,
+            commands::preview::preview_ready,
+            commands::preview::preview_activate,
+            commands::preview::preview_close_window,
             commands::dock::set_dock_pct,
             commands::dock::set_dock_gap,
             commands::dock::set_dock_magnify,

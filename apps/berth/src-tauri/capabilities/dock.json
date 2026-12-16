@@ -17,6 +17,8 @@
     "allow-dock-windows",
     "allow-dock-activate-window",
     "allow-dock-close",
+    "allow-dock-hover",
+    "allow-dock-dismiss-preview",
     "allow-open-menu",
     "allow-close-menu"
   ]
