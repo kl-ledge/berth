@@ -2,6 +2,14 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.12.0 - 2026-12-16
+
+### Features
+
+- introduce Berth on the About page (#103)
+- set the brightness of a laptop's built-in panel (#102)
+- show a plugged-in charger on the bar's battery (#101)
+
 ## 0.11.1 - 2026-12-16
 
 ### Fixes
