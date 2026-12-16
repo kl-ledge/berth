@@ -66,7 +66,7 @@ impl Core {
     }
 
     /// The placement of `m`'s dock.
-    fn dock_placement(&self, m: &MonitorInfo) -> DockPlacement {
+    pub(super) fn dock_placement(&self, m: &MonitorInfo) -> DockPlacement {
         let pct = self.settings.dock_pct;
         let revealed = self.is_revealed(&m.id);
         DockPlacement {
@@ -98,7 +98,7 @@ impl Core {
     }
 
     /// The plate `monitor`'s dock view last reported, if any.
-    fn dock_plate(&self, monitor: &MonitorId) -> Option<Rect> {
+    pub(super) fn dock_plate(&self, monitor: &MonitorId) -> Option<Rect> {
         self.dock_plates
             .iter()
             .find(|(m, _)| m == monitor)
