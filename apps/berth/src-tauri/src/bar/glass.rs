@@ -1,7 +1,7 @@
 //! The glass of a bar window: the surface's dress behind the strip ([`surface::dress_of`]:
 //! the dock's accent blur above 0 on the « Transparence » slider, DWM's acrylic only once
-//! Windows refused it), with square
-//! corners, since the strip spans its screen's top edge (ADR 0004). Each change Windows
+//! Windows refused it), with square corners, since the strip spans its screen's top edge
+//! (ADR 0004). Each change Windows
 //! accepts is reported to the bar's view ([`BAR_GLASS_EVENT`]), whose strip is
 //! see-through only while the glass is really behind it.
 //!

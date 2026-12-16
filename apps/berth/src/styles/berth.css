@@ -133,20 +133,10 @@ body {
    see-through tint over a window with no glass shows the raw desktop; translucent cards
    stay opaque until then.
 
-   Seen through, the popups float over application windows, often white, as the search
-   card does: they take the search's measured tint (search.css, ADR 0004), not the
-   tiles', whose 70 to 80 % leave the secondary ink under 4.5:1 over a white window
-   (ADR 0004: 3.55:1 at 88 %). Translucent 92 %, pushed toward 100 % by `--glass-k`, as the
-   other tints are. */
-:root {
-  --popup-translucent-tint-base: 92%;
-}
-
-:root {
-  --popup-translucent-tint: calc(var(--popup-translucent-tint-base) + (100% - var(--popup-translucent-tint-base)) * var(--glass-k, 0));
-  --popup-translucent-fill: color-mix(in oklab, var(--at-card) var(--popup-translucent-tint), transparent);
-}
-
+   Seen through, the popups wear the tiles' fill at the same slider value (owner,
+   2026-12-16: « aussi transparent que les tuiles »). Over a white application window
+   their secondary ink falls under 4.5:1; the owner accepts it, the slider makes the card
+   denser (ADR 0004, « Every surface as transparent as the tiles »). */
 .berth-menu,
 .berth-panel {
   --panel-drop: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
@@ -159,7 +149,7 @@ body {
 :root[data-surface="translucent"] [data-glass="on"] .berth-menu,
 :root[data-surface="translucent"] .berth-panel[data-glass="on"],
 :root[data-surface="translucent"] [data-glass="on"] .berth-panel {
-  background: var(--popup-translucent-fill);
+  background: var(--translucent-fill);
   /* The window is the card alone: no room for a shadow (DWM draws one). */
   box-shadow: none;
 }

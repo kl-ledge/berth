@@ -17,10 +17,23 @@ vi.mock("@tauri-apps/api/event", () => ({
   },
 }));
 
+/** The settings window's own event listeners (its glass report), by event name. */
+const windowEvents = new Map<string, Handler>();
+vi.mock("@tauri-apps/api/webviewWindow", () => ({
+  getCurrentWebviewWindow: () => ({
+    listen: (name: string, h: Handler) => {
+      windowEvents.set(name, h);
+      return Promise.resolve(() => undefined);
+    },
+  }),
+}));
+
 import { SETTINGS_PAGE_EVENT, SettingsWindow } from "./SettingsWindow";
 
 beforeEach(() => {
   handlers.clear();
+  windowEvents.clear();
+  delete document.documentElement.dataset.surface;
   invoke.mockReset();
   invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? snapshot : undefined));
 });
@@ -126,4 +139,25 @@ test("every control is reachable by keyboard and labelled", async () => {
       }
     }
   }
+});
+
+test("the window wears the snapshot's surface on its root, like the other windows", async () => {
+  invoke.mockImplementation((name: string) =>
+    Promise.resolve(name === "get_snapshot" ? { ...snapshot, settings: { ...snapshot.settings, surface: "translucent", glassPct: 60 } } : undefined),
+  );
+  render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(document.documentElement.dataset.surface).toBe("translucent"));
+  expect(document.documentElement.style.getPropertyValue("--glass-k")).toBe("0.4");
+});
+
+test("the card is see-through only once Rust says the window's glass is on", async () => {
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? snapshot : name === "popup_glass" ? false : undefined));
+  const { container } = render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("popup_glass"));
+  const card = () => container.querySelector(".berth-settings");
+  expect(card()?.getAttribute("data-glass")).toBeNull();
+  act(() => windowEvents.get("popup-glass")?.({ payload: true }));
+  expect(card()?.getAttribute("data-glass")).toBe("on");
+  act(() => windowEvents.get("popup-glass")?.({ payload: false }));
+  expect(card()?.getAttribute("data-glass")).toBeNull();
 });

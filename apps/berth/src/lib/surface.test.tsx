@@ -1,11 +1,41 @@
 // @vitest-environment jsdom
-import { renderHook } from "@testing-library/react";
+import { render, renderHook } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import berthCss from "../styles/berth.css?inline";
 import dockCss from "../views/dock/dock.css?inline";
 import searchCss from "../views/search/search.css?inline";
 import barCss from "../views/bar/bar.css?inline";
+import menuCss from "../views/menu/menu.css?inline";
+import previewCss from "../views/preview/preview.css?inline";
+import controlCss from "../views/bar/control/control.css?inline";
+import clockCss from "../views/bar/clock/clock.css?inline";
+import trayCss from "../views/bar/tray/tray.css?inline";
+import settingsCss from "../views/settings/settings.css?inline";
 import { expect, test } from "vitest";
-import { applyBenchTheme, glassRadius, shellShape, useRootGlass, windowMargin } from "./surface";
+import { applyBenchTheme, glassRadius, shellShape, useRootGlass, useRootSurface, windowMargin } from "./surface";
+
+test("useRootSurface marks the root before the paint, so the first frame is never solid", () => {
+  delete document.documentElement.dataset.surface;
+  let seen: string | undefined;
+  function Root() {
+    useRootSurface("translucent");
+    return null;
+  }
+  function Probe() {
+    // A later sibling's layout effect runs after the root's, and before any passive effect.
+    useLayoutEffect(() => {
+      seen = document.documentElement.dataset.surface;
+    }, []);
+    return null;
+  }
+  render(
+    <>
+      <Root />
+      <Probe />
+    </>,
+  );
+  expect(seen).toBe("translucent");
+});
 
 test("useRootGlass puts the density on the root as --glass-k", () => {
   const root = document.documentElement;
@@ -22,9 +52,7 @@ test("useRootGlass puts the density on the root as --glass-k", () => {
 /** Every glass tint, with the stylesheet that computes it. */
 const TINTS: readonly (readonly [string, string, string])[] = [
   ["berth.css", berthCss, "--translucent-tint"],
-  ["berth.css", berthCss, "--popup-translucent-tint"],
   ["dock.css", dockCss, "--dock-tint"],
-  ["search.css", searchCss, "--search-translucent-tint"],
 ];
 
 test.each(TINTS)("%s computes %s from its base and --glass-k, and no rule sets it bare", (_file, css, name) => {
@@ -87,18 +115,65 @@ test("no stylesheet keeps a liquid-glass rule or token", () => {
 
 /** The `background` of every rule whose selector names `selector` in `css`. */
 function backgroundsOf(css: string, selector: string): string[] {
-  return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(([, selectors = ""]) => selectors.split(",").some((part) => part.trim() === selector))
     .flatMap(([, , body = ""]) => [...body.matchAll(/background:\s*([^;]+);/g)].map((m) => m[1] ?? ""));
 }
 
-test("the popups seen through wear the search's measured tint, not the tiles'", () => {
-  expect(berthCss).toMatch(/:root \{\s*--popup-translucent-tint-base: 92%;/);
+test("the popups seen through wear the tiles' fill, at the same slider value", () => {
   for (const card of ['[data-glass="on"] .berth-menu', '.berth-panel[data-glass="on"]', '[data-glass="on"] .berth-panel']) {
     const translucent = backgroundsOf(berthCss, `:root[data-surface="translucent"] ${card}`);
     // The fill, then the full base the reduced-transparency rule puts back.
-    expect(translucent).toEqual(["var(--popup-translucent-fill)", "var(--at-card)"]);
+    expect(translucent).toEqual(["var(--translucent-fill)", "var(--at-card)"]);
   }
+});
+
+test("no stylesheet keeps a popup or search tint of its own", () => {
+  for (const css of [berthCss, searchCss, barCss, menuCss, previewCss, controlCss, clockCss, trayCss, settingsCss]) {
+    expect(css).not.toMatch(/--popup-[\w-]*tint|--popup-[\w-]*fill|--search-[\w-]*tint/);
+  }
+});
+
+test("the search card seen through wears the tiles' fill", () => {
+  expect(backgroundsOf(searchCss, ':root[data-surface="translucent"] .berth-search[data-glass="on"]')).toEqual([
+    "var(--translucent-fill)",
+    "var(--at-card)",
+  ]);
+});
+
+test("the settings card seen through wears the tiles' fill, its sidebar and groups washes over it", () => {
+  const glass = ':root[data-surface="translucent"] .berth-settings[data-glass="on"]';
+  expect(backgroundsOf(settingsCss, glass)).toEqual(["var(--translucent-fill)", "var(--at-card)"]);
+  const side = backgroundsOf(settingsCss, `${glass} .berth-set-side`);
+  expect(side).toHaveLength(1);
+  expect(side[0]).toMatch(/^color-mix\(in \w+, var\(--at-ink\) \d+%, transparent\)$/);
+  // The groups are an ink wash in every surface, never a solid card.
+  expect(backgroundsOf(settingsCss, ".berth-group")).toEqual(["var(--set-group)"]);
+  for (const group of settingsCss.matchAll(/--set-group:\s*([^;]+);/g)) expect(group[1]).toMatch(/^#[0-9a-f]{6}[0-9a-f]{2}$/i);
+  // Under glass the window is the card alone, at DWM's corner.
+  expect(settingsCss).toMatch(/\.berth-settings\[data-glass="on"\] \{[^}]*border-radius: var\(--glass-radius, 8px\);/);
+});
+
+test("the reduced-transparency rules of the search and the settings come after their fills", () => {
+  for (const [css, card] of [
+    [searchCss, ".berth-search"],
+    [settingsCss, ".berth-settings"],
+  ] as const) {
+    const reduced = css.lastIndexOf("prefers-reduced-transparency");
+    expect(reduced).toBeGreaterThan(css.indexOf("background: var(--translucent-fill)"));
+    expect(css.slice(reduced)).toContain(card);
+  }
+});
+
+test("the control centre and clock modules stay ink washes over the glass card", () => {
+  expect(controlCss).toMatch(/--cc-module: color-mix\(in srgb, var\(--at-ink\) 6%, transparent\);/);
+  expect(clockCss).toMatch(/--clock-module: color-mix\(in srgb, var\(--at-ink\) 6%, transparent\);/);
+});
+
+test("the context menu's size row is a wash over the glass card, not a solid chip", () => {
+  const seg = backgroundsOf(menuCss, '[data-glass="on"] .berth-seg');
+  expect(seg).toHaveLength(1);
+  expect(seg[0]).toMatch(/^color-mix\(in \w+, var\(--at-ink\) \d+%, transparent\)$/);
 });
 
 test("in light, only the panels take the softer shadow: the context menus keep today's", () => {

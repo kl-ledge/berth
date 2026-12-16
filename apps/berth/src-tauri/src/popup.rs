@@ -1,5 +1,6 @@
 //! The glass of the popup windows: the context menu, the dock's preview panel and the
-//! bar's panel window. Each wears the Surface setting's dress ([`surface::popup_dress`])
+//! bar's panel window, and of the settings window, which wears the same glass (spec
+//! 2026-12-16 § 8, « toutes les fenêtres »). Each wears the Surface setting's dress ([`surface::popup_dress`])
 //! with DWM's round corner, as the tiles do (ADR 0004), when it is created and at every
 //! sync, and tells its view each time the glass goes on or off ([`POPUP_GLASS_EVENT`]): the card is see-through
 //! only while the glass is really behind it. A refusal by Windows is tried again at the
@@ -128,12 +129,20 @@ pub fn forget(label: &str) {
     });
 }
 
-/// Dresses the menu, the preview and the bar's panel windows, those that exist, as
-/// `surface` asks. Main thread only.
+/// The windows dressed here: the menu, the preview, the bar's panel and the settings.
+const LABELS: [&str; 4] = [
+    crate::menu::LABEL,
+    crate::preview::LABEL,
+    crate::panel::LABEL,
+    crate::windows::SETTINGS_LABEL,
+];
+
+/// Dresses the menu, the preview, the bar's panel and the settings windows, those that
+/// exist, as `surface` asks. Main thread only.
 pub fn follow_all(app: &AppHandle, surface: Surface) {
-    follow(app, crate::menu::LABEL, surface);
-    follow(app, crate::preview::LABEL, surface);
-    follow(app, crate::panel::LABEL, surface);
+    for label in LABELS {
+        follow(app, label, surface);
+    }
 }
 
 /// The surface the « Transparence » slider gives now. Reads the core's lock, so never call
@@ -143,4 +152,21 @@ pub fn current_surface(app: &AppHandle) -> Surface {
         .lock()
         .settings()
         .surface()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_settings_window_wears_the_popups_glass() {
+        assert!(LABELS.contains(&crate::windows::SETTINGS_LABEL));
+        for label in [
+            crate::menu::LABEL,
+            crate::preview::LABEL,
+            crate::panel::LABEL,
+        ] {
+            assert!(LABELS.contains(&label), "{label}");
+        }
+    }
 }

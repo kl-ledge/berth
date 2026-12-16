@@ -30,9 +30,12 @@ test("one Transparence slider replaces the surface cards", () => {
   expect(ends).toEqual(["Opaque", "Translucide"]);
 });
 
-test("the caption says the slider reaches the top bar too", () => {
+test("the caption under the slider says what its ends do and that every window follows it", () => {
   render(<Appearance settings={settingsWith()} />);
-  expect(screen.getByText("S'applique aux widgets et à la barre du haut.")).toBeTruthy();
+  expect(screen.queryByText("S'applique aux widgets et à la barre du haut.")).toBeNull();
+  const caption = screen.getByText("0 : opaque. 100 : translucide. S'applique à toutes les fenêtres de Berth.");
+  // Right under the slider's group, not at the foot of the page.
+  expect(caption.previousElementSibling?.querySelector('[role="slider"], input[type="range"]')).not.toBeNull();
 });
 
 test("the theme is chosen among Auto, Clair and Sombre", () => {

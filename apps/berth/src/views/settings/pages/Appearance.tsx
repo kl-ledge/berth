@@ -66,6 +66,7 @@ export function Appearance({ settings, accent, systemAccent }: { settings: Setti
           onCommit={(pct) => send("set_glass_pct", intents.setGlassPct(pct))}
         />
       </Group>
+      <p className="berth-caption">0 : opaque. 100 : translucide. S'applique à toutes les fenêtres de Berth.</p>
       <Group>
         <div className="berth-row berth-seg-row">
           <span>
@@ -87,7 +88,6 @@ export function Appearance({ settings, accent, systemAccent }: { settings: Setti
         </div>
       </Group>
       <p className="berth-caption">Les icônes de la zone de notification suivent le thème de Windows.</p>
-      <p className="berth-caption">S'applique aux widgets et à la barre du haut.</p>
     </Page>
   );
 }

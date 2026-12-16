@@ -251,8 +251,9 @@ pub fn open_settings(app: &AppHandle, page: Option<SettingsPage>) {
     }
 }
 
-/// Opens the settings window, focused, on `page`. Closing it (Alt+F4 included)
-/// only hides it, so that it reopens where it was.
+/// Opens the settings window, focused, on `page`, dressed for the « Transparence »
+/// slider as the popups are (`popup::follow`, at every sync after). Closing it (Alt+F4
+/// included) only hides it, so that it reopens where it was.
 fn create_settings(app: &AppHandle, page: SettingsPage) -> tauri::Result<()> {
     let url = WebviewUrl::App(
         format!(
@@ -273,6 +274,7 @@ fn create_settings(app: &AppHandle, page: SettingsPage) -> tauri::Result<()> {
         .center()
         .focused(true)
         .build()?;
+    crate::popup::follow(app, SETTINGS_LABEL, crate::popup::current_surface(app));
     let hidden = window.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from "react";
+import { useLayoutEffect } from "react";
 import type { Surface } from "./snapshot";
 
 /** Event Rust sends a popup window (the menu, the dock's preview) each time its glass goes on or off; the payload is a boolean. */
@@ -6,11 +6,12 @@ export const POPUP_GLASS_EVENT = "popup-glass";
 
 /**
  * Puts the window's surface on the root as `data-surface`, which the surface rules of
- * `berth.css` key off; each tile and bar window has its own root. Follows later changes.
+ * `berth.css` key off; every window has its own root. Runs before the paint, like the glass
+ * density, so the first frame after the snapshot never shows the opaque card. Follows later changes.
  * @param surface - The surface from the snapshot, or `undefined` until the first one.
  */
 export function useRootSurface(surface: Surface | undefined): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (surface) document.documentElement.dataset.surface = surface;
   }, [surface]);
 }

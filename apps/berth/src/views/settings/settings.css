@@ -20,6 +20,30 @@
   border: 1px solid var(--at-line2);
 }
 
+/* Surfaces (ADR 0004): the settings window wears the « Transparence » glass as the popups
+   do (Rust's `popup.rs`). While Rust reports it on (`data-glass`), the window is the card
+   alone at DWM's 8 px corner, and the card wears the tiles' fill; the sidebar becomes a wash
+   of the ink over it instead of the solid pane, and the groups are washes already
+   (`--set-group`). Without the glass the card stays as it was. */
+.berth-settings[data-glass="on"] {
+  border-radius: var(--glass-radius, 8px);
+}
+
+:root[data-surface="translucent"] .berth-settings[data-glass="on"] {
+  background: var(--translucent-fill);
+}
+
+:root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-set-side {
+  background: color-mix(in oklab, var(--at-ink) 4%, transparent);
+}
+
+/* Transparency effects off: DWM draws the acrylic's flat colour, the card its full base. */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-surface="translucent"] .berth-settings[data-glass="on"] {
+    background: var(--at-card);
+  }
+}
+
 /* Only the element under the pointer drags the window (Tauri), so its children let the press through. */
 [data-tauri-drag-region] * {
   pointer-events: none;
