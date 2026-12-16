@@ -31,9 +31,10 @@ mod log;
 mod lol_http;
 mod media;
 mod menu;
+mod panel;
 mod placement;
-mod popup;
 mod png;
+mod popup;
 mod preview;
 mod publish;
 mod search;
@@ -95,6 +96,9 @@ fn main() {
             commands::menu::show_menu,
             commands::menu::close_menu,
             commands::menu::popup_glass,
+            commands::panel::open_panel,
+            commands::panel::show_panel,
+            commands::panel::close_panel,
             commands::bar::bar_panel,
             commands::bar::bar_glass,
             commands::bar::set_bar_pct,

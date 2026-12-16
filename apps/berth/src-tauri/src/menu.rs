@@ -22,6 +22,8 @@ use tauri::{
 use crate::log;
 use crate::windows;
 use opening::{Opening, Show};
+pub(crate) use place::{margin, Rect};
+pub(crate) use target::encode;
 pub use target::{CardSize, MenuTarget};
 
 /// The menu window's label; the capabilities `default` and `dock-menu` name it.

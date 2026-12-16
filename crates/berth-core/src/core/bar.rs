@@ -3,7 +3,8 @@
 //! These intents never touch the layout lock: it guards widgets only.
 
 use crate::bar::{
-    bar_rect, open_rect, Brightness, MonitorBrightness, Observation, StatusView, TrayIcon, TrayKey,
+    bar_rect, open_rect, BarPanelView, Brightness, MonitorBrightness, Observation, StatusView,
+    TrayIcon, TrayKey,
 };
 use crate::layout::{MonitorId, Rect, WidgetKind};
 use crate::settings::{bar_widgets, BAR_PCT_MAX, BAR_PCT_MIN};
@@ -70,6 +71,11 @@ impl Core {
     /// Stores the application in front; `None` means the desktop.
     pub fn set_active_app(&mut self, app: Option<ActiveApp>) {
         self.active_app = app;
+    }
+
+    /// Records the open bar panel; `None` once it closed.
+    pub fn set_bar_panel(&mut self, panel: Option<BarPanelView>) {
+        self.bar_panel = panel;
     }
 
     /// Replaces the icons present in the notification area.

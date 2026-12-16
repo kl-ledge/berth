@@ -29,7 +29,8 @@ use std::collections::{BTreeMap, HashMap};
 use serde::{Deserialize, Serialize};
 
 use crate::bar::{
-    tray_view, Fullscreen, MonitorBrightness, NetworkView, StatusView, Toggle, TrayIcon,
+    tray_view, BarPanelView, Fullscreen, MonitorBrightness, NetworkView, StatusView, Toggle,
+    TrayIcon,
 };
 use crate::dock::{normalize, AppKey, DockEntry, RunningApp};
 use crate::layout::{
@@ -106,6 +107,8 @@ pub struct Core {
     /// The monitor whose dock the pointer revealed before a maximized window.
     dock_revealed: Option<MonitorId>,
     active_app: Option<ActiveApp>,
+    /// The open bar panel, as the app last told it.
+    bar_panel: Option<BarPanelView>,
     tray: Vec<TrayIcon>,
     status: StatusView,
     running: Vec<RunningApp>,
@@ -143,6 +146,7 @@ impl Core {
             maximized_on: None,
             dock_revealed: None,
             active_app: None,
+            bar_panel: None,
             tray: Vec::new(),
             status: StatusView {
                 volume: None,
@@ -262,6 +266,7 @@ impl Core {
                 tray: tray_view(&self.tray, &s.tray_pinned),
                 status: self.status.clone(),
                 brightness: self.brightness.clone(),
+                panel: self.bar_panel.clone(),
             },
             dock: self.dock_snapshot(),
             search: SearchView {

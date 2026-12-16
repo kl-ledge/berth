@@ -6,6 +6,8 @@
 
 use super::panel::{closing, give_back_at_opening, panel_may_open, Choice, Closing};
 use super::{BarWindow, Panel, BARS};
+use berth_shell::WindowHandle;
+
 use crate::foreground::AppAction;
 use crate::windows::place;
 
@@ -68,16 +70,19 @@ pub fn close_panel(label: &str, choice: Choice) -> Option<AppAction> {
     });
     let (in_front, at_opening) = folded.unwrap_or((false, None));
     let Closing { give_to, then } = closing(choice, in_front, at_opening);
-    match give_to {
-        // A Berth window (Réglages) only if it is still alive and shown: `give_foreground`
-        // checks both.
-        Some(window) if berth_shell::is_own_window(window) => {
-            berth_shell::give_foreground(window);
-        }
-        Some(window) => {
-            berth_shell::activate(window);
-        }
-        None => {}
+    if let Some(window) = give_to {
+        hand_foreground(window);
     }
     then
+}
+
+/// Gives the foreground to `window` as a closing panel does: a Berth window (Réglages)
+/// only if it is still alive and shown, which `give_foreground` checks; another one is
+/// activated, restored first when minimized.
+pub fn hand_foreground(window: WindowHandle) {
+    if berth_shell::is_own_window(window) {
+        berth_shell::give_foreground(window);
+    } else {
+        berth_shell::activate(window);
+    }
 }

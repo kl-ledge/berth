@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::bar::{MonitorBrightness, StatusView, TrayView};
+use crate::bar::{BarPanelView, MonitorBrightness, StatusView, TrayView};
 use crate::dock::{DockScreens, DockView};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
@@ -108,6 +108,8 @@ pub struct BarView {
     pub status: StatusView,
     /// One entry per connected monitor, in monitor order.
     pub brightness: Vec<MonitorBrightness>,
+    /// The open bar panel, so that its button shows pressed; `None` while none is.
+    pub panel: Option<BarPanelView>,
 }
 
 /// One widget tile as a view needs it.

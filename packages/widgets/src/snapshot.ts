@@ -166,6 +166,26 @@ export interface BarView {
   status: StatusView;
   /** One entry per connected monitor, in monitor order. */
   brightness: MonitorBrightness[];
+  /** The open bar panel, so that its button shows pressed; `null` while none is. */
+  panel: BarPanelView | null;
+}
+
+/** What a bar panel shows: a menu of the bar's left side, the tray list, the control center or the clock's panel. */
+export type PanelTarget =
+  | { kind: "berthMenu" }
+  | { kind: "appMenu"; /** Position of the menu in the application's menu row. */ index: number }
+  | { kind: "windowMenu" }
+  | { kind: "help" }
+  | { kind: "tray" }
+  | { kind: "control" }
+  | { kind: "clock" };
+
+/** The open bar panel. */
+export interface BarPanelView {
+  /** The monitor of the bar the panel hangs from. */
+  monitor: string;
+  /** What the panel shows. */
+  target: PanelTarget;
 }
 
 /** Stable identity of a dock app, what the dock intents take. */

@@ -16,7 +16,7 @@ const MARGIN: (f64, f64) = (8.0, 28.0);
 /// The window's margin (each side, below) for a window that wears glass or not: a glass
 /// card's window is the card alone, since Windows blurs the whole window (like a tile,
 /// `layout::window_margin`).
-fn margin(glass: bool) -> (f64, f64) {
+pub(crate) fn margin(glass: bool) -> (f64, f64) {
     if glass {
         (0.0, 0.0)
     } else {

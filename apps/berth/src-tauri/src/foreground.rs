@@ -204,7 +204,7 @@ fn store(app: &AppHandle, window: Option<WindowHandle>, info: Option<AppInfo>, i
     }
 }
 
-/// Closes the menu of bar `label`, then performs `action` on the window in front.
+/// Closes the menu of bar `label` (or of the panel window), then performs `action` on the window in front.
 ///
 /// In this order on the main thread: the window in front gets the foreground back, then
 /// the action runs, off the main thread. Sent apart, the view's close and the action
@@ -214,14 +214,14 @@ pub fn act_from_menu(app: &AppHandle, label: &str, action: AppAction) {
     let label = label.to_owned();
     let target = app.state::<ActiveState>().record().window;
     bar::later(app, move |app| {
-        if let Some(action) = bar::close_panel(&label, Choice::Act(action, target)) {
+        if let Some(action) = close_menu(app, &label, Choice::Act(action, target)) {
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || act(&app, action));
         }
     });
 }
 
-/// Closes the menu of bar `label`, giving the foreground to the window `id` names in the
+/// Closes the menu of bar `label` (or of the panel window), giving the foreground to the window `id` names in the
 /// last list, while the bar still holds it (see [`berth_shell::give_foreground`]); never to
 /// the window in front at the opening, which would take it back. A stale id still closes
 /// the panel.
@@ -234,10 +234,20 @@ pub fn activate_from_menu(app: &AppHandle, label: &str, id: u32) -> Result<(), A
     let listed = app.state::<ActiveState>().record().listed(id);
     let choice = activation_choice(listed);
     let label = label.to_owned();
-    bar::later(app, move |_| {
-        bar::close_panel(&label, choice);
+    bar::later(app, move |app| {
+        close_menu(app, &label, choice);
     });
     listed.map(|_| ()).ok_or(ActivateRefusal::StaleWindow)
+}
+
+/// Closes the menu `label` shows for `choice`: the panel window's, or a bar's own panel
+/// area; returns the action to run next. Main thread only.
+fn close_menu(app: &AppHandle, label: &str, choice: Choice) -> Option<AppAction> {
+    if label == crate::panel::LABEL {
+        crate::panel::close(app, choice)
+    } else {
+        bar::close_panel(label, choice)
+    }
 }
 
 /// The closing choice for a window picked in « Fenêtre »: `None` when its id was stale.

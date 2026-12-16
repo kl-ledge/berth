@@ -1,8 +1,8 @@
 use super::tests::{core_with, mid, monitor};
 use super::*;
 use crate::bar::{
-    Brightness, MonitorBrightness, NetworkView, Observation, StatusView, Toggle, TrayIcon, TrayKey,
-    WindowId,
+    BarPanelView, Brightness, MonitorBrightness, NetworkView, Observation, PanelTarget, StatusView,
+    Toggle, TrayIcon, TrayKey, WindowId,
 };
 use crate::layout::WidgetKind;
 use crate::snapshot::ActiveApp;
@@ -272,4 +272,18 @@ fn bar_widgets_ignore_the_layout_lock() {
     c.set_locked(true);
     c.set_bar_widgets(vec![WidgetKind::from_static("music")]);
     assert_eq!(c.snapshot().settings.bar_widgets.len(), 1);
+}
+
+#[test]
+fn the_snapshot_tells_which_bar_panel_is_open() {
+    let mut c = two_monitors();
+    assert_eq!(c.snapshot().bar.panel, None);
+    let open = BarPanelView {
+        monitor: mid("b"),
+        target: PanelTarget::AppMenu { index: 1 },
+    };
+    c.set_bar_panel(Some(open.clone()));
+    assert_eq!(c.snapshot().bar.panel, Some(open));
+    c.set_bar_panel(None);
+    assert_eq!(c.snapshot().bar.panel, None);
 }

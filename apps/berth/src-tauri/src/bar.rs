@@ -3,7 +3,9 @@
 //!
 //! [`sync_bars`] makes the windows match `Core::bar_layout()`, through the pure
 //! [`changes::bar_changes`], and dresses them for the Surface setting ([`glass`]);
-//! [`set_panel`] grows a bar downwards while one of its panels is open ([`area`]). Neither decides a placement.
+//! [`set_panel`] grows a bar downwards while one of its panels is open ([`area`]); the
+//! panel window ([`crate::panel`]) hangs from a bar's strip ([`strip_of`]) instead. None
+//! decides a placement.
 //! Hiding the native taskbar is not this module's business; [`session`] gives the bars'
 //! handles, registers them again after Explorer and closes them all at the exit, then
 //! closes the dock ([`crate::dock`]), which is no app bar. What the window in front covers
@@ -35,11 +37,11 @@ use tauri::{AppHandle, Manager};
 
 use crate::windows::{self, place};
 use crate::{log, surface};
-pub use area::{close_panel, set_panel};
+pub use area::{close_panel, hand_foreground, set_panel};
 use changes::{bar_changes, BarChange};
 pub use glass::glass_of;
 pub(crate) use observe::{maximized_in_front, observe_foreground};
-pub use panel::{glass_change, Choice};
+pub use panel::{closing, give_back_at_opening, glass_change, Choice, Closing};
 pub use session::{close_all, reregister_all};
 pub(crate) use window::owner;
 
@@ -123,7 +125,10 @@ pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
     for change in bar_changes(&previous, layout) {
         match change {
             BarChange::Create(placement) => create(app, placement, surface),
-            BarChange::Close(monitor) => close(app, &monitor),
+            BarChange::Close(monitor) => {
+                crate::panel::fold(app, &monitor);
+                close(app, &monitor);
+            }
             BarChange::Reserve { monitor, rect } => BARS.with_borrow_mut(|bars| {
                 if let Some(bar) = bars.get_mut(&monitor) {
                     bar.placement.rect = rect;
@@ -137,12 +142,15 @@ pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
             }),
             // A fullscreen window now has the foreground: the panel folds without
             // taking it back for the window it was opened over.
-            BarChange::Hide(monitor) => BARS.with_borrow_mut(|bars| {
-                if let Some(bar) = bars.get_mut(&monitor) {
-                    bar.fold();
-                    berth_shell::hide(bar.handle);
-                }
-            }),
+            BarChange::Hide(monitor) => {
+                crate::panel::fold(app, &monitor);
+                BARS.with_borrow_mut(|bars| {
+                    if let Some(bar) = bars.get_mut(&monitor) {
+                        bar.fold();
+                        berth_shell::hide(bar.handle);
+                    }
+                });
+            }
         }
     }
     BARS.with_borrow_mut(|bars| {
@@ -239,6 +247,31 @@ pub fn monitor_of(label: &str) -> Option<MonitorId> {
             .iter()
             .find(|bar| bar.label == label)
             .map(|bar| bar.placement.monitor.clone())
+    })
+}
+
+/// A bar's strip, as the panel window hangs from it.
+pub struct Strip {
+    /// The bar window.
+    pub handle: WindowHandle,
+    /// The strip's rectangle, as the system granted it: (x, y, width, height) in
+    /// physical pixels.
+    pub rect: (i32, i32, i32, i32),
+    /// Whether the bar is shown.
+    pub visible: bool,
+}
+
+/// The strip of the bar of `monitor`, if it has one. Main thread only.
+pub fn strip_of(monitor: &MonitorId) -> Option<Strip> {
+    BARS.with_borrow(|bars| {
+        bars.windows
+            .iter()
+            .find(|bar| bar.placement.monitor == *monitor)
+            .map(|bar| Strip {
+                handle: bar.handle,
+                rect: bar.granted,
+                visible: bar.placement.visible,
+            })
     })
 }
 

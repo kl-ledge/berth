@@ -4,7 +4,7 @@
  */
 
 import { isNullableBoolean, isNullableString, isRecord } from "./guardBasics";
-import type { BarView, Brightness, MonitorBrightness, NetworkView, OutputView, StatusView, TrayIcon } from "./snapshot";
+import type { BarPanelView, BarView, Brightness, MonitorBrightness, NetworkView, OutputView, PanelTarget, StatusView, TrayIcon } from "./snapshot";
 
 function isTrayIcon(value: unknown): value is TrayIcon {
   return isRecord(value) && typeof value.key === "string" && typeof value.tip === "string" && isNullableString(value.imageId);
@@ -60,6 +60,18 @@ function isMonitorBrightness(value: unknown): value is MonitorBrightness {
   return isRecord(value) && typeof value.monitor === "string" && isBrightness(value.brightness);
 }
 
+const PANEL_KINDS: ReadonlySet<string> = new Set(["berthMenu", "windowMenu", "help", "tray", "control", "clock"]);
+
+function isPanelTarget(value: unknown): value is PanelTarget {
+  if (!isRecord(value) || typeof value.kind !== "string") return false;
+  if (value.kind === "appMenu") return typeof value.index === "number";
+  return PANEL_KINDS.has(value.kind);
+}
+
+function isBarPanel(value: unknown): value is BarPanelView {
+  return isRecord(value) && typeof value.monitor === "string" && isPanelTarget(value.target);
+}
+
 /**
  * Whether `value` has the shape of a {@link BarView}.
  * @param value - Anything received over IPC.
@@ -76,6 +88,7 @@ export function isBar(value: unknown): value is BarView {
     value.tray.hidden.every(isTrayIcon) &&
     isStatus(value.status) &&
     Array.isArray(value.brightness) &&
-    value.brightness.every(isMonitorBrightness)
+    value.brightness.every(isMonitorBrightness) &&
+    (value.panel === null || isBarPanel(value.panel))
   );
 }

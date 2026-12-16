@@ -71,7 +71,33 @@ test("the fixture carries an empty bar with an unknown network and a brightness 
     tray: { pinned: [], hidden: [] },
     status: { volume: null, network: { kind: "unknown" }, battery: null, ...controlFields },
     brightness: [{ monitor: "primary", brightness: { kind: "reading" } }],
+    panel: null,
   });
+});
+
+test("isSnapshot checks the open bar panel", () => {
+  const withPanel = (panel: unknown) => ({ ...fixture, bar: { ...fixture.bar, panel } });
+  for (const target of [
+    { kind: "berthMenu" },
+    { kind: "appMenu", index: 2 },
+    { kind: "windowMenu" },
+    { kind: "help" },
+    { kind: "tray" },
+    { kind: "control" },
+    { kind: "clock" },
+  ]) {
+    expect(isSnapshot(withPanel({ monitor: "a", target }))).toBe(true);
+  }
+  expect(isSnapshot(withPanel(null))).toBe(true);
+  for (const bad of [
+    undefined,
+    { monitor: "a", target: { kind: "dock" } },
+    { monitor: "a", target: { kind: "appMenu" } },
+    { monitor: 1, target: { kind: "help" } },
+    { monitor: "a" },
+  ]) {
+    expect(isSnapshot(withPanel(bad))).toBe(false);
+  }
 });
 
 test("isSnapshot checks the control center's readouts and brightness", () => {
@@ -115,6 +141,7 @@ test("isSnapshot accepts a bar with an app and tray icons", () => {
       ...controlFields,
     },
     brightness: [],
+    panel: null,
   };
   expect(isSnapshot({ ...fixture, bar })).toBe(true);
   expect(isSnapshot({ ...fixture, bar: { ...bar, tray: { pinned: [{ key: 1 }], hidden: [] } } })).toBe(false);

@@ -150,9 +150,15 @@ mod tests {
     #[test]
     fn popup_dress_follows_the_surface() {
         assert_eq!(popup_dress(Surface::Opaque, false), None);
-        assert_eq!(popup_dress(Surface::Translucent, false), Some(Dress::Accent));
+        assert_eq!(
+            popup_dress(Surface::Translucent, false),
+            Some(Dress::Accent)
+        );
         assert_eq!(popup_dress(Surface::Liquid, false), Some(Dress::Acrylic));
-        assert_eq!(popup_dress(Surface::Translucent, true), Some(Dress::Acrylic));
+        assert_eq!(
+            popup_dress(Surface::Translucent, true),
+            Some(Dress::Acrylic)
+        );
         assert_eq!(popup_dress(Surface::Opaque, true), None);
     }
 

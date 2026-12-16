@@ -11,6 +11,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::bar;
 use crate::brightness;
+use crate::panel;
 
 /// Sets the default output's volume; over 100 counts as 100.
 #[tauri::command]
@@ -36,24 +37,25 @@ pub async fn set_dark_mode(app: AppHandle, on: bool) {
     control(&app, Control::SetDarkMode(on));
 }
 
-/// Sets the brightness of the calling bar's screen, in percent. Nothing happens for a
-/// window that is no bar, nor for a screen not read yet or that does not answer.
+/// Sets the brightness of the calling bar's screen (the screen of the bar the panel
+/// window hangs from), in percent. Nothing happens for another window, nor for a
+/// screen not read yet or that does not answer.
 #[tauri::command]
 pub async fn set_brightness(app: AppHandle, window: WebviewWindow, percent: u8) {
     let label = window.label().to_owned();
     bar::later(&app, move |app| {
-        if let Some(monitor) = bar::monitor_of(&label) {
+        if let Some(monitor) = panel::monitor_of(&label) {
             brightness::set(app, &monitor, percent);
         }
     });
 }
 
-/// Reads the brightness of the calling bar's screen again; the snapshot carries the answer.
+/// Reads the brightness of the calling bar's (or panel's) screen again; the snapshot carries the answer.
 #[tauri::command]
 pub async fn read_brightness(app: AppHandle, window: WebviewWindow) {
     let label = window.label().to_owned();
     bar::later(&app, move |app| {
-        if let Some(monitor) = bar::monitor_of(&label) {
+        if let Some(monitor) = panel::monitor_of(&label) {
             brightness::read(app, [monitor]);
         }
     });

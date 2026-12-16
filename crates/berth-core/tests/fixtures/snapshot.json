@@ -111,7 +111,8 @@
           "kind": "reading"
         }
       }
-    ]
+    ],
+    "panel": null
   },
   "dock": {
     "items": [
