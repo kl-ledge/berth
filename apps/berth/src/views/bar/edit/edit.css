@@ -1,0 +1,128 @@
+/*
+ * The « Modifier la barre » drawer (spec « Modifier la barre », motion-menus mockup).
+ * Its origin is lot A's anchor (`--popup-ox` / `--popup-oy`): Rust passes the drawer's
+ * centre on the strip's bottom (D-F3), so no `transform-origin` here.
+ */
+
+.berth-drawer {
+  box-sizing: border-box;
+  padding: 16px 18px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.berth-drawer button {
+  font: inherit;
+  color: inherit;
+  cursor: default;
+}
+
+.berth-drawer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.berth-drawer-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.berth-drawer-help {
+  font-size: 12px;
+  color: var(--at-ink2);
+}
+
+.berth-drawer .berth-drawer-done {
+  flex: none;
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.berth-drawer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.berth-drawer-card {
+  box-sizing: border-box;
+  height: 56px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--at-line);
+  background: var(--at-pane);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.berth-drawer-card:hover {
+  border-color: var(--at-coral);
+}
+
+.berth-drawer-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--at-raise);
+  display: grid;
+  place-items: center;
+}
+
+.berth-drawer-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.berth-drawer-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.berth-drawer-hint {
+  font-size: 12px;
+  color: var(--at-ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.berth-drawer-plus {
+  flex: none;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--at-coral);
+}
+
+.berth-drawer-empty {
+  padding: 8px 0;
+  font-size: 13px;
+  color: var(--at-ink2);
+}
+
+/* Full motion: the drawer drops from the bar. Only where lot A's glass switch lets a
+   surface move (GLASS_MOVES=no: a translucent drawer fades like every panel); reduced
+   and none follow lot A unchanged. The extra class beats lot A's entrance rule. */
+@keyframes berth-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+}
+:root:not([data-surface="translucent"])[data-motion="full"] [data-popup-phase="in"] > .berth-panel.berth-drawer {
+  animation: berth-drawer-in var(--dur-rise) var(--ease-pop) both;
+}

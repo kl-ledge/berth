@@ -3,6 +3,7 @@ import { intents, type TrayButton } from "../../lib/ipc";
 import type { Brightness, MonitorBrightness, Snapshot, TrayIcon } from "../../lib/snapshot";
 import { ClockPanel } from "../bar/clock/ClockPanel";
 import { ControlCenter } from "../bar/control/ControlCenter";
+import { BarEditDrawer } from "../bar/edit/BarEditDrawer";
 import { AppMenu } from "../bar/menus/AppMenu";
 import { BerthMenu } from "../bar/menus/BerthMenu";
 import { HelpMenu } from "../bar/menus/HelpMenu";
@@ -120,8 +121,12 @@ export function panelOf(snapshot: Snapshot, opening: PanelOpening, actions: Pane
       };
     case "clock":
       return { node: <ClockPanel key={key} focusFirst={focusFirst} onClose={actions.dismiss} />, instant: true };
-    case "barWidget":
     case "barEdit":
+      return {
+        node: <BarEditDrawer key={key} chosen={snapshot.settings.barWidgets} focusFirst={focusFirst} onClose={actions.dismiss} />,
+        instant: true,
+      };
+    case "barWidget":
       return GONE;
   }
 }
