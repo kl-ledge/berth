@@ -164,7 +164,10 @@ fn window_origin(window: WindowHandle) -> Option<(i32, i32)> {
     Some((rect.left, rect.top))
 }
 
-fn is_window(window: WindowHandle) -> bool {
+/// Whether `window` still exists, shown or not; `true` too when Windows gave its handle to
+/// another window since.
+/// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-iswindow>
+pub fn is_window(window: WindowHandle) -> bool {
     // SAFETY: IsWindow accepts any value, including a destroyed window's.
     unsafe { IsWindow(Some(window.hwnd())) }.as_bool()
 }

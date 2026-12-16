@@ -109,6 +109,7 @@ Barre du haut (lot 2, R19, ADR 0004) :
 - Application active : trait corail (12 × 3 px) sous l'icône. Autres applications ouvertes : point gris de 4 px.
 - **Séparateurs** posés par l'utilisateur : clic droit sur une icône › « Ajouter un séparateur après » ; clic sur un séparateur pour le retirer.
 - Une application ouverte non épinglée apparaît après un séparateur automatique, tant qu'elle tourne.
+- **Aperçus des fenêtres** (validé, ADR 0016) : le pointeur reste 400 ms sur l'icône d'une application qui a au moins deux fenêtres, et un panneau s'ouvre au-dessus, centré sur l'icône et gardé dans l'écran ; il se ferme 250 ms après que le pointeur a quitté l'icône et le panneau, ou tout de suite à un clic, un menu ou un glisser. Une carte par fenêtre : titre sur une ligne, image en direct (miniature de Windows, entière, sans déformation) et point corail pour la fenêtre au premier plan. Un clic sur une carte amène sa fenêtre devant, la croix (au survol) demande à cette seule fenêtre de se fermer. Les cartes rétrécissent de 220 à 140 px ; si elles ne tiennent pas dans l'écran, le panneau montre la liste des titres. Maquette : `docs/mockups/berth-dock-previews.html`.
 - « Mouvement réduit » de Windows : pas de transition.
 
 Écarté par le propriétaire : icônes de 44 ou 36 px, icônes brutes dans une coque translucide, application active qui s'élargit avec son nom, icônes serrées, et les solutions sans dock (applis dans la barre, rail au bord, palette seule).

@@ -28,6 +28,7 @@ use tauri::{AppHandle, Manager};
 
 use super::DOCKS;
 use crate::app::{self, Shared};
+use crate::preview;
 
 /// Whether `cursor` (physical screen pixels) lies on `shell`.
 ///
@@ -69,8 +70,21 @@ pub struct Reveal {
     /// The dock's strip, which spans its screen's width and ends at its bottom edge: all
     /// that `reveal_step` reads of the screen.
     pub screen: Rect,
-    /// The dock window's hover rectangle.
+    /// The dock window's hover rectangle, from the top of a preview panel open over it
+    /// ([`held_hover`]).
     pub hover: Rect,
+}
+
+/// Where the dock's `hover` rectangle starts for the reveal while the preview `panel` is
+/// open on its screen: at the panel's top, so that the pointer on the panel does not
+/// hide the dock under it.
+pub fn held_hover(hover: Rect, panel: Option<Rect>) -> Rect {
+    let top = panel.map_or(hover.y, |panel| panel.y.min(hover.y));
+    Rect {
+        y: top,
+        h: hover.y + hover.h - top,
+        ..hover
+    }
 }
 
 /// The reveal to post for the cursor at `cursor`, with the monitor of its dock, if it
@@ -95,8 +109,9 @@ static SHOWN: AtomicBool = AtomicBool::new(false);
 static REVEAL: Mutex<Option<Reveal>> = Mutex::new(None);
 
 /// Reads the cursor against each dock's shell and lets each dock window pass clicks
-/// through while the cursor is off its shell. Main thread only; also called after the
-/// docks close, to stop the watch from posting.
+/// through while the cursor is off its shell, then tells the preview panel where the
+/// cursor is. Main thread only; also called after the docks close, to stop the watch from
+/// posting.
 ///
 /// The style is set each time rather than compared to a cached flag:
 /// [`berth_shell::set_click_through`] reads the live extended style and writes only on
@@ -104,10 +119,18 @@ static REVEAL: Mutex<Option<Reveal>> = Mutex::new(None);
 pub(super) fn apply(app: &AppHandle) {
     let cursor = berth_shell::cursor_position();
     let asked = app.state::<Shared>().lock().dock_reveal();
-    let (shown, watch) = DOCKS.with_borrow(|docks| {
+    // Read first: the docks and the panel are never borrowed together.
+    let hovered = preview::hovered_on();
+    let panel = asked
+        .as_ref()
+        .and_then(|asked| preview::shown_on(&asked.monitor));
+    let (shown, watch, on_shell) = DOCKS.with_borrow(|docks| {
+        let mut on_shell = false;
         for dock in &docks.windows {
             let shell = dock.shell_screen(dock.scale(app));
             berth_shell::set_click_through(dock.handle, click_through(cursor, shell));
+            on_shell |=
+                hovered.as_ref() == Some(&dock.placement.monitor) && cursor_on_shell(cursor, shell);
         }
         let watch = asked.and_then(|asked| {
             let dock = docks.get(&asked.monitor)?;
@@ -115,14 +138,15 @@ pub(super) fn apply(app: &AppHandle) {
                 monitor: asked.monitor,
                 revealed: asked.revealed,
                 screen: dock.placement.reserve,
-                hover: dock.placement.hover_rect,
+                hover: held_hover(dock.placement.hover_rect, panel),
             })
         });
         let shown = docks.windows.iter().any(|dock| dock.placement.visible);
-        (shown, watch)
+        (shown, watch, on_shell)
     });
     SHOWN.store(shown, Ordering::SeqCst);
     *REVEAL.lock().unwrap_or_else(PoisonError::into_inner) = watch;
+    preview::cursor(app, cursor, on_shell);
 }
 
 /// Records the reveal `on` of `monitor`'s dock in the core and, when it changes, syncs
@@ -272,5 +296,41 @@ mod tests {
         assert_eq!(reveal_change(&mut watch, (1900, 2159)), None);
         assert_eq!(reveal_change(&mut watch, (1900, 2000)), None);
         assert_eq!(reveal_change(&mut watch, (1900, 1994)), Some((a(), false)));
+    }
+
+    #[test]
+    fn an_open_panel_holds_the_reveal() {
+        let hover = Rect {
+            x: 1768,
+            y: 1995,
+            w: 304,
+            h: 165,
+        };
+        let panel = Rect {
+            x: 1635,
+            y: 1820,
+            w: 570,
+            h: 230,
+        };
+        let watched = |panel| {
+            Some(Reveal {
+                monitor: MonitorId("a".into()),
+                revealed: true,
+                screen: Rect {
+                    x: 0,
+                    y: 2075,
+                    w: 3840,
+                    h: 85,
+                },
+                hover: held_hover(hover, panel),
+            })
+        };
+        let ended = Some((MonitorId("a".into()), false));
+        assert_eq!(reveal_change(&mut watched(Some(panel)), (1900, 1900)), None);
+        assert_eq!(
+            reveal_change(&mut watched(Some(panel)), (1900, 1819)),
+            ended
+        );
+        assert_eq!(reveal_change(&mut watched(None), (1900, 1900)), ended);
     }
 }

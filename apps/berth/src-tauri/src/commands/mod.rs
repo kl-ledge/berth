@@ -8,9 +8,9 @@
 //! Here: the snapshot, the settings window, start with Windows, quitting, and looking
 //! for and installing Berth's own update. The tiles are
 //! in [`widgets`], the context menus in [`menu`], the bar in [`bar`], the control center in
-//! [`control`], the dock in [`dock`], the file manager in [`files`], the notification area
-//! and the active application in [`tray`], the session in [`session`], the search panel in
-//! [`search`], the window placement in [`placement`], the aircraft settings in
+//! [`control`], the dock in [`dock`], its window previews in [`preview`], the file manager
+//! in [`files`], the notification area and the active application in [`tray`], the session
+//! in [`session`], the search panel in [`search`], the window placement in [`placement`], the aircraft settings in
 //! [`aircraft`], the League of Legends settings in [`lol`].
 //!
 //! [`app::intent`]: crate::app::intent
@@ -23,6 +23,7 @@ pub mod files;
 pub mod lol;
 pub mod menu;
 pub mod placement;
+pub mod preview;
 pub mod search;
 pub mod session;
 pub mod tray;

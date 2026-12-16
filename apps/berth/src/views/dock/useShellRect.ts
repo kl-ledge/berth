@@ -1,23 +1,14 @@
 import { useEffect } from "react";
 import { intents, type ReportStamp, type ShellRect } from "../../lib/ipc";
 import { send } from "../bar/send";
-
-/** This document's session: a reloaded view draws another, which Rust always hears. */
-const SESSION = crypto.randomUUID();
-let counted = 0;
-
-/** The stamp of this document's next report. */
-function nextStamp(): ReportStamp {
-  counted += 1;
-  return { session: SESSION, seq: counted };
-}
+import { nextStamp } from "./stamp";
 
 /**
  * Makes a scheduler that measures the shell and reports its rectangle at the next
  * animation frame: however many times it is called within a frame, it measures once, and
  * it reports only a rectangle that differs from the one reported last, with a stamp
  * ({@link ReportStamp}): reports may reach Rust out of order, and Rust keeps the one
- * counted last. The count is the document's, shared by every scheduler.
+ * counted last. The count is the document's ({@link nextStamp}), shared by every scheduler.
  * @param measure - Reads the shell's rectangle now.
  * @param report - Sends a changed rectangle and its stamp.
  * @param frame - Runs a callback at the next frame; `requestAnimationFrame` by default.

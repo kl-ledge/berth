@@ -5,7 +5,8 @@
 //! has not seen yet, and gives the core the running apps and the key in front. [`Running`]
 //! keeps what was read, each icon as a `data:` URL handed out by [`icon`] like the tray's,
 //! and the icons of the pinned apps, read at start and when an app is pinned. The window
-//! ids of the dock's window list come from the last [`Running::list`], never a raw handle.
+//! ids of the dock's window list come from the last [`Running::list`], those of the preview
+//! panel from the last [`Running::list_preview`], never a raw handle.
 //! It decides neither the dock's order nor what a click does: the core and
 //! [`actions`] do.
 //!
@@ -29,8 +30,12 @@ use tauri::{AppHandle, Manager};
 
 use crate::app::{sync_and_publish_later, Shared};
 use crate::png::{png_data_url, png_id};
+use crate::preview;
 use actions::active_key;
-pub use actions::{click, close, listed_window, windows};
+pub use actions::{
+    click, close, identity, listed_window, number_preview, preview_windows, previewed_window,
+    window_count, windows, ListedWindow,
+};
 use worker::Job;
 pub use worker::{refresh, refresh_pinned, start};
 
@@ -99,6 +104,11 @@ struct Running {
     given: Option<(Vec<RunningApp>, Option<AppKey>)>,
     /// The last window list: ids and their windows.
     listed: Vec<(u32, WindowHandle)>,
+    /// The last window list of the preview panel, apart from `listed` so that neither
+    /// makes the other's ids stale.
+    previewed: Vec<(u32, WindowHandle)>,
+    /// Every window seen in the taskbar that still exists, in the order they were first seen.
+    seen: Vec<WindowHandle>,
     /// The id the next listed window gets; ids are never reused.
     next_id: u32,
 }
@@ -166,20 +176,64 @@ impl Running {
 
     /// Replaces the window list with `windows`, giving each a new id.
     fn list(&mut self, windows: &[WindowHandle]) -> Vec<u32> {
-        self.listed = windows
+        self.listed = self.number(windows);
+        self.listed.iter().map(|&(id, _)| id).collect()
+    }
+
+    /// Gives each of `windows` a new id.
+    fn number(&mut self, windows: &[WindowHandle]) -> Vec<(u32, WindowHandle)> {
+        windows
             .iter()
             .map(|&window| {
                 self.next_id = self.next_id.wrapping_add(1);
                 (self.next_id, window)
             })
-            .collect();
-        self.listed.iter().map(|&(id, _)| id).collect()
+            .collect()
+    }
+
+    /// Replaces the preview panel's window list with `windows`, giving each a new id.
+    fn list_preview(&mut self, windows: &[WindowHandle]) -> Vec<u32> {
+        self.previewed = self.number(windows);
+        self.previewed.iter().map(|&(id, _)| id).collect()
+    }
+
+    /// The window `id` names in the last preview list.
+    fn previewed(&self, id: u32) -> Option<WindowHandle> {
+        window_of(&self.previewed, id)
+    }
+
+    /// Records the taskbar windows open now: a new one goes last. One that left the list
+    /// keeps its place while it `exists`: it may only be on another virtual desktop, or a
+    /// suspended Store window, and come back.
+    fn see(&mut self, windows: &[WindowHandle], exists: impl Fn(WindowHandle) -> bool) {
+        self.seen
+            .retain(|seen| windows.contains(seen) || exists(*seen));
+        for window in windows {
+            if !self.seen.contains(window) {
+                self.seen.push(*window);
+            }
+        }
+    }
+
+    /// `windows` in the order they were first seen, those never seen last.
+    fn first_seen_order(&self, windows: &[WindowHandle]) -> Vec<WindowHandle> {
+        let mut ordered = windows.to_vec();
+        ordered.sort_by_key(|window| {
+            let rank = self.seen.iter().position(|seen| seen == window);
+            rank.unwrap_or(usize::MAX)
+        });
+        ordered
     }
 
     /// The window `id` names in the last list.
     fn listed(&self, id: u32) -> Option<WindowHandle> {
-        self.listed.iter().find(|&&(i, _)| i == id).map(|&(_, w)| w)
+        window_of(&self.listed, id)
     }
+}
+
+/// The window `id` names in `list`.
+fn window_of(list: &[(u32, WindowHandle)], id: u32) -> Option<WindowHandle> {
+    list.iter().find(|&&(i, _)| i == id).map(|&(_, w)| w)
 }
 
 /// The [`Running`] record and the worker's queue, as managed state.
@@ -196,6 +250,7 @@ impl RunningState {
 
 /// Reads the taskbar windows, and the name and icon of each application not seen yet,
 /// then gives the core the running apps and the key in front; publishes when they changed.
+/// An open preview panel reads its windows again each time.
 /// Worker only. An application whose name cannot be read is not remembered, so that the
 /// next reading tries again.
 pub(super) fn read_running(app: &AppHandle) {
@@ -211,8 +266,10 @@ pub(super) fn read_running(app: &AppHandle) {
             Some((g.key, info.name, png))
         })
         .collect();
+    let open: Vec<WindowHandle> = groups.iter().flat_map(|g| g.windows.clone()).collect();
     let given = {
         let mut running = state.running();
+        running.see(&open, berth_shell::is_window);
         for (key, name, png) in read {
             running.learn(key, name, png.as_deref());
         }
@@ -223,10 +280,17 @@ pub(super) fn read_running(app: &AppHandle) {
         }
         let given = (running.apps(&groups), active_key(&groups, running.front));
         if running.given.as_ref() == Some(&given) {
-            return;
+            None
+        } else {
+            running.given = Some(given.clone());
+            Some(given)
         }
-        running.given = Some(given.clone());
-        given
+    };
+    // Even when the core learns nothing: a window may have replaced another, or only a
+    // title have changed.
+    preview::relist_later(app);
+    let Some(given) = given else {
+        return;
     };
     {
         let shared = app.state::<Shared>();

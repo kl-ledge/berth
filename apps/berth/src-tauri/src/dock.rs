@@ -45,10 +45,13 @@ use berth_shell::WindowHandle;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::log;
+use crate::preview::{self, content};
 use crate::windows::place;
 use changes::{dock_changes, DockChange};
 use glass::DockGlass;
 pub use glass::{glass_on, retheme, set_shell, ShellRect};
+pub(crate) use pointer::cursor_on_shell;
+use report::PointerMessages;
 pub use report::ReportStamp;
 
 thread_local! {
@@ -78,6 +81,8 @@ struct DockWindow {
     slide: Slide,
     /// When the slide last stepped; `None` while it stands still.
     clock: Option<Instant>,
+    /// The order of its view's pointer messages.
+    pointer: PointerMessages,
 }
 
 /// Opens, moves, shows, hides and closes the dock windows so that they match `layout`,
@@ -112,6 +117,13 @@ fn sync_one(app: &AppHandle, placement: &DockPlacement) {
     let previous = DOCKS.with_borrow(|docks| docks.get(monitor).map(|d| d.placement.clone()));
     let changes = dock_changes(previous.as_ref(), placement);
     with_dock(monitor, |dock| dock.placement = placement.clone());
+    // The panel stands above an icon: it goes with the dock, and does not follow it.
+    if changes
+        .iter()
+        .any(|c| matches!(c, DockChange::Hide | DockChange::Place(_)))
+    {
+        preview::dismiss_on(app, monitor);
+    }
     for change in changes {
         match change {
             DockChange::Create => create(app, placement.clone()),
@@ -129,19 +141,75 @@ fn sync_one(app: &AppHandle, placement: &DockPlacement) {
 /// menu is open. Only a dock menu sends `true`.
 pub const DOCK_MENU_EVENT: &str = "dock-menu";
 
-/// Tells every dock view whether `open` (a dock menu is shown). Only the dock under the
-/// pointer shows a name pill, the others ignore it.
+/// Event that tells the dock view the preview panel is shown (`true`) or hidden (`false`):
+/// it stands where the name pill does.
+pub const DOCK_PREVIEW_EVENT: &str = "dock-preview";
+
+/// Tells every dock view whether `open` (a dock menu is shown), and keeps the preview panel
+/// closed meanwhile. Only the dock under the pointer shows a name pill, the others ignore it.
 pub fn menu_open(app: &AppHandle, open: bool) {
+    preview::block(app, open);
+    tell(app, DOCK_MENU_EVENT, open);
+}
+
+/// Tells every dock view whether the preview panel is shown.
+pub fn preview_open(app: &AppHandle, open: bool) {
+    tell(app, DOCK_PREVIEW_EVENT, open);
+}
+
+/// Sends `event` with `on` to every dock view.
+fn tell(app: &AppHandle, event: &str, on: bool) {
     for label in labels() {
-        if let Err(e) = app.emit_to(label.as_str(), DOCK_MENU_EVENT, open) {
-            log::line(&format!("dock menu: {e}"));
+        if let Err(e) = app.emit_to(label.as_str(), event, on) {
+            log::line(&format!("{event}: {e}"));
         }
     }
 }
 
-/// Closes every dock window. Main thread only.
+/// The dock view `label` reports the app under the pointer, `None` between two icons, in a
+/// message stamped `stamp`: one sent before the last taken from that dock is dropped. It
+/// counts only with the cursor on that dock's shell now ([`content::accepted`]), and while
+/// the dock is asked to be shown: one held on its way out would get a panel that the cursor
+/// watch, asleep with every dock hidden, never closes. Main thread only.
+pub fn hover(app: &AppHandle, label: &str, hover: Option<content::Hover>, stamp: ReportStamp) {
+    let cursor = berth_shell::cursor_position();
+    let read = DOCKS.with_borrow_mut(|docks| {
+        let dock = docks.sender(label, stamp)?;
+        let monitor = dock.placement.monitor.clone();
+        let scale = dock.scale(app);
+        let shell = dock.shell_screen(scale).filter(|_| dock.placement.visible);
+        let target = content::accepted(hover, cursor, shell).map(|hover| preview::Target {
+            key: hover.key,
+            monitor: monitor.clone(),
+            center_x: dock.at().x + (hover.center * scale).round() as i32,
+        });
+        Some((monitor, target))
+    });
+    if let Some((monitor, target)) = read {
+        preview::hover(app, &monitor, target);
+    }
+}
+
+/// The dock view `label` asks to close the preview panel, in a message stamped `stamp` that
+/// counts among its hovers: one sent before it no longer brings the panel back. Main thread
+/// only.
+pub fn dismiss_preview(app: &AppHandle, label: &str, stamp: ReportStamp) {
+    let counts = DOCKS.with_borrow_mut(|docks| docks.sender(label, stamp).is_some());
+    if counts {
+        preview::dismiss(app);
+    }
+}
+
+/// Checks the cursor against the docks and the preview panel ([`mod@pointer`]), after the
+/// panel changed under a still cursor. Main thread only.
+pub fn check_cursor(app: &AppHandle) {
+    pointer::apply(app);
+}
+
+/// Closes the preview panel and every dock window. Main thread only.
 pub fn close(app: &AppHandle) {
     slide::stop();
+    preview::destroy(app);
     let closed = DOCKS.with_borrow_mut(|docks| std::mem::take(&mut docks.windows));
     for dock in closed {
         let label = dock.label.clone();
@@ -154,6 +222,7 @@ pub fn close(app: &AppHandle) {
 
 /// Closes the dock window of `monitor`, its plate with it.
 fn close_one(app: &AppHandle, monitor: &MonitorId) {
+    preview::dismiss_on(app, monitor);
     let closed = DOCKS.with_borrow_mut(|docks| {
         let at = docks
             .windows
@@ -190,6 +259,7 @@ fn create(app: &AppHandle, placement: DockPlacement) {
             handle,
             slide: Slide::settled(!placement.visible),
             clock: None,
+            pointer: PointerMessages::default(),
             placement,
             glass: DockGlass::default(),
         });
@@ -218,6 +288,13 @@ impl Docks {
 
     fn by_label(&mut self, label: &str) -> Option<&mut DockWindow> {
         self.windows.iter_mut().find(|dock| dock.label == label)
+    }
+
+    /// The dock `label` that sent a pointer message stamped `stamp`, when it counts: `None`
+    /// for one that comes before the last taken from that dock.
+    fn sender(&mut self, label: &str, stamp: ReportStamp) -> Option<&mut DockWindow> {
+        let dock = self.by_label(label)?;
+        dock.pointer.take(stamp).then_some(dock)
     }
 }
 

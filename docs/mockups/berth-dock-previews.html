@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berth, aperçus des fenêtres du dock (maquette)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+/* Tokens: apps/berth/src/styles/tokens.css, as in berth-clock-panel.html. */
+.dark  { --card:#2c2924; --raise:#35312d; --ink:#f3eee6; --ink2:#a09a93; --line2:#f3eee62b; --coral:#f27a63; --drop:0 20px 40px -12px rgba(0,0,0,.7); --wall:linear-gradient(160deg,#3a2f28,#16130f 70%); }
+.light { --card:#fffefb; --raise:#e9e5df; --ink:#251e14; --ink2:#70685c; --line2:#251e1433; --coral:#d6543d; --drop:0 20px 40px -12px rgba(37,30,20,.25); --wall:linear-gradient(160deg,#efe4d6,#cdbfae 70%); }
+
+body { margin:0; padding:24px; background:#141210; color:#f3eee6; font-family:'Geist',system-ui,sans-serif; font-size:13px; line-height:20px; }
+h1 { font-size:16px; font-weight:600; margin:0 0 4px; }
+p.note { margin:0 0 16px; color:#a09a93; max-width:860px; }
+figure { margin:0; }
+figcaption { margin-bottom:8px; color:#a09a93; }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:default; }
+button:focus { outline:none; }
+button:focus-visible { outline:2px solid var(--coral,#f27a63); outline-offset:2px; }
+.scenes { display:flex; flex-wrap:wrap; gap:24px; }
+.options { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 20px; }
+.options button { min-width:32px; height:28px; padding:0 10px; border-radius:8px; background:#2c2924; }
+.options button[aria-pressed="true"] { background:#f27a63; color:#250e0a; font-weight:600; }
+
+.screen { position:relative; width:860px; height:400px; overflow:hidden; border-radius:10px; background:var(--wall); color:var(--ink); }
+.status { position:absolute; left:16px; top:12px; color:var(--ink2); }
+
+/* Dock: dock.css, opaque surface. */
+.dock { position:absolute; left:0; right:0; bottom:10px; display:flex; justify-content:center; pointer-events:none; }
+.shell { pointer-events:auto; box-sizing:border-box; height:58px; display:flex; align-items:flex-end; gap:12px; padding:0 16px 13px; border-radius:22px; background:var(--card); box-shadow:0 0 0 1px var(--line2),0 14px 34px -12px rgba(0,0,0,.75); }
+.dk { position:relative; flex:none; width:32px; height:32px; transition:width .1s linear,height .1s linear; }
+.dk svg { display:block; width:100%; height:100%; }
+.tip { position:absolute; left:50%; top:-34px; transform:translateX(-50%); padding:2px 10px; border-radius:8px; background:var(--card); box-shadow:0 0 0 1px var(--line2); font-size:12px; font-weight:500; white-space:nowrap; opacity:0; pointer-events:none; transition:opacity .15s ease; }
+.dk:hover .tip { opacity:1; }
+.screen[data-open] .tip { opacity:0; }
+.dot { position:absolute; left:50%; bottom:-9px; width:4px; height:4px; margin-left:-2px; border-radius:2px; background:var(--ink2); }
+.dk[data-on="true"] .dot { width:12px; height:3px; margin-left:-6px; background:var(--coral); }
+
+/* Preview panel: the material of .berth-panel (bar.css). */
+.panel { position:absolute; bottom:88px; box-sizing:border-box; padding:6px; display:flex; gap:2px; border-radius:16px; background:var(--card); border:1px solid var(--line2); box-shadow:var(--drop); }
+.panel[hidden] { display:none; }
+.card { position:relative; box-sizing:border-box; width:var(--w); border-radius:10px; }
+.card:hover { background:var(--raise); }
+.pick { display:block; box-sizing:border-box; width:100%; padding:6px 8px 8px; text-align:left; border-radius:10px; }
+.head { display:flex; align-items:center; gap:6px; height:24px; margin-bottom:4px; font-size:12px; }
+.card:hover .head { padding-right:26px; }
+.front { flex:none; width:6px; height:6px; border-radius:3px; background:var(--coral); }
+.title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* Windows draws the live image here: square corners, nothing over it. */
+.shot { display:flex; align-items:center; justify-content:center; width:100%; aspect-ratio:16/10; }
+.shot > svg { display:block; max-width:100%; max-height:100%; }
+/* A hairline just outside the image, so that a white page stands off the light card. */
+.shot:not(.none) > svg { outline:1px solid var(--line2); }
+.shot.none { background:color-mix(in srgb,var(--ink) 6%,transparent); }
+.shot.none svg { width:36px; height:36px; }
+.x { position:absolute; right:6px; top:6px; width:24px; height:24px; display:grid; place-items:center; border-radius:7px; opacity:0; }
+.card:hover .x, .row:hover .x, .x:focus-visible { opacity:1; }
+.x:hover { background:var(--coral); color:var(--card); }
+.x svg { width:14px; height:14px; }
+
+/* Too many windows for one row: titles only. */
+.panel[data-list] { flex-direction:column; width:300px; }
+.row { position:relative; border-radius:8px; }
+.row:hover { background:var(--raise); }
+.row .pick { display:flex; align-items:center; gap:8px; height:30px; padding:0 34px 0 10px; border-radius:8px; }
+.row .x { top:3px; }
+
+.legend { margin-top:20px; padding-left:18px; color:#a09a93; max-width:860px; }
+.legend li { margin-bottom:4px; }
+@keyframes play { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+.play { transform-box:fill-box; transform-origin:left; animation:play 12s linear infinite; }
+@media (prefers-reduced-motion:reduce) { .play { animation:none; } .dk, .tip { transition:none; } }
+</style>
+</head>
+<body>
+<h1>Aperçus des fenêtres du dock</h1>
+<p class="note">Laisse la souris 400 ms sur Navigateur ou Éditeur : le panneau s'ouvre. Fichiers n'a qu'une fenêtre et Terminal aucune : seul leur nom s'affiche. Les fenêtres et les icônes sont factices.</p>
+<div class="options" role="group" aria-label="Fenêtres du navigateur">
+  <span>Fenêtres du navigateur :</span>
+  <button data-count="2" aria-pressed="true">2</button>
+  <button data-count="3" aria-pressed="false">3</button>
+  <button data-count="5" aria-pressed="false">5</button>
+  <button data-count="8" aria-pressed="false">8</button>
+</div>
+<div class="scenes">
+  <figure><figcaption>Sombre</figcaption><div class="screen dark" data-scene></div></figure>
+  <figure><figcaption>Clair</figcaption><div class="screen light" data-scene></div></figure>
+</div>
+<ul class="legend">
+  <li>Point corail : la fenêtre au premier plan. Un clic sur une carte amène sa fenêtre devant et ferme le panneau.</li>
+  <li>Croix au survol d'une carte : ferme cette seule fenêtre. Le panneau se ferme s'il en reste moins de deux.</li>
+  <li>L'image est dessinée par Windows : coins droits, entière, jamais déformée. Un fin liseré l'entoure, pour qu'une page blanche se détache en thème clair. La fenêtre étroite (3 fenêtres) garde donc ses proportions.</li>
+  <li>Sans image fournie par Windows, la carte montre l'icône de l'application (seconde fenêtre de l'éditeur).</li>
+  <li>5 fenêtres : les cartes rétrécissent. 8 fenêtres : elles ne tiennent plus dans cet écran étroit, le panneau passe à la liste des titres. Un vrai écran en accepte davantage.</li>
+  <li>Le panneau se ferme 250 ms après la sortie de la souris, ou tout de suite au clic sur l'icône ou au clic droit.</li>
+</ul>
+
+<script>
+const OPEN_MS = 400, LEAVE_MS = 250, CARD_MAX = 220, CARD_MIN = 140, GAP = 2, PAD = 7, EDGE = 8;
+
+const ICONS = {
+  web: '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#3f7fd6"/><circle cx="16" cy="16" r="9" fill="none" stroke="#fff" stroke-width="2"/><path d="M7 16h18M16 7c-6 6-6 12 0 18M16 7c6 6 6 12 0 18" fill="none" stroke="#fff" stroke-width="1.6"/></svg>',
+  code: '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#6a55c9"/><path d="M12 10l-6 6 6 6M20 10l6 6-6 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  files: '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#d99a2b"/><path d="M7 11h7l2 3h9v9H7z" fill="#fff"/></svg>',
+  term: '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#3b3a38"/><path d="M8 11l5 5-5 5M16 22h8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+const lines = (n, x, y, step, color, widths) => Array.from({ length: n }, (_, i) => `<rect x="${x}" y="${y + i * step}" width="${widths[i % widths.length]}" height="5" rx="2" fill="${color}"/>`).join("");
+const browser = (body, w = 320) => `<svg viewBox="0 0 ${w} 200"><rect width="${w}" height="200" fill="#fff"/><rect width="${w}" height="26" fill="#dfe3ea"/><rect x="8" y="6" width="${w * 0.3}" height="20" rx="5" fill="#fff"/><rect x="8" y="32" width="${w - 16}" height="12" rx="6" fill="#eef0f4"/>${body}</svg>`;
+const SHOTS = {
+  mail: browser(`<rect x="8" y="52" width="56" height="18" rx="9" fill="#c9dcf8"/>${lines(5, 8, 82, 16, "#d5d9e0", [48, 40, 52])}${lines(9, 80, 56, 16, "#c3c8d1", [220, 190, 228, 170])}`),
+  repo: browser(`<rect y="50" width="320" height="22" fill="#24292f"/>${lines(7, 16, 84, 16, "#c3c8d1", [180, 150, 190])}<rect x="226" y="84" width="80" height="60" rx="4" fill="#e6f0e8"/><rect x="226" y="152" width="80" height="8" rx="4" fill="#4c9a5f"/>`),
+  narrow: browser(`<circle cx="60" cy="84" r="20" fill="#f3b94d"/>${lines(5, 18, 120, 14, "#c3c8d1", [84, 60, 74])}`, 120),
+  video: browser('<rect x="8" y="52" width="210" height="118" fill="#1d1b22"/><path d="M100 96l30 16-30 16z" fill="#fff"/><rect x="8" y="166" width="210" height="4" fill="#555"/><rect class="play" x="8" y="166" width="210" height="4" fill="#e0483a"/>' + lines(7, 230, 56, 17, "#c3c8d1", [80, 60, 74])),
+  docs: browser(`<rect x="70" y="52" width="180" height="148" fill="#f7f8fa"/>${lines(8, 86, 66, 16, "#c3c8d1", [148, 136, 144, 90])}`),
+  code: `<svg viewBox="0 0 320 200"><rect width="320" height="200" fill="#1f1d2b"/><rect width="64" height="200" fill="#292639"/>${lines(8, 10, 16, 16, "#4a4660", [44, 34, 40])}${lines(5, 80, 16, 32, "#8f7be8", [60, 90, 70])}${lines(5, 96, 32, 32, "#5f9f8f", [150, 110, 170])}</svg>`,
+};
+const WEB = [
+  ["Boîte de réception – Navigateur", "mail"], ["kruril/berth : Pull requests – Navigateur", "repo"], ["Météo – Navigateur", "narrow"],
+  ["Vidéo en cours de lecture – Navigateur", "video"], ["Documentation – Navigateur", "docs"], ["Agenda – Navigateur", "docs"],
+  ["Recherche – Navigateur", "repo"], ["Notes de version – Navigateur", "docs"],
+];
+let count = 2;
+const scenes = [];
+
+function scene(screen) {
+  screen.innerHTML = '<div class="status" aria-live="polite"></div><div class="panel" role="group" hidden></div><div class="dock"><div class="shell" role="toolbar" aria-label="Dock"></div></div>';
+  const panel = screen.querySelector(".panel"), shell = screen.querySelector(".shell"), status = screen.querySelector(".status");
+  let apps, front, opened = null, openTimer, leaveTimer;
+
+  function reset() {
+    let id = 0;
+    const win = ([title, shot]) => ({ id: ++id, title, shot });
+    apps = [
+      { key: "files", name: "Fichiers", windows: [win(["Documents", null])] },
+      { key: "web", name: "Navigateur", windows: WEB.slice(0, count).map(win) },
+      { key: "code", name: "Éditeur", windows: [["dock.rs – berth – Éditeur", "code"], ["README.md – ledge – Éditeur", null]].map(win) },
+      { key: "term", name: "Terminal", windows: [] },
+    ];
+    front = apps[1].windows[0].id;
+    close();
+    drawDock();
+  }
+  const owner = (id) => apps.find((a) => a.windows.some((w) => w.id === id));
+  const say = (text) => { status.textContent = text; };
+
+  function drawDock() {
+    shell.replaceChildren(...apps.map((app) => {
+      const b = document.createElement("button");
+      b.className = "dk";
+      b.dataset.key = app.key;
+      b.dataset.on = String(owner(front) === app);
+      b.setAttribute("aria-label", app.name);
+      b.innerHTML = `${ICONS[app.key]}<span class="tip">${app.name}</span>${app.windows.length ? '<span class="dot"></span>' : ""}`;
+      b.onpointerenter = () => enter(app);
+      b.onpointerleave = leave;
+      b.onclick = () => { close(); say(`Clic sur ${app.name} : comportement actuel du dock`); };
+      b.oncontextmenu = (e) => { e.preventDefault(); close(); say(`Clic droit sur ${app.name} : menu actuel`); };
+      return b;
+    }));
+  }
+  function marks() {
+    for (const b of shell.children) {
+      const app = apps.find((a) => a.key === b.dataset.key);
+      b.dataset.on = String(owner(front) === app);
+      if (!app.windows.length) b.querySelector(".dot")?.remove();
+    }
+  }
+  function enter(app) {
+    clearTimeout(openTimer); clearTimeout(leaveTimer);
+    if (app.windows.length < 2) { if (opened) leave(); return; }
+    if (opened) open(app); else openTimer = setTimeout(() => open(app), OPEN_MS);
+  }
+  function leave() {
+    clearTimeout(openTimer); clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(close, LEAVE_MS);
+  }
+  function close() {
+    clearTimeout(openTimer); clearTimeout(leaveTimer);
+    opened = null; panel.hidden = true; delete screen.dataset.open;
+  }
+  function open(app) {
+    opened = app; panel.hidden = false; screen.dataset.open = "";
+    panel.setAttribute("aria-label", `Fenêtres de ${app.name}`);
+    const n = app.windows.length;
+    const room = screen.clientWidth - 2 * EDGE - 2 * PAD - GAP * (n - 1);
+    const width = Math.min(CARD_MAX, Math.floor(room / n));
+    const list = width < CARD_MIN;
+    panel.toggleAttribute("data-list", list);
+    panel.style.setProperty("--w", `${width}px`);
+    panel.replaceChildren(...app.windows.map((w) => {
+      const card = document.createElement("div");
+      card.className = list ? "row" : "card";
+      const pick = document.createElement("button");
+      pick.className = "pick";
+      const mark = w.id === front ? '<span class="front"></span>' : "";
+      const head = `${mark}<span class="title"></span>`;
+      const shot = w.shot ? `<span class="shot">${SHOTS[w.shot]}</span>` : `<span class="shot none">${ICONS[app.key]}</span>`;
+      pick.innerHTML = list ? head : `<span class="head">${head}</span>${shot}`;
+      pick.querySelector(".title").textContent = w.title;
+      pick.onclick = () => { front = w.id; marks(); close(); say(`Au premier plan : ${w.title}`); };
+      const x = document.createElement("button");
+      x.className = "x"; x.innerHTML = CROSS;
+      x.setAttribute("aria-label", `Fermer ${w.title}`);
+      x.onclick = () => {
+        app.windows = app.windows.filter((o) => o !== w);
+        if (front === w.id) front = app.windows[0]?.id;
+        marks(); say(`Fermée : ${w.title}`);
+        if (app.windows.length < 2) close(); else open(app);
+      };
+      card.append(pick, x);
+      return card;
+    }));
+    const icon = shell.querySelector(`[data-key="${app.key}"]`).getBoundingClientRect();
+    const left = icon.left + icon.width / 2 - screen.getBoundingClientRect().left - panel.offsetWidth / 2;
+    panel.style.left = `${Math.max(EDGE, Math.min(left, screen.clientWidth - EDGE - panel.offsetWidth))}px`;
+  }
+  panel.onpointerenter = () => clearTimeout(leaveTimer);
+  panel.onpointerleave = leave;
+
+  // Magnifier: magnify.ts (reach 2.6 ranks, 32 to 52 px).
+  shell.onpointermove = (e) => {
+    const slots = [...shell.children], boxes = slots.map((s) => s.getBoundingClientRect());
+    let rank = slots.length;
+    for (const [i, b] of boxes.entries()) {
+      if (e.clientX < b.left) { rank = i; break; }
+      if (e.clientX < b.right) { rank = i + (e.clientX - b.left) / b.width; break; }
+    }
+    slots.forEach((s, i) => {
+      const f = Math.max(0, 1 - Math.abs(i + 0.5 - rank) / 2.6);
+      s.style.width = s.style.height = `${Math.round(32 * (1 + 0.625 * Math.sin((f * Math.PI) / 2)))}px`;
+    });
+  };
+  shell.onpointerleave = () => { for (const s of shell.children) s.style.width = s.style.height = ""; };
+  reset();
+  // Shown open at first, so that the page reads without a hover.
+  return { reset, show: () => open(apps[1]) };
+}
+
+for (const el of document.querySelectorAll("[data-scene]")) scenes.push(scene(el));
+const showAll = () => scenes.forEach((s) => { s.reset(); s.show(); });
+for (const b of document.querySelectorAll("[data-count]")) {
+  b.onclick = () => {
+    count = Number(b.dataset.count);
+    for (const o of document.querySelectorAll("[data-count]")) o.setAttribute("aria-pressed", String(o === b));
+    showAll();
+  };
+}
+showAll();
+</script>
+</body>
+</html>
