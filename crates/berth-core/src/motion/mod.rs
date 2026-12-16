@@ -1,12 +1,17 @@
 //! The motion contract: the durations, curves and frame values the views and the Rust
 //! frame loop share, and how much motion the user wants. Pure: it reads no clock and moves
 //! no window.
+//!
+//! `curve` holds the cubic-bezier curves, `tween` a timed move along one (with the
+//! interpolation helpers), and `rect_tween` a rectangle easing between two places.
 
 pub mod curve;
+pub mod rect_tween;
 pub mod tween;
 
 use crate::settings::Motion;
 pub use curve::{CubicBezier, EASE_BORN, EASE_IN, EASE_IN_SOFT, EASE_OUT, EASE_OUT_SOFT, EASE_POP};
+pub use rect_tween::RectTween;
 pub use tween::{cascade_delay_ms, lerp, lerp_rect, scale_about_center, Tween};
 
 /// How much a surface moves.

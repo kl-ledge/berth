@@ -7,13 +7,14 @@
 //! them together for one window; `step` says where a Win+arrow sends it; `edges` says which place each screen edge
 //! gives a dragged window, `drop` which place a pointer gives under Ctrl, `cells`
 //! cuts the free zone into the pieces drawn under Ctrl, and `drag` follows one
-//! drag. Nothing here touches Windows or Tauri, and nothing moves a window.
+//! drag; `glide` eases a placed window's rectangle to its zone (`Glide`, and `glides`: only under full motion). Nothing here touches Windows or Tauri, and nothing moves a window.
 
 mod cells;
 mod drag;
 mod drop;
 mod edges;
 mod frame;
+mod glide;
 mod plan;
 mod step;
 mod thirds;
@@ -24,6 +25,7 @@ pub use drag::{cancelled, DragTracker, SHARED_EDGE_DWELL_MS};
 pub use drop::{drop_zone, drop_zone_at, screen_at};
 pub use edges::{edge_px, zone_at, DragZone};
 pub use frame::{fixed_in, outer_for, screen_of};
+pub use glide::{glides, Glide};
 pub use plan::{place_frame, plan_move, Move, WindowState};
 pub use step::{step, Direction, Step};
 pub use thirds::Orientation;
