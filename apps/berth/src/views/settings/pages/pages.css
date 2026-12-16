@@ -189,6 +189,81 @@
   color: var(--at-ink2);
 }
 
+.berth-pitch {
+  margin: 0;
+  max-width: 56ch;
+  text-wrap: pretty;
+}
+
+/* A row that opens a web page: label left, detail and arrow right. */
+.berth-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 40px;
+  padding-block: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.berth-link:first-child {
+  border-radius: 11px 11px 0 0;
+}
+
+.berth-link:last-child {
+  border-radius: 0 0 11px 11px;
+}
+
+.berth-link:hover {
+  background: var(--at-raise);
+}
+
+.berth-link .berth-row-desc {
+  margin-left: auto;
+}
+
+.berth-link svg,
+.berth-fold summary svg {
+  flex: none;
+  fill: none;
+  stroke: var(--at-ink2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.berth-link:hover svg {
+  stroke: var(--at-coral);
+}
+
+/* The About page's credits, folded under their title. */
+.berth-fold summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  list-style: none;
+  color: var(--at-ink2);
+  cursor: default;
+}
+
+.berth-fold summary:hover {
+  color: var(--at-ink);
+}
+
+.berth-fold[open] summary svg {
+  transform: rotate(90deg);
+}
+
+.berth-fold > div {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+}
+
 /* The Windows page's list of shortcuts: label left, keys right (mockup `winKeys`). */
 .berth-keys {
   margin: 0;

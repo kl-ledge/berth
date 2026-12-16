@@ -24,6 +24,9 @@ export interface CardSize {
 /** A Windows Settings page the control center links to. */
 export type SystemPage = "sound" | "volumeMixer" | "network" | "bluetooth" | "notifications";
 
+/** A web page the About page links to; Rust holds the addresses. */
+export type WebLink = "source" | "releases" | "issues" | "openMeteo" | "adsbLol" | "adsbdb";
+
 /** A click on a notification icon. */
 export type TrayButton = "left" | "right" | "double";
 
@@ -297,6 +300,8 @@ export const intents = {
   readBrightness: () => invoke<void>("read_brightness"),
   /** Opens a Windows Settings page without waiting for it. */
   openSystemPage: (page: SystemPage) => invoke<void>("open_system_page", { page }),
+  /** Opens a web page of the About page in the default browser, without waiting for it. */
+  openWebLink: (link: WebLink) => invoke<void>("open_web_link", { link }),
   /** Pins the notification icon `key` to the bar, or moves it back to the overflow. */
   trayPin: (key: string, pinned: boolean) => invoke<void>("tray_pin", { key, pinned }),
   /** Sends a click to the notification icon `key`, at the cursor; an unknown key is ignored. */

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Page À propos de Berth</title>
+<meta name="claude:search" content="Maquette de la page À propos des réglages de Berth, pour quelqu'un qui découvre l'application. Deux propositions en taille réelle : tout sur une page, ou crédits repliés. On change le thème de Berth et l'état de la mise à jour, on défile et on déplie.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#FAF4F4,#14090C);--ink:light-dark(#14090C,#fff);--body:light-dark(#2A2024,#F3E9EA);--mut:light-dark(#6B5A5E,#B9A6AB);--card:light-dark(#fff,#1E0F14);--line:light-dark(#ECDCDD,#3A1820)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{min-width:0}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.page{max-width:900px;margin:auto;padding:24px max(4vw,16px) 56px}
+.page>header svg{height:34px;display:block}.sy-line{stroke:#F5333F}.sy-word{fill:var(--ink)}
+.page>h1,section>h2{font-family:"Space Grotesk",system-ui,sans-serif;color:var(--ink);letter-spacing:-.02em;margin:0}
+.page>h1{font-size:clamp(32px,5vw,44px);line-height:1.05;margin-top:28px}section>h2{font-size:22px}
+.page>p,section>p{margin:8px 0 0;max-width:66ch}
+.ctl{display:flex;flex-wrap:wrap;gap:4px 32px;margin:24px 0 8px;padding:8px 20px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.ctl fieldset{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;border:0;margin:0;padding:0;font-weight:600}
+.ctl label{display:flex;align-items:center;gap:6px;min-height:44px;font-weight:500}.ctl input{accent-color:#F5333F;width:20px;height:20px;margin:0}
+:focus-visible{outline:2px solid #F5333F;outline-offset:3px}
+section{padding:28px 0 0}.scroll{overflow-x:auto;margin-top:16px;border-radius:20px}
+.desk{width:max-content;padding:24px;border-radius:20px}
+.desk[data-berth=light]{--at-pane: #fbf7f1;--at-side: #f3efe9;--at-well: #efebe5;--at-bench: #e1dcd6;--at-card: #fffefb;--at-raise: #e9e5df;--at-field: #fffefb;--at-ink: #251e14;--at-ink2: #70685c;--at-line: #251e141c;--at-line2: #251e1433;--at-line3: #251e1461;--at-coral: #d6543d;--at-coral-ink: #ffffff;--at-warning-ink: #241005;--at-gap: 6px;background:linear-gradient(150deg,#e9dccb,#cfdad8)}
+.desk[data-berth=dark]{--at-pane: #221f1b;--at-side: #1e1b17;--at-well: #191612;--at-bench: #12100c;--at-card: #2c2924;--at-raise: #35312d;--at-field: #191612;--at-ink: #f3eee6;--at-ink2: #a09a93;--at-line: #f3eee617;--at-line2: #f3eee62b;--at-line3: #f3eee652;--at-coral: #f27a63;--at-coral-ink: #250e0a;--at-warning-ink: #1e1400;background:linear-gradient(150deg,#1d2430,#3a2a2c)}
+.page>footer{margin-top:32px;border-top:1px solid var(--line);padding-top:20px;color:var(--mut);font-size:14px}
+/* Berth: copied from apps/berth/src (settings.css, controls.css, pages.css) */
+/* The settings window, after docs/mockups/berth-proto.dc.html (dark) and
+   berth-proto-clair.dc.html (light): card 780 × 500, sidebar 208, groups radius 12. */
+.desk[data-berth="dark"] {
+  --set-group: #f3eee60a;
+  --set-wall: #3a2620;
+  --set-wall2: #5a3026;
+  --set-window: #191612;
+}
+
+.desk[data-berth="light"] {
+  --set-group: #251e1408;
+  --set-wall: #ecd3c8;
+  --set-wall2: #e2ad9d;
+  --set-window: #efebe5;
+}
+
+.berth-settings {
+  position: relative;
+  width: 780px;
+  height: 500px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--at-card);
+  border: 1px solid var(--at-line2);
+}
+
+/* Only the element under the pointer drags the window (Tauri), so its children let the press through. */
+[data-tauri-drag-region] * {
+  pointer-events: none;
+}
+
+.berth-settings button {
+  font: inherit;
+  color: inherit;
+  cursor: default;
+}
+
+.berth-settings :focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: 2px;
+}
+
+.berth-set-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px;
+  background: var(--at-pane);
+  border-right: 1px solid var(--at-line2);
+}
+
+.berth-set-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px 14px;
+  font-weight: 600;
+}
+
+.berth-set-side nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.berth-logo {
+  flex: none;
+  fill: var(--at-coral);
+}
+
+.berth-nv {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+
+.berth-nv:hover {
+  background: var(--at-raise);
+}
+
+.berth-nv svg,
+.berth-set-close svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.berth-nv svg {
+  flex: none;
+  stroke-width: 1.8;
+  color: var(--at-ink2);
+}
+
+.berth-nv[aria-current="page"] {
+  background: color-mix(in oklab, var(--at-coral) 18%, transparent);
+  font-weight: 500;
+}
+
+.berth-nv[aria-current="page"] svg {
+  color: var(--at-coral);
+}
+
+.berth-set-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.berth-set-close {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+
+.berth-set-close svg {
+  stroke-width: 2;
+}
+
+.berth-set-close:hover {
+  background: var(--at-raise);
+}
+
+.berth-set-head {
+  flex: none;
+  padding: 22px 26px 14px;
+}
+
+.berth-set-head h1 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.berth-set-head p,
+.berth-caption,
+.berth-row-desc {
+  margin: 0;
+  color: var(--at-ink2);
+}
+
+.berth-set-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* 2 px on top keep the coral ring of a selected card inside the scroll box. */
+  padding: 2px 26px 22px;
+  /* WebView2 draws a light classic scrollbar otherwise. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--at-line3) transparent;
+}
+
+.berth-caption,
+.berth-row-desc {
+  font-size: 12px;
+}
+
+.berth-row-desc {
+  display: block;
+}
+
+.berth-row-desc:empty {
+  display: none;
+}
+
+.berth-group {
+  border-radius: 12px;
+  background: var(--set-group);
+  border: 1px solid var(--at-line2);
+}
+
+.berth-row {
+  box-sizing: border-box;
+  padding: 12px 14px;
+}
+
+.berth-row + .berth-row {
+  border-top: 1px solid var(--at-line2);
+}
+
+.berth-row-label {
+  display: block;
+}
+
+/* « Configuration » under Widgets: one smaller, indented entry per widget that has settings. */
+.berth-nv-section {
+  padding: 6px 10px 2px 30px;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  color: var(--at-ink2);
+}
+
+.berth-nv-sub {
+  height: 30px;
+  padding-left: 30px;
+  font-size: 13px;
+}
+
+.berth-nv-sub svg {
+  width: 14px;
+  height: 14px;
+}
+
+.berth-nv-sub + .berth-nv:not(.berth-nv-sub) {
+  margin-top: 6px;
+}
+
+.berth-settings{font:13px/20px Geist,system-ui,sans-serif;color:var(--at-ink)}
+.berth-small {
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--at-line2);
+  border-radius: 8px;
+  background: var(--at-raise);
+  font-size: 12px;
+  font-weight: 500;
+}
+.berth-small:disabled {
+  opacity: 0.4;
+}
+.berth-small:hover {
+  border-color: var(--at-line3);
+}
+.berth-seg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding-block: 8px;
+}
+.berth-about {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.berth-about-name {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.berth-about-version {
+  color: var(--at-ink2);
+}
+/* New for this page */
+.berth-pitch{margin:0;max-width:56ch;text-wrap:pretty}
+.berth-link{display:flex;align-items:center;gap:12px;height:40px;padding-block:0;color:inherit;text-decoration:none;cursor:default}
+.berth-link:hover{background:var(--at-raise)}
+.berth-link:first-child{border-radius:11px 11px 0 0}.berth-link:last-child{border-radius:0 0 11px 11px}
+.berth-link .berth-row-desc{margin-left:auto}
+.berth-ext,.berth-fold summary svg{flex:none;fill:none;stroke:var(--at-ink2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.berth-link:hover .berth-ext{stroke:var(--at-coral)}
+.berth-sec{display:flex;flex-direction:column;gap:8px}.berth-sec h2{margin:0;font-size:13px;line-height:20px;font-weight:600}
+.berth-set-body>*{flex:none}
+.berth-fold summary{display:flex;align-items:center;gap:6px;width:max-content;list-style:none;color:var(--at-ink2);cursor:default}
+.berth-fold summary::-webkit-details-marker{display:none}.berth-fold summary:hover{color:var(--at-ink)}
+.berth-fold[open] summary svg{transform:rotate(90deg)}.berth-fold>div{display:flex;flex-direction:column;gap:12px;padding-top:10px}
+</style></head><body><div class="page">
+<header><svg viewBox="0 0 328 88" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="synapse">
+  <g transform="translate(0,4) scale(0.833333)">
+    <path d="M68 30 C62 22 40 22 34 33 C29 46 67 50 62 63 C56 74 34 74 28 66" class="sy-line" stroke-width="3" stroke-linecap="round"></path>
+    <circle cx="68" cy="30" r="4.5" fill="#FF8A3D"></circle>
+    <circle cx="34" cy="33" r="3.5" fill="#FF8A3D"></circle>
+    <circle cx="28" cy="66" r="4.5" fill="#FF8A3D"></circle>
+    <circle cx="48" cy="48" r="6.5" fill="#FF8A3D"></circle>
+    <circle cx="62" cy="63" r="12" fill="#FF8A3D" opacity="0.22"></circle>
+    <circle cx="62" cy="63" r="5" fill="#FFB07A"></circle>
+  </g>
+  <path transform="translate(94,53.2)" class="sy-word" d="M16.620 0.840L16.620 0.840Q10.860 0.840 7.140-1.680Q3.420-4.200 2.640-9.060L2.640-9.060L9-10.680Q9.420-8.400 10.500-7.080Q11.580-5.760 13.170-5.220Q14.760-4.680 16.620-4.680L16.620-4.680Q19.440-4.680 20.850-5.700Q22.260-6.720 22.260-8.280L22.260-8.280Q22.260-9.900 20.910-10.680Q19.560-11.460 16.800-12L16.800-12L14.940-12.300Q11.880-12.900 9.360-13.950Q6.840-15 5.310-16.830Q3.780-18.660 3.780-21.480L3.780-21.480Q3.780-25.800 6.990-28.140Q10.200-30.480 15.420-30.480L15.420-30.480Q20.400-30.480 23.640-28.260Q26.880-26.040 27.840-22.320L27.840-22.320L21.480-20.400Q21-22.920 19.380-23.970Q17.760-25.020 15.420-25.020L15.420-25.020Q13.020-25.020 11.730-24.180Q10.440-23.340 10.440-21.780L10.440-21.780Q10.440-20.220 11.760-19.440Q13.080-18.660 15.300-18.300L15.300-18.300L17.160-17.940Q20.460-17.340 23.130-16.380Q25.800-15.420 27.360-13.620Q28.920-11.820 28.920-8.760L28.920-8.760Q28.920-4.140 25.590-1.650Q22.260 0.840 16.620 0.840ZM55.780 12L37.180 12L37.180 6L53.560 6Q55.240 6 55.240 4.200L55.240 4.200L55.240-4.080L54.220-4.080Q53.740-3 52.660-1.950Q51.580-0.900 49.780-0.210Q47.980 0.480 45.220 0.480L45.220 0.480Q41.800 0.480 39.160-1.050Q36.520-2.580 35.080-5.370Q33.640-8.160 33.640-11.880L33.640-11.880L33.640-29.640L40.480-29.640L40.480-12.420Q40.480-8.820 42.250-7.080Q44.020-5.340 47.260-5.340L47.260-5.340Q50.920-5.340 53.050-7.740Q55.180-10.140 55.180-14.640L55.180-14.640L55.180-29.640L62.020-29.640L62.020 5.640Q62.020 8.580 60.340 10.290Q58.660 12 55.780 12L55.780 12ZM75.680 0L68.780 0L68.780-29.640L75.560-29.640L75.560-25.500L76.580-25.500Q77.360-27.180 79.400-28.680Q81.440-30.180 85.580-30.180L85.580-30.180Q89-30.180 91.640-28.620Q94.280-27.060 95.750-24.300Q97.220-21.540 97.220-17.760L97.220-17.760L97.220 0L90.320 0L90.320-17.220Q90.320-20.820 88.550-22.590Q86.780-24.360 83.540-24.360L83.540-24.360Q79.880-24.360 77.780-21.930Q75.680-19.500 75.680-15L75.680-15L75.680 0ZM112.860 0.840L112.860 0.840Q109.740 0.840 107.220-0.270Q104.700-1.380 103.230-3.480Q101.760-5.580 101.760-8.640L101.760-8.640Q101.760-11.640 103.230-13.680Q104.700-15.720 107.280-16.770Q109.860-17.820 113.160-17.820L113.160-17.820L121.740-17.820L121.740-19.620Q121.740-21.960 120.300-23.430Q118.860-24.900 115.800-24.900L115.800-24.900Q112.800-24.900 111.270-23.490Q109.740-22.080 109.260-19.860L109.260-19.860L102.900-21.960Q103.620-24.300 105.210-26.220Q106.800-28.140 109.440-29.310Q112.080-30.480 115.920-30.480L115.920-30.480Q121.740-30.480 125.070-27.570Q128.400-24.660 128.400-19.140L128.400-19.140L128.400-7.500Q128.400-5.700 130.080-5.700L130.080-5.700L132.600-5.700L132.600 0L127.740 0Q125.580 0 124.200-1.080Q122.820-2.160 122.820-4.020L122.820-4.020L122.820-4.140L121.800-4.140Q121.440-3.300 120.540-2.100Q119.640-0.900 117.810-0.030Q115.980 0.840 112.860 0.840ZM114.000-4.800L114.000-4.800Q117.420-4.800 119.580-6.750Q121.740-8.700 121.740-12L121.740-12L121.740-12.600L113.580-12.600Q111.360-12.600 109.980-11.640Q108.600-10.680 108.600-8.820L108.600-8.820Q108.600-7.020 110.040-5.910Q111.480-4.800 114.000-4.800ZM143.200 12L136.300 12L136.300-29.640L143.080-29.640L143.080-25.740L144.100-25.740Q145.120-27.600 147.370-29.040Q149.620-30.480 153.820-30.480L153.820-30.480Q157.420-30.480 160.510-28.710Q163.600-26.940 165.460-23.520Q167.320-20.100 167.320-15.300L167.320-15.300L167.320-14.340Q167.320-9.540 165.460-6.120Q163.600-2.700 160.540-0.930Q157.480 0.840 153.820 0.840L153.820 0.840Q151 0.840 149.110 0.180Q147.220-0.480 146.050-1.560Q144.880-2.640 144.220-3.720L144.220-3.720L143.200-3.720L143.200 12ZM151.780-5.160L151.780-5.160Q155.560-5.160 157.990-7.590Q160.420-10.020 160.420-14.520L160.420-14.520L160.420-15.120Q160.420-19.680 157.960-22.080Q155.500-24.480 151.780-24.480L151.780-24.480Q148.060-24.480 145.570-22.080Q143.080-19.680 143.080-15.120L143.080-15.120L143.080-14.520Q143.080-10.020 145.570-7.590Q148.060-5.160 151.780-5.160ZM184.880 0.840L184.880 0.840Q179.120 0.840 175.400-1.680Q171.680-4.200 170.900-9.060L170.900-9.060L177.260-10.680Q177.680-8.400 178.760-7.080Q179.840-5.760 181.430-5.220Q183.020-4.680 184.880-4.680L184.880-4.680Q187.700-4.680 189.110-5.700Q190.520-6.720 190.520-8.280L190.520-8.280Q190.520-9.900 189.170-10.680Q187.820-11.460 185.060-12L185.060-12L183.200-12.300Q180.140-12.900 177.620-13.950Q175.100-15 173.570-16.830Q172.040-18.660 172.040-21.480L172.040-21.480Q172.040-25.800 175.250-28.140Q178.460-30.480 183.680-30.480L183.680-30.480Q188.660-30.480 191.900-28.260Q195.140-26.040 196.100-22.320L196.100-22.320L189.740-20.400Q189.260-22.920 187.640-23.970Q186.020-25.020 183.680-25.020L183.680-25.020Q181.280-25.020 179.990-24.180Q178.700-23.340 178.700-21.780L178.700-21.780Q178.700-20.220 180.020-19.440Q181.340-18.660 183.560-18.300L183.560-18.300L185.420-17.940Q188.720-17.340 191.390-16.380Q194.060-15.420 195.620-13.620Q197.180-11.820 197.180-8.760L197.180-8.760Q197.180-4.140 193.850-1.650Q190.520 0.840 184.880 0.840ZM215.700 0.840L215.700 0.840Q211.260 0.840 207.870-1.050Q204.480-2.940 202.590-6.390Q200.700-9.840 200.700-14.460L200.700-14.460L200.700-15.180Q200.700-19.860 202.560-23.280Q204.420-26.700 207.780-28.590Q211.140-30.480 215.520-30.480L215.520-30.480Q219.840-30.480 223.080-28.590Q226.320-26.700 228.120-23.280Q229.920-19.860 229.920-15.300L229.920-15.300L229.920-12.840L207.660-12.840Q207.780-9.360 210.120-7.260Q212.460-5.160 215.880-5.160L215.880-5.160Q219.240-5.160 220.860-6.630Q222.480-8.100 223.320-9.960L223.320-9.960L229.020-7.020Q228.180-5.400 226.590-3.570Q225.000-1.740 222.360-0.450Q219.720 0.840 215.700 0.840ZM207.720-18.060L207.720-18.060L222.900-18.060Q222.660-21 220.650-22.740Q218.640-24.480 215.460-24.480L215.460-24.480Q212.160-24.480 210.180-22.740Q208.200-21 207.720-18.060Z"></path>
+</svg></header>
+<h1>Page « À propos »</h1>
+<p>Pour quelqu’un qui découvre Berth : ce que c’est, où aller ensuite, et sur quelles données ça repose. Les fenêtres sont en taille réelle et défilent comme dans Berth.</p>
+<div class="ctl"><fieldset id="th"><span>Berth</span><label><input type="radio" name="t" value="dark" checked>Sombre</label><label><input type="radio" name="t" value="light">Clair</label></fieldset>
+<fieldset id="up"><span>Mise à jour</span><label><input type="radio" name="u" value="ok" checked>À jour</label><label><input type="radio" name="u" value="dl">En téléchargement</label><label><input type="radio" name="u" value="ready">Prête</label></fieldset></div>
+<section id="a"><h2>A. Tout sur une page</h2><p>Les crédits se trouvent en défilant, sans rien ouvrir.</p><div class="scroll"><div class="desk" data-berth="dark"><div class="berth-settings"><aside class="berth-set-side"><div class="berth-set-brand"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" class="berth-logo"><rect x="2" y="2" width="12" height="5" rx="1.5"/><rect x="2" y="9" width="5" height="5" rx="1.5"/><rect x="9" y="9" width="5" height="5" rx="1.5"/></svg><span>Réglages</span></div><nav aria-label="Pages des réglages"><button type="button" tabindex="-1" class="berth-nv"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 2 2 0 001.6-3.2 2 2 0 011.6-3.3H17a4 4 0 004-4c0-4.1-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01"/></svg><span>Apparence</span></button><button type="button" tabindex="-1" class="berth-nv"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 9h18"/></svg><span>Barre du haut</span></button><button type="button" tabindex="-1" class="berth-nv"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM7 15h10"/></svg><span>Dock</span></button><button type="button" tabindex="-1" class="berth-nv"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Widgets</span></button><div class="berth-nv-section">Configuration</div><button type="button" tabindex="-1" class="berth-nv berth-nv-sub"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4M12 9a3 3 0 100 6 3 3 0 000-6z"/></svg><span>Météo</span></button><button type="button" tabindex="-1" class="berth-nv berth-nv-sub"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V4a1 1 0 00-2 0v4.5l-8 5v2l8-2.5V18l-2 1.5V21l3-1 3 1v-1.5L13 18v-5z"/></svg><span>Avions</span></button><button type="button" tabindex="-1" class="berth-nv berth-nv-sub"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M4 6l4-3 4 3 4-3 4 3v8l-8 7-8-7zM9 11h6"/></svg><span>League of Legends</span></button><button type="button" tabindex="-1" class="berth-nv"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M3 4h8v16H3zM13 4h8v7h-8zM13 13h8v7h-8z"/></svg><span>Fenêtres</span></button><button type="button" tabindex="-1" class="berth-nv"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/></svg><span>Général</span></button><button type="button" tabindex="-1" class="berth-nv" aria-current="page"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5h.01"/></svg><span>À propos</span></button></nav></aside><div class="berth-set-main"><button type="button" tabindex="-1" class="berth-set-close" aria-label="Fermer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><header class="berth-set-head"><h1>À propos</h1></header><div class="berth-set-body" tabindex="0"><div class="berth-about"><svg aria-hidden="true" width="48" height="48" viewBox="0 0 16 16" class="berth-logo"><rect x="2" y="2" width="12" height="5" rx="1.5"/><rect x="2" y="9" width="5" height="5" rx="1.5"/><rect x="9" y="9" width="5" height="5" rx="1.5"/></svg><div><div class="berth-about-name">Berth</div><div class="berth-about-version">Version 0.11.1 · licence MIT</div></div></div>
+<p class="berth-pitch">Un bureau pour Windows 11 : une barre en haut, un dock en bas et des widgets, à la place de la barre des tâches.</p>
+<div class="berth-group"><div class="berth-row berth-seg-row"><span><span class="berth-row-label">Mises à jour</span><span class="berth-row-desc st"></span></span><button type="button" class="berth-small act"></button></div></div>
+<div class="berth-group"><a class="berth-row berth-link" href="https://github.com/kl-ledge/berth" target="_blank" rel="noreferrer"><span>Code source</span><span class="berth-row-desc">GitHub</span><svg class="berth-ext" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M8 7h9v9M17 7L7 17"/></svg></a><a class="berth-row berth-link" href="https://github.com/kl-ledge/berth/releases" target="_blank" rel="noreferrer"><span>Notes de version</span><span class="berth-row-desc">en anglais</span><svg class="berth-ext" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M8 7h9v9M17 7L7 17"/></svg></a><a class="berth-row berth-link" href="https://github.com/kl-ledge/berth/issues/new/choose" target="_blank" rel="noreferrer"><span>Signaler un problème</span><span class="berth-row-desc">GitHub</span><svg class="berth-ext" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M8 7h9v9M17 7L7 17"/></svg></a></div><div class="berth-sec"><h2>Données</h2><div class="berth-group"><a class="berth-row berth-link" href="https://open-meteo.com/en/licence" target="_blank" rel="noreferrer"><span>Open-Meteo</span><span class="berth-row-desc">météo · CC BY 4.0</span><svg class="berth-ext" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M8 7h9v9M17 7L7 17"/></svg></a><a class="berth-row berth-link" href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noreferrer"><span>adsb.lol</span><span class="berth-row-desc">avions · ODbL</span><svg class="berth-ext" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M8 7h9v9M17 7L7 17"/></svg></a><a class="berth-row berth-link" href="https://www.adsbdb.com" target="_blank" rel="noreferrer"><span>adsbdb</span><span class="berth-row-desc">trajets des vols</span><svg class="berth-ext" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M8 7h9v9M17 7L7 17"/></svg></a></div></div><p class="berth-caption">Berth n’est pas approuvé par Riot Games et ne reflète pas l’avis de Riot Games ni des personnes qui produisent ou gèrent ses jeux. League of Legends et Riot Games sont des marques ou des marques déposées de Riot Games, Inc.</p></div></div></div></div></div></section>
+<section id="b"><h2>B. Crédits repliés</h2><p>L’essentiel d’abord ; les crédits et la mention Riot Games s’ouvrent d’un clic.</p><div class="scroll"><div class="desk" data-berth="dark"><div class="berth-settings"><aside class="berth-set-side"><div class="berth-set-brand"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" class="berth-logo"><rect x="2" y="2" width="12" height="5" rx="1.5"/><rect x="2" y="9" width="5" height="5" rx="1.5"/><rect x="9" y="9" width="5" height="5" rx="1.5"/></svg><span>Réglages</span></div><nav aria-label="Pages des réglages"><button type="button" tabindex="-1" class="berth-nv"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 2 2 0 001.6-3.2 2 2 0 011.6-3.3H17a4 4 0 004-4c0-4.1-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01"/></svg><span>Apparence</span></button><button type="button" tabindex="-1" class="berth-nv"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 9h18"/></svg><span>Barre du haut</span></button><button type="button" tabindex="-1" class="berth-nv"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM7 15h10"/></svg><span>Dock</span></button><button type="button" tabindex="-1" class="berth-nv"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Widgets</span></button><div class="berth-nv-section">Configuration</div><button type="button" tabindex="-1" class="berth-nv berth-nv-sub"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4M12 9a3 3 0 100 6 3 3 0 000-6z"/></svg><span>Météo</span></button><button type="button" tabindex="-1" class="berth-nv berth-nv-sub"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V4a1 1 0 00-2 0v4.5l-8 5v2l8-2.5V18l-2 1.5V21l3-1 3 1v-1.5L13 18v-5z"/></svg><span>Avions</span></button><button type="button" tabindex="-1" class="berth-nv berth-nv-sub"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M4 6l4-3 4 3 4-3 4 3v8l-8 7-8-7zM9 11h6"/></svg><span>League of Legends</span></button><button type="button" tabindex="-1" class="berth-nv"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M3 4h8v16H3zM13 4h8v7h-8zM13 13h8v7h-8z"/></svg><span>Fenêtres</span></button><button type="button" tabindex="-1" class="berth-nv"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/></svg><span>Général</span></button><button type="button" tabindex="-1" class="berth-nv" aria-current="page"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5h.01"/></svg><span>À propos</span></button></nav></aside><div class="berth-set-main"><button type="button" tabindex="-1" class="berth-set-close" aria-label="Fermer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><header class="berth-set-head"><h1>À propos</h1></header><div class="berth-set-body" tabindex="0"><div class="berth-about"><svg aria-hidden="true" width="48" height="48" viewBox="0 0 16 16" class="berth-logo"><rect x="2" y="2" width="12" height="5" rx="1.5"/><rect x="2" y="9" width="5" height="5" rx="1.5"/><rect x="9" y="9" width="5" height="5" rx="1.5"/></svg><div><div class="berth-about-name">Berth</div><div class="berth-about-version">Version 0.11.1 · licence MIT</div></div></div>
+<p class="berth-pitch">Un bureau pour Windows 11 : une barre en haut, un dock en bas et des widgets, à la place de la barre des tâches.</p>
+<div class="berth-group"><div class="berth-row berth-seg-row"><span><span class="berth-row-label">Mises à jour</span><span class="berth-row-desc st"></span></span><button type="button" class="berth-small act"></button></div></div>
+<div class="berth-group"><a class="berth-row berth-link" href="https://github.com/kl-ledge/berth" target="_blank" rel="noreferrer"><span>Code source</span><span class="berth-row-desc">GitHub</span><svg class="berth-ext" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M8 7h9v9M17 7L7 17"/></svg></a><a class="berth-row berth-link" href="https://github.com/kl-ledge/berth/releases" target="_blank" rel="noreferrer"><span>Notes de version</span><span class="berth-row-desc">en anglais</span><svg class="berth-ext" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M8 7h9v9M17 7L7 17"/></svg></a><a class="berth-row berth-link" href="https://github.com/kl-ledge/berth/issues/new/choose" target="_blank" rel="noreferrer"><span>Signaler un problème</span><span class="berth-row-desc">GitHub</span><svg class="berth-ext" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M8 7h9v9M17 7L7 17"/></svg></a></div><details class="berth-fold"><summary><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>Crédits et mentions légales</summary><div><div class="berth-group"><a class="berth-row berth-link" href="https://open-meteo.com/en/licence" target="_blank" rel="noreferrer"><span>Open-Meteo</span><span class="berth-row-desc">météo · CC BY 4.0</span><svg class="berth-ext" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M8 7h9v9M17 7L7 17"/></svg></a><a class="berth-row berth-link" href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noreferrer"><span>adsb.lol</span><span class="berth-row-desc">avions · ODbL</span><svg class="berth-ext" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M8 7h9v9M17 7L7 17"/></svg></a><a class="berth-row berth-link" href="https://www.adsbdb.com" target="_blank" rel="noreferrer"><span>adsbdb</span><span class="berth-row-desc">trajets des vols</span><svg class="berth-ext" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M8 7h9v9M17 7L7 17"/></svg></a></div><p class="berth-caption">Berth n’est pas approuvé par Riot Games et ne reflète pas l’avis de Riot Games ni des personnes qui produisent ou gèrent ses jeux. League of Legends et Riot Games sont des marques ou des marques déposées de Riot Games, Inc.</p></div></details></div></div></div></div></div></section>
+<footer>Les textes sont des propositions. La version 0.12.0 est un exemple.</footer>
+</div><script>{
+const S={ok:["Berth est à jour.","Rechercher",0],dl:["Téléchargement de la version 0.12.0…","Rechercher",1],ready:["La version 0.12.0 est prête. Berth se ferme, s’installe et redémarre.","Installer",0]};
+const all=(q,f)=>document.querySelectorAll(q).forEach(f),up=v=>{all(".st",e=>e.textContent=S[v][0]);all(".act",e=>{e.textContent=S[v][1];e.disabled=!!S[v][2]})};
+up("ok");document.getElementById("up").onchange=e=>up(e.target.value);
+document.getElementById("th").onchange=e=>all(".desk",d=>d.dataset.berth=e.target.value);
+}</script></body></html>

@@ -18,7 +18,7 @@ const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", {
 test("shows the logo, the name and the version of the snapshot", () => {
   const { container } = show({ state: "idle" });
   expect(screen.getByText("Berth")).toBeTruthy();
-  expect(screen.getByText("Version 0.1.0")).toBeTruthy();
+  expect(screen.getByText("Version 0.1.0 · licence MIT")).toBeTruthy();
   const logo = container.querySelector("svg");
   expect(logo?.getAttribute("width")).toBe("48");
 });
@@ -55,4 +55,37 @@ test("a ready update installs from here", () => {
   fireEvent.click(button("Installer"));
   expect(callsTo("install_update")).toHaveLength(1);
   expect(callsTo("check_for_update")).toHaveLength(0);
+});
+
+test("says what Berth is", () => {
+  show({ state: "idle" });
+  expect(
+    screen.getByText("Un bureau pour Windows 11 : une barre en haut, un dock en bas et des widgets, à la place de la barre des tâches."),
+  ).toBeTruthy();
+});
+
+test("each link sends its name", () => {
+  const { container } = show({ state: "idle" });
+  container.querySelector("details")?.setAttribute("open", "");
+  for (const label of ["Code source", "Notes de version", "Signaler un problème", "Open-Meteo", "adsb.lol", "adsbdb"]) {
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${label}`) }));
+  }
+  expect(callsTo("open_web_link")).toEqual([
+    { link: "source" },
+    { link: "releases" },
+    { link: "issues" },
+    { link: "openMeteo" },
+    { link: "adsbLol" },
+    { link: "adsbdb" },
+  ]);
+});
+
+test("the credits start folded", () => {
+  const { container } = show({ state: "idle" });
+  const details = container.querySelector("details");
+  expect(details?.open).toBe(false);
+  expect(details?.querySelector("summary")?.textContent).toBe("Crédits et mentions légales");
+  expect(details?.textContent).toContain(
+    "Berth n’est pas approuvé par Riot Games et ne reflète pas l’avis de Riot Games ni des personnes qui produisent ou gèrent ses jeux. League of Legends et Riot Games sont des marques ou des marques déposées de Riot Games, Inc.",
+  );
 });

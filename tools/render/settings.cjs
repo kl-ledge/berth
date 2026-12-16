@@ -3,7 +3,8 @@
 // One image per page, plus the Widgets page scrolled to its gallery, the Weather page with search
 // results, the Aircraft page with the house's position entered,
 // the General page with Alt+Space taken by another application, the Windows page with
-// two placement shortcuts taken, and the About page at each step of an update.
+// two placement shortcuts taken, and the About page at each step of an update, then with its
+// credits unfolded. Fails if the About page scrolls while its credits are folded.
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -58,6 +59,7 @@ const SHOTS = [
   { name: "about-downloading", page: "about", update: { state: "downloading", version: "0.11.0" } },
   { name: "about-ready", page: "about", update: { state: "ready", version: "0.11.0" } },
   { name: "about-failed", page: "about", update: { state: "failed" } },
+  { name: "about-credits", page: "about", credits: true },
 ];
 
 const snapshotFor = (shot) => {
@@ -107,6 +109,17 @@ const snapshotFor = (shot) => {
       await page.mouse.move(0, 0);
     }
     await page.evaluate(() => document.fonts.ready);
+    if (shot.credits) {
+      await page.click(".berth-fold summary");
+      await page.evaluate(() => document.querySelector(".berth-set-body").scrollTo(0, 10000));
+      await page.mouse.move(0, 0);
+    } else if (shot.page === "about") {
+      const overflow = await page.evaluate(() => {
+        const body = document.querySelector(".berth-set-body");
+        return body.scrollHeight - body.clientHeight;
+      });
+      if (overflow > 0) throw new Error(`${shot.name}: the page overflows by ${overflow} px`);
+    }
     const file = path.join(outDir, `settings-${shot.name}-${theme}.png`);
     await page.screenshot({ path: file });
     console.log(file);

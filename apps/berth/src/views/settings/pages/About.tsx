@@ -3,6 +3,7 @@ import type { UpdateView } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
 import { Logo } from "../Logo";
 import { Page } from "../Page";
+import { Credits, ProjectLinks } from "./AboutLinks";
 import { send } from "./send";
 
 function statusOf(update: UpdateView): string {
@@ -23,8 +24,9 @@ function statusOf(update: UpdateView): string {
 }
 
 /**
- * The About page: logo, name and version, then Berth's own update: where it stands, and
- * a button that looks for a newer version now or, once one is downloaded, installs it.
+ * The About page, for someone who discovers Berth: logo, name and version, what Berth is,
+ * then its own update (where it stands, and a button that looks for a newer version now or,
+ * once one is downloaded, installs it), the links out of Berth and the folded credits.
  * @param props - `version`, the snapshot's `appVersion`, and `update`, its update state.
  */
 export function About({ version, update }: { version: string; update: UpdateView }) {
@@ -35,9 +37,10 @@ export function About({ version, update }: { version: string; update: UpdateView
         <Logo size={48} />
         <div>
           <div className="berth-about-name">Berth</div>
-          <div className="berth-about-version">Version {version}</div>
+          <div className="berth-about-version">Version {version} · licence MIT</div>
         </div>
       </div>
+      <p className="berth-pitch">Un bureau pour Windows 11 : une barre en haut, un dock en bas et des widgets, à la place de la barre des tâches.</p>
       <Group>
         <div className="berth-row berth-seg-row">
           <span>
@@ -57,6 +60,8 @@ export function About({ version, update }: { version: string; update: UpdateView
           )}
         </div>
       </Group>
+      <ProjectLinks />
+      <Credits />
     </Page>
   );
 }

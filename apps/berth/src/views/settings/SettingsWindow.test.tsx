@@ -87,6 +87,17 @@ test("an open window switches to the page Rust sends, and ignores anything else"
   expect(heading()).toBe("Widgets");
 });
 
+test("opening About again folds the credits", async () => {
+  const { container } = render(<SettingsWindow page="about" />);
+  const credits = () => container.querySelector("details");
+  await waitFor(() => expect(credits()).toBeTruthy());
+  await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+  credits()?.setAttribute("open", "");
+  expect(credits()?.open).toBe(true);
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: "about" }));
+  expect(credits()?.open).toBe(false);
+});
+
 test("the cross hides the window", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(heading()).toBe("Apparence"));
