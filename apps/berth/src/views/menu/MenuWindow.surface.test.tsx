@@ -20,6 +20,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
   }),
 }));
 
+import menuCss from "./menu.css?inline";
 import { MenuWindow } from "./MenuWindow";
 
 beforeEach(() => {
@@ -53,4 +54,21 @@ test("the card is see-through only once Rust says the window's glass is on", asy
   expect(glassOf(container)).toBe("on");
   act(() => windowEvents.get("popup-glass")?.({ payload: false }));
   expect(glassOf(container)).toBeUndefined();
+});
+
+test("under glass the card sits at the window's corner, otherwise 8 px in for its shadow", async () => {
+  const style = document.createElement("style");
+  style.textContent = menuCss;
+  document.head.append(style);
+  surface = "liquid";
+  const { container } = render(<MenuWindow target={{ kind: "tile", id: 3 }} />);
+  await waitFor(() => expect(container.querySelector(".berth-menu")).not.toBeNull());
+  const card = container.querySelector(".berth-menu") as HTMLElement;
+  expect(getComputedStyle(card).left).toBe("8px");
+  act(() => windowEvents.get("popup-glass")?.({ payload: true }));
+  expect(getComputedStyle(card).left).toBe("0px");
+  expect(getComputedStyle(card).top).toBe("0px");
+  act(() => windowEvents.get("popup-glass")?.({ payload: false }));
+  expect(getComputedStyle(card).left).toBe("8px");
+  style.remove();
 });

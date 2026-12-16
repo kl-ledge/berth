@@ -77,27 +77,41 @@ pub fn preview_max_height(monitor: &MonitorInfo, dock_pct: u16) -> f64 {
     screen - bottom_gap(dock_pct) - top
 }
 
+/// The window's margin around the card, logical px: (each side, below). An opaque card
+/// keeps room for its shadow; a glass card's window is the card alone, since Windows
+/// blurs the whole window (like a tile, `layout::window_margin`).
+pub fn preview_window_margin(glass: bool) -> (f64, f64) {
+    if glass {
+        (0.0, 0.0)
+    } else {
+        (SCREEN_MARGIN, SHADOW_BELOW)
+    }
+}
+
 /// `center_x`: the icon's centre, physical px on the screen. `card`: logical width and
-/// height.
+/// height. `glass`: the window wears glass, so it is the card alone
+/// ([`preview_window_margin`]); the card still keeps 8 px from the screen's sides.
 pub fn preview_place(
     center_x: i32,
     card: (f64, f64),
     monitor: &MonitorInfo,
     dock_pct: u16,
+    glass: bool,
 ) -> PreviewPlace {
     let b = monitor.bounds;
     let (w, h) = (physical(card.0, monitor), physical(card.1, monitor));
     let side = physical(SCREEN_MARGIN, monitor);
-    let below = physical(SHADOW_BELOW, monitor);
+    let (margin, shadow) = preview_window_margin(glass);
+    let (margin, below) = (physical(margin, monitor), physical(shadow, monitor));
     // A card wider than the screen loses to its left edge, the `max` coming last.
     let x = (center_x - w / 2).min(b.x + b.w - side - w).max(b.x + side);
     let y = b.y + b.h - physical(bottom_gap(dock_pct), monitor) - h;
     PreviewPlace {
         panel: Rect { x, y, w, h },
         window: Rect {
-            x: x - side,
+            x: x - margin,
             y,
-            w: w + 2 * side,
+            w: w + 2 * margin,
             h: h + below,
         },
     }
@@ -143,33 +157,45 @@ mod tests {
 
     #[test]
     fn the_panel_is_centred_on_the_icon_above_the_magnified_one() {
-        let place = preview_place(1920, (456.0, 184.0), &wide(), 100);
+        let place = preview_place(1920, (456.0, 184.0), &wide(), 100, false);
         assert_eq!(place.panel, r(1635, 1820, 570, 230));
         assert_eq!(place.window, r(1625, 1820, 590, 245));
     }
 
     #[test]
+    fn a_glass_window_is_the_card_alone() {
+        assert_eq!(preview_window_margin(false), (8.0, 12.0));
+        assert_eq!(preview_window_margin(true), (0.0, 0.0));
+        let place = preview_place(1920, (456.0, 184.0), &wide(), 100, true);
+        assert_eq!(place.panel, r(1635, 1820, 570, 230));
+        assert_eq!(place.window, place.panel);
+        // The card keeps its 8 px from the screen's side all the same.
+        let left = preview_place(0, (456.0, 184.0), &wide(), 100, true);
+        assert_eq!(left.window.x, 10);
+    }
+
+    #[test]
     fn it_stays_8_px_inside_the_screen() {
-        let left = preview_place(0, (456.0, 184.0), &wide(), 100);
+        let left = preview_place(0, (456.0, 184.0), &wide(), 100, false);
         assert_eq!(left.panel.x, 10);
         assert_eq!(left.window.x, 0);
-        let right = preview_place(3840, (456.0, 184.0), &wide(), 100);
+        let right = preview_place(3840, (456.0, 184.0), &wide(), 100, false);
         assert_eq!(right.panel.x + right.panel.w, 3830);
         assert_eq!(right.window.x + right.window.w, 3840);
     }
 
     #[test]
     fn a_card_wider_than_the_screen_keeps_its_left_edge_on_screen() {
-        let place = preview_place(430, (2000.0, 100.0), &narrow(), 100);
+        let place = preview_place(430, (2000.0, 100.0), &narrow(), 100, false);
         assert_eq!(place.panel.x, 8);
     }
 
     #[test]
     fn a_screen_left_of_the_primary_keeps_its_own_coordinates() {
         let m = monitor(r(-2160, 0, 2160, 3840), r(-2160, 0, 2160, 3840), 1.5);
-        let place = preview_place(-2150, (456.0, 184.0), &m, 100);
+        let place = preview_place(-2150, (456.0, 184.0), &m, 100, false);
         assert_eq!(place.panel.x, -2160 + 12);
-        let place = preview_place(-5, (456.0, 184.0), &m, 100);
+        let place = preview_place(-5, (456.0, 184.0), &m, 100, false);
         assert_eq!(place.panel.x + place.panel.w, -12);
         assert_eq!(place.panel.y + place.panel.h, 3840 - 132);
     }

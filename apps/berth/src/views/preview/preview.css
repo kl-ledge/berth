@@ -19,6 +19,11 @@
   scrollbar-width: none;
 }
 
+/* A window that wears glass is the card alone (`preview_place`): the card sits at its corner. */
+.berth-preview[data-glass="on"] {
+  left: 0;
+}
+
 .berth-preview[data-layout="list"] {
   flex-direction: column;
   width: 300px;

@@ -216,6 +216,7 @@ pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
         (card.width, card.height),
         &monitor,
         dock_pct,
+        crate::popup::glass_on(super::LABEL),
     );
     let Rect { x, y, w, h } = at.window;
     windows::place(window, (x, y, w, h));

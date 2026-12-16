@@ -16,6 +16,12 @@
   box-shadow: var(--panel-drop);
 }
 
+/* A window that wears glass is the card alone (Rust's `menu_rect`, like a tile's window):
+   the card sits at the window's corner, with no room for a shadow. */
+[data-glass="on"] .berth-menu {
+  left: 0;
+}
+
 .berth-mi {
   box-sizing: border-box;
   display: flex;

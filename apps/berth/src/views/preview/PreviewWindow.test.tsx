@@ -28,6 +28,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
   }),
 }));
 
+import previewCss from "./preview.css?inline";
 import { PreviewWindow } from "./PreviewWindow";
 
 const content = (over: Partial<PreviewContent> = {}): PreviewContent => ({
@@ -212,4 +213,20 @@ test("the root takes the surface and the card is see-through only while Rust say
   expect(group.dataset.glass).toBe("on");
   act(() => windowHandlers.get("popup-glass")?.({ payload: false }));
   expect(group.dataset.glass).toBeUndefined();
+});
+
+test("under glass the card sits at the window's corner, otherwise 8 px in for its shadow", async () => {
+  const style = document.createElement("style");
+  style.textContent = previewCss;
+  document.head.append(style);
+  surface = "liquid";
+  render(<PreviewWindow />);
+  const group = await screen.findByRole("group", { name: "Fenêtres de Google Chrome" });
+  expect(getComputedStyle(group).left).toBe("8px");
+  act(() => windowHandlers.get("popup-glass")?.({ payload: true }));
+  expect(getComputedStyle(group).left).toBe("0px");
+  expect(getComputedStyle(group).top).toBe("0px");
+  act(() => windowHandlers.get("popup-glass")?.({ payload: false }));
+  expect(getComputedStyle(group).left).toBe("8px");
+  style.remove();
 });

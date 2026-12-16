@@ -128,6 +128,7 @@ pub fn show(app: &AppHandle, drawn: MenuTarget, card: CardSize) {
                 cursor,
                 card.clamped(),
                 drawn.above_cursor(),
+                crate::popup::glass_on(MENU_LABEL),
                 &berth_shell::monitors(),
             );
             match (windows::native_handle(&window), rect) {

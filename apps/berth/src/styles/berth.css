@@ -173,11 +173,14 @@ body {
 :root[data-surface="translucent"] [data-glass="on"] .berth-menu,
 :root[data-surface="translucent"] .berth-panel[data-glass="on"] {
   background: var(--translucent-fill);
+  /* The window is the card alone: no room for a shadow (DWM draws one). */
+  box-shadow: none;
 }
 
 :root[data-surface="liquid"] [data-glass="on"] .berth-menu,
 :root[data-surface="liquid"] .berth-panel[data-glass="on"] {
   background: var(--liquid-fill);
+  box-shadow: var(--liquid-edge);
 }
 
 /* Windows' transparency effects off: DWM draws the acrylic's flat fallback colour, so the
