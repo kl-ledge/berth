@@ -39,6 +39,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<WindowHandle> {
         .build()?;
     let handle = native_handle(&window)?;
     berth_shell::set_no_activate(handle, true);
+    // Before any picture: click-through makes the window layered, and the trial registered
+    // its thumbnails on a window already so (ADR 0016). The first show then takes no click
+    // beside the card either; the cursor watch makes the card clickable.
+    berth_shell::set_click_through(handle, true);
     window.on_window_event(|event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
