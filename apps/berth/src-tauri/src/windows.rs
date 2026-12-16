@@ -6,10 +6,10 @@
 //! thread, so the functions here run there: other threads post them
 //! (`app::sync_and_publish_later`, [`open_settings_later`]).
 
-use std::collections::{HashMap, HashSet};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::collections::HashSet;
 
-use berth_core::layout::{InstanceId, Placed};
+use berth_core::layout::{InstanceId, Placed, Rect};
+use berth_core::motion::MotionLevel;
 use berth_core::settings::Surface;
 use berth_shell::{Corners, WindowHandle};
 use serde::{Deserialize, Serialize};
@@ -19,35 +19,20 @@ use tauri::{
     AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
+pub(crate) mod glide;
+mod pending;
+mod tiles;
+mod tween;
+
+pub use pending::TileMotion;
+pub use tiles::Tiles;
+
 const TILE_PREFIX: &str = "tile-";
 /// Label of the settings window.
 pub(crate) const SETTINGS_LABEL: &str = "settings";
 
 /// Event that switches the open settings window to another page; its payload is the page.
 const SETTINGS_PAGE_EVENT: &str = "berth://settings-page";
-
-/// Native handles of the open tile windows, by instance, with the surface each wears.
-///
-/// Kept apart from Tauri so that any thread can restack the tiles without
-/// asking the main thread for a handle.
-#[derive(Default)]
-pub struct Tiles(Mutex<HashMap<InstanceId, (WindowHandle, Surface)>>);
-
-impl Tiles {
-    fn map(&self) -> MutexGuard<'_, HashMap<InstanceId, (WindowHandle, Surface)>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Returns the window handle of a tile, if its window is open.
-    pub fn handle(&self, id: InstanceId) -> Option<WindowHandle> {
-        self.map().get(&id).map(|(handle, _)| *handle)
-    }
-
-    /// Returns the handles of every open tile window.
-    pub fn all(&self) -> Vec<WindowHandle> {
-        self.map().values().map(|(handle, _)| *handle).collect()
-    }
-}
 
 /// A page of the settings window.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,8 +85,12 @@ fn tile_label(id: InstanceId) -> String {
 
 /// Creates, moves and closes tile windows so that they match `placed`, and puts on
 /// or takes off the glass of `surface` where it changed. New windows go to the
-/// desktop layer, or above everything when `desktop_in_front`. Main thread only.
+/// desktop layer, or above everything when `desktop_in_front`. After a resize, under full
+/// motion, the open tiles it moves glide ([`glide::sync_moves`]); a tile already gliding
+/// to its place is left to it. Main thread only, without the core lock.
 pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_front: bool) {
+    let level = crate::motion::level(app);
+    let glides = app.state::<TileMotion>().take_moves() && level == MotionLevel::Full;
     let tiles = app.state::<Tiles>();
     let wanted: HashSet<InstanceId> = placed.iter().map(|p| p.instance.id).collect();
     let gone: Vec<InstanceId> = tiles
@@ -111,41 +100,44 @@ pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_fro
         .copied()
         .collect();
     for id in gone {
+        glide::stop(id);
         tiles.map().remove(&id);
         if let Some(window) = app.get_webview_window(&tile_label(id)) {
             let _ = window.destroy();
         }
     }
     let theme = surface::forced_theme();
+    let mut moving = Vec::new();
     for p in placed {
-        let id = p.instance.id;
-        let rect = (p.window.x, p.window.y, p.window.w, p.window.h);
+        let (id, to) = (p.instance.id, p.window);
         let open = tiles.map().get(&id).copied();
         match open {
-            Some((handle, worn)) => {
-                if worn != surface {
-                    dress_tile(handle, surface, theme);
-                    tiles.map().insert(id, (handle, surface));
+            Some(tile) => {
+                if tile.surface != surface {
+                    dress_tile(tile.handle, surface, theme);
                 }
-                place(handle, rect);
+                let at = glide::position(id).unwrap_or(tile.rect);
+                if glide::target(id) != Some(to) {
+                    moving.push((id, tile.handle, at, to));
+                }
+                tiles.put(id, tile.handle, surface, to);
             }
-            None => match create_tile(app, id, rect, surface, desktop_in_front) {
-                Ok(handle) => {
-                    tiles.map().insert(id, (handle, surface));
-                }
+            None => match create_tile(app, id, to, surface, desktop_in_front) {
+                Ok(handle) => tiles.put(id, handle, surface, to),
                 Err(e) => crate::log::line(&format!("tile {}: {e}", p.instance.id.0)),
             },
         }
     }
+    glide::sync_moves(app, &moving, glides);
 }
 
 /// Dresses the glass tiles again in the forced theme, after the Theme setting changed.
 /// Main thread only.
 pub fn redress(app: &AppHandle) {
     let theme = surface::forced_theme();
-    for (handle, worn) in app.state::<Tiles>().map().values() {
-        if surface::theme_change_redresses(*worn) {
-            dress_tile(*handle, *worn, theme);
+    for tile in app.state::<Tiles>().map().values() {
+        if surface::theme_change_redresses(tile.surface) {
+            dress_tile(tile.handle, tile.surface, theme);
         }
     }
 }
@@ -165,7 +157,7 @@ pub(crate) fn place(window: WindowHandle, rect: (i32, i32, i32, i32)) {
 fn create_tile(
     app: &AppHandle,
     id: InstanceId,
-    rect: (i32, i32, i32, i32),
+    rect: Rect,
     surface: Surface,
     desktop_in_front: bool,
 ) -> tauri::Result<WindowHandle> {
@@ -193,7 +185,7 @@ fn create_tile(
     if surface.is_glass() || frame.is_some() {
         dress_tile(handle, surface, frame);
     }
-    place(handle, rect);
+    place(handle, (rect.x, rect.y, rect.w, rect.h));
     berth_shell::show(handle);
     berth_shell::set_layer(&[handle], desktop_in_front);
     Ok(handle)

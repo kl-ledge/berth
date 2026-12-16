@@ -42,7 +42,7 @@ use crate::startup::{decide, settings_at_start, Start};
 use crate::surface;
 use crate::taskbar;
 use crate::weather_http::{self, WeatherHttp};
-use crate::windows::{self, Tiles};
+use crate::windows::{self, TileMotion, Tiles};
 use crate::{status, tray};
 
 /// State shared by commands, the event listener and drags.
@@ -165,6 +165,7 @@ pub fn setup(app: &mut App) {
     surface::follow_accent(&shared.snapshot().appearance.accent);
     app.manage(shared);
     app.manage(Tiles::default());
+    app.manage(TileMotion::default());
     app.manage(MenuState::default());
     app.manage(FrontState::default());
     app.manage(ActiveState::default());

@@ -33,6 +33,11 @@ impl RectTween {
         }
     }
 
+    /// The rectangle the move ends on.
+    pub fn to(&self) -> Rect {
+        self.to
+    }
+
     /// Whether the move reached its end (a time that is not finite counts as done).
     pub fn done(&self, elapsed_ms: f64) -> bool {
         elapsed_ms.is_nan() || self.tween.done(elapsed_ms)
@@ -73,6 +78,11 @@ mod tests {
         assert!(!t.done(239.9));
         assert!(t.done(240.0));
         assert!(t.done(f64::NAN));
+    }
+
+    #[test]
+    fn a_rect_tween_names_where_it_ends() {
+        assert_eq!(tween().to(), TO);
     }
 
     #[test]

@@ -14,6 +14,7 @@ use crate::log;
 use crate::media::{self, MediaCommand};
 use crate::sources::{self, Sources};
 use crate::weather_http::WeatherHttp;
+use crate::windows::TileMotion;
 
 /// Why a place search returned nothing usable: the view only says it is offline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -45,7 +46,13 @@ pub async fn widget_remove(app: AppHandle, id: InstanceId) -> Result<(), Refusal
 /// Changes the size of tile `id`.
 #[tauri::command]
 pub async fn widget_resize(app: AppHandle, id: InstanceId, size: Size) -> Result<(), Refusal> {
-    app::intent(&app, |core| core.resize(id, size))
+    // Asked inside the intent, under the core lock: the sync it posts sees the request.
+    let motion = app.state::<TileMotion>();
+    app::intent(&app, |core| {
+        core.resize(id, size)?;
+        motion.expect_moves();
+        Ok(())
+    })
 }
 
 /// Locks or unlocks the layout.
