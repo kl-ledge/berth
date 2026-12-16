@@ -91,3 +91,8 @@ test("« Ajouter un widget… » opens the gallery", () => {
   expect(callsTo("widget_add")).toEqual([]);
   expect(screen.queryByRole("button", { name: "Petite" })).toBeNull();
 });
+
+test("a tile whose kind is not in the registry shows the kind", () => {
+  render(<Widgets settings={settingsWith()} tiles={[{ id: 9, kind: "mystery", size: "small", canGrow: [] } as never]} />);
+  expect(screen.getByRole("listitem").textContent).toBe("mystery1×1");
+});

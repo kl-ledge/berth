@@ -75,3 +75,10 @@ test("the page head sits in the pane's padding, and only the pane scrolls", () =
   // The page rules live with the pages; the window's sheet keeps its frame and the part list.
   expect(css).not.toMatch(/\.berth-(set-head|set-body|group|row)\b/);
 });
+
+test("the accent button wins over the window's button reset", () => {
+  const rule = body(".berth-settings .berth-accent-button", pagesCss);
+  expect(rule).toContain("var(--at-coral-ink)");
+  expect(rule).toContain("font-weight: 600");
+  expect(body(".berth-accent-button", pagesCss)).toBe("");
+});
