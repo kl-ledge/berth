@@ -28,8 +28,6 @@
 mod accent;
 mod changes;
 mod glass;
-// Task 5 of motion lot B wires it into the shell hook listener; drop the expectation then.
-#[expect(dead_code, reason = "not yet read by the shell hook listener")]
 pub mod min_rect;
 mod pointer;
 mod report;
@@ -90,7 +88,8 @@ struct DockWindow {
 
 /// Opens, moves, shows, hides and closes the dock windows so that they match `layout`,
 /// one per monitor that has a dock, dresses them for `surface` (their plates follow),
-/// then checks the cursor against them. Main thread only; called by
+/// then checks the cursor against them and refreshes the minimize table
+/// ([`min_rect::refresh`]). Main thread only; called by
 /// `app::sync_and_publish_later`.
 ///
 /// A window is moved twice ([`place`]): its monitor may change scale, and the move onto
@@ -113,6 +112,9 @@ pub fn sync_docks(app: &AppHandle, layout: &[DockPlacement], surface: Surface, m
     // A dock moved with its screen or its scale: its plate at rest moved with it.
     glass::report_plates(app);
     pointer::apply(app);
+    // The docks, their icons and the motion setting as they stand now, for the shell
+    // hook's minimize answer. No lock of the app is held here.
+    min_rect::refresh(app);
 }
 
 /// Brings the dock window of `placement`'s monitor in line with it, opening it first if

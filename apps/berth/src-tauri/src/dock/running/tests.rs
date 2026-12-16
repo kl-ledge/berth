@@ -218,3 +218,17 @@ fn queued_jobs_make_one_turn() {
         }
     );
 }
+
+#[test]
+fn pairs_list_every_window_of_every_group() {
+    let groups = group(&[exe(1, CHROME), aumid(2, CALC), exe(3, CHROME)]);
+    assert_eq!(
+        window_keys(&groups),
+        vec![
+            (WindowHandle(1), AppKey::exe(CHROME)),
+            (WindowHandle(3), AppKey::exe(CHROME)),
+            (WindowHandle(2), AppKey::aumid(CALC)),
+        ]
+    );
+    assert!(window_keys(&[]).is_empty());
+}

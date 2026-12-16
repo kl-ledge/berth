@@ -5,8 +5,10 @@
 //! Berth's own threads; its reader ([`answer`]) runs on the shell hook thread, which can be
 //! waited on by one of Berth's threads, or re-enter inside the event handler. So the read
 //! path never takes the core lock and never calls Win32: it clones an `Arc` of an immutable
-//! table out of a mutex that is held only for that clone or for a swap, never across any
-//! other call. The core lock and the Win32 reads happen before a swap, with this lock free.
+//! table out of a mutex that is held only for that clone, or for a writer's update: the
+//! data-only edit that builds the new table from the current one, then the swap. Never
+//! across any other call. The core lock and the Win32 reads happen before an update, with
+//! this lock free: [`refresh`] takes the core lock itself, so its callers hold neither.
 
 use std::sync::{Arc, Mutex, PoisonError};
 

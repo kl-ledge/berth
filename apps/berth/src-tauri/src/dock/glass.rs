@@ -191,8 +191,8 @@ pub fn set_shell(app: &AppHandle, label: &str, shell: ShellRect, stamp: ReportSt
 /// Tells the core each dock's plate: its shell as last reported, on the screen at rest
 /// (on its hover rectangle, whatever its slide), or `None` before a first report.
 /// « Fenêtre qui le touche » hides a dock when the window in front crosses it. Syncs and
-/// publishes when that shows or hides a dock. Main thread only; not under the docks'
-/// borrow.
+/// publishes when that shows or hides a dock; refreshes the minimize table in any case.
+/// Main thread only; not under the docks' borrow.
 pub(super) fn report_plates(app: &AppHandle) {
     let plates: Vec<_> = DOCKS.with_borrow(|docks| {
         docks
@@ -215,6 +215,9 @@ pub(super) fn report_plates(app: &AppHandle) {
         }
         core.dock_layouts() != before
     };
+    // Core lock released. A plate move alone moves the icons, so this runs whether or not
+    // the layouts changed.
+    super::min_rect::refresh(app);
     if changed {
         app::sync_and_publish_later(app);
     }

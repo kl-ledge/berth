@@ -27,7 +27,7 @@ use tauri::{App, AppHandle, Manager};
 
 use crate::bar;
 use crate::brightness;
-use crate::dock;
+use crate::dock::{self, min_rect::MinRectState};
 use crate::foreground::{self, ActiveState};
 use crate::front::{self, FrontState};
 use crate::lifecycle;
@@ -187,8 +187,15 @@ pub fn setup(app: &mut App) {
     bar::front_rect::start(app.handle());
     crate::sources::start(app.handle());
     let handle = app.handle().clone();
-    // No minimize target yet: answering nothing keeps Windows' own choice.
-    match EventListener::spawn(move |event| events::on_event(&handle, event), |_| None) {
+    // Managed before the listener starts: the shell hook may ask at once. Empty until the
+    // first dock sync and window reading fill it, and an empty table answers nothing,
+    // which keeps Windows' own choice.
+    app.manage(MinRectState::default());
+    let min_handle = app.handle().clone();
+    match EventListener::spawn(
+        move |event| events::on_event(&handle, event),
+        move |query| dock::min_rect::answer(&min_handle, query),
+    ) {
         // Managed so that it lives as long as the app.
         Ok(listener) => {
             app.manage(listener);
