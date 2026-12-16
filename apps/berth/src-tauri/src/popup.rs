@@ -190,15 +190,42 @@ pub fn shown(
     }
 }
 
-/// Hides the popup `label` and forgets its motion state. Main thread only.
+/// How a popup window is hidden, as it was before the leave protocol.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HideKind {
+    /// Tauri's `hide` (`SW_HIDE`): when the popup was active, Windows activates another
+    /// window, which the menu and the panel rely on when they name none to give the
+    /// foreground to (« Windows picks one »).
+    Window,
+    /// `berth_shell::hide` (no activation): the preview, never focused, must not move it.
+    NoActivate,
+}
+
+/// How the popup `label` is hidden: without activation for the preview only.
+fn hide_kind(label: &str) -> HideKind {
+    if label == crate::preview::LABEL {
+        HideKind::NoActivate
+    } else {
+        HideKind::Window
+    }
+}
+
+/// Hides the popup `label` ([`hide_kind`]) and forgets its motion state. Main thread only.
 fn hide(app: &AppHandle, label: &str) {
     MOTION.with_borrow_mut(|m| m.hidden(label));
     let Some(window) = app.get_webview_window(label) else {
         return;
     };
-    match windows::native_handle(&window) {
-        Ok(handle) => berth_shell::hide(handle),
-        Err(e) => log::line(&format!("popup {label}: {e}")),
+    match hide_kind(label) {
+        HideKind::Window => {
+            if let Err(e) = window.hide() {
+                log::line(&format!("popup {label}: {e}"));
+            }
+        }
+        HideKind::NoActivate => match windows::native_handle(&window) {
+            Ok(handle) => berth_shell::hide(handle),
+            Err(e) => log::line(&format!("popup {label}: {e}")),
+        },
     }
 }
 
@@ -275,6 +302,13 @@ mod tests {
         assert_eq!(anchor_in((150, 40), (100, 30, 200, 100)), (50, 10));
         assert_eq!(anchor_in((50, 40), (100, 30, 200, 100)), (0, 10));
         assert_eq!(anchor_in((150, 500), (100, 30, 200, 100)), (50, 100));
+    }
+
+    #[test]
+    fn the_focusable_popups_hide_as_windows_and_the_preview_without_activation() {
+        assert_eq!(hide_kind(crate::menu::LABEL), HideKind::Window);
+        assert_eq!(hide_kind(crate::panel::LABEL), HideKind::Window);
+        assert_eq!(hide_kind(crate::preview::LABEL), HideKind::NoActivate);
     }
 
     #[test]

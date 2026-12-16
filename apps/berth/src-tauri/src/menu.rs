@@ -140,19 +140,15 @@ pub fn show(app: &AppHandle, drawn: MenuTarget, card: CardSize) {
                 dock_top,
                 &berth_shell::monitors(),
             );
-            let rect = match (windows::native_handle(&window), rect) {
-                (Ok(handle), Some(rect)) => {
-                    windows::place(handle, rect);
-                    rect
-                }
-                (Err(e), _) => {
-                    log::line(&format!("menu: {e}"));
-                    return;
-                }
+            match (windows::native_handle(&window), rect) {
+                (Ok(handle), Some(rect)) => windows::place(handle, rect),
+                (Err(e), _) => log::line(&format!("menu: {e}")),
                 (Ok(_), None) => return,
-            };
+            }
             let _ = window.show();
-            crate::popup::shown(app, MENU_LABEL, None, cursor, rect);
+            // Unplaced (no handle, no rect): the card grows from the window's corner.
+            let at = rect.unwrap_or((cursor.0, cursor.1, 0, 0));
+            crate::popup::shown(app, MENU_LABEL, None, cursor, at);
             let _ = window.set_focus();
             // The pointer stays on the icon, so the name pill would show under this menu.
             crate::dock::menu_open(app, !matches!(drawn, MenuTarget::Tile { .. }));
