@@ -64,6 +64,7 @@ mod tests {
             bluetooth: None,
             dark_mode: None,
             dnd: None,
+            accent: None,
         }
     }
 

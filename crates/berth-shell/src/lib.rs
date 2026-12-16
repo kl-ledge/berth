@@ -209,7 +209,7 @@ pub use session::{recycle_bin_is_empty, run_session_action, SessionAction};
 #[cfg(windows)]
 pub use shell_icon::{target_icon_png, DOCK_ICON_PX};
 #[cfg(windows)]
-pub use status::{AudioOutput, Control, Network, StatusWatcher, SystemStatus};
+pub use status::{accent_palette, AudioOutput, Control, Network, StatusWatcher, SystemStatus};
 #[cfg(windows)]
 pub use system_settings::{open_settings_page, SettingsPage};
 pub use task_windows::{shows_in_taskbar, task_windows, AppIdentity, TaskWindow, WindowTraits};

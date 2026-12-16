@@ -1,5 +1,6 @@
 use super::tests::{core_with, mid, monitor};
 use super::*;
+use crate::appearance::accent::Rgb;
 use crate::bar::{
     BarPanelView, Brightness, MonitorBrightness, NetworkView, Observation, PanelTarget, StatusView,
     Toggle, TrayIcon, TrayKey, WindowId,
@@ -288,4 +289,15 @@ fn the_snapshot_tells_which_bar_panel_is_open() {
     assert_eq!(c.snapshot().bar.panel, Some(open));
     c.set_bar_panel(None);
     assert_eq!(c.snapshot().bar.panel, None);
+}
+
+#[test]
+fn the_system_accent_is_kept_until_replaced() {
+    let mut core = two_monitors();
+    assert_eq!(core.system_accent(), None);
+    let palette: [Rgb; 8] = std::array::from_fn(|i| Rgb(i as u8, 2 * i as u8, 3 * i as u8));
+    core.set_system_accent(Some(palette));
+    assert_eq!(core.system_accent(), Some(&palette));
+    core.set_system_accent(None);
+    assert_eq!(core.system_accent(), None);
 }

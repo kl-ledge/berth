@@ -2,6 +2,7 @@
 //!
 //! These intents never touch the layout lock: it guards widgets only.
 
+use crate::appearance::accent::Rgb;
 use crate::bar::{
     bar_rect, BarPanelView, Brightness, MonitorBrightness, Observation, StatusView, TrayIcon,
     TrayKey,
@@ -95,6 +96,18 @@ impl Core {
     /// Stores the readouts the status area and the control center show.
     pub fn set_status(&mut self, status: StatusView) {
         self.status = status;
+    }
+
+    /// Stores the Windows accent palette the « Windows » accent resolves from (slots as
+    /// `AccentPalette` holds them, see `appearance::accent::resolve`); `None` when it could
+    /// not be read.
+    pub fn set_system_accent(&mut self, palette: Option<[Rgb; 8]>) {
+        self.system_accent = palette;
+    }
+
+    /// The Windows accent palette last stored, if any.
+    pub fn system_accent(&self) -> Option<&[Rgb; 8]> {
+        self.system_accent.as_ref()
     }
 }
 

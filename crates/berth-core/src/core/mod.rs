@@ -28,6 +28,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
+use crate::appearance::accent::Rgb;
 use crate::bar::{
     tray_view, BarPanelView, Fullscreen, MonitorBrightness, NetworkView, StatusView, Toggle,
     TrayIcon,
@@ -111,6 +112,8 @@ pub struct Core {
     bar_panel: Option<BarPanelView>,
     tray: Vec<TrayIcon>,
     status: StatusView,
+    /// The Windows accent palette, as the shell last read it.
+    system_accent: Option<[Rgb; 8]>,
     running: Vec<RunningApp>,
     active_key: Option<AppKey>,
     pinned_icons: HashMap<AppKey, String>,
@@ -157,6 +160,7 @@ impl Core {
                 dark_mode: None,
                 dnd: None,
             },
+            system_accent: None,
             running: Vec::new(),
             active_key: None,
             pinned_icons: HashMap::new(),
