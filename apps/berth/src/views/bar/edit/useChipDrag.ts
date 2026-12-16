@@ -175,9 +175,16 @@ export function useChipDrag({ order, zoom, source, onDrop }: ChipDragOptions): {
     onPointerCancel: (event) => {
       if (press.current?.pointerId === event.pointerId) reset();
     },
-    // After a release `press` is already null: only a capture lost mid-drag resets.
+    // After a release `press` is already null. Mid-drag, a capture the browser dropped while
+    // the button is still down on a chip still in the page is taken back; otherwise the drag ends.
     onLostPointerCapture: (event) => {
-      if (press.current?.pointerId === event.pointerId) reset();
+      if (press.current?.pointerId !== event.pointerId) return;
+      const chip = event.currentTarget;
+      if (event.buttons !== 0 && chip.isConnected && typeof chip.setPointerCapture === "function") {
+        chip.setPointerCapture(event.pointerId);
+        return;
+      }
+      reset();
     },
   });
 

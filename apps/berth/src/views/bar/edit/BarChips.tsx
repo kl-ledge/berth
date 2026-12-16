@@ -111,7 +111,10 @@ export function BarChips({ snapshot, zoom }: { snapshot: Snapshot; zoom: number 
   });
   useSlide(zone, preview, drag?.kind ?? null, zoom);
 
-  const drawn = withLeaving(preview, leaving);
+  // The DOM keeps the snapshot's order and flex `order` lays out the preview: a node moved
+  // in the DOM would lose the pointer capture of the chip being dragged.
+  const drawn = withLeaving(order, leaving);
+  const laid = withLeaving(preview, leaving);
   const gone = (kind: string) => setLeaving((was) => was.filter((item) => item.kind !== kind));
 
   useEffect(() => {
@@ -144,7 +147,7 @@ export function BarChips({ snapshot, zoom }: { snapshot: Snapshot; zoom: number 
             data-leaving={isLeaving ? "" : undefined}
             data-born={born.includes(kind) && !isLeaving ? "" : undefined}
             data-dragging={dragging ? "" : undefined}
-            style={dragging ? ({ "--dx": `${drag.dx}px` } as CSSProperties) : undefined}
+            style={{ order: laid.indexOf(kind), ...(dragging ? ({ "--dx": `${drag.dx}px` } as CSSProperties) : {}) }}
             onAnimationEnd={(event) => {
               if (event.target === event.currentTarget && isLeaving) gone(kind);
             }}

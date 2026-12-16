@@ -49,8 +49,12 @@ afterEach(() => {
 
 /** The bar's widget zone. */
 const zone = () => screen.getByRole("group", { name: "Widgets de la barre" });
-/** The chips, in the order they are drawn. */
-const chips = () => [...document.querySelectorAll<HTMLElement>(".berth-chip")];
+/** The chips, in the order they are laid out (flex `order`, the DOM order between equals). */
+const chips = () =>
+  [...document.querySelectorAll<HTMLElement>(".berth-chip")]
+    .map((el, dom) => ({ el, dom }))
+    .sort((a, b) => Number(a.el.style.order || 0) - Number(b.el.style.order || 0) || a.dom - b.dom)
+    .map(({ el }) => el);
 /** The chip of `kind`. */
 const chip = (kind: string) => document.querySelector<HTMLElement>(`.berth-chip[data-kind="${kind}"]`) as HTMLElement;
 /** The `set_bar_widgets` calls so far. */
@@ -243,10 +247,32 @@ test("a saved drop is not drawn again when the order later comes back to the old
   expect(chips().map((item) => item.dataset.kind)).toEqual(["music", "system"]);
 });
 
+test("the dragged chip's node stays where it is while the drag reorders the chips", async () => {
+  await renderBar();
+  const music = chip("music");
+  drag(100, [300]);
+  expect(chips().map((item) => item.dataset.kind)).toEqual(["system", "music"]);
+  expect(document.querySelector(".berth-chip")).toBe(music);
+  expect(music.isConnected).toBe(true);
+});
+
+test("a capture lost while the button is still down is taken back and the drag goes on", async () => {
+  await renderBar();
+  const capture = vi.fn();
+  Element.prototype.setPointerCapture = capture;
+  drag(100, [300]);
+  fireEvent.lostPointerCapture(chip("music"), { pointerId: 1, buttons: 1 });
+  expect(capture).toHaveBeenCalledTimes(2);
+  expect(chip("music").hasAttribute("data-dragging")).toBe(true);
+  fireEvent.pointerMove(chip("music"), { pointerId: 1, buttons: 1, clientX: 310 });
+  fireEvent.pointerUp(chip("music"), { pointerId: 1, clientX: 310 });
+  expect(setCalls()).toEqual([["set_bar_widgets", { kinds: ["system", "music"] }]]);
+});
+
 test("a drag whose pointer capture is lost ends without sending", async () => {
   await renderBar();
   drag(100, [300]);
-  fireEvent.lostPointerCapture(chip("music"), { pointerId: 1 });
+  fireEvent.lostPointerCapture(chip("music"), { pointerId: 1, buttons: 0 });
   expect(document.querySelector(".berth-chip-ghost, [data-dragging]")).toBeNull();
   expect(chips().map((item) => item.dataset.kind)).toEqual(["music", "system"]);
   fireEvent.pointerUp(chip("music"), { pointerId: 1, clientX: 300 });
