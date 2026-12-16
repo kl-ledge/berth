@@ -34,6 +34,7 @@ export const musicManifest: WidgetManifest<MediaState | null> = {
   select: (snapshot) => snapshot.media,
   Component: Music,
   Bar: MusicBar,
+  barHint: "Ce qui joue, masqué sinon",
   // Nothing playing: the bar keeps its room for the other widgets.
   barHidden: (media) => media === null,
 };
