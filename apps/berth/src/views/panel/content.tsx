@@ -130,11 +130,21 @@ export function panelOf(snapshot: Snapshot, opening: PanelOpening, actions: Pane
       };
     case "barWidget": {
       const { barWidgets } = snapshot.settings;
-      if (!barWidgets.includes(target.widget) || manifestFor(target.widget)?.Bar === undefined) return GONE;
+      const manifest = manifestFor(target.widget);
+      if (!barWidgets.includes(target.widget) || manifest?.Bar === undefined || hiddenInBar(manifest, snapshot)) return GONE;
       return {
         node: <BarWidgetMenu key={key} widget={target.widget} chosen={barWidgets} monitor={monitor} {...frame} />,
         instant: true,
       };
     }
+  }
+}
+
+/** Whether the widget's bar view has nothing to show now (music with nothing playing). A throwing `select` counts as hidden, as in `shownBarWidgets`. */
+function hiddenInBar(manifest: NonNullable<ReturnType<typeof manifestFor>>, snapshot: Snapshot): boolean {
+  try {
+    return manifest.barHidden?.(manifest.select(snapshot)) === true;
+  } catch {
+    return true;
   }
 }

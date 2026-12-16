@@ -63,6 +63,8 @@ export const fake = {
   update: { state: "idle" } as UpdateView,
   /** The settings' `barWidgets`: the fixture's own unless a test sets others. */
   barWidgets: [...fixture.settings.barWidgets] as WidgetKind[],
+  /** The snapshot's `media`: nothing playing unless a test sets a session. */
+  media: null as unknown,
 };
 
 /**
@@ -71,7 +73,7 @@ export const fake = {
  * @returns The snapshot, as Rust would send it.
  */
 export function snapshotOf(bar: BarView) {
-  return { ...fixture, bar, settings: { ...fixture.settings, barPct: fake.pct, barWidgets: fake.barWidgets }, update: fake.update };
+  return { ...fixture, bar, settings: { ...fixture.settings, barPct: fake.pct, barWidgets: fake.barWidgets }, update: fake.update, media: fake.media };
 }
 
 /**
@@ -91,6 +93,7 @@ export function resetFake(invoke: Mock): void {
     maximized: false,
     update: { state: "idle" },
     barWidgets: [...fixture.settings.barWidgets],
+    media: null,
   });
   invoke.mockReset();
   invoke.mockImplementation((name: string, args?: { id?: string }) => {

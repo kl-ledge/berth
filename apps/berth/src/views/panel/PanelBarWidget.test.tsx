@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PanelTarget } from "../../lib/snapshot";
-import { fake, MONITOR, resetFake, sentBy } from "../bar/testing";
+import { fake, MONITOR, resetFake, sentBy, snapshotOf } from "../bar/testing";
 import { PanelWindow } from "./PanelWindow";
 import { listeners, openingOf, renderPanel, type Handler } from "./testing";
 
@@ -45,7 +45,11 @@ test("the aircraft menu shows its header, its settings, Modifier la barre and Re
   expect(menu.querySelectorAll('[role="separator"]')).toHaveLength(2);
 });
 
+/** A session the music widget shows in the bar. */
+const PLAYING = { title: "Titre", artist: "Artiste", playing: true, positionMs: 0, durationMs: 1, artId: null };
+
 test("a widget without a settings page has no Réglages du widget", async () => {
+  fake.media = PLAYING;
   await renderPanel(MUSIC);
   expect(items(screen.getByRole("menu", { name: "Musique" }))).toEqual(["Modifier la barre…", "Retirer de la barre"]);
 });
@@ -85,6 +89,20 @@ test("a widget no longer in the bar closes its menu", async () => {
   fake.barWidgets = ["music"];
   const opening = openingOf(AIRCRAFT);
   render(<PanelWindow opening={opening} />);
+  await waitFor(() => expect(sent()).toContainEqual(["close_panel", { choice: "dismiss", count: opening.count }]));
+  expect(screen.queryByRole("menu")).toBeNull();
+});
+
+test("the music menu closes when playback stops and its bar view hides", async () => {
+  fake.media = PLAYING;
+  const opening = openingOf(MUSIC);
+  render(<PanelWindow opening={opening} />);
+  await waitFor(() => expect(screen.getByRole("menu", { name: "Musique" })).toBeTruthy());
+  invoke.mockClear();
+  act(() => {
+    fake.media = null;
+    listeners.get("berth://snapshot")?.({ payload: snapshotOf(fake.bar) });
+  });
   await waitFor(() => expect(sent()).toContainEqual(["close_panel", { choice: "dismiss", count: opening.count }]));
   expect(screen.queryByRole("menu")).toBeNull();
 });
