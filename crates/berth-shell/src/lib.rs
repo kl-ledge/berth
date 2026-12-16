@@ -7,7 +7,8 @@
 //! application's window geometry, moving it, a set of global hotkeys, a low-level keyboard
 //! hook, a hook on windows being moved or sized, whether Ctrl is held, the layer that shows the
 //! drop zones, and Windows' own window arrangement (Snap). For the dock's slide: Windows'
-//! animation setting, DWM's frame pace, and moving the plate with its window in one batch.
+//! animation setting, DWM's frame pace, and moving the plate with its window in one batch. For
+//! the dock's previews: a live DWM thumbnail of another window.
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -105,6 +106,8 @@ mod system_settings;
 mod task_windows;
 #[cfg(windows)]
 mod taskbar;
+#[cfg(windows)]
+mod thumbnail;
 #[cfg(windows)]
 mod total_commander;
 #[cfg(windows)]
@@ -208,6 +211,8 @@ pub use system_settings::{open_settings_page, SettingsPage};
 pub use task_windows::{shows_in_taskbar, task_windows, AppIdentity, TaskWindow, WindowTraits};
 #[cfg(windows)]
 pub use taskbar::{restore_native_taskbar, NativeTaskbar};
+#[cfg(windows)]
+pub use thumbnail::Thumbnail;
 #[cfg(windows)]
 pub use total_commander::total_commander_exe;
 #[cfg(windows)]
