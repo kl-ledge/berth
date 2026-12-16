@@ -29,7 +29,7 @@ export function ScreenPreview(props: { settings: SettingsView; page: SettingsPag
       data-glass={settings.glassPct > 0 ? "on" : undefined}
       style={{ width: PREVIEW.width, height: PREVIEW.height }}
     >
-      <div className="berth-pv-bar" style={{ left: 2, top: 1, width: 436, height: g.barH }}>
+      <div className="berth-pv-bar" style={box(g.zones.topbar)}>
         <i className="berth-pv-mark" />
         <i className="berth-pv-line" style={{ width: 26 }} />
         {g.chips.map((chip) => (

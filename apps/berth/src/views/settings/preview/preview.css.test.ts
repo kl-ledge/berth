@@ -7,7 +7,8 @@ test("the hover and current zone wear the placement frame", () => {
   const rule = rules.find((r) => r.selector.includes(".berth-pv-zone[data-current]"));
   expect(rule?.selector).toContain(".berth-pv-zone:hover");
   expect(rule?.body).toContain("border-color: var(--at-coral)");
-  expect(rule?.body).toContain("color-mix(in oklab, var(--at-coral) 12%, transparent)");
+  expect(css).toMatch(/\.berth-pv-zone \{[^}]*border: var\(--frame-stroke\) solid transparent/);
+  expect(rule?.body).toContain("color-mix(in oklab, var(--at-coral) var(--frame-fill), transparent)");
 });
 
 test("movement transitions only run under full", () => {

@@ -101,7 +101,7 @@
   padding: 0;
   margin: 0;
   border-radius: 8px;
-  border: 2px solid transparent;
+  border: var(--frame-stroke) solid transparent;
   background: transparent;
   cursor: pointer;
 }
@@ -109,7 +109,7 @@
 .berth-pv-zone:hover,
 .berth-pv-zone[data-current] {
   border-color: var(--at-coral);
-  background: color-mix(in oklab, var(--at-coral) 12%, transparent);
+  background: color-mix(in oklab, var(--at-coral) var(--frame-fill), transparent);
 }
 
 [data-motion="full"] .berth-pv * {
