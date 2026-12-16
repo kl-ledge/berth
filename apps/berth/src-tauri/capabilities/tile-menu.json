@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "tile-menu",
+  "description": "The menu window, for the menu of a tile: « Dupliquer » copies the tile.",
+  "windows": ["menu"],
+  "permissions": ["allow-widget-duplicate"]
+}

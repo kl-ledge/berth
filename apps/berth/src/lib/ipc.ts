@@ -215,6 +215,10 @@ export const intents = {
   add: (kind: WidgetKind, size: WidgetSize) => invoke<number>("widget_add", { kind, size }),
   /** Removes tile `id`. */
   remove: (id: number) => invoke<void>("widget_remove", { id }),
+  /** Duplicates tile `id` (same kind and size, on its screen); resolves to the copy's id, which flies in from the original. */
+  duplicate: (id: number) => invoke<number>("widget_duplicate", { id }),
+  /** Says tile `id`'s view is drawn and listens: Rust shows a flying tile and lets it take off. */
+  tileDrawn: (id: number) => invoke<void>("tile_drawn", { id }),
   /** Changes the size of tile `id`. */
   resize: (id: number, size: WidgetSize) => invoke<void>("widget_resize", { id, size }),
   /** Locks or unlocks the layout. */

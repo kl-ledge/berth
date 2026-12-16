@@ -7,6 +7,8 @@ fn main() {
             "widget_add",
             "widget_remove",
             "widget_resize",
+            "widget_duplicate",
+            "tile_drawn",
             "set_locked",
             "set_widget_pct",
             "set_autostart",

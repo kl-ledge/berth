@@ -7,7 +7,8 @@ import {
   type WidgetManifest,
   type WidgetSize,
 } from "@berth/widgets";
-import { useMemo, type CSSProperties, type MouseEvent } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
 import { glassRadius, useRootGlass, useRootSurface, windowMargin } from "../../lib/surface";
 import { useNow } from "../../lib/useNow";
@@ -17,6 +18,68 @@ import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { UnavailableTile } from "./Unavailable";
 import { WidgetBoundary } from "./WidgetBoundary";
+import "./widget.css";
+
+/** Event Rust sends a tile whose flight landed: it lights the accent halo. */
+export const TILE_LANDED_EVENT = "berth://tile-landed";
+/** Event Rust sends a removed tile: it plays its exit before Rust destroys the window. */
+export const TILE_LEAVING_EVENT = "berth://tile-leaving";
+
+/** How a new tile is born: it fades in (reduced motion) or flies in from where it was asked for (full motion). */
+export type Born = "fade" | "flight";
+
+/**
+ * Reads how the tile is born from its window's URL (`born=fade` or `born=flight`).
+ * @param params - The window's URL parameters.
+ * @returns The birth, or `null` for a tile that simply appears.
+ */
+export function bornFromParams(params: URLSearchParams): Born | null {
+  const born = params.get("born");
+  return born === "fade" || born === "flight" ? born : null;
+}
+
+/**
+ * The value as last found: a removed tile is gone from the next snapshot while its window
+ * still plays its exit, so its card stays drawn until Rust destroys the window.
+ */
+function useKept<T>(value: T | undefined): T | undefined {
+  const [kept, setKept] = useState(value);
+  if (value !== undefined && value !== kept) setKept(value);
+  return value ?? kept;
+}
+
+/**
+ * The tile's birth and exit, as attributes of its frame: `data-born="fade"` from the first
+ * paint, `data-born="halo"` once its flight landed, `data-leaving` once it is removed. A flying
+ * tile tells Rust it is drawn once both listeners are in place and its card is on screen, so
+ * that the landing cannot come before the view listens.
+ */
+function useBirth(id: number, born: Born | null | undefined, present: boolean) {
+  const [landed, setLanded] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [listening, setListening] = useState(false);
+  const told = useRef(false);
+  useEffect(() => {
+    let live = true;
+    const stops = [listen(TILE_LANDED_EVENT, () => setLanded(true)), listen(TILE_LEAVING_EVENT, () => setLeaving(true))];
+    void Promise.all(stops).then(() => {
+      if (live) setListening(true);
+    });
+    return () => {
+      live = false;
+      for (const stop of stops) void stop.then((unlisten) => unlisten());
+    };
+  }, []);
+  useEffect(() => {
+    if (born !== "flight" || !listening || !present || told.current) return;
+    told.current = true;
+    void intents.tileDrawn(id).catch((error: unknown) => console.error("tile_drawn failed", error));
+  }, [id, born, listening, present]);
+  return {
+    "data-born": landed ? "halo" : born === "fade" ? "fade" : undefined,
+    "data-leaving": leaving ? "" : undefined,
+  };
+}
 
 /** What widgets may ask of the app; each call is fire-and-forget, except `send`, which rejects with the failure after it is logged. */
 function actionsFor(kind: string | undefined, id: number): WidgetActions {
@@ -68,9 +131,9 @@ function Widget({ manifest, snapshot, size, now }: { manifest: WidgetManifest<un
 /**
  * The view of one tile window: finds the tile in the snapshot, scales it by
  * the widget scale and renders its widget from the registry.
- * @param props - `id` of the tile this window shows.
+ * @param props - `id` of the tile this window shows; `born`, how it enters ({@link bornFromParams}).
  */
-export function WidgetWindow({ id }: { id: number }) {
+export function WidgetWindow({ id, born }: { id: number; born?: Born | null | undefined }) {
   const snapshot = useSnapshot();
   const now = useNow();
   useRootSurface(snapshot?.settings.surface);
@@ -78,10 +141,11 @@ export function WidgetWindow({ id }: { id: number }) {
   useRootAccent(snapshot?.appearance.accent);
   useRootGlass(snapshot?.settings.glassPct);
   useRootMotion(snapshot?.settings.motion);
-  const tile = snapshot?.tiles.find((candidate) => candidate.id === id);
+  const tile = useKept(snapshot?.tiles.find((candidate) => candidate.id === id));
   const kind = tile?.kind;
   const actions = useMemo(() => actionsFor(kind, id), [kind, id]);
   const manifest = tile && manifestFor(tile.kind);
+  const birth = useBirth(id, born, tile !== undefined);
   if (!snapshot || !tile) return null;
   // Zoom scales the margins with the tile, as the window itself is sized; the glass
   // radius undoes it, since DWM's corner does not follow the widget scale.
@@ -96,8 +160,8 @@ export function WidgetWindow({ id }: { id: number }) {
   const margin = windowMargin(snapshot.settings.surface);
   const place: CSSProperties = { position: "absolute", left: margin.left, top: margin.top };
   return (
-    <div style={frame} onMouseDown={onPress(id)} onContextMenu={openMenu(id)}>
-      <div style={place}>
+    <div style={frame} {...birth} onMouseDown={onPress(id)} onContextMenu={openMenu(id)}>
+      <div className="berth-tile-place" style={place}>
         <WidgetActionsContext.Provider value={actions}>
           {manifest ? (
             <WidgetBoundary

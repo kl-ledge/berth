@@ -19,11 +19,14 @@ use tauri::{
     AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
+pub(crate) mod birth;
 pub(crate) mod glide;
+mod leaving;
 mod pending;
 mod tiles;
 mod tween;
 
+use birth::Born;
 pub use pending::TileMotion;
 pub use tiles::Tiles;
 
@@ -85,12 +88,14 @@ fn tile_label(id: InstanceId) -> String {
 
 /// Creates, moves and closes tile windows so that they match `placed`, and puts on
 /// or takes off the glass of `surface` where it changed. New windows go to the
-/// desktop layer, or above everything when `desktop_in_front`. After a resize, under full
-/// motion, the open tiles it moves glide ([`glide::sync_moves`]); a tile already gliding
-/// to its place is left to it. Main thread only, without the core lock.
+/// desktop layer, or above everything when `desktop_in_front`; one whose birth was asked
+/// is born ([`birth::born`]), a gone one leaves ([`leaving::leave`]). After a resize, under
+/// full motion, the open tiles it moves glide ([`glide::sync_moves`]); a tile already
+/// gliding to its place is left to it. Main thread only, without the core lock.
 pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_front: bool) {
     let level = crate::motion::level(app);
-    let glides = app.state::<TileMotion>().take_moves() && level == MotionLevel::Full;
+    let motion = app.state::<TileMotion>();
+    let glides = motion.take_moves() && level == MotionLevel::Full;
     let tiles = app.state::<Tiles>();
     let wanted: HashSet<InstanceId> = placed.iter().map(|p| p.instance.id).collect();
     let gone: Vec<InstanceId> = tiles
@@ -100,11 +105,8 @@ pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_fro
         .copied()
         .collect();
     for id in gone {
-        glide::stop(id);
         tiles.map().remove(&id);
-        if let Some(window) = app.get_webview_window(&tile_label(id)) {
-            let _ = window.destroy();
-        }
+        leaving::leave(app, id, level);
     }
     let theme = surface::forced_theme();
     let mut moving = Vec::new();
@@ -122,10 +124,13 @@ pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_fro
                 }
                 tiles.put(id, tile.handle, surface, to);
             }
-            None => match create_tile(app, id, to, surface, desktop_in_front) {
-                Ok(handle) => tiles.put(id, handle, surface, to),
-                Err(e) => crate::log::line(&format!("tile {}: {e}", p.instance.id.0)),
-            },
+            None => {
+                let born = birth::born(motion.take_birth(id), level, to);
+                match create_tile(app, id, to, born, surface, desktop_in_front) {
+                    Ok(handle) => tiles.put(id, handle, surface, to),
+                    Err(e) => crate::log::line(&format!("tile {}: {e}", id.0)),
+                }
+            }
         }
     }
     glide::sync_moves(app, &moving, glides);
@@ -153,22 +158,18 @@ pub(crate) fn place(window: WindowHandle, rect: (i32, i32, i32, i32)) {
     berth_shell::place(window, rect);
 }
 
-/// Opens a tile window, hidden until it is a desktop tile at its place.
+/// Opens a tile window, hidden until it is a desktop tile at its place; a flying one
+/// stays hidden on its start rectangle until its view is drawn ([`birth::wait`]).
 fn create_tile(
     app: &AppHandle,
     id: InstanceId,
     rect: Rect,
+    born: Born,
     surface: Surface,
     desktop_in_front: bool,
 ) -> tauri::Result<WindowHandle> {
-    let theme = surface::bench_theme();
     let frame = surface::forced_theme();
-    let url = format!(
-        "index.html?view=widget&id={}{}",
-        id.0,
-        surface::theme_query(theme)
-    );
-    let url = WebviewUrl::App(url.into());
+    let url = WebviewUrl::App(birth::tile_url(id, &born, surface::bench_theme()).into());
     let window = WebviewWindowBuilder::new(app, tile_label(id), url)
         .title("Berth")
         .transparent(true)
@@ -184,6 +185,11 @@ fn create_tile(
     // An opaque tile is left as Tauri made it, so that it is drawn as it always was.
     if surface.is_glass() || frame.is_some() {
         dress_tile(handle, surface, frame);
+    }
+    if let Born::Flight(start) = born {
+        place(handle, (start.x, start.y, start.w, start.h));
+        birth::wait(app, id, handle, start, rect);
+        return Ok(handle);
     }
     place(handle, (rect.x, rect.y, rect.w, rect.h));
     berth_shell::show(handle);

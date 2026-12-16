@@ -17,6 +17,7 @@ use berth_core::motion::RectTween;
 use berth_shell::WindowHandle;
 use tauri::AppHandle;
 
+use super::birth;
 use super::tween::{self, Move};
 use crate::frames;
 
@@ -28,8 +29,8 @@ const KEY: &str = "tile-glide";
 pub enum End {
     /// Nothing more: the tile stands on its rectangle.
     Nothing,
-    /// A born tile landed.
-    #[expect(dead_code, reason = "Task C5 glides a born tile with it")]
+    /// A born tile landed: its view lights the halo ([`birth::landed`]). It is never lost:
+    /// a glide that replaces this one keeps it, and a stop runs it at once.
     Landed,
 }
 
@@ -50,8 +51,9 @@ thread_local! {
 }
 
 /// Glides tile `id` (window `handle`) along `tween`, from now, replacing a glide of the
-/// same tile; `end` runs once it lands. When the frame loop cannot start, every gliding
-/// tile is put on its rectangle at once. Main thread only.
+/// same tile; `end` runs once it lands, or [`End::Landed`] when the replaced glide had it
+/// (a tile resized while it is born). When the frame loop cannot start, every gliding tile
+/// is put on its rectangle at once. Main thread only.
 pub fn start(app: &AppHandle, id: InstanceId, handle: WindowHandle, tween: RectTween, end: End) {
     let glide = Gliding {
         handle,
@@ -60,7 +62,7 @@ pub fn start(app: &AppHandle, id: InstanceId, handle: WindowHandle, tween: RectT
         end,
         now: tween.at(0.0),
     };
-    GLIDES.with_borrow_mut(|g| g.insert(id, glide));
+    put(id, glide);
     // The step reads the shared map: a step that replaces this one changes nothing.
     frames::animate(app, KEY, |app, _| step(app));
     if !frames::ticking() {
@@ -71,15 +73,38 @@ pub fn start(app: &AppHandle, id: InstanceId, handle: WindowHandle, tween: RectT
     }
 }
 
-/// Ends tile `id`'s glide where it stands. Main thread only.
-pub fn stop(id: InstanceId) {
-    let empty = GLIDES.with_borrow_mut(|g| {
-        g.remove(&id);
-        g.is_empty()
-    });
+/// Ends tile `id`'s glide where it stands; a birth's [`End::Landed`] runs at once (a tile
+/// grabbed or removed in flight), so that what it reveals never stays hidden. Main thread
+/// only.
+pub fn stop(app: &AppHandle, id: InstanceId) {
+    let (stopped, empty) = take_and_idle(id);
     if empty {
         frames::stop(KEY);
     }
+    if stopped.is_some_and(|glide| glide.end == End::Landed) {
+        birth::landed(app, id);
+    }
+}
+
+/// Records tile `id`'s glide, keeping the [`End::Landed`] of the glide it replaces.
+fn put(id: InstanceId, mut glide: Gliding) {
+    GLIDES.with_borrow_mut(|g| {
+        if g.get(&id).is_some_and(|old| old.end == End::Landed) {
+            glide.end = End::Landed;
+        }
+        g.insert(id, glide);
+    });
+}
+
+/// Removes tile `id`'s glide.
+#[cfg(test)]
+fn take(id: InstanceId) -> Option<Gliding> {
+    take_and_idle(id).0
+}
+
+/// Removes tile `id`'s glide; true when no tile glides any more.
+fn take_and_idle(id: InstanceId) -> (Option<Gliding>, bool) {
+    GLIDES.with_borrow_mut(|g| (g.remove(&id), g.is_empty()))
 }
 
 /// Where gliding tile `id` was put last. Main thread only.
@@ -105,7 +130,7 @@ pub fn sync_moves(app: &AppHandle, tiles: &[(InstanceId, WindowHandle, Rect, Rec
                 start(app, id, handle, tween::resize(from, to), End::Nothing);
             }
             _ => {
-                stop(id);
+                stop(app, id);
                 super::place(handle, tuple(to));
             }
         }
@@ -142,14 +167,63 @@ fn step(app: &AppHandle) -> bool {
 }
 
 /// Puts a glide's tile exactly on its rectangle and runs its end.
-fn land(_app: &AppHandle, _id: InstanceId, glide: Gliding) {
+fn land(app: &AppHandle, id: InstanceId, glide: Gliding) {
     super::place(glide.handle, tuple(glide.tween.to()));
     match glide.end {
-        End::Nothing | End::Landed => {}
+        End::Nothing => {}
+        End::Landed => birth::landed(app, id),
     }
 }
 
 /// A [`Rect`] as the window calls take it.
 fn tuple(r: Rect) -> (i32, i32, i32, i32) {
     (r.x, r.y, r.w, r.h)
+}
+
+#[cfg(test)]
+mod tests {
+    use berth_core::motion::{Tween, DUR_BORN_MS, EASE_BORN};
+
+    use super::*;
+
+    const ID: InstanceId = InstanceId(9);
+
+    fn gliding(end: End) -> Gliding {
+        let r = Rect {
+            x: 0,
+            y: 0,
+            w: 10,
+            h: 10,
+        };
+        let tween = RectTween::new(r, r, Tween::new(DUR_BORN_MS, EASE_BORN));
+        Gliding {
+            handle: WindowHandle(0),
+            tween,
+            start: Instant::now(),
+            end,
+            now: r,
+        }
+    }
+
+    #[test]
+    fn a_glide_that_replaces_a_birth_keeps_its_landing() {
+        put(ID, gliding(End::Landed));
+        put(ID, gliding(End::Nothing));
+        assert_eq!(take(ID).map(|g| g.end), Some(End::Landed));
+        put(ID, gliding(End::Nothing));
+        put(ID, gliding(End::Landed));
+        assert_eq!(take(ID).map(|g| g.end), Some(End::Landed));
+        put(ID, gliding(End::Nothing));
+        put(ID, gliding(End::Nothing));
+        assert_eq!(take(ID).map(|g| g.end), Some(End::Nothing));
+    }
+
+    #[test]
+    fn a_stopped_birth_still_hands_its_landing_over() {
+        put(ID, gliding(End::Landed));
+        let (taken, empty) = take_and_idle(ID);
+        assert_eq!(taken.map(|g| g.end), Some(End::Landed));
+        assert!(empty);
+        assert!(take(ID).is_none());
+    }
 }

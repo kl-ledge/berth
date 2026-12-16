@@ -86,6 +86,8 @@ fn main() {
             commands::widgets::widget_add,
             commands::widgets::widget_remove,
             commands::widgets::widget_resize,
+            commands::widgets::widget_duplicate,
+            commands::widgets::tile_drawn,
             commands::widgets::set_locked,
             commands::widgets::set_theme,
             commands::widgets::set_accent,

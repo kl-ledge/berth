@@ -7,7 +7,7 @@ import { targetFromParams } from "./views/menu/target";
 import { PreviewWindow } from "./views/preview/PreviewWindow";
 import { SearchWindow } from "./views/search/SearchWindow";
 import { isSettingsPage, SettingsWindow } from "./views/settings/SettingsWindow";
-import { WidgetWindow } from "./views/widget/WidgetWindow";
+import { bornFromParams, WidgetWindow } from "./views/widget/WidgetWindow";
 
 const params = new URLSearchParams(window.location.search);
 
@@ -17,7 +17,7 @@ const params = new URLSearchParams(window.location.search);
  */
 export function App() {
   if (params.get("view") === "widget") {
-    return <WidgetWindow id={Number(params.get("id"))} />;
+    return <WidgetWindow id={Number(params.get("id"))} born={bornFromParams(params)} />;
   }
   if (params.get("view") === "bar") {
     return <BarWindow />;

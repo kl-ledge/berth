@@ -36,19 +36,11 @@ impl TileMotion {
     }
 
     /// Tile `id`, once opened, grows from `center`.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "Task C5 asks for a birth when a widget is added")
-    )]
     pub fn expect_birth(&self, id: InstanceId, center: (i32, i32)) {
         self.pending().births.insert(id, center);
     }
 
     /// Where tile `id` grows from, if its birth was asked for; the request is spent.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "Task C5 opens a born tile from it")
-    )]
     pub fn take_birth(&self, id: InstanceId) -> Option<(i32, i32)> {
         self.pending().births.remove(&id)
     }

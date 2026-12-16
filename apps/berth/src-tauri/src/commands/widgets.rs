@@ -14,7 +14,7 @@ use crate::log;
 use crate::media::{self, MediaCommand};
 use crate::sources::{self, Sources};
 use crate::weather_http::WeatherHttp;
-use crate::windows::TileMotion;
+use crate::windows::{self, TileMotion};
 
 /// Why a place search returned nothing usable: the view only says it is offline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -41,6 +41,28 @@ pub async fn widget_add(app: AppHandle, kind: String, size: Size) -> Result<Inst
 #[tauri::command]
 pub async fn widget_remove(app: AppHandle, id: InstanceId) -> Result<(), Refusal> {
     app::intent(&app, |core| core.remove(id))
+}
+
+/// Duplicates tile `id` (same kind and size, the original's screen); the copy flies from
+/// the original's centre. Resolves to the copy's id.
+#[tauri::command]
+pub async fn widget_duplicate(app: AppHandle, id: InstanceId) -> Result<InstanceId, Refusal> {
+    // Asked inside the intent, under the core lock: the sync it posts sees the request.
+    let motion = app.state::<TileMotion>();
+    app::intent(&app, |core| {
+        let from = core.tile_frame(id).ok_or(Refusal::UnknownInstance)?.window;
+        let new = core.duplicate(id)?;
+        motion.expect_birth(new, (from.x + from.w / 2, from.y + from.h / 2));
+        Ok(new)
+    })
+}
+
+/// Says tile `id`'s view is drawn and listens: a flying tile is shown and takes off.
+#[tauri::command]
+pub async fn tile_drawn(app: AppHandle, id: InstanceId) {
+    windows::later(&app, "tile drawn", move |app| {
+        windows::birth::drawn(app, id)
+    });
 }
 
 /// Changes the size of tile `id`.

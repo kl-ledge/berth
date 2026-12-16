@@ -11,10 +11,6 @@ pub fn resize(from: Rect, to: Rect) -> RectTween {
 
 /// Where a born tile starts: 30 % of `to`'s width and height, rounded, at least 1 pixel,
 /// centred on `center` (the gallery card it was added from).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "Task C5 starts a born tile's glide from it")
-)]
 pub fn born_start(center: (i32, i32), to: Rect) -> Rect {
     let part = |v: i32| ((f64::from(v) * 0.3).round() as i32).max(1);
     let (w, h) = (part(to.w), part(to.h));
