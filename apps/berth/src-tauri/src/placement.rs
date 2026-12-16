@@ -5,14 +5,16 @@
 //! application's menu through [`place`], which may wait for a maximized window to be
 //! restored, the drag ([`drag`]) through [`place_on`], which names the pointer's screen
 //! and never waits. The geometry is `berth-core::placement`'s; the Win32 calls are
-//! `berth-shell`'s. It keeps no state of its own besides the keyboard hook ([`win_hook`],
+//! `berth-shell`'s. Under full motion a move glides ([`glide`]): the only path that moves a
+//! window over time; every other move puts the window on its place at once. It keeps no
+//! state of its own besides the keyboard hook ([`win_hook`],
 //! which carries the Ctrl left-Alt chords ([`chords`]) and, with snapping off, the
 //! Win+arrows), the drag's session and zones, the window in front ([`front`], which tells
-//! the core when a window in front is maximized or restored).
+//! the core when a window in front is maximized or restored), and the windows gliding.
 //!
 //! Lock rule: a press runs on the `placement-keys` thread (chords and Win+arrows alike)
 //! and takes the core lock only to read the margin and the dock strips; no Win32 call
-//! happens under it.
+//! happens under it. The motion level is read before it, as reading it takes that lock.
 
 pub mod arranging;
 mod chords;
@@ -20,6 +22,7 @@ mod decide;
 mod drag;
 mod front;
 mod ghost;
+mod glide;
 mod keys;
 mod preview;
 mod win_arrows;
@@ -29,12 +32,12 @@ mod zones;
 use std::time::Duration;
 
 use berth_core::layout::{MonitorId, MonitorInfo, Rect};
-use berth_core::placement::{plan_move, screen_of, step, Direction, PlaceKey, WindowState};
+use berth_core::placement::{glides, plan_move, screen_of, step, Direction, PlaceKey, WindowState};
 use berth_shell::{WindowGeometry, WindowHandle};
 use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
-use crate::log;
+use crate::{log, motion};
 pub(crate) use front::{front_changed, moved};
 
 /// How long a placement waits for a maximized window to be restored before placing it
@@ -91,6 +94,8 @@ fn place_in(
     let Some(geometry) = planning_geometry(before, may_wait, restore, reread) else {
         return;
     };
+    // The level takes the core's lock: read it before taking that lock here.
+    let level = motion::level(app);
     let shared = app.state::<Shared>();
     let (gap, docks) = {
         let core = shared.lock();
@@ -102,8 +107,13 @@ fn place_in(
         .collect();
     let monitors = target_screens(all, screen, &before);
     if let Some(planned) = plan_move(key, &window_state(&geometry), &monitors, &docks, gap) {
-        let Rect { x, y, w, h } = planned.outer;
-        berth_shell::move_window(window, (x, y, w, h), planned.restore_first);
+        let from = window_state(&geometry).window;
+        if glides(level, planned.restore_first, from, planned.outer) {
+            glide::start(app, window, from, planned.outer);
+        } else {
+            let Rect { x, y, w, h } = planned.outer;
+            berth_shell::move_window(window, (x, y, w, h), planned.restore_first);
+        }
     }
 }
 
@@ -167,11 +177,12 @@ fn planning_geometry(
     reread()
 }
 
-/// Ends any drag session and closes its preview, and removes the keyboard hook of the
-/// Win+arrows, at the exit. Main thread only.
+/// Ends any drag session and closes its preview, removes the keyboard hook of the
+/// Win+arrows, and puts every gliding window on its place, at the exit. Main thread only.
 pub fn stop() {
     drag::stop();
     win_hook::stop();
+    glide::stop();
 }
 
 /// Puts the window in front in `key`'s place: a Ctrl Alt shortcut.
