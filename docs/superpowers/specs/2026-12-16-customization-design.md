@@ -158,3 +158,21 @@ Une version par réglage, dans l'ordre de livraison (11 → 15) : `theme`, `acce
 3. « Fenêtre qui le touche » ne regarde que la fenêtre au premier plan, contre la plaque du dock.
 4. Thème forcé : les icônes de la zone de notification peuvent mal contraster, accepté.
 5. Panneaux de la barre déplacés dans une fenêtre à eux ; Réglages restent opaques.
+
+## 8. Révision après la validation du propriétaire (2026-12-16, soir)
+
+Le propriétaire a installé le build `479b621` et demandé :
+
+> « Supprime complètement le verre et alors la transparence suffit pour faire le lien entre opaque et translucide. Les couleurs ne fonctionnent pas, de + j'avais demandé de pouvoir choisir sa couleur en libre service. On peut éventuellement donner 5 presets. Widgets peut être un menu déroulant pour éviter de voir les configurations en tout temps. Et améliore les composants toggle pour que l'on voie bien le toggle, ici c'est juste un rond blanc. Aujourd'hui toutes les « fenêtres » supplémentaires ne respectent pas le style « transparent ». Ex : fenêtre setup volume, bluetooth etc. Le calendrier et l'horloge, la prévisualisation des pages, les menus, etc. »
+
+Réponses à ses questions : un seul curseur ; « rien ne change » quand on choisit une couleur ; menus et panneaux aussi transparents que les tuiles. Enquête : `.superpowers/sdd/…/revision-findings.md` (non versionnée), résumée ici.
+
+Ce qui remplace §§ 2, 3 et 7 là où ils divergent :
+
+- **Matière : un seul curseur « Transparence » 0–100.** 0 = opaque (aujourd'hui « Opaque »), 100 = le Translucide d'aujourd'hui. Plus de choix Opaque / Translucide / Verre liquide : le Verre liquide disparaît (variante, CSS, UI, tests, fixture, docs). La matière est dérivée : verre quand `glass_pct > 0`. L'acrylique DWM reste seulement en repli quand Windows refuse le flou. Défaut 0 (défaut d'aujourd'hui = Opaque). Migration v16 : `surface` opaque ou absente → `glassPct` 0 ; translucent ou liquid → `glassPct` gardé (100 s'il manque) ; le champ `surface` n'est plus écrit.
+- **Toutes les surfaces au même verre que les tuiles** : menus de la barre, liste de la zone de notification, centre de contrôle, panneau de l'horloge et son calendrier, aperçus du dock, menus clic droit, recherche et **Réglages** (choix de l'agent : le propriétaire veut « toutes les fenêtres »). La teinte des fenêtres surgissantes à 92 % (règle I2 de la relecture finale) est retirée ; le propriétaire accepte une encre moins contrastée sur fond très clair, le curseur la corrige.
+- **Les pages Réseau, Bluetooth, Son, Mélangeur, Notifications** ouvertes depuis le centre de contrôle sont l'app Paramètres de Windows (`ms-settings:`) : Berth ne peut pas les habiller. Hors périmètre ; à dire au propriétaire.
+- **Accent visible.** L'accent passe déjà partout mais ne colore presque rien. Il colore désormais aussi (choix de l'agent) : survol et sélection clavier des lignes de menu et des boutons ouverts de la barre (voile d'accent 16 % sombre / 14 % clair), ligne choisie de la recherche, points des apps ouvertes du dock, anneau de focus (`--ring`), `::selection`. Les pastilles montrent la couleur du thème porté (paire sombre en sombre).
+- **Couleur libre + 5 préréglages.** Corail (défaut), Ambre, Sauge, Bleu, Lavande, puis Windows et Personnalisée. Lagon, Rose et Graphite quittent l'interface ; migration v16 : ces trois choix deviennent `custom` avec leur teinte claire, la couleur reste. Le sélecteur libre est dans la page, visible : zone saturation/luminosité + bande de teinte (pointeur et flèches) + champ `#rrggbb`, validé au relâchement ou à Entrée, avec un petit aperçu (interrupteur, ligne choisie, curseur, jour du calendrier). Pas de dialogue natif.
+- **Interrupteurs lisibles** : rail éteint visible (contraste ≥ 3:1 avec son fond, WCAG 1.4.11) dans les deux thèmes et sur verre, bouton avec ombre ou liseré ; rail allumé à l'accent.
+- **Widgets dans les Réglages** : la rubrique « Configuration » (Météo, Avions, League of Legends) se replie, fermée par défaut, ouverte quand la page courante en fait partie (Rust ouvre directement `weather` et `aircraft`).
