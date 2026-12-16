@@ -20,8 +20,8 @@ export type ThemeChoice = "auto" | "light" | "dark";
 /** How much Berth moves: as Windows says, reduced, or none. */
 export type Motion = "system" | "reduced" | "none";
 
-/** The accent Berth's windows wear: a palette entry, the Windows accent, or a free colour. */
-export type AccentChoice = "coral" | "amber" | "sage" | "lagoon" | "blue" | "lavender" | "rose" | "graphite" | "windows" | "custom";
+/** The accent Berth's windows wear: one of five presets, the Windows accent, or a free colour. */
+export type AccentChoice = "coral" | "amber" | "sage" | "blue" | "lavender" | "windows" | "custom";
 
 /** One theme's accent, as `#rrggbb` strings. */
 export interface AccentPair {
@@ -41,11 +41,17 @@ export interface AccentView {
   dark: AccentPair;
 }
 
+/** The Windows accent as each theme would wear it, as `#rrggbb` strings. */
+export interface SystemAccent {
+  light: string;
+  dark: string;
+}
+
 /** The colours the views wear, resolved from the settings. */
 export interface SnapshotAppearance {
   accent: AccentView;
-  /** The accent the « Windows » choice would give the light theme, read from Windows whatever the choice; `null` when Windows gave no palette. */
-  systemAccent: string | null;
+  /** The accent the « Windows » choice would give each theme, read from Windows whatever the choice; `null` when Windows gave no palette. */
+  systemAccent: SystemAccent | null;
 }
 
 /** Which screens show a dock: the primary one alone, or every connected screen. */

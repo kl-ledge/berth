@@ -205,7 +205,20 @@ test("isSnapshot rejects a malformed appearance", () => {
   expect(isSnapshot({ ...fixture, appearance: { accent: { ...fixture.appearance.accent, dark: bad } } })).toBe(false);
   expect(isSnapshot({ ...fixture, appearance: { accent: fixture.appearance.accent } })).toBe(false);
   expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: "red" } })).toBe(false);
-  expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: "#c21c14" } })).toBe(true);
+  // Both themes' shade of the Windows accent, not the light one alone.
+  expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: "#c21c14" } })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: { light: "#c21c14" } } })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: { light: "#c21c14", dark: "red" } } })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: { light: "#c21c14", dark: "#f38064" } } })).toBe(true);
+});
+
+test("isSnapshot knows the five presets, Windows and the free colour, not the retired accents", () => {
+  for (const accent of ["coral", "amber", "sage", "blue", "lavender", "windows", "custom"]) {
+    expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, accent } })).toBe(true);
+  }
+  for (const accent of ["lagoon", "rose", "graphite"]) {
+    expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, accent } })).toBe(false);
+  }
 });
 
 test("the fixture is opaque at Transparence 0, and isSnapshot rejects the liquid surface", () => {

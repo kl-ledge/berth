@@ -31,7 +31,8 @@ use crate::SETTINGS_VERSION;
 /// - 13 → 14: how much Berth moves (`motion`, `system`: as Windows says);
 /// - 14 → 15: when the dock steps aside (`dockHide`, `maximized`: before a maximized window, as before);
 /// - 15 → 16: one « Transparence » slider: the stored `surface` goes, `glassPct` alone says
-///   it ([`glass_from_surface`]).
+///   it ([`glass_from_surface`]); and five accent presets: Lagon, Rose and Graphite become the
+///   free colour, holding their light shade ([`accent_from_retired`]).
 ///
 /// # Errors
 ///
@@ -43,6 +44,7 @@ pub fn migrate(value: serde_json::Value, from: u32) -> Result<Settings, Settings
             let mut value = value;
             if from < 16 {
                 glass_from_surface(&mut value);
+                accent_from_retired(&mut value);
             }
             let mut settings = serde_json::from_value::<Settings>(value)?.clamped();
             if from < 10 {
@@ -76,6 +78,22 @@ fn glass_from_surface(value: &mut serde_json::Value) {
     } else if !doc.contains_key("glassPct") {
         doc.insert("glassPct".into(), 100.into());
     }
+}
+
+/// 15 → 16: the accents that left the palette (Lagon, Rose, Graphite) become `custom`, the
+/// free colour set to their light shade, so the colour stays; the old free colour is replaced.
+fn accent_from_retired(value: &mut serde_json::Value) {
+    let Some(doc) = value.as_object_mut() else {
+        return;
+    };
+    let hex = match doc.get("accent").and_then(|a| a.as_str()) {
+        Some("lagoon") => "#1f7a80",
+        Some("rose") => "#c2416f",
+        Some("graphite") => "#5b5650",
+        _ => return,
+    };
+    doc.insert("accent".into(), "custom".into());
+    doc.insert("accentCustom".into(), hex.into());
 }
 
 #[cfg(test)]
@@ -451,6 +469,37 @@ mod tests {
         assert_eq!(s.glass_pct, 35);
         let s = migrate(serde_json::json!({"version":16}), 16).unwrap();
         assert_eq!(s.glass_pct, 0);
+    }
+
+    #[test]
+    fn v15_lagoon_rose_graphite_become_custom_with_their_hex() {
+        use crate::appearance::accent::AccentChoice;
+        for (from, choice, hex) in [
+            (15, "lagoon", "#1f7a80"),
+            (15, "rose", "#c2416f"),
+            (12, "graphite", "#5b5650"),
+        ] {
+            let s = migrate(
+                serde_json::json!({"version":from,"accent":choice,"accentCustom":"#2040c0"}),
+                from,
+            )
+            .unwrap();
+            assert_eq!(
+                (s.accent, s.accent_custom.as_str()),
+                (AccentChoice::Custom, hex),
+                "{choice}"
+            );
+        }
+        // The five presets, Windows and a free colour are left as they were.
+        let s = migrate(
+            serde_json::json!({"version":15,"accent":"sage","accentCustom":"#2040c0"}),
+            15,
+        )
+        .unwrap();
+        assert_eq!(
+            (s.accent, s.accent_custom.as_str()),
+            (AccentChoice::Sage, "#2040c0")
+        );
     }
 
     #[test]

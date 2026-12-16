@@ -480,14 +480,20 @@ fn the_snapshot_carries_the_windows_accent_whatever_the_choice() {
     ];
     c.set_system_accent(Some(red));
     assert_eq!(c.snapshot().settings.accent, AccentChoice::Coral);
+    let shown = c.snapshot().appearance.system_accent.unwrap();
+    // Both themes: Dark1 for light, Light2 for dark (the dark one is not coral's #f27a63).
     assert_eq!(
-        c.snapshot().appearance.system_accent.as_deref(),
-        Some("#c21c14")
+        (shown.light.as_str(), shown.dark.as_str()),
+        ("#c21c14", "#f38064")
     );
     c.set_accent(AccentChoice::Windows);
     let snapshot = c.snapshot();
+    let worn = snapshot.appearance.accent;
     assert_eq!(
         snapshot.appearance.system_accent,
-        Some(snapshot.appearance.accent.light.accent)
+        Some(crate::snapshot::SystemAccent {
+            light: worn.light.accent,
+            dark: worn.dark.accent,
+        })
     );
 }

@@ -82,3 +82,14 @@ test.each([
     expect(value).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+test("the accent preview declares its own wash, so a pending colour on it reaches the selected row", async () => {
+  const picker = await read("../views/settings/controls/picker.css");
+  expect(ruleBody(picker, ".berth-accent-preview")).toContain("--at-wash: color-mix(in oklab, var(--at-coral) 14%, transparent)");
+  expect(ruleBody(picker, ':root[data-theme="dark"] .berth-accent-preview')).toContain(
+    "--at-wash: color-mix(in oklab, var(--at-coral) 16%, transparent)",
+  );
+  expect(ruleBody(picker, ".berth-preview-row")).toContain(WASH);
+  const controls = await read("../views/settings/controls/controls.css");
+  expect(controls).not.toContain('input[type="color"]');
+});

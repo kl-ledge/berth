@@ -202,7 +202,7 @@
   box-shadow: 0 0 0 1px var(--at-coral);
 }
 
-/* The accent swatches: round, the current one ringed, the last one wrapping a hidden colour input. */
+/* The accent swatches: round, the current one ringed; the last one shows the free colour (picker.css). */
 .berth-accent-row {
   display: flex;
   align-items: center;
@@ -245,15 +245,4 @@
   box-shadow:
     0 0 0 2px var(--at-card),
     0 0 0 4px var(--at-coral);
-}
-
-.berth-swatch input[type="color"] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  cursor: default;
 }

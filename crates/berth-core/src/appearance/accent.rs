@@ -7,7 +7,8 @@ use super::color::shift_lightness;
 pub use super::color::{contrast, parse_hex, Rgb};
 use serde::{Deserialize, Serialize};
 
-/// The accent the user picked.
+/// The accent the user picked: five presets, Windows' or a free colour. Lagon, Rose and
+/// Graphite left in settings v16 (`settings::migrate` turns them into the free colour).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AccentChoice {
@@ -18,16 +19,10 @@ pub enum AccentChoice {
     Amber,
     /// Sage.
     Sage,
-    /// Lagoon.
-    Lagoon,
     /// Blue.
     Blue,
     /// Lavender.
     Lavender,
-    /// Rose.
-    Rose,
-    /// Graphite.
-    Graphite,
     /// The Windows accent colour.
     Windows,
     /// A free colour.
@@ -172,11 +167,8 @@ fn palette(choice: AccentChoice) -> Option<(Rgb, Rgb)> {
         // (card 4.50:1, pane 4.25:1).
         AccentChoice::Amber => (Rgb(0xb3, 0x61, 0x09), Rgb(0xf0, 0xa4, 0x3a)),
         AccentChoice::Sage => (Rgb(0x4f, 0x7d, 0x4a), Rgb(0x8c, 0xc0, 0x84)),
-        AccentChoice::Lagoon => (Rgb(0x1f, 0x7a, 0x80), Rgb(0x5c, 0xc3, 0xc9)),
         AccentChoice::Blue => (Rgb(0x2f, 0x63, 0xc8), Rgb(0x7a, 0xa2, 0xf7)),
         AccentChoice::Lavender => (Rgb(0x73, 0x50, 0xc4), Rgb(0xb4, 0x9c, 0xf2)),
-        AccentChoice::Rose => (Rgb(0xc2, 0x41, 0x6f), Rgb(0xf0, 0x8b, 0xb0)),
-        AccentChoice::Graphite => (Rgb(0x5b, 0x56, 0x50), Rgb(0xc9, 0xc2, 0xb8)),
         AccentChoice::Windows | AccentChoice::Custom => return None,
     };
     Some((light, dark))
@@ -222,15 +214,12 @@ mod tests {
         parse_hex(s).unwrap()
     }
 
-    const PALETTE: [(AccentChoice, &str, &str); 8] = [
+    const PALETTE: [(AccentChoice, &str, &str); 5] = [
         (AccentChoice::Coral, "#d6543d", "#f27a63"),
         (AccentChoice::Amber, "#b36109", "#f0a43a"),
         (AccentChoice::Sage, "#4f7d4a", "#8cc084"),
-        (AccentChoice::Lagoon, "#1f7a80", "#5cc3c9"),
         (AccentChoice::Blue, "#2f63c8", "#7aa2f7"),
         (AccentChoice::Lavender, "#7350c4", "#b49cf2"),
-        (AccentChoice::Rose, "#c2416f", "#f08bb0"),
-        (AccentChoice::Graphite, "#5b5650", "#c9c2b8"),
     ];
 
     #[test]
@@ -447,8 +436,8 @@ mod tests {
     #[test]
     fn serde_shapes() {
         assert_eq!(
-            serde_json::to_string(&AccentChoice::Lagoon).unwrap(),
-            "\"lagoon\""
+            serde_json::to_string(&AccentChoice::Lavender).unwrap(),
+            "\"lavender\""
         );
         let v = resolve(AccentChoice::Coral, rgb("#000000"), None);
         let json = serde_json::to_value(&v).unwrap();

@@ -136,10 +136,19 @@ pub struct TileView {
 pub struct SnapshotAppearance {
     /// The accent in both themes, resolved with the Windows palette when it is the choice.
     pub accent: AccentView,
-    /// The accent the « Windows » choice would give the light theme, read from Windows
-    /// whatever the choice, as `#rrggbb`, for the Windows swatch; `None` when Windows gave
-    /// no palette.
-    pub system_accent: Option<String>,
+    /// The accent the « Windows » choice would give each theme, read from Windows whatever
+    /// the choice, for the Windows swatch; `None` when Windows gave no palette.
+    pub system_accent: Option<SystemAccent>,
+}
+
+/// The Windows accent as each theme would wear it, as `#rrggbb` strings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemAccent {
+    /// The accent of the light theme.
+    pub light: String,
+    /// The accent of the dark theme.
+    pub dark: String,
 }
 
 /// Everything the views render.

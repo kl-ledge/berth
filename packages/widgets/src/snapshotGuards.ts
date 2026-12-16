@@ -17,12 +17,13 @@ import type {
   SettingsView,
   Snapshot,
   SnapshotAppearance,
+  SystemAccent,
   TileView,
   UpdateView,
   WeatherView,
 } from "./snapshot";
 
-const ACCENTS: readonly string[] = ["coral", "amber", "sage", "lagoon", "blue", "lavender", "rose", "graphite", "windows", "custom"];
+const ACCENTS: readonly string[] = ["coral", "amber", "sage", "blue", "lavender", "windows", "custom"];
 const HEX = /^#[0-9a-f]{6}$/i;
 
 function isAccentPair(value: unknown): value is AccentPair {
@@ -42,12 +43,12 @@ function isAccentView(value: unknown): value is AccentView {
   return isRecord(value) && isAccentPair(value.light) && isAccentPair(value.dark);
 }
 
+function isSystemAccent(value: unknown): value is SystemAccent {
+  return isRecord(value) && typeof value.light === "string" && HEX.test(value.light) && typeof value.dark === "string" && HEX.test(value.dark);
+}
+
 function isAppearance(value: unknown): value is SnapshotAppearance {
-  return (
-    isRecord(value) &&
-    isAccentView(value.accent) &&
-    (value.systemAccent === null || (typeof value.systemAccent === "string" && HEX.test(value.systemAccent)))
-  );
+  return isRecord(value) && isAccentView(value.accent) && (value.systemAccent === null || isSystemAccent(value.systemAccent));
 }
 
 const SIZES: readonly string[] = ["small", "wide", "large"];

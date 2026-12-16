@@ -45,7 +45,8 @@ use crate::settings::{
     Motion, Settings, ThemeChoice, GLASS_PCT_MAX, GLASS_PCT_MIN, WIDGET_PCT_MAX, WIDGET_PCT_MIN,
 };
 use crate::snapshot::{
-    BarView, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance, TileView,
+    BarView, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance, SystemAccent,
+    TileView,
 };
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
@@ -282,9 +283,11 @@ impl Core {
             appearance: SnapshotAppearance {
                 accent: self.resolved_accent(),
                 system_accent: self.system_accent.map(|palette| {
-                    accent::resolve(AccentChoice::Windows, Rgb(0, 0, 0), Some(palette))
-                        .light
-                        .accent
+                    let view = accent::resolve(AccentChoice::Windows, Rgb(0, 0, 0), Some(palette));
+                    SystemAccent {
+                        light: view.light.accent,
+                        dark: view.dark.accent,
+                    }
                 }),
             },
             tiles,

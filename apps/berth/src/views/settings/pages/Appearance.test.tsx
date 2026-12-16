@@ -62,12 +62,20 @@ test("the accent is chosen among the swatches and sends set_accent", () => {
 
 test("the Windows swatch shows Windows' accent whatever accent is chosen", () => {
   const swatch = () => within(screen.getByRole("radiogroup", { name: "Couleur d'accent" })).getByRole("radio", { name: "Windows" }) as HTMLElement;
-  const { unmount } = render(<Appearance settings={settingsWith({ accent: "coral" })} systemAccent="#c21c14" />);
+  const { unmount } = render(<Appearance settings={settingsWith({ accent: "coral" })} systemAccent={{ light: "#c21c14", dark: "#f38064" }} />);
   expect(swatch().style.getPropertyValue("--swatch")).toBe("#c21c14");
   unmount();
   // Windows gave no palette: the page's own blue.
   render(<Appearance settings={settingsWith({ accent: "coral" })} systemAccent={null} />);
   expect(swatch().style.getPropertyValue("--swatch")).toBe("#0078d4");
+});
+
+test("the free colour picker is on the page, with no native colour dialog", () => {
+  const { container } = render(<Appearance settings={settingsWith({ accent: "coral", accentCustom: "#2040c0" })} />);
+  expect(screen.getByRole("slider", { name: "Saturation et luminosité" })).toBeTruthy();
+  expect(screen.getByRole("slider", { name: "Teinte" })).toBeTruthy();
+  expect((screen.getByRole("textbox", { name: "Code couleur" }) as HTMLInputElement).value).toBe("#2040c0");
+  expect(container.querySelector('input[type="color"]')).toBeNull();
 });
 
 test("a note says so when the current theme's accent was adjusted", () => {

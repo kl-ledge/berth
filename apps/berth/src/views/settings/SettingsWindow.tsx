@@ -21,6 +21,7 @@ import { send } from "./pages/send";
 import { Sidebar } from "./Sidebar";
 import "./settings.css";
 import "./controls/controls.css";
+import "./controls/picker.css";
 import "./pages/pages.css";
 
 /** Event by which Rust switches the open settings window to another page; its payload is the page. */

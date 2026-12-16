@@ -1,6 +1,7 @@
 import { useWornTheme } from "../../../lib/accent";
 import { intents } from "../../../lib/ipc";
-import type { AccentView, Motion, SettingsView, ThemeChoice } from "../../../lib/snapshot";
+import type { AccentView, Motion, SettingsView, SystemAccent, ThemeChoice } from "../../../lib/snapshot";
+import { ColorPicker } from "../controls/ColorPicker";
 import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Swatches } from "../controls/Swatches";
@@ -20,13 +21,14 @@ const MOTIONS: readonly { motion: Motion; label: string }[] = [
 ];
 
 /**
- * The Appearance page: the theme of Berth's windows, the accent, then one « Transparence »
- * slider, from opaque (0) to the full translucent glass (100), and the animations.
+ * The Appearance page: the theme of Berth's windows, the accent (five presets, Windows or a free
+ * colour picked on the page), then one « Transparence » slider, from opaque (0) to the full
+ * translucent glass (100), and the animations.
  * @param props - `settings` of the snapshot, its resolved `accent` (to tell when it was adjusted), and
- * `systemAccent`, Windows' accent as the snapshot carries it whatever the choice (`null` when Windows
- * gave none), which the Windows swatch shows.
+ * `systemAccent`, Windows' accent in both themes as the snapshot carries it whatever the choice
+ * (`null` when Windows gave none), which the Windows swatch shows.
  */
-export function Appearance({ settings, accent, systemAccent }: { settings: SettingsView; accent?: AccentView; systemAccent?: string | null }) {
+export function Appearance({ settings, accent, systemAccent }: { settings: SettingsView; accent?: AccentView; systemAccent?: SystemAccent | null }) {
   const worn = useWornTheme();
   const adjusted = accent?.[worn].adjusted === true;
   return (
@@ -52,6 +54,13 @@ export function Appearance({ settings, accent, systemAccent }: { settings: Setti
             {adjusted && <span className="berth-row-desc">Ajustée pour rester lisible</span>}
           </span>
           <Swatches accent={settings.accent} custom={settings.accentCustom} windows={systemAccent ?? undefined} />
+        </div>
+        <div className="berth-row">
+          <span className="berth-row-label">Couleur libre</span>
+          <span className="berth-row-desc">
+            Glissez dans la zone et sur la bande de teinte, ou tapez un code. Validée au relâchement ou avec Entrée.
+          </span>
+          <ColorPicker value={settings.accentCustom} selected={settings.accent === "custom"} />
         </div>
       </Group>
       <Group>
