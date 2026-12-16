@@ -245,16 +245,25 @@ fn palette(choice: AccentChoice) -> Option<(Rgb, Rgb)> {
 /// Resolve a choice into both themes' accents. `system` is the Windows
 /// `AccentPalette`: index 4 (Dark1) serves light, index 1 (Light2) serves dark.
 pub fn resolve(choice: AccentChoice, custom: Rgb, system: Option<[Rgb; 8]>) -> AccentView {
+    let resolved_coral =
+        choice == AccentChoice::Coral || (choice == AccentChoice::Windows && system.is_none());
     let (light, dark) = match (choice, system) {
         (AccentChoice::Custom, _) => (custom, custom),
         (AccentChoice::Windows, Some(p)) => (p[4], p[1]),
         (AccentChoice::Windows, None) => CORAL,
         (c, _) => palette(c).unwrap_or(CORAL),
     };
-    AccentView {
+    let mut view = AccentView {
         light: pair(light, Theme::Light),
         dark: pair(dark, Theme::Dark),
+    };
+    if resolved_coral {
+        // Coral keeps today's generated inks on purpose (tokens.css): white on
+        // the light accent is only 4.04:1, but the default must not change.
+        view.light.ink = WHITE.hex();
+        view.dark.ink = Rgb(0x25, 0x0e, 0x0a).hex();
     }
+    view
 }
 
 #[cfg(test)]
@@ -315,13 +324,10 @@ mod tests {
         let v = resolve(AccentChoice::Coral, rgb("#000000"), None);
         assert_eq!(v.light.accent, "#d6543d");
         assert_eq!(v.dark.accent, "#f27a63");
-        // Light coral is kept exact (default, unchanged): the best ink on it
-        // is the dark one at 4.41:1, short of 4.5:1 (white is 4.04:1).
-        assert_eq!(v.light.ink, "#1b1712");
-        assert_eq!(v.dark.ink, "#1b1712");
+        // Coral keeps today's inks on purpose (4.04:1 in light).
+        assert_eq!(v.light.ink, "#ffffff");
+        assert_eq!(v.dark.ink, "#250e0a");
         assert!(!v.light.adjusted && !v.dark.adjusted);
-        assert!(contrast(rgb(&v.light.accent), rgb(&v.light.ink)) >= 4.4);
-        assert!(contrast(rgb(&v.dark.accent), rgb(&v.dark.ink)) >= 4.5);
     }
 
     #[test]
@@ -337,17 +343,14 @@ mod tests {
                 let a = rgb(&pair.accent);
                 assert!(contrast(a, card) >= 3.0, "{choice:?} card {}", pair.accent);
                 assert!(contrast(a, pane) >= 3.0, "{choice:?} pane {}", pair.accent);
-                // Light coral is the one known exception, see `coral_is_exact`.
-                let min_ink = if choice == AccentChoice::Coral && pair == &v.light {
-                    4.4
-                } else {
-                    4.5
-                };
-                assert!(
-                    contrast(a, rgb(&pair.ink)) >= min_ink,
-                    "{choice:?} ink {}",
-                    pair.accent
-                );
+                // Coral keeps today's inks on purpose, see `coral_is_exact`.
+                if choice != AccentChoice::Coral {
+                    assert!(
+                        contrast(a, rgb(&pair.ink)) >= 4.5,
+                        "{choice:?} ink {}",
+                        pair.accent
+                    );
+                }
                 assert!(!pair.adjusted);
             }
         }
