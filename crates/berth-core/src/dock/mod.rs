@@ -4,6 +4,7 @@
 
 mod entries;
 mod geometry;
+mod preview;
 mod restart;
 mod slide;
 mod view;
@@ -16,6 +17,7 @@ pub use geometry::{
     dock_rect, dock_reserve, hover_rect, icon_logical, shell_width, DOCK_FLOAT, DOCK_ICON,
     SEPARATOR_W, SHELL_EXTRA, SHELL_PAD_X,
 };
+pub use preview::{PreviewStep, PreviewTracker, PREVIEW_LEAVE_MS, PREVIEW_OPEN_MS};
 pub use restart::{strips_clear, Reading, StripCatchUp};
 pub use slide::{slide_distance, slide_held, Slide, SLIDE_MS};
 pub use view::{dock_view, DockItemView, DockView, RunningApp};
