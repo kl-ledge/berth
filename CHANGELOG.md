@@ -2,6 +2,17 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.13.0 - 2026-12-16
+
+### Features
+
+- customize berth's look and behaviour (#105)
+
+### Fixes
+
+- let AltGr type through: the placement shortcuts are Ctrl + left Alt only (#67, #105)
+- keep « Grande » inside the tile's right-click menu (#105)
+
 ## 0.12.0 - 2026-12-16
 
 ### Features
