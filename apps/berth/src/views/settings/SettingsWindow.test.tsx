@@ -279,6 +279,42 @@ test("a window opened with a highlight lights at once", async () => {
   }
 });
 
+test("choosing a page by hand puts the light out", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { container } = render(<SettingsWindow page="appearance" />);
+    await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    await waitFor(() => expect(litPane(container)).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Avions" }));
+    expect(heading()).toBe("Avions");
+    expect(container.querySelector("[data-highlight]")).toBeNull();
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    await waitFor(() => expect(litPane(container)).not.toBeNull());
+    fireEvent.change(search(), { target: { value: "dock" } });
+    expect(heading()).toBe("Dock");
+    expect(container.querySelector("[data-highlight]")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a second lit jump restarts the 1.2 s", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { container } = render(<SettingsWindow page="appearance" />);
+    await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    await waitFor(() => expect(litPane(container)).not.toBeNull());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(800)));
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(800)));
+    expect(litPane(container)).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("opening About again folds the credits", async () => {
   const { container } = render(<SettingsWindow page="about" />);
   const credits = () => container.querySelector("details");

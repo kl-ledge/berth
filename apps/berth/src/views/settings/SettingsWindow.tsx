@@ -50,10 +50,16 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
   const [opening, setOpening] = useState(0);
   const [query, setQuery] = useState("");
 
+  // A page chosen by hand (preview, part list, search) is not the one a widget menu asked for: the light goes out.
+  const select = (next: SettingsPage) => {
+    clear();
+    setPage(next);
+  };
+
   const search = (next: string) => {
     setQuery(next);
     const first = searchParts(next)[0];
-    if (next.trim() !== "" && first) setPage(first);
+    if (next.trim() !== "" && first) select(first);
   };
 
   useEffect(() => {
@@ -74,9 +80,9 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
     <div className="berth-settings" data-glass={glass ? "on" : undefined}>
       <TitleBar query={query} onQuery={search} />
       <div className="berth-set-left">
-        {snapshot && <ScreenPreview settings={snapshot.settings} page={page} onSelect={setPage} />}
+        {snapshot && <ScreenPreview settings={snapshot.settings} page={page} onSelect={select} />}
         <p className="berth-set-help">Cliquez une partie de l&apos;écran pour la régler. L&apos;aperçu suit chaque changement.</p>
-        <PartList page={page} query={query} snapshot={snapshot ?? undefined} onSelect={setPage} />
+        <PartList page={page} query={query} snapshot={snapshot ?? undefined} onSelect={select} />
       </div>
       <main className="berth-set-main">
         <div className="berth-set-pane" key={`${page}:${key}`} data-highlight={lit ? "on" : undefined}>
