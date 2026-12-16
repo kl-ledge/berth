@@ -11,7 +11,8 @@
 //! [`control`], the dock in [`dock`], its window previews in [`preview`], the file manager
 //! in [`files`], the notification area and the active application in [`tray`], the session
 //! in [`session`], the search panel in [`search`], the window placement in [`placement`], the aircraft settings in
-//! [`aircraft`], the League of Legends settings in [`lol`].
+//! [`aircraft`], the League of Legends settings in [`lol`], the About page's web links in
+//! [`links`].
 //!
 //! [`app::intent`]: crate::app::intent
 
@@ -20,6 +21,7 @@ pub mod bar;
 pub mod control;
 pub mod dock;
 pub mod files;
+pub mod links;
 pub mod lol;
 pub mod menu;
 pub mod placement;

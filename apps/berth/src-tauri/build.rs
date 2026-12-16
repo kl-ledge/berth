@@ -36,6 +36,7 @@ fn main() {
             "set_files_in_dock",
             "file_program_exists",
             "detect_total_commander",
+            "open_web_link",
             "set_fullscreen_hides_bar",
             "set_volume",
             "set_audio_output",
