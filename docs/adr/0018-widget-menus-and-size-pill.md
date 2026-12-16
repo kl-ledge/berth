@@ -1,0 +1,34 @@
+# 0018 — Widget menus, the gallery, the size pill and the tile motion
+
+Status: written. Nothing here has run in the real app yet; the bench cases are listed under « To measure ». Builds on ADR 0001 (one window per widget), ADR 0004 (translucent surfaces) and ADR 0010 (the open-widget contract).
+
+## Context
+
+Lot C of the motion work changes how a person acts on a tile. The right-click menu is rebuilt around the widget (its icon, its source line, its own entries). Adding a widget moves from Réglages › Widgets to a gallery that rises from the dock. Hovering a tile offers its sizes in a pill. Tiles move: a resized tile and the tiles the layout moves glide, a new tile flies in, a removed one fades out.
+
+Each of these hit the same constraint: a tile is a window the size of its card plus a shadow margin (none under glass), so nothing of a tile can be drawn outside its window, and WebView2 resizes at a cost of its own.
+
+## Decision
+
+- **The size pill is a separate window.** It hangs below its tile's bottom edge (`OVERHANG`, 14 logical px), which no tile window has room for. It is `WS_EX_NOACTIVATE`, shown with `berth_shell::show`, never focused, and its buttons never take the focus; the keyboard keeps the right-click menu. It shows after the pointer rests 300 ms on a tile and hides 250 ms after the pointer left the tile and the pill. It offers 1×1, 2×1 and 2×2 (the sizes the widget declares) and is never shown on a locked layout. A pure state machine (`pill/hover.rs`) decides; one timer thread posts the main thread at its next deadline. The pill follows a gliding tile, goes with a removed one, and is dismissed by a grab, by opening the tile menu and by locking.
+- **Tile motion moves windows, the view draws the final size at once.** A resize or a layout change glides the tile window frame by frame from its current place to its target (`windows/glide.rs`, on `berth_core::motion::RectTween`, 260 ms, the pop curve); the card inside is already at its final size. A sync that moves tiles without a resize request jumps them. Under `Reduced` and `None` motion nothing glides.
+- **A born tile waits for its view, up to 400 ms.** A tile created for a flight (a gallery add, a duplicate) stays hidden on its start rectangle until its view says it is drawn (`tile_drawn`), then flies to its place. If the view is not drawn in 400 ms, the tile lands at once and appears plainly. The flight starts at the gallery card's centre, or at the original tile's centre for a duplicate.
+- **A removed tile fades 140 ms and its window is destroyed at 160 ms.** The view keeps the last card it had so the fade has something to draw. Without motion the window is destroyed at once.
+- **The landing halo is drawn inside the card.** There is no room outside a tile window, so the halo is an inset ring on the card, not a glow.
+- **The gallery adds at 1×1 and replaces Réglages › Ajouter un widget.** « Ajouter un widget… » is in the Berth menu and in the tile menu; the first-run Widgets page has no add path until lot E. The widget is placed on the first free cell of the screen the gallery opened on; with no room the gallery stays open and says so.
+- **« Dupliquer » keeps the original's size.** The copy goes on the first free cell of the original's screen. It is allowed while locked. With no room the row says « Pas de place sur cet écran » and the menu stays open.
+- **A widget's own menu entries name existing intents only.** The manifest declares them (`menu`); the menu has no command of its own for them. Toggles and the League choice keep the menu open; actions close it.
+- **Preview frames use the accent.** The move and snap previews are a frame in the accent colour with a translucent accent fill (`--frame-stroke`, `--frame-fill`), as in the mockup.
+
+## Consequences
+
+- A glass tile shows its blur rectangle during a shrink and during a removal fade: the window is the card, so the glass cannot follow a card smaller than its window. Lot A's measurement in ADR 0004 applies.
+- WebView2 resizes at every frame of a resize glide or a flight. Its cost is judged on the bench, not assumed.
+- The pill and the gallery are popup windows like the menu (`popup.rs` dresses them with the same glass).
+- The pill is not clamped to the monitor's work area: a tile on the bottom row has its pill over the dock.
+
+## To measure
+
+- The 400 ms wait against a cold WebView2: a longer boot makes the flight fall back to a plain appearance.
+- Per-frame resize of WebView2 tiles during a glide, and the removal fade of a glass tile.
+- Foreground hand-off from the Berth menu to the gallery; the pill with the tile menu open or during a drag.
