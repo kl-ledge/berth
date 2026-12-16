@@ -50,11 +50,11 @@ impl PreviewTracker {
 
     /// Where the watch read the pointer.
     ///
-    /// Off the shell the icon is forgotten; on the shell without the panel it says
+    /// Off the shell the icon is forgotten, on the panel or not; on the shell it says
     /// nothing about the icon, the last [`icon`](Self::icon) call stands.
     pub fn cursor(&mut self, now: u64, on_shell: bool, on_panel: bool) -> PreviewStep {
         self.on_panel = on_panel;
-        if !on_shell && !on_panel {
+        if !on_shell {
             self.icon = None;
         }
         self.settle(now)
@@ -85,7 +85,6 @@ impl PreviewTracker {
     pub fn block(&mut self, on: bool) -> PreviewStep {
         self.blocked = on;
         if on {
-            self.icon = None;
             self.dismiss()
         } else {
             PreviewStep::Keep
@@ -109,6 +108,7 @@ impl PreviewTracker {
     fn close(&mut self) -> PreviewStep {
         self.pending = None;
         self.close_at = None;
+        self.on_panel = false;
         if self.open.take().is_some() {
             PreviewStep::Close
         } else {
@@ -297,5 +297,24 @@ mod tests {
         assert_eq!(t.block(false), Keep);
         t.icon(600, a2());
         assert_eq!(t.deadline(), Some(1000));
+    }
+
+    #[test]
+    fn the_icon_is_forgotten_on_the_way_to_the_panel() {
+        let mut t = open_on_a();
+        t.cursor(500, false, true);
+        t.cursor(600, true, false);
+        assert_eq!(t.deadline(), Some(850));
+    }
+
+    #[test]
+    fn a_closed_panel_no_longer_holds_the_pointer() {
+        let mut t = open_on_a();
+        t.cursor(500, false, true);
+        t.dismiss();
+        t.icon(600, a2());
+        assert_eq!(t.tick(1000), Open(key("a")));
+        t.icon(1100, None);
+        assert_eq!(t.deadline(), Some(1350));
     }
 }
