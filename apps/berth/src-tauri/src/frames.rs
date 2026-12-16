@@ -40,7 +40,8 @@ thread_local! {
 #[allow(dead_code)] // lots B and C animate windows with it
 /// Runs `step` on every frame until it returns false; `step(app, elapsed_ms)` gets the
 /// milliseconds since this call. Starting the same `key` again replaces the animation and
-/// restarts its clock. Main thread only.
+/// restarts its clock. Main thread only. When the frame thread cannot start, the
+/// animation is dropped without a step: callers set their final state themselves.
 pub fn animate(
     app: &AppHandle,
     key: &'static str,
@@ -100,19 +101,20 @@ fn begin(app: &AppHandle) {
 fn frame(app: &AppHandle) {
     let now = Instant::now();
     let due = LOOP.with_borrow_mut(|l| l.line.take_due(now));
-    for (key, elapsed, mut step) in due {
+    for (key, elapsed, start, mut step) in due {
         if step(app, elapsed) {
-            let start = now - Duration::from_secs_f64(elapsed / 1000.0);
             LOOP.with_borrow_mut(|l| l.line.put_back(key, start, step));
         }
     }
+    LOOP.with_borrow_mut(|l| l.line.finish_frame());
     end_if_idle();
 }
 
-/// Ends the thread once nothing runs.
+/// Ends the thread once nothing runs; never mid-frame, when the timeline is only
+/// temporarily empty.
 fn end_if_idle() {
     LOOP.with_borrow_mut(|l| {
-        if l.line.is_empty() {
+        if !l.line.in_frame() && l.line.is_empty() {
             if let Some(alive) = l.alive.take() {
                 alive.store(false, Ordering::SeqCst);
             }
