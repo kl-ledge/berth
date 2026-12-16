@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Berth — bureau animé</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#12100c}
+.root{font-family:Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;color:#f3eee6;-webkit-font-smoothing:antialiased;user-select:none}
+.root button{font:inherit;color:inherit;cursor:pointer}
+.win{position:absolute;display:flex;flex-direction:column;background:#221f1b;border:1px solid #f3eee62b;border-radius:12px;overflow:hidden;box-shadow:0 18px 40px -14px #000c,0 2px 6px #0006;transition:left .24s cubic-bezier(.34,1.3,.64,1),top .24s cubic-bezier(.34,1.3,.64,1),width .24s cubic-bezier(.34,1.3,.64,1),height .24s cubic-bezier(.34,1.3,.64,1),transform .12s ease-out,box-shadow .12s ease-out}
+.win.drag{transition:transform .12s ease-out,box-shadow .12s ease-out}.win.scripted{transition:left .7s cubic-bezier(.45,0,.2,1),top .7s cubic-bezier(.45,0,.2,1),transform .12s ease-out,box-shadow .12s}
+.win.lift{transform:scale(1.012);box-shadow:0 34px 70px -18px #000e,0 0 0 1px #f27a6333}.win.blur .tb{color:#a09a93}
+.tb button:hover{background:#35312d}.tb button.x:hover{background:#c42b1c;color:#fff}
+.dk-i{transition:transform .15s ease-out}.dk-i:hover{transform:translateY(-6px) scale(1.18)}.dk-i .tip{opacity:0;transition:opacity .15s}.dk-i:hover .tip{opacity:1}
+.wg{position:absolute;transition:left .26s cubic-bezier(.34,1.3,.64,1),top .26s cubic-bezier(.34,1.3,.64,1),width .26s cubic-bezier(.34,1.3,.64,1),height .26s cubic-bezier(.34,1.3,.64,1)}
+.wg .ctl{opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s}.wg:hover .ctl,.wg.ctl-on .ctl{opacity:1;transform:none}
+.cur{transition:left .6s cubic-bezier(.45,0,.2,1),top .6s cubic-bezier(.45,0,.2,1),transform .12s}
+.chip:hover,.mi:hover{background:#35312d}.mi:disabled{cursor:default;background:transparent}.scene:hover{border-color:#f27a63}
+@keyframes dk-open{from{transform:scale(.06);opacity:0}to{transform:none;opacity:1}}
+@keyframes dk-min{from{transform:none;opacity:1}to{transform:scale(.06);opacity:0}}
+@keyframes fade-in{from{opacity:0}}@keyframes fade-out{to{opacity:0}}@keyframes w-close{to{opacity:0;transform:scale(.96)}}
+@keyframes pop{from{opacity:0;transform:translateY(-8px) scale(.95)}}@keyframes pop-out{to{opacity:0;transform:translateY(-4px) scale(.97)}}
+@keyframes rise{from{opacity:0;transform:translateY(12px) scale(.96)}}@keyframes sink{to{opacity:0;transform:translateY(16px) scale(.97)}}
+@keyframes born{0%{transform:scale(.3);opacity:0}12%{opacity:1}72%{transform:scale(1.045)}100%{transform:none}}@keyframes ring{0%{box-shadow:0 0 0 0 #f27a6399}100%{box-shadow:0 0 0 16px #f27a6300}}
+@keyframes ghost{from{opacity:0;transform:scale(.94)}}@keyframes day{from{opacity:0;transform:translateY(4px)}}
+.m-full .a-open{animation:dk-open .3s cubic-bezier(.2,.8,.2,1) both}.m-full .a-min{animation:dk-min .26s cubic-bezier(.5,0,.9,.5) both}.m-full .a-close{animation:w-close .14s ease-in both}.m-full .a-pop{animation:pop .2s cubic-bezier(.34,1.3,.64,1) both}.m-full .a-popout{animation:pop-out .12s ease-in both}.m-full .a-rise{animation:rise .26s cubic-bezier(.34,1.3,.64,1) both}.m-full .a-sink{animation:sink .16s ease-in both}.m-full .a-born{animation:born .42s cubic-bezier(.2,.9,.25,1.2) both,ring .7s .35s ease-out}.m-full .a-ghost{animation:ghost .16s ease-out both}.m-full .a-day{animation:day .22s ease-out both}
+.m-reduced .a-open,.m-reduced .a-pop,.m-reduced .a-rise,.m-reduced .a-born,.m-reduced .a-ghost,.m-reduced .a-day{animation:fade-in .15s ease-out both}.m-reduced .a-min,.m-reduced .a-close,.m-reduced .a-popout,.m-reduced .a-sink{animation:fade-out .15s ease-in both}
+.m-reduced .win,.m-reduced .wg,.m-reduced .dk-i{transition:none}.m-reduced .win.lift{transform:none}.m-none *:not(.cur){animation:none!important;transition:none!important}
+</style>
+</helmet>
+<div class="root m-{{motion}}" ref="{{rootRef}}" style="position: relative; width: 1440px; height: 1010px; overflow: hidden; background: #12100c">
+
+<div onPointerDown="{{closeAll}}" style="position: absolute; left: 0; top: 0; width: 1440px; height: 900px; overflow: hidden; background: radial-gradient(1200px 700px at 78% 18%, #4a2a22 0%, transparent 60%), radial-gradient(900px 600px at 12% 90%, #2e2a20 0%, transparent 60%), #1a1714">
+  <svg aria-hidden="true" width="1440" height="900" style="position: absolute; inset: 0; opacity: .5"><path d="M0 640 C 300 560, 520 700, 820 610 S 1260 520, 1440 580 L1440 900 L0 900 Z" fill="#221d18"></path><path d="M0 720 C 380 650, 700 780, 1040 700 S 1340 660, 1440 690 L1440 900 L0 900 Z" fill="#1c1814"></path></svg>
+</div>
+
+<sc-for list="{{widgets}}" as="g" hint-placeholder-count="4">
+  <div class="wg {{g.cls}}" onContextMenu="{{g.ctx}}" style="left: {{g.x}}px; top: {{g.y}}px; width: {{g.w}}px; height: {{g.h}}px; z-index: 2; transform-origin: {{g.ox}}px {{g.oy}}px">
+    <div style="position: absolute; inset: 0; background: #2c2924; border: 1px solid #f3eee617; border-radius: 20px; box-shadow: 0 10px 24px -12px #000a; padding: 14px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; gap: 6px">
+      <sc-if value="{{g.isClock}}" hint-placeholder-val="{{ false }}">
+        <svg role="img" aria-label="Horloge 10 h 42" viewBox="0 0 100 100" style="flex: 1; min-height: 0"><circle cx="50" cy="50" r="44" fill="#221f1b" stroke="#f3eee62b" stroke-width="2"></circle><line x1="50" y1="50" x2="50" y2="22" stroke="#f3eee6" stroke-width="4" stroke-linecap="round" transform="rotate(321 50 50)"></line><line x1="50" y1="50" x2="50" y2="14" stroke="#a09a93" stroke-width="3" stroke-linecap="round" transform="rotate(252 50 50)"></line><circle cx="50" cy="50" r="3.5" fill="#f27a63"></circle></svg>
+        <div style="font-size: 12px; color: #a09a93; text-align: center">Bruxelles</div>
+      </sc-if>
+      <sc-if value="{{g.isWeather}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; align-items: center; gap: 10px"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#f3eee6" stroke-width="1.6" stroke-linecap="round"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"></path></svg><div style="font-size: 34px; font-weight: 600; line-height: 1">6°</div></div>
+        <div style="font-size: 12px; color: #a09a93">Bruxelles · couvert · 3° / 8°</div>
+        <sc-if value="{{g.big}}" hint-placeholder-val="{{ false }}">
+          <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 13px"><div style="display: flex; justify-content: space-between"><span>Jeudi</span><span style="color: #a09a93">2° / 7°</span></div><div style="display: flex; justify-content: space-between"><span>Vendredi</span><span style="color: #a09a93">4° / 9°</span></div><div style="display: flex; justify-content: space-between"><span>Samedi</span><span style="color: #a09a93">1° / 5°</span></div><div style="display: flex; justify-content: space-between"><span>Dimanche</span><span style="color: #a09a93">0° / 4°</span></div></div>
+        </sc-if>
+      </sc-if>
+      <sc-if value="{{g.isMusic}}" hint-placeholder-val="{{ false }}">
+        <div style="flex: 1; min-height: 0; border-radius: 12px; background: #f27a63; display: flex; align-items: flex-end; padding: 12px; box-sizing: border-box"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="5" rx="1.5" fill="#250e0a"></rect><rect x="2" y="9" width="5" height="5" rx="1.5" fill="#250e0a"></rect><rect x="9" y="9" width="5" height="5" rx="1.5" fill="#250e0a"></rect></svg></div>
+        <div style="font-size: 13px; font-weight: 600">Marée basse</div>
+        <div style="font-size: 12px; color: #a09a93; margin-top: -4px">Quai Nord · 2:14 / 3:52</div>
+      </sc-if>
+      <sc-if value="{{g.isCal}}" hint-placeholder-val="{{ false }}">
+        <div style="font-size: 12px; color: #f27a63; font-weight: 600">Mercredi</div>
+        <div style="font-size: 48px; font-weight: 600; line-height: 1">16</div>
+        <div style="font-size: 12px; color: #a09a93">Décembre</div>
+      </sc-if>
+      <sc-if value="{{g.isNote}}" hint-placeholder-val="{{ false }}">
+        <div style="font-size: 13px; font-weight: 600">Notes rapides</div>
+        <div style="font-size: 12px; color: #a09a93; line-height: 1.5">Rappeler le garage. Tester l'aperçu du dock en verre liquide.</div>
+      </sc-if>
+    </div>
+    <div class="ctl" style="display: {{g.ctlDisp}}; position: absolute; left: 50%; bottom: -14px; margin-left: -66px; width: 132px; display: flex; gap: 2px; padding: 3px; box-sizing: border-box; background: #35312d; border: 1px solid #f3eee62b; border-radius: 10px; z-index: 3">
+      <sc-for list="{{g.sizes}}" as="s" hint-placeholder-count="3">
+        <button class="chip" onClick="{{s.pick}}" aria-label="Taille {{s.label}}" style="flex: 1; height: 24px; border: 0; border-radius: 7px; font-size: 11px; font-weight: 600; background: {{s.bg}}; color: {{s.fg}}">{{s.label}}</button>
+      </sc-for>
+    </div>
+  </div>
+</sc-for>
+
+<sc-if value="{{ghostOn}}" hint-placeholder-val="{{ false }}">
+  <div class="a-ghost" style="position: absolute; left: {{ghost.x}}px; top: {{ghost.y}}px; width: {{ghost.w}}px; height: {{ghost.h}}px; border-radius: 14px; border: 2px solid #f27a63; background: #f27a631f; box-sizing: border-box; z-index: 450; pointer-events: none"></div>
+</sc-if>
+
+<sc-for list="{{wins}}" as="w" hint-placeholder-count="1">
+  <div class="win {{w.cls}}" onPointerDown="{{w.focus}}" style="display: {{w.disp}}; left: {{w.x}}px; top: {{w.y}}px; width: {{w.w}}px; height: {{w.h}}px; z-index: {{w.z}}; transform-origin: {{w.ox}}px {{w.oy}}px">
+    <div class="tb" onPointerDown="{{w.grab}}" onDoubleClick="{{w.max}}" style="height: 36px; flex: none; display: flex; align-items: center; gap: 8px; padding-left: 12px; background: #2c2924; border-bottom: 1px solid #f3eee617; cursor: default">
+      <span style="width: 14px; height: 14px; border-radius: 4px; background: {{w.color}}; flex: none"></span>
+      <span style="flex: 1; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{w.title}}</span>
+      <button onClick="{{w.min}}" aria-label="Réduire" style="width: 44px; height: 36px; border: 0; background: transparent; display: grid; place-items: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.2"></path></svg></button>
+      <button onClick="{{w.max}}" aria-label="Agrandir" style="width: 44px; height: 36px; border: 0; background: transparent; display: grid; place-items: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"></rect></svg></button>
+      <button class="x" onClick="{{w.close}}" aria-label="Fermer" style="width: 46px; height: 36px; border: 0; background: transparent; display: grid; place-items: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.2"></path></svg></button>
+    </div>
+    <div style="flex: 1; min-height: 0; padding: 18px; display: flex; flex-direction: column; gap: 10px; overflow: hidden">
+      <div style="font-size: 18px; font-weight: 600">{{w.head}}</div>
+      <sc-for list="{{w.lines}}" as="l" hint-placeholder-count="4">
+        <div style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; background: #2c2924; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 3px; background: {{w.color}}; flex: none"></span><span style="flex: 1">{{l.a}}</span><span style="color: #a09a93">{{l.b}}</span></div>
+      </sc-for>
+    </div>
+  </div>
+</sc-for>
+
+<div style="position: absolute; left: 0; top: 0; width: 1440px; height: 34px; z-index: 500; display: flex; align-items: center; gap: 4px; padding: 0 10px; box-sizing: border-box; background: #221f1bf2; border-bottom: 1px solid #f3eee617; font-size: 13px">
+  <button onClick="{{toggleMenu}}" aria-label="Menu Berth" style="height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: {{menuBg}}; display: grid; place-items: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="5" rx="1.5" fill="#f27a63"></rect><rect x="2" y="9" width="5" height="5" rx="1.5" fill="#f3eee6"></rect><rect x="9" y="9" width="5" height="5" rx="1.5" fill="#f3eee6"></rect></svg></button>
+  <span style="font-weight: 700; padding: 0 8px">{{activeName}}</span>
+  <span style="padding: 0 8px; color: #d8d2c9">Fichier</span><span style="padding: 0 8px; color: #d8d2c9">Édition</span><span style="padding: 0 8px; color: #d8d2c9">Fenêtre</span><span style="padding: 0 8px; color: #d8d2c9">Aide</span>
+  <span style="flex: 1"></span>
+  <span aria-label="Réseau câblé" style="width: 30px; height: 28px; display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f3eee6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="16" y="16" width="6" height="6" rx="1"></rect><path d="M12 8v4M5 16v-4h14v4"></path></svg></span>
+  <button onClick="{{toggleVol}}" aria-label="Volume" style="width: 34px; height: 28px; border: 0; border-radius: 7px; background: {{volBg}}; display: grid; place-items: center"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#f3eee6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path><path d="M19 6a8.5 8.5 0 0 1 0 12"></path></svg></button>
+  <button onClick="{{toggleCal}}" style="height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: {{calBg}}; font-weight: 500; white-space: nowrap">mer. 16 déc.  10:42</button>
+</div>
+
+<sc-if value="{{menuOn}}" hint-placeholder-val="{{ false }}">
+  <div class="{{menuCls}}" style="position: absolute; left: 10px; top: 40px; width: 250px; z-index: 600; padding: 6px; box-sizing: border-box; background: #2c2924; border: 1px solid #f3eee62b; border-radius: 12px; box-shadow: 0 20px 40px -12px #000b; transform-origin: 14px 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px">
+    <button class="mi" onClick="{{openGallery}}" style="height: 34px; border: 0; border-radius: 8px; background: transparent; text-align: left; padding: 0 10px">Ajouter un widget…</button>
+    <button class="mi" style="height: 34px; border: 0; border-radius: 8px; background: transparent; text-align: left; padding: 0 10px">Changer de fenêtre</button>
+    <button class="mi" style="height: 34px; border: 0; border-radius: 8px; background: transparent; text-align: left; padding: 0 10px">Réglages…</button>
+    <div style="height: 1px; background: #f3eee617; margin: 4px 6px"></div>
+    <button class="mi" style="height: 34px; border: 0; border-radius: 8px; background: transparent; text-align: left; padding: 0 10px">Corbeille</button>
+  </div>
+</sc-if>
+
+<sc-if value="{{calOn}}" hint-placeholder-val="{{ false }}">
+  <div class="{{calCls}}" style="position: absolute; right: 10px; top: 40px; width: 320px; z-index: 600; padding: 16px; box-sizing: border-box; background: #2c2924; border: 1px solid #f3eee62b; border-radius: 16px; box-shadow: 0 20px 40px -12px #000b; transform-origin: 270px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-size: 40px; font-weight: 600; line-height: 1">10:42</span><span style="font-size: 13px; color: #a09a93">mercredi 16 décembre</span></div>
+    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; font-size: 12px; text-align: center">
+      <sc-for list="{{dows}}" as="d" hint-placeholder-count="7"><span style="color: #a09a93; padding: 4px 0">{{d}}</span></sc-for>
+      <sc-for list="{{days}}" as="d" hint-placeholder-count="35"><span class="a-day" style="height: 30px; line-height: 30px; border-radius: 8px; animation-delay: {{d.delay}}ms; background: {{d.bg}}; color: {{d.fg}}; font-weight: {{d.fw}}">{{d.n}}</span></sc-for>
+    </div>
+    <div style="height: 1px; background: #f3eee617"></div>
+    <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px">
+      <div style="display: flex; gap: 10px"><span style="color: #f27a63; font-weight: 600; width: 44px">14:00</span><span>Revue du lot B</span></div>
+      <div style="display: flex; gap: 10px"><span style="color: #a09a93; font-weight: 600; width: 44px">17:30</span><span>Sport</span></div>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{volOn}}" hint-placeholder-val="{{ false }}">
+  <div class="{{volCls}}" style="position: absolute; left: 1010px; top: 40px; width: 320px; z-index: 600; padding: 16px; box-sizing: border-box; background: #2c2924; border: 1px solid #f3eee62b; border-radius: 16px; box-shadow: 0 20px 40px -12px #000b; transform-origin: 254px 0; display: flex; flex-direction: column; gap: 12px; font-size: 13px">
+    <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-weight: 600">Volume</span><button style="height: 28px; border: 0; border-radius: 7px; background: #35312d; padding: 0 10px; font-size: 12px">Haut-parleurs (Realtek) ›</button></div>
+    <div style="display: flex; align-items: center; gap: 12px"><span style="width: 38px; height: 38px; border-radius: 50%; background: #f27a63; display: grid; place-items: center; flex: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#250e0a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path></svg></span>
+      <div style="position: relative; flex: 1; height: 26px; border-radius: 13px; background: #191612; overflow: hidden"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: {{vol}}%; background: #f3eee6; border-radius: 13px; transition: width .2s ease-out"></div><input type="range" min="0" max="100" value="{{vol}}" onInput="{{setVol}}" aria-label="Volume" style="position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer"></div>
+      <span style="width: 36px; text-align: right; color: #a09a93">{{vol}} %</span></div>
+    <div style="display: flex; gap: 8px"><button style="flex: 1; height: 34px; border: 1px solid #f3eee62b; border-radius: 8px; background: transparent">Mélangeur de volume…</button><button style="flex: 1; height: 34px; border: 1px solid #f3eee62b; border-radius: 8px; background: transparent">Paramètres du son…</button></div>
+  </div>
+</sc-if>
+
+<sc-if value="{{galOn}}" hint-placeholder-val="{{ false }}">
+  <div class="{{galCls}}" style="position: absolute; left: 390px; top: 600px; width: 660px; height: 212px; z-index: 550; padding: 16px 18px; box-sizing: border-box; background: #2c2924; border: 1px solid #f3eee62b; border-radius: 18px; box-shadow: 0 24px 50px -14px #000c; transform-origin: 330px 230px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600">Ajouter un widget</span><span style="font-size: 12px; color: #a09a93">Il se place sur la première case libre</span></div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{gallery}}" as="c" hint-placeholder-count="4">
+        <div style="height: 136px; border-radius: 14px; background: #221f1b; border: 1px solid #f3eee617; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 13px; font-weight: 600">{{c.name}}</span>
+          <span style="flex: 1; font-size: 12px; color: #a09a93">{{c.hint}}</span>
+          <button onClick="{{c.add}}" style="height: 30px; border: 0; border-radius: 8px; background: #f27a63; color: #250e0a; font-size: 12px; font-weight: 600">Ajouter</button>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{wmOn}}" hint-placeholder-val="{{ false }}">
+  <div class="{{wmCls}}" role="menu" aria-label="Menu du widget" style="position: absolute; left: {{wm.x}}px; top: {{wm.y}}px; width: 268px; z-index: 600; padding: 6px; box-sizing: border-box; background: #2c2924; border: 1px solid #f3eee62b; border-radius: 14px; box-shadow: 0 20px 40px -12px #000b; transform-origin: 0 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 8px 10px"><span style="width: 32px; height: 32px; border-radius: 9px; background: #35312d; display: grid; place-items: center; flex: none"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f3eee6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{wm.glyph}}"></path></svg></span><span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600">{{wm.name}}</span><span style="font-size: 12px; color: #a09a93">{{wm.sub}}</span></span></div>
+    <div style="display: flex; gap: 2px; padding: 3px; margin: 0 4px 6px; background: #191612; border-radius: 10px">
+      <sc-for list="{{wm.sizes}}" as="z" hint-placeholder-count="3"><button role="menuitemradio" aria-checked="{{z.on}}" onClick="{{z.pick}}" style="flex: 1; height: 30px; border: 0; border-radius: 8px; font-size: 12px; font-weight: 600; background: {{z.bg}}; color: {{z.fg}}">{{z.label}}</button></sc-for>
+    </div>
+    <button class="mi" role="menuitem" onClick="{{wm.settings}}" style="height: 34px; border: 0; border-radius: 8px; background: transparent; text-align: left; padding: 0 10px">Réglages de {{wm.short}}…</button>
+    <button class="mi" role="menuitem" onClick="{{wm.dup}}" style="height: 34px; border: 0; border-radius: 8px; background: transparent; text-align: left; padding: 0 10px">Dupliquer</button>
+    <button class="mi" role="menuitem" onClick="{{wm.add}}" style="height: 34px; border: 0; border-radius: 8px; background: transparent; text-align: left; padding: 0 10px">Ajouter un widget…</button>
+    <div style="height: 1px; background: #f3eee617; margin: 4px 6px"></div>
+    <button class="mi" role="menuitemcheckbox" aria-checked="{{wm.lockOn}}" onClick="{{wm.lock}}" style="height: 34px; border: 0; border-radius: 8px; background: transparent; padding: 0 10px; display: flex; align-items: center; justify-content: space-between"><span>Verrouiller la disposition</span><span style="position: relative; width: 32px; height: 18px; border-radius: 9px; background: {{wm.lockBg}}"><span style="position: absolute; top: 2px; left: {{wm.lockL}}px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .18s cubic-bezier(.34,1.3,.64,1)"></span></span></button>
+    <div style="height: 1px; background: #f3eee617; margin: 4px 6px"></div>
+    <button class="mi" role="menuitem" onClick="{{wm.remove}}" disabled="{{wm.lockOn}}" style="height: 34px; border: 0; border-radius: 8px; background: transparent; text-align: left; padding: 0 10px; color: {{wm.rmFg}}">Retirer ce widget</button>
+  </div>
+</sc-if>
+
+<sc-if value="{{pvOn}}" hint-placeholder-val="{{ false }}">
+  <div onPointerEnter="{{pvEnter}}" onPointerLeave="{{leaveDock}}" style="position: absolute; left: {{pvX}}px; top: 640px; z-index: 560; display: flex; gap: 10px">
+    <sc-for list="{{previews}}" as="p" hint-placeholder-count="2">
+      <button class="a-rise" onClick="{{p.pick}}" style="width: 212px; height: 172px; padding: 8px; border: 1px solid #f3eee62b; border-radius: 14px; background: #2c2924; box-shadow: 0 20px 40px -12px #000b; display: flex; flex-direction: column; gap: 6px; text-align: left; animation-delay: {{p.delay}}ms">
+        <span style="font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%">{{p.title}}</span>
+        <span style="flex: 1; width: 100%; border-radius: 8px; background: #221f1b; border: 1px solid #f3eee617; display: flex; flex-direction: column; gap: 5px; padding: 8px; box-sizing: border-box"><span style="height: 8px; width: 60%; border-radius: 3px; background: {{p.color}}"></span><span style="height: 6px; width: 90%; border-radius: 3px; background: #35312d"></span><span style="height: 6px; width: 80%; border-radius: 3px; background: #35312d"></span><span style="height: 6px; width: 70%; border-radius: 3px; background: #35312d"></span></span>
+      </button>
+    </sc-for>
+  </div>
+</sc-if>
+
+<div onPointerLeave="{{leaveDock}}" style="position: absolute; left: 548px; top: 828px; width: 344px; height: 64px; z-index: 520; display: flex; align-items: center; gap: 12px; padding: 0 10px; box-sizing: border-box; background: #2c2924; border: 1px solid #f3eee62b; border-radius: 18px; box-shadow: 0 12px 30px -10px #000c">
+  <sc-for list="{{apps}}" as="a" hint-placeholder-count="6">
+    <button class="dk-i" onClick="{{a.click}}" onPointerEnter="{{a.enter}}" aria-label="{{a.name}}" style="position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 11px; background: {{a.color}}; display: grid; place-items: center; flex: none">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{a.ink}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.glyph}}"></path></svg>
+      <span class="tip" style="position: absolute; bottom: 54px; left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: #35312d; font-size: 12px; white-space: nowrap; pointer-events: none">{{a.name}}</span>
+      <span style="position: absolute; bottom: -8px; left: 50%; height: 3px; border-radius: 2px; width: {{a.barW}}px; margin-left: {{a.barM}}px; background: {{a.barC}}"></span>
+    </button>
+  </sc-for>
+</div>
+
+<sc-if value="{{cur.on}}" hint-placeholder-val="{{ false }}">
+  <div class="cur" style="position: absolute; left: {{cur.x}}px; top: {{cur.y}}px; z-index: 900; pointer-events: none; transform: scale({{cur.s}}); transform-origin: 2px 2px">
+    <svg aria-hidden="true" width="22" height="26" viewBox="0 0 22 26"><path d="M2 2l0 19 5-4.5 3.4 7.4 3-1.4-3.3-7.2 6.9-.3z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></path></svg>
+  </div>
+</sc-if>
+
+<div style="position: absolute; left: 0; top: 900px; width: 1440px; height: 110px; box-sizing: border-box; padding: 14px 24px; display: flex; gap: 24px; align-items: center; background: #191612; border-top: 1px solid #f3eee62b">
+  <div style="width: 360px; flex: none; display: flex; flex-direction: column; gap: 4px">
+    <div style="font-size: 16px; font-weight: 600">{{capTitle}}</div>
+    <div style="font-size: 13px; color: #a09a93; line-height: 1.4">{{capText}}</div>
+  </div>
+  <div style="flex: 1; display: flex; flex-wrap: wrap; gap: 8px">
+    <sc-for list="{{scenes}}" as="s" hint-placeholder-count="9">
+      <button class="scene" onClick="{{s.play}}" style="height: 36px; padding: 0 12px; border: 1px solid {{s.border}}; border-radius: 9px; background: {{s.bg}}; color: {{s.fg}}; font-size: 13px; font-weight: 500">{{s.label}}</button>
+    </sc-for>
+  </div>
+  <div style="flex: none; display: flex; flex-direction: column; gap: 6px; align-items: flex-end">
+    <span style="font-size: 12px; color: #a09a93">Mouvement (réglage Berth)</span>
+    <div style="display: flex; gap: 2px; padding: 3px; background: #2c2924; border: 1px solid #f3eee62b; border-radius: 10px">
+      <sc-for list="{{motions}}" as="m" hint-placeholder-count="3">
+        <button onClick="{{m.pick}}" style="height: 30px; padding: 0 12px; border: 0; border-radius: 7px; font-size: 12px; font-weight: 600; background: {{m.bg}}; color: {{m.fg}}">{{m.label}}</button>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1010}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.timers = [];
+    const R = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.state = {
+      motion: R ? 'reduced' : 'full', z: 10, focus: 'notes', ov: {}, vol: 62, preview: null, snap: null, cur: { on: false, x: 720, y: 450, s: 1 },
+      scene: null, cap: ['Bureau Berth', 'Cliquez une icône du dock, glissez une fenêtre par sa barre, ouvrez l’heure ou le volume, ou lancez une scène.'],
+      wins: [
+        { id: 'files', app: 'files', title: 'Fichiers — Documents', head: 'Documents', x: 330, y: 110, w: 640, h: 440, st: 'closed', z: 3 },
+        { id: 'web1', app: 'web', title: 'kl-ledge/berth · Pull requests', head: 'Pull requests', x: 380, y: 80, w: 760, h: 500, st: 'closed', z: 4 },
+        { id: 'web2', app: 'web', title: 'Open-Meteo · Documentation API', head: 'Prévisions', x: 450, y: 140, w: 680, h: 460, st: 'closed', z: 5 },
+        { id: 'term', app: 'term', title: 'Terminal — berth', head: 'pnpm test', x: 420, y: 200, w: 620, h: 380, st: 'closed', z: 6 },
+        { id: 'notes', app: 'notes', title: 'Notes — Idées Berth', head: 'Idées Berth', x: 820, y: 150, w: 500, h: 380, st: 'open', z: 9 },
+        { id: 'music', app: 'music', title: 'Musique', head: 'En cours', x: 520, y: 170, w: 520, h: 400, st: 'closed', z: 7 },
+        { id: 'settings', app: 'settings', title: 'Réglages Berth', head: 'Apparence', x: 400, y: 120, w: 640, h: 460, st: 'closed', z: 8 }
+      ],
+      widgets: [
+        { id: 'w1', kind: 'clock', size: 's' }, { id: 'w2', kind: 'weather', size: 'w' },
+        { id: 'w3', kind: 'music', size: 'l' }, { id: 'w4', kind: 'cal', size: 's' }
+      ],
+      hoverW: null
+    };
+    this.onMove = this.onMove.bind(this); this.onUp = this.onUp.bind(this);
+  }
+  componentDidMount() { window.addEventListener('pointermove', this.onMove); window.addEventListener('pointerup', this.onUp); }
+  componentWillUnmount() { window.removeEventListener('pointermove', this.onMove); window.removeEventListener('pointerup', this.onUp); this.stop(); }
+
+  apps() { return [
+    { id: 'files', name: 'Fichiers', color: '#e0a64a', ink: '#2b1a05', glyph: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' },
+    { id: 'web', name: 'Navigateur', color: '#5b8def', ink: '#08142e', glyph: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' },
+    { id: 'term', name: 'Terminal', color: '#3a3632', ink: '#f3eee6', glyph: 'M5 8l4 4-4 4M12 16h7' },
+    { id: 'notes', name: 'Notes', color: '#f2c94c', ink: '#2b2005', glyph: 'M7 4h10v16H7zM10 9h4M10 13h4' },
+    { id: 'music', name: 'Musique', color: '#f27a63', ink: '#250e0a', glyph: 'M9 18V6l10-2v12M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM19 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0z' },
+    { id: 'settings', name: 'Réglages', color: '#8a847c', ink: '#191612', glyph: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2' }
+  ]; }
+  lines(app) { return ({
+    files: [['Spécification Berth.md', '12 Ko'], ['Captures', 'dossier'], ['Factures 2026', 'dossier'], ['berth-0.9.2-setup.exe', '9,8 Mo']],
+    web: [['feat: customization lot B', '#71'], ['fix: tile menu overflow', '#70'], ['docs: widget contract', '#68'], ['chore: bump tauri', '#66']],
+    term: [['✓ widgets  46 tests', '1,2 s'], ['✓ app  57 tests', '3,4 s'], ['✓ core  82 tests', '0,8 s'], ['Tout est vert', '']],
+    notes: [['Animations de fenêtres', 'aujourd’hui'], ['Dock : aperçus au survol', 'hier'], ['Widget lecture en cours', 'lun.'], ['Verre liquide clair', '12 déc.']],
+    music: [['Marée basse', '3:52'], ['Quai Nord', '4:10'], ['Brise de terre', '3:05'], ['Amarres', '5:21']],
+    settings: [['Surfaces', 'Opaque'], ['Mouvement', 'Complet'], ['Taille du dock', '100 %'], ['Thème', 'Auto']]
+  })[app]; }
+  dur(k) { const m = this.state.motion; if (m === 'none') return 0; if (m === 'reduced') return 150; return { open: 300, min: 260, close: 140, out: 120, born: 460 }[k] || 200; }
+  later(fn, ms) { const t = setTimeout(fn, ms); this.timers.push(t); return t; }
+  stop() { this.timers.forEach(clearTimeout); this.timers = []; }
+  iconC(app) { const i = this.apps().findIndex(a => a.id === app); return { x: 580 + i * 56, y: 860 }; }
+  patch(id, p) { this.setState(s => ({ wins: s.wins.map(w => w.id === id ? Object.assign({}, w, typeof p === 'function' ? p(w) : p) : w) })); }
+  top() { const z = this.state.z + 1; this.setState({ z }); return z; }
+  focus(id) { this.patch(id, { z: this.top() }); this.setState({ focus: id }); }
+  openWin(id) { this.patch(id, { st: 'opening', z: this.top() }); this.setState({ focus: id }); this.later(() => this.patch(id, w => w.st === 'opening' ? { st: 'open' } : {}), this.dur('open') + 20); }
+  minWin(id) { this.patch(id, { st: 'minimizing' }); this.later(() => { this.patch(id, { st: 'min' }); const rest = this.state.wins.filter(w => w.st === 'open').sort((a, b) => b.z - a.z)[0]; this.setState({ focus: rest ? rest.id : null }); }, this.dur('min') + 20); }
+  closeWin(id) { this.patch(id, { st: 'closing' }); this.later(() => this.patch(id, { st: 'closed', max: null }), this.dur('close') + 20); }
+  maxWin(id) { this.patch(id, w => w.prev ? Object.assign({}, w.prev, { prev: null }) : { prev: { x: w.x, y: w.y, w: w.w, h: w.h }, x: 10, y: 44, w: 1420, h: 774 }); }
+  clickApp(app) {
+    this.setState({ preview: null });
+    const ws = this.state.wins.filter(w => w.app === app);
+    const live = ws.filter(w => w.st !== 'closed');
+    if (!live.length) return this.openWin(ws[0].id);
+    const mins = live.filter(w => w.st === 'min');
+    if (mins.length) return mins.forEach(w => this.openWin(w.id));
+    const f = this.state.wins.find(w => w.id === this.state.focus);
+    if (f && f.app === app) return this.minWin(f.id);
+    this.focus(live.sort((a, b) => b.z - a.z)[0].id);
+  }
+  enterApp(app) {
+    clearTimeout(this.pvT);
+    const has = this.state.wins.some(w => w.app === app && w.st !== 'closed');
+    this.pvT = setTimeout(() => this.setState({ preview: has ? app : null }), this.state.preview ? 0 : 320);
+  }
+  snapRect(k) { return { left: { x: 10, y: 44, w: 705, h: 774 }, right: { x: 725, y: 44, w: 705, h: 774 }, max: { x: 10, y: 44, w: 1420, h: 774 } }[k]; }
+  local(e) { const el = this.root || document.querySelector('.root'); const r = el.getBoundingClientRect(); const sc = r.width / 1440; return { x: (e.clientX - r.left) / sc, y: (e.clientY - r.top) / sc, sc }; }
+  grab(e, w) {
+    if (e.button !== 0 || (e.target.closest && e.target.closest('button'))) return;
+    const p = this.local(e); this.d = { id: w.id, px: p.x, py: p.y, x: w.x, y: w.y };
+    this.focus(w.id); this.patch(w.id, { drag: true });
+  }
+  onMove(e) {
+    if (!this.d) return; const p = this.local(e), d = this.d;
+    const snap = p.x < 14 ? 'left' : p.x > 1426 ? 'right' : p.y < 40 ? 'max' : null;
+    this.patch(d.id, { x: Math.round(d.x + p.x - d.px), y: Math.max(34, Math.round(d.y + p.y - d.py)) });
+    if (snap !== this.state.snap) this.setState({ snap });
+  }
+  onUp() {
+    if (!this.d) return; const id = this.d.id, s = this.state.snap; this.d = null;
+    this.patch(id, Object.assign({ drag: false }, s ? this.snapRect(s) : {})); this.setState({ snap: null });
+  }
+  openOv(k) { const ov = {}; ov[k] = 'in'; this.setState({ ov, preview: null }); }
+  closeOv(k) { if (!this.state.ov[k]) return; this.setState(s => ({ ov: Object.assign({}, s.ov, { [k]: 'out' }) })); this.later(() => this.setState(s => { const ov = Object.assign({}, s.ov); if (ov[k] === 'out') delete ov[k]; return { ov }; }), this.dur('out') + 20); }
+  toggle(k) { this.state.ov[k] === 'in' ? this.closeOv(k) : this.openOv(k); }
+  closeAll() { Object.keys(this.state.ov).forEach(k => this.closeOv(k)); this.setState({ preview: null, hoverW: null }); }
+  pack(list) {
+    const occ = {}, dims = { s: [1, 1], w: [2, 1], l: [2, 2] };
+    return list.map(g => {
+      const [cw, ch] = dims[g.size];
+      for (let r = 0; r < 40; r++) for (let c = 0; c + cw <= 3; c++) {
+        let ok = true; for (let i = 0; i < cw; i++) for (let j = 0; j < ch; j++) if (occ[(r + j) + ':' + (c + i)]) ok = false;
+        if (ok) { for (let i = 0; i < cw; i++) for (let j = 0; j < ch; j++) occ[(r + j) + ':' + (c + i)] = 1; return Object.assign({}, g, { x: 24 + c * 132, y: 52 + r * 138, w: cw * 120 + (cw - 1) * 12, h: ch * 126 + (ch - 1) * 12 }); }
+      }
+      return g;
+    });
+  }
+  addWidget(kind, i) {
+    const id = 'n' + Date.now();
+    this.closeOv('gal');
+    const packed = this.pack(this.state.widgets.concat([{ id, kind, size: 's' }]));
+    const me = packed[packed.length - 1];
+    const ox = 408 + i * 159 + 73 - me.x, oy = 648 + 68 - me.y;
+    this.setState(s => ({ widgets: s.widgets.concat([{ id, kind, size: 's', born: true, ox, oy }]) }));
+    this.later(() => this.setState(s => ({ widgets: s.widgets.map(g => g.id === id ? Object.assign({}, g, { born: false }) : g) })), 1100);
+  }
+  openWm(id, x, y) { this.setState({ ov: { wm: 'in' }, wm: { id, x: Math.min(x, 1160), y: Math.min(y, 520) }, preview: null, hoverW: null }); }
+  kindInfo(k) { return ({ clock: ['Horloge', 'Horloge', 'Bruxelles', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'], weather: ['Météo', 'Météo', 'Bruxelles · Open-Meteo', 'M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z'], music: ['Musique', 'Musique', 'Lecture en cours', 'M9 18V6l10-2v12M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM19 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0z'], cal: ['Calendrier', 'Calendrier', 'Décembre', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'], note: ['Notes rapides', 'Notes', 'Sur le bureau', 'M7 4h10v16H7zM10 9h4M10 13h4'] })[k]; }
+  removeWidget(id) { this.closeOv('wm'); this.setState(s => ({ widgets: s.widgets.map(g => g.id === id ? Object.assign({}, g, { gone: true }) : g) })); this.later(() => this.setState(s => ({ widgets: s.widgets.filter(g => g.id !== id) })), this.dur('close') + 30); }
+  dupWidget(id) { this.closeOv('wm'); const src = this.state.widgets.find(g => g.id === id), nid = 'd' + Date.now(); this.setState(s => ({ widgets: s.widgets.concat([{ id: nid, kind: src.kind, size: 's', born: true, ox: 60, oy: 60 }]) })); this.later(() => this.setState(s => ({ widgets: s.widgets.map(g => g.id === nid ? Object.assign({}, g, { born: false }) : g) })), 1100); }
+  sizeWidget(id, size) { this.setState(s => ({ widgets: s.widgets.map(g => g.id === id ? Object.assign({}, g, { size }) : g) })); }
+  setMotion(m) { this.setState({ motion: m }); }
+
+  /* ---------- scripted scenes ---------- */
+  mv(x, y) { this.setState(s => ({ cur: Object.assign({}, s.cur, { on: true, x, y }) })); }
+  press(fn) { this.setState(s => ({ cur: Object.assign({}, s.cur, { s: .82 }) })); this.later(() => this.setState(s => ({ cur: Object.assign({}, s.cur, { s: 1 }) })), 140); if (fn) fn(); }
+  cap(t, x) { this.setState({ cap: [t, x] }); }
+  reset() {
+    this.stop(); clearTimeout(this.pvT);
+    this.setState(s => ({ ov: {}, preview: null, snap: null, hoverW: null, lock: false, wm: null,
+      wins: s.wins.map(w => Object.assign({}, w, { st: w.id === 'notes' ? 'open' : 'closed', scripted: false, drag: false, prev: null },
+        ({ files: { x: 330, y: 110, w: 640, h: 440 }, notes: { x: 820, y: 150, w: 500, h: 380 }, web1: { x: 380, y: 80, w: 760, h: 500 }, web2: { x: 450, y: 140, w: 680, h: 460 } })[w.id] || {})),
+      widgets: s.widgets.filter(g => /^w\d$/.test(g.id)).map(g => Object.assign({}, g, { size: { w1: 's', w2: 'w', w3: 'l', w4: 's' }[g.id] })) }));
+  }
+  scenesDef() {
+    const S = this;
+    return [
+      { id: 'open', label: 'Sortie du dock', title: 'Une fenêtre sort de son icône', text: '300 ms · grandit depuis l’icône et se pose d’un seul mouvement, sans rebond.', steps: () => [
+        [300, () => S.mv(580, 860)], [700, () => S.press(() => S.clickApp('files'))], [1400, () => S.mv(1000, 700)] ] },
+      { id: 'move', label: 'Déplacer + aimanter', title: 'Saisir, déplacer, aimanter', text: 'La fenêtre se soulève (120 ms), un fantôme corail montre la moitié visée, elle s’y pose en 240 ms.', steps: () => [
+        [200, () => { if (S.state.wins.find(w => w.id === 'files').st !== 'open') S.openWin('files'); }], [500, () => S.mv(520, 126)],
+        [700, () => S.press(() => { S.focus('files'); S.patch('files', { drag: true, scripted: true }); })],
+        [250, () => { S.mv(1180, 300); S.patch('files', { x: 990, y: 284 }); }], [700, () => { S.mv(1430, 300); S.patch('files', { x: 1240 }); S.setState({ snap: 'right' }); }],
+        [900, () => { S.press(); S.patch('files', Object.assign({ drag: false, scripted: false }, S.snapRect('right'))); S.setState({ snap: null }); }],
+        [1200, () => { S.cap('Raccourci Ctrl Alt ←', 'Même pose sans la souris : la fenêtre glisse vers la moitié gauche, marge de 10 px comme le dock.'); S.patch('files', S.snapRect('left')); }],
+        [1300, () => S.mv(1000, 700)] ] },
+      { id: 'preview', label: 'Aperçus du dock', title: 'Aperçus des fenêtres ouvertes', text: 'Survol 320 ms, puis chaque carte monte de 12 px en 260 ms, décalées de 50 ms.', steps: () => [
+        [200, () => { ['web1', 'web2'].forEach(id => { if (S.state.wins.find(w => w.id === id).st === 'closed') S.openWin(id); }); }],
+        [700, () => S.mv(636, 860)], [600, () => S.enterApp('web')], [1300, () => S.mv(752, 720)],
+        [800, () => S.press(() => { S.focus('web2'); S.setState({ preview: null }); })], [700, () => S.mv(1000, 760)] ] },
+      { id: 'widget', label: 'Ajout de widget', title: 'Un widget arrive sur le bureau', text: 'Menu (200 ms), galerie qui monte du dock (260 ms), puis le widget vole vers sa case et rebondit (460 ms).', steps: () => [
+        [300, () => S.mv(22, 16)], [700, () => S.press(() => S.openOv('menu'))], [500, () => S.mv(100, 62)],
+        [700, () => S.press(() => S.openOv('gal'))], [700, () => S.mv(480, 764)], [900, () => S.press(() => S.addWidget('note', 0))], [1400, () => S.mv(700, 700)] ] },
+      { id: 'resize', label: 'Resize de widget', title: 'Changer la taille d’un widget', text: 'La tuile s’ouvre en 260 ms avec un léger rebond ; les voisines glissent vers leur nouvelle case en même temps.', steps: () => [
+        [300, () => S.mv(240, 120)], [600, () => S.setState({ hoverW: 'w2' })], [500, () => S.mv(324, 186)],
+        [600, () => S.press(() => S.sizeWidget('w2', 'l'))], [1500, () => S.mv(282, 318)], [500, () => S.press(() => S.sizeWidget('w2', 'w'))],
+        [900, () => { S.setState({ hoverW: null }); S.mv(700, 600); }] ] },
+      { id: 'wmenu', label: 'Menu d’un widget', title: 'Clic droit sur un widget', text: 'Le menu part du curseur (200 ms) : tailles, réglages du widget, dupliquer, verrouiller, retirer. Plus de « Quitter Berth » ici.', steps: () => [
+        [300, () => S.mv(300, 120)], [700, () => S.press(() => S.openWm('w2', 300, 120))], [900, () => S.mv(500, 194)],
+        [600, () => S.press(() => S.sizeWidget('w2', 'l'))], [1100, () => S.mv(500, 353)], [500, () => S.press(() => S.setState({ lock: true }))],
+        [1300, () => S.press(() => S.setState({ lock: false }))], [900, () => S.press(() => S.closeOv('wm'))], [300, () => S.mv(700, 600)] ] },
+      { id: 'cal', label: 'Horloge → calendrier', title: 'Le calendrier tombe de l’heure', text: '200 ms depuis l’heure, les jours apparaissent ligne par ligne (12 ms d’écart). Fermeture 120 ms.', steps: () => [
+        [300, () => S.mv(1356, 16)], [700, () => S.press(() => S.openOv('cal'))], [2200, () => S.press(() => S.closeOv('cal'))], [500, () => S.mv(1100, 500)] ] },
+      { id: 'vol', label: 'Volume → réglages', title: 'Le volume s’ouvre sous son icône', text: '200 ms depuis l’icône ; la jauge suit le curseur en 200 ms. Clic ailleurs : fermeture 120 ms.', steps: () => [
+        [300, () => S.mv(1264, 16)], [700, () => S.press(() => S.openOv('vol'))], [600, () => S.mv(1250, 132)],
+        [200, () => S.press()], [150, () => { S.setState({ vol: 48 }); S.mv(1200, 132); }], [350, () => { S.setState({ vol: 32 }); S.mv(1160, 132); }],
+        [1100, () => S.mv(900, 500)], [500, () => S.press(() => S.closeOv('vol'))] ] },
+      { id: 'min', label: 'Retour au dock', title: 'Réduire : la fenêtre est aspirée', text: '260 ms · le même geste à l’envers : la fenêtre rétrécit vers son icône.', steps: () => [
+        [200, () => { if (S.state.wins.find(w => w.id === 'notes').st !== 'open') S.openWin('notes'); S.focus('notes'); }],
+        [500, () => { const w = S.state.wins.find(x => x.id === 'notes'); S.mv(w.x + w.w - 112, w.y + 16); }], [800, () => S.press(() => S.minWin('notes'))], [900, () => S.mv(748, 860)],
+        [900, () => S.press(() => S.clickApp('notes'))], [900, () => S.mv(1000, 600)] ] }
+    ];
+  }
+  playScene(sc) {
+    this.reset(); this.setState({ scene: sc.id }); this.cap(sc.title, sc.text);
+    let t = 120; sc.steps().forEach(([d, fn]) => { t += d; this.later(fn, t); });
+    this.later(() => this.setState(s => ({ cur: Object.assign({}, s.cur, { on: false }), scene: null })), t + 900);
+    return t + 900;
+  }
+  playAll() {
+    const all = this.scenesDef(); let t = 0;
+    this.stop();
+    all.forEach(sc => { const go = () => { const keep = this.timers; this.timers = []; this.reset(); this.timers = keep; this.setState({ scene: 'all' }); this.cap(sc.title, sc.text); let u = 120; sc.steps().forEach(([d, fn]) => { u += d; this.later(fn, u); }); };
+      this.later(go, t); t += sc.steps().reduce((a, s) => a + s[0], 120) + 1200; });
+    this.later(() => this.setState(s => ({ cur: Object.assign({}, s.cur, { on: false }), scene: null })), t);
+  }
+
+  renderVals() {
+    const s = this.state, apps = this.apps();
+    const wins = s.wins.map(w => {
+      const ic = this.iconC(w.app), app = apps.find(a => a.id === w.app);
+      const cls = { opening: 'a-open', minimizing: 'a-min', closing: 'a-close' }[w.st] || '';
+      return Object.assign({}, w, {
+        disp: (w.st === 'closed' || w.st === 'min') ? 'none' : 'flex',
+        cls: [cls, w.drag ? 'drag lift' : '', w.scripted ? 'scripted' : '', s.focus === w.id ? '' : 'blur'].join(' '),
+        ox: Math.round(ic.x - w.x), oy: Math.round(ic.y - w.y), color: app.color,
+        lines: this.lines(w.app).map(([a, b]) => ({ a, b })),
+        focus: () => { if (s.focus !== w.id) this.focus(w.id); },
+        grab: e => this.grab(e, w), max: () => this.maxWin(w.id), min: () => this.minWin(w.id), close: () => this.closeWin(w.id)
+      });
+    });
+    const packed = this.pack(s.widgets);
+    const widgets = packed.map(g => ({
+      x: g.x, y: g.y, w: g.w, h: g.h, ox: g.ox || 0, oy: g.oy || 0,
+      cls: (g.born ? 'a-born ' : '') + (g.gone ? 'a-close ' : '') + (s.hoverW === g.id && !s.lock ? 'ctl-on' : ''), ctlDisp: s.lock ? 'none' : 'flex',
+      ctx: e => { e.preventDefault(); e.stopPropagation(); const p = this.local(e); this.openWm(g.id, Math.round(p.x), Math.round(p.y)); },
+      isClock: g.kind === 'clock', isWeather: g.kind === 'weather', isMusic: g.kind === 'music', isCal: g.kind === 'cal', isNote: g.kind === 'note', big: g.size === 'l',
+      sizes: [['s', '1×1'], ['w', '2×1'], ['l', '2×2']].map(([k, label]) => ({ label, bg: g.size === k ? '#f27a63' : 'transparent', fg: g.size === k ? '#250e0a' : '#f3eee6', pick: () => this.sizeWidget(g.id, k) }))
+    }));
+    const f = s.wins.find(w => w.id === s.focus && (w.st === 'open' || w.st === 'opening'));
+    const ov = s.ov, oc = k => ov[k] === 'out' ? 'a-popout' : 'a-pop';
+    const pvWins = s.preview ? s.wins.filter(w => w.app === s.preview && w.st !== 'closed') : [];
+    const pvW = pvWins.length * 222 - 10, ic = s.preview ? this.iconC(s.preview) : { x: 0 };
+    const days = []; for (let i = 0; i < 35; i++) { const n = i - 0; const d = n >= 1 && n <= 31 ? n : ''; days.push({ n: d, delay: Math.floor(i / 7) * 12 * (s.motion === 'full' ? 1 : 0), bg: d === 16 ? '#f27a63' : 'transparent', fg: d === 16 ? '#250e0a' : (i % 7 > 4 ? '#a09a93' : '#f3eee6'), fw: d === 16 ? 700 : 400 }); }
+    const cur = { on: s.cur.on, x: s.cur.x, y: s.cur.y, s: s.cur.s };
+    return {
+      rootRef: el => { this.root = el; },
+      motion: s.motion, wins, widgets,
+      ghostOn: !!s.snap, ghost: s.snap ? this.snapRect(s.snap) : { x: 0, y: 0, w: 0, h: 0 },
+      apps: apps.map(a => {
+        const live = s.wins.filter(w => w.app === a.id && w.st !== 'closed'), act = f && f.app === a.id;
+        return Object.assign({}, a, { click: () => this.clickApp(a.id), enter: () => this.enterApp(a.id), barW: act ? 16 : live.length ? 5 : 0, barM: act ? -8 : -2.5, barC: act ? '#f27a63' : '#a09a93' });
+      }),
+      pvEnter: () => clearTimeout(this.pvT),
+      leaveDock: () => { clearTimeout(this.pvT); this.pvT = setTimeout(() => this.setState({ preview: null }), 260); },
+      pvOn: pvWins.length > 0, pvX: Math.max(10, Math.round(ic.x - pvW / 2)),
+      previews: pvWins.map((w, i) => ({ title: w.title, color: apps.find(a => a.id === w.app).color, delay: s.motion === 'full' ? i * 50 : 0, pick: () => { clearTimeout(this.pvT); this.setState({ preview: null }); w.st === 'min' ? this.openWin(w.id) : this.focus(w.id); } })),
+      wmOn: !!ov.wm && !!s.wm, wmCls: oc('wm'), wm: (() => { const g = s.wm && s.widgets.find(x => x.id === s.wm.id); if (!g) return { x: 0, y: 0, sizes: [] }; const [name, short, sub, glyph] = this.kindInfo(g.kind);
+        return { x: s.wm.x, y: s.wm.y, name, short, sub, glyph, lockOn: !!s.lock, lockBg: s.lock ? '#f27a63' : '#f3eee652', lockL: s.lock ? 16 : 2, rmFg: s.lock ? '#6f6963' : '#ff9b8a',
+          sizes: [['s', '1×1'], ['w', '2×1'], ['l', '2×2']].map(([k, label]) => ({ label, on: g.size === k ? 'true' : 'false', bg: g.size === k ? '#f27a63' : 'transparent', fg: g.size === k ? '#250e0a' : '#f3eee6', pick: () => this.sizeWidget(g.id, k) })),
+          settings: () => this.closeOv('wm'), dup: () => this.dupWidget(g.id), add: () => this.openOv('gal'), lock: () => this.setState({ lock: !s.lock }), remove: () => { if (!s.lock) this.removeWidget(g.id); } }; })(),
+      activeName: f ? apps.find(a => a.id === f.app).name : 'Bureau',
+      menuOn: !!ov.menu, menuCls: oc('menu'), calOn: !!ov.cal, calCls: oc('cal'), volOn: !!ov.vol, volCls: oc('vol'), galOn: !!ov.gal, galCls: ov.gal === 'out' ? 'a-sink' : 'a-rise',
+      menuBg: ov.menu === 'in' ? '#35312d' : 'transparent', calBg: ov.cal === 'in' ? '#35312d' : 'transparent', volBg: ov.vol === 'in' ? '#35312d' : 'transparent',
+      toggleMenu: () => this.toggle('menu'), toggleCal: () => this.toggle('cal'), toggleVol: () => this.toggle('vol'),
+      openGallery: () => this.openOv('gal'), closeAll: () => this.closeAll(),
+      gallery: [['Notes rapides', 'Un pense-bête toujours visible.', 'note'], ['Météo', 'Open-Meteo, ville au choix.', 'weather'], ['Horloge', 'Analogique, fuseau au choix.', 'clock'], ['Calendrier', 'Le jour et le mois.', 'cal']].map(([name, hint, k], i) => ({ name, hint, add: () => this.addWidget(k, i) })),
+      vol: s.vol, setVol: e => this.setState({ vol: +e.target.value }),
+      dows: ['L', 'M', 'M', 'J', 'V', 'S', 'D'], days, cur,
+      capTitle: s.cap[0], capText: s.cap[1],
+      scenes: [{ id: 'all', label: 'Tout jouer', play: () => this.playAll() }].concat(this.scenesDef().map(sc => ({ id: sc.id, label: sc.label, play: () => this.playScene(sc) }))).map(sc => {
+        const on = s.scene === sc.id; return Object.assign({}, sc, { bg: on ? '#f27a63' : (sc.id === 'all' ? '#35312d' : 'transparent'), fg: on ? '#250e0a' : '#f3eee6', border: on ? '#f27a63' : '#f3eee62b' }); }),
+      motions: [['full', 'Complet'], ['reduced', 'Réduit'], ['none', 'Aucun']].map(([k, label]) => ({ label, bg: s.motion === k ? '#f3eee6' : 'transparent', fg: s.motion === k ? '#191612' : '#f3eee6', pick: () => this.setMotion(k) }))
+    };
+  }
+}
+</script>
+</body>
+</html>
