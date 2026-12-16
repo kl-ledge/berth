@@ -5,8 +5,8 @@
 //! is posted to it, never waited for. One that may block (another application's windows,
 //! the session) runs on a blocking task, never under the core lock.
 //!
-//! Here: the snapshot, the settings window, start with Windows, quitting and installing
-//! Berth's own update. The tiles are
+//! Here: the snapshot, the settings window, start with Windows, quitting, and looking
+//! for and installing Berth's own update. The tiles are
 //! in [`widgets`], the context menus in [`menu`], the bar in [`bar`], the control center in
 //! [`control`], the dock in [`dock`], the file manager in [`files`], the notification area
 //! and the active application in [`tray`], the session in [`session`], the search panel in
@@ -67,6 +67,13 @@ pub async fn open_settings(app: AppHandle, page: Option<SettingsPage>) {
 #[tauri::command]
 pub async fn close_settings(app: AppHandle) {
     windows::later(&app, "settings window", windows::close_settings);
+}
+
+/// Looks for a newer Berth now and downloads it; returns at once, the snapshot's update
+/// state tells the rest. Does nothing while a check runs or once an update is ready.
+#[tauri::command]
+pub async fn check_for_update(app: AppHandle) {
+    update::check_now(&app);
 }
 
 /// Installs the downloaded update: Berth stops as it does to quit, then the installer

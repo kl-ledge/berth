@@ -313,11 +313,16 @@ export interface MediaState {
 }
 
 /**
- * Where Berth's own update stands: nothing pending, asking the release feed,
- * a newer version downloading, one ready to install, or the last try failed.
+ * Where Berth's own update stands: not checked yet, asking the release feed, nothing
+ * newer, a newer version downloading, one ready to install, or the last try failed.
  */
 export type UpdateView =
-  { state: "idle" } | { state: "checking" } | { state: "downloading"; version: string } | { state: "ready"; version: string } | { state: "failed" };
+  | { state: "idle" }
+  | { state: "checking" }
+  | { state: "upToDate" }
+  | { state: "downloading"; version: string }
+  | { state: "ready"; version: string }
+  | { state: "failed" };
 
 /** Everything a view renders from. */
 export interface Snapshot {

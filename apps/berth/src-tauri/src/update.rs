@@ -1,9 +1,9 @@
 //! Berth's own updates, through `tauri-plugin-updater` (ADR 0014).
 //!
 //! A release build asks the release feed two minutes after start, then every six hours
-//! ([`next_check_delay`]). A newer version is downloaded and verified in the background
+//! ([`next_check_delay`]); the About page's button asks at once ([`check_now`]). A newer version is downloaded and verified in the background
 //! and kept in memory; the core then shows it as ready, and the Berth menu offers
-//! « Mise à jour prête ». Choosing it runs [`install_later`]: on the main thread, the exit
+//! « Mise à jour prête », the About page « Installer ». Choosing either runs [`install_later`]: on the main thread, the exit
 //! is announced and the bars, the tray host and the native taskbar are settled as
 //! « Quitter Berth » does ([`taskbar::stop`]), then the NSIS installer starts in passive
 //! mode and Berth exits; the installer starts the new version.
@@ -49,8 +49,7 @@ pub fn start(app: &AppHandle) {
         tokio::time::sleep(FIRST_CHECK_DELAY).await;
         let mut failures = 0;
         loop {
-            let wants = app.state::<Shared>().lock().update().wants_check();
-            if wants {
+            if begin(&app) {
                 failures = if check_once(&app).await {
                     0
                 } else {
@@ -62,9 +61,34 @@ pub fn start(app: &AppHandle) {
     });
 }
 
-/// Asks the feed once and downloads a newer version. Returns whether it all went well.
+/// Checks now, at the user's request, beside the periodic loop, whose pace it leaves
+/// alone. Does nothing while a check or a download runs, once an update is ready, or in a
+/// debug build.
+pub fn check_now(app: &AppHandle) {
+    if cfg!(debug_assertions) {
+        log::line("update: a debug build never checks");
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if begin(&app) {
+            check_once(&app).await;
+        }
+    });
+}
+
+/// Claims the check and shows it as running; `false` when none may run now.
+fn begin(app: &AppHandle) -> bool {
+    let begun = app.state::<Shared>().lock().begin_update_check();
+    if begun {
+        publish_snapshot_later(app);
+    }
+    begun
+}
+
+/// Asks the feed once and downloads a newer version, after [`begin`] claimed the check.
+/// Returns whether it all went well.
 async fn check_once(app: &AppHandle) -> bool {
-    set(app, UpdateView::Checking);
     let built = app
         .updater_builder()
         .timeout(REQUEST_TIMEOUT)
@@ -77,7 +101,7 @@ async fn check_once(app: &AppHandle) -> bool {
     let update = match found {
         Ok(Some(update)) => update,
         Ok(None) => {
-            set(app, UpdateView::Idle);
+            set(app, UpdateView::UpToDate);
             return true;
         }
         Err(e) => return failed(app, &format!("check: {e}")),

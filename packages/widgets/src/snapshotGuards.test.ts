@@ -25,10 +25,11 @@ test("the top and bottom halves are known place names", () => {
   expect(isSnapshot({ ...fixture, windows: { taken: ["leftThird"] } })).toBe(false);
 });
 
-test("the five update states pass the check", () => {
+test("the six update states pass the check", () => {
   for (const update of [
     { state: "idle" },
     { state: "checking" },
+    { state: "upToDate" },
     { state: "downloading", version: "0.3.0" },
     { state: "ready", version: "0.3.0" },
     { state: "failed" },

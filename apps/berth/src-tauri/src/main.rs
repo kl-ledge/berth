@@ -75,6 +75,7 @@ fn main() {
             commands::open_settings,
             commands::close_settings,
             commands::quit,
+            commands::check_for_update,
             commands::install_update,
             commands::widgets::widget_grab,
             commands::widgets::widget_add,
