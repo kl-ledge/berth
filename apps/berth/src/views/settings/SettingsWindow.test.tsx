@@ -72,18 +72,61 @@ test("sidebar lists pages in the mockup order, Dock after Barre du haut", async 
   const labels = within(screen.getByRole("navigation", { name: "Pages des réglages" }))
     .getAllByRole("button")
     .map((b) => b.textContent);
-  expect(labels).toEqual([
-    "Apparence",
-    "Barre du haut",
-    "Dock",
-    "Widgets",
-    "Météo",
-    "Avions",
-    "League of Legends",
-    "Fenêtres",
-    "Général",
-    "À propos",
-  ]);
+  expect(labels).toEqual(["Apparence", "Barre du haut", "Dock", "Widgets", "Configuration", "Fenêtres", "Général", "À propos"]);
+});
+
+const disclosure = () => screen.getByRole("button", { name: "Configuration des widgets" });
+const subLabels = () =>
+  within(screen.getByRole("navigation", { name: "Pages des réglages" }))
+    .queryAllByRole("button")
+    .map((b) => b.textContent)
+    .filter((t) => ["Météo", "Avions", "League of Legends"].includes(t ?? ""));
+
+test("the widget configuration list is folded by default", async () => {
+  render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  expect(disclosure().getAttribute("aria-expanded")).toBe("false");
+  const controls = disclosure().getAttribute("aria-controls");
+  expect(controls).toBeTruthy();
+  expect(document.getElementById(controls as string)).not.toBeNull();
+  expect(subLabels()).toEqual([]);
+});
+
+test("the disclosure is a native button (Enter and Space toggle it), opens and closes, keeping page ids", async () => {
+  render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  // jsdom does not turn Enter/Space into a click; a native button does it in the browser.
+  expect(disclosure().tagName).toBe("BUTTON");
+  expect(disclosure().getAttribute("type")).toBe("button");
+  fireEvent.click(disclosure());
+  expect(disclosure().getAttribute("aria-expanded")).toBe("true");
+  expect(subLabels()).toEqual(["Météo", "Avions", "League of Legends"]);
+  fireEvent.click(disclosure());
+  expect(disclosure().getAttribute("aria-expanded")).toBe("false");
+  expect(subLabels()).toEqual([]);
+  fireEvent.click(disclosure());
+  fireEvent.click(screen.getByRole("button", { name: "Avions" }));
+  expect(heading()).toBe("Avions");
+  expect(current()).toEqual(["Avions"]);
+});
+
+test.each([
+  ["weather", "Météo"],
+  ["aircraft", "Avions"],
+  ["lol", "League of Legends"],
+] as const)("the disclosure is open when the window starts on %s", async (page, label) => {
+  render(<SettingsWindow page={page} />);
+  await waitFor(() => expect(heading()).toBe(label));
+  expect(disclosure().getAttribute("aria-expanded")).toBe("true");
+  expect(current()).toEqual([label]);
+});
+
+test("it opens when Rust switches the window to a widget page", async () => {
+  render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: "weather" }));
+  await waitFor(() => expect(heading()).toBe("Météo"));
+  expect(disclosure().getAttribute("aria-expanded")).toBe("true");
 });
 
 test("starts on the page of its URL", async () => {
