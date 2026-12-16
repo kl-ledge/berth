@@ -187,7 +187,8 @@ pub fn setup(app: &mut App) {
     bar::front_rect::start(app.handle());
     crate::sources::start(app.handle());
     let handle = app.handle().clone();
-    match EventListener::spawn(move |event| events::on_event(&handle, event)) {
+    // No minimize target yet: answering nothing keeps Windows' own choice.
+    match EventListener::spawn(move |event| events::on_event(&handle, event), |_| None) {
         // Managed so that it lives as long as the app.
         Ok(listener) => {
             app.manage(listener);

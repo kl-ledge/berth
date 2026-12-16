@@ -34,7 +34,7 @@ const HSHELL_FULLSCREENENTER: usize = 53;
 const HSHELL_FULLSCREENEXIT: usize = 54;
 /// Shell hook codes may carry this flag, as HSHELL_RUDEAPPACTIVATED does.
 /// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-registershellhookwindow>
-const HSHELL_HIGHBIT: usize = 0x8000;
+pub(super) const HSHELL_HIGHBIT: usize = 0x8000;
 
 thread_local! {
     static TRACKER: RefCell<Tracker> = RefCell::new(Tracker::default());

@@ -156,7 +156,7 @@ pub use drag::{
     secondary_button_down,
 };
 #[cfg(windows)]
-pub use events::{EventListener, ShellEvent};
+pub use events::{EventListener, MinRectQuery, ShellEvent};
 #[cfg(windows)]
 pub use files::{find_files, FoundFile};
 #[cfg(windows)]

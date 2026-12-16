@@ -26,19 +26,22 @@ pub fn run() -> std::io::Result<()> {
     let _ = unsafe { ShowWindow(HWND(tile.0 as *mut _), SW_SHOWNOACTIVATE) };
     set_layer(&[tile], false);
     println!("tile {tile:?} at (600, 600)");
-    let listener = EventListener::spawn(move |event| {
-        // Our own windows are ignored, or the layer would flip back and forth.
-        if let ShellEvent::ForegroundChanged {
-            desktop,
-            own: false,
-            ..
-        } = event
-        {
-            DESKTOP_IN_FRONT.store(desktop, Ordering::SeqCst);
-            set_layer(&[tile], desktop);
-            println!("desktop in front: {desktop}");
-        }
-    })?;
+    let listener = EventListener::spawn(
+        move |event| {
+            // Our own windows are ignored, or the layer would flip back and forth.
+            if let ShellEvent::ForegroundChanged {
+                desktop,
+                own: false,
+                ..
+            } = event
+            {
+                DESKTOP_IN_FRONT.store(desktop, Ordering::SeqCst);
+                set_layer(&[tile], desktop);
+                println!("desktop in front: {desktop}");
+            }
+        },
+        |_| None,
+    )?;
     crate::pump_for(Duration::from_secs(30));
     // The tile goes first: it must leave the screen even if the listener is slow to stop.
     // SAFETY: created on this thread, destroyed once.
