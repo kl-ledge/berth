@@ -24,8 +24,9 @@ use crate::log::log_line;
 use crate::process::{image_path, window_image_path};
 use crate::WindowHandle;
 use group::Group;
+pub use shell::is_shell_helper;
 #[cfg(test)]
-use shell::shell_pid;
+use shell::{fronts_an_app, shell_pid};
 use shell::{is_explorer, is_shell_class, listed_class, quit_windows};
 
 mod after_close;

@@ -144,6 +144,34 @@ fn file_explorer_lists_its_folder_windows_only() {
 }
 
 #[test]
+fn the_shell_helper_windows_front_no_application() {
+    // The first four were seen in the run log of 0.11.0, the first at each switch of
+    // virtual desktop (Ctrl Win arrow). The bar read « Windows Explorer » over the
+    // application the user was in.
+    for class in [
+        "VirtualDesktopHotkeySwitcher",
+        "XamlExplorerHostIslandWindow",
+        "LockScreenBackstopFrame",
+        "Shell_LightDismissOverlay",
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "",
+    ] {
+        assert!(!fronts_an_app(class, true), "{class}");
+    }
+}
+
+#[test]
+fn file_explorer_fronts_with_its_folders_and_dialogs() {
+    // A copy in progress and a Properties sheet stay in front, and are Explorer's.
+    for class in ["CabinetWClass", "OperationStatusWindow", "#32770"] {
+        assert!(fronts_an_app(class, true), "{class}");
+    }
+    assert!(fronts_an_app("XamlExplorerHostIslandWindow", false));
+    assert!(fronts_an_app("Notepad", false));
+}
+
+#[test]
 fn quitting_the_shell_process_never_lists_a_shell_window() {
     let Some(shell) = shell_pid() else {
         return;

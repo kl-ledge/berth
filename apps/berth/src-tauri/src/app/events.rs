@@ -65,7 +65,10 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
         // Windows may end the process as soon as this returns.
         ShellEvent::SessionEnding => taskbar::session_ending(app),
         ShellEvent::WindowObserved { window, covers } => observe(app, window, covers),
-        ShellEvent::WindowsChanged => dock::running::refresh(app),
+        ShellEvent::WindowsChanged => {
+            dock::running::refresh(app);
+            foreground::recheck(app);
+        }
         ShellEvent::ExplorerRestarted => {
             // Before the bars are registered again: a display event in between must
             // not place the tiles from the work area that still covers the strips.
