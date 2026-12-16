@@ -2,10 +2,10 @@
 //! bar that reserves the top of its screen.
 //!
 //! [`sync_bars`] makes the windows match `Core::bar_layout()`, through the pure
-//! [`changes::bar_changes`], and dresses them for the Surface setting ([`glass`]);
-//! [`set_panel`] grows a bar downwards while one of its panels is open ([`area`]); the
-//! panel window ([`crate::panel`]) hangs from a bar's strip ([`strip_of`]) instead. None
-//! decides a placement.
+//! [`changes::bar_changes`], and dresses them for the Surface setting ([`glass`]). A bar
+//! window is its strip alone: the panels its buttons open are drawn by the panel window
+//! ([`crate::panel`]), which hangs from a bar's strip ([`strip_of`]) and decides how it
+//! closes with [`closing`]. None decides a placement.
 //! Hiding the native taskbar is not this module's business; [`session`] gives the bars'
 //! handles, registers them again after Explorer and closes them all at the exit, then
 //! closes the dock ([`crate::dock`]), which is no app bar. What the window in front covers
@@ -18,7 +18,6 @@
 //! dispatches the messages sent meanwhile), so a notice is posted back to the main thread
 //! instead of being handled in place.
 
-mod area;
 mod changes;
 mod glass;
 pub mod hold;
@@ -37,7 +36,6 @@ use tauri::{AppHandle, Manager};
 
 use crate::windows::{self, place};
 use crate::{log, surface};
-pub use area::{close_panel, hand_foreground, set_panel};
 use changes::{bar_changes, BarChange};
 pub use glass::glass_of;
 pub(crate) use observe::{maximized_in_front, observe_foreground};
@@ -68,8 +66,6 @@ struct BarWindow {
     placement: BarPlacement,
     /// What the system granted for `placement.rect`: (x, y, width, height).
     granted: (i32, i32, i32, i32),
-    /// Set while a panel is open.
-    panel: Option<Panel>,
     /// The Surface setting the bar follows.
     surface: Surface,
     /// What the window wears behind the strip now, as Windows accepted it.
@@ -78,12 +74,6 @@ struct BarWindow {
     accent_refused: bool,
     /// Where the glass state is reported to the bar's view.
     app: AppHandle,
-}
-
-/// An open panel.
-struct Panel {
-    /// The window that had the foreground when the panel opened, Berth's own included.
-    give_back: Option<WindowHandle>,
 }
 
 impl Bars {
@@ -103,16 +93,7 @@ impl BarWindow {
             "bar: {} set_rect {wanted:?} granted {:?}",
             self.label, self.granted
         ));
-        place(self.handle, self.window_rect());
-    }
-
-    /// The window's rectangle: what was granted, extended downwards while a panel is open.
-    fn window_rect(&self) -> (i32, i32, i32, i32) {
-        let (x, y, w, h) = self.granted;
-        match self.panel {
-            Some(_) => (x, y, w, self.placement.open_rect.h),
-            None => (x, y, w, h),
-        }
+        place(self.handle, self.granted);
     }
 }
 
@@ -137,7 +118,7 @@ pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
             }),
             BarChange::Show(monitor) => BARS.with_borrow_mut(|bars| {
                 if let Some(bar) = bars.get_mut(&monitor) {
-                    berth_shell::show_at(bar.handle, bar.window_rect());
+                    berth_shell::show_at(bar.handle, bar.granted);
                 }
             }),
             // A fullscreen window now has the foreground: the panel folds without
@@ -146,7 +127,6 @@ pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
                 crate::panel::fold(app, &monitor);
                 BARS.with_borrow_mut(|bars| {
                     if let Some(bar) = bars.get_mut(&monitor) {
-                        bar.fold();
                         berth_shell::hide(bar.handle);
                     }
                 });
@@ -200,7 +180,6 @@ fn create(app: &AppHandle, placement: BarPlacement, surface: Surface) {
         appbar,
         placement,
         granted: (0, 0, 0, 0),
-        panel: None,
         surface,
         glass: None,
         accent_refused: false,
@@ -213,7 +192,7 @@ fn create(app: &AppHandle, placement: BarPlacement, surface: Surface) {
     bar.dress();
     bar.reserve();
     if visible {
-        berth_shell::show_at(handle, bar.window_rect());
+        berth_shell::show_at(handle, bar.granted);
     }
     BARS.with_borrow_mut(|bars| bars.windows.push(bar));
 }
@@ -248,6 +227,21 @@ pub fn monitor_of(label: &str) -> Option<MonitorId> {
             .find(|bar| bar.label == label)
             .map(|bar| bar.placement.monitor.clone())
     })
+}
+
+/// The label of the bar window of `monitor`, if it has one. Main thread only.
+pub fn label_of(monitor: &MonitorId) -> Option<String> {
+    BARS.with_borrow(|bars| {
+        bars.windows
+            .iter()
+            .find(|bar| bar.placement.monitor == *monitor)
+            .map(|bar| bar.label.clone())
+    })
+}
+
+/// Whether `window` is one of the bar windows. Main thread only.
+pub fn is_bar(window: WindowHandle) -> bool {
+    BARS.with_borrow(|bars| bars.windows.iter().any(|bar| bar.handle == window))
 }
 
 /// A bar's strip, as the panel window hangs from it.

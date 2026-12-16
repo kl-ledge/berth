@@ -1,5 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppKey, Coords, DockScreens, FileManager, LolQueue, MediaCommand, Place, Snapshot, Surface, WidgetKind, WidgetSize } from "./snapshot";
+import type {
+  AppKey,
+  Coords,
+  DockScreens,
+  FileManager,
+  LolQueue,
+  MediaCommand,
+  PanelTarget,
+  Place,
+  Snapshot,
+  Surface,
+  WidgetKind,
+  WidgetSize,
+} from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
 export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind" | "emptyProgram" | "filesSlot";
@@ -20,6 +33,15 @@ export interface CardSize {
   /** Height of the card. */
   height: number;
 }
+
+/**
+ * Why the panel view closes the bar's panel: `"dismiss"` (Escape, a press outside, a
+ * choice handled elsewhere) gives the foreground back to the window in front at the
+ * opening; `"page"` (a Windows Settings page opening) hands nothing back, so the page
+ * comes forward. Menu actions and « Fenêtre » picks close it through
+ * {@link intents.appAction} and {@link intents.appActivate} instead.
+ */
+export type PanelClose = "dismiss" | "page";
 
 /** A Windows Settings page the control center links to. */
 export type SystemPage = "sound" | "volumeMixer" | "network" | "bluetooth" | "notifications";
@@ -241,17 +263,25 @@ export const intents = {
   /** Hides the menu window. */
   closeMenu: () => invoke<void>("close_menu"),
   /**
-   * Opens or closes the panel area of the calling bar window: open, it grows over the
-   * screen and takes the keyboard; closed, it gives the foreground back.
+   * Opens the panel window on `target` under the bar of `monitor`, its card's left edge
+   * `anchorX` logical px from the bar's left edge (the strip's zoom included, as
+   * `getBoundingClientRect` measures it); the first item takes the focus when
+   * `focusFirst`. It replaces the panel open; the same panel, already shown, closes.
    */
-  barPanel: (open: boolean) => invoke<void>("bar_panel", { open }),
+  openPanel: (monitor: string, target: PanelTarget, anchorX: number, focusFirst: boolean) =>
+    invoke<void>("open_panel", { monitor, target, anchorX, focusFirst }),
+  /**
+   * Fits the panel window to its card of `size` under the bar and shows it, once the panel
+   * view has drawn opening number `count`; Rust answers an outdated one by sending the
+   * latest opening again.
+   */
+  showPanel: (count: number, size: CardSize) => invoke<void>("show_panel", { count, size }),
+  /** Closes the panel window; see {@link PanelClose} for what each choice hands back. */
+  closePanel: (choice: PanelClose) => invoke<void>("close_panel", { choice }),
+  /** Asks the bar under the open panel to open its menu before (`-1`) or after (`1`): ← and →. */
+  walkPanel: (step: 1 | -1) => invoke<void>("walk_panel", { step }),
   /** Whether Windows' acrylic is behind the calling bar window now. */
   barGlass: () => invoke<boolean>("bar_glass"),
-  /**
-   * Closes the panel area of the calling bar window without giving the foreground back:
-   * a Windows Settings page was just opened from it and must come to the front.
-   */
-  foldBarPanelForPage: () => invoke<void>("bar_panel", { open: false, giveBack: false }),
   /** Sets the top bar scale in percent; the core snaps it to steps of 5 within 75..150. */
   setBarPct: (pct: number) => invoke<void>("set_bar_pct", { pct }),
   /** Sets the widgets shown in the middle of the top bar, in bar order. */
@@ -375,7 +405,7 @@ export const intents = {
   searchResize: (height: number) => invoke<void>("search_resize", { height }),
   /** Whether Windows' acrylic is behind the search window now. */
   searchGlass: () => invoke<boolean>("search_glass"),
-  /** Whether Windows' glass is behind the calling popup window (the menu, the dock's preview) now. */
+  /** Whether Windows' glass is behind the calling popup window (the menu, the dock's preview, the bar's panel) now. */
   popupGlass: () => invoke<boolean>("popup_glass"),
   /** The application icon `id` of a result as a data URL, or `null` when there is none. */
   searchIcon: (id: string) => invoke<string | null>("search_icon", { id }),

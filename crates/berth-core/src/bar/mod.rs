@@ -17,7 +17,7 @@ mod tray;
 
 pub use brightness::{percent_of, raw_of, Brightness, MonitorBrightness};
 pub use fullscreen::{Fullscreen, Observation, WindowId};
-pub use geometry::{bar_height, bar_rect, open_rect, BAR_HEIGHT, PANEL_HEIGHT};
+pub use geometry::{bar_height, bar_rect, BAR_HEIGHT};
 pub use panel::{BarPanelView, PanelTarget};
 pub use restart::{
     early_re_adds, identity, restart_call_line, reuses_entry, stale, IconId, Known, Phase,

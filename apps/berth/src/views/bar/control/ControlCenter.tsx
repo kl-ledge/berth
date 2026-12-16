@@ -12,10 +12,10 @@ import "./control.css";
 export const PANEL_WIDTH = 364;
 
 /**
- * How the panel was closed: `"escape"` gives the focus back to the status button;
- * `"outside"` (a press elsewhere) leaves it where the press put it; `"page"` (a Windows
- * Settings page opened from the panel) also keeps the foreground on the bar, so the page
- * can come in front of the window that was active.
+ * How the panel was closed: `"escape"` (the keyboard) and `"outside"` (a press
+ * elsewhere in the panel window) dismiss it, giving the foreground back to the window in
+ * front at the opening; `"page"` (a Windows Settings page opened from the panel) hands
+ * nothing back, so the page can come in front of the window that was active.
  */
 export type ClosedBy = "escape" | "outside" | "page";
 
@@ -25,8 +25,6 @@ export interface ControlCenterProps {
   status: StatusView;
   /** The brightness of the screen of the bar that opens the panel. */
   brightness: Brightness;
-  /** Top edge in the window, in CSS pixels: under the bar. */
-  top: number;
   /** Whether the first control takes the focus (keyboard opening); otherwise the panel does. */
   focusFirst: boolean;
   /** Closes the panel; see {@link ClosedBy} for what each way asks of the bar. */
@@ -34,8 +32,8 @@ export interface ControlCenterProps {
 }
 
 /**
- * The control center, under the bar on the right: connections and quick settings, the
- * Son module and the Luminosité module. It is a non-modal `role="dialog"` (it holds
+ * The control center, drawn in the panel window under the bar's right end: connections
+ * and quick settings, the Son module and the Luminosité module. It is a non-modal `role="dialog"` (it holds
  * sliders, so it is no menu): the bar stays usable, Tab and Shift+Tab cycle inside it,
  * Escape closes it, and a press outside closes it, except on a bar button with a popup
  * (`aria-haspopup`), whose own click closes or switches. Opening it asks Rust to read
@@ -43,7 +41,7 @@ export interface ControlCenterProps {
  * @param props - See {@link ControlCenterProps}.
  * @returns The panel.
  */
-export function ControlCenter({ status, brightness, top, focusFirst, onClose }: ControlCenterProps) {
+export function ControlCenter({ status, brightness, focusFirst, onClose }: ControlCenterProps) {
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -80,7 +78,7 @@ export function ControlCenter({ status, brightness, top, focusFirst, onClose }: 
       role="dialog"
       aria-label="Centre de contrôle"
       tabIndex={-1}
-      style={{ top, width: PANEL_WIDTH }}
+      style={{ width: PANEL_WIDTH }}
       onKeyDown={onKeyDown}
     >
       <Connections status={status} onClose={onClose} />

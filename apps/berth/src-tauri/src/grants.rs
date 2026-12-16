@@ -1,7 +1,8 @@
-//! Which commands a bar window may call.
+//! Which commands the bar's panel window may call.
 //!
 //! Registering a command is not enough. Tauri grants it only when `build.rs` lists it
-//! and `capabilities/bar.json` allows it. Missing either, the invoke is refused: the
+//! and a capability of the calling window (`capabilities/panel.json` for the bar's
+//! menus) allows it. Missing either, the invoke is refused: the
 //! menu kept saying « Agrandir » on a maximized window (bench 2 rereview).
 
 #[cfg(test)]
@@ -23,15 +24,16 @@ mod tests {
     }
 
     #[test]
-    fn the_bar_may_ask_whether_the_window_is_maximized() {
+    fn the_panel_may_ask_whether_the_window_is_maximized() {
         // The handler alone does not grant it: both files have to, or the label stays
         // « Agrandir ».
         let build = std::fs::read_to_string(root().join("build.rs")).expect("build.rs");
-        let bar = std::fs::read_to_string(root().join("capabilities/bar.json")).expect("bar.json");
-        let granted: serde_json::Value = serde_json::from_str(&bar).expect("bar.json is json");
+        let panel =
+            std::fs::read_to_string(root().join("capabilities/panel.json")).expect("panel.json");
+        let granted: serde_json::Value = serde_json::from_str(&panel).expect("panel.json is json");
         let permissions = granted["permissions"]
             .as_array()
-            .expect("bar.json lists permissions");
+            .expect("panel.json lists permissions");
         let mut missing = Vec::new();
         if !commands_listed(&build).contains(&"app_maximized") {
             missing.push("build.rs does not list app_maximized");
@@ -40,7 +42,7 @@ mod tests {
             .iter()
             .any(|permission| permission.as_str() == Some("allow-app-maximized"))
         {
-            missing.push("bar.json does not grant allow-app-maximized");
+            missing.push("panel.json does not grant allow-app-maximized");
         }
         assert!(missing.is_empty(), "{missing:?}");
     }

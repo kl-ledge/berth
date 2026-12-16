@@ -19,7 +19,7 @@ export interface BerthMenuProps extends MenuFrame {
  * choosing it quits Berth and installs. « Vider la Corbeille… » stays grey until Windows
  * says the bin holds something. The entries that open a Berth window (Réglages, Rechercher)
  * close the menu once that window is open; the others close it first.
- * @param props - Where the menu sits, how it closes and the update; see {@link BerthMenuProps}.
+ * @param props - How the menu closes and moves, and the update; see {@link BerthMenuProps}.
  * @returns The Berth menu.
  */
 export function BerthMenu({ update, ...props }: BerthMenuProps) {

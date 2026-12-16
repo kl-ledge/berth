@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { CLOCK_PANEL_WIDTH } from "./clock/ClockPanel";
 import { formatBarDate, formatBarTime } from "./Clock";
-import { CONTROL_BRIGHTNESS, CONTROL_STATUS, fake, renderBar, resetFake, sentBy } from "./testing";
+import { CONTROL_BRIGHTNESS, CONTROL_STATUS, fake, MONITOR, panelCalls, renderBar, resetFake, snapshotOf, withPanel } from "./testing";
 
+type Handler = (event: { payload: unknown }) => void;
+let pushSnapshot: Handler | undefined;
 const invoke = vi.fn();
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (_name: string, handler: Handler) => {
+    pushSnapshot = handler;
+    return Promise.resolve(() => undefined);
+  },
+}));
 vi.mock("@tauri-apps/api/webviewWindow", () => ({
   getCurrentWebviewWindow: () => ({ listen: () => Promise.resolve(() => undefined) }),
 }));
@@ -43,41 +51,29 @@ test("the date and time are one button that opens and closes the clock panel", a
   expect(clock().getAttribute("aria-haspopup")).toBe("dialog");
   expect(clock().getAttribute("aria-expanded")).toBe("false");
 
-  fireEvent.click(clock());
-  expect(sentBy(invoke)).toContainEqual(["bar_panel", { open: true }]);
-  expect(screen.getByRole("dialog", { name: "Date et heure" }).style.top).toBe("38px");
+  fireEvent.click(clock(), { detail: 1 });
+  const anchorX = window.innerWidth - 8 - CLOCK_PANEL_WIDTH;
+  expect(panelCalls(invoke)).toEqual([["open_panel", { monitor: MONITOR, target: { kind: "clock" }, anchorX, focusFirst: false }]]);
+  act(() => pushSnapshot?.({ payload: snapshotOf(withPanel({ kind: "clock" })) }));
   expect(clock().getAttribute("aria-expanded")).toBe("true");
 
   fireEvent.pointerDown(clock());
-  fireEvent.click(clock());
-  expect(sentBy(invoke)).toContainEqual(["bar_panel", { open: false }]);
-  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(clock(), { detail: 1 });
+  expect(panelCalls(invoke).at(-1)).toEqual(["close_panel", { choice: "dismiss" }]);
 });
 
-test("↓ opens it on « Mois précédent »; Escape closes it and gives the focus back", async () => {
+test("↓ opens it from the keyboard, its first control focused", async () => {
   await renderBar();
-  clock().focus();
   fireEvent.keyDown(clock(), { key: "ArrowDown" });
-  screen.getByRole("dialog", { name: "Date et heure" });
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Mois précédent" }));
-  fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(document.activeElement).toBe(clock());
+  expect(panelCalls(invoke)).toEqual([
+    ["open_panel", { monitor: MONITOR, target: { kind: "clock" }, anchorX: window.innerWidth - 8 - CLOCK_PANEL_WIDTH, focusFirst: true }],
+  ]);
 });
 
 test("opening it while the control center is open replaces the control center", async () => {
   await renderBar();
-  fireEvent.click(screen.getByRole("button", { name: /^Centre de contrôle/ }));
-  screen.getByRole("dialog", { name: "Centre de contrôle" });
+  act(() => pushSnapshot?.({ payload: snapshotOf(withPanel({ kind: "control" })) }));
   fireEvent.pointerDown(clock());
-  fireEvent.click(clock());
-  expect(screen.getAllByRole("dialog").map((dialog) => dialog.getAttribute("aria-label"))).toEqual(["Date et heure"]);
-  expect(sentBy(invoke).filter(([name, args]) => name === "bar_panel" && (args as { open: boolean }).open)).toHaveLength(1);
-});
-
-test("at a bar scale of 110 %, the panel sits 41 px down", async () => {
-  fake.pct = 110;
-  await renderBar();
-  fireEvent.click(clock());
-  expect(screen.getByRole("dialog", { name: "Date et heure" }).style.top).toBe("41px");
+  fireEvent.click(clock(), { detail: 1 });
+  expect(panelCalls(invoke)).toEqual([["open_panel", expect.objectContaining({ target: { kind: "clock" } })]]);
 });

@@ -1,6 +1,8 @@
 import { BarWindow } from "./views/bar/BarWindow";
 import { DockWindow } from "./views/dock/DockWindow";
 import { MenuWindow } from "./views/menu/MenuWindow";
+import { openingFromParams } from "./views/panel/opening";
+import { PanelWindow } from "./views/panel/PanelWindow";
 import { targetFromParams } from "./views/menu/target";
 import { PreviewWindow } from "./views/preview/PreviewWindow";
 import { SearchWindow } from "./views/search/SearchWindow";
@@ -26,6 +28,10 @@ export function App() {
   if (params.get("view") === "menu") {
     const target = targetFromParams(params);
     return target ? <MenuWindow target={target} /> : <div />;
+  }
+  if (params.get("view") === "panel") {
+    const opening = openingFromParams(params);
+    return opening ? <PanelWindow opening={opening} /> : <div />;
   }
   if (params.get("view") === "preview") {
     return <PreviewWindow />;

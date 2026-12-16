@@ -13,7 +13,6 @@ beforeEach(() => {
 
 test("every bar command has an intent with its own argument names", async () => {
   const calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][] = [
-    [() => intents.barPanel(true), "bar_panel", { open: true }],
     [() => intents.setBarPct(120), "set_bar_pct", { pct: 120 }],
     [() => intents.setBarWidgets(["music", "network"]), "set_bar_widgets", { kinds: ["music", "network"] }],
     [() => intents.setFullscreenHidesBar(false), "set_fullscreen_hides_bar", { on: false }],
@@ -60,6 +59,19 @@ test("every dock command has an intent with its own argument names", async () =>
     [() => intents.setDockMagnify(false), "set_dock_magnify", { on: false }],
   ];
   await expectCalls(calls);
+});
+
+test("the panel commands carry their monitor, target, place and opening", async () => {
+  const monitor = "\\\\.\\DISPLAY1";
+  const target = { kind: "appMenu", index: 0 } as const;
+  const size = { width: 230, height: 248 };
+  await expectCalls([
+    [() => intents.openPanel(monitor, target, 52.5, true), "open_panel", { monitor, target, anchorX: 52.5, focusFirst: true }],
+    [() => intents.showPanel(3, size), "show_panel", { count: 3, size }],
+    [() => intents.closePanel("dismiss"), "close_panel", { choice: "dismiss" }],
+    [() => intents.closePanel("page"), "close_panel", { choice: "page" }],
+    [() => intents.walkPanel(-1), "walk_panel", { step: -1 }],
+  ]);
 });
 
 test("the menu commands carry their target", async () => {

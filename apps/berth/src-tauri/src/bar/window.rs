@@ -25,9 +25,8 @@ const OWNER_LABEL: &str = "owner";
 /// `WS_EX_TOOLWINDOW`, which stops `WM_DPICHANGED` on Windows 11 (see `berth_shell::AppBar`).
 /// Source: <https://learn.microsoft.com/windows/win32/shell/taskbar#managing-taskbar-buttons>
 ///
-/// Closing it (Alt+F4 while a panel holds the keyboard) only folds the panel: a
-/// destroyed bar would release its reservation for good, since the registry would
-/// still count it.
+/// Closing it (Alt+F4) is refused and closes the panel instead: a destroyed bar would
+/// release its reservation for good, since the registry would still count it.
 ///
 /// # Errors
 ///
@@ -54,13 +53,13 @@ pub fn create(app: &AppHandle, label: &str, monitor: &MonitorId) -> tauri::Resul
     let handle = native_handle(&window)?;
     berth_shell::set_no_activate(handle, true);
     let folded = app.clone();
-    let label = label.to_owned();
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
-            let label = label.clone();
             // Posted: the event may arrive while the bar registry is borrowed.
-            super::later(&folded, move |_| super::set_panel(&label, false));
+            super::later(&folded, |app| {
+                crate::panel::close(app, crate::bar::Choice::Dismiss);
+            });
         }
     });
     Ok(handle)

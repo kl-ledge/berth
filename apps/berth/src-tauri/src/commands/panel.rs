@@ -1,5 +1,5 @@
 //! Commands of the bar's panel window: open it on a panel from a bar button, show it once
-//! its view has drawn the panel, close it.
+//! its view has drawn the panel, close it, walk to the neighbouring menu.
 
 use berth_core::bar::PanelTarget;
 use berth_core::layout::MonitorId;
@@ -11,17 +11,26 @@ use crate::menu::CardSize;
 use crate::panel;
 
 /// Opens the panel window on `target`, under the bar of `monitor`, its card's left edge
-/// `anchor_x` logical pixels from the bar's left edge; it replaces the panel open. A
-/// hidden bar, or a monitor without one, opens nothing. An anchor that is not a number
-/// counts as the bar's left edge.
+/// `anchor_x` logical pixels from the bar's left edge, its first item focused when
+/// `focus_first` (a keyboard opening); it replaces the panel open, and the same panel,
+/// shown, closes. A hidden bar, or a monitor without one, opens nothing. An anchor that
+/// is not a number counts as the bar's left edge.
 #[tauri::command]
-pub async fn open_panel(app: AppHandle, monitor: MonitorId, target: PanelTarget, anchor_x: f64) {
+pub async fn open_panel(
+    app: AppHandle,
+    monitor: MonitorId,
+    target: PanelTarget,
+    anchor_x: f64,
+    focus_first: bool,
+) {
     let anchor_x = if anchor_x.is_finite() {
         anchor_x.clamp(0.0, 16384.0)
     } else {
         0.0
     };
-    panel::later(&app, move |app| panel::open(app, monitor, target, anchor_x));
+    panel::later(&app, move |app| {
+        panel::open(app, monitor, target, anchor_x, focus_first);
+    });
 }
 
 /// Fits the panel window to `size` (logical pixels) under its bar's strip, shows and
@@ -61,9 +70,32 @@ pub async fn close_panel(app: AppHandle, choice: PanelClose) {
     });
 }
 
+/// Asks the bar under the open panel to open its menu before (`step` < 0) or after
+/// (`step` > 0) the open one: ← and → in a menu. A step of 0 does nothing.
+#[tauri::command]
+pub async fn walk_panel(app: AppHandle, step: i8) {
+    if let Some(step) = walk_step(step) {
+        panel::later(&app, move |app| panel::walk(app, step));
+    }
+}
+
+/// One menu either way, whatever the size of `step`; `None` for 0.
+fn walk_step(step: i8) -> Option<i8> {
+    (step != 0).then_some(step.signum())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_walk_moves_one_menu_either_way_or_not_at_all() {
+        assert_eq!(walk_step(1), Some(1));
+        assert_eq!(walk_step(-1), Some(-1));
+        assert_eq!(walk_step(5), Some(1));
+        assert_eq!(walk_step(-128), Some(-1));
+        assert_eq!(walk_step(0), None);
+    }
 
     #[test]
     fn the_view_closes_a_panel_dismissed_or_for_a_page() {

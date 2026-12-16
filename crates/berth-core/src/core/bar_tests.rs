@@ -74,13 +74,15 @@ fn removing_a_monitor_forgets_its_fullscreen_window() {
 }
 
 #[test]
-fn bar_layout_gives_the_open_rect_below_the_bar() {
-    let bars = two_monitors().bar_layout();
-    let open: Vec<_> = bars
-        .iter()
-        .map(|b| (b.open_rect.y, b.open_rect.h))
-        .collect();
-    assert_eq!(open, [(0, 740), (0, 888)]);
+fn an_open_panel_leaves_the_bar_layout_alone() {
+    // The panels have a window of their own: no bar grows under them.
+    let mut c = two_monitors();
+    let before = c.bar_layout();
+    c.set_bar_panel(Some(BarPanelView {
+        monitor: before[0].monitor.clone(),
+        target: PanelTarget::Control,
+    }));
+    assert_eq!(c.bar_layout(), before);
 }
 
 #[test]

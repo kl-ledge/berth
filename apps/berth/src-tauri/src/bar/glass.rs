@@ -29,14 +29,12 @@ impl BarWindow {
         self.dress();
     }
 
-    /// Puts the glass on, changes it or takes it off as the surface and the panel ask.
+    /// Puts the glass on, changes it or takes it off as the surface asks.
     /// Records the change only once Windows accepted it, so that a refusal is tried again
     /// at the next sync, and reports it when the glass goes on or off, so that the view
     /// never shows a see-through strip over no glass.
     pub(super) fn dress(&mut self) {
-        let panel_open = self.panel.is_some();
-        let Some(wanted) = dress_change(self.glass, self.surface, panel_open, self.accent_refused)
-        else {
+        let Some(wanted) = dress_change(self.glass, self.surface, self.accent_refused) else {
             return;
         };
         let theme = surface::bench_theme();

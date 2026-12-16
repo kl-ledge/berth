@@ -145,12 +145,12 @@ body {
   --translucent-tint: 80%;
 }
 
-/* Popups: the panels of the bar window (`.berth-panel`, bar.css), the dock's preview
-   (`.berth-panel` too) and the context menus (`.berth-menu`, menu.css) share one drop
+/* Popups: the bar's panels in the panel window (`.berth-panel`, bar.css), the dock's
+   preview (`.berth-panel` too) and the context menus (`.berth-menu`, menu.css) share one drop
    shadow and the same dresses. The light mockup (berth-proto-clair.dc.html) casts a
    softer, warm shadow. Under liquid the card stands on the liquid dress at full base,
    with the hairline. A card is see-through only while Rust reports the glass behind its
-   window (`data-glass="on"`, on the card or on an ancestor of a menu), since a
+   window (`data-glass="on"`, on the card or on an ancestor of a menu or a panel), since a
    see-through tint over a window with no glass shows the raw desktop; translucent cards
    stay opaque until then, liquid ones keep the full base. */
 .berth-menu,
@@ -171,14 +171,16 @@ body {
 }
 
 :root[data-surface="translucent"] [data-glass="on"] .berth-menu,
-:root[data-surface="translucent"] .berth-panel[data-glass="on"] {
+:root[data-surface="translucent"] .berth-panel[data-glass="on"],
+:root[data-surface="translucent"] [data-glass="on"] .berth-panel {
   background: var(--translucent-fill);
   /* The window is the card alone: no room for a shadow (DWM draws one). */
   box-shadow: none;
 }
 
 :root[data-surface="liquid"] [data-glass="on"] .berth-menu,
-:root[data-surface="liquid"] .berth-panel[data-glass="on"] {
+:root[data-surface="liquid"] .berth-panel[data-glass="on"],
+:root[data-surface="liquid"] [data-glass="on"] .berth-panel {
   background: var(--liquid-fill);
   box-shadow: var(--liquid-edge);
 }
@@ -187,12 +189,14 @@ body {
    cards keep their full base. */
 @media (prefers-reduced-transparency: reduce) {
   :root[data-surface="translucent"] [data-glass="on"] .berth-menu,
-  :root[data-surface="translucent"] .berth-panel[data-glass="on"] {
+  :root[data-surface="translucent"] .berth-panel[data-glass="on"],
+  :root[data-surface="translucent"] [data-glass="on"] .berth-panel {
     background: var(--at-card);
   }
 
   :root[data-surface="liquid"] [data-glass="on"] .berth-menu,
-  :root[data-surface="liquid"] .berth-panel[data-glass="on"] {
+  :root[data-surface="liquid"] .berth-panel[data-glass="on"],
+  :root[data-surface="liquid"] [data-glass="on"] .berth-panel {
     background: var(--liquid-solid);
   }
 }

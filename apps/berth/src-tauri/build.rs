@@ -28,7 +28,7 @@ fn main() {
             "open_panel",
             "show_panel",
             "close_panel",
-            "bar_panel",
+            "walk_panel",
             "bar_glass",
             "set_bar_pct",
             "set_bar_widgets",

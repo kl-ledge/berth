@@ -167,8 +167,7 @@ pub fn follow(app: &AppHandle, surface: Surface) {
         return;
     };
     let worn = glass(app);
-    // The search window has no panel area that would grow it, unlike a bar.
-    let Some(on) = glass_change(worn, surface, false) else {
+    let Some(on) = glass_change(worn, surface) else {
         return;
     };
     let handle = match windows::native_handle(&window) {

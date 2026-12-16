@@ -99,7 +99,7 @@ fn main() {
             commands::panel::open_panel,
             commands::panel::show_panel,
             commands::panel::close_panel,
-            commands::bar::bar_panel,
+            commands::panel::walk_panel,
             commands::bar::bar_glass,
             commands::bar::set_bar_pct,
             commands::bar::set_bar_widgets,

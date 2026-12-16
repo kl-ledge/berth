@@ -7,8 +7,12 @@
 //! A bar button opens it ([`open`]): Rust records the opening ([`opening`]) and tells the
 //! view what to draw ([`PANEL_EVENT`]); the view draws it, then asks to be shown with its
 //! card's size ([`show`]), and the window goes under the bar's strip at the button
-//! ([`place`]). Another target while one is open replaces it. Closing ([`close`]) hands
-//! the foreground on as the bar's panel did ([`crate::bar::closing`]).
+//! ([`place`]). Another target while one is open replaces it; the shown one asked again
+//! closes. Closing ([`close`]) hands the foreground on as decided by
+//! [`crate::bar::closing`]. A shown panel also closes when the foreground goes to another
+//! window than itself or a bar ([`foreground_changed`]), even one Windows never let take
+//! the foreground; a tray menu opened from its list holds it ([`crate::bar::hold`]).
+//! ← and → in a menu are relayed to the bar ([`walk`]), which opens the neighbouring one.
 //! The snapshot tells the bars which panel is open (`bar.panel`), for their pressed
 //! buttons. The window functions run on the main thread; commands post them.
 
@@ -20,14 +24,15 @@ use std::cell::RefCell;
 
 use berth_core::bar::{BarPanelView, PanelTarget};
 use berth_core::layout::MonitorId;
-use tauri::{AppHandle, Emitter, Manager};
+use berth_shell::WindowHandle;
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::app::{publish_snapshot_later, Shared};
-use crate::bar::{self, closing, Choice, Closing};
+use crate::bar::{self, closing, hold, Choice, Closing};
 use crate::foreground::AppAction;
 use crate::menu::CardSize;
 use crate::{log, popup, windows};
-use opening::{at_opening, Panels, Show};
+use opening::{at_opening, dismisses, toggles, Front, Panels, Show, Walk};
 
 /// The panel window's label; the capability `panel` names it.
 pub const LABEL: &str = "panel";
@@ -35,27 +40,51 @@ pub const LABEL: &str = "panel";
 /// Event that tells the panel view what to draw; its payload is a `PanelOpening`.
 pub const PANEL_EVENT: &str = "berth://panel";
 
+/// Event that tells the bar under the panel to open its menu before or after the open
+/// one; its payload is a [`Walk`].
+pub const PANEL_WALK_EVENT: &str = "bar-panel-walk";
+
 thread_local! {
     /// The panel's openings; main thread only.
     static PANELS: RefCell<Panels> = RefCell::default();
 }
 
 /// Opens the panel on `target`, hanging from the bar of `monitor`, its card's left edge
-/// `anchor_x` logical pixels from the bar's left edge, replacing the one open. A hidden
-/// bar, or none, opens nothing. Creates the window the first time; a panel already shown
-/// stays until the view has drawn the new target and asks to be shown for it.
-/// Main thread only.
-pub fn open(app: &AppHandle, monitor: MonitorId, target: PanelTarget, anchor_x: f64) {
+/// `anchor_x` logical pixels from the bar's left edge, its first item focused when
+/// `focus_first`, replacing the one open. The same panel, already shown, closes instead
+/// ([`toggles`]). A hidden bar, or none, opens nothing. Creates the window the first
+/// time; a panel already shown stays until the view has drawn the new target and asks to
+/// be shown for it. Main thread only.
+pub fn open(
+    app: &AppHandle,
+    monitor: MonitorId,
+    target: PanelTarget,
+    anchor_x: f64,
+    focus_first: bool,
+) {
     let Some(strip) = bar::strip_of(&monitor).filter(|strip| strip.visible) else {
         return;
     };
     let window = app.get_webview_window(LABEL);
+    let again = PANELS.with_borrow(|panels| {
+        toggles(
+            panels.current(),
+            &monitor,
+            target,
+            window.as_ref().is_some_and(shown),
+        )
+    });
+    if again {
+        close(app, Choice::Dismiss);
+        return;
+    }
     let panel = window
         .as_ref()
         .and_then(|window| windows::native_handle(window).ok());
     let give_back = at_opening(berth_shell::foreground_window(), strip.handle, panel);
-    let opening =
-        PANELS.with_borrow_mut(|panels| panels.open(monitor.clone(), target, anchor_x, give_back));
+    let opening = PANELS.with_borrow_mut(|panels| {
+        panels.open(monitor.clone(), target, anchor_x, focus_first, give_back)
+    });
     tell_core(app, Some(BarPanelView { monitor, target }));
     match window {
         Some(_) => {
@@ -74,8 +103,9 @@ pub fn open(app: &AppHandle, monitor: MonitorId, target: PanelTarget, anchor_x: 
 /// Answers the view, which has drawn opening number `count` on a card of size `card`:
 /// for the latest opening, fits the window to the card under the bar's strip
 /// ([`place::panel_rect`]), shows it and gives it the foreground (for the keyboard, and
-/// so that losing it closes the panel); for an older one, sends the latest again.
-/// Main thread only.
+/// so that losing it closes the panel); for an older one, sends the latest again. When
+/// its bar is gone or hidden, its screen unknown or the window unreachable, the panel
+/// folds instead, so that its bar's button is not left pressed. Main thread only.
 pub fn show(app: &AppHandle, count: u32, card: CardSize) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
@@ -91,16 +121,19 @@ pub fn show(app: &AppHandle, count: u32, card: CardSize) {
         Show::Nothing => return,
     };
     let Some(strip) = bar::strip_of(&open.monitor).filter(|strip| strip.visible) else {
+        fold(app, &open.monitor);
         return;
     };
     let monitors = berth_shell::monitors();
     let Some(monitor) = monitors.iter().find(|m| m.id == open.monitor.0) else {
+        fold(app, &open.monitor);
         return;
     };
     let handle = match windows::native_handle(&window) {
         Ok(handle) => handle,
         Err(e) => {
             log::line(&format!("panel: {e}"));
+            fold(app, &open.monitor);
             return;
         }
     };
@@ -135,7 +168,7 @@ pub fn close(app: &AppHandle, choice: Choice) -> Option<AppAction> {
     let at_opening = open.as_ref().and_then(|open| open.give_back);
     let Closing { give_to, then } = closing(choice, in_front, at_opening);
     if let Some(window) = give_to {
-        bar::hand_foreground(window);
+        hand_foreground(window);
     }
     if let Some(window) = window {
         let _ = window.hide();
@@ -147,8 +180,9 @@ pub fn close(app: &AppHandle, choice: Choice) -> Option<AppAction> {
 }
 
 /// Closes the panel without handing the foreground on when it hangs from the bar of
-/// `monitor`, which is hiding (a fullscreen window took the foreground) or going away.
-/// Main thread only.
+/// `monitor`: that bar is hiding (a fullscreen window took the foreground) or going away,
+/// or the panel cannot be shown under it, or a tray menu ended without giving it the
+/// foreground back. Main thread only.
 pub fn fold(app: &AppHandle, monitor: &MonitorId) {
     let open = PANELS.with_borrow_mut(|panels| {
         let hangs = panels
@@ -167,6 +201,84 @@ pub fn fold(app: &AppHandle, monitor: &MonitorId) {
         let _ = window.hide();
     }
     tell_core(app, None);
+}
+
+/// Closes the shown panel when the foreground has gone to another window than itself or
+/// a bar, unless a tray menu holds it ([`dismisses`]): the foreground stays where it went.
+/// Reads the window in front now, not the one an event named, which may be stale by the
+/// time this runs. Main thread only.
+pub fn foreground_changed(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return;
+    };
+    let panel = windows::native_handle(&window).ok();
+    let front = berth_shell::foreground_window().map(|front| {
+        if Some(front) == panel {
+            Front::Panel
+        } else if bar::is_bar(front) {
+            Front::Bar
+        } else {
+            Front::Other
+        }
+    });
+    if dismisses(shown(&window), front, hold::holding(app)) {
+        close(app, Choice::Dismiss);
+    }
+}
+
+/// Ends a tray menu's hold: a shown panel without the foreground takes it back when
+/// Windows allows it, else it folds, the foreground left where it is. Main thread only.
+pub fn reclaim(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return;
+    };
+    let Ok(handle) = windows::native_handle(&window) else {
+        return;
+    };
+    if !shown(&window)
+        || berth_shell::foreground_window() == Some(handle)
+        || berth_shell::give_foreground(handle)
+    {
+        return;
+    }
+    let Some(monitor) = PANELS.with_borrow(|panels| panels.current().map(|o| o.monitor.clone()))
+    else {
+        return;
+    };
+    log::line("panel: folded after a tray menu");
+    fold(app, &monitor);
+}
+
+/// Tells the bar under the open panel to open its menu `step` away from the open one
+/// (`1`: →, `-1`: ←). Nothing when no panel is open or its bar is gone. Main thread only.
+pub fn walk(app: &AppHandle, step: i8) {
+    let Some((monitor, target)) =
+        PANELS.with_borrow(|panels| panels.current().map(|o| (o.monitor.clone(), o.target)))
+    else {
+        return;
+    };
+    let Some(label) = bar::label_of(&monitor) else {
+        return;
+    };
+    if let Err(e) = app.emit_to(label.as_str(), PANEL_WALK_EVENT, Walk { target, step }) {
+        log::line(&format!("panel: {e}"));
+    }
+}
+
+/// Gives the foreground to `window` as a closing panel does: a Berth window (Réglages)
+/// only if it is still alive and shown, which `give_foreground` checks; another one is
+/// activated, restored first when minimized.
+fn hand_foreground(window: WindowHandle) {
+    if berth_shell::is_own_window(window) {
+        berth_shell::give_foreground(window);
+    } else {
+        berth_shell::activate(window);
+    }
+}
+
+/// Whether the panel window is on screen.
+fn shown(window: &WebviewWindow) -> bool {
+    window.is_visible().unwrap_or(false)
 }
 
 /// The monitor of the bar the window `label` stands for: a bar's own, or, for the panel

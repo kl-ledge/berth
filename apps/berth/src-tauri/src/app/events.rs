@@ -1,6 +1,7 @@
 //! The system events the shell's listener reports, applied to the core and the windows:
-//! screens, the foreground, menus, the taskbar's windows, fullscreen windows and Explorer
-//! restarts. It runs on the listener thread and never waits on the main thread.
+//! screens, the foreground (which may close the bar's panel), menus, the taskbar's
+//! windows, fullscreen windows and Explorer restarts. It runs on the listener thread and
+//! never waits on the main thread.
 
 use std::sync::atomic::Ordering;
 
@@ -17,6 +18,7 @@ use crate::dock;
 use crate::foreground;
 use crate::front;
 use crate::menu;
+use crate::panel;
 use crate::taskbar;
 use crate::windows::Tiles;
 
@@ -41,6 +43,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
                     pid: None,
                 },
             );
+            // After the hold: a tray menu that ended may give the panel the foreground back.
+            panel::later(app, panel::foreground_changed);
             front::own_later(app, window, berth_shell::secondary_button_down());
         }
         ShellEvent::ForegroundChanged {
@@ -51,6 +55,7 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
         } => {
             let pid = berth_shell::window_process(window);
             hold::seen(app, Seen::Foreground { own: false, pid });
+            panel::later(app, panel::foreground_changed);
             crate::placement::front_changed(window);
             observe(app, window, fullscreen_on);
             front::foreign_later(app, window);

@@ -3,8 +3,8 @@
 //! These intents never touch the layout lock: it guards widgets only.
 
 use crate::bar::{
-    bar_rect, open_rect, BarPanelView, Brightness, MonitorBrightness, Observation, StatusView,
-    TrayIcon, TrayKey,
+    bar_rect, BarPanelView, Brightness, MonitorBrightness, Observation, StatusView, TrayIcon,
+    TrayKey,
 };
 use crate::layout::{MonitorId, Rect, WidgetKind};
 use crate::settings::{bar_widgets, BAR_PCT_MAX, BAR_PCT_MIN};
@@ -19,9 +19,6 @@ pub struct BarPlacement {
     pub monitor: MonitorId,
     /// The bar's rectangle in physical pixels.
     pub rect: Rect,
-    /// The window's rectangle while a panel is open: the bar extended downwards. Only
-    /// the window grows; the reservation stays [`BarPlacement::rect`].
-    pub open_rect: Rect,
     /// False while a fullscreen window covers the monitor and the setting
     /// asks the bar to step aside.
     pub visible: bool,
@@ -35,7 +32,6 @@ impl Core {
             .map(|m| BarPlacement {
                 monitor: m.id.clone(),
                 rect: bar_rect(m, self.settings.bar_pct),
-                open_rect: open_rect(m, self.settings.bar_pct),
                 visible: !(self.settings.fullscreen_hides_bar
                     && self.fullscreen.is_fullscreen(&m.id)),
             })

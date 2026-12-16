@@ -10,12 +10,17 @@ const WIDTH = 260;
 /**
  * The « Fenêtre » menu: one row per window of the active application, the one in front
  * marked with a coral dot; choosing a row brings that window forward. The list is
- * asked for each time the menu opens, since its ids last only until the next list.
- * @param props - Where the menu sits; see {@link ChosenFrame}.
+ * asked for each time the menu opens, since its ids last only until the next list;
+ * `onReady` says when it has arrived, and the menu has its final size.
+ * @param props - How the menu closes and moves; see {@link ChosenFrame}.
  * @returns The window menu.
  */
-export function WindowMenu({ onChosen, ...frame }: ChosenFrame) {
+export function WindowMenu({ onChosen, onReady, ...frame }: ChosenFrame & { onReady?: () => void }) {
   const [windows, setWindows] = useState<AppWindowItem[] | null>(null);
+  const listed = windows !== null;
+  useEffect(() => {
+    if (listed) onReady?.();
+  }, [listed, onReady]);
 
   useEffect(() => {
     let live = true;

@@ -1,15 +1,13 @@
 /* The control center, after the mockup's `openCc` block (docs/mockups/berth-proto.dc.html,
-   berth-proto-clair.dc.html): panel 364 px wide, 8 px from the right edge, radius 22,
-   padding 10, 10 px between modules; modules ink at 6 % (dark) or 4 % (light), radius 14,
-   no border. The panel wears the bar panels' material (`.berth-panel`, bar.css), so it
-   follows the Surfaces setting like the menus (R19, ADR 0004): opaque under opaque and
-   translucent, the liquid dress on a full base under liquid glass. */
+   berth-proto-clair.dc.html): panel 364 px wide, 8 px from the bar's right edge (its
+   place in the panel window: panel.css), radius 22, padding 10, 10 px between modules;
+   modules ink at 6 % (dark) or 4 % (light), radius 14, no border. The panel wears the
+   bar panels' material (`.berth-panel`, bar.css), so it follows the Surfaces setting
+   like the menus (R19, ADR 0004). */
 .berth-cc {
   --cc-module: color-mix(in srgb, var(--at-ink) 6%, transparent);
   --cc-off: color-mix(in srgb, var(--at-ink) 10%, transparent);
   --cc-on-ink: var(--at-coral-ink);
-  position: fixed;
-  right: 8px;
   box-sizing: border-box;
   padding: 10px;
   display: flex;

@@ -20,7 +20,7 @@ function open(now: Date = NOW, focusFirst = false) {
       <button type="button" aria-haspopup="dialog">
         Horloge
       </button>
-      <ClockPanel top={38} focusFirst={focusFirst} onClose={onClose} />
+      <ClockPanel focusFirst={focusFirst} onClose={onClose} />
     </>,
   );
   const dialog = screen.getByRole("dialog", { name: "Date et heure" });
@@ -30,9 +30,8 @@ function open(now: Date = NOW, focusFirst = false) {
 
 const focusables = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>("button:not([disabled])")).filter((e) => e.tabIndex >= 0);
 
-test("shows the time to the second, the long date and the week, under the bar", () => {
+test("shows the time to the second, the long date and the week", () => {
   const { dialog } = open();
-  expect(dialog.style.top).toBe("38px");
   expect(dialog.textContent).toContain("16:00:33");
   expect(dialog.textContent).toContain("Lundi 14 décembre 2026");
   expect(dialog.textContent).toContain("Semaine 51");

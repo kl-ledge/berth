@@ -9,13 +9,11 @@ import "./clock.css";
 /** The panel's width in CSS pixels, from the mockup (docs/mockups/berth-clock-panel.html). */
 export const CLOCK_PANEL_WIDTH = 308;
 
-/** How the panel was closed: `"escape"` gives the focus back to the clock; `"outside"` leaves it where the press put it. */
+/** How the panel was closed: from the keyboard (`"escape"`) or by a press elsewhere in the panel window (`"outside"`); both dismiss it. */
 export type ClockClosedBy = "escape" | "outside";
 
 /** What a {@link ClockPanel} needs. */
 export interface ClockPanelProps {
-  /** Top edge in the window, in CSS pixels: under the bar. */
-  top: number;
   /** Whether the first control takes the focus (keyboard opening); otherwise the panel does. */
   focusFirst: boolean;
   /** Closes the panel. */
@@ -33,7 +31,7 @@ const two = (n: number) => String(n).padStart(2, "0");
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /**
- * The clock panel, under the bar on the right: the time to the second, the date in full
+ * The clock panel, drawn in the panel window under the bar's right end: the time to the second, the date in full
  * and its ISO week, then a month calendar on six weeks that ‹ ›, PageUp and PageDown
  * browse; « Aujourd'hui » comes back to the current month when another is on display.
  * Like the control center, it is a non-modal `role="dialog"`: Tab and Shift+Tab cycle
@@ -43,7 +41,7 @@ const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.g
  * @param props - See {@link ClockPanelProps}.
  * @returns The panel.
  */
-export function ClockPanel({ top, focusFirst, onClose }: ClockPanelProps) {
+export function ClockPanel({ focusFirst, onClose }: ClockPanelProps) {
   const panel = useRef<HTMLDivElement>(null);
   const now = useNow("second");
   const [shown, setShown] = useState<Shown>(() => ({ year: now.getFullYear(), month: now.getMonth() }));
@@ -94,7 +92,7 @@ export function ClockPanel({ top, focusFirst, onClose }: ClockPanelProps) {
       role="dialog"
       aria-label="Date et heure"
       tabIndex={-1}
-      style={{ top, width: CLOCK_PANEL_WIDTH }}
+      style={{ width: CLOCK_PANEL_WIDTH }}
       onKeyDown={onKeyDown}
     >
       <div className="berth-clock-module berth-clock-now">
