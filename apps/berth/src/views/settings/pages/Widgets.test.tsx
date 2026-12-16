@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { callsTo, invoke, settingsWith } from "../testing";
@@ -68,29 +68,8 @@ test("lock switch reflects the snapshot and sends set_locked", () => {
   expect(screen.getByRole("switch", { name: "Verrouiller la disposition" }).getAttribute("aria-checked")).toBe("true");
 });
 
-test("add buttons send widget_add; a refusal shows the no-room message", async () => {
-  invoke.mockImplementation((name: string, args?: { kind: string }) =>
-    name === "widget_add" && args?.kind === "weather" ? Promise.reject("noRoom") : Promise.resolve(7),
-  );
+test("the page has no add buttons any more", () => {
   render(<Widgets settings={settingsWith()} />);
-  const clock = screen.getByRole("group", { name: "Horloge" });
-  expect(within(clock).getByText(/L’heure à aiguilles/)).toBeTruthy();
-  fireEvent.click(within(clock).getByRole("button", { name: "Petite" }));
-  expect(callsTo("widget_add")).toEqual([{ kind: "clock", size: "small" }]);
-  const weather = screen.getByRole("group", { name: "Météo" });
-  await act(async () => fireEvent.click(within(weather).getByRole("button", { name: "Grande" })));
-  expect(callsTo("widget_add")).toEqual([
-    { kind: "clock", size: "small" },
-    { kind: "weather", size: "large" },
-  ]);
-  expect(within(weather).getByText("Pas de place sur l'écran principal")).toBeTruthy();
-  expect(within(clock).queryByText("Pas de place sur l'écran principal")).toBeNull();
-  for (const name of ["Horloge", "Météo", "Musique", "Calendrier"]) {
-    const row = screen.getByRole("group", { name });
-    expect(
-      within(row)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Petite", "Large", "Grande"]);
-  }
+  expect(screen.queryByRole("group", { name: "Horloge" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Petite" })).toBeNull();
 });

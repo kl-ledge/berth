@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "gallery",
+  "description": "The widget gallery window: it reads the snapshot, follows its glass, shows and closes itself, and adds a widget on its screen.",
+  "windows": ["gallery"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-snapshot",
+    "allow-popup-glass",
+    "allow-popup-out-done",
+    "allow-show-gallery",
+    "allow-close-gallery",
+    "allow-gallery-add"
+  ]
+}

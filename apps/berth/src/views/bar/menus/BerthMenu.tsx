@@ -11,18 +11,21 @@ const WIDTH = 250;
 export interface BerthMenuProps extends MenuFrame {
   /** Where Berth's own update stands. */
   update: UpdateView;
+  /** The monitor of the bar the menu hangs from: « Ajouter un widget… » opens the gallery there. */
+  monitor: string;
 }
 
 /**
- * The menu of Berth's logo: about, settings, search, the Recycle Bin, the session and quitting.
+ * The menu of Berth's logo: about, settings, the widget gallery (on the bar's screen), search,
+ * the Recycle Bin, the session and quitting.
  * Once an update is downloaded, « Mise à jour prête » and its version follow the settings;
  * choosing it quits Berth and installs. « Vider la Corbeille… » stays grey until Windows
- * says the bin holds something. The entries that open a Berth window (Réglages, Rechercher)
+ * says the bin holds something. The entries that open a Berth window (Réglages, the gallery, Rechercher)
  * close the menu once that window is open; the others close it first.
  * @param props - How the menu closes and moves, and the update; see {@link BerthMenuProps}.
  * @returns The Berth menu.
  */
-export function BerthMenu({ update, ...props }: BerthMenuProps) {
+export function BerthMenu({ update, monitor, ...props }: BerthMenuProps) {
   const { onClose } = props;
   const [binEmpty, setBinEmpty] = useState(true);
 
@@ -56,6 +59,10 @@ export function BerthMenu({ update, ...props }: BerthMenuProps) {
     <Popup {...props} label="Berth" width={WIDTH}>
       <MenuItem label="À propos de Berth" onSelect={openThenClose("open_settings", () => intents.openSettings("about"))} />
       <MenuItem label="Réglages de Berth…" onSelect={openThenClose("open_settings", () => intents.openSettings())} />
+      <MenuItem
+        label="Ajouter un widget…"
+        onSelect={openThenClose("open_widget_gallery", () => intents.openWidgetGallery({ kind: "monitor", id: monitor }))}
+      />
       <MenuRule />
       {update.state === "ready" ? (
         <>

@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PanelTarget } from "../../lib/snapshot";
-import { fake, resetFake, sentBy } from "../bar/testing";
+import { fake, MONITOR, resetFake, sentBy } from "../bar/testing";
 import { listeners, renderPanel, reopen, type Handler } from "./testing";
 
 const invoke = vi.fn();
@@ -45,6 +45,7 @@ test("Berth menu lists Rechercher with Alt Espace, and no window switcher", asyn
   expect(items(menu)).toEqual([
     "À propos de Berth",
     "Réglages de Berth…",
+    "Ajouter un widget…",
     "RechercherAlt Espace",
     "Ouvrir la Corbeille",
     "Vider la Corbeille…",
@@ -70,7 +71,13 @@ test("Berth menu offers the update once it is downloaded, and installs it", asyn
   fake.update = { state: "ready", version: "0.3.0" };
   await renderPanel(BERTH);
   const menu = screen.getByRole("menu");
-  expect(items(menu).slice(0, 4)).toEqual(["À propos de Berth", "Réglages de Berth…", "Mise à jour prête0.3.0", "RechercherAlt Espace"]);
+  expect(items(menu).slice(0, 5)).toEqual([
+    "À propos de Berth",
+    "Réglages de Berth…",
+    "Ajouter un widget…",
+    "Mise à jour prête0.3.0",
+    "RechercherAlt Espace",
+  ]);
   fireEvent.click(screen.getByRole("menuitem", { name: /Mise à jour prête/ }));
   expect(sent().slice(-2)).toEqual([["close_panel", { choice: "dismiss", count: expect.any(Number) }], ["install_update"]]);
   expect(screen.queryByRole("menu")).toBeNull();
@@ -109,6 +116,18 @@ test("Réglages and Rechercher open before the panel gives the foreground back",
     expect(sent()).toEqual([call, ["close_panel", { choice: "dismiss", count: expect.any(Number) }]]);
     expect(screen.queryByRole("menu")).toBeNull();
   }
+});
+
+test("Ajouter un widget… opens the gallery on the bar's screen before closing", async () => {
+  await open(BERTH);
+  invoke.mockClear();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Ajouter un widget…" }));
+  await waitFor(() => expect(sent()).toHaveLength(2));
+  expect(sent()).toEqual([
+    ["open_widget_gallery", { at: { kind: "monitor", id: MONITOR } }],
+    ["close_panel", { choice: "dismiss", count: expect.any(Number) }],
+  ]);
+  expect(screen.queryByRole("menu")).toBeNull();
 });
 
 test("empty recycle bin disables « Vider la Corbeille… »; a full one can be emptied", async () => {

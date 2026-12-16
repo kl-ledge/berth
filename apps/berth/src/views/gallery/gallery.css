@@ -1,0 +1,114 @@
+/*
+ * The widget gallery (spec lot C « La galerie », mockup motion-menus/Main.dc.html:148-160).
+ * The card also carries `.berth-panel`: lot A's popup rules (motion.css) give its entrance,
+ * exit and the glass switch, and berth.css its glass fill and drop shadow. Rust fits the
+ * window to the card and keeps 8 px on each side and 28 px below for the shadow; under glass
+ * the window is the card alone, rounded like DWM rounds it (`--glass-radius`).
+ */
+.berth-gallery {
+  position: fixed;
+  left: 8px;
+  top: 0;
+  box-sizing: border-box;
+  width: 660px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--at-card);
+  border: 1px solid var(--at-line2);
+  box-shadow: var(--panel-drop);
+  color: var(--at-ink);
+}
+
+[data-glass="on"] .berth-gallery {
+  left: 0;
+  border-radius: var(--glass-radius, 8px);
+}
+
+.berth-gallery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.berth-gallery-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.berth-gallery-head span {
+  font-size: 12px;
+  color: var(--at-ink2);
+}
+
+.berth-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.berth-gallery-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 136px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--at-pane);
+  border: 1px solid var(--at-line);
+}
+
+.berth-gallery-name {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.berth-gallery-text {
+  flex: 1;
+  font-size: 12px;
+}
+
+.berth-gallery-desc {
+  margin: 0;
+  color: var(--at-ink2);
+}
+
+.berth-gallery-no-room {
+  display: block;
+  color: var(--at-coral);
+}
+
+.berth-gallery-add {
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.berth-gallery-add:focus-visible {
+  outline: 2px solid var(--at-ink);
+  outline-offset: 2px;
+}
+
+/* Full: the gallery rises from the dock in 260 ms (spec: --dur-rise; lot A's rise uses
+   --dur-pop) and goes back down in 160 ms (« ferme la galerie (160 ms) », within lot A's
+   160 ms deadline). Only the timing and the origin change: lot A's keyframes and its glass
+   switch (a translucent card only fades) stay. `reduced` and `none` are lot A's. */
+:root[data-motion="full"] [data-popup-phase="in"][data-popup-from="rise"] > .berth-panel.berth-gallery {
+  animation-duration: var(--dur-rise);
+  transform-origin: 50% 100%;
+}
+
+:root[data-motion="full"] [data-popup-phase="out"][data-popup-from="rise"] > .berth-panel.berth-gallery {
+  animation-duration: 160ms;
+  transform-origin: 50% 100%;
+}
