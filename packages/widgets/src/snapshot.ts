@@ -11,8 +11,8 @@ export type WidgetKind = string;
 /** The three tile sizes: 1 cell, 2 × 1 cells, 2 × 2 cells. */
 export type WidgetSize = "small" | "wide" | "large";
 
-/** How tiles are painted. */
-export type Surface = "opaque" | "translucent" | "liquid";
+/** How Berth's windows are painted, derived by Rust from `glassPct`: opaque at 0, translucent above. */
+export type Surface = "opaque" | "translucent";
 
 /** The theme of Berth's windows: the system's, or always light or dark. */
 export type ThemeChoice = "auto" | "light" | "dark";
@@ -68,12 +68,13 @@ export interface Place {
 
 /** The persisted settings the views may show. */
 export interface SettingsView {
+  /** Derived from `glassPct` (0 opaque, else translucent); never stored. */
   surface: Surface;
   theme: ThemeChoice;
   accent: AccentChoice;
   /** The free colour of the « Personnalisée » accent, as `#rrggbb`. */
   accentCustom: string;
-  /** Glass intensity, within 0..100; 100 is today's glass. */
+  /** The « Transparence » slider, within 0..100: 0 opaque, 100 the full translucent glass. */
   glassPct: number;
   /** How much Berth moves. */
   motion: Motion;

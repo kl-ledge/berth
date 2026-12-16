@@ -53,7 +53,7 @@ function isAppearance(value: unknown): value is SnapshotAppearance {
 const SIZES: readonly string[] = ["small", "wide", "large"];
 const MOTIONS: readonly string[] = ["system", "reduced", "none"];
 const DOCK_HIDES: readonly string[] = ["maximized", "touching", "always"];
-const SURFACES: readonly string[] = ["opaque", "translucent", "liquid"];
+const SURFACES: readonly string[] = ["opaque", "translucent"];
 const SKIES: readonly string[] = ["clear", "partlyCloudy", "cloudy", "fog", "drizzle", "rain", "snow", "showers", "thunder"];
 
 function isTile(value: unknown): value is TileView {

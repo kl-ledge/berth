@@ -152,7 +152,7 @@ pub fn setup(app: &mut App) {
             shared.save(&core);
         }
         (
-            core.settings().surface,
+            core.settings().surface(),
             core.settings().theme,
             core.settings().motion,
             core.bar_layout(),

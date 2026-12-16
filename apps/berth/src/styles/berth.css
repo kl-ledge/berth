@@ -96,95 +96,55 @@ body {
   outline-offset: 2px;
 }
 
-/* Glass surfaces (ADR 0004). Windows' acrylic is behind the window, which is the card
+/* Glass surfaces (ADR 0004). Windows' blur is behind the window, which is the card
    alone: no room for an outer shadow (DWM draws one), and the radius follows the
    window's corners as DWM rounds them. Translucent: card at 70 % (80 % in light, below).
-   Liquid glass: 135° sheen, light top edge, white border at 26 %, over a tint dense
-   enough for the secondary ink to reach 4.5:1 on the worst wallpaper measured (light:
-   card at 80 %; dark: the darkest step at 90 % with the sheen halved). The materials are
-   tokens, worn by the tiles here and by the top bar in bar.css.
+   The material is a token, worn by the tiles here and by the top bar in bar.css.
 
-   Glass intensity (Transparence): each tint is its measured value, kept as `--…-tint-base`,
-   pushed toward 100 % by `--glass-k` (0 = today's glass, 1 = the tint at full strength),
-   which the views put on the root. The slider never goes below today's density (owner,
-   2026-12-16). The `--…-tint` names are the ones the surfaces read. */
+   Transparence: one slider, 0 opaque (no `data-surface="translucent"`, the cards on
+   `--at-card`), 100 the translucent glass as it was. Each tint is its measured value, kept
+   as `--…-tint-base`, pushed toward 100 % by `--glass-k` (0 = the full glass, 1 = the tint
+   at full strength), which the views put on the root. The slider never goes below the
+   measured density (owner, 2026-12-16). The `--…-tint` names are the ones the surfaces
+   read. */
 :root {
   --translucent-tint-base: 70%;
-  --liquid-base: var(--at-card);
-  --liquid-tint-base: 80%;
-  --liquid-sheen: rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.1);
 }
 
-:root[data-theme="dark"] {
-  --liquid-base: var(--at-bench);
-  --liquid-tint-base: 90%;
-  --liquid-sheen: rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.015) 42%, rgba(255, 255, 255, 0.05);
-}
-
-:root {
-  --translucent-fill: color-mix(in oklab, var(--at-card) var(--translucent-tint), transparent);
-  --liquid-fill: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--liquid-tint), transparent);
-  /* The liquid dress on a full base, for a surface with no acrylic behind it. */
-  --liquid-solid: linear-gradient(135deg, var(--liquid-sheen)), var(--liquid-base);
-  --liquid-line: rgba(255, 255, 255, 0.26);
-  --liquid-edge: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.18);
-}
-
-/* The bar's liquid dress (bar.css), and the dock's hairline on its full base (dock.css).
-   The white hairline vanishes on the light full base; the light theme's own line shows. Behind the strip, the light
-   acrylic measured greyer than behind the tiles: at the tiles' 80 % the date's secondary
-   ink measured 3.93:1 (bench, 2026-12-07), so the strip's light tint is raised to 92 %,
-   by the same rule as the tiles (ADR 0004). Under translucent, the accent blur left the
-   secondary ink under 3:1 in light at 70 %: the strip's date at 2.83:1, a tile's city at
-   2.92:1. The light card goes to 80 % for both: 3.52 to 3.61:1 on the strip (bench,
-   2026-12-08), 3.51 to 3.56:1 on a tile (bench, 2026-12-09). The 80 % was measured, not derived
-   from --liquid-tint, which it only happens to equal. Dark keeps 70 %. */
-:root {
-  --liquid-hairline: var(--liquid-line);
-  --bar-liquid-tint-base: var(--liquid-tint-base);
-}
-
+/* Under translucent, the accent blur left the secondary ink under 3:1 in light at 70 %:
+   the strip's date at 2.83:1, a tile's city at 2.92:1. The light card goes to 80 %: 3.52
+   to 3.61:1 on the strip (bench, 2026-12-08), 3.51 to 3.56:1 on a tile (bench,
+   2026-12-09). Dark keeps 70 %. */
 :root:not([data-theme="dark"]) {
-  --liquid-hairline: var(--at-line2);
-  --bar-liquid-tint-base: 92%;
   --translucent-tint-base: 80%;
 }
 
 :root {
   --translucent-tint: calc(var(--translucent-tint-base) + (100% - var(--translucent-tint-base)) * var(--glass-k, 0));
-  --liquid-tint: calc(var(--liquid-tint-base) + (100% - var(--liquid-tint-base)) * var(--glass-k, 0));
-  --bar-liquid-tint: calc(var(--bar-liquid-tint-base) + (100% - var(--bar-liquid-tint-base)) * var(--glass-k, 0));
+  --translucent-fill: color-mix(in oklab, var(--at-card) var(--translucent-tint), transparent);
 }
 
 /* Popups: the bar's panels in the panel window (`.berth-panel`, bar.css), the dock's
    preview (`.berth-panel` too) and the context menus (`.berth-menu`, menu.css) share one drop
-   shadow and the same dresses. The light mockup (berth-proto-clair.dc.html) casts a
+   shadow and the same dress. The light mockup (berth-proto-clair.dc.html) casts a
    softer, warm shadow under the panels; the context menus keep today's in both themes.
-   Under liquid the card stands on the liquid dress at full base, with the hairline. A card
-   is see-through only while Rust reports the glass behind its window (`data-glass="on"`,
-   on the card or on an ancestor of a menu or a panel), since a see-through tint over a
-   window with no glass shows the raw desktop; translucent cards stay opaque until then,
-   liquid ones keep the full base.
+   A card is see-through only while Rust reports the glass behind its window
+   (`data-glass="on"`, on the card or on an ancestor of a menu or a panel), since a
+   see-through tint over a window with no glass shows the raw desktop; translucent cards
+   stay opaque until then.
 
    Seen through, the popups float over application windows, often white, as the search
-   card does: they take the search's measured tints (search.css, ADR 0004), not the
-   tiles', whose 70 to 90 % leave the secondary ink under 4.5:1 over a white window
-   (ADR 0004: 3.55:1 at 88 %). Translucent 92 %; liquid 92 % in light, 94 % in dark;
-   each pushed toward 100 % by `--glass-k`, as the other tints are. */
+   card does: they take the search's measured tint (search.css, ADR 0004), not the
+   tiles', whose 70 to 80 % leave the secondary ink under 4.5:1 over a white window
+   (ADR 0004: 3.55:1 at 88 %). Translucent 92 %, pushed toward 100 % by `--glass-k`, as the
+   other tints are. */
 :root {
   --popup-translucent-tint-base: 92%;
-  --popup-liquid-tint-base: 92%;
-}
-
-:root[data-theme="dark"] {
-  --popup-liquid-tint-base: 94%;
 }
 
 :root {
   --popup-translucent-tint: calc(var(--popup-translucent-tint-base) + (100% - var(--popup-translucent-tint-base)) * var(--glass-k, 0));
-  --popup-liquid-tint: calc(var(--popup-liquid-tint-base) + (100% - var(--popup-liquid-tint-base)) * var(--glass-k, 0));
   --popup-translucent-fill: color-mix(in oklab, var(--at-card) var(--popup-translucent-tint), transparent);
-  --popup-liquid-fill: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--popup-liquid-tint), transparent);
 }
 
 .berth-menu,
@@ -196,26 +156,12 @@ body {
   --panel-drop: 0 20px 40px -12px rgba(37, 30, 20, 0.25);
 }
 
-:root[data-surface="liquid"] .berth-menu,
-:root[data-surface="liquid"] .berth-panel {
-  background: var(--liquid-solid);
-  border-color: var(--liquid-hairline);
-  box-shadow: var(--liquid-edge), var(--panel-drop);
-}
-
 :root[data-surface="translucent"] [data-glass="on"] .berth-menu,
 :root[data-surface="translucent"] .berth-panel[data-glass="on"],
 :root[data-surface="translucent"] [data-glass="on"] .berth-panel {
   background: var(--popup-translucent-fill);
   /* The window is the card alone: no room for a shadow (DWM draws one). */
   box-shadow: none;
-}
-
-:root[data-surface="liquid"] [data-glass="on"] .berth-menu,
-:root[data-surface="liquid"] .berth-panel[data-glass="on"],
-:root[data-surface="liquid"] [data-glass="on"] .berth-panel {
-  background: var(--popup-liquid-fill);
-  box-shadow: var(--liquid-edge);
 }
 
 /* Windows' transparency effects off: DWM draws the acrylic's flat fallback colour, so the
@@ -226,38 +172,18 @@ body {
   :root[data-surface="translucent"] [data-glass="on"] .berth-panel {
     background: var(--at-card);
   }
-
-  :root[data-surface="liquid"] [data-glass="on"] .berth-menu,
-  :root[data-surface="liquid"] .berth-panel[data-glass="on"],
-  :root[data-surface="liquid"] [data-glass="on"] .berth-panel {
-    background: var(--liquid-solid);
-  }
-}
-
-:root[data-surface="translucent"] .berth-tile,
-:root[data-surface="liquid"] .berth-tile {
-  /* Set per tile window by the view: DWM's 8 px corner, undone of the widget zoom. */
-  border-radius: var(--glass-radius, 8px);
-  box-shadow: none;
 }
 
 :root[data-surface="translucent"] .berth-tile {
+  /* Set per tile window by the view: DWM's 8 px corner, undone of the widget zoom. */
+  border-radius: var(--glass-radius, 8px);
+  box-shadow: none;
   background: var(--translucent-fill);
 }
 
-:root[data-surface="liquid"] .berth-tile {
-  background: var(--liquid-fill);
-  border-color: var(--liquid-line);
-  box-shadow: var(--liquid-edge);
-}
-
-/* The tiles' fills are set just above, so their reduced-transparency rule comes after them. */
+/* The tiles' fill is set just above, so their reduced-transparency rule comes after it. */
 @media (prefers-reduced-transparency: reduce) {
   :root[data-surface="translucent"] .berth-tile {
     background: var(--at-card);
-  }
-
-  :root[data-surface="liquid"] .berth-tile {
-    background: var(--liquid-solid);
   }
 }

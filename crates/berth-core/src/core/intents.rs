@@ -118,7 +118,7 @@ impl Core {
         let grid = self.grid(self.monitor_or_primary(monitor));
         let origin = Cell { col: 0, row: 0 };
         let tile = grid.tile_rect(origin, Size::Small);
-        let window = grid.window_rect(origin, Size::Small, self.settings.surface);
+        let window = grid.window_rect(origin, Size::Small, self.settings.surface());
         let tile_top_left = (
             window_top_left.0 + tile.x - window.x,
             window_top_left.1 + tile.y - window.y,

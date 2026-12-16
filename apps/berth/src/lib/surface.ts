@@ -16,9 +16,10 @@ export function useRootSurface(surface: Surface | undefined): void {
 }
 
 /**
- * Puts the glass density on the root as `--glass-k` (0 = today's glass, 1 = every tint at full
- * strength), which `berth.css` and the dock and search sheets push each tint by. Runs before
- * the paint, like the theme and the accent. With no value yet, the glass stays as it is today.
+ * Puts the glass density on the root as `--glass-k` (0 = the full glass at slider 100, 1 = every
+ * tint at full strength), which `berth.css` and the dock and search sheets push each tint by. At
+ * slider 0 the surface is opaque and no tint is read. Runs before the paint, like the theme and the
+ * accent. With no value yet, `--glass-k` is 0; no surface is on the root until the first snapshot.
  * @param pct - The `glassPct` setting, 0 to 100, or `undefined` until the first snapshot.
  */
 export function useRootGlass(pct: number | undefined): void {
@@ -70,5 +71,5 @@ export function glassRadius(widgetPct: number): string {
  * @returns The shell's `data-shape`.
  */
 export function shellShape(surface: Surface | undefined): "glass" | "pill" {
-  return surface === "translucent" || surface === "liquid" ? "glass" : "pill";
+  return surface === "translucent" ? "glass" : "pill";
 }

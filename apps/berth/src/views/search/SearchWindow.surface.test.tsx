@@ -52,8 +52,8 @@ const cardOf = (container: HTMLElement) => container.querySelector(".berth-searc
 test("the panel takes its surface from the snapshot and follows a change", async () => {
   render(<SearchWindow />);
   await waitFor(() => expect(document.documentElement.dataset.surface).toBe("opaque"));
-  act(() => handlers.get("berth://snapshot")?.({ payload: snapshotUnder("liquid") }));
-  await waitFor(() => expect(document.documentElement.dataset.surface).toBe("liquid"));
+  act(() => handlers.get("berth://snapshot")?.({ payload: snapshotUnder("translucent") }));
+  await waitFor(() => expect(document.documentElement.dataset.surface).toBe("translucent"));
 });
 
 test("the card is see-through only once Rust says the acrylic is behind it", async () => {

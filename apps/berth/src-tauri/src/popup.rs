@@ -136,7 +136,11 @@ pub fn follow_all(app: &AppHandle, surface: Surface) {
     follow(app, crate::panel::LABEL, surface);
 }
 
-/// The Surface setting now. Reads the core's lock, so never call it holding that lock.
+/// The surface the « Transparence » slider gives now. Reads the core's lock, so never call
+/// it holding that lock.
 pub fn current_surface(app: &AppHandle) -> Surface {
-    app.state::<crate::app::Shared>().lock().settings().surface
+    app.state::<crate::app::Shared>()
+        .lock()
+        .settings()
+        .surface()
 }

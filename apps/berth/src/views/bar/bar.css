@@ -151,27 +151,16 @@ button.bb:focus-visible {
   outline: none;
 }
 
-/* Surfaces, with the tiles' materials (berth.css, ADR 0004). The strip spans its
+/* Surfaces, with the tiles' material (berth.css, ADR 0004). The strip spans its
    screen's top edge: square corners (DWM is told not to round them) and only the bottom
-   hairline, as in the mockups' surface switch. It is see-through only while Rust reports
-   the acrylic behind it (`data-glass`), which it keeps while a panel is open, the panels
-   being drawn in a window of their own. Without it, the strip stands on a full base,
-   since a see-through tint over a white window brings the secondary ink under 4.5:1
-   (R19). The strip's hairline and light tints (`--liquid-hairline`, `--bar-liquid-tint`,
-   `--translucent-tint`) are in berth.css; the dock shares the hairline only. */
+   hairline. It is see-through only while Rust reports the glass behind it (`data-glass`),
+   which it keeps while a panel is open, the panels being drawn in a window of their own.
+   Without it, the strip stands on a full base, since a see-through tint over a white
+   window brings the secondary ink under 4.5:1 (R19). Its tint (`--translucent-tint`) is in
+   berth.css. */
 
 :root[data-surface="translucent"] .berth-bar[data-glass="on"] {
   background: var(--translucent-fill);
-}
-
-:root[data-surface="liquid"] .berth-bar {
-  background: var(--liquid-solid);
-  border-bottom-color: var(--liquid-hairline);
-  box-shadow: var(--liquid-edge);
-}
-
-:root[data-surface="liquid"] .berth-bar[data-glass="on"] {
-  background: linear-gradient(135deg, var(--liquid-sheen)), color-mix(in oklab, var(--liquid-base) var(--bar-liquid-tint), transparent);
 }
 
 /* Windows' transparency effects off: DWM draws the acrylic's flat fallback colour; the
@@ -179,10 +168,6 @@ button.bb:focus-visible {
 @media (prefers-reduced-transparency: reduce) {
   :root[data-surface="translucent"] .berth-bar[data-glass="on"] {
     background: var(--at-card);
-  }
-
-  :root[data-surface="liquid"] .berth-bar[data-glass="on"] {
-    background: var(--liquid-solid);
   }
 }
 

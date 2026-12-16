@@ -1,5 +1,5 @@
 // Renders the built search panel with a mocked Tauri bridge and saves PNGs at device scale 2.
-// Usage: node tools/render/search.cjs <outDir> [theme=dark|light] [surface=opaque|translucent|liquid]
+// Usage: node tools/render/search.cjs <outDir> [theme=dark|light] [surface=opaque|translucent]
 // One image per text: empty field (six applications), « chr » (best result, applications,
 // web), « wifi » (settings), « 12*7 » (calculation), « rapport » (files), and the tallest
 // card: 14 rows under six headers with the failure line, past Rust's 800 px bound, so the
@@ -18,7 +18,7 @@ const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
 const [outDir, theme = "dark", surface] = process.argv.slice(2);
 if (!outDir) throw new Error("usage: search.cjs <outDir> [theme] [surface]");
-if (surface && !["opaque", "translucent", "liquid"].includes(surface)) throw new Error(`unknown surface ${surface}`);
+if (surface && !["opaque", "translucent"].includes(surface)) throw new Error(`unknown surface ${surface}`);
 const glass = surface !== undefined && surface !== "opaque";
 /** Where the card sits in its window: 24 px around an opaque card, none under glass. */
 const margin = glass ? 0 : 24;
@@ -147,7 +147,7 @@ const SHOTS = [
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
   const shots = surface ? SHOTS.filter((shot) => ["search-chr", "search-files"].includes(shot.name)) : SHOTS;
-  const snapshot = { ...fixture, settings: { ...fixture.settings, surface: surface ?? fixture.settings.surface } };
+  const snapshot = { ...fixture, settings: { ...fixture.settings, ...(surface ? { surface, glassPct: surface === "translucent" ? 100 : 0 } : {}) } };
   for (const shot of shots) {
     const context = await browser.newContext({
       viewport: { width: 640 + 2 * margin, height: shot.height ?? 900 },

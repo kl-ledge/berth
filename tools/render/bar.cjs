@@ -1,5 +1,5 @@
 // Renders the built top bar view with a mocked Tauri bridge and saves PNGs at device scale 2.
-// Usage: node tools/render/bar.cjs <outDir> [theme=dark|light] [surface=opaque|translucent|liquid]
+// Usage: node tools/render/bar.cjs <outDir> [theme=dark|light] [surface=opaque|translucent]
 // Without a surface: one image of the closed bar at 75, 100 and 150 %, then one per open menu at
 // 100 %, then the notification area: list open, a row dragged towards the bar, a pinned icon dragged
 // towards the list, over a plain ground; then the control center (cropped to the right 380 px, like
@@ -17,7 +17,7 @@ const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
 const [outDir, theme = "dark", surface] = process.argv.slice(2);
 if (!outDir) throw new Error("usage: bar.cjs <outDir> [theme] [surface]");
-if (surface && !["opaque", "translucent", "liquid"].includes(surface)) throw new Error(`unknown surface ${surface}`);
+if (surface && !["opaque", "translucent"].includes(surface)) throw new Error(`unknown surface ${surface}`);
 fs.mkdirSync(outDir, { recursive: true });
 
 // A stand-in application icon: a dark rounded square with a prompt, as an SVG data URL.
@@ -141,6 +141,8 @@ const SHOTS = [
   { name: "cc-150", pct: 150, cc: {} },
 ];
 
+/** The snapshot's surface and slider for `surface`: translucent at Transparence 100, else the fixture's. */
+const surfaceSettings = (surface) => (surface === "translucent" ? { surface, glassPct: 100 } : surface ? { surface, glassPct: 0 } : {});
 const SURFACE_SHOTS = ["bar-100", "menu-berth", "menu-app", "menu-window", "tray-list", "cc"];
 const shots = surface ? SHOTS.filter((shot) => SURFACE_SHOTS.includes(shot.name)) : SHOTS;
 // A soft stand-in for a blurred wallpaper: bright and dark zones side by side, so that the
@@ -169,7 +171,7 @@ const GROUND = {
     const snapshot = {
       ...fixture,
       bar: shot.desktop ? { ...bar, app: null } : shot.long ? { ...bar, tray: longTray } : cc ? { ...bar, ...cc } : bar,
-      settings: { ...fixture.settings, barPct: shot.pct, surface: surface ?? fixture.settings.surface },
+      settings: { ...fixture.settings, barPct: shot.pct, ...surfaceSettings(surface) },
     };
     await context.addInitScript(
       ({ snap, icon, windows, trayImages, glass }) => {

@@ -288,12 +288,10 @@ mod tests {
     fn plate_follows_the_surface() {
         assert_eq!(plate_wanted(Surface::Opaque, true), None);
         assert_eq!(plate_wanted(Surface::Translucent, true), Some(true));
-        assert_eq!(plate_wanted(Surface::Liquid, true), Some(true));
     }
 
     #[test]
     fn plate_hides_and_shows_with_the_dock() {
-        assert_eq!(plate_wanted(Surface::Liquid, false), Some(false));
         assert_eq!(plate_wanted(Surface::Translucent, false), Some(false));
         assert_eq!(plate_wanted(Surface::Opaque, false), None);
     }

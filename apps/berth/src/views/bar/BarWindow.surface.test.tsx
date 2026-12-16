@@ -47,10 +47,10 @@ test("the bar window takes its surface from the snapshot", async () => {
 
 test("the bar follows a surface change without a relaunch", async () => {
   await renderBar();
-  publish("liquid");
-  await waitFor(() => expect(document.documentElement.dataset.surface).toBe("liquid"));
   publish("translucent");
   await waitFor(() => expect(document.documentElement.dataset.surface).toBe("translucent"));
+  publish("opaque");
+  await waitFor(() => expect(document.documentElement.dataset.surface).toBe("opaque"));
 });
 
 /** Rust reports whether this bar wears the acrylic, as `dress` does. */

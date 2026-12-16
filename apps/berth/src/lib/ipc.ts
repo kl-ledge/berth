@@ -11,7 +11,6 @@ import type {
   PanelTarget,
   Place,
   Snapshot,
-  Surface,
   Motion,
   ThemeChoice,
   WidgetKind,
@@ -218,8 +217,6 @@ export const intents = {
   resize: (id: number, size: WidgetSize) => invoke<void>("widget_resize", { id, size }),
   /** Locks or unlocks the layout. */
   setLocked: (locked: boolean) => invoke<void>("set_locked", { locked }),
-  /** Sets the tile surface style. */
-  setSurface: (surface: Surface) => invoke<void>("set_surface", { surface }),
   /** Sets the widget scale in percent. */
   setWidgetPct: (pct: number) => invoke<void>("set_widget_pct", { pct }),
   /** Turns start-with-Windows on or off. */
@@ -299,7 +296,7 @@ export const intents = {
   setAccent: (accent: AccentChoice) => invoke<void>("set_accent", { accent }),
   /** Sets the free colour behind the « Personnalisée » accent, as `#rrggbb`; a malformed one is refused (`badColour`). */
   setAccentCustom: (hex: string) => invoke<void>("set_accent_custom", { hex }),
-  /** Sets how see-through the glass surfaces are, 0 to 100 (100 is today's glass). */
+  /** Sets the « Transparence » slider, 0 to 100: 0 opaque, 100 the full translucent glass. */
   setGlassPct: (pct: number) => invoke<void>("set_glass_pct", { pct }),
   /** Sets how much Berth moves: `system` (as Windows says), `reduced` or `none`. */
   setMotion: (motion: Motion) => invoke<void>("set_motion", { motion }),

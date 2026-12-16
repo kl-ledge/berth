@@ -117,7 +117,7 @@ mod tests {
     use std::path::PathBuf;
 
     use berth_core::layout::MonitorId;
-    use berth_core::settings::{LoadOutcome, Settings, SettingsError, Surface};
+    use berth_core::settings::{LoadOutcome, Settings, SettingsError};
 
     use super::*;
 
@@ -202,7 +202,7 @@ mod tests {
     #[test]
     fn loaded_settings_run_without_saving() {
         let s = Settings {
-            surface: Surface::Liquid,
+            glass_pct: 40,
             ..Settings::default()
         };
         let (start, log) = decide(

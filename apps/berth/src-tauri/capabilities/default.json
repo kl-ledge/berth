@@ -12,7 +12,6 @@
     "allow-widget-remove",
     "allow-widget-resize",
     "allow-set-locked",
-    "allow-set-surface",
     "allow-set-widget-pct",
     "allow-set-autostart",
     "allow-weather-search",

@@ -29,7 +29,9 @@ use crate::SETTINGS_VERSION;
 /// - 11 → 12: Berth's accent (`accent`, coral, and `accentCustom`, `#d6543d`);
 /// - 12 → 13: the glass intensity (`glassPct`, 100: the glass as it was);
 /// - 13 → 14: how much Berth moves (`motion`, `system`: as Windows says);
-/// - 14 → 15: when the dock steps aside (`dockHide`, `maximized`: before a maximized window, as before).
+/// - 14 → 15: when the dock steps aside (`dockHide`, `maximized`: before a maximized window, as before);
+/// - 15 → 16: one « Transparence » slider: the stored `surface` goes, `glassPct` alone says
+///   it ([`glass_from_surface`]).
 ///
 /// # Errors
 ///
@@ -38,6 +40,10 @@ use crate::SETTINGS_VERSION;
 pub fn migrate(value: serde_json::Value, from: u32) -> Result<Settings, SettingsError> {
     match from {
         1..=SETTINGS_VERSION => {
+            let mut value = value;
+            if from < 16 {
+                glass_from_surface(&mut value);
+            }
             let mut settings = serde_json::from_value::<Settings>(value)?.clamped();
             if from < 10 {
                 let explorer = AppKey::exe(EXPLORER_EXE);
@@ -54,11 +60,30 @@ pub fn migrate(value: serde_json::Value, from: u32) -> Result<Settings, Settings
     }
 }
 
+/// 15 → 16: folds the old `surface` choice into `glassPct`. Opaque, or no surface (the
+/// default), becomes 0; translucent or liquid keeps its `glassPct`, 100 when the document
+/// predates it (v12 and earlier). The stale `surface` field is dropped.
+fn glass_from_surface(value: &mut serde_json::Value) {
+    let Some(doc) = value.as_object_mut() else {
+        return;
+    };
+    let glass = matches!(
+        doc.remove("surface").as_ref().and_then(|s| s.as_str()),
+        Some("translucent" | "liquid")
+    );
+    if !glass {
+        doc.insert("glassPct".into(), 0.into());
+    } else if !doc.contains_key("glassPct") {
+        doc.insert("glassPct".into(), 100.into());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::dock::{AppKey, DockEntry};
     use crate::files::FileManager;
+    use crate::settings::Surface;
 
     #[test]
     fn widget_pct_is_clamped() {
@@ -363,12 +388,69 @@ mod tests {
     }
 
     #[test]
-    fn v12_document_gets_glass_100() {
-        let s = migrate(serde_json::json!({"version":12,"dockGap":8}), 12).unwrap();
+    fn v12_translucent_document_gets_glass_100() {
+        let s = migrate(
+            serde_json::json!({"version":12,"surface":"translucent","dockGap":8}),
+            12,
+        )
+        .unwrap();
         assert_eq!(
             (s.version, s.glass_pct, s.dock_gap),
             (SETTINGS_VERSION, 100, 8)
         );
+    }
+
+    #[test]
+    fn v10_translucent_without_glass_pct_gets_100() {
+        let s = migrate(
+            serde_json::json!({"version":10,"surface":"translucent"}),
+            10,
+        )
+        .unwrap();
+        assert_eq!((s.glass_pct, s.surface()), (100, Surface::Translucent));
+    }
+
+    #[test]
+    fn v15_opaque_document_gets_glass_0() {
+        for document in [
+            serde_json::json!({"version":15,"surface":"opaque","glassPct":40}),
+            serde_json::json!({"version":15,"glassPct":40}),
+            serde_json::json!({"version":13,"surface":"opaque","glassPct":40}),
+        ] {
+            let from = document["version"].as_u64().unwrap() as u32;
+            let s = migrate(document, from).unwrap();
+            assert_eq!(
+                (s.version, s.glass_pct, s.surface()),
+                (SETTINGS_VERSION, 0, Surface::Opaque),
+                "from {from}"
+            );
+        }
+    }
+
+    #[test]
+    fn v15_liquid_document_keeps_its_glass_pct() {
+        let s = migrate(
+            serde_json::json!({"version":15,"surface":"liquid","glassPct":40}),
+            15,
+        )
+        .unwrap();
+        assert_eq!((s.glass_pct, s.surface()), (40, Surface::Translucent));
+        let s = migrate(serde_json::json!({"version":15,"surface":"liquid"}), 15).unwrap();
+        assert_eq!(s.glass_pct, 100);
+        let s = migrate(
+            serde_json::json!({"version":15,"surface":"translucent","glassPct":55}),
+            15,
+        )
+        .unwrap();
+        assert_eq!(s.glass_pct, 55);
+    }
+
+    #[test]
+    fn v16_document_keeps_its_glass_pct() {
+        let s = migrate(serde_json::json!({"version":16,"glassPct":35}), 16).unwrap();
+        assert_eq!(s.glass_pct, 35);
+        let s = migrate(serde_json::json!({"version":16}), 16).unwrap();
+        assert_eq!(s.glass_pct, 0);
     }
 
     #[test]

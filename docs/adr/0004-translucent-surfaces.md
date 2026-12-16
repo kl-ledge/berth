@@ -2,6 +2,8 @@
 
 Status: accepted. The owner saw the trial sheet (`docs/screens/surfaces/planche-essai.png`, commit 5e9a8c0) and decided « Acrylique + verre liquide ». Both glass surfaces ship in lot 1, and mica and blur are dropped. The trial record is kept below. The decision and what shipped are at the end.
 
+> Amended on 2026-12-16 (« Revision: one Transparence slider, no liquid glass » at the end): liquid glass is gone, and the surface derives from one slider. The sections before it are the record of what was decided then.
+
 > Captures cited here (`docs/screens/`, `docs/recette/captures/`) stay on the owner's machine, out of git.
 
 ## Context
@@ -149,3 +151,13 @@ Status: built on `feat/customization` (spec `docs/superpowers/specs/2026-12-16-c
 - **Shadow.** Under the default Opaque surface the popups keep today's drop shadows: the panels and the preview the light mockup's soft warm one in light, the context menus `rgba(0, 0, 0, 0.7)` in both themes. Under glass the window is the card alone and DWM draws the shadow.
 - **Consequences.** A click outside an open panel now reaches the window under it instead of the grown bar window's transparent backdrop; the panel still closes, through the foreground change (to confirm with the owner at the bench). The placement preview plate keeps the acrylic whatever the Surface.
 - **To measure** (T10 bench, `docs/recette/customization-surfaces.md`). The secondary ink of a menu, a panel and the preview over a white and a black window, in both themes, under translucent (accent) and liquid (acrylic), at « Transparence » 100 %.
+
+## Revision (2026-12-16, evening): one Transparence slider, no liquid glass
+
+Status: built on `feat/customization` (spec `docs/superpowers/specs/2026-12-16-customization-design.md` § 8), not yet seen by the owner.
+
+- **Context.** After installing build `479b621` the owner asked: « Supprime complètement le verre et alors la transparence suffit pour faire le lien entre opaque et translucide. » Three surfaces and a separate intensity slider were one control too many, and the liquid glass, as dense as translucent once its contrast rule applied, set itself apart by its sheen alone.
+- **Decision: one slider.** Réglages › Apparence keeps a single « Transparence » range, 0 to 100 by steps of 5, its ends « Opaque » and « Translucide », never disabled. The stored `surface` is gone; `glassPct` is the only control (`Settings::glass_pct`, default **0**, today's default Opaque). The surface is derived (`Settings::surface`, `Surface::of_glass_pct`): 0 is opaque (no dress, the shadow margin, no dock plate, a solid placement preview), above 0 translucent (the accent blur, window = card). Every tint is `base + (100 % − base) · (100 − pct) / 100` (`--glass-k`), so 1 is near-solid over the blur and 100 the translucent glass as it was. The snapshot still carries `surface`, derived, for `data-surface`. The intent `set_surface` is removed; `set_glass_pct` alone changes the surface, and crossing 0 re-dresses every window and changes the tile geometry at the sync after the intent, as the surface switch did.
+- **Decision: no liquid glass.** The `liquid` variant, its CSS dresses and tokens (`--liquid-*`, `--bar-liquid-tint`, `--popup-liquid-*`, `--search-liquid-*`), its placement-preview tints and its tests are removed. DWM's acrylic (`Dress::Acrylic`, `berth_shell::set_glass`) stays only as the fallback when Windows refuses the accent.
+- **Migration (settings v16).** Before reading a document older than 16: `surface` opaque or absent → `glassPct` 0; translucent or liquid → `glassPct` kept, 100 when absent (v12 and earlier). The `surface` field is dropped and no longer written. A translucent document at `glassPct` 0 (possible in v13 to v15, a 100 % tint over the blur) becomes opaque, which looks the same.
+- **Consequences.** A liquid user lands on translucent at the same slider value: the sheen and the white edge go. ADR 0007's liquid shell, ADR 0008's liquid control center and ADR 0012's « liquid not measured » no longer apply.

@@ -3,7 +3,7 @@
 use berth_core::appearance::accent::AccentChoice;
 use berth_core::core::Refusal;
 use berth_core::layout::{InstanceId, Size, WidgetKind};
-use berth_core::settings::{Motion, Place, Surface, ThemeChoice};
+use berth_core::settings::{Motion, Place, ThemeChoice};
 use berth_shell::MediaWatcher;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -57,15 +57,6 @@ pub async fn set_locked(app: AppHandle, locked: bool) -> Result<(), Refusal> {
     })
 }
 
-/// Sets the tile surface style.
-#[tauri::command]
-pub async fn set_surface(app: AppHandle, surface: Surface) -> Result<(), Refusal> {
-    app::intent(&app, |core| {
-        core.set_surface(surface);
-        Ok(())
-    })
-}
-
 /// Sets the theme of Berth's windows; Windows' own theme is never touched.
 #[tauri::command]
 pub async fn set_theme(app: AppHandle, theme: ThemeChoice) -> Result<(), Refusal> {
@@ -96,7 +87,8 @@ pub async fn set_accent_custom(app: AppHandle, hex: String) -> Result<(), Refusa
     })
 }
 
-/// Sets the glass intensity in percent, `0..=100` (clamped by the core).
+/// Sets the « Transparence » slider in percent, `0..=100` (clamped by the core): 0 is
+/// opaque, above it glass. Crossing 0 re-dresses every window at the sync after the intent.
 #[tauri::command]
 pub async fn set_glass_pct(app: AppHandle, pct: u16) -> Result<(), Refusal> {
     app::intent(&app, |core| {

@@ -1,5 +1,5 @@
-//! Glass: Windows' acrylic behind a tile or bar window, for the translucent and liquid
-//! glass surfaces (ADR 0004).
+//! Glass: Windows' acrylic behind a tile or bar window, the fallback when Windows refuses
+//! the accent blur of the glass surface (ADR 0004).
 //!
 //! The acrylic is the DWM system backdrop `DWMSBT_TRANSIENTWINDOW`. DWM draws a system
 //! backdrop only while the window looks active, and a flat colour otherwise; a tile or a

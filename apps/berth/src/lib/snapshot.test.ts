@@ -208,8 +208,13 @@ test("isSnapshot rejects a malformed appearance", () => {
   expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: "#c21c14" } })).toBe(true);
 });
 
-test("the fixture's glass is today's, and isSnapshot rejects a glass that is not a number", () => {
-  expect(fixture.settings.glassPct).toBe(100);
+test("the fixture is opaque at Transparence 0, and isSnapshot rejects the liquid surface", () => {
+  expect([fixture.settings.glassPct, fixture.settings.surface]).toEqual([0, "opaque"]);
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, surface: "translucent" } })).toBe(true);
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, surface: "liquid" } })).toBe(false);
+});
+
+test("isSnapshot rejects a glass that is not a number", () => {
   expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, glassPct: "100" } })).toBe(false);
 });
 

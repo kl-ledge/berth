@@ -161,7 +161,7 @@ mod tests {
         let monitors = [mon("a", 1.5, true)];
         let list = [inst(1, "a", 2, 1, Size::Large)];
         let opaque = resolve(&list, &monitors, 100, Surface::Opaque, &[]);
-        let glass = resolve(&list, &monitors, 100, Surface::Liquid, &[]);
+        let glass = resolve(&list, &monitors, 100, Surface::Translucent, &[]);
         assert_eq!(glass[0].cell, opaque[0].cell);
         let grid = grid_of(&monitors[0], 100, &[]);
         assert_eq!(glass[0].window, grid.tile_rect(opaque[0].cell, Size::Large));

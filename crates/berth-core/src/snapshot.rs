@@ -20,7 +20,7 @@ use crate::weather::WeatherView;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsView {
-    /// Tile surface style.
+    /// The surface Berth's windows wear, derived from `glass_pct` (0 opaque, else glass).
     pub surface: Surface,
     /// The theme of Berth's windows.
     pub theme: ThemeChoice,
@@ -28,7 +28,7 @@ pub struct SettingsView {
     pub accent: AccentChoice,
     /// The free colour behind the « Personnalisée » accent, as `#rrggbb`.
     pub accent_custom: String,
-    /// The glass intensity, `0..=100`; 100 is today's glass.
+    /// The « Transparence » slider, `0..=100`: 0 opaque, 100 the full translucent glass.
     pub glass_pct: u16,
     /// How much Berth's windows move.
     pub motion: Motion,

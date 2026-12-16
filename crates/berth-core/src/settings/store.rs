@@ -126,7 +126,7 @@ mod tests {
     fn save_then_load_round_trips() {
         let (_d, path) = file();
         let mut s = Settings::first_run(&MonitorId("m".into()));
-        s.surface = Surface::Liquid;
+        s.glass_pct = 40;
         s.locked = true;
         save(&path, &s).unwrap();
         match load(&path).unwrap() {
@@ -147,7 +147,7 @@ mod tests {
         fs::write(&path, r#"{"version":1}"#).unwrap();
         match load(&path).unwrap() {
             LoadOutcome::Loaded(s) => {
-                assert_eq!(s.surface, Surface::Opaque);
+                assert_eq!(s.surface(), Surface::Opaque);
                 assert_eq!(s.widget_pct, 100);
                 assert!(s.instances.is_empty());
             }
@@ -238,12 +238,12 @@ mod tests {
     }
 
     #[test]
-    fn version_16_is_newer() {
+    fn version_17_is_newer() {
         let (_d, path) = file();
-        fs::write(&path, r#"{"version":16}"#).unwrap();
+        fs::write(&path, r#"{"version":17}"#).unwrap();
         assert!(matches!(
             load(&path).unwrap(),
-            LoadOutcome::Newer { found: 16 }
+            LoadOutcome::Newer { found: 17 }
         ));
     }
 

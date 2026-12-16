@@ -8,7 +8,6 @@ fn main() {
             "widget_remove",
             "widget_resize",
             "set_locked",
-            "set_surface",
             "set_widget_pct",
             "set_autostart",
             "weather_search",

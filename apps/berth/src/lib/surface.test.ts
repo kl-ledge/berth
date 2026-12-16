@@ -3,6 +3,7 @@ import { renderHook } from "@testing-library/react";
 import berthCss from "../styles/berth.css?inline";
 import dockCss from "../views/dock/dock.css?inline";
 import searchCss from "../views/search/search.css?inline";
+import barCss from "../views/bar/bar.css?inline";
 import { expect, test } from "vitest";
 import { applyBenchTheme, glassRadius, shellShape, useRootGlass, windowMargin } from "./surface";
 
@@ -21,13 +22,9 @@ test("useRootGlass puts the density on the root as --glass-k", () => {
 /** Every glass tint, with the stylesheet that computes it. */
 const TINTS: readonly (readonly [string, string, string])[] = [
   ["berth.css", berthCss, "--translucent-tint"],
-  ["berth.css", berthCss, "--liquid-tint"],
-  ["berth.css", berthCss, "--bar-liquid-tint"],
   ["berth.css", berthCss, "--popup-translucent-tint"],
-  ["berth.css", berthCss, "--popup-liquid-tint"],
   ["dock.css", dockCss, "--dock-tint"],
   ["search.css", searchCss, "--search-translucent-tint"],
-  ["search.css", searchCss, "--search-liquid-tint"],
 ];
 
 test.each(TINTS)("%s computes %s from its base and --glass-k, and no rule sets it bare", (_file, css, name) => {
@@ -41,7 +38,6 @@ test.each(TINTS)("%s computes %s from its base and --glass-k, and no rule sets i
 test("an opaque card keeps its shadow margin; a glass card's window is the card", () => {
   expect(windowMargin("opaque")).toEqual({ left: 6, top: 2 });
   expect(windowMargin("translucent")).toEqual({ left: 0, top: 0 });
-  expect(windowMargin("liquid")).toEqual({ left: 0, top: 0 });
 });
 
 test("without a bench theme nothing changes and the system theme is followed", () => {
@@ -72,19 +68,21 @@ test("the dock's shell is the pill unless a glass surface is known", () => {
   expect(shellShape(undefined)).toBe("pill");
   expect(shellShape("opaque")).toBe("pill");
   expect(shellShape("translucent")).toBe("glass");
-  expect(shellShape("liquid")).toBe("glass");
 });
 
-test("the tiles' reduced-transparency rules come after their fill rules, or they would lose", () => {
-  const lastFill = Math.max(
-    berthCss.lastIndexOf('[data-surface="translucent"] .berth-tile {\n  background: var(--translucent-fill)'),
-    berthCss.lastIndexOf('[data-surface="liquid"] .berth-tile {\n  background: var(--liquid-fill)'),
-  );
+test("the tiles' reduced-transparency rule comes after their fill rule, or it would lose", () => {
+  const lastFill = berthCss.lastIndexOf("background: var(--translucent-fill)");
   const reduced = berthCss.lastIndexOf("prefers-reduced-transparency");
   expect(lastFill).toBeGreaterThan(-1);
-  expect(berthCss.indexOf("var(--liquid-solid)", reduced)).toBeGreaterThan(reduced);
+  expect(backgroundsOf(berthCss, ':root[data-surface="translucent"] .berth-tile')).toEqual(["var(--translucent-fill)", "var(--at-card)"]);
   expect(berthCss.slice(reduced)).toContain(".berth-tile");
   expect(reduced).toBeGreaterThan(lastFill);
+});
+
+test("no stylesheet keeps a liquid-glass rule or token", () => {
+  for (const css of [berthCss, dockCss, searchCss, barCss]) {
+    expect(css).not.toMatch(/liquid/i);
+  }
 });
 
 /** The `background` of every rule whose selector names `selector` in `css`. */
@@ -94,15 +92,12 @@ function backgroundsOf(css: string, selector: string): string[] {
     .flatMap(([, , body = ""]) => [...body.matchAll(/background:\s*([^;]+);/g)].map((m) => m[1] ?? ""));
 }
 
-test("the popups seen through wear the search's measured tints, not the tiles'", () => {
-  expect(berthCss).toMatch(/:root \{\s*--popup-translucent-tint-base: 92%;\s*--popup-liquid-tint-base: 92%;/);
-  expect(berthCss).toMatch(/:root\[data-theme="dark"\] \{\s*--popup-liquid-tint-base: 94%;/);
+test("the popups seen through wear the search's measured tint, not the tiles'", () => {
+  expect(berthCss).toMatch(/:root \{\s*--popup-translucent-tint-base: 92%;/);
   for (const card of ['[data-glass="on"] .berth-menu', '.berth-panel[data-glass="on"]', '[data-glass="on"] .berth-panel']) {
     const translucent = backgroundsOf(berthCss, `:root[data-surface="translucent"] ${card}`);
-    const liquid = backgroundsOf(berthCss, `:root[data-surface="liquid"] ${card}`);
     // The fill, then the full base the reduced-transparency rule puts back.
     expect(translucent).toEqual(["var(--popup-translucent-fill)", "var(--at-card)"]);
-    expect(liquid).toEqual(["var(--popup-liquid-fill)", "var(--liquid-solid)"]);
   }
 });
 

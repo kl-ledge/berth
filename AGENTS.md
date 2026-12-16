@@ -95,7 +95,7 @@ These boundaries are already how the code is split. Do not blur them.
 9. No `SetWindowRgn` on a Berth window. A tile is an ordinary top-level window held at the bottom of the z-order, never a child of the desktop. It has to survive Win+D. See ADR 0001 and 0002.
 10. `berth-trial` and `quai-spike` are not in this repo. Do not copy prototype code in. Read what the spec and ADRs already recorded.
 
-Layout belongs to `berth-core::layout`, not to a widget: per-monitor grid, module 142×150, gutter 14, sizes `small` (1×1), `wide` (2×1), `large` (2×2), scale 75–150 %. Drag snaps. No overlap. A global lock blocks moves, resizes, and removals; adding a widget still works. A monitor is a stable id; if it disappears, its widgets park on the primary and return when it does. Glass surfaces (`translucent`, `liquid`) have no window margin; opaque tiles keep the shadow margin (`layout::window_margin`).
+Layout belongs to `berth-core::layout`, not to a widget: per-monitor grid, module 142×150, gutter 14, sizes `small` (1×1), `wide` (2×1), `large` (2×2), scale 75–150 %. Drag snaps. No overlap. A global lock blocks moves, resizes, and removals; adding a widget still works. A monitor is a stable id; if it disappears, its widgets park on the primary and return when it does. The surface derives from the « Transparence » slider (`Settings::surface`: `glass_pct` 0 opaque, above it `translucent`); glass tiles have no window margin; opaque tiles keep the shadow margin (`layout::window_margin`).
 
 Each placed widget is its own window (`tile-<id>`). The menu and the settings window are reused, not recreated per click. See `apps/berth/README.md`.
 

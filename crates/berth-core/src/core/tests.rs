@@ -1,5 +1,6 @@
 use super::*;
 use crate::layout::{Rect, WidgetKind};
+use crate::settings::Surface;
 
 pub(super) fn mid(s: &str) -> MonitorId {
     MonitorId(s.into())
@@ -205,7 +206,7 @@ fn drop_window_at_adds_no_margin_under_a_glass_surface() {
     let a = c
         .add(WidgetKind::from_static("clock"), Size::Small, None)
         .unwrap();
-    c.set_surface(Surface::Translucent);
+    c.set_glass_pct(60);
     // The window is the card: x 322 is the tile's own corner, x 323 rounds to col 2.
     assert_eq!(
         c.drop_window_at(a, &mid("a"), (322, 55)).unwrap(),
@@ -218,12 +219,12 @@ fn drop_window_at_adds_no_margin_under_a_glass_surface() {
 }
 
 #[test]
-fn set_surface_changes_the_windows_not_the_cells() {
+fn glass_pct_crossing_zero_changes_the_windows_not_the_cells() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
     c.add(WidgetKind::from_static("clock"), Size::Small, None)
         .unwrap();
     let opaque = c.placed()[0].clone();
-    c.set_surface(Surface::Liquid);
+    c.set_glass_pct(1);
     let glass = c.placed()[0].clone();
     assert_eq!(glass.cell, opaque.cell);
     assert_eq!(
@@ -419,9 +420,11 @@ fn set_accent_custom_rejects_bad_hex() {
 #[test]
 fn set_glass_pct_is_clamped_and_reaches_the_snapshot() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
-    assert_eq!(c.snapshot().settings.glass_pct, 100);
+    assert_eq!(c.snapshot().settings.glass_pct, 0);
+    assert_eq!(c.snapshot().settings.surface, Surface::Opaque);
     c.set_glass_pct(40);
     assert_eq!(c.snapshot().settings.glass_pct, 40);
+    assert_eq!(c.snapshot().settings.surface, Surface::Translucent);
     c.set_glass_pct(500);
     assert_eq!(c.snapshot().settings.glass_pct, 100);
 }

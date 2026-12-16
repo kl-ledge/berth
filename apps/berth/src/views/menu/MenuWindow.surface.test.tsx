@@ -46,7 +46,7 @@ test("the menu window takes its surface from the snapshot", async () => {
 });
 
 test("the card is see-through only once Rust says the window's glass is on", async () => {
-  surface = "liquid";
+  surface = "translucent";
   const { container } = render(<MenuWindow target={{ kind: "tile", id: 3 }} />);
   await waitFor(() => expect(invoke).toHaveBeenCalledWith("popup_glass"));
   await waitFor(() => expect(container.querySelector(".berth-menu")).not.toBeNull());
@@ -61,7 +61,7 @@ test("under glass the card sits at the window's corner, otherwise 8 px in for it
   const style = document.createElement("style");
   style.textContent = menuCss;
   document.head.append(style);
-  surface = "liquid";
+  surface = "translucent";
   const { container } = render(<MenuWindow target={{ kind: "tile", id: 3 }} />);
   await waitFor(() => expect(container.querySelector(".berth-menu")).not.toBeNull());
   const card = container.querySelector(".berth-menu") as HTMLElement;

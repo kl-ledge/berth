@@ -199,14 +199,13 @@ mod tests {
     fn a_bar_wears_glass_under_a_glass_surface() {
         assert!(!wears_glass(Surface::Opaque));
         assert!(wears_glass(Surface::Translucent));
-        assert!(wears_glass(Surface::Liquid));
     }
 
     #[test]
     fn a_bar_keeps_its_glass_while_a_panel_is_open() {
         // The panels are drawn in a window of their own: nothing in a bar's dress depends
         // on them, so a dressed bar is asked for no change, whatever opens under it.
-        for surface in [Surface::Opaque, Surface::Translucent, Surface::Liquid] {
+        for surface in [Surface::Opaque, Surface::Translucent] {
             let worn = dress_wanted(surface, false);
             assert_eq!(dress_change(worn, surface, false), None, "{surface:?}");
             assert_eq!(glass_change(worn.is_some(), surface), None, "{surface:?}");
@@ -230,30 +229,22 @@ mod tests {
     }
 
     #[test]
-    fn a_translucent_bar_wears_the_accent_and_a_liquid_one_the_acrylic() {
+    fn a_glass_bar_wears_the_accent_and_an_opaque_one_nothing() {
         assert_eq!(
             dress_wanted(Surface::Translucent, false),
             Some(Dress::Accent)
         );
-        assert_eq!(dress_wanted(Surface::Liquid, false), Some(Dress::Acrylic));
         assert_eq!(dress_wanted(Surface::Opaque, false), None);
     }
 
     #[test]
     fn a_live_switch_changes_the_dress_once_per_step() {
-        use Dress::{Accent, Acrylic};
-        use Surface::{Liquid, Opaque, Translucent};
-        let steps = [Opaque, Liquid, Liquid, Translucent, Translucent, Opaque];
+        use Dress::Accent;
+        use Surface::{Opaque, Translucent};
+        let steps = [Opaque, Translucent, Translucent, Opaque];
         assert_eq!(
             changes(&steps),
-            [
-                None,
-                Some(Some(Acrylic)),
-                None,
-                Some(Some(Accent)),
-                None,
-                Some(None)
-            ]
+            [None, Some(Some(Accent)), None, Some(None)]
         );
     }
 
@@ -269,7 +260,6 @@ mod tests {
             dress_wanted(Surface::Translucent, true),
             Some(Dress::Acrylic)
         );
-        assert_eq!(dress_wanted(Surface::Liquid, true), Some(Dress::Acrylic));
         assert_eq!(dress_wanted(Surface::Opaque, true), None);
     }
 

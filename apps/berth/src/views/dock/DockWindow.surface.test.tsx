@@ -29,10 +29,10 @@ afterEach(cleanup);
 const shellOf = (container: HTMLElement) => container.querySelector(".berth-dock-shell") as HTMLElement;
 
 test("glass surfaces give the shell radius 8 and no pill shadow", async () => {
-  fake.surface = "liquid";
+  fake.surface = "translucent";
   const { container } = await renderDock();
   const shell = shellOf(container);
-  expect(document.documentElement.dataset.surface).toBe("liquid");
+  expect(document.documentElement.dataset.surface).toBe("translucent");
   expect(shell.dataset.shape).toBe("glass");
   expect(shell.style.getPropertyValue("--glass-radius")).toBe("8px");
 });
@@ -55,7 +55,7 @@ test("the shell is see-through only once Rust says the plate's acrylic is on", a
 });
 
 test("with the acrylic on, the shell reports its rectangle to Rust", async () => {
-  fake.surface = "liquid";
+  fake.surface = "translucent";
   fake.glass = true;
   await renderDock();
   await waitFor(() =>
@@ -77,7 +77,7 @@ test("under opaque the shell reports its rectangle too: the cursor watch needs i
 });
 
 test("after the acrylic goes off, the shell keeps reporting its changes", async () => {
-  fake.surface = "liquid";
+  fake.surface = "translucent";
   fake.glass = true;
   const { container } = await renderDock();
   await waitFor(() => expect(invoke.mock.calls.some((call) => call[0] === "dock_shell")).toBe(true));

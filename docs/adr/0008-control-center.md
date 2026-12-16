@@ -2,6 +2,8 @@
 
 Status: accepted (lot 4). Views checked on renders against the mockups; Windows behaviour measured on the bench on 2026-12-07 (`docs/recette/lot-4.md`). Replaces the section « The status group opens Settings pages » of ADR 0005.
 
+> Amended on 2026-12-16: liquid glass was removed and the surface now derives from the « Transparence » slider (ADR 0004, « Revision »). The liquid passages below are the record of that time.
+
 > Captures cited here (`docs/screens/`, `docs/recette/captures/`) stay on the owner's machine, out of git.
 
 ## Context

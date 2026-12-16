@@ -42,8 +42,7 @@ use crate::layout::{
 };
 use crate::media::MediaState;
 use crate::settings::{
-    Motion, Settings, Surface, ThemeChoice, GLASS_PCT_MAX, GLASS_PCT_MIN, WIDGET_PCT_MAX,
-    WIDGET_PCT_MIN,
+    Motion, Settings, ThemeChoice, GLASS_PCT_MAX, GLASS_PCT_MIN, WIDGET_PCT_MAX, WIDGET_PCT_MIN,
 };
 use crate::snapshot::{
     BarView, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance, TileView,
@@ -204,7 +203,7 @@ impl Core {
             &self.settings.instances,
             &self.monitors,
             self.settings.widget_pct,
-            self.settings.surface,
+            self.settings.surface(),
             &self.dock_strips(),
         )
     }
@@ -255,7 +254,7 @@ impl Core {
             .collect();
         Snapshot {
             settings: SettingsView {
-                surface: s.surface,
+                surface: s.surface(),
                 theme: s.theme,
                 accent: s.accent,
                 accent_custom: s.accent_custom.clone(),
@@ -325,11 +324,6 @@ impl Core {
         self.settings.locked = locked;
     }
 
-    /// Sets the tile surface style.
-    pub fn set_surface(&mut self, surface: Surface) {
-        self.settings.surface = surface;
-    }
-
     /// Sets the theme of Berth's windows; Windows' own theme is left alone.
     pub fn set_theme(&mut self, theme: ThemeChoice) {
         self.settings.theme = theme;
@@ -357,7 +351,8 @@ impl Core {
         accent::resolve(self.settings.accent, custom, self.system_accent)
     }
 
-    /// Sets the glass intensity, clamped to `0..=100`.
+    /// Sets the « Transparence » slider, clamped to `0..=100`; 0 makes every window opaque,
+    /// above it glass ([`Settings::surface`]).
     pub fn set_glass_pct(&mut self, pct: u16) {
         self.settings.glass_pct = pct.clamp(GLASS_PCT_MIN, GLASS_PCT_MAX);
     }

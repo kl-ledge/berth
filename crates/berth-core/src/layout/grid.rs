@@ -294,7 +294,6 @@ mod tests {
     fn glass_surfaces_have_no_window_margin() {
         assert_eq!(window_margin(Surface::Opaque), SHADOW_MARGIN);
         assert_eq!(window_margin(Surface::Translucent), (0, 0, 0, 0));
-        assert_eq!(window_margin(Surface::Liquid), (0, 0, 0, 0));
     }
 
     #[test]
@@ -302,10 +301,6 @@ mod tests {
         let g = trial();
         for size in [Size::Small, Size::Wide, Size::Large] {
             let cell = Cell { col: 1, row: 2 };
-            assert_eq!(
-                g.window_rect(cell, size, Surface::Liquid),
-                g.tile_rect(cell, size)
-            );
             assert_eq!(
                 g.window_rect(cell, size, Surface::Translucent),
                 g.tile_rect(cell, size)

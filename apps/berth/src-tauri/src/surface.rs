@@ -1,5 +1,6 @@
-//! A tile or bar window's surface: Windows' glass on or off as the Surface setting asks
-//! (ADR 0004), and the bench's forced theme. Which windows wear glass, and when, is the
+//! A tile or bar window's surface: Windows' glass on or off as the « Transparence »
+//! slider asks (glass above 0, [`Settings::surface`](berth_core::settings::Settings::surface),
+//! ADR 0004), and the bench's forced theme. Which windows wear glass, and when, is the
 //! caller's decision.
 //!
 //! `BERTH_THEME_TRIAL=dark|light` forces the theme of the tiles and bars, inside Berth
@@ -176,27 +177,24 @@ pub enum Dress {
     /// user32's accent blur with no tint, as the dock's plate wears it (ADR 0007): a
     /// live blur, whether or not the window is active.
     Accent,
-    /// DWM's acrylic system backdrop, kept active (ADR 0004).
+    /// DWM's acrylic system backdrop, kept active (ADR 0004): only the fallback once
+    /// Windows refused the accent.
     Acrylic,
 }
 
-/// The dress of a tile or bar window under `surface`: the accent under translucent,
-/// the acrylic under liquid, none under opaque.
+/// The dress of a tile or bar window under `surface`: the accent under glass (the
+/// « Transparence » slider above 0), none under opaque (the slider at 0). The acrylic is
+/// only the fallback once Windows refused the accent ([`popup_dress`], [`dress`]).
 ///
 /// DWM draws the acrylic only while it takes the window for active, and the flat
 /// fallback colour otherwise. The top bar's acrylic stayed on that fallback whatever
 /// `WM_NCACTIVATE` said, and DWM drew the real blur for a frame each time what lay
-/// behind changed: over an animated wallpaper the strip blinked without end. Under the
-/// 70 % translucent tint the jump shows; under liquid's 92 % it hardly does. The accent
+/// behind changed: over an animated wallpaper the strip blinked without end. The accent
 /// does not depend on activation: on the bench it held still (2026-12-08, 0 flat frames
 /// out of 300 against 107 to 121 out of 150 with the acrylic). The owner chose it for
-/// the translucent bar and tiles, like the dock.
+/// the glass bar and tiles, like the dock.
 pub fn dress_of(surface: Surface) -> Option<Dress> {
-    match surface {
-        Surface::Opaque => None,
-        Surface::Translucent => Some(Dress::Accent),
-        Surface::Liquid => Some(Dress::Acrylic),
-    }
+    surface.is_glass().then_some(Dress::Accent)
 }
 
 /// The dress of a popup window (the context menu, the dock's preview) under `surface`:
@@ -260,15 +258,40 @@ mod tests {
     #[test]
     fn a_theme_change_dresses_glass_again_and_opaque_not() {
         assert!(theme_change_redresses(Surface::Translucent));
-        assert!(theme_change_redresses(Surface::Liquid));
         assert!(!theme_change_redresses(Surface::Opaque));
     }
 
     #[test]
-    fn translucent_wears_the_accent_and_liquid_the_acrylic() {
-        assert_eq!(dress_of(Surface::Translucent), Some(Dress::Accent));
-        assert_eq!(dress_of(Surface::Liquid), Some(Dress::Acrylic));
-        assert_eq!(dress_of(Surface::Opaque), None);
+    fn the_dress_follows_the_transparency_slider() {
+        use berth_core::settings::Settings;
+        let at = |glass_pct| {
+            dress_of(
+                Settings {
+                    glass_pct,
+                    ..Settings::default()
+                }
+                .surface(),
+            )
+        };
+        assert_eq!(at(0), None);
+        assert_eq!(at(1), Some(Dress::Accent));
+        assert_eq!(at(100), Some(Dress::Accent));
+    }
+
+    #[test]
+    fn the_acrylic_is_only_the_refusal_fallback() {
+        for surface in [Surface::Opaque, Surface::Translucent] {
+            assert_ne!(dress_of(surface), Some(Dress::Acrylic), "{surface:?}");
+            assert_ne!(
+                popup_dress(surface, false),
+                Some(Dress::Acrylic),
+                "{surface:?}"
+            );
+        }
+        assert_eq!(
+            popup_dress(Surface::Translucent, true),
+            Some(Dress::Acrylic)
+        );
     }
 
     #[test]
@@ -278,7 +301,6 @@ mod tests {
             popup_dress(Surface::Translucent, false),
             Some(Dress::Accent)
         );
-        assert_eq!(popup_dress(Surface::Liquid, false), Some(Dress::Acrylic));
         assert_eq!(
             popup_dress(Surface::Translucent, true),
             Some(Dress::Acrylic)

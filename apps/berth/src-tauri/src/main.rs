@@ -90,7 +90,6 @@ fn main() {
             commands::widgets::set_accent_custom,
             commands::widgets::set_glass_pct,
             commands::widgets::set_motion,
-            commands::widgets::set_surface,
             commands::widgets::set_widget_pct,
             commands::widgets::weather_search,
             commands::widgets::weather_set_place,

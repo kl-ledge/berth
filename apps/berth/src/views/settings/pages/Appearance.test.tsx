@@ -8,7 +8,6 @@ vi.mock("@tauri-apps/api/core", async () => {
   return { invoke: (...args: unknown[]) => invoke(...args) };
 });
 
-import { AVAILABLE_SURFACES } from "../surfaces";
 import { Appearance } from "./Appearance";
 
 beforeEach(() => {
@@ -18,30 +17,21 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-const card = (name: RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
-
-test("the three surfaces can be chosen", () => {
-  expect(AVAILABLE_SURFACES).toEqual(["opaque", "translucent", "liquid"]);
-  render(<Appearance settings={settingsWith({ surface: "opaque" })} />);
-  expect(card(/^Opaque/).getAttribute("aria-pressed")).toBe("true");
+test("one Transparence slider replaces the surface cards", () => {
+  render(<Appearance settings={settingsWith({ surface: "opaque", glassPct: 0 })} />);
   for (const name of [/^Opaque/, /^Translucide/, /^Verre liquide/]) {
-    expect(card(name).disabled).toBe(false);
-    expect(card(name).textContent).not.toContain("À l'essai sur cette machine");
+    expect(screen.queryByRole("button", { name })).toBeNull();
   }
-  fireEvent.click(card(/^Translucide/));
-  fireEvent.click(card(/^Verre liquide/));
-  fireEvent.click(card(/^Opaque/));
-  expect(callsTo("set_surface")).toEqual([{ surface: "translucent" }, { surface: "liquid" }]);
+  expect(document.querySelector(".berth-surfaces, .berth-surface")).toBeNull();
+  expect(screen.queryByText(/Verre liquide/)).toBeNull();
+  const slider = screen.getByRole("slider", { name: "Transparence" }) as HTMLInputElement;
+  expect([slider.min, slider.max, slider.step, slider.value]).toEqual(["0", "100", "5", "0"]);
+  const ends = Array.from(document.querySelectorAll(".berth-range-ends span")).map((e) => e.textContent);
+  expect(ends).toEqual(["Opaque", "Translucide"]);
 });
 
-test("an available surface sends set_surface", () => {
-  render(<Appearance settings={settingsWith({ surface: "liquid" })} />);
-  fireEvent.click(card(/^Opaque/));
-  expect(callsTo("set_surface")).toEqual([{ surface: "opaque" }]);
-});
-
-test("the caption says the surface reaches the top bar too", () => {
-  render(<Appearance settings={settingsWith({ surface: "opaque" })} />);
+test("the caption says the slider reaches the top bar too", () => {
+  render(<Appearance settings={settingsWith()} />);
   expect(screen.getByText("S'applique aux widgets et à la barre du haut.")).toBeTruthy();
 });
 
@@ -88,27 +78,28 @@ test("a note says so when the current theme's accent was adjusted", () => {
   expect(screen.queryByText("Ajustée pour rester lisible")).toBeNull();
 });
 
-test("the glass slider sends set_glass_pct and says what its ends mean", () => {
+test("the Transparence slider sends set_glass_pct", () => {
   vi.useFakeTimers();
   try {
-    render(<Appearance settings={settingsWith({ surface: "liquid", glassPct: 100 })} />);
+    render(<Appearance settings={settingsWith({ surface: "translucent", glassPct: 100 })} />);
     const slider = screen.getByRole("slider", { name: "Transparence" }) as HTMLInputElement;
     expect([slider.min, slider.max, slider.step, slider.value, slider.disabled]).toEqual(["0", "100", "5", "100", false]);
-    expect(screen.getByText("Opaque", { selector: ".berth-range-ends span" })).toBeTruthy();
-    expect(screen.getByText("Comme aujourd'hui")).toBeTruthy();
     fireEvent.change(slider, { target: { value: "60" } });
     vi.advanceTimersByTime(200);
-    expect(callsTo("set_glass_pct")).toEqual([{ pct: 60 }]);
+    fireEvent.change(slider, { target: { value: "0" } });
+    vi.advanceTimersByTime(200);
+    expect(callsTo("set_glass_pct")).toEqual([{ pct: 60 }, { pct: 0 }]);
+    expect(callsTo("set_surface")).toEqual([]);
   } finally {
     vi.useRealTimers();
   }
 });
 
-test("the glass slider is disabled under Opaque, its value kept", () => {
-  render(<Appearance settings={settingsWith({ surface: "opaque", glassPct: 40 })} />);
+test("the Transparence slider is never disabled, even at 0", () => {
+  render(<Appearance settings={settingsWith({ surface: "opaque", glassPct: 0 })} />);
   const slider = screen.getByRole("slider", { name: "Transparence" }) as HTMLInputElement;
-  expect(slider.disabled).toBe(true);
-  expect(slider.value).toBe("40");
+  expect(slider.disabled).toBe(false);
+  expect(slider.value).toBe("0");
 });
 
 test("the animations segments send set_motion, and the current one is pressed", () => {

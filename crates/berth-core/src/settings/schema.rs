@@ -102,23 +102,32 @@ pub enum DockHide {
     Always,
 }
 
-/// How widget tiles are painted.
+/// How Berth's windows are painted, derived from the « Transparence » slider
+/// ([`Settings::surface`]); never stored.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Surface {
-    /// Solid card.
+    /// Solid card: the slider at 0.
     #[default]
     Opaque,
-    /// Blurred translucent card.
+    /// Blurred translucent card: the slider above 0.
     Translucent,
-    /// Liquid-glass card.
-    Liquid,
 }
 
 impl Surface {
-    /// Whether the card is glass: Windows' acrylic behind a see-through tint.
+    /// The surface the « Transparence » slider at `glass_pct` gives: opaque at 0, glass
+    /// above.
+    pub fn of_glass_pct(glass_pct: u16) -> Surface {
+        if glass_pct == 0 {
+            Surface::Opaque
+        } else {
+            Surface::Translucent
+        }
+    }
+
+    /// Whether the card is glass: Windows' blur behind a see-through tint.
     pub fn is_glass(self) -> bool {
-        matches!(self, Surface::Translucent | Surface::Liquid)
+        self == Surface::Translucent
     }
 }
 
@@ -142,16 +151,15 @@ pub struct Place {
 pub struct Settings {
     /// Schema version of the file.
     pub version: u32,
-    /// Tile surface style.
-    pub surface: Surface,
     /// The theme of Berth's windows; Windows' own theme is never touched.
     pub theme: ThemeChoice,
     /// The accent colour of Berth's windows.
     pub accent: AccentChoice,
     /// The free colour behind the « Personnalisée » accent, as `#rrggbb`.
     pub accent_custom: String,
-    /// How see-through the glass surfaces are, within `0..=100`; 100 is today's glass, lower
-    /// is denser, never more transparent.
+    /// The « Transparence » slider, within `0..=100`: 0 is opaque (no glass), 100 the
+    /// translucent glass as it was before the slider, in between denser; never more
+    /// transparent. The only surface control: [`Settings::surface`] derives from it.
     pub glass_pct: u16,
     /// How much Berth's windows move.
     pub motion: Motion,
@@ -203,11 +211,10 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             version: SETTINGS_VERSION,
-            surface: Surface::Opaque,
             theme: ThemeChoice::Auto,
             accent: AccentChoice::Coral,
             accent_custom: DEFAULT_ACCENT_CUSTOM.to_owned(),
-            glass_pct: GLASS_PCT_MAX,
+            glass_pct: GLASS_PCT_MIN,
             motion: Motion::System,
             widget_pct: 100,
             locked: false,
@@ -235,6 +242,12 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The surface Berth's windows wear: opaque when the « Transparence » slider is at 0,
+    /// glass otherwise.
+    pub fn surface(&self) -> Surface {
+        Surface::of_glass_pct(self.glass_pct)
+    }
+
     /// Default settings with the five starter tiles on the `primary` monitor.
     pub fn first_run(primary: &MonitorId) -> Settings {
         let tiles = [
@@ -338,15 +351,35 @@ mod tests {
     fn wire_format_is_camel_case() {
         let json = serde_json::to_value(Settings::default()).unwrap();
         assert_eq!(json["widgetPct"], 100);
-        assert_eq!(json["surface"], "opaque");
+        assert!(
+            json.get("surface").is_none(),
+            "surface is derived, never written"
+        );
         assert!(json["nextId"].is_number());
     }
 
     #[test]
-    fn translucent_and_liquid_are_glass_opaque_is_not() {
+    fn translucent_is_glass_opaque_is_not() {
         assert!(!Surface::Opaque.is_glass());
         assert!(Surface::Translucent.is_glass());
-        assert!(Surface::Liquid.is_glass());
+    }
+
+    #[test]
+    fn default_settings_are_opaque() {
+        let s = Settings::default();
+        assert_eq!(s.glass_pct, 0);
+        assert_eq!(s.surface(), Surface::Opaque);
+    }
+
+    #[test]
+    fn surface_is_derived_from_glass_pct() {
+        let at = |glass_pct| Settings {
+            glass_pct,
+            ..Settings::default()
+        };
+        assert_eq!(at(0).surface(), Surface::Opaque);
+        assert_eq!(at(1).surface(), Surface::Translucent);
+        assert_eq!(at(100).surface(), Surface::Translucent);
     }
 
     #[test]
@@ -466,7 +499,6 @@ mod tests {
 
     #[test]
     fn clamp_glass_pct() {
-        assert_eq!(Settings::default().glass_pct, 100);
         let high = Settings {
             glass_pct: 150,
             ..Settings::default()

@@ -220,7 +220,7 @@ test("under glass the card sits at the window's corner, otherwise 8 px in for it
   const style = document.createElement("style");
   style.textContent = previewCss;
   document.head.append(style);
-  surface = "liquid";
+  surface = "translucent";
   render(<PreviewWindow />);
   const group = await screen.findByRole("group", { name: "Fenêtres de Google Chrome" });
   expect(getComputedStyle(group).left).toBe("8px");

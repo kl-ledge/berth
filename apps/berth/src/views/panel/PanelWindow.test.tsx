@@ -166,7 +166,7 @@ test("every panel wears the panel material and follows a surface change while it
   for (const target of [{ kind: "berthMenu" }, { kind: "tray" }, { kind: "control" }, { kind: "clock" }] as const) {
     reopen(target);
     const card = document.querySelector(".berth-panel") as HTMLElement;
-    for (const surface of ["liquid", "translucent", "opaque"]) {
+    for (const surface of ["translucent", "opaque"]) {
       const snapshot = snapshotOf(fake.bar);
       publish({ ...snapshot, settings: { ...snapshot.settings, surface } });
       await waitFor(() => expect(document.documentElement.dataset.surface).toBe(surface));
