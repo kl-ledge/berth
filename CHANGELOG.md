@@ -2,6 +2,17 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.10.0 - 2026-12-16
+
+### Features
+
+- open a clock panel from the bar's date and time (#92)
+
+### Fixes
+
+- let a maximized window be dragged by its title bar (#93)
+- fit the dock's glass to a dock of one or two icons (#91)
+
 ## 0.9.0 - 2026-12-14
 
 ### Features
