@@ -1,0 +1,125 @@
+/*
+ * How popups (menu, panel and preview windows) enter and leave, per motion level.
+ * Spec « Niveaux de mouvement » (2026-12-16), lot A §1-4; keyframes from the motion-menus mockup.
+ * Every rule keys off `data-motion` on the window root, never on the system media query.
+ * The card is the direct child of the element carrying `data-popup-phase` (before | in | out)
+ * and `data-popup-from` (pop | rise); its anchor is `--popup-ox` / `--popup-oy`, set by the hook.
+ * Glass switch (ADR 0004, bench deferred, GLASS_MOVES=no): a translucent surface only fades.
+ * Under `none` nothing in this file animates or transitions; a leaving card is hidden at once.
+ */
+
+@keyframes berth-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.95);
+  }
+}
+@keyframes berth-pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+@keyframes berth-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+@keyframes berth-sink-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+@keyframes berth-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes berth-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes berth-day-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes berth-card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+
+/* The card is measured in phase "before": invisible, unmoved, not animated. */
+:root:is([data-motion="full"], [data-motion="reduced"]) [data-popup-phase="before"] > :is(.berth-menu, .berth-panel, .berth-preview) {
+  opacity: 0;
+  transform: none;
+  animation: none;
+}
+
+/* A leaving card no longer takes the pointer, at every level. */
+[data-popup-phase="out"] > :is(.berth-menu, .berth-panel, .berth-preview) {
+  pointer-events: none;
+}
+
+/* Full: entrance. The dock's preview card also carries .berth-panel; it fades, it does not rise. */
+[data-motion="full"] [data-popup-phase="in"][data-popup-from="pop"] > :is(.berth-menu, .berth-panel):not(.berth-preview) {
+  animation: berth-pop-in var(--dur-pop) var(--ease-pop) both;
+}
+[data-motion="full"] [data-popup-phase="in"][data-popup-from="rise"] > :is(.berth-menu, .berth-panel):not(.berth-preview) {
+  animation: berth-rise-in var(--dur-pop) var(--ease-pop) both;
+}
+[data-motion="full"] [data-popup-phase="in"] > .berth-preview {
+  animation: berth-fade-in var(--dur-fade) ease-out both;
+}
+[data-motion="full"] [data-popup-phase="in"] .berth-preview-card {
+  animation: berth-card-rise var(--dur-rise) var(--ease-pop) both;
+  animation-delay: calc(var(--i, 0) * var(--cascade-card));
+}
+[data-motion="full"] [data-popup-phase="in"] .berth-clock-day {
+  animation: berth-day-in var(--dur-day) ease-out both;
+  animation-delay: calc(var(--row, 0) * var(--cascade-day));
+}
+
+/* Full: exit, 120 ms. What rose from the dock sinks back toward it. */
+[data-motion="full"] [data-popup-phase="out"][data-popup-from="pop"] > :is(.berth-menu, .berth-panel, .berth-preview) {
+  animation: berth-pop-out var(--dur-out) ease-in both;
+}
+[data-motion="full"] [data-popup-phase="out"][data-popup-from="rise"] > :is(.berth-menu, .berth-panel, .berth-preview) {
+  animation: berth-sink-out var(--dur-out) ease-in both;
+}
+
+/* Glass switch: a translucent surface fades, it does not move against the window's edge.
+   The preview cards keep their rise: they move inside the card. */
+:root[data-surface="translucent"][data-motion="full"] [data-popup-phase="in"] > :is(.berth-menu, .berth-panel):not(.berth-preview) {
+  animation: berth-fade-in var(--dur-pop) ease-out both;
+}
+:root[data-surface="translucent"][data-motion="full"] [data-popup-phase="out"] > :is(.berth-menu, .berth-panel):not(.berth-preview) {
+  animation: berth-fade-out var(--dur-out) ease-in both;
+}
+
+/* Reduced: a 150 ms fade, no movement, no cascade. */
+[data-motion="reduced"] [data-popup-phase="in"] > :is(.berth-menu, .berth-panel, .berth-preview) {
+  animation: berth-fade-in var(--dur-fade) ease-out both;
+}
+[data-motion="reduced"] [data-popup-phase="out"] > :is(.berth-menu, .berth-panel, .berth-preview) {
+  animation: berth-fade-out var(--dur-fade) ease-in both;
+}
+
+/* None: instant. A leaving card is hidden at once. */
+[data-motion="none"] [data-popup-phase="out"] > :is(.berth-menu, .berth-panel, .berth-preview) {
+  visibility: hidden;
+}
+
+/* The placement preview's look, shared by lots D and E. */
+.berth-accent-frame {
+  box-sizing: border-box;
+  border: var(--frame-stroke) solid var(--at-coral);
+  background: color-mix(in oklab, var(--at-coral) var(--frame-fill), transparent);
+  border-radius: var(--frame-radius);
+}
