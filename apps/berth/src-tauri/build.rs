@@ -24,6 +24,7 @@ fn main() {
             "show_menu",
             "close_menu",
             "popup_glass",
+            "popup_out_done",
             "open_panel",
             "show_panel",
             "close_panel",

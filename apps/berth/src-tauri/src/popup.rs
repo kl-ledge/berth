@@ -6,20 +6,51 @@
 //! only while the glass is really behind it. A refusal by Windows is tried again at the
 //! next sync; an accent refused is replaced by the acrylic until the surface changes.
 //!
+//! It also runs the show and leave protocol of the popups (spec lot A § 2, the pure part
+//! in [`motion`]): a popup asked to leave tells its view ([`POPUP_OUT_EVENT`]), which plays
+//! its exit and answers `popup_out_done`; Rust hides it then, or at the latest
+//! [`OUT_DEADLINE_MS`] after, and at once under the motion level `none`.
+//!
 //! The state is a thread-local that only the main thread reaches, like the docks'.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use std::time::Duration;
+
+use berth_core::motion::OUT_DEADLINE_MS;
 use berth_core::settings::Surface;
 use berth_shell::Corners;
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::surface::{self, popup_dress, Dress};
 use crate::{log, windows};
 
+pub mod motion;
+use motion::{Leave, PopupMotion};
+
 /// Sent to a popup window each time its glass goes on or off; the payload is a boolean.
 pub const POPUP_GLASS_EVENT: &str = "popup-glass";
+
+/// Sent to a popup's view when it is shown anew; the payload is a [`PopupShown`].
+#[allow(dead_code)] // Task 7 wires the popups to `shown`
+pub const POPUP_SHOWN_EVENT: &str = "berth://popup-shown";
+
+/// Sent to a popup's view when it is asked to leave; the payload is the leave's token.
+#[allow(dead_code)] // Task 7 wires the popups to `leave`
+pub const POPUP_OUT_EVENT: &str = "berth://popup-out";
+
+/// Where a popup's card grows from: the anchor, in physical pixels from the window's
+/// top-left, clamped inside the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PopupShown {
+    /// Pixels from the window's left edge.
+    pub x: i32,
+    /// Pixels from the window's top edge.
+    pub y: i32,
+}
 
 /// What a popup window wears, and what Windows refused it.
 #[derive(Debug, Clone, Copy)]
@@ -35,6 +66,8 @@ struct Worn {
 thread_local! {
     /// The popups' dresses by window label; main thread only.
     static POPUPS: RefCell<HashMap<String, Worn>> = RefCell::new(HashMap::new());
+    /// The popups' show and leave states; main thread only.
+    static MOTION: RefCell<PopupMotion> = RefCell::new(PopupMotion::default());
 }
 
 /// Dresses the popup window `label` as `surface` asks, if it exists and does not wear it
@@ -129,6 +162,86 @@ pub fn forget(label: &str) {
     });
 }
 
+/// The anchor `(x, y)` (screen pixels) seen from the origin of `window` `(x, y, w, h)`,
+/// clamped inside it.
+fn anchor_in(anchor: (i32, i32), window: (i32, i32, i32, i32)) -> (i32, i32) {
+    let (x, y, w, h) = window;
+    (
+        (anchor.0 - x).clamp(0, w.max(0)),
+        (anchor.1 - y).clamp(0, h.max(0)),
+    )
+}
+
+/// Records that the popup `label` is shown, at `window` `(x, y, w, h)`, with `key` naming
+/// what it shows, and tells its view where to grow from `anchor` (screen pixels) unless
+/// it already shows that. A leave in progress is cancelled. Main thread only.
+#[allow(dead_code)] // Task 7 wires the popups to it
+pub fn shown(
+    app: &AppHandle,
+    label: &str,
+    key: Option<u32>,
+    anchor: (i32, i32),
+    window: (i32, i32, i32, i32),
+) {
+    if !MOTION.with_borrow_mut(|m| m.show(label, key)) {
+        return;
+    }
+    let (x, y) = anchor_in(anchor, window);
+    if let Err(e) = app.emit_to(label, POPUP_SHOWN_EVENT, PopupShown { x, y }) {
+        log::line(&format!("popup {label}: {e}"));
+    }
+}
+
+/// Hides the popup `label` and forgets its motion state. Main thread only.
+fn hide(app: &AppHandle, label: &str) {
+    MOTION.with_borrow_mut(|m| m.hidden(label));
+    let Some(window) = app.get_webview_window(label) else {
+        return;
+    };
+    match windows::native_handle(&window) {
+        Ok(handle) => berth_shell::hide(handle),
+        Err(e) => log::line(&format!("popup {label}: {e}")),
+    }
+}
+
+/// Takes the popup `label` off: at once, or, when it is shown and the motion level moves,
+/// by asking its view to play its exit and hiding it at the view's answer or after
+/// [`OUT_DEADLINE_MS`], whichever comes first. Main thread only.
+#[allow(dead_code)] // Task 7 wires the popups to it
+pub fn leave(app: &AppHandle, label: &str) {
+    // Read before the state is borrowed: the level takes the core's lock.
+    let level = crate::motion::level(app);
+    match MOTION.with_borrow_mut(|m| m.leave(label, level)) {
+        None => {}
+        Some(Leave::HideNow) => hide(app, label),
+        Some(Leave::Animate(token)) => {
+            if let Err(e) = app.emit_to(label, POPUP_OUT_EVENT, token) {
+                log::line(&format!("popup {label}: {e}"));
+            }
+            let app = app.clone();
+            let label = label.to_owned();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(OUT_DEADLINE_MS.into())).await;
+                windows::later(&app, "popup", move |app| out_done(app, &label, token));
+            });
+        }
+    }
+}
+
+/// The view of `label` finished the exit of leave `token`, or the deadline came: hides the
+/// popup if that leave is still the current one. Main thread only.
+pub fn out_done(app: &AppHandle, label: &str, token: u32) {
+    if MOTION.with_borrow_mut(|m| m.finish(label, token)) {
+        hide(app, label);
+    }
+}
+
+/// Whether the popup `label` is leaving now. Main thread only.
+#[allow(dead_code)] // Task 7 wires the popups to it
+pub fn leaving(label: &str) -> bool {
+    MOTION.with_borrow(|m| m.leaving(label))
+}
+
 /// The windows dressed here: the menu, the preview, the bar's panel and the settings.
 const LABELS: [&str; 4] = [
     crate::menu::LABEL,
@@ -157,6 +270,13 @@ pub fn current_surface(app: &AppHandle) -> Surface {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_anchor_is_inside_the_window() {
+        assert_eq!(anchor_in((150, 40), (100, 30, 200, 100)), (50, 10));
+        assert_eq!(anchor_in((50, 40), (100, 30, 200, 100)), (0, 10));
+        assert_eq!(anchor_in((150, 500), (100, 30, 200, 100)), (50, 100));
+    }
 
     #[test]
     fn the_settings_window_wears_the_popups_glass() {

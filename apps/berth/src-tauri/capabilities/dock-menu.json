@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "dock-menu",
-  "description": "The menu window, for the menu of a dock app: its windows, a new window, the separator after it, its pin and closing it.",
+  "description": "The menu window, for the menu of a dock app: its windows, a new window, the separator after it, its pin and closing it, and the end of its exit.",
   "windows": ["menu"],
   "permissions": [
     "allow-dock-click",
@@ -9,6 +9,7 @@
     "allow-dock-separator",
     "allow-dock-windows",
     "allow-dock-activate-window",
-    "allow-dock-close"
+    "allow-dock-close",
+    "allow-popup-out-done"
   ]
 }

@@ -102,6 +102,7 @@ fn main() {
             commands::menu::show_menu,
             commands::menu::close_menu,
             commands::menu::popup_glass,
+            commands::menu::popup_out_done,
             commands::panel::open_panel,
             commands::panel::show_panel,
             commands::panel::close_panel,

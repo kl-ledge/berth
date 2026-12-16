@@ -172,3 +172,12 @@ Status: built on `feat/customization` (spec § 8), decided by the owner, not yet
 - **Decision: the settings window wears the glass.** Spec § 7 kept the settings opaque; the owner wants « toutes les fenêtres ». The settings window is dressed by `popup.rs` like the popups (at its creation and at every sync, accent blur with DWM's round corner, acrylic once Windows refused it), its view marks `data-surface` and `data-glass`, and the card takes DWM's 8 px corner under glass.
 - **Consequences.** The pages Réseau, Bluetooth, Son, Mélangeur and Notifications opened from the control center are Windows' Settings app (`ms-settings:`): Berth cannot dress them. `useRootSurface` now runs before the paint, so a window no longer paints one solid frame before its glass.
 - **To measure.** The secondary ink of a menu, a panel, the preview, the search and the settings over a white and a black window, both themes, at « Transparence » 100.
+
+## Leaving popups (2026-12-16, motion lot A)
+
+Status: built on `feat/motion-menus` (spec lot A § 2), not yet seen by the owner.
+
+- **Decision: the view plays its exit, Rust hides.** A popup asked to leave (`popup::leave`) is not hidden at once: Rust sends `berth://popup-out` with a token, the view plays its exit and answers `popup_out_done(token)`, and Rust hides the window then, or at the latest 160 ms (`OUT_DEADLINE_MS`) after asking, whichever comes first. Under the motion level `none`, and for a popup not shown, Rust hides at once and sends nothing.
+- **Decision: tokens, not timers alone.** Each leave takes a fresh token (`popup/motion.rs`). A popup shown again during its leave cancels it, and the old leave's deadline or a late `popup_out_done` then hides nothing, since only the current token hides. A leaving popup asked to leave again keeps its first token.
+- **Decision: the view is told where it opens.** `popup::shown` sends `berth://popup-shown` with the anchor, in physical pixels from the window's top-left and clamped inside it, only when the view must know: it was hidden or leaving, the opening has no key, or the key changed.
+- **Consequences.** `popup_out_done` is granted to the windows that call it only (`menu` through `dock-menu.json`, `panel`, `preview`), never through `default.json`.

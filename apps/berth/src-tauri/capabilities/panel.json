@@ -8,6 +8,7 @@
     "core:event:allow-unlisten",
     "allow-get-snapshot",
     "allow-popup-glass",
+    "allow-popup-out-done",
     "allow-show-panel",
     "allow-close-panel",
     "allow-walk-panel",
