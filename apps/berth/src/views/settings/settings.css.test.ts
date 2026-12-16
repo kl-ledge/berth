@@ -82,3 +82,12 @@ test("the accent button wins over the window's button reset", () => {
   expect(rule).toContain("font-weight: 600");
   expect(body(".berth-accent-button", pagesCss)).toBe("");
 });
+
+test("the snap preview is the placement preview's frame, in the accent", () => {
+  const frame = body(".berth-snap-frame", pagesCss);
+  expect(frame).toContain("border: var(--frame-stroke) solid var(--at-coral)");
+  expect(frame).toContain("color-mix(in oklab, var(--at-coral) var(--frame-fill), transparent)");
+  expect(body('[data-motion="full"] .berth-snap-frame', pagesCss)).toContain("var(--dur-resize");
+  expect(body(".berth-snap", pagesCss)).toContain("var(--set-wall)");
+  expect(pagesCss).not.toContain("prefers-reduced-motion");
+});

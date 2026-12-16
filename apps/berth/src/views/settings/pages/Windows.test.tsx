@@ -9,6 +9,7 @@ vi.mock("@tauri-apps/api/core", async () => {
 });
 
 import { Windows } from "./Windows";
+import { snapInset } from "./SnapPreview";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -81,4 +82,20 @@ test("AltGr is said never to be taken, and nothing is named as already used", ()
 test("the Ctrl drop zones are told", () => {
   render(<Windows settings={settingsWith()} />);
   expect(screen.getByText("Ctrl maintenu pendant le glisser affiche les zones où poser la fenêtre.")).toBeTruthy();
+});
+
+test("snapInset places the frame in the 92 px drawing", () => {
+  expect(snapInset(10)).toEqual({ inset: 11, middle: 5 });
+  expect(snapInset(0)).toEqual({ inset: 6, middle: 0 });
+});
+
+test("the snap preview follows the margin", () => {
+  const { container, rerender } = render(<Windows settings={settingsWith({ windowGap: 10 })} />);
+  const frame = () => container.querySelector(".berth-snap-frame") as HTMLElement;
+  expect([frame().style.left, frame().style.top, frame().style.bottom, frame().style.right]).toEqual(["11px", "11px", "11px", "calc(50% + 5px)"]);
+  rerender(<Windows settings={settingsWith({ windowGap: 24 })} />);
+  expect([frame().style.left, frame().style.right]).toEqual(["18px", "calc(50% + 12px)"]);
+  expect(container.querySelector(".berth-snap")?.getAttribute("aria-hidden")).toBe("true");
+  expect(screen.getByText("Aperçu d'aimantation")).toBeTruthy();
+  expect(screen.getByText("Cadre et fond transparent dans la couleur principale.")).toBeTruthy();
 });
