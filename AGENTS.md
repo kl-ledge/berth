@@ -85,7 +85,7 @@ The root `package.json` scripts are `new-widget`, `release-version`, `format` an
 These boundaries are already how the code is split. Do not blur them.
 
 1. One process owns the truth. React state is a rendering of the snapshot, not a second model.
-2. Data flows one way. Rust publishes a snapshot (`berth://snapshot`, also `get_snapshot`). The view sends an intent (`widget_add`, `set_locked`, …) through `apps/berth/src/lib/ipc.ts`.
+2. Data flows one way. Rust publishes a snapshot (`berth://snapshot`, also `get_snapshot`). The view sends an intent (`widget_remove`, `set_locked`, …) through `apps/berth/src/lib/ipc.ts`.
 3. `unsafe` and Win32 stay in `berth-shell`, behind a safe API. Nowhere else.
 4. `berth-core` must stay free of Windows, Tauri, and the network. It is tested on Linux.
 5. A Tauri command validates, calls the core (usually `app::intent`), and returns. No layout or policy inside the command.

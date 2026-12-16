@@ -85,7 +85,6 @@ fn main() {
             commands::check_for_update,
             commands::install_update,
             commands::widgets::widget_grab,
-            commands::widgets::widget_add,
             commands::widgets::widget_remove,
             commands::widgets::widget_resize,
             commands::widgets::widget_duplicate,

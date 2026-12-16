@@ -8,7 +8,6 @@
     "core:event:allow-unlisten",
     "allow-get-snapshot",
     "allow-widget-grab",
-    "allow-widget-add",
     "allow-widget-remove",
     "allow-widget-resize",
     "allow-set-locked",

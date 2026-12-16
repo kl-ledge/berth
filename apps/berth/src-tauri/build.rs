@@ -4,7 +4,6 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "get_snapshot",
             "widget_grab",
-            "widget_add",
             "widget_remove",
             "widget_resize",
             "widget_duplicate",

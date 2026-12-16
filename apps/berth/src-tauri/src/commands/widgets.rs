@@ -2,7 +2,7 @@
 
 use berth_core::appearance::accent::AccentChoice;
 use berth_core::core::Refusal;
-use berth_core::layout::{InstanceId, Size, WidgetKind};
+use berth_core::layout::{InstanceId, Size};
 use berth_core::settings::{Motion, Place, ThemeChoice};
 use berth_shell::MediaWatcher;
 use serde::Serialize;
@@ -28,13 +28,6 @@ pub enum SearchError {
 #[tauri::command]
 pub async fn widget_grab(app: AppHandle, id: InstanceId) -> Result<(), Refusal> {
     drag::grab(&app, id)
-}
-
-/// Adds a tile at the first free cell of the primary monitor.
-#[tauri::command]
-pub async fn widget_add(app: AppHandle, kind: String, size: Size) -> Result<InstanceId, Refusal> {
-    let kind = WidgetKind::parse(&kind).ok_or(Refusal::BadKind)?;
-    app::intent(&app, |core| core.add(kind, size, None))
 }
 
 /// Removes tile `id`.

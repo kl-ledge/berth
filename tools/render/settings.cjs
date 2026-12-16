@@ -83,7 +83,6 @@ const snapshotFor = (shot) => {
           invoke: async (cmd, args) => {
             if (cmd === "get_snapshot") return snap;
             if (cmd === "weather_search") return args.query.startsWith("Pa") ? results : [];
-            if (cmd === "widget_add") throw "noRoom";
             return null;
           },
         };

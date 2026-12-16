@@ -226,8 +226,6 @@ export const intents = {
   getSnapshot: () => invoke<unknown>("get_snapshot") as Promise<Snapshot>,
   /** Starts dragging tile `id` with the cursor. */
   grab: (id: number) => invoke<void>("widget_grab", { id }),
-  /** Adds a tile at the first free cell; resolves to its id. */
-  add: (kind: WidgetKind, size: WidgetSize) => invoke<number>("widget_add", { kind, size }),
   /** Removes tile `id`. */
   remove: (id: number) => invoke<void>("widget_remove", { id }),
   /** Duplicates tile `id` (same kind and size, on its screen); resolves to the copy's id, which flies in from the original. */
