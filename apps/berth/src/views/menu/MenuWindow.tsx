@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { intents, type MenuTarget } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
 import { glassRadius, POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
@@ -87,6 +87,11 @@ export function MenuWindow({ target }: { target: MenuTarget }) {
   );
   const motion = usePopupMotion(FROM[opening.target.kind], card);
   const { reset } = motion;
+  // The phase, read by the show below without re-running it when the card enters or leaves.
+  const phase = useRef(motion.phase);
+  useLayoutEffect(() => {
+    phase.current = motion.phase;
+  }, [motion.phase]);
 
   useEffect(() => {
     let live = true;
@@ -111,7 +116,8 @@ export function MenuWindow({ target }: { target: MenuTarget }) {
   const final = drawn !== null && (drawn.instant || ready === opening.count);
 
   useEffect(() => {
-    if (!final || !listening || !motion.listening) return;
+    // Only an untransformed card is measured: one already in keeps the size it was shown at.
+    if (!final || !listening || !motion.listening || phase.current !== "before") return;
     const card = frame.current?.firstElementChild?.getBoundingClientRect();
     const size = { width: Math.ceil(card?.width ?? 0), height: Math.ceil(card?.height ?? 0) };
     void intents.showMenu(opening.target, size).catch((error: unknown) => console.error("show_menu failed", error));

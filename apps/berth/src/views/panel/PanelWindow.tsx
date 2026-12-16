@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { intents, type CardSize, type PanelClose } from "../../lib/ipc";
 import { glassRadius, POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
@@ -104,15 +104,22 @@ export function PanelWindow({ opening: first }: { opening: PanelOpening }) {
   }, [reset]);
 
   const { count } = opening;
-  // The panel's own close: the state changes at once, the card plays its exit.
+  // The opening already closed, read by a close that comes during the exit (a press on the leaving card).
+  const closedNow = useRef(closed);
+  useLayoutEffect(() => {
+    closedNow.current = closed;
+  }, [closed]);
+  // The panel's own close: the state changes at once, the card plays its exit. Once only.
   const off = useCallback(() => {
+    if (closedNow.current === count) return false;
+    closedNow.current = count;
     setClosed(count);
     leave();
+    return true;
   }, [count, leave]);
   const close = useCallback(
     (choice: PanelClose) => {
-      off();
-      send("close_panel", intents.closePanel(choice, count));
+      if (off()) send("close_panel", intents.closePanel(choice, count));
     },
     [count, off],
   );
@@ -120,7 +127,7 @@ export function PanelWindow({ opening: first }: { opening: PanelOpening }) {
     () => ({
       dismiss: () => close("dismiss"),
       page: () => close("page"),
-      chosen: off,
+      chosen: () => void off(),
       walk: (step) => send("walk_panel", intents.walkPanel(step)),
       ready: () => setReady(count),
     }),

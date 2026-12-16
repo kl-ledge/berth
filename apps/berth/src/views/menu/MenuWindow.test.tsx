@@ -209,3 +209,15 @@ test("asks to be shown only once it listens for Rust's shown and out events too"
   await act(async () => ready());
   await waitFor(() => expect(shows()).toBe(1));
 });
+
+test("a card already in is not measured again while it stays", async () => {
+  render(<MenuWindow target={tile(3)} />);
+  await waitFor(() => expect(shows()).toBe(1));
+  act(() => handlers.get("berth://popup-shown")?.({ payload: { x: 10, y: 4 } }));
+  // The tile goes and comes back while its menu is up: the scaled card is not measured.
+  act(() => handlers.get("berth://snapshot")?.({ payload: { ...fixture, tiles: [] } }));
+  act(() => handlers.get("berth://snapshot")?.({ payload: fixture }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.getByRole("menu", { name: "Menu du widget" })).toBeTruthy();
+  expect(shows()).toBe(1);
+});

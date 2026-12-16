@@ -114,3 +114,21 @@ test("the volume gauge eases only under full and never while held", () => {
   expect(slider).toMatch(/@property --v\s*\{[^}]*syntax: "<number>"/);
   expect(slider).toMatch(/\[data-motion="full"\] \.berth-cc-slider:not\(\[data-held="true"\]\)\s*\{[^}]*transition: --v var\(--dur-pop\) ease-out/);
 });
+
+test("every popup phase rule also reaches the tray list's panel through its wrapper", () => {
+  const phased = rules(motion).filter(([sel]) => /\[data-popup-phase[^\]]*\] > :is\(/.test(sel));
+  expect(phased.length).toBeGreaterThan(0);
+  for (const [sel] of phased) {
+    const prefixes = sel.split(/,(?![^(]*\))/).map((part) => part.trim().split(" > :is(")[0] ?? "");
+    for (const prefix of prefixes.filter((p) => !p.endsWith("> .berth-tray-list > .berth-panel"))) {
+      expect(sel).toContain(`${prefix} > .berth-tray-list > .berth-panel`);
+    }
+  }
+});
+
+test("a card grows from its anchor", () => {
+  const origin = rules(motion).find(([, body]) => body.includes("transform-origin"));
+  expect(origin?.[1]).toContain("transform-origin: var(--popup-ox, 50%) var(--popup-oy, 0);");
+  expect(origin?.[0]).toContain("[data-popup-phase] > :is(.berth-menu, .berth-panel, .berth-preview)");
+  expect(origin?.[0]).toContain("[data-popup-phase] > .berth-tray-list > .berth-panel");
+});
