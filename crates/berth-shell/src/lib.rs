@@ -220,8 +220,8 @@ pub use total_commander::total_commander_exe;
 pub use tray::{TrayClick, TrayEvent, TrayHost, TrayIconId, TrayIconInfo};
 #[cfg(windows)]
 pub use window_actions::{
-    act, activate, app_windows, is_maximized, is_minimized, sibling_windows, AppWindow,
-    WindowAction,
+    act, activate, app_windows, is_maximized, is_minimized, is_shell_helper, sibling_windows,
+    AppWindow, WindowAction,
 };
 #[cfg(windows)]
 pub use window_place::{move_window, placeable, restore_and_wait, window_geometry, WindowGeometry};

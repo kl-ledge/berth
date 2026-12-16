@@ -9,6 +9,7 @@ use windows::Win32::UI::WindowsAndMessaging::GetShellWindow;
 
 use crate::focus::window_process;
 use crate::fullscreen::class_name;
+use crate::process::image_path;
 use crate::WindowHandle;
 
 /// The classes of the shell's own windows: the desktop (`Progman`, `WorkerW`) and the
@@ -38,6 +39,28 @@ pub(super) fn listed_class(class: &str, explorer: bool) -> bool {
     } else {
         !is_shell_class(class)
     }
+}
+
+/// The windows of explorer.exe that are File Explorer's when in front: its folders, a copy
+/// in progress and its dialogs (a Properties sheet).
+const EXPLORER_FRONT_CLASSES: [&str; 3] = [FOLDER_CLASS, "OperationStatusWindow", "#32770"];
+
+/// Whether a window of class `class` stands for its application when it is in front. Of
+/// explorer.exe's (`explorer`), only File Explorer's own do: an allow-list, since the
+/// helper windows of the shell that take the foreground for a moment (the switch of
+/// virtual desktop, Alt+Tab, the taskbar) are many and change with Windows.
+pub(super) fn fronts_an_app(class: &str, explorer: bool) -> bool {
+    !explorer || EXPLORER_FRONT_CLASSES.contains(&class)
+}
+
+/// Whether `window` is one of the shell's helper windows, such as the one that takes the
+/// foreground during a switch of virtual desktop: in front, it is no application's. The
+/// desktop counts too; see [`crate::is_desktop`] to tell it apart.
+pub fn is_shell_helper(window: WindowHandle) -> bool {
+    let explorer = window_process(window)
+        .and_then(image_path)
+        .is_some_and(|path| is_explorer(&path));
+    !fronts_an_app(&class_name(window.hwnd()), explorer)
 }
 
 /// Whether `path` is File Explorer's executable, explorer.exe.

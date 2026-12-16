@@ -73,3 +73,21 @@ fn a_stale_window_choice_still_closes_the_panel() {
     let window = WindowHandle(0x42);
     assert_eq!(activation_choice(Some(window)), Choice::Activate(window));
 }
+
+#[test]
+fn a_window_in_front_whose_event_never_came_is_noticed() {
+    // After a switch of virtual desktop, the window in front may not be the last one the
+    // foreground events named.
+    let mut a = Active::default();
+    a.record(Some(EDITOR), info(7, "Editor", None), false);
+    assert!(a.missed(Some((BROWSER, false))));
+    assert!(!a.missed(Some((EDITOR, false))));
+}
+
+#[test]
+fn a_berth_window_or_none_in_front_is_no_missed_change() {
+    let mut a = Active::default();
+    a.record(Some(EDITOR), info(7, "Editor", None), false);
+    assert!(!a.missed(Some((BROWSER, true))));
+    assert!(!a.missed(None));
+}

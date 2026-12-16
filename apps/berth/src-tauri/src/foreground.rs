@@ -3,9 +3,10 @@
 //!
 //! Only windows of other programs count: when one of Berth's windows takes the foreground
 //! (a bar panel, the tile menu), the application before it stays the active one. The
-//! desktop means no application. The [`AppInfo`] is read by the caller's thread (the event
-//! listener's) without any lock, then stored under the [`ActiveState`] lock, inside which
-//! the core lock is taken for `set_active_app`.
+//! desktop means no application, and the shell's helper windows (the switch of virtual
+//! desktop, Alt+Tab) leave the application before them the active one. The [`AppInfo`] is
+//! read by the caller's thread (the event listener's) without any lock, then stored under
+//! the [`ActiveState`] lock, inside which the core lock is taken for `set_active_app`.
 //!
 //! Window ids handed to the view come from the last [`windows`] list, never a raw handle:
 //! the view cannot name a window it was not offered.
@@ -99,6 +100,12 @@ impl Active {
         })
     }
 
+    /// Whether `front`, the window in front now (and whether it is Berth's), is another
+    /// window than the one recorded.
+    fn missed(&self, front: Option<(WindowHandle, bool)>) -> bool {
+        front.is_some_and(|(window, own)| !own && self.window != Some(window))
+    }
+
     /// Makes `png` the icon, encoding it only when its bytes changed; returns its id.
     fn keep_icon(&mut self, png: &[u8]) -> String {
         let id = png_id(png);
@@ -138,7 +145,13 @@ impl ActiveState {
 
 /// A window of another program came to the foreground; `desktop` when it is the desktop.
 /// Reads the owning application on the calling thread, which should not be the main one.
+///
+/// A helper window of the shell, or a window already gone, changes nothing: the window that
+/// follows it is named by its own event, or by [`recheck`].
 pub fn foreign(app: &AppHandle, window: WindowHandle, desktop: bool) {
+    if !desktop && !counts(window) {
+        return;
+    }
     let info = if desktop {
         None
     } else {
@@ -147,12 +160,32 @@ pub fn foreign(app: &AppHandle, window: WindowHandle, desktop: bool) {
     store(app, (!desktop).then_some(window), info, false);
 }
 
+/// Whether `window`, not the desktop, can stand for an application.
+fn counts(window: WindowHandle) -> bool {
+    berth_shell::is_window(window) && !berth_shell::is_shell_helper(window)
+}
+
+/// Reads the window in front again when the list of windows changed, as the dock does: a
+/// switch of virtual desktop may put a window in front that no foreground event named.
+/// Same thread as [`foreign`].
+pub fn recheck(app: &AppHandle) {
+    let front = berth_shell::foreground_window();
+    let front = front.map(|w| (w, berth_shell::is_own_window(w)));
+    let missed = app.state::<ActiveState>().record().missed(front);
+    if let Some((window, _)) = front.filter(|_| missed) {
+        foreign(app, window, berth_shell::is_desktop(window));
+    }
+}
+
 /// Reads the window in front at start, on a thread of its own, like [`foreign`]; a
 /// foreground change seen meanwhile wins.
 pub fn start(app: &AppHandle, window: WindowHandle) {
     let handle = app.clone();
     std::thread::spawn(move || {
         let desktop = berth_shell::is_desktop(window);
+        if !desktop && !counts(window) {
+            return;
+        }
         let info = (!desktop).then(|| berth_shell::app_info(window)).flatten();
         store(&handle, (!desktop).then_some(window), info, true);
     });
