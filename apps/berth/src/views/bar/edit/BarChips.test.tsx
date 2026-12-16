@@ -1,0 +1,223 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { PanelTarget, WidgetKind } from "../../../lib/snapshot";
+import { fake, renderBar, resetFake, sentBy, snapshotOf, withPanel } from "../testing";
+
+type Handler = (event: { payload: unknown }) => void;
+let pushSnapshot: Handler | undefined;
+const invoke = vi.fn();
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (_name: string, handler: Handler) => {
+    pushSnapshot = handler;
+    return Promise.resolve(() => undefined);
+  },
+}));
+vi.mock("@tauri-apps/api/webviewWindow", () => ({
+  getCurrentWebviewWindow: () => ({ listen: () => Promise.resolve(() => undefined) }),
+}));
+
+/** The editor's target. */
+const EDIT: PanelTarget = { kind: "barEdit" };
+
+/** Where the browser lays the chips and the zone out, in viewport px, at zoom 1. */
+const RECTS: Record<string, [number, number]> = { music: [0, 210], system: [218, 368], network: [376, 476], zone: [0, 400] };
+
+/** A box from `left` to `right`, 24 px high. */
+const box = (left: number, right: number) =>
+  ({ x: left, y: 4, left, top: 4, right, bottom: 28, width: right - left, height: 24, toJSON: () => ({}) }) as DOMRect;
+
+beforeEach(() => {
+  resetFake(invoke);
+  fake.bar = withPanel(EDIT);
+  fake.barWidgets = ["music", "system"];
+  document.documentElement.dataset.motion = "full";
+  Element.prototype.setPointerCapture = () => undefined;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const key = this.classList.contains("berth-bar-widgets") ? "zone" : (this.dataset.kind ?? "");
+    const rect = RECTS[key];
+    return rect ? box(rect[0], rect[1]) : box(0, 0);
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+/** The bar's widget zone. */
+const zone = () => screen.getByRole("group", { name: "Widgets de la barre" });
+/** The chips, in the order they are drawn. */
+const chips = () => [...document.querySelectorAll<HTMLElement>(".berth-chip")];
+/** The chip of `kind`. */
+const chip = (kind: string) => document.querySelector<HTMLElement>(`.berth-chip[data-kind="${kind}"]`) as HTMLElement;
+/** The `set_bar_widgets` calls so far. */
+const setCalls = () => sentBy(invoke).filter((call) => call[0] === "set_bar_widgets");
+/** Rust publishes the bar of {@link fake} with these widgets. */
+const publish = (barWidgets: WidgetKind[], bar = fake.bar) =>
+  act(() => {
+    fake.barWidgets = barWidgets;
+    pushSnapshot?.({ payload: snapshotOf(bar) });
+  });
+
+/** Presses the music chip at `x`, then moves the pointer through `to`. */
+function drag(x: number, to: number[]) {
+  fireEvent.pointerDown(chip("music"), { button: 0, pointerId: 1, clientX: x, clientY: 16 });
+  for (const at of to) fireEvent.pointerMove(chip("music"), { pointerId: 1, buttons: 1, clientX: at, clientY: 16 });
+}
+
+test("while the editor is open the widgets become chips in a dashed zone", async () => {
+  await renderBar();
+  const group = zone();
+  expect(group.getAttribute("data-editing")).toBe("on");
+  expect(group.hasAttribute("data-keeps-popup")).toBe(true);
+  expect(chips().map((item) => item.dataset.kind)).toEqual(["music", "system"]);
+  expect(within(group).getByRole("button", { name: "Retirer Musique" })).toBeTruthy();
+  expect(within(group).getByRole("button", { name: "Retirer Système" })).toBeTruthy();
+  expect(group.querySelector("[aria-haspopup]")).toBeNull();
+  expect(group.querySelector(".berth-bar-rule")).toBeNull();
+});
+
+test("music with nothing playing is a chip with its name", async () => {
+  await renderBar();
+  expect(within(chip("music")).getByText("Musique")).toBeTruthy();
+});
+
+test("another bar's editor leaves this bar as it is", async () => {
+  fake.bar = { ...fake.bar, panel: { monitor: "other", target: EDIT } };
+  fake.barWidgets = ["network", "system"];
+  await renderBar();
+  const group = zone();
+  expect(group.hasAttribute("data-editing")).toBe(false);
+  expect(chips()).toHaveLength(0);
+  expect(within(group).getByRole("group", { name: "Réseau" })).toBeTruthy();
+  expect(within(group).getByRole("group", { name: "Système" })).toBeTruthy();
+});
+
+test("the empty bar shows the zone alone", async () => {
+  fake.barWidgets = [];
+  await renderBar();
+  expect(zone().getAttribute("data-editing")).toBe("on");
+  expect(chips()).toHaveLength(0);
+  expect(document.querySelector(".berth-bar")?.getAttribute("data-widgets")).toBe("on");
+});
+
+test("a press on a chip or its × does not close the editor, a press elsewhere on the strip does", async () => {
+  await renderBar();
+  fireEvent.pointerDown(chip("music"), { button: 0, pointerId: 1, clientX: 10 });
+  fireEvent.pointerUp(chip("music"), { button: 0, pointerId: 1, clientX: 10 });
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Retirer Système" }), { button: 0 });
+  fireEvent.pointerDown(zone(), { button: 0 });
+  expect(sentBy(invoke).filter((call) => call[0] === "close_panel")).toEqual([]);
+  fireEvent.pointerDown(document.querySelector(".berth-bar") as HTMLElement, { button: 0 });
+  expect(sentBy(invoke).filter((call) => call[0] === "close_panel")).toEqual([["close_panel", { choice: "dismiss" }]]);
+});
+
+test("× removes the widget at once", async () => {
+  await renderBar();
+  vi.useFakeTimers();
+  fireEvent.click(screen.getByRole("button", { name: "Retirer Musique" }));
+  expect(setCalls()).toEqual([["set_bar_widgets", { kinds: ["system"] }]]);
+});
+
+test("dragging a chip past its neighbour's centre sends one new order on release", async () => {
+  await renderBar();
+  drag(100, [150, 300, 310]);
+  expect(setCalls()).toEqual([]);
+  fireEvent.pointerUp(chip("music"), { pointerId: 1, clientX: 310 });
+  expect(setCalls()).toEqual([["set_bar_widgets", { kinds: ["system", "music"] }]]);
+});
+
+test("a drop in place sends nothing", async () => {
+  await renderBar();
+  drag(100, [120]);
+  fireEvent.pointerUp(chip("music"), { pointerId: 1, clientX: 120 });
+  expect(setCalls()).toEqual([]);
+});
+
+test("a cancelled drag sends nothing and puts the chips back", async () => {
+  await renderBar();
+  drag(100, [300]);
+  expect(chips().map((item) => item.dataset.kind)).toEqual(["system", "music"]);
+  fireEvent.pointerCancel(chip("music"), { pointerId: 1 });
+  expect(setCalls()).toEqual([]);
+  expect(chips().map((item) => item.dataset.kind)).toEqual(["music", "system"]);
+});
+
+test("the dragged chip is lifted over the ghost of its slot", async () => {
+  await renderBar();
+  drag(100, [150]);
+  expect(chip("music").hasAttribute("data-dragging")).toBe(true);
+  const ghosts = document.querySelectorAll<HTMLElement>(".berth-chip-ghost");
+  expect(ghosts).toHaveLength(1);
+  expect(ghosts[0]?.style.width).toBe("210px");
+  fireEvent.pointerUp(chip("music"), { pointerId: 1, clientX: 150 });
+  expect(chip("music").hasAttribute("data-dragging")).toBe(false);
+  expect(document.querySelector(".berth-chip-ghost")).toBeNull();
+});
+
+test("an unknown kind in the settings survives a drag", async () => {
+  fake.barWidgets = ["music", "system", "future-kind" as WidgetKind];
+  await renderBar();
+  drag(100, [150, 300, 310]);
+  fireEvent.pointerUp(chip("music"), { pointerId: 1, clientX: 310 });
+  expect(setCalls()).toEqual([["set_bar_widgets", { kinds: ["system", "music", "future-kind"] }]]);
+});
+
+test("the editor closing, for whatever reason, returns the bar to normal", async () => {
+  fake.barWidgets = ["network", "system"];
+  RECTS.network = [0, 210];
+  try {
+    await renderBar();
+    fireEvent.pointerDown(chip("network"), { button: 0, pointerId: 1, clientX: 100 });
+    fireEvent.pointerMove(chip("network"), { pointerId: 1, buttons: 1, clientX: 300 });
+    expect(document.querySelector(".berth-chip-ghost")).not.toBeNull();
+    for (const bar of [withPanel(null), withPanel({ kind: "clock" }), { ...fake.bar, panel: { monitor: "other", target: EDIT } }]) {
+      publish(["network", "system"], withPanel(EDIT));
+      publish(["network", "system"], bar);
+      expect(zone().hasAttribute("data-editing")).toBe(false);
+      expect(document.querySelector(".berth-chip, .berth-chip-ghost, [data-dragging]")).toBeNull();
+      expect(within(zone()).getByRole("group", { name: "Réseau" })).toBeTruthy();
+    }
+    publish(["network", "system"], withPanel(EDIT));
+    expect(document.querySelector(".berth-chip-ghost, [data-dragging]")).toBeNull();
+    expect(chips().map((item) => item.dataset.kind)).toEqual(["network", "system"]);
+    expect(setCalls()).toEqual([]);
+  } finally {
+    RECTS.network = [376, 476];
+  }
+});
+
+test("a widget added from the drawer arrives, under full only", async () => {
+  await renderBar();
+  vi.useFakeTimers();
+  publish(["music", "system", "network"]);
+  expect(chip("network").hasAttribute("data-born")).toBe(true);
+  expect(chip("music").hasAttribute("data-born")).toBe(false);
+  act(() => vi.advanceTimersByTime(380));
+  expect(chip("network").hasAttribute("data-born")).toBe(false);
+
+  publish(["music", "system"]);
+  document.documentElement.dataset.motion = "none";
+  publish(["music", "system", "network"]);
+  expect(chip("network").hasAttribute("data-born")).toBe(false);
+});
+
+test("a removed chip shrinks in place, under full only", async () => {
+  await renderBar();
+  vi.useFakeTimers();
+  fireEvent.click(screen.getByRole("button", { name: "Retirer Musique" }));
+  publish(["system"]);
+  expect(chips().map((item) => item.dataset.kind)).toEqual(["music", "system"]);
+  expect(chip("music").hasAttribute("data-leaving")).toBe(true);
+  act(() => vi.advanceTimersByTime(160));
+  expect(chips().map((item) => item.dataset.kind)).toEqual(["system"]);
+
+  publish(["music", "system"]);
+  document.documentElement.dataset.motion = "none";
+  fireEvent.click(screen.getByRole("button", { name: "Retirer Musique" }));
+  publish(["system"]);
+  expect(chips().map((item) => item.dataset.kind)).toEqual(["system"]);
+});

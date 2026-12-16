@@ -1,0 +1,149 @@
+import { useRef, useState, type PointerEvent } from "react";
+import { clampLeft, previewOrder, sameOrder, slots } from "./reorder";
+
+/** The gap between two chips, in CSS px before the strip's zoom (`.berth-bar-widgets[data-editing]`). */
+export const CHIP_GAP = 8;
+
+/** How far the pointer goes before a press becomes a drag, in px, as the tray's drags. */
+const DRAG_THRESHOLD = 4;
+
+/** The chip being dragged, as the zone draws it. */
+export interface ChipDrag {
+  /** The dragged chip's kind. */
+  kind: string;
+  /** How far the chip is drawn from its slot, in the strip's unzoomed px. */
+  dx: number;
+  /** The slot's left edge from the zone's padding edge, in unzoomed px: where the ghost lies. */
+  ghostLeft: number;
+  /** The chip's width, in unzoomed px. */
+  width: number;
+}
+
+/** What {@link useChipDrag} needs. */
+export interface ChipDragOptions {
+  /** The chips' kinds in the settings' order. */
+  order: readonly string[];
+  /** The strip's zoom (`barPct / 100`). */
+  zoom: number;
+  /** Called once on a release that changed the order, with the new order. */
+  onDrop: (order: string[]) => void;
+}
+
+/** The pointer handlers of one chip. */
+export interface ChipHandlers {
+  onPointerDown: (event: PointerEvent<HTMLElement>) => void;
+  onPointerMove: (event: PointerEvent<HTMLElement>) => void;
+  onPointerUp: (event: PointerEvent<HTMLElement>) => void;
+  onPointerCancel: (event: PointerEvent<HTMLElement>) => void;
+}
+
+/** What a press measured, kept until the release. */
+interface Press {
+  kind: string;
+  pointerId: number;
+  startX: number;
+  grab: number;
+  widths: Record<string, number>;
+  start: number;
+  zone: { left: number; right: number; inset: number };
+  started: boolean;
+  preview: string[];
+  /** The snapshot's order at the press: a drag whose order changes under it is dropped. */
+  base: readonly string[];
+}
+
+/** The live drag, or the order a drop sent while Rust has not answered yet. */
+type Live = { preview: string[]; drag: ChipDrag | null; base: readonly string[] };
+
+/**
+ * The bar's chips dragged sideways to reorder them. A press past 4 px starts a drag; each
+ * move previews the order the chip would drop into (D6's {@link previewOrder}); the release
+ * calls `onDrop` once when that order differs from `order`, a cancel drops nothing. Until
+ * the snapshot's order changes, the dropped order stays drawn, so the chips do not jump
+ * back while Rust saves it.
+ * @param options - See {@link ChipDragOptions}.
+ * @returns `preview`, the order to draw; `drag`, the dragged chip or `null`; `bind(kind)`, a chip's handlers.
+ */
+export function useChipDrag({ order, zoom, onDrop }: ChipDragOptions): {
+  preview: readonly string[];
+  drag: ChipDrag | null;
+  bind: (kind: string) => ChipHandlers;
+} {
+  const press = useRef<Press | null>(null);
+  const [live, setLive] = useState<Live | null>(null);
+  // A held drop is dropped as soon as the snapshot's order moves on.
+  const current = live && sameOrder(live.base, order) ? live : null;
+
+  const reset = () => {
+    press.current = null;
+    setLive(null);
+  };
+
+  const bind = (kind: string): ChipHandlers => ({
+    onPointerDown: (event) => {
+      if (event.button !== 0) return;
+      if (event.target instanceof Element && event.target.closest(".berth-chip-x")) return;
+      const zoneEl = event.currentTarget.closest<HTMLElement>(".berth-bar-widgets");
+      if (!zoneEl) return;
+      const widths: Record<string, number> = {};
+      let start = Number.POSITIVE_INFINITY;
+      for (const el of zoneEl.querySelectorAll<HTMLElement>(".berth-chip:not([data-leaving])")) {
+        const rect = el.getBoundingClientRect();
+        const chipKind = el.dataset.kind;
+        if (chipKind === undefined) continue;
+        widths[chipKind] = rect.width;
+        start = Math.min(start, rect.left);
+      }
+      const rect = event.currentTarget.getBoundingClientRect();
+      const zone = zoneEl.getBoundingClientRect();
+      press.current = {
+        kind,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        grab: event.clientX - rect.left,
+        widths,
+        start: Number.isFinite(start) ? start : zone.left,
+        zone: { left: zone.left, right: zone.right, inset: zoneEl.clientLeft },
+        started: false,
+        preview: [...(current?.preview ?? order)],
+        base: order,
+      };
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    },
+    onPointerMove: (event) => {
+      const p = press.current;
+      if (!p || p.pointerId !== event.pointerId) return;
+      if (!sameOrder(p.base, order)) {
+        reset();
+        return;
+      }
+      if (!p.started && Math.abs(event.clientX - p.startX) <= DRAG_THRESHOLD) return;
+      p.started = true;
+      const width = p.widths[p.kind] ?? 0;
+      const left = clampLeft(event.clientX - p.grab, width, p.zone);
+      p.preview = previewOrder(p.preview, p.widths, p.start, CHIP_GAP * zoom, p.kind, left);
+      const slotLeft = slots(p.preview, p.widths, p.start, CHIP_GAP * zoom).find((slot) => slot.kind === p.kind)?.left ?? left;
+      setLive({
+        preview: p.preview,
+        base: order,
+        drag: { kind: p.kind, dx: (left - slotLeft) / zoom, ghostLeft: (slotLeft - p.zone.left) / zoom - p.zone.inset, width: width / zoom },
+      });
+    },
+    onPointerUp: (event) => {
+      const p = press.current;
+      if (!p || p.pointerId !== event.pointerId) return;
+      press.current = null;
+      if (p.started && sameOrder(p.base, order) && !sameOrder(p.preview, order)) {
+        onDrop(p.preview);
+        setLive({ preview: p.preview, base: order, drag: null });
+      } else {
+        setLive(null);
+      }
+    },
+    onPointerCancel: (event) => {
+      if (press.current?.pointerId === event.pointerId) reset();
+    },
+  });
+
+  return { preview: current?.preview ?? order, drag: current?.drag ?? null, bind };
+}

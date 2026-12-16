@@ -126,3 +126,153 @@
 :root:not([data-surface="translucent"])[data-motion="full"] [data-popup-phase="in"] > .berth-panel.berth-drawer {
   animation: berth-drawer-in var(--dur-rise) var(--ease-pop) both;
 }
+
+/* The bar in edit mode (spec « Modifier la barre »): the widgets become chips in a dashed
+   zone. Following the pointer stays under every motion level; the rest only under the
+   levels below, never prefers-reduced-motion (lib/motion.ts resolves it). */
+.berth-bar-widgets[data-editing] {
+  box-sizing: border-box;
+  position: relative;
+  height: 30px;
+  min-width: 320px;
+  padding: 0 12px;
+  gap: 8px;
+  border-radius: 10px;
+  border: 1px dashed color-mix(in oklab, var(--at-coral) 60%, transparent);
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+.berth-bar-widgets[data-editing] .berth-bar-rule {
+  display: none;
+}
+
+.berth-chip {
+  box-sizing: border-box;
+  position: relative;
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--at-line2);
+  background: var(--at-card);
+  display: flex;
+  align-items: center;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.berth-chip-name {
+  color: var(--at-ink2);
+  white-space: nowrap;
+}
+
+.berth-chip-x {
+  box-sizing: border-box;
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--at-line2);
+  background: var(--at-raise);
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: default;
+}
+
+.berth-chip[data-leaving] {
+  pointer-events: none;
+}
+
+.berth-chip[data-dragging] {
+  z-index: 2;
+  cursor: grabbing;
+  transform: translateX(var(--dx));
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.8);
+}
+
+/* The slot the dragged chip would drop into, in lot A's placement-preview frame. */
+.berth-chip-ghost {
+  box-sizing: border-box;
+  position: absolute;
+  top: 50%;
+  height: 24px;
+  margin-top: -12px;
+  border-radius: 8px;
+  border: var(--frame-stroke) solid var(--at-coral);
+  background: color-mix(in oklab, var(--at-coral) var(--frame-fill), transparent);
+  pointer-events: none;
+}
+
+@keyframes berth-chip-born {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  70% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes berth-chip-gone {
+  to {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes berth-chip-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes berth-chip-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes berth-chip-ghost-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+[data-motion="full"] .berth-chip[data-dragging] {
+  transform: translateX(var(--dx)) scale(1.04);
+}
+
+[data-motion="full"] .berth-chip[data-born] {
+  animation: berth-chip-born 380ms var(--ease-born) both;
+}
+
+[data-motion="full"] .berth-chip[data-leaving] {
+  animation: berth-chip-gone 160ms ease-in both;
+}
+
+[data-motion="full"] .berth-chip-ghost {
+  animation: berth-chip-ghost-in var(--dur-ghost) ease-out both;
+  transition: left 220ms var(--ease-pop);
+}
+
+[data-motion="reduced"] .berth-chip[data-born] {
+  animation: berth-chip-fade-in var(--dur-fade) ease-out both;
+}
+
+[data-motion="reduced"] .berth-chip[data-leaving] {
+  animation: berth-chip-fade-out var(--dur-fade) ease-in both;
+}
+
+[data-motion="reduced"] .berth-chip-ghost {
+  animation: berth-chip-fade-in var(--dur-fade) ease-out both;
+}

@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { intents } from "../../lib/ipc";
 import { useNow } from "../../lib/useNow";
 import { WidgetBoundary } from "../widget/WidgetBoundary";
+import { BarChips } from "./edit/BarChips";
 
 /**
  * What a widget in the bar may ask of the app. It is not a tile, so it has no tile id to
@@ -59,11 +60,29 @@ export function shownBarWidgets(snapshot: Snapshot): Shown[] {
  * The widgets chosen for the top bar that have something to show, side by side in the
  * settings' order and separated by a thin rule, between the two groups of the bar. A
  * widget that throws while it renders disappears from the bar alone. Nothing is drawn
- * when none is shown.
+ * when none is shown. While « Modifier la barre » hangs from this bar, the group is the
+ * editor's zone of chips instead ({@link BarChips}).
+ * @param props - `snapshot`, the snapshot the bar renders; `editing`, whether the bar's
+ * editor is open under this bar; `zoom`, the strip's zoom.
+ * @returns The group, or nothing.
+ */
+export function BarWidgets({ snapshot, editing, zoom }: { snapshot: Snapshot; editing: boolean; zoom: number }) {
+  if (editing) {
+    return (
+      <WidgetActionsContext.Provider value={ACTIONS}>
+        <BarChips snapshot={snapshot} zoom={zoom} />
+      </WidgetActionsContext.Provider>
+    );
+  }
+  return <ShownWidgets snapshot={snapshot} />;
+}
+
+/**
+ * The bar's widgets out of edit mode, see {@link BarWidgets}.
  * @param props - `snapshot`, the snapshot the bar renders.
  * @returns The group, or nothing.
  */
-export function BarWidgets({ snapshot }: { snapshot: Snapshot }) {
+function ShownWidgets({ snapshot }: { snapshot: Snapshot }) {
   const now = useNow();
   const shown = shownBarWidgets(snapshot);
   if (shown.length === 0) return null;
