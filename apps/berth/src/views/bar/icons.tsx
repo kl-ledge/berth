@@ -1,14 +1,27 @@
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { pixelGrid } from "../../lib/pixels";
 import type { NetworkView } from "../../lib/snapshot";
 import { useDevicePixelRatio } from "../../lib/useDevicePixelRatio";
 import { usePixelSnap } from "../../lib/usePixelSnap";
-import { batteryGlyph, networkGlyph, volumeGlyph, type Glyph, type VolumeLevel } from "./glyphs";
+import { batteryGlyph, networkGlyph, volumeGlyph, type Glyph, type GlyphPart, type VolumeLevel } from "./glyphs";
 
 /** The status pictograms' side in CSS pixels, before any scale, as in the mockup. */
 const ICON_SIZE = 16;
 /** How faint a Wi-Fi bar the signal does not reach is, as Windows draws it. */
 const DIM_OPACITY = 0.3;
+
+/** One path of a pictogram, in the bar's text colour; the bolt wears the accent. */
+function Part({ part }: { part: GlyphPart }) {
+  return (
+    <path
+      d={part.d}
+      data-part={part.role}
+      fill={part.role === "bolt" ? "var(--at-coral)" : part.fill ? "currentColor" : undefined}
+      stroke={part.fill ? "none" : undefined}
+      opacity={part.dim ? DIM_OPACITY : undefined}
+    />
+  );
+}
 
 /** What every status pictogram takes besides its readout. */
 interface ScaleProps {
@@ -23,7 +36,8 @@ interface ScaleProps {
  * A glyph on a box of whole device pixels: the screen's ratio times `zoom` gives the
  * device pixels per CSS pixel, the box is sized so it covers a whole number of them, the
  * view box counts them one by one, and the content moves by less than a pixel to start on
- * one (`usePixelSnap`).
+ * one (`usePixelSnap`). A bolt is drawn over the other parts, which a mask cuts one stroke
+ * away from it: the bar may be see-through, so no colour could stand for that gap.
  * @param props - `glyph`: draws the pictogram on its grid; `zoom`: see {@link ScaleProps};
  * `level`: a `data-level` for the speaker.
  * @returns The decorative pictogram.
@@ -34,7 +48,10 @@ function Pictogram({ glyph, zoom = 1, level }: { glyph: (grid: ReturnType<typeof
   const content = useRef<SVGGElement>(null);
   // The view box counts device pixels, so the shift goes in as is.
   usePixelSnap(svg, (x, y) => content.current?.setAttribute("transform", `translate(${x} ${y})`));
+  const maskId = useId();
   const { name, parts } = glyph(grid);
+  const bolt = parts.find((part) => part.role === "bolt");
+  const rest = parts.filter((part) => part !== bolt).map((part, i) => <Part key={i} part={part} />);
   return (
     <svg
       ref={svg}
@@ -53,16 +70,18 @@ function Pictogram({ glyph, zoom = 1, level }: { glyph: (grid: ReturnType<typeof
       style={{ flex: "none" }}
     >
       <g ref={content}>
-        {parts.map((part, i) => (
-          <path
-            key={i}
-            d={part.d}
-            data-part={part.role}
-            fill={part.fill ? "currentColor" : undefined}
-            stroke={part.fill ? "none" : undefined}
-            opacity={part.dim ? DIM_OPACITY : undefined}
-          />
-        ))}
+        {bolt ? (
+          <>
+            <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={grid.px} height={grid.px}>
+              <rect width={grid.px} height={grid.px} fill="white" stroke="none" />
+              <path d={bolt.d} fill="black" stroke="black" strokeWidth={2 * grid.stroke} />
+            </mask>
+            <g mask={`url(#${maskId})`}>{rest}</g>
+            <Part part={bolt} />
+          </>
+        ) : (
+          rest
+        )}
       </g>
     </svg>
   );
@@ -102,10 +121,11 @@ export function NetworkIcon({ network, zoom }: { network: NetworkView } & ScaleP
 }
 
 /**
- * The battery, filled to its charge in whole pixels.
- * @param props - `percent`: the charge, 0 to 100; `zoom`: see {@link ScaleProps}.
+ * The battery, filled to its charge in whole pixels, under a coral bolt while the charger
+ * is plugged in.
+ * @param props - `percent`: the charge, 0 to 100; `charging`: the charger is plugged in; `zoom`: see {@link ScaleProps}.
  * @returns The decorative pictogram.
  */
-export function BatteryIcon({ percent, zoom }: { percent: number } & ScaleProps) {
-  return <Pictogram glyph={(grid) => batteryGlyph(percent, grid)} zoom={zoom} />;
+export function BatteryIcon({ percent, charging, zoom }: { percent: number; charging: boolean } & ScaleProps) {
+  return <Pictogram glyph={(grid) => batteryGlyph(percent, charging, grid)} zoom={zoom} />;
 }

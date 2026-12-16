@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indicateur de charge Berth</title>
+<meta name="claude:search" content="Maquette de l'icône de batterie de la barre Berth quand le chargeur est branché. Trois dessins d'éclair comparés à l'icône actuelle, en clair et en sombre, en taille réelle et agrandis pixel par pixel. On règle la charge, le chargeur et l'échelle de l'écran.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#FAF4F4,#14090C);--ink:light-dark(#14090C,#fff);--body:light-dark(#2A2024,#F3E9EA);--mut:light-dark(#6B5A5E,#B9A6AB);--card:light-dark(#fff,#1E0F14);--line:light-dark(#ECDCDD,#3A1820);--red:light-dark(#D11F2C,#FF8A8A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+main,header{max-width:1120px;margin:auto;padding-inline:max(4vw,16px)}
+header{padding-block:24px 0}header svg{height:34px;display:block}
+.sy-line{stroke:#F5333F}.sy-word{fill:var(--ink)}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;color:var(--ink);margin:0;letter-spacing:-.02em}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin-top:32px}
+h2{font-size:22px;line-height:1.2}
+p{margin:8px 0 0;max-width:66ch}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;margin:28px 0 8px;padding:14px 20px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.ctl label,.ctl fieldset{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;border:0;margin:0;padding:0}
+.ctl input{accent-color:#F5333F}.ctl input[type=range]{width:170px}.ctl input[type=checkbox],.ctl input[type=radio]{width:20px;height:20px;margin:0}
+.ctl fieldset label{font-weight:500;gap:6px}.ctl output{min-width:3.6em;font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid #F5333F;outline-offset:3px}
+section{padding:32px 0;border-top:1px solid var(--line)}section:first-of-type{border:0}
+h2 small{font:600 14px Manrope,system-ui,sans-serif;letter-spacing:0;color:var(--red);margin-left:8px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr));gap:16px;margin-top:18px}
+.desk{border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.L{--c:#fffefb;--i:#251e14;--i2:#70685c;--l:#251e1433;--coral:#d6543d;background:linear-gradient(150deg,#e9dccb,#cfdad8)}
+.D{--c:#2c2924;--i:#f3eee6;--i2:#a09a93;--l:#f3eee62b;--coral:#f27a63;background:linear-gradient(150deg,#1d2430,#3a2a2c)}
+.bar{height:32px;padding:0 8px;display:flex;align-items:center;justify-content:space-between;background:var(--c);color:var(--i);border-bottom:1px solid var(--l);font:13px/20px "Segoe UI",system-ui,sans-serif;white-space:nowrap}
+.bar div{display:flex;align-items:center}.bar .st{gap:12px;padding:0 8px}.bar .app{padding:0 8px;gap:8px;font-weight:600}.bar .clk{gap:8px;padding:0 8px}.bar .clk span:first-child{color:var(--i2)}
+.bar svg{flex:none;display:block}.sq{width:14px;height:14px;border-radius:4px;background:var(--coral)}
+.zoom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center;gap:12px 0;padding:20px 4px 14px;margin:20px;border-radius:12px;background:var(--c);color:var(--i)}
+figure{margin:0;text-align:center}figure canvas{display:block;image-rendering:pixelated}figcaption{font-size:13px;color:var(--i2);margin-top:6px;font-variant-numeric:tabular-nums}
+@media(max-width:500px){.zoom{grid-template-columns:1fr 1fr}.ctl fieldset{flex-wrap:wrap}.ctl fieldset span{width:100%}}.ctl fieldset label{white-space:nowrap}
+footer{border-top:1px solid var(--line);padding:24px 0 56px;color:var(--mut)}
+</style></head><body>
+<main>
+<h1>Indicateur de charge</h1>
+<p>L'icône de batterie de la barre quand le chargeur est branché. En haut de chaque cadre, la barre en taille réelle ; dessous, les mêmes pixels agrandis à quatre niveaux de charge.</p>
+<div class="ctl">
+<label><input type="checkbox" id="plug" checked> Chargeur branché</label>
+<label>Charge <input type="range" id="pct" min="0" max="100" value="65"><output id="out" for="pct">65 %</output></label>
+<fieldset id="scale"><span>Agrandi pour un écran à</span><label><input type="radio" name="s" value="1"> 100 %</label><label><input type="radio" name="s" value="1.25" checked> 125 %</label><label><input type="radio" name="s" value="1.5"> 150 %</label></fieldset>
+</div>
+<div id="list"></div>
+<footer>Niveaux et heure d'exemple. L'éclair signifie « branché » : il reste affiché à 100 %, ou si le PC limite sa charge.</footer>
+</main>
+<script>var G=(()=>{var d=Object.defineProperty;var P=Object.getOwnPropertyDescriptor;var A=Object.getOwnPropertyNames;var E=Object.prototype.hasOwnProperty;var L=(s,r)=>{for(var e in r)d(s,e,{get:r[e],enumerable:!0})},S=(s,r,e,i)=>{if(r&&typeof r=="object"||typeof r=="function")for(let n of A(r))!E.call(s,n)&&n!==e&&d(s,n,{get:()=>r[n],enumerable:!(i=P(r,n))||i.enumerable});return s};var I=s=>S(d({},"__esModule",{value:!0}),s);var H={};L(H,{batteryGlyph:()=>w,networkGlyph:()=>V,pixelGrid:()=>x,volumeGlyph:()=>G});function x(s,r){let e=Number.isFinite(r)&&r>0?r:1,i=Math.max(1,Math.round(s*e)),n=Math.max(1,Math.round(i*.075)),o=i/16,l=n%2===1?u=>Math.floor(u*o)+.5:u=>Math.round(u*o);return{px:i,css:i/e,stroke:n,at:l,edge:u=>Math.round(u*o)}}var k=1/64;var t=s=>String(Math.round(s*100)/100);var N=[2.5,5,7.5],M=50*Math.PI/180,R={muted:0,silent:0,low:1,medium:2,high:3};function G(s,r){let{at:e}=r,i=r.px/16,[n,o]=[e(6),e(10)],u=[{d:`M${t(e(1.5))} ${t(n)}H${t(e(4))}L${t(e(7.5))} ${t(e(3))}V${t(e(13))}L${t(e(4))} ${t(o)}H${t(e(1.5))}Z`,role:"body"}],c=e(7.5),a=(n+o)/2;for(let m of N.slice(0,R[s])){let $=m*i,p=c+$*Math.cos(M),h=$*Math.sin(M);u.push({d:`M${t(p)} ${t(a-h)}A${t($)} ${t($)} 0 0 1 ${t(p)} ${t(a+h)}`,role:"wave"})}if(s==="muted"){let[m,$]=[e(10.5),e(14.5)];u.push({d:`M${t(m)} ${t(n)}L${t($)} ${t(o)}M${t($)} ${t(n)}L${t(m)} ${t(o)}`,role:"cross"})}return{name:s==="muted"?"muted":"volume",parts:u}}var v=[3.5,7,10.5];function y(s,r){let e=r.px/16,i=r.px/2,n=13*e,o=Math.max(1,r.stroke),l=[{d:`M${t(i-o)} ${t(n)}A${t(o)} ${t(o)} 0 1 0 ${t(i+o)} ${t(n)}A${t(o)} ${t(o)} 0 1 0 ${t(i-o)} ${t(n)}Z`,role:"dot",fill:!0}];for(let u of v){let c=u*e,a=c*Math.SQRT1_2;l.push({d:`M${t(i-a)} ${t(n-a)}A${t(c)} ${t(c)} 0 0 1 ${t(i+a)} ${t(n-a)}`,role:"arc"})}return l.map((u,c)=>c<s?u:{...u,dim:!0})}function V(s,r){let{at:e}=r;if(s.kind==="wifi")return{name:"wifi",parts:y(s.bars,r)};if(s.kind==="offline"){let o={d:`M${t(e(2))} ${t(e(2))}L${t(e(14))} ${t(e(14))}`,role:"slash"};return{name:"offline",parts:[...y(0,r),o]}}let i=(o,l,u,c)=>`M${t(e(o))} ${t(e(l))}H${t(e(u))}V${t(e(c))}H${t(e(o))}Z`;return{name:"wired",parts:[{d:i(6,1.5,10,5)+i(1.5,10.5,5.5,14.5)+i(10.5,10.5,14.5,14.5)+`M${t(e(8))} ${t(e(5))}V${t(e(8))}M${t(e(3.5))} ${t(e(10.5))}V${t(e(8))}H${t(e(12.5))}V${t(e(10.5))}`,role:"body"}]}}function w(s,r){let{at:e,stroke:i}=r,[n,o,l,u]=[e(1.5),e(13),e(4.5),e(11.5)],c=[{d:`M${t(n)} ${t(l)}H${t(o)}V${t(u)}H${t(n)}ZM${t(e(15))} ${t(e(6.5))}V${t(e(9.5))}`,role:"body"}],a=i/2+Math.ceil(i/2),[m,$,p,h]=[n+a,o-a,l+a,u-a],b=Math.min(100,Math.max(0,s))/100,f=b>0?Math.max(1,Math.round(($-m)*b)):0;return f>0&&c.push({d:`M${t(m)} ${t(p)}H${t(m+f)}V${t(h)}H${t(m)}Z`,role:"level",fill:!0}),{name:"battery",parts:c}}return I(H);})();
+</script>
+<script>{
+const V=[
+ {id:'now',t:"Aujourd'hui",d:"Rien ne change quand le chargeur est branché."},
+ {id:'a',t:"A. Éclair sur la batterie",d:"L'éclair traverse le boîtier, dans la couleur des autres icônes. Il cache presque tout le niveau : 10 % et 80 % se ressemblent."},
+ {id:'b',t:"B. Éclair corail",d:"Même dessin que A, avec l'accent de Berth. Il se repère plus vite, mais c'est la seule icône d'état en couleur."},
+ {id:'c',t:"C. Éclair à côté du niveau",d:"Le boîtier raccourcit et l'éclair prend la place de la borne. L'icône garde sa largeur, le niveau reste lisible."}];
+const shape={a:[[8.5,1],[4.9,8.8],[7,8.8],[6,15],[9.6,7.2],[7.5,7.2]],c:[[14.3,2.4],[11,8.9],[13,8.9],[12.3,13.6],[15.8,7.1],[13.7,7.1]]};
+shape.b=shape.a;
+const bolt=(v,g)=>'M'+shape[v].map(([x,y])=>(x*g.px/16).toFixed(2)+' '+(y*g.px/16).toFixed(2)).join('L')+'Z';
+let uid=0;
+const short=(pct,g)=>{const a=g.at,l=a(1.5),rt=a(9.5),t=a(4.5),b=a(11.5),k=g.stroke/2+Math.ceil(g.stroke/2),w=pct>0?Math.max(1,Math.round((rt-l-2*k)*pct/100)):0;
+ return {parts:[{d:`M${l} ${t}H${rt}V${b}H${l}Z`},...(w?[{d:`M${l+k} ${t+k}H${l+k+w}V${b-k}H${l+k}Z`,fill:true}]:[])]}};
+const batt=(v,pct,on,g)=>on&&v==='c'?short(pct,g):G.batteryGlyph(pct,g);
+const svg=(glyph,g,v)=>{const id='m'+uid++,b=v&&bolt(v,g);
+ const body=glyph.parts.map(p=>`<path d="${p.d}" ${p.fill?'fill="currentColor" stroke="none"':''} ${p.dim?'opacity=".3"':''}/>`).join('');
+ return `<svg aria-hidden="true" width="${g.css}" height="${g.css}" viewBox="0 0 ${g.px} ${g.px}" fill="none" stroke="currentColor" stroke-width="${g.stroke}" stroke-linecap="round" stroke-linejoin="round" overflow="visible">`+
+ (b&&v!=='c'?`<mask id="${id}" maskUnits="userSpaceOnUse" x="-4" y="-4" width="${g.px+8}" height="${g.px+8}"><path d="M-4-4H${g.px+4}V${g.px+4}H-4Z" fill="#fff" stroke="none"/><path d="${b}" fill="#000" stroke="#000" stroke-width="${g.stroke*2}"/></mask><g mask="url(#${id})">${body}</g><path d="${b}" stroke="none" fill="${v==='b'?'var(--coral)':'currentColor'}"/>`:body+(b?`<path d="${b}" stroke="none" fill="currentColor"/>`:''))+'</svg>'};
+const $=i=>document.getElementById(i),LV=[10,50,80,100];
+const bar=(v,pct,on)=>{const g=G.pixelGrid(16,devicePixelRatio||1);
+ return `<div class="bar"><div class="app"><span class="sq"></span>Firefox</div><div><div class="st">${svg(G.volumeGlyph('medium',g),g)}${svg(G.networkGlyph({kind:'wifi',bars:3},g),g)}${svg(batt(v,pct,on,g),g,on&&v!=='now'?v:0)}</div><div class="clk"><span>mer. 16 déc.</span><span>14:32</span></div></div></div>`};
+const paint=(c,v,pct,on,s)=>{const g=G.pixelGrid(16,s),x=c.getContext('2d'),cs=getComputedStyle(c);c.width=c.height=g.px;c.style.width=c.style.height=g.px*4+'px';
+ x.lineWidth=g.stroke;x.lineCap=x.lineJoin='round';x.strokeStyle=x.fillStyle=cs.color;
+ for(const p of batt(v,pct,on,g).parts){const q=new Path2D(p.d);p.fill?x.fill(q):x.stroke(q)}
+ if(on&&v!=='now'){const q=new Path2D(bolt(v,g));if(v!=='c'){x.globalCompositeOperation='destination-out';x.lineWidth=g.stroke*2;x.fill(q);x.stroke(q);x.globalCompositeOperation='source-over'}if(v==='b')x.fillStyle=cs.getPropertyValue('--coral');x.fill(q)}};
+$('list').innerHTML=V.map(v=>`<section><h2>${v.t}${v.id==='b'?'<small>retenu</small>':''}</h2><p>${v.d}</p><div class="pair">${['L','D'].map(k=>`<div class="desk ${k}"><div data-bar="${v.id}"></div><div class="zoom">${LV.map(l=>`<figure><canvas data-v="${v.id}" data-l="${l}"></canvas><figcaption>${l} %</figcaption></figure>`).join('')}</div></div>`).join('')}</div></section>`).join('');
+const draw=()=>{const on=$('plug').checked,pct=+$('pct').value,s=+document.querySelector('[name=s]:checked').value;$('out').textContent=pct+' %';
+ document.querySelectorAll('[data-bar]').forEach(e=>e.innerHTML=bar(e.dataset.bar,pct,on));
+ document.querySelectorAll('canvas').forEach(c=>paint(c,c.dataset.v,+c.dataset.l,on,s))};
+document.querySelector('.ctl').addEventListener('input',draw);addEventListener('resize',draw);draw();
+}</script></body></html>

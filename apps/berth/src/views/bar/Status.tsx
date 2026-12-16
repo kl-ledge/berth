@@ -66,7 +66,7 @@ export function Status({ status, brightness, pct, menus }: StatusProps) {
       >
         {status.volume ? <VolumeIcon level={volumeLevel(status.volume)} zoom={pct / 100} /> : null}
         <NetworkIcon network={status.network} zoom={pct / 100} />
-        {status.battery ? <BatteryIcon percent={status.battery.percent} zoom={pct / 100} /> : null}
+        {status.battery ? <BatteryIcon percent={status.battery.percent} charging={status.battery.charging} zoom={pct / 100} /> : null}
       </button>
       {panelOpen
         ? createPortal(
