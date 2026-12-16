@@ -55,14 +55,8 @@ test("switching a widget on adds it at the end, off takes it out", () => {
   expect(callsTo("set_bar_widgets")).toEqual([{ kinds: ["music", "system"] }, { kinds: [] }]);
 });
 
-test("the arrows move a widget one place and stop at the ends", () => {
+test("no arrows: the order is changed in the bar", () => {
   render(<TopBar settings={settingsWith({ barWidgets: ["music", "aircraft", "system"] })} />);
-  const left = (name: string) => screen.getByRole("button", { name: `Placer ${name} plus à gauche` }) as HTMLButtonElement;
-  const right = (name: string) => screen.getByRole("button", { name: `Placer ${name} plus à droite` }) as HTMLButtonElement;
-  expect(left("Musique").disabled).toBe(true);
-  expect(right("Système").disabled).toBe(true);
-  expect(screen.queryByRole("button", { name: "Placer Réseau plus à gauche" })).toBeNull();
-  fireEvent.click(left("Avions"));
-  fireEvent.click(right("Musique"));
-  expect(callsTo("set_bar_widgets")).toEqual([{ kinds: ["aircraft", "music", "system"] }, { kinds: ["aircraft", "music", "system"] }]);
+  expect(screen.queryAllByRole("button", { name: /Placer .* plus à (gauche|droite)/ })).toEqual([]);
+  expect(screen.getByText("L'ordre se change dans la barre : clic sur un widget, puis Modifier la barre…")).toBeTruthy();
 });
