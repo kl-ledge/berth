@@ -168,6 +168,10 @@ pub fn setup(app: &mut App) {
     app.manage(MenuState::default());
     app.manage(FrontState::default());
     app.manage(ActiveState::default());
+    // Before the running-apps worker (it writes the table at once) and the shell hook
+    // listener (it may ask at once). Empty until the first dock sync and window reading
+    // fill it, and an empty table answers nothing, which keeps Windows' own choice.
+    app.manage(MinRectState::default());
     if let Some(window) = berth_shell::foreground_window() {
         if !berth_shell::is_own_window(window) {
             front::foreign_later(app.handle(), window);
@@ -187,10 +191,6 @@ pub fn setup(app: &mut App) {
     bar::front_rect::start(app.handle());
     crate::sources::start(app.handle());
     let handle = app.handle().clone();
-    // Managed before the listener starts: the shell hook may ask at once. Empty until the
-    // first dock sync and window reading fill it, and an empty table answers nothing,
-    // which keeps Windows' own choice.
-    app.manage(MinRectState::default());
     let min_handle = app.handle().clone();
     match EventListener::spawn(
         move |event| events::on_event(&handle, event),
