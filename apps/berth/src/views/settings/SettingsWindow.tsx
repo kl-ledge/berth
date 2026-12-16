@@ -18,25 +18,15 @@ import { Weather } from "./pages/Weather";
 import { Windows } from "./pages/Windows";
 import { Widgets } from "./pages/Widgets";
 import { send } from "./pages/send";
+import { parseSettingsJump, useTargetHighlight } from "./jump";
 import { Sidebar } from "./Sidebar";
 import "./settings.css";
 import "./controls/controls.css";
 import "./controls/picker.css";
 import "./pages/pages.css";
 
-/** Event by which Rust switches the open settings window to another page; its payload is the page. */
+/** Event by which Rust switches the open settings window to another page; its payload is `{ page, highlight }` (see `parseSettingsJump`). */
 export const SETTINGS_PAGE_EVENT = "berth://settings-page";
-
-const PAGES: readonly string[] = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "lol", "windows", "general", "about"];
-
-/**
- * Whether `value` names a settings page.
- * @param value - Anything, such as a URL parameter or an event payload.
- * @returns Whether it is a {@link SettingsPage}.
- */
-export function isSettingsPage(value: unknown): value is SettingsPage {
-  return typeof value === "string" && PAGES.includes(value);
-}
 
 /**
  * The view of the settings window: a 780 × 500 card with radius 16 (the window
@@ -45,9 +35,9 @@ export function isSettingsPage(value: unknown): value is SettingsPage {
  * the window (`popup.rs`), and the card is see-through only while that glass is on
  * (`data-glass`), at DWM's 8 px corner. Starts on `page`; Rust switches it with
  * {@link SETTINGS_PAGE_EVENT} when the window is already open.
- * @param props - `page` of the window's URL.
+ * @param props - `page` of the window's URL, and `highlight` when it opens with the target card lit.
  */
-export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
+export function SettingsWindow({ page: initial, highlight = false }: { page: SettingsPage; highlight?: boolean | undefined }) {
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
@@ -58,16 +48,22 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
   const [page, setPage] = useState(initial);
   // Counts the openings on a page, so that About starts over, its credits folded: the
   // window is only hidden between two of them.
+  // Only stored here: the target card reads it. A plain re-open clears what an earlier lit jump left.
+  const target = useTargetHighlight(highlight);
+  const { light, clear } = target;
   const [opening, setOpening] = useState(0);
 
   useEffect(() => {
     const unlisten = listen<unknown>(SETTINGS_PAGE_EVENT, (event) => {
-      if (!isSettingsPage(event.payload)) return;
-      setPage(event.payload);
+      const jump = parseSettingsJump(event.payload);
+      if (!jump) return;
+      setPage(jump.page);
       setOpening((n) => n + 1);
+      if (jump.highlight) light();
+      else clear();
     });
     return () => void unlisten.then((stop) => stop());
-  }, []);
+  }, [light, clear]);
 
   const settings = snapshot?.settings;
   return (

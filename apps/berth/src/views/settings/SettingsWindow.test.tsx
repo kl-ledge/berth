@@ -28,6 +28,20 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
   }),
 }));
 
+/** The latest value of the window's `useTargetHighlight`, as the hook returned it. */
+const lastHighlight: { current?: { lit: boolean; key: number } } = {};
+vi.mock("./jump", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./jump")>();
+  return {
+    ...original,
+    useTargetHighlight: (initial: boolean) => {
+      const result = original.useTargetHighlight(initial);
+      lastHighlight.current = result;
+      return result;
+    },
+  };
+});
+
 import { SETTINGS_PAGE_EVENT, SettingsWindow } from "./SettingsWindow";
 
 beforeEach(() => {
@@ -124,7 +138,7 @@ test.each([
 test("it opens when Rust switches the window to a widget page", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
-  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: "weather" }));
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: false } }));
   await waitFor(() => expect(heading()).toBe("Météo"));
   expect(disclosure().getAttribute("aria-expanded")).toBe("true");
 });
@@ -137,10 +151,25 @@ test("starts on the page of its URL", async () => {
 test("an open window switches to the page Rust sends, and ignores anything else", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
-  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: "widgets" }));
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "widgets", highlight: false } }));
   await waitFor(() => expect(heading()).toBe("Widgets"));
-  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: "nowhere" }));
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: "about" }));
   expect(heading()).toBe("Widgets");
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "nowhere", highlight: false } }));
+  expect(heading()).toBe("Widgets");
+});
+
+test("a window opened lit starts lit, a lit jump relights it and a plain re-open clears it", async () => {
+  render(<SettingsWindow page="weather" highlight />);
+  await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+  expect(lastHighlight.current?.lit).toBe(true);
+  const key = lastHighlight.current?.key ?? 0;
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "aircraft", highlight: true } }));
+  expect(lastHighlight.current?.lit).toBe(true);
+  expect(lastHighlight.current?.key).toBe(key + 1);
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "dock", highlight: false } }));
+  expect(lastHighlight.current?.lit).toBe(false);
+  await waitFor(() => expect(heading()).toBe("Dock"));
 });
 
 test("opening About again folds the credits", async () => {
@@ -150,7 +179,7 @@ test("opening About again folds the credits", async () => {
   await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
   credits()?.setAttribute("open", "");
   expect(credits()?.open).toBe(true);
-  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: "about" }));
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "about", highlight: false } }));
   expect(credits()?.open).toBe(false);
 });
 
