@@ -31,14 +31,17 @@ export function isPanelWalk(payload: unknown): payload is PanelWalk {
 }
 
 /**
- * Whether two panel targets are the same panel; the application menus also compare their index.
+ * Whether two panel targets are the same panel; the application menus also compare their
+ * index, the bar widgets' menus their widget.
  * @param a - A target, or `null` for none.
  * @param b - Another target.
  * @returns `true` when both name the same panel.
  */
 export function sameTarget(a: PanelTarget | null, b: PanelTarget): boolean {
   if (a === null || a.kind !== b.kind) return false;
-  return a.kind !== "appMenu" || b.kind !== "appMenu" || a.index === b.index;
+  if (a.kind === "appMenu" && b.kind === "appMenu") return a.index === b.index;
+  if (a.kind === "barWidget" && b.kind === "barWidget") return a.widget === b.widget;
+  return true;
 }
 
 /** The panel of a bar and the ways the bar changes it. */

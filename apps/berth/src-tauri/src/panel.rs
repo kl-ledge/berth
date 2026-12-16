@@ -74,7 +74,7 @@ pub fn open(
         toggles(
             panels.current(),
             &monitor,
-            target,
+            &target,
             window.as_ref().is_some_and(shown),
         )
     });
@@ -90,7 +90,7 @@ pub fn open(
     let opening = PANELS.with_borrow_mut(|panels| {
         panels.open(
             monitor.clone(),
-            target,
+            target.clone(),
             anchor_x,
             pointer,
             focus_first,
@@ -283,9 +283,11 @@ pub fn reclaim(app: &AppHandle) {
 /// Tells the bar under the open panel to open its menu `step` away from the open one
 /// (`1`: →, `-1`: ←). Nothing when no panel is open or its bar is gone. Main thread only.
 pub fn walk(app: &AppHandle, step: i8) {
-    let Some((monitor, target)) =
-        PANELS.with_borrow(|panels| panels.current().map(|o| (o.monitor.clone(), o.target)))
-    else {
+    let Some((monitor, target)) = PANELS.with_borrow(|panels| {
+        panels
+            .current()
+            .map(|o| (o.monitor.clone(), o.target.clone()))
+    }) else {
         return;
     };
     let Some(label) = bar::label_of(&monitor) else {

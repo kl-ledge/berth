@@ -228,7 +228,10 @@ export interface BarView {
   panel: BarPanelView | null;
 }
 
-/** What a bar panel shows: a menu of the bar's left side, the tray list, the control center or the clock's panel. */
+/**
+ * What a bar panel shows: a menu of the bar's left side, the tray list, the control center,
+ * the clock's panel, a bar widget's menu or the « Modifier la barre… » drawer.
+ */
 export type PanelTarget =
   | { kind: "berthMenu" }
   | { kind: "appMenu"; /** Position of the menu in the application's menu row. */ index: number }
@@ -236,7 +239,9 @@ export type PanelTarget =
   | { kind: "help" }
   | { kind: "tray" }
   | { kind: "control" }
-  | { kind: "clock" };
+  | { kind: "clock" }
+  | { kind: "barWidget"; /** The widget's kind. */ widget: WidgetKind }
+  | { kind: "barEdit" };
 
 /** The open bar panel. */
 export interface BarPanelView {

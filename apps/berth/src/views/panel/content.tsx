@@ -120,5 +120,8 @@ export function panelOf(snapshot: Snapshot, opening: PanelOpening, actions: Pane
       };
     case "clock":
       return { node: <ClockPanel key={key} focusFirst={focusFirst} onClose={actions.dismiss} />, instant: true };
+    case "barWidget":
+    case "barEdit":
+      return GONE;
   }
 }

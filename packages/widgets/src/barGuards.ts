@@ -60,11 +60,12 @@ function isMonitorBrightness(value: unknown): value is MonitorBrightness {
   return isRecord(value) && typeof value.monitor === "string" && isBrightness(value.brightness);
 }
 
-const PANEL_KINDS: ReadonlySet<string> = new Set(["berthMenu", "windowMenu", "help", "tray", "control", "clock"]);
+const PANEL_KINDS: ReadonlySet<string> = new Set(["berthMenu", "windowMenu", "help", "tray", "control", "clock", "barEdit"]);
 
 function isPanelTarget(value: unknown): value is PanelTarget {
   if (!isRecord(value) || typeof value.kind !== "string") return false;
   if (value.kind === "appMenu") return typeof value.index === "number";
+  if (value.kind === "barWidget") return typeof value.widget === "string";
   return PANEL_KINDS.has(value.kind);
 }
 
