@@ -146,6 +146,7 @@ fn open(app: &AppHandle, window: WindowHandle) {
         preview::show(app, None, window);
         zones::close();
     }
+    preview::drag_ended();
     if !berth_shell::placeable(window) {
         return;
     }
@@ -276,6 +277,7 @@ fn close(app: &AppHandle, window: WindowHandle) {
     }
     session.alive.store(false, Ordering::Relaxed);
     preview::show(app, None, window);
+    preview::drag_ended();
     zones::close();
     let Some(zone) = session.zone else {
         return;

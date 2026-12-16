@@ -48,8 +48,34 @@ struct Preview {
     above: WindowHandle,
 }
 
+/// Whether the frame may be opened: once Windows refused it, not again before the drag
+/// ends, so that a refusal is neither tried again nor logged at every move of the pointer.
+#[derive(Debug, Default)]
+struct OpenGate {
+    /// Opening failed in this drag.
+    failed: bool,
+}
+
+impl OpenGate {
+    /// Runs `open` unless it already failed in this drag, and remembers a failure.
+    fn try_open<T>(&mut self, open: impl FnOnce() -> Option<T>) -> Option<T> {
+        if self.failed {
+            return None;
+        }
+        let opened = open();
+        self.failed = opened.is_none();
+        opened
+    }
+
+    /// The drag ended: the next one may try again.
+    fn drag_ended(&mut self) {
+        self.failed = false;
+    }
+}
+
 thread_local! {
     static PREVIEW: RefCell<Option<Preview>> = const { RefCell::new(None) };
+    static GATE: RefCell<OpenGate> = RefCell::default();
 }
 
 /// Shows the preview on `at`, just under `above`, or hides it at once (`None`). A new
@@ -62,7 +88,7 @@ pub fn show(app: &AppHandle, at: Option<Ghost>, above: WindowHandle) {
     };
     let moved = PREVIEW.with_borrow_mut(|preview| {
         if preview.is_none() {
-            *preview = open(above);
+            *preview = GATE.with_borrow_mut(|gate| gate.try_open(|| open(above)));
         }
         let p = preview.as_mut()?;
         p.above = above;
@@ -169,8 +195,37 @@ fn open(above: WindowHandle) -> Option<Preview> {
     })
 }
 
+/// A drag ended (or a new one began after a missed end): a frame Windows refused in it
+/// may be tried again. Main thread only.
+pub fn drag_ended() {
+    GATE.with_borrow_mut(OpenGate::drag_ended);
+}
+
 /// Closes the preview. Main thread only.
 pub fn close() {
     frames::stop(KEY);
     PREVIEW.take();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_frame_that_cannot_open_is_not_tried_again_before_the_drag_ends() {
+        let mut gate = OpenGate::default();
+        let tries = std::cell::Cell::new(0);
+        let refuse = || {
+            tries.set(tries.get() + 1);
+            None::<()>
+        };
+        assert_eq!(gate.try_open(refuse), None);
+        assert_eq!(gate.try_open(refuse), None);
+        assert_eq!(tries.get(), 1);
+        gate.drag_ended();
+        assert_eq!(gate.try_open(refuse), None);
+        assert_eq!(tries.get(), 2);
+        gate.drag_ended();
+        assert_eq!(gate.try_open(|| Some(7)), Some(7));
+    }
 }
