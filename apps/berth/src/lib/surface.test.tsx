@@ -171,7 +171,7 @@ test("the control centre and clock modules stay ink washes over the glass card",
 });
 
 test("the context menu's size row is a wash over the glass card, not a solid chip", () => {
-  const seg = backgroundsOf(menuCss, '[data-glass="on"] .berth-seg');
+  const seg = backgroundsOf(menuCss, '[data-glass="on"] .berth-menu .berth-seg');
   expect(seg).toHaveLength(1);
   expect(seg[0]).toMatch(/^color-mix\(in \w+, var\(--at-ink\) \d+%, transparent\)$/);
 });

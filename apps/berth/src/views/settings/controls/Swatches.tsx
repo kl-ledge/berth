@@ -1,20 +1,21 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from "react";
+import { useWornTheme } from "../../../lib/accent";
 import { intents } from "../../../lib/ipc";
 import type { AccentChoice } from "../../../lib/snapshot";
 import { send } from "../pages/send";
 
-/** The swatches in order: the choice, its French name, and the colour it shows (the light pair's accent). */
-const CHOICES: readonly { choice: AccentChoice; label: string; color: string }[] = [
-  { choice: "coral", label: "Corail", color: "#d6543d" },
-  { choice: "amber", label: "Ambre", color: "#b36109" },
-  { choice: "sage", label: "Sauge", color: "#4f7d4a" },
-  { choice: "lagoon", label: "Lagon", color: "#1f7a80" },
-  { choice: "blue", label: "Bleu", color: "#2f63c8" },
-  { choice: "lavender", label: "Lavande", color: "#7350c4" },
-  { choice: "rose", label: "Rose", color: "#c2416f" },
-  { choice: "graphite", label: "Graphite", color: "#5b5650" },
-  { choice: "windows", label: "Windows", color: "#0078d4" },
-  { choice: "custom", label: "Personnalisée", color: "" },
+/** The swatches in order: the choice, its French name, and the colour it shows in each theme (the pairs of the Rust palette, accent.rs). */
+const CHOICES: readonly { choice: AccentChoice; label: string; color: string; dark: string }[] = [
+  { choice: "coral", label: "Corail", color: "#d6543d", dark: "#f27a63" },
+  { choice: "amber", label: "Ambre", color: "#b36109", dark: "#f0a43a" },
+  { choice: "sage", label: "Sauge", color: "#4f7d4a", dark: "#8cc084" },
+  { choice: "lagoon", label: "Lagon", color: "#1f7a80", dark: "#5cc3c9" },
+  { choice: "blue", label: "Bleu", color: "#2f63c8", dark: "#7aa2f7" },
+  { choice: "lavender", label: "Lavande", color: "#7350c4", dark: "#b49cf2" },
+  { choice: "rose", label: "Rose", color: "#c2416f", dark: "#f08bb0" },
+  { choice: "graphite", label: "Graphite", color: "#5b5650", dark: "#c9c2b8" },
+  { choice: "windows", label: "Windows", color: "#0078d4", dark: "#0078d4" },
+  { choice: "custom", label: "Personnalisée", color: "", dark: "" },
 ];
 
 /** What {@link Swatches} shows and sends. */
@@ -36,6 +37,7 @@ export interface SwatchesProps {
 export function Swatches({ accent, custom, windows }: SwatchesProps) {
   const group = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const worn = useWornTheme();
 
   // The native `change` fires when the picker commits a colour, not on each step of its drag.
   useEffect(() => {
@@ -78,9 +80,9 @@ export function Swatches({ accent, custom, windows }: SwatchesProps) {
 
   return (
     <div ref={group} className="berth-swatches" role="radiogroup" aria-label="Couleur d'accent" onKeyDown={onKeyDown}>
-      {CHOICES.map(({ choice, label, color }) => {
+      {CHOICES.map(({ choice, label, color, dark }) => {
         const checked = accent === choice;
-        const shown = choice === "custom" ? custom : choice === "windows" ? (windows ?? color) : color;
+        const shown = choice === "custom" ? custom : choice === "windows" ? (windows ?? color) : worn === "dark" ? dark : color;
         const common = {
           role: "radio",
           "aria-checked": checked,

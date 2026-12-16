@@ -1,8 +1,8 @@
-//! The glass of the popup windows: the context menu, the dock's preview panel and the
-//! bar's panel window, and of the settings window, which wears the same glass (spec
-//! 2026-12-16 § 8, « toutes les fenêtres »). Each wears the Surface setting's dress ([`surface::popup_dress`])
-//! with DWM's round corner, as the tiles do (ADR 0004), when it is created and at every
-//! sync, and tells its view each time the glass goes on or off ([`POPUP_GLASS_EVENT`]): the card is see-through
+//! The glass of the popup windows: the context menu, the dock's preview panel, the bar's
+//! panel window and the settings window (spec 2026-12-16 § 8, « toutes les fenêtres »).
+//! Each wears the Surface setting's dress ([`surface::popup_dress`]) with DWM's round
+//! corner, as the tiles do (ADR 0004), when it is created and at every sync, and tells its
+//! view each time the glass goes on or off ([`POPUP_GLASS_EVENT`]): the card is see-through
 //! only while the glass is really behind it. A refusal by Windows is tried again at the
 //! next sync; an accent refused is replaced by the acrylic until the surface changes.
 //!

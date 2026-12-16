@@ -102,7 +102,7 @@
 }
 
 .berth-nv:hover {
-  background: var(--at-raise);
+  background: var(--at-wash);
 }
 
 .berth-nv svg,
@@ -154,7 +154,7 @@
 }
 
 .berth-set-close:hover {
-  background: var(--at-raise);
+  background: color-mix(in oklab, var(--at-ink) 8%, transparent);
 }
 
 .berth-set-head {

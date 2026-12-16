@@ -70,3 +70,16 @@ test("the custom swatch shows the stored colour and a colour input sends set_acc
   const order = invoke.mock.calls.map((c) => c[0]);
   expect(order.indexOf("set_accent_custom")).toBeLessThan(order.indexOf("set_accent"));
 });
+
+test("each swatch wears the colour of the worn theme's pair", () => {
+  document.documentElement.dataset.theme = "dark";
+  render(view());
+  const colour = (name: string) => (screen.getByRole("radio", { name }) as HTMLElement).style.getPropertyValue("--swatch");
+  expect(colour("Corail")).toBe("#f27a63");
+  expect(colour("Bleu")).toBe("#7aa2f7");
+  cleanup();
+  document.documentElement.dataset.theme = "light";
+  render(view());
+  expect(colour("Corail")).toBe("#d6543d");
+  delete document.documentElement.dataset.theme;
+});

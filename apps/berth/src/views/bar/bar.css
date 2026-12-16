@@ -42,7 +42,7 @@
 
 button.bb:hover,
 button.bb[aria-expanded="true"] {
-  background: var(--at-raise);
+  background: var(--at-wash);
 }
 
 button.bb:focus {

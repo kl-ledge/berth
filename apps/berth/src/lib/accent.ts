@@ -33,6 +33,8 @@ const TOKENS: readonly (readonly [string, keyof AccentPair])[] = [
   ["--sidebar-primary", "accent"],
   ["--sidebar-primary-foreground", "ink"],
   ["--ide-tab-front", "accent"],
+  ["--ring", "accent"],
+  ["--sidebar-ring", "accent"],
 ];
 
 /**

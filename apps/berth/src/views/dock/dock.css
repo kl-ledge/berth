@@ -131,7 +131,7 @@
   transform: translate(calc(-50% + var(--tip-shift, 0px)), 0);
 }
 
-/* Open: a 4 px grey dot 9 px under the icon; in front: a 12 × 3 coral line. */
+/* Open: a 4 px accent dot 9 px under the icon; in front: a 12 × 3 coral line. */
 .dk .dot {
   position: absolute;
   left: 50%;
@@ -140,7 +140,7 @@
   height: 4px;
   margin-left: -2px;
   border-radius: 2px;
-  background: var(--at-ink2);
+  background: var(--at-coral);
 }
 
 .dk[data-on="true"] .dot {

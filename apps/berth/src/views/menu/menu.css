@@ -47,7 +47,7 @@
 
 button.berth-mi:hover,
 button.berth-mi:focus-visible {
-  background: var(--at-raise);
+  background: var(--at-wash);
 }
 
 .berth-mi[aria-disabled="true"] {
@@ -84,7 +84,7 @@ button.berth-mi[aria-disabled="true"]:hover {
 
 /* Over the glass card the size row is a wash of the ink, as the control center's modules
    are, not a solid chip. */
-[data-glass="on"] .berth-seg {
+[data-glass="on"] .berth-menu .berth-seg {
   background: color-mix(in oklab, var(--at-ink) 8%, transparent);
 }
 

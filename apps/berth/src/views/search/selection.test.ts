@@ -14,17 +14,10 @@ function ruleBody(css: string, selector: string): string | undefined {
   return new RegExp(`(?:^|\\}|\\*/)\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(css)?.[1];
 }
 
-const glassSelected = '.berth-search[data-glass="on"] .berth-search-row[aria-selected="true"]';
-
-test("under glass, the selected row is a see-through wash of the ink, not an opaque colour", async () => {
-  // Issue #34: the acrylic darkens a light ground until the translucent card meets the
-  // opaque `--at-raise` (bench: 51 against 53). A wash of the ink keeps the same step from
-  // the card whatever lies behind the glass.
-  const body = ruleBody(await readSheet(), glassSelected);
-  expect(body).toBeDefined();
-  expect(body).toMatch(/background:\s*color-mix\(in oklab, var\(--at-ink\) \d+%, transparent\)/);
-});
-
-test("the opaque card keeps the mockup's raised row", async () => {
-  expect(ruleBody(await readSheet(), '.berth-search-row[aria-selected="true"]')).toMatch(/background:\s*var\(--at-raise\)/);
+test("the selected row is a see-through wash of the accent, so it holds over glass and opaque cards alike", async () => {
+  // Issue #34: a solid `--at-raise` met the translucent card at 53 against 51; a wash keeps
+  // its step whatever lies behind the glass, and shows the accent.
+  const css = await readSheet();
+  expect(ruleBody(css, '.berth-search-row[aria-selected="true"]')).toMatch(/background:\s*var\(--at-wash\)/);
+  expect(css).not.toMatch(/data-glass[^{]*aria-selected/);
 });

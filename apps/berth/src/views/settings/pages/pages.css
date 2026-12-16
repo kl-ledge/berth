@@ -63,7 +63,7 @@
 }
 
 .berth-city-results button:hover {
-  background: var(--at-raise);
+  background: color-mix(in oklab, var(--at-ink) 8%, transparent);
 }
 
 .berth-about {
