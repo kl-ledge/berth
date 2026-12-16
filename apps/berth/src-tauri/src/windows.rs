@@ -66,6 +66,8 @@ pub enum SettingsPage {
     Weather,
     /// The aircraft widget's position, radius and key.
     Aircraft,
+    /// The League of Legends widget's queue.
+    Lol,
     /// Behaviour around other windows: fullscreen.
     Windows,
     /// Start with Windows, quit.
@@ -83,6 +85,7 @@ impl SettingsPage {
             SettingsPage::Widgets => "widgets",
             SettingsPage::Weather => "weather",
             SettingsPage::Aircraft => "aircraft",
+            SettingsPage::Lol => "lol",
             SettingsPage::Windows => "windows",
             SettingsPage::General => "general",
             SettingsPage::About => "about",
