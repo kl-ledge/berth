@@ -63,41 +63,47 @@ fn change(handles: &[WindowHandle], shown: &[PreviewWindow], listed: &[ListedWin
 /// Starts an opening for the hovered app `key`. A panel already shown for another app stays
 /// as it is until the view has drawn this one.
 pub(super) fn open(app: &AppHandle, key: &AppKey) {
-    let opening = PREVIEW.with_borrow_mut(|p| {
+    let opens = PREVIEW.with_borrow_mut(|p| {
         p.target = p.hovered.clone().filter(|t| &t.key == key);
         if let Some(shown) = &mut p.shown {
             shown.held = None;
         }
-        p.target.is_some().then(|| p.next_opening())
+        p.next_opening();
+        p.listings.give_up();
+        p.target.is_some()
     });
-    match opening {
-        Some(opening) => list(app, key.clone(), opening),
-        None => dismiss(app),
+    if opens {
+        list(app, key.clone());
+    } else {
+        dismiss(app);
     }
 }
 
-/// Lists the windows of `key` for `opening` on a blocking task: their titles come from
-/// other applications.
-pub(super) fn list(app: &AppHandle, key: AppKey, opening: u32) {
+/// Lists the windows of `key`, the app of the current opening, on a blocking task: their
+/// titles come from other applications.
+pub(super) fn list(app: &AppHandle, key: AppKey) {
+    let number = PREVIEW.with_borrow_mut(|p| p.listings.ask());
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let windows = running::preview_windows(&app, &key);
-        later(&app, move |app| listed(app, opening, windows));
+        later(&app, move |app| listed(app, number, windows));
     });
 }
 
-/// Takes the `windows` listed for `opening`: drops them when it is no longer the current
-/// one, closes under two windows, and else sends the view a content, under a new number
-/// when the opening already has one and the windows changed since. When only the window in
+/// Takes the `windows` of listing `number`: drops them when the panel closed or moved to
+/// another app since, or when a listing asked later was already taken; closes under two
+/// windows, and else sends the view a content, under a new opening number when the current
+/// one already has a content and the windows changed since. When only the window in
 /// front changed, the same content goes again with its mark moved: same number, ids and
 /// pictures, so nothing flickers and the panel is not placed again.
-fn listed(app: &AppHandle, opening: u32, windows: Vec<ListedWindow>) {
+fn listed(app: &AppHandle, number: u64, windows: Vec<ListedWindow>) {
     let mut marked = None;
     let current = PREVIEW.with_borrow_mut(|p| {
-        if !answers(p.opening, opening) {
+        if !p.listings.take(number) {
             return None;
         }
         let target = p.target.clone()?;
+        let opening = p.opening;
         let sent = p.panel.as_mut().filter(|x| x.content.opening == opening);
         let Some(panel) = sent else {
             return Some((target, opening));
@@ -248,6 +254,7 @@ pub(super) fn close(app: &AppHandle) {
     let (window, panel) = PREVIEW.with_borrow_mut(|p| {
         p.target = None;
         p.next_opening();
+        p.listings.give_up();
         let shown = p.shown.take().is_some();
         (p.window.filter(|_| shown), p.panel.take())
     });

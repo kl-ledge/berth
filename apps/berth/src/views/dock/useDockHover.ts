@@ -2,6 +2,7 @@ import { useEffect, useRef, type PointerEvent } from "react";
 import { intents } from "../../lib/ipc";
 import type { AppKey } from "../../lib/snapshot";
 import { send } from "../bar/send";
+import { nextStamp } from "./stamp";
 
 /** The pointer handlers that report the hovered app; they go on the dock's shell. */
 export interface DockHoverHandlers {
@@ -17,7 +18,9 @@ export interface DockHoverHandlers {
  * between; `null` is sent when the pointer goes onto a separator, the shell's gap or off
  * the dock, but only after an app was sent. A press makes Rust forget the app, and the
  * same app is not sent again until the pointer has left it, so a click does not bring the
- * panel back. A drag sends nothing, and forgets the app at its end.
+ * panel back. A drag sends nothing, and forgets the app at its end. Each message is stamped
+ * ({@link nextStamp}) in one count with the presses' dismissals, so that Rust can drop one
+ * that arrives late.
  * @param dragging - Whether an app is being dragged, button held.
  * @returns The shell's handlers.
  */
@@ -30,7 +33,7 @@ export function useDockHover(dragging: boolean): DockHoverHandlers {
   const report = (key: AppKey | null, center: number) => {
     if (last.current === key) return;
     last.current = key;
-    send("dock_hover", intents.dockHover(key === null ? null : { key, center }));
+    send("dock_hover", intents.dockHover(key === null ? null : { key, center }, nextStamp()));
   };
 
   return {

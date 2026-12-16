@@ -4,7 +4,7 @@
 use berth_shell::WindowAction;
 use tauri::{AppHandle, WebviewWindow};
 
-use crate::dock::{self, running};
+use crate::dock::{self, running, ReportStamp};
 use crate::foreground::ActivateRefusal;
 use crate::preview::{
     self,
@@ -12,19 +12,33 @@ use crate::preview::{
 };
 
 /// Tells which app is under the pointer on the calling dock `window`, with its icon's
-/// centre in logical pixels from the view's left; `None` between two icons. A centre that
-/// is not a number counts as none.
+/// centre in logical pixels from the view's left; `None` between two icons. Stamped `stamp`
+/// by the view; an invalid stamp is ignored. A centre that is not a number counts as none.
 #[tauri::command]
-pub async fn dock_hover(app: AppHandle, window: WebviewWindow, hover: Option<Hover>) {
+pub async fn dock_hover(
+    app: AppHandle,
+    window: WebviewWindow,
+    hover: Option<Hover>,
+    stamp: ReportStamp,
+) {
+    if !stamp.is_valid() {
+        return;
+    }
     let hover = hover.filter(|h| h.center.is_finite());
     let label = window.label().to_owned();
-    preview::later(&app, move |app| dock::hover(app, &label, hover));
+    preview::later(&app, move |app| dock::hover(app, &label, hover, stamp));
 }
 
-/// Closes the preview panel at once: a press on the dock, or the start of a drag.
+/// Closes the preview panel at once: a press on the calling dock `window`, or the start of a
+/// drag. Stamped `stamp` by the view, in one count with its hovers; an invalid stamp is
+/// ignored.
 #[tauri::command]
-pub async fn dock_dismiss_preview(app: AppHandle) {
-    preview::later(&app, preview::dismiss);
+pub async fn dock_dismiss_preview(app: AppHandle, window: WebviewWindow, stamp: ReportStamp) {
+    if !stamp.is_valid() {
+        return;
+    }
+    let label = window.label().to_owned();
+    preview::later(&app, move |app| dock::dismiss_preview(app, &label, stamp));
 }
 
 /// Returns the open panel's content, for the view's first paint; `None` while it is closed.

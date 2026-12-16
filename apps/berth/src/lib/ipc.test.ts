@@ -40,11 +40,15 @@ test("every bar command has an intent with its own argument names", async () => 
 test("every dock command has an intent with its own argument names", async () => {
   const key = "exe:c:\\a.exe";
   const shell = { x: 35, y: 0, width: 173, height: 58, viewHeight: 68 };
+  const stamp = { session: "s", seq: 1 };
   const calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][] = [
     [() => intents.dockClick(key, true), "dock_click", { key, newInstance: true }],
     [() => intents.dockIcon("0f"), "dock_icon", { id: "0f" }],
-    [() => intents.dockShell(shell, { session: "s", seq: 1 }), "dock_shell", { rect: shell, stamp: { session: "s", seq: 1 } }],
+    [() => intents.dockShell(shell, stamp), "dock_shell", { rect: shell, stamp }],
     [() => intents.dockGlass(), "dock_glass", undefined],
+    [() => intents.dockHover({ key, center: 40 }, stamp), "dock_hover", { hover: { key, center: 40 }, stamp }],
+    [() => intents.dockHover(null, stamp), "dock_hover", { hover: null, stamp }],
+    [() => intents.dockDismissPreview(stamp), "dock_dismiss_preview", { stamp }],
     [() => intents.dockPin(key, true), "dock_pin", { key, pinned: true }],
     [() => intents.dockSeparator(key, false), "dock_separator", { key, on: false }],
     [() => intents.dockMove(key, 2), "dock_move", { key, to: 2 }],

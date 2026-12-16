@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { DockHover, ReportStamp } from "../../lib/ipc";
 import { renderDock, resetFake } from "./testing";
 
 const invoke = vi.fn();
@@ -29,6 +30,9 @@ const EXPLORER = "exe:c:\\windows\\explorer.exe";
 /** What the dock told Rust about the preview, oldest first. */
 const previewCalls = () => invoke.mock.calls.filter((call) => ["dock_hover", "dock_dismiss_preview"].includes(call[0] as string));
 const hovers = () => previewCalls().filter((call) => call[0] === "dock_hover");
+const stampOf = (call: unknown[]) => (call[1] as { stamp: ReportStamp }).stamp;
+/** A `dock_hover` call, whatever its stamp. */
+const hoverCall = (hover: DockHover | null) => ["dock_hover", { hover, stamp: expect.anything() as unknown }];
 
 /** Gives every slot of the shell a 100 px box from x = 100, so a button's centre is known. */
 function layOut(shell: Element) {
@@ -65,7 +69,7 @@ test("reports an app once while the pointer moves on it", async () => {
   fireEvent.pointerMove(notepad, { clientX: 330 });
   fireEvent.pointerMove(notepad, { clientX: 340 });
   // Notepad is the third slot: x from 300 to 400.
-  expect(hovers()).toEqual([["dock_hover", { hover: { key: NOTEPAD, center: 350 } }]]);
+  expect(hovers()).toEqual([hoverCall({ key: NOTEPAD, center: 350 })]);
   expect(shell).toBeTruthy();
 });
 
@@ -74,10 +78,7 @@ test("reports null between icons and off the dock", async () => {
   fireEvent.pointerMove(notepad, { clientX: 330 });
   fireEvent.pointerMove(screen.getByRole("button", { name: "Séparateur : cliquer pour le retirer" }), { clientX: 250 });
   fireEvent.pointerLeave(shell);
-  expect(hovers()).toEqual([
-    ["dock_hover", { hover: { key: NOTEPAD, center: 350 } }],
-    ["dock_hover", { hover: null }],
-  ]);
+  expect(hovers()).toEqual([hoverCall({ key: NOTEPAD, center: 350 }), hoverCall(null)]);
 });
 
 test("sends no null for a pointer that was on no app", async () => {
@@ -91,17 +92,29 @@ test("moving straight from one app to another sends the second with no null betw
   const { explorer, notepad } = await renderLaidOut();
   fireEvent.pointerMove(explorer, { clientX: 150 });
   fireEvent.pointerMove(notepad, { clientX: 330 });
-  expect(hovers()).toEqual([
-    ["dock_hover", { hover: { key: EXPLORER, center: 150 } }],
-    ["dock_hover", { hover: { key: NOTEPAD, center: 350 } }],
-  ]);
+  expect(hovers()).toEqual([hoverCall({ key: EXPLORER, center: 150 }), hoverCall({ key: NOTEPAD, center: 350 })]);
 });
 
 test("any press on the dock dismisses the panel", async () => {
   await renderLaidOut();
   const notepad = screen.getByRole("button", { name: "Bloc-notes" });
   for (const button of [0, 1, 2]) fireEvent.mouseDown(notepad, { button });
-  expect(previewCalls()).toEqual([["dock_dismiss_preview"], ["dock_dismiss_preview"], ["dock_dismiss_preview"]]);
+  const dismissal = ["dock_dismiss_preview", { stamp: expect.anything() as unknown }];
+  expect(previewCalls()).toEqual([dismissal, dismissal, dismissal]);
+});
+
+test("hovers and dismissals carry their document's session and one growing count", async () => {
+  const { shell, notepad, explorer } = await renderLaidOut();
+  fireEvent.pointerMove(explorer, { clientX: 150 });
+  fireEvent.pointerMove(notepad, { clientX: 330 });
+  fireEvent.mouseDown(notepad, { button: 0 });
+  fireEvent.pointerLeave(shell);
+  expect(previewCalls().map((call) => call[0])).toEqual(["dock_hover", "dock_hover", "dock_dismiss_preview", "dock_hover"]);
+  const stamps = previewCalls().map(stampOf);
+  expect(stamps[0]?.session).toMatch(/^[0-9a-f-]{36}$/);
+  expect(new Set(stamps.map((stamp) => stamp.session)).size).toBe(1);
+  const counts = stamps.map((stamp) => stamp.seq);
+  expect(counts).toEqual([...new Set(counts)].sort((a, b) => a - b));
 });
 
 test("a click does not bring the panel back: the app that was pressed is not sent again", async () => {
@@ -130,7 +143,7 @@ test("a drag reports nothing, and the next move after it reports the app", async
   expect(hovers()).toHaveLength(1);
   fireEvent.pointerUp(shell, { clientX: 150, pointerId: 1 });
   fireEvent.pointerMove(explorer, { clientX: 150 });
-  expect(hovers().at(-1)).toEqual(["dock_hover", { hover: { key: EXPLORER, center: 150 } }]);
+  expect(hovers().at(-1)).toEqual(hoverCall({ key: EXPLORER, center: 150 }));
   expect(hovers()).toHaveLength(2);
 });
 

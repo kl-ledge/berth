@@ -159,14 +159,16 @@ export interface ShellRect {
 }
 
 /**
- * Where a shell report stands among the dock view's reports: reports may reach Rust out
- * of order, and within a session Rust keeps the one counted last; a new session (the view
- * reloaded) is always heard.
+ * Where a message stands among those of a dock view, for the messages whose order matters:
+ * the shell's reports, and the pointer's (hovers and dismissals). Messages may reach Rust
+ * out of order: within a session Rust drops one counted before the last it took of the same
+ * kind, hovers and dismissals being one kind; a new session (the view reloaded) is always
+ * heard.
  */
 export interface ReportStamp {
   /** Random id of the view's document, drawn once per load. */
   session: string;
-  /** Count of the document's reports, growing from 1. */
+  /** Count of the document's stamped messages, of every kind, growing from 1. */
   seq: number;
 }
 
@@ -329,10 +331,10 @@ export const intents = {
   dockMove: (key: AppKey, to: number) => invoke<void>("dock_move", { key, to }),
   /** Lists the windows of the app `key`; the ids are valid until the next call. */
   dockWindows: (key: AppKey) => invoke<AppWindowItem[]>("dock_windows", { key }),
-  /** Tells which app is under the pointer on the dock, or `null` between two icons. */
-  dockHover: (hover: DockHover | null) => invoke<void>("dock_hover", { hover }),
-  /** Closes the preview panel at once. */
-  dockDismissPreview: () => invoke<void>("dock_dismiss_preview"),
+  /** Tells which app is under the pointer on the dock, or `null` between two icons, stamped `stamp`. */
+  dockHover: (hover: DockHover | null, stamp: ReportStamp) => invoke<void>("dock_hover", { hover, stamp }),
+  /** Closes the preview panel at once, stamped `stamp`: a hover counted before it no longer counts. */
+  dockDismissPreview: (stamp: ReportStamp) => invoke<void>("dock_dismiss_preview", { stamp }),
   /** The open preview panel's content; `null` while it is closed. */
   previewContent: () => invoke<PreviewContent | null>("preview_content"),
   /** Says that `opening` is drawn on a card of size `card`, its pictures at `shots`; Rust then places and shows the panel. */

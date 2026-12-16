@@ -7,7 +7,8 @@
 //! the main thread, registers their DWM thumbnails, and sends the content to the view, which
 //! draws the cards and answers with their size ([`ready`]): only then is the window placed
 //! and shown, so it never flashes what it held before. Each opening has a number, and an
-//! answer for an older one is dropped ([`content`]). It never reads, keeps or logs a title
+//! answer for an older one is dropped ([`content`]); each reading of the windows has one
+//! too, so that they count in the order they were asked ([`listings`]). It never reads, keeps or logs a title
 //! or a pixel beyond what the view draws.
 //!
 //! The state lives in a thread-local that only the main thread reaches, like the docks: it
@@ -15,6 +16,7 @@
 //! which may deliver messages, nor while the docks or the locks are held.
 
 pub mod content;
+mod listings;
 mod opening;
 mod window;
 
@@ -29,6 +31,7 @@ use tauri::{AppHandle, Manager};
 use crate::dock::{cursor_on_shell, running};
 use crate::windows;
 use content::{on_panel, reach, PreviewContent};
+use listings::Listings;
 pub use opening::ready;
 use opening::{close, list, open, Panel};
 
@@ -71,6 +74,8 @@ struct Preview {
     /// Number of the current opening; a close also takes one, so that nothing still on its
     /// way for the last opening matches.
     opening: u32,
+    /// The readings of its windows.
+    listings: Listings,
     /// The window, once created.
     window: Option<WindowHandle>,
     /// `None` until the view is sent a content. While the panel moves to another app it
@@ -89,6 +94,7 @@ impl Preview {
             hovered: None,
             target: None,
             opening: 0,
+            listings: Listings::default(),
             window: None,
             panel: None,
             shown: None,
@@ -220,9 +226,9 @@ pub fn destroy(app: &AppHandle) {
 /// is closed. Called from the dock's worker.
 pub fn relist_later(app: &AppHandle) {
     later(app, |app| {
-        let open = PREVIEW.with_borrow(|p| Some((p.target.as_ref()?.key.clone(), p.opening)));
-        if let Some((key, opening)) = open {
-            list(app, key, opening);
+        let open = PREVIEW.with_borrow(|p| p.target.as_ref().map(|t| t.key.clone()));
+        if let Some(key) = open {
+            list(app, key);
         }
     });
 }

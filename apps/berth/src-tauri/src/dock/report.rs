@@ -1,22 +1,24 @@
-//! The shell's rectangle as the view measured it last.
+//! The dock view's messages whose order matters: the shell's rectangle as the view measured
+//! it last ([`ReportedShell`]), and what the pointer does on the dock ([`PointerMessages`]).
 //!
-//! Each report is a command of its own, and async commands reach the main thread in no
+//! Each message is a command of its own, and async commands reach the main thread in no
 //! set order: after a jump of the dock's size, a report measured mid-transition could land
 //! after the final one, and the view, which sends only changes, would never send the
-//! final one again. The view stamps each report with its document's session and a count
-//! ([`ReportStamp`]); within a session a report counted before the one held is dropped,
-//! and a new session (the view reloaded) is always heard. It does not place anything.
+//! final one again; nor would it correct an app the pointer already left. The view stamps
+//! each message with its document's session and a count ([`ReportStamp`]); within a session
+//! a message counted before the last one taken of its kind is dropped, and a new session
+//! (the view reloaded) is always heard. It does not place anything.
 
 use serde::Deserialize;
 
 use super::ShellRect;
 
-/// Where a shell report stands among the view's reports.
+/// Where a message stands among the view's stamped messages.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct ReportStamp {
     /// Random id of the view's document, drawn once per load.
     pub session: String,
-    /// Count of the document's reports, growing from 1.
+    /// Count of the document's stamped messages, of every kind, growing from 1.
     pub seq: u64,
 }
 
@@ -26,7 +28,7 @@ impl ReportStamp {
         !self.session.is_empty() && self.session.len() <= 64
     }
 
-    /// Whether a report stamped so comes after one stamped `held`: any report of another
+    /// Whether a message stamped so comes after one stamped `held`: any message of another
     /// session, else a higher count.
     fn follows(&self, held: &ReportStamp) -> bool {
         self.session != held.session || self.seq > held.seq
@@ -57,6 +59,26 @@ impl ReportedShell {
     /// The shell held, if the view reported one.
     pub(super) fn get(&self) -> Option<ShellRect> {
         self.last.as_ref().map(|(shell, _)| *shell)
+    }
+}
+
+/// The order of a dock's pointer messages: the app under the pointer, and the presses that
+/// dismiss the preview panel. They count in one sequence, as a hover that lands after the
+/// press that followed it would bring the panel back.
+#[derive(Debug, Default)]
+pub(super) struct PointerMessages {
+    last: Option<ReportStamp>,
+}
+
+impl PointerMessages {
+    /// Whether the message stamped `stamp` counts: not when it comes before the last one
+    /// taken. Takes it when it does.
+    pub(super) fn take(&mut self, stamp: ReportStamp) -> bool {
+        if self.last.as_ref().is_some_and(|last| !stamp.follows(last)) {
+            return false;
+        }
+        self.last = Some(stamp);
+        true
     }
 }
 
@@ -109,6 +131,41 @@ mod tests {
         assert!(reported.record(shell(477.6), stamp("b", 1)));
         assert_eq!(reported.get(), Some(shell(477.6)));
         assert!(!reported.record(shell(400.0), stamp("b", 1)));
+    }
+
+    #[test]
+    fn an_older_hover_after_a_newer_one_is_dropped() {
+        let mut messages = PointerMessages::default();
+        // Chrome then Notepad under the pointer; Chrome's message lands last.
+        let (chrome, notepad) = (stamp("a", 1), stamp("a", 2));
+        assert!(messages.take(notepad));
+        assert!(!messages.take(chrome));
+        assert!(messages.take(stamp("a", 3)));
+    }
+
+    #[test]
+    fn an_older_hover_after_a_dismissal_is_dropped() {
+        let mut messages = PointerMessages::default();
+        let (hover, press) = (stamp("a", 4), stamp("a", 5));
+        assert!(messages.take(press));
+        assert!(!messages.take(hover));
+    }
+
+    #[test]
+    fn a_reloaded_view_s_pointer_is_heard() {
+        let mut messages = PointerMessages::default();
+        assert!(messages.take(stamp("a", 900)));
+        assert!(messages.take(stamp("b", 1)));
+        assert!(!messages.take(stamp("b", 1)));
+    }
+
+    #[test]
+    fn two_docks_do_not_affect_each_other() {
+        let (mut first, mut second) = (PointerMessages::default(), PointerMessages::default());
+        assert!(first.take(stamp("a", 9)));
+        assert!(second.take(stamp("b", 2)));
+        assert!(first.take(stamp("a", 10)));
+        assert!(!second.take(stamp("b", 1)));
     }
 
     #[test]

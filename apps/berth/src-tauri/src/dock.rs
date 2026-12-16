@@ -51,6 +51,7 @@ use changes::{dock_changes, DockChange};
 use glass::DockGlass;
 pub use glass::{glass_on, retheme, set_shell, ShellRect};
 pub(crate) use pointer::cursor_on_shell;
+use report::PointerMessages;
 pub use report::ReportStamp;
 
 thread_local! {
@@ -80,6 +81,8 @@ struct DockWindow {
     slide: Slide,
     /// When the slide last stepped; `None` while it stands still.
     clock: Option<Instant>,
+    /// The order of its view's pointer messages.
+    pointer: PointerMessages,
 }
 
 /// Opens, moves, shows, hides and closes the dock windows so that they match `layout`,
@@ -163,14 +166,15 @@ fn tell(app: &AppHandle, event: &str, on: bool) {
     }
 }
 
-/// The dock view `label` reports the app under the pointer, `None` between two icons. It
+/// The dock view `label` reports the app under the pointer, `None` between two icons, in a
+/// message stamped `stamp`: one sent before the last taken from that dock is dropped. It
 /// counts only with the cursor on that dock's shell now ([`content::accepted`]), and while
 /// the dock is asked to be shown: one held on its way out would get a panel that the cursor
 /// watch, asleep with every dock hidden, never closes. Main thread only.
-pub fn hover(app: &AppHandle, label: &str, hover: Option<content::Hover>) {
+pub fn hover(app: &AppHandle, label: &str, hover: Option<content::Hover>, stamp: ReportStamp) {
     let cursor = berth_shell::cursor_position();
     let read = DOCKS.with_borrow_mut(|docks| {
-        let dock = docks.by_label(label)?;
+        let dock = docks.sender(label, stamp)?;
         let monitor = dock.placement.monitor.clone();
         let scale = dock.scale(app);
         let shell = dock.shell_screen(scale).filter(|_| dock.placement.visible);
@@ -183,6 +187,16 @@ pub fn hover(app: &AppHandle, label: &str, hover: Option<content::Hover>) {
     });
     if let Some((monitor, target)) = read {
         preview::hover(app, &monitor, target);
+    }
+}
+
+/// The dock view `label` asks to close the preview panel, in a message stamped `stamp` that
+/// counts among its hovers: one sent before it no longer brings the panel back. Main thread
+/// only.
+pub fn dismiss_preview(app: &AppHandle, label: &str, stamp: ReportStamp) {
+    let counts = DOCKS.with_borrow_mut(|docks| docks.sender(label, stamp).is_some());
+    if counts {
+        preview::dismiss(app);
     }
 }
 
@@ -245,6 +259,7 @@ fn create(app: &AppHandle, placement: DockPlacement) {
             handle,
             slide: Slide::settled(!placement.visible),
             clock: None,
+            pointer: PointerMessages::default(),
             placement,
             glass: DockGlass::default(),
         });
@@ -273,6 +288,13 @@ impl Docks {
 
     fn by_label(&mut self, label: &str) -> Option<&mut DockWindow> {
         self.windows.iter_mut().find(|dock| dock.label == label)
+    }
+
+    /// The dock `label` that sent a pointer message stamped `stamp`, when it counts: `None`
+    /// for one that comes before the last taken from that dock.
+    fn sender(&mut self, label: &str, stamp: ReportStamp) -> Option<&mut DockWindow> {
+        let dock = self.by_label(label)?;
+        dock.pointer.take(stamp).then_some(dock)
     }
 }
 

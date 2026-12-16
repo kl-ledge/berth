@@ -20,6 +20,7 @@ import { send } from "../bar/send";
 import { DockItem, slotKey } from "./DockItem";
 import { magnifiedSize, pointerRank } from "./magnify";
 import { rankMove } from "./reorder";
+import { nextStamp } from "./stamp";
 import { useDockDrag } from "./useDockDrag";
 import { useDockHover } from "./useDockHover";
 import { useShellRect } from "./useShellRect";
@@ -172,7 +173,7 @@ export function DockWindow() {
   };
   const onMouseDown = (event: MouseEvent<HTMLDivElement>) => {
     if (event.button === 0) send("close_menu", intents.closeMenu());
-    send("dock_dismiss_preview", intents.dockDismissPreview());
+    send("dock_dismiss_preview", intents.dockDismissPreview(nextStamp()));
   };
   const onFocus = (event: FocusEvent<HTMLDivElement>) => {
     const slot = (event.target as HTMLElement).dataset.slot;
