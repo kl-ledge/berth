@@ -2,6 +2,12 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.11.1 - 2026-12-16
+
+### Fixes
+
+- stop the bar from showing Windows Explorer over another app, as after a switch of virtual desktop (#99)
+
 ## 0.11.0 - 2026-12-16
 
 ### Features
