@@ -136,6 +136,17 @@ pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_fro
     }
 }
 
+/// Dresses the glass tiles again in the forced theme, after the Theme setting changed.
+/// Main thread only.
+pub fn redress(app: &AppHandle) {
+    let theme = surface::forced_theme();
+    for (handle, worn) in app.state::<Tiles>().map().values() {
+        if surface::theme_change_redresses(*worn) {
+            dress_tile(*handle, *worn, theme);
+        }
+    }
+}
+
 /// Moves `window` to `rect`, in physical pixels.
 ///
 /// A move onto a monitor of another scale makes Windows send `WM_DPICHANGED`,
@@ -243,7 +254,14 @@ pub fn open_settings(app: &AppHandle, page: Option<SettingsPage>) {
 /// Opens the settings window, focused, on `page`. Closing it (Alt+F4 included)
 /// only hides it, so that it reopens where it was.
 fn create_settings(app: &AppHandle, page: SettingsPage) -> tauri::Result<()> {
-    let url = WebviewUrl::App(format!("index.html?view=settings&page={}", page.as_str()).into());
+    let url = WebviewUrl::App(
+        format!(
+            "index.html?view=settings&page={}{}",
+            page.as_str(),
+            surface::theme_query(None)
+        )
+        .into(),
+    );
     let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, url)
         .title("Réglages de Berth")
         .inner_size(780.0, 500.0)

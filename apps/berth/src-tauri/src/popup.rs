@@ -94,6 +94,27 @@ pub fn follow(app: &AppHandle, label: &str, surface: Surface) {
     }
 }
 
+/// Dresses again, in the theme now in force, the popup windows wearing glass, after the
+/// Theme setting changed. Main thread only.
+pub fn redress(app: &AppHandle) {
+    let worn: Vec<(String, Dress)> = POPUPS.with_borrow(|popups| {
+        popups
+            .iter()
+            .filter_map(|(label, w)| Some((label.clone(), w.dress?)))
+            .collect()
+    });
+    for (label, dress) in worn {
+        let Some(window) = app.get_webview_window(&label) else {
+            continue;
+        };
+        let Ok(handle) = windows::native_handle(&window) else {
+            continue;
+        };
+        let theme = surface::theme(Some(window));
+        surface::dress(handle, Some(dress), Corners::Round, theme);
+    }
+}
+
 /// Whether Windows' glass is behind the popup window `label` now. Main thread only.
 pub fn glass_on(label: &str) -> bool {
     POPUPS.with_borrow(|popups| popups.get(label).is_some_and(|w| w.dress.is_some()))

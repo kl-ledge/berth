@@ -197,6 +197,16 @@ fn create(app: &AppHandle, placement: BarPlacement, surface: Surface) {
     BARS.with_borrow_mut(|bars| bars.windows.push(bar));
 }
 
+/// Dresses the bars' glass again in the forced theme, after the Theme setting changed.
+/// Main thread only.
+pub fn redress() {
+    BARS.with_borrow_mut(|bars| {
+        for bar in &mut bars.windows {
+            bar.redress();
+        }
+    });
+}
+
 /// Closes the bar of `monitor`: the app bar goes first (`ABM_REMOVE`), then its window.
 fn close(app: &AppHandle, monitor: &MonitorId) {
     let bar = BARS.with_borrow_mut(|bars| {

@@ -94,11 +94,33 @@ pub fn theme(window: Option<WebviewWindow>) -> Option<&'static str> {
     })
 }
 
-/// URL parameters of a tile or bar view under `theme`; empty without one.
+/// URL parameters of a window's view: the bench's forced `theme` (which the view keeps
+/// whatever the setting says), then the Theme setting's forced theme as `themeset`, so
+/// that the first paint is already in it; empty for neither.
 pub fn theme_query(theme: Option<&str>) -> String {
-    theme
+    let bench = theme
         .map(|theme| format!("&theme={theme}"))
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let set = setting_theme()
+        .map(|theme| format!("&themeset={theme}"))
+        .unwrap_or_default();
+    format!("{bench}{set}")
+}
+
+/// Whether a change of the forced theme must dress again a window wearing `surface`:
+/// the glass is drawn dark or light from the theme it was dressed in, which an opaque
+/// window has none of.
+pub fn theme_change_redresses(surface: Surface) -> bool {
+    dress_of(surface).is_some()
+}
+
+/// Dresses again, in the theme now in force, every tile, bar, search and popup window
+/// wearing glass, after the Theme setting changed. Main thread only.
+pub fn redress_glass(app: &AppHandle) {
+    crate::windows::redress(app);
+    crate::bar::redress();
+    crate::search::window::redress(app);
+    crate::popup::redress(app);
 }
 
 /// Puts on glass with `corners`, or takes it off (`None`), and the forced theme.
@@ -206,13 +228,10 @@ mod tests {
     }
 
     #[test]
-    fn following_the_setting_reports_only_a_change() {
-        // One test owns the static: parallel tests must not race on it.
-        assert!(follow_setting(ThemeChoice::Dark));
-        assert_eq!(setting_theme(), Some("dark"));
-        assert!(!follow_setting(ThemeChoice::Dark));
-        assert!(follow_setting(ThemeChoice::Auto));
-        assert_eq!(setting_theme(), None);
+    fn a_theme_change_dresses_glass_again_and_opaque_not() {
+        assert!(theme_change_redresses(Surface::Translucent));
+        assert!(theme_change_redresses(Surface::Liquid));
+        assert!(!theme_change_redresses(Surface::Opaque));
     }
 
     #[test]

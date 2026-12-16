@@ -6,11 +6,11 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { suppressContextMenu } from "./lib/contextMenu";
 import { applyBenchTheme } from "./lib/surface";
-import { applyTheme } from "./lib/theme";
+import { applyTheme, initialTheme } from "./lib/theme";
 import "./styles/tokens.css";
 import "./styles/berth.css";
 
-if (!applyBenchTheme(window.location.search, document.documentElement)) applyTheme(undefined);
+if (!applyBenchTheme(window.location.search, document.documentElement)) applyTheme(initialTheme());
 
 // Berth draws its own menus; the webview's (Reload, Inspect…) stays available in development only.
 if (import.meta.env.PROD) suppressContextMenu(document);

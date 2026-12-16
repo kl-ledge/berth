@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { applyTheme, useRootTheme } from "./theme";
+import { applyTheme, initialTheme, useRootTheme } from "./theme";
 import type { ThemeChoice } from "./snapshot";
 
 type Listener = () => void;
@@ -94,4 +94,29 @@ test("the bench's forced theme wins over the setting", () => {
   }
   render(<Root />);
   expect(theme()).toBe("dark");
+});
+
+test("a window created under a forced theme is in it before any snapshot", () => {
+  mockMedia(true);
+  window.history.replaceState({}, "", "/?view=bar&themeset=dark");
+  function Root() {
+    useRootTheme(undefined);
+    return null;
+  }
+  render(<Root />);
+  expect(theme()).toBe("dark");
+  expect(initialTheme()).toBe("dark");
+});
+
+test("the snapshot's choice then wins over the URL's", () => {
+  mockMedia(true);
+  window.history.replaceState({}, "", "/?themeset=dark");
+  function Root({ choice }: { choice: ThemeChoice | undefined }) {
+    useRootTheme(choice);
+    return null;
+  }
+  const { rerender } = render(<Root choice={undefined} />);
+  expect(theme()).toBe("dark");
+  rerender(<Root choice="light" />);
+  expect(theme()).toBe("light");
 });

@@ -29,6 +29,18 @@ impl BarWindow {
         self.dress();
     }
 
+    /// Dresses the glass it wears again in the forced theme, after the Theme setting
+    /// changed; a bare bar is left as it is.
+    pub(super) fn redress(&mut self) {
+        let Some(worn) = self.glass else {
+            return;
+        };
+        let theme = surface::forced_theme();
+        if let Some(Some(now)) = surface::dress(self.handle, Some(worn), Corners::Square, theme) {
+            self.glass = Some(now);
+        }
+    }
+
     /// Puts the glass on, changes it or takes it off as the surface asks.
     /// Records the change only once Windows accepted it, so that a refusal is tried again
     /// at the next sync, and reports it when the glass goes on or off, so that the view

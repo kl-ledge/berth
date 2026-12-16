@@ -251,6 +251,7 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
             // The windows dressed so far keep their frame, and the plates their acrylic's.
             surface::reframe(&handle);
             dock::retheme(&handle);
+            surface::redress_glass(&handle);
         }
         bar::sync_bars(&handle, &bars, surface);
         dock::sync_docks(&handle, &docks, surface);
