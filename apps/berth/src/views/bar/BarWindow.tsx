@@ -51,7 +51,7 @@ export function BarWindow() {
       {snapshot ? (
         <>
           <LeftMenus app={snapshot.bar.app} pct={pct} panel={panel} />
-          <BarWidgets snapshot={snapshot} editing={editing} zoom={pct / 100} />
+          <BarWidgets snapshot={snapshot} editing={editing} zoom={pct / 100} panel={panel} />
           <div className="berth-bar-group">
             <Tray tray={snapshot.bar.tray} pct={pct} panel={panel} />
             <span className="berth-bar-rule" aria-hidden="true" />

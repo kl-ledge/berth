@@ -1,9 +1,11 @@
 import { manifestFor, WidgetActionsContext, type Snapshot, type WidgetActions, type WidgetManifest } from "@berth/widgets";
-import { Fragment } from "react";
+import { Fragment, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { intents } from "../../lib/ipc";
+import type { PanelTarget } from "../../lib/snapshot";
 import { useNow } from "../../lib/useNow";
 import { WidgetBoundary } from "../widget/WidgetBoundary";
 import { BarChips } from "./edit/BarChips";
+import { sameTarget, type BarPanelState } from "./useBarPanel";
 
 /**
  * What a widget in the bar may ask of the app. It is not a tile, so it has no tile id to
@@ -60,13 +62,14 @@ export function shownBarWidgets(snapshot: Snapshot): Shown[] {
  * The widgets chosen for the top bar that have something to show, side by side in the
  * settings' order and separated by a thin rule, between the two groups of the bar. A
  * widget that throws while it renders disappears from the bar alone. Nothing is drawn
- * when none is shown. While « Modifier la barre » hangs from this bar, the group is the
- * editor's zone of chips instead ({@link BarChips}).
+ * when none is shown. Each widget is a menu button: a click (or ↓) opens its menu under it
+ * ({@link BarWidgetButton}). While « Modifier la barre » hangs from this bar, the group is
+ * the editor's zone of chips instead ({@link BarChips}).
  * @param props - `snapshot`, the snapshot the bar renders; `editing`, whether the bar's
- * editor is open under this bar; `zoom`, the strip's zoom.
+ * editor is open under this bar; `zoom`, the strip's zoom; `panel`, the bar's panel.
  * @returns The group, or nothing.
  */
-export function BarWidgets({ snapshot, editing, zoom }: { snapshot: Snapshot; editing: boolean; zoom: number }) {
+export function BarWidgets({ snapshot, editing, zoom, panel }: { snapshot: Snapshot; editing: boolean; zoom: number; panel: BarPanelState }) {
   if (editing) {
     return (
       <WidgetActionsContext.Provider value={ACTIONS}>
@@ -74,15 +77,48 @@ export function BarWidgets({ snapshot, editing, zoom }: { snapshot: Snapshot; ed
       </WidgetActionsContext.Provider>
     );
   }
-  return <ShownWidgets snapshot={snapshot} />;
+  return <ShownWidgets snapshot={snapshot} panel={panel} />;
+}
+
+/**
+ * One widget of the bar as a menu button: a click opens its menu under the button's left
+ * edge, or closes it when it is the open one; ↓ opens it with the first item focused, as
+ * the clock does. Pressed while its menu is open.
+ * @param props - `manifest`, the widget's; `panel`, the bar's panel; `children`, its bar view.
+ * @returns The button.
+ */
+function BarWidgetButton({ manifest, panel, children }: { manifest: WidgetManifest; panel: BarPanelState; children: ReactNode }) {
+  const target: PanelTarget = { kind: "barWidget", widget: manifest.kind };
+  const toggle = (event: MouseEvent<HTMLButtonElement>) => {
+    // A click from the keyboard (Enter, Space) has no pointer position: detail 0.
+    panel.toggle(target, event.currentTarget.getBoundingClientRect().left, event.detail === 0);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== "ArrowDown") return;
+    event.preventDefault();
+    panel.show(target, event.currentTarget.getBoundingClientRect().left, true);
+  };
+  return (
+    <button
+      type="button"
+      className="bb berth-bar-widget"
+      aria-haspopup="menu"
+      aria-expanded={sameTarget(panel.open, target)}
+      aria-label={manifest.name}
+      onClick={toggle}
+      onKeyDown={onKeyDown}
+    >
+      {children}
+    </button>
+  );
 }
 
 /**
  * The bar's widgets out of edit mode, see {@link BarWidgets}.
- * @param props - `snapshot`, the snapshot the bar renders.
+ * @param props - `snapshot`, the snapshot the bar renders; `panel`, the bar's panel.
  * @returns The group, or nothing.
  */
-function ShownWidgets({ snapshot }: { snapshot: Snapshot }) {
+function ShownWidgets({ snapshot, panel }: { snapshot: Snapshot; panel: BarPanelState }) {
   const now = useNow();
   const shown = shownBarWidgets(snapshot);
   if (shown.length === 0) return null;
@@ -94,7 +130,11 @@ function ShownWidgets({ snapshot }: { snapshot: Snapshot }) {
           return (
             <Fragment key={manifest.kind}>
               {index > 0 ? <span className="berth-bar-rule" aria-hidden="true" /> : null}
-              <WidgetBoundary fallback={null}>{Bar ? <Bar data={data} now={now} /> : null}</WidgetBoundary>
+              <WidgetBoundary fallback={null}>
+                <BarWidgetButton manifest={manifest} panel={panel}>
+                  {Bar ? <Bar data={data} now={now} /> : null}
+                </BarWidgetButton>
+              </WidgetBoundary>
             </Fragment>
           );
         })}

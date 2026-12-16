@@ -1,3 +1,4 @@
+import { manifestFor } from "@berth/widgets";
 import type { ReactNode } from "react";
 import { intents, type TrayButton } from "../../lib/ipc";
 import type { Brightness, MonitorBrightness, Snapshot, TrayIcon } from "../../lib/snapshot";
@@ -5,6 +6,7 @@ import { ClockPanel } from "../bar/clock/ClockPanel";
 import { ControlCenter } from "../bar/control/ControlCenter";
 import { BarEditDrawer } from "../bar/edit/BarEditDrawer";
 import { AppMenu } from "../bar/menus/AppMenu";
+import { BarWidgetMenu } from "../bar/menus/BarWidgetMenu";
 import { BerthMenu } from "../bar/menus/BerthMenu";
 import { HelpMenu } from "../bar/menus/HelpMenu";
 import { WindowMenu } from "../bar/menus/WindowMenu";
@@ -126,7 +128,13 @@ export function panelOf(snapshot: Snapshot, opening: PanelOpening, actions: Pane
         node: <BarEditDrawer key={key} chosen={snapshot.settings.barWidgets} focusFirst={focusFirst} onClose={actions.dismiss} />,
         instant: true,
       };
-    case "barWidget":
-      return GONE;
+    case "barWidget": {
+      const { barWidgets } = snapshot.settings;
+      if (!barWidgets.includes(target.widget) || manifestFor(target.widget)?.Bar === undefined) return GONE;
+      return {
+        node: <BarWidgetMenu key={key} widget={target.widget} chosen={barWidgets} monitor={monitor} {...frame} />,
+        instant: true,
+      };
+    }
   }
 }

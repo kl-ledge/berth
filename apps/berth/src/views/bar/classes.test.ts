@@ -43,3 +43,10 @@ test("the guard sees the window list's dot and the menu's key", () => {
   expect(classes.has("berth-mi-dot")).toBe(true);
   expect(classes.has("berth-mi-key")).toBe(true);
 });
+
+test("a bar widget's button gives way before the tray, as the group does", async () => {
+  const css = await readSheets();
+  const rule = /\.bb\.berth-bar-widget\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+  expect(rule).toMatch(/flex:\s*0 1 auto;/);
+  expect(rule).toMatch(/min-width:\s*0;/);
+});

@@ -98,6 +98,9 @@ test("another bar's editor leaves this bar as it is", async () => {
   expect(chips()).toHaveLength(0);
   expect(within(group).getByRole("group", { name: "Réseau" })).toBeTruthy();
   expect(within(group).getByRole("group", { name: "Système" })).toBeTruthy();
+  const buttons = within(group).getAllByRole("button");
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["Réseau", "Système"]);
+  expect(buttons.every((button) => button.getAttribute("aria-haspopup") === "menu")).toBe(true);
 });
 
 test("the empty bar shows the zone alone", async () => {
