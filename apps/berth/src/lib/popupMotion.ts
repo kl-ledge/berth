@@ -103,7 +103,10 @@ export function usePopupMotion(
         if (endedEarly.current) send(value);
         else setPhase("out");
       }),
-    ]).then(() => live && setListening(true));
+    ])
+      .then(() => live && setListening(true))
+      // Logged, not thrown: `listening` stays false, so the view never asks to be shown.
+      .catch((error: unknown) => console.error("popup motion: listen failed", error));
     return () => {
       live = false;
       stops.forEach((stop) => stop());

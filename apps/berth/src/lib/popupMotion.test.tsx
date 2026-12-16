@@ -11,12 +11,16 @@ vi.hoisted(() => {
 type Handler = (event: { payload: unknown }) => void;
 const listeners = new Map<string, Handler>();
 const invoke = vi.fn();
+/** Each listener's stop, called with its event name. */
+const unlisten = vi.fn();
+/** What each `listen` waits for before it stands; a test may hold it or make it fail. */
+let gate: Promise<void> = Promise.resolve();
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: (name: string, handler: Handler) => {
     listeners.set(name, handler);
-    return Promise.resolve(() => undefined);
+    return gate.then(() => () => unlisten(name));
   },
 }));
 
@@ -24,6 +28,8 @@ import { cardOrigin, OUT_FALLBACK_MS, POPUP_OUT_EVENT, POPUP_SHOWN_EVENT, usePop
 
 beforeEach(() => {
   listeners.clear();
+  unlisten.mockReset();
+  gate = Promise.resolve();
   invoke.mockReset();
   invoke.mockResolvedValue(undefined);
   delete document.documentElement.dataset.motion;
@@ -157,4 +163,56 @@ test("the fallback ends an exit without animationend", async () => {
   act(() => void vi.advanceTimersByTime(1));
   expect(card().dataset.popupPhase).toBe("before");
   expect(sent()).toEqual([["popup_out_done", { token: 4 }]]);
+});
+
+test("unmounting stops both listeners", async () => {
+  const { unmount } = render(<Card />);
+  await act(async () => {});
+  unmount();
+  expect(unlisten.mock.calls.map(([name]) => name as string).sort()).toEqual([POPUP_OUT_EVENT, POPUP_SHOWN_EVENT]);
+});
+
+test("a listener that stands only after the unmount is stopped at once", async () => {
+  let stand: () => void = () => undefined;
+  gate = new Promise((resolve) => (stand = resolve));
+  const { unmount } = render(<Card />);
+  unmount();
+  expect(unlisten).not.toHaveBeenCalled();
+  await act(async () => stand());
+  expect(unlisten.mock.calls.map(([name]) => name as string).sort()).toEqual([POPUP_OUT_EVENT, POPUP_SHOWN_EVENT]);
+});
+
+test("a listener that cannot stand is logged, not thrown", async () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  gate = Promise.reject(new Error("no ipc"));
+  render(<Card />);
+  await act(async () => {});
+  expect(error).toHaveBeenCalledWith("popup motion: listen failed", expect.any(Error));
+  expect(card().dataset.listening).toBe("false");
+  error.mockRestore();
+});
+
+test("a show during the exit clears its fallback and sends nothing late", async () => {
+  vi.useFakeTimers();
+  await mounted();
+  emit(POPUP_SHOWN_EVENT, { x: 0, y: 0 });
+  emit(POPUP_OUT_EVENT, 4);
+  act(() => void vi.advanceTimersByTime(OUT_FALLBACK_MS / 2));
+  emit(POPUP_SHOWN_EVENT, { x: 0, y: 0 });
+  expect(card().dataset.popupPhase).toBe("in");
+  act(() => void vi.advanceTimersByTime(OUT_FALLBACK_MS * 2));
+  expect(card().dataset.popupPhase).toBe("in");
+  expect(sent()).toEqual([]);
+});
+
+test("a stale token is never sent: out 7, shown, out 8 sends only 8", async () => {
+  vi.useFakeTimers();
+  await mounted();
+  emit(POPUP_SHOWN_EVENT, { x: 0, y: 0 });
+  emit(POPUP_OUT_EVENT, 7);
+  emit(POPUP_SHOWN_EVENT, { x: 0, y: 0 });
+  emit(POPUP_OUT_EVENT, 8);
+  animationEnd("berth-sink-out");
+  act(() => void vi.advanceTimersByTime(OUT_FALLBACK_MS * 2));
+  expect(sent()).toEqual([["popup_out_done", { token: 8 }]]);
 });
