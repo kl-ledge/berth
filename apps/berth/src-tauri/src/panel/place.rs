@@ -27,7 +27,10 @@ pub fn panel_rect(
     let margin = margin(glass);
     let px = |logical: f64| (logical * monitor.dpi_scale).round() as i32;
     let (w, h) = (px(card.width + 2.0 * margin.0), px(card.height + margin.1));
-    let (x, y) = (anchor.0 - px(margin.0), anchor.1 + bar_height + px(PANEL_GAP));
+    let (x, y) = (
+        anchor.0 - px(margin.0),
+        anchor.1 + bar_height + px(PANEL_GAP),
+    );
     let (wx, wy, ww, wh) = monitor.work;
     let x = x.min(wx + ww - w).max(wx);
     let y = y.min(wy + wh - h).max(wy);
