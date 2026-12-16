@@ -7,22 +7,27 @@
 //! A window gone, hidden or minimized, the desktop and the shell's own windows give no
 //! frame (`berth_shell::front_frame`).
 //!
-//! [`wake`] asks for a reading from any thread without waiting: the move-size hook's
-//! thread at each move or resize of the window in front (`crate::placement::moved`), the
-//! listener's at each foreground switch (`crate::app::events`), minimizing or restoring
-//! included. A `front-rect` thread of its own reads the frame, off the hooks' threads and
+//! [`wake`] asks for a reading from any thread without waiting. The listener asks for one
+//! at each event [`follows`] names (`crate::app::events`): each move or resize of the
+//! window in front (`ShellEvent::ForegroundMoved`, whatever Windows' snapping, unlike the
+//! drag's move-size hook, which runs only once Berth took snapping over), each foreground
+//! switch, minimizing or restoring included, and each change of the window list. Only
+//! while the mode is « Fenêtre qui le touche » ([`follow_mode`]): the other modes do not
+//! read the frame, and pay nothing. A `front-rect` thread of its own reads the frame, off the hooks' threads and
 //! never under the core lock, then tells the core, and syncs and publishes only when
 //! that shows or hides a dock. It reads at most once per frame ([`FRAME`]): the wakes that
 //! come meanwhile fold into one, read once the frame is over, so a drag does not flood the
 //! core and its last position is always read.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::OnceLock;
 use std::thread;
 use std::time::Duration;
 
 use berth_core::layout::Rect;
-use berth_shell::WindowHandle;
+use berth_core::settings::DockHide;
+use berth_shell::{ShellEvent, WindowHandle};
 use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
@@ -34,9 +39,37 @@ const FRAME: Duration = Duration::from_millis(16);
 /// Wakes the `front-rect` thread; set once by [`start`].
 static WAKE: OnceLock<SyncSender<()>> = OnceLock::new();
 
-/// Asks the `front-rect` thread to read the window in front again. Never waits: a reading
-/// already asked for covers this one. Nothing happens before [`start`].
+/// Whether the mode is « Fenêtre qui le touche », as the last sync found it.
+static FOLLOWING: AtomicBool = AtomicBool::new(false);
+
+/// Whether `event` may change the window in front or where it stands: a move or resize
+/// of it, a foreground switch, or a change of the window list (it may be gone).
+pub(crate) fn follows(event: &ShellEvent) -> bool {
+    matches!(
+        event,
+        ShellEvent::ForegroundMoved { .. }
+            | ShellEvent::ForegroundChanged { .. }
+            | ShellEvent::WindowsChanged
+    )
+}
+
+/// Follows the window in front only while `mode` is « Fenêtre qui le touche »; turning it
+/// on reads the window in front at once, as it may have moved meanwhile. Called at each
+/// sync, from the setting.
+pub(crate) fn follow_mode(mode: DockHide) {
+    let on = mode == DockHide::Touching;
+    if !FOLLOWING.swap(on, Ordering::SeqCst) && on {
+        wake();
+    }
+}
+
+/// Asks the `front-rect` thread to read the window in front again, while the mode follows
+/// it ([`follow_mode`]). Never waits: a reading already asked for covers this one.
+/// Nothing happens before [`start`].
 pub(crate) fn wake() {
+    if !FOLLOWING.load(Ordering::SeqCst) {
+        return;
+    }
     if let Some(wake) = WAKE.get() {
         // Full: a reading is already pending, and will see this change too.
         let _ = wake.try_send(());
@@ -44,7 +77,7 @@ pub(crate) fn wake() {
 }
 
 /// Starts the `front-rect` thread for the life of the process and asks for a first
-/// reading. A second call does nothing.
+/// reading (taken only under « Fenêtre qui le touche »). A second call does nothing.
 pub(crate) fn start(app: &AppHandle) {
     // One slot: the wakes that come while it is full fold into the reading pending.
     let (wake_tx, wake_rx) = mpsc::sync_channel(1);
@@ -115,5 +148,41 @@ mod tests {
         assert_eq!(counted(Some((99, true)), None), None);
         // No window in front, for a moment.
         assert_eq!(counted(None, Some(8)), Some(8));
+    }
+
+    #[test]
+    fn moves_of_the_window_in_front_are_followed_from_the_listener() {
+        let window = WindowHandle(7);
+        assert!(follows(&ShellEvent::ForegroundMoved { window }));
+        assert!(follows(&ShellEvent::ForegroundChanged {
+            window,
+            desktop: false,
+            own: true,
+            fullscreen_on: None,
+        }));
+        assert!(follows(&ShellEvent::WindowsChanged));
+        assert!(!follows(&ShellEvent::MenuEnded));
+        assert!(!follows(&ShellEvent::DisplaysChanged));
+    }
+
+    /// The wake must not ride on the drag's move-size hook: `placement::start` installs it
+    /// only once Berth took Windows' snapping over (`snapping_off`). The listener, which
+    /// always runs, wakes it from `ShellEvent::ForegroundMoved`.
+    #[test]
+    fn following_the_window_in_front_does_not_depend_on_snapping_off() {
+        let placement = [
+            include_str!("../placement.rs"),
+            include_str!("../placement/front.rs"),
+            include_str!("../placement/drag.rs"),
+        ];
+        for source in placement {
+            assert!(
+                !source.contains("front_rect"),
+                "a placement module wakes it"
+            );
+        }
+        let events = include_str!("../app/events.rs");
+        assert!(events.contains("bar::front_rect::follows(&event)"));
+        assert!(events.contains("bar::front_rect::wake()"));
     }
 }

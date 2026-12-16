@@ -251,6 +251,7 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
             )
         };
         let surface = snapshot.settings.surface;
+        bar::front_rect::follow_mode(snapshot.settings.dock_hide);
         if surface::follow_setting(snapshot.settings.theme) {
             // The windows dressed so far keep their frame, and the plates their acrylic's.
             surface::reframe(&handle);

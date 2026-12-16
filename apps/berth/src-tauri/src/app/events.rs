@@ -24,6 +24,10 @@ use crate::windows::Tiles;
 
 /// Reacts to a system event; runs on the listener thread.
 pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
+    // First, and never waiting: « Fenêtre qui le touche » reads the window in front again.
+    if bar::front_rect::follows(&event) {
+        bar::front_rect::wake();
+    }
     let shared = app.state::<Shared>();
     match event {
         ShellEvent::DisplaysChanged => {
@@ -46,7 +50,6 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
             // After the hold: a tray menu that ended may give the panel the foreground back.
             panel::later(app, panel::foreground_changed);
             front::own_later(app, window, berth_shell::secondary_button_down());
-            bar::front_rect::wake();
         }
         ShellEvent::ForegroundChanged {
             window,
@@ -59,7 +62,6 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
             panel::later(app, panel::foreground_changed);
             crate::placement::front_changed(window);
             observe(app, window, fullscreen_on);
-            bar::front_rect::wake();
             front::foreign_later(app, window);
             menu::later(app, |app| menu::foreground_changed(app, false));
             shared.desktop_in_front.store(desktop, Ordering::SeqCst);
@@ -68,13 +70,13 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
             // Last: it reads the application's executable.
             foreground::foreign(app, window, desktop);
         }
+        // Read by `bar::front_rect` above, and by nothing else.
+        ShellEvent::ForegroundMoved { .. } => {}
         ShellEvent::MenuEnded => hold::seen(app, Seen::MenuEnded),
         // Windows may end the process as soon as this returns.
         ShellEvent::SessionEnding => taskbar::session_ending(app),
         ShellEvent::WindowObserved { window, covers } => observe(app, window, covers),
         ShellEvent::WindowsChanged => {
-            // The window that counted for « Fenêtre qui le touche » may be gone.
-            bar::front_rect::wake();
             dock::running::refresh(app);
             foreground::recheck(app);
         }
