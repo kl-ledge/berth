@@ -13,6 +13,7 @@ vi.mock("@berth/widgets", async (importOriginal) => {
 });
 
 import { ContextMenu } from "./ContextMenu";
+import menuCss from "./menu.css?inline";
 
 const tile: TileView = { id: 7, kind: "clock", size: "small", canGrow: ["small", "wide"] };
 
@@ -159,4 +160,16 @@ test("a tile stored at an undeclared size keeps one reachable segment stop", () 
   render(<ContextMenu tile={{ id: 8, kind: "system", size: "large", canGrow: ["small", "wide", "large"] }} locked={false} />);
   const stops = screen.getAllByRole("menuitemradio").filter((radio) => radio.tabIndex === 0);
   expect(stops.map((radio) => radio.textContent)).toEqual(["Large"]);
+});
+
+/** The widest the tile menu's card measured in Chromium (French labels « Petite », « Large »,
+ * « Grande » with their paddings): 238 px in Geist, 269 px in a larger fallback font. */
+const WIDEST_MEASURED = 269;
+
+test("the tile menu's card is never narrower than its size row in the widest font measured", () => {
+  const rule = /\.berth-menu\.berth-tile-menu \{([^}]*)\}/.exec(menuCss)?.[1] ?? "";
+  const min = Number(/min-width:\s*(\d+)px/.exec(rule)?.[1]);
+  expect(min).toBeGreaterThanOrEqual(WIDEST_MEASURED);
+  // Still free to grow with a larger font: the view measures the card and Rust fits the window to it.
+  expect(rule).toMatch(/width:\s*max-content/);
 });
