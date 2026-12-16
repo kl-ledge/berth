@@ -7,6 +7,8 @@ type Handler = (event: { payload: unknown }) => void;
 const handlers = new Map<string, Handler>();
 /** Resolves when the mocked `listen` of menu openings registers; a test replaces it to hold it back. */
 let listenGate: Promise<void> = Promise.resolve();
+/** Resolves when the mocked `listen` of Rust's popup events registers. */
+let popupGate: Promise<void> = Promise.resolve();
 const invoke = vi.fn();
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
@@ -14,7 +16,8 @@ vi.mock("@tauri-apps/api/event", () => ({
   listen: (name: string, h: Handler) => {
     handlers.set(name, h);
     const stop = () => undefined;
-    return name === "berth://menu" ? listenGate.then(() => stop) : Promise.resolve(stop);
+    if (name === "berth://menu") return listenGate.then(() => stop);
+    return name.startsWith("berth://popup-") ? popupGate.then(() => stop) : Promise.resolve(stop);
   },
 }));
 
@@ -27,6 +30,7 @@ import { MenuWindow } from "./MenuWindow";
 beforeEach(() => {
   handlers.clear();
   listenGate = Promise.resolve();
+  popupGate = Promise.resolve();
   invoke.mockReset();
   invoke.mockImplementation((name: string) => {
     if (name === "get_snapshot") return Promise.resolve(fixture);
@@ -148,4 +152,60 @@ test("an opening on another dock app redraws, then shows again", async () => {
   await waitFor(() => expect(shows()).toBe(3));
   expect(shownTargets()[2]).toEqual({ kind: "dockBackground" });
   expect(screen.getByRole("menuitem", { name: "Réglages du dock…" })).toBeTruthy();
+});
+
+/** The element the stylesheet animates the card from: the frame around it. */
+const frameEl = () => document.querySelector<HTMLElement>("[data-popup-phase]");
+
+test("a tile menu pops and a dock menu rises", async () => {
+  render(<MenuWindow target={tile(3)} />);
+  await waitFor(() => expect(shows()).toBe(1));
+  expect(frameEl()?.dataset.popupFrom).toBe("pop");
+  expect(frameEl()?.firstElementChild?.classList.contains("berth-menu")).toBe(true);
+  act(() => handlers.get("berth://menu")?.({ payload: { kind: "dockApp", key: TERMINAL } }));
+  await waitFor(() => expect(shows()).toBe(2));
+  expect(frameEl()?.dataset.popupFrom).toBe("rise");
+  act(() => handlers.get("berth://menu")?.({ payload: { kind: "dockBackground" } }));
+  await waitFor(() => expect(shows()).toBe(3));
+  expect(frameEl()?.dataset.popupFrom).toBe("rise");
+});
+
+/** Records the frame's phase each time the view asks to be shown. */
+function recordPhaseAtShow(): (string | undefined)[] {
+  const phases: (string | undefined)[] = [];
+  invoke.mockImplementation((name: string) => {
+    if (name === "get_snapshot") return Promise.resolve(fixture);
+    if (name === "show_menu") phases.push(frameEl()?.dataset.popupPhase);
+    return Promise.resolve(name === "dock_windows" ? [] : undefined);
+  });
+  return phases;
+}
+
+test("the card is measured in the before phase and enters when shown", async () => {
+  const phases = recordPhaseAtShow();
+  render(<MenuWindow target={tile(3)} />);
+  await waitFor(() => expect(phases).toEqual(["before"]));
+  act(() => handlers.get("berth://popup-shown")?.({ payload: { x: 10, y: 4 } }));
+  expect(frameEl()?.dataset.popupPhase).toBe("in");
+});
+
+test("a new target is measured again before it enters", async () => {
+  const phases = recordPhaseAtShow();
+  render(<MenuWindow target={tile(3)} />);
+  await waitFor(() => expect(phases).toHaveLength(1));
+  act(() => handlers.get("berth://popup-shown")?.({ payload: { x: 10, y: 4 } }));
+  expect(frameEl()?.dataset.popupPhase).toBe("in");
+  act(() => handlers.get("berth://menu")?.({ payload: tile(1) }));
+  await waitFor(() => expect(phases).toEqual(["before", "before"]));
+});
+
+test("asks to be shown only once it listens for Rust's shown and out events too", async () => {
+  let ready: () => void = () => undefined;
+  popupGate = new Promise<void>((resolve) => (ready = resolve));
+  render(<MenuWindow target={tile(3)} />);
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("get_snapshot"));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(shows()).toBe(0);
+  await act(async () => ready());
+  await waitFor(() => expect(shows()).toBe(1));
 });

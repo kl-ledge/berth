@@ -4,11 +4,16 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AppWindowItem } from "../../lib/ipc";
 import { glassRadius } from "../../lib/surface";
 import { CONTROL_BRIGHTNESS, CONTROL_STATUS, fake, MONITOR, resetFake, sentBy, snapshotOf, TRAY } from "../bar/testing";
-import { listeners, openingOf, publish, renderPanel, reopen, stubCardSize, type Handler } from "./testing";
+import { animationEnd, listeners, openingOf, publish, renderPanel, reopen, stubCardSize, type Handler } from "./testing";
 
 /** The panel window's own listeners (its glass), by event name. */
 const windowEvents = new Map<string, Handler>();
 const invoke = vi.fn();
+
+// React only listens for `animationend` where the browser has an AnimationEvent; jsdom has none.
+vi.hoisted(() => {
+  Object.assign(window, { AnimationEvent: class AnimationEvent extends Event {} });
+});
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 vi.mock("@tauri-apps/api/event", () => ({
@@ -172,5 +177,44 @@ test("every panel wears the panel material and follows a surface change while it
       await waitFor(() => expect(document.documentElement.dataset.surface).toBe(surface));
       expect(document.querySelector(".berth-panel")).toBe(card);
     }
+  }
+});
+
+test("a panel Rust closed during its exit stays until the exit ends", async () => {
+  const { opening } = await renderPanel({ kind: "clock" });
+  await waitFor(() => expect(shows()).toHaveLength(1));
+  act(() => listeners.get("berth://popup-shown")?.({ payload: { x: 20, y: 0 } }));
+  act(() => listeners.get("berth://popup-out")?.({ payload: 5 }));
+  act(() => listeners.get("berth://panel-closed")?.({ payload: opening.count }));
+  expect(document.querySelector(".berth-panel")).not.toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  animationEnd(document.querySelector(".berth-panel") as Element, "berth-pop-out");
+  expect(document.querySelector(".berth-panel")).toBeNull();
+  expect(sentBy(invoke)).toContainEqual(["popup_out_done", { token: 5 }]);
+});
+
+test("a later size is measured without the entrance's transform", async () => {
+  let report: ResizeObserverCallback = () => undefined;
+  const Real = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class {
+    constructor(callback: ResizeObserverCallback) {
+      report = callback;
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  try {
+    const { opening } = await renderPanel({ kind: "control" });
+    await waitFor(() => expect(shows()).toHaveLength(1));
+    act(() => listeners.get("berth://popup-shown")?.({ payload: { x: 20, y: 0 } }));
+    // The entrance scales the card: its box reads smaller than the card's layout.
+    restore();
+    restore = stubCardSize(293, 391);
+    const entry = { borderBoxSize: [{ inlineSize: 308, blockSize: 440.2 }] } as unknown as ResizeObserverEntry;
+    act(() => report([entry], {} as ResizeObserver));
+    expect(shows().at(-1)).toEqual(["show_panel", { count: opening.count, size: { width: 308, height: 441 } }]);
+  } finally {
+    globalThis.ResizeObserver = Real;
   }
 });

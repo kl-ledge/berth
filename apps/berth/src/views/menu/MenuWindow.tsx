@@ -1,10 +1,11 @@
 import { listen } from "@tauri-apps/api/event";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { intents, type MenuTarget } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
 import { glassRadius, POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useRootMotion } from "../../lib/motion";
+import { usePopupMotion, type PopupFrom } from "../../lib/popupMotion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
@@ -21,6 +22,9 @@ interface Opening {
   target: MenuTarget;
   count: number;
 }
+
+/** How each menu enters: the tile's from the pointer, the dock's up from the dock. */
+const FROM: Record<MenuTarget["kind"], PopupFrom> = { tile: "pop", dockApp: "rise", dockBackground: "rise" };
 
 /** The menu of `opening`'s target, and whether it is final as soon as drawn; `null` while it cannot be drawn. */
 function menuOf(snapshot: Snapshot, { target, count }: Opening, onReady: () => void): { menu: ReactNode; instant: boolean } | null {
@@ -52,7 +56,9 @@ function menuOf(snapshot: Snapshot, { target, count }: Opening, onReady: () => v
  * shows only the latest opening and answers an older target with {@link MENU_EVENT}
  * again (an event can be sent before the view listens). The card wears the snapshot's
  * surface; under glass it is see-through only while Rust reports the window's glass on
- * ({@link POPUP_GLASS_EVENT}), so it never shows the raw desktop behind it.
+ * ({@link POPUP_GLASS_EVENT}), so it never shows the raw desktop behind it. The card is
+ * measured untransformed (phase `before`) and enters once Rust shows the window: the tile
+ * menu pops from the pointer, a dock menu rises from the dock ({@link usePopupMotion}).
  * @param props - `target` of the first opening.
  * @returns The menu of the latest opening.
  */
@@ -70,12 +76,26 @@ export function MenuWindow({ target }: { target: MenuTarget }) {
   // The opening (its count) whose menu said it is final.
   const [ready, setReady] = useState(-1);
   const frame = useRef<HTMLDivElement>(null);
+  // The card, the frame's one child, read when Rust shows the window.
+  const card = useMemo(
+    () => ({
+      get current() {
+        return (frame.current?.firstElementChild as HTMLElement | null | undefined) ?? null;
+      },
+    }),
+    [],
+  );
+  const motion = usePopupMotion(FROM[opening.target.kind], card);
+  const { reset } = motion;
 
   useEffect(() => {
     let live = true;
     const unlisten = listen<unknown>(MENU_EVENT, (event) => {
       const next = event.payload;
-      if (isMenuTarget(next)) setOpening((current) => ({ target: next, count: current.count + 1 }));
+      if (!isMenuTarget(next)) return;
+      // The new card is measured untransformed before it enters.
+      reset();
+      setOpening((current) => ({ target: next, count: current.count + 1 }));
     });
     void unlisten.then(() => {
       if (live) setListening(true);
@@ -84,21 +104,22 @@ export function MenuWindow({ target }: { target: MenuTarget }) {
       live = false;
       void unlisten.then((stop) => stop());
     };
-  }, []);
+  }, [reset]);
 
   const onReady = useCallback(() => setReady(opening.count), [opening.count]);
   const drawn = snapshot ? menuOf(snapshot, opening, onReady) : null;
   const final = drawn !== null && (drawn.instant || ready === opening.count);
 
   useEffect(() => {
-    if (!final || !listening) return;
+    if (!final || !listening || !motion.listening) return;
     const card = frame.current?.firstElementChild?.getBoundingClientRect();
     const size = { width: Math.ceil(card?.width ?? 0), height: Math.ceil(card?.height ?? 0) };
     void intents.showMenu(opening.target, size).catch((error: unknown) => console.error("show_menu failed", error));
-  }, [opening, final, listening]);
+  }, [opening, final, listening, motion.listening]);
 
+  const { style, ...frameProps } = motion.frameProps;
   return (
-    <div ref={frame} data-glass={glass ? "on" : undefined} style={{ "--glass-radius": glassRadius(100) } as CSSProperties}>
+    <div ref={frame} data-glass={glass ? "on" : undefined} {...frameProps} style={{ ...style, "--glass-radius": glassRadius(100) } as CSSProperties}>
       {drawn?.menu}
     </div>
   );

@@ -84,3 +84,15 @@ export function stubCardSize(width: number, height: number): () => void {
     HTMLElement.prototype.getBoundingClientRect = real;
   };
 }
+
+/**
+ * Fires `animationend` for `name` on `element`, as the browser does when a CSS animation
+ * ends; jsdom runs no animation.
+ * @param element - Where the animation ran.
+ * @param name - The keyframes' name.
+ */
+export function animationEnd(element: Element, name: string): void {
+  const event = new Event("animationend", { bubbles: true });
+  Object.defineProperty(event, "animationName", { value: name });
+  act(() => void element.dispatchEvent(event));
+}
