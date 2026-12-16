@@ -59,7 +59,7 @@ test("Escape closes the menu, dismissed; so does Tab", async () => {
     await renderPanel({ kind: "berthMenu" });
     fireEvent.keyDown(screen.getByRole("menu"), { key });
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(moves().at(-1)).toEqual(["close_panel", { choice: "dismiss" }]);
+    expect(moves().at(-1)).toEqual(["close_panel", { choice: "dismiss", count: expect.any(Number) }]);
     cleanup();
   }
 });
@@ -75,7 +75,7 @@ test("« Fenêtre » from the keyboard focuses the first window once the list ar
   expect(document.activeElement?.textContent).toBe("notes.txt - Bloc-notes");
   fireEvent.keyDown(menu, { key: "Escape" });
   expect(screen.queryByRole("menu")).toBeNull();
-  expect(moves()).toEqual([["close_panel", { choice: "dismiss" }]]);
+  expect(moves()).toEqual([["close_panel", { choice: "dismiss", count: expect.any(Number) }]]);
 });
 
 test("Escape closes « Fenêtre » while its list is still loading", async () => {
@@ -84,7 +84,7 @@ test("Escape closes « Fenêtre » while its list is still loading", async () =>
   expect(document.activeElement).toBe(screen.getByRole("menu"));
   fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
   expect(screen.queryByRole("menu")).toBeNull();
-  expect(moves().at(-1)).toEqual(["close_panel", { choice: "dismiss" }]);
+  expect(moves().at(-1)).toEqual(["close_panel", { choice: "dismiss", count: expect.any(Number) }]);
 });
 
 test("« Aucune fenêtre » takes the focus from the keyboard and Escape still closes", async () => {
@@ -113,7 +113,7 @@ test("the clock panel from the keyboard starts on « Mois précédent »; Escape
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Mois précédent" }));
   fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(moves()).toEqual([["close_panel", { choice: "dismiss" }]]);
+  expect(moves()).toEqual([["close_panel", { choice: "dismiss", count: expect.any(Number) }]]);
 });
 
 test("the control center from the keyboard focuses its first control; Escape closes it", async () => {
@@ -123,7 +123,7 @@ test("the control center from the keyboard focuses its first control; Escape clo
   expect(document.activeElement).not.toBe(dialog);
   fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(moves()).toEqual([["close_panel", { choice: "dismiss" }]]);
+  expect(moves()).toEqual([["close_panel", { choice: "dismiss", count: expect.any(Number) }]]);
 });
 
 test("a Settings page opened from the control center closes the panel without giving the foreground back", async () => {
@@ -133,7 +133,7 @@ test("a Settings page opened from the control center closes the panel without gi
     fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
     expect(sentBy(invoke).filter((call) => call[0] !== "show_panel")).toEqual([
       ["open_system_page", expect.anything()],
-      ["close_panel", { choice: "page" }],
+      ["close_panel", { choice: "page", count: expect.any(Number) }],
     ]);
     expect(screen.queryByRole("dialog")).toBeNull();
     cleanup();

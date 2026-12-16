@@ -32,13 +32,17 @@ use crate::bar::{self, closing, hold, Choice, Closing};
 use crate::foreground::AppAction;
 use crate::menu::CardSize;
 use crate::{log, popup, windows};
-use opening::{at_opening, dismisses, toggles, Front, Panels, Show, Walk};
+use opening::{at_opening, dismisses, outdated, toggles, Front, Panels, Show, Walk};
 
 /// The panel window's label; the capability `panel` names it.
 pub const LABEL: &str = "panel";
 
 /// Event that tells the panel view what to draw; its payload is a `PanelOpening`.
 pub const PANEL_EVENT: &str = "berth://panel";
+
+/// Event that tells the panel view Rust closed the panel, so that it takes the panel off
+/// too; its payload is the closed opening's count.
+pub const PANEL_CLOSED_EVENT: &str = "berth://panel-closed";
 
 /// Event that tells the bar under the panel to open its menu before or after the open
 /// one; its payload is a [`Walk`].
@@ -173,10 +177,20 @@ pub fn close(app: &AppHandle, choice: Choice) -> Option<AppAction> {
     if let Some(window) = window {
         let _ = window.hide();
     }
-    if open.is_some() {
-        tell_core(app, None);
+    if let Some(open) = open {
+        closed(app, open.count);
     }
     then
+}
+
+/// Closes the panel as the view asked for opening number `count` ([`close`]), unless
+/// another opening is in progress by then ([`outdated`]): a late close never takes a newer
+/// panel. Without a count (a bar's close), closes whatever is open. Main thread only.
+pub fn close_from(app: &AppHandle, choice: Choice, count: Option<u32>) -> Option<AppAction> {
+    if PANELS.with_borrow(|panels| outdated(panels.current(), count)) {
+        return None;
+    }
+    close(app, choice)
 }
 
 /// Closes the panel without handing the foreground on when it hangs from the bar of
@@ -194,13 +208,23 @@ pub fn fold(app: &AppHandle, monitor: &MonitorId) {
             None
         }
     });
-    if open.is_none() {
+    let Some(open) = open else {
         return;
-    }
+    };
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.hide();
     }
+    closed(app, open.count);
+}
+
+/// Tells the core and the view that opening number `count` closed: the bars release
+/// their pressed button, and the view takes the panel off, so that the hidden window runs
+/// nothing (the clock's ticking, a resize, a stale close).
+fn closed(app: &AppHandle, count: u32) {
     tell_core(app, None);
+    if let Err(e) = app.emit_to(LABEL, PANEL_CLOSED_EVENT, count) {
+        log::line(&format!("panel: {e}"));
+    }
 }
 
 /// Closes the shown panel when the foreground has gone to another window than itself or

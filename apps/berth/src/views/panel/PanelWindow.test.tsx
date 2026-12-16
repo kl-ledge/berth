@@ -90,18 +90,34 @@ test("the control center drives the brightness of the panel's own monitor", asyn
   expect(screen.getByText("Lecture…")).toBeTruthy();
 });
 
-test("an application menu left without an application closes the panel", async () => {
-  await renderPanel({ kind: "appMenu", index: 0 });
+test("an application menu left without an application closes the panel, its own opening only", async () => {
+  const { opening } = await renderPanel({ kind: "appMenu", index: 0 });
   publish(snapshotOf({ ...fake.bar, app: null }));
-  await waitFor(() => expect(sentBy(invoke)).toContainEqual(["close_panel", { choice: "dismiss" }]));
+  await waitFor(() => expect(sentBy(invoke)).toContainEqual(["close_panel", { choice: "dismiss", count: opening.count }]));
   expect(screen.queryByRole("menu")).toBeNull();
 });
 
 test("the tray list closes once its last hidden icon is pinned", async () => {
-  await renderPanel({ kind: "tray" });
+  const { opening } = await renderPanel({ kind: "tray" });
   publish(snapshotOf({ ...fake.bar, tray: { pinned: [...TRAY.pinned, ...TRAY.hidden], hidden: [] } }));
-  await waitFor(() => expect(sentBy(invoke)).toContainEqual(["close_panel", { choice: "dismiss" }]));
+  await waitFor(() => expect(sentBy(invoke)).toContainEqual(["close_panel", { choice: "dismiss", count: opening.count }]));
   expect(screen.queryByRole("menu")).toBeNull();
+});
+
+test("a panel Rust closed is taken off the view: the clock stops, nothing more is sent for it", async () => {
+  const { opening } = await renderPanel({ kind: "clock" });
+  await waitFor(() => expect(shows()).toHaveLength(1));
+  act(() => listeners.get("berth://panel-closed")?.({ payload: opening.count }));
+  expect(screen.queryByRole("dialog", { name: "Date et heure" })).toBeNull();
+  expect(document.querySelector(".berth-panel")).toBeNull();
+  // An application menu gone stale while closed sends no close of its own.
+  const menu = reopen({ kind: "appMenu", index: 0 });
+  act(() => listeners.get("berth://panel-closed")?.({ payload: menu.count }));
+  publish(snapshotOf({ ...fake.bar, app: null }));
+  expect(sentBy(invoke).filter((call) => call[0] === "close_panel")).toEqual([]);
+  // The next opening draws again.
+  reopen({ kind: "clock" });
+  expect(screen.getByRole("dialog", { name: "Date et heure" })).toBeTruthy();
 });
 
 test("the first opening may come before any snapshot: the view waits for it", async () => {

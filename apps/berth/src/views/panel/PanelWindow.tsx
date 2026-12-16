@@ -18,6 +18,9 @@ export type { PanelOpening } from "./opening";
 /** Event by which Rust opens the panel window on another panel; its payload is a {@link PanelOpening}. */
 export const PANEL_EVENT = "berth://panel";
 
+/** Event by which Rust tells the view it closed the panel; its payload is the closed opening's count. */
+export const PANEL_CLOSED_EVENT = "berth://panel-closed";
+
 /** The card's size in whole CSS px, as the window is fitted to it. */
 function sizeOf(card: Element | null | undefined): CardSize {
   const box = card?.getBoundingClientRect();
@@ -34,8 +37,11 @@ function sizeOf(card: Element | null | undefined): CardSize {
  * flashes and the window fits the card; a card that changes size later asks again. The
  * card wears the snapshot's surface; under glass the window is the card alone, see-through
  * only while Rust reports the window's glass on ({@link POPUP_GLASS_EVENT}). Closing
- * (Escape, a press outside, a choice) takes the panel off at once and tells Rust; an
- * application menu left without an application, or a list without hidden icons, closes.
+ * (Escape, a press outside, a choice) takes the panel off at once and tells Rust, naming
+ * the opening so that a late close never takes a newer one; an application menu left
+ * without an application, or a list without hidden icons, closes. When Rust closes the
+ * panel itself ({@link PANEL_CLOSED_EVENT}), the view takes it off too, so that a hidden
+ * window runs nothing (the clock's ticking, a resize, a stale close).
  * @param props - `opening`: the first opening, from the window's address.
  * @returns The panel of the latest opening.
  */
@@ -60,12 +66,16 @@ export function PanelWindow({ opening: first }: { opening: PanelOpening }) {
     const unlisten = listen<unknown>(PANEL_EVENT, (event) => {
       if (isPanelOpening(event.payload)) setOpening(event.payload);
     });
-    void unlisten.then(() => {
+    const unlistenClosed = listen<unknown>(PANEL_CLOSED_EVENT, (event) => {
+      if (typeof event.payload === "number") setClosed(event.payload);
+    });
+    void Promise.all([unlisten, unlistenClosed]).then(() => {
       if (live) setListening(true);
     });
     return () => {
       live = false;
       void unlisten.then((stop) => stop());
+      void unlistenClosed.then((stop) => stop());
     };
   }, []);
 
@@ -73,7 +83,7 @@ export function PanelWindow({ opening: first }: { opening: PanelOpening }) {
   const close = useCallback(
     (choice: PanelClose) => {
       setClosed(count);
-      send("close_panel", intents.closePanel(choice));
+      send("close_panel", intents.closePanel(choice, count));
     },
     [count],
   );

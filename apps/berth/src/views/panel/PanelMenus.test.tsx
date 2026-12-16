@@ -72,7 +72,7 @@ test("Berth menu offers the update once it is downloaded, and installs it", asyn
   const menu = screen.getByRole("menu");
   expect(items(menu).slice(0, 4)).toEqual(["À propos de Berth", "Réglages de Berth…", "Mise à jour prête0.3.0", "RechercherAlt Espace"]);
   fireEvent.click(screen.getByRole("menuitem", { name: /Mise à jour prête/ }));
-  expect(sent().slice(-2)).toEqual([["close_panel", { choice: "dismiss" }], ["install_update"]]);
+  expect(sent().slice(-2)).toEqual([["close_panel", { choice: "dismiss", count: expect.any(Number) }], ["install_update"]]);
   expect(screen.queryByRole("menu")).toBeNull();
 });
 
@@ -88,7 +88,10 @@ test("each Berth menu entry closes the panel, then sends its intent", async () =
   for (const [label, command, args] of cases) {
     await open(BERTH);
     fireEvent.click(screen.getByRole("menuitem", { name: label }));
-    expect(sent().slice(-2)).toEqual([["close_panel", { choice: "dismiss" }], args === undefined ? [command] : [command, args]]);
+    expect(sent().slice(-2)).toEqual([
+      ["close_panel", { choice: "dismiss", count: expect.any(Number) }],
+      args === undefined ? [command] : [command, args],
+    ]);
     expect(screen.queryByRole("menu")).toBeNull();
   }
 });
@@ -103,7 +106,7 @@ test("Réglages and Rechercher open before the panel gives the foreground back",
     invoke.mockClear();
     fireEvent.click(screen.getByRole("menuitem", { name: new RegExp(`^${label}`) }));
     await waitFor(() => expect(sent()).toHaveLength(2));
-    expect(sent()).toEqual([call, ["close_panel", { choice: "dismiss" }]]);
+    expect(sent()).toEqual([call, ["close_panel", { choice: "dismiss", count: expect.any(Number) }]]);
     expect(screen.queryByRole("menu")).toBeNull();
   }
 });

@@ -145,6 +145,14 @@ pub fn toggles(
     shown && current.is_some_and(|open| open.monitor == *monitor && open.target == target)
 }
 
+/// Whether a close the view asked for opening number `count` comes too late: another
+/// opening is in progress by now, which it must not close. A close without a count (from a
+/// bar) or with no opening in progress is never late: the latter still hands the
+/// foreground on as its choice says.
+pub fn outdated(current: Option<&Open>, count: Option<u32>) -> bool {
+    matches!((current, count), (Some(open), Some(count)) if open.count != count)
+}
+
 /// What has the foreground, as the panel sees it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Front {
@@ -321,6 +329,28 @@ mod tests {
             PanelTarget::AppMenu { index: 1 },
             true
         ));
+    }
+
+    #[test]
+    fn a_close_for_an_older_opening_leaves_the_newer_one_open() {
+        let mut panels = Panels::default();
+        assert!(!outdated(panels.current(), Some(1)));
+        let first = panels.open(
+            mid("a"),
+            PanelTarget::AppMenu { index: 0 },
+            40.0,
+            false,
+            None,
+        );
+        assert!(!outdated(panels.current(), Some(first.count)));
+        let second = panels.open(mid("a"), PanelTarget::Clock, 900.0, false, None);
+        // The stale menu's close, sent before the clock's opening reached the view.
+        assert!(outdated(panels.current(), Some(first.count)));
+        assert!(!outdated(panels.current(), Some(second.count)));
+        // A bar's close names no opening: it closes whatever is open.
+        assert!(!outdated(panels.current(), None));
+        panels.close();
+        assert!(!outdated(panels.current(), Some(first.count)));
     }
 
     #[test]

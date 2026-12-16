@@ -62,11 +62,12 @@ impl From<PanelClose> for Choice {
     }
 }
 
-/// Closes the panel window for `choice`.
+/// Closes the panel window for `choice`. With `count` (the panel view's opening), only
+/// while that opening is still the one in progress: a late close never takes a newer one.
 #[tauri::command]
-pub async fn close_panel(app: AppHandle, choice: PanelClose) {
+pub async fn close_panel(app: AppHandle, choice: PanelClose, count: Option<u32>) {
     panel::later(&app, move |app| {
-        panel::close(app, choice.into());
+        panel::close_from(app, choice.into(), count);
     });
 }
 

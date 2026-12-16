@@ -280,8 +280,11 @@ export const intents = {
    * latest opening again.
    */
   showPanel: (count: number, size: CardSize) => invoke<void>("show_panel", { count, size }),
-  /** Closes the panel window; see {@link PanelClose} for what each choice hands back. */
-  closePanel: (choice: PanelClose) => invoke<void>("close_panel", { choice }),
+  /**
+   * Closes the panel window; see {@link PanelClose} for what each choice hands back. With
+   * `count` (the panel view's), only while that opening is the one in progress.
+   */
+  closePanel: (choice: PanelClose, count?: number) => invoke<void>("close_panel", { choice, count }),
   /** Asks the bar under the open panel to open its menu before (`-1`) or after (`1`): ← and →. */
   walkPanel: (step: 1 | -1) => invoke<void>("walk_panel", { step }),
   /** Whether Windows' acrylic is behind the calling bar window now. */

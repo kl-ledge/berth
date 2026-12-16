@@ -53,7 +53,7 @@ test("a left click in the list closes the list before it is forwarded", async ()
   fireEvent.click(screen.getByRole("menuitem", { name: "Steam" }), { detail: 1 });
   expect(screen.queryByRole("menu")).toBeNull();
   expect(sent()).toEqual([
-    ["close_panel", { choice: "dismiss" }],
+    ["close_panel", { choice: "dismiss", count: expect.any(Number) }],
     ["tray_click", { key: "guid:{57ea}", button: "left" }],
   ]);
 });
@@ -77,7 +77,7 @@ test("Alt+ArrowUp pins, Enter clicks", async () => {
   expect(screen.queryByRole("menu")).toBeNull();
   expect(sent()).toEqual([
     ["tray_pin", { key: "guid:{57ea}", pinned: true }],
-    ["close_panel", { choice: "dismiss" }],
+    ["close_panel", { choice: "dismiss", count: expect.any(Number) }],
     ["tray_click", { key: "guid:{57ea}", button: "left" }],
   ]);
 });
