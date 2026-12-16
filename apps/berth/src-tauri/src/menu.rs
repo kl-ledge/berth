@@ -126,11 +126,16 @@ pub fn show(app: &AppHandle, drawn: MenuTarget, card: CardSize) {
     let decision = app.state::<MenuState>().opening().show(&drawn);
     match decision {
         Show::At(cursor) => {
+            let above = drawn.above_cursor();
+            let dock_top = above
+                .then(|| app.state::<crate::app::Shared>().lock().dock_top_at(cursor))
+                .flatten();
             let rect = place::menu_rect(
                 cursor,
                 card.clamped(),
-                drawn.above_cursor(),
+                above,
                 crate::popup::glass_on(MENU_LABEL),
+                dock_top,
                 &berth_shell::monitors(),
             );
             match (windows::native_handle(&window), rect) {

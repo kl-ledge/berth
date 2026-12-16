@@ -92,6 +92,23 @@ impl Core {
             .map(|(_, plate)| *plate)
     }
 
+    /// The top edge of the dock under `point` (physical pixels), for a menu that must sit
+    /// above it: its plate's as last reported, else its strip's. `None` when `point` is on
+    /// no dock window (`hover_rect`).
+    pub fn dock_top_at(&self, point: (i32, i32)) -> Option<i32> {
+        let (px, py) = point;
+        self.dock_layouts()
+            .into_iter()
+            .find(|d| {
+                let r = d.hover_rect;
+                (r.x..r.x + r.w).contains(&px) && (r.y..r.y + r.h).contains(&py)
+            })
+            .map(|d| {
+                self.dock_plate(&d.monitor)
+                    .map_or(d.reserve.y, |plate| plate.y)
+            })
+    }
+
     /// Whether the pointer revealed `monitor`'s dock.
     fn is_revealed(&self, monitor: &MonitorId) -> bool {
         self.dock_revealed.contains(monitor)
@@ -194,5 +211,30 @@ impl Core {
     pub fn set_dock_screens(&mut self, screens: DockScreens) {
         self.settings.dock_screens = screens;
         self.forget_stale_reveal();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::core::tests::core_with;
+    use crate::layout::{MonitorId, Rect};
+    use crate::placement::fixtures::{portrait, primary};
+
+    #[test]
+    fn the_dock_top_is_the_plate_s_then_the_strip_s() {
+        let mut c = core_with(vec![primary(), portrait()]);
+        let strip = c.dock_layouts()[0].reserve;
+        let point = (strip.x + strip.w / 2, strip.y + strip.h / 2);
+        assert_eq!(c.dock_top_at(point), Some(strip.y));
+        let plate = Rect {
+            x: 1812,
+            y: strip.y + 17,
+            w: 216,
+            h: 60,
+        };
+        c.set_dock_plate(&MonitorId("primary".into()), Some(plate));
+        assert_eq!(c.dock_top_at(point), Some(plate.y));
+        // Far above the dock window: no dock there.
+        assert_eq!(c.dock_top_at((point.0, strip.y - 1000)), None);
     }
 }
