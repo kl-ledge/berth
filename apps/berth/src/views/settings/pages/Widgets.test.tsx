@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { callsTo, invoke, settingsWith } from "../testing";
+import { callsTo, invoke, settingsWith, snapshot } from "../testing";
 
 vi.mock("@tauri-apps/api/core", async () => {
   const { invoke } = await import("../testing");
@@ -26,7 +26,7 @@ const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeA
 const slider = () => screen.getByRole("slider", { name: "Taille" });
 
 test("widget scale sends set_widget_pct with the slider value", async () => {
-  render(<Widgets settings={settingsWith()} />);
+  render(<Widgets settings={settingsWith()} tiles={snapshot.tiles} />);
   expect(slider().getAttribute("min")).toBe("75");
   expect(slider().getAttribute("max")).toBe("150");
   expect(slider().getAttribute("step")).toBe("5");
@@ -51,25 +51,43 @@ test("widget scale sends set_widget_pct with the slider value", async () => {
 });
 
 test("the scale follows a new snapshot", () => {
-  const { rerender } = render(<Widgets settings={settingsWith({ widgetPct: 100 })} />);
-  rerender(<Widgets settings={settingsWith({ widgetPct: 135 })} />);
+  const { rerender } = render(<Widgets settings={settingsWith({ widgetPct: 100 })} tiles={snapshot.tiles} />);
+  rerender(<Widgets settings={settingsWith({ widgetPct: 135 })} tiles={snapshot.tiles} />);
   expect((slider() as HTMLInputElement).value).toBe("135");
   expect(screen.getByText("135 %")).toBeTruthy();
 });
 
 test("lock switch reflects the snapshot and sends set_locked", () => {
-  const { rerender } = render(<Widgets settings={settingsWith({ locked: false })} />);
+  const { rerender } = render(<Widgets settings={settingsWith({ locked: false })} tiles={snapshot.tiles} />);
   const lock = screen.getByRole("switch", { name: "Verrouiller la disposition" });
   expect(lock.getAttribute("aria-checked")).toBe("false");
   expect(screen.getByText("Les widgets ne se déplacent plus à la souris.")).toBeTruthy();
   fireEvent.click(lock);
   expect(callsTo("set_locked")).toEqual([{ locked: true }]);
-  rerender(<Widgets settings={settingsWith({ locked: true })} />);
+  rerender(<Widgets settings={settingsWith({ locked: true })} tiles={snapshot.tiles} />);
   expect(screen.getByRole("switch", { name: "Verrouiller la disposition" }).getAttribute("aria-checked")).toBe("true");
 });
 
-test("the page has no add buttons any more", () => {
-  render(<Widgets settings={settingsWith()} />);
-  expect(screen.queryByRole("group", { name: "Horloge" })).toBeNull();
+test("the tiles on the desktop are listed with their size", () => {
+  render(<Widgets settings={settingsWith()} tiles={snapshot.tiles} />);
+  const list = screen.getByRole("list");
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(["Horloge1×1", "Calendrier1×1", "Météo2×1", "Musique2×1", "Calendrier2×1"]);
+});
+
+test("no tile on the desktop says so", () => {
+  render(<Widgets settings={settingsWith()} tiles={[]} />);
+  expect(screen.getByText("Aucun widget sur le bureau.")).toBeTruthy();
+  expect(screen.queryByRole("list")).toBeNull();
+});
+
+test("« Ajouter un widget… » opens the gallery", () => {
+  render(<Widgets settings={settingsWith()} tiles={snapshot.tiles} />);
+  fireEvent.click(screen.getByRole("button", { name: "Ajouter un widget…" }));
+  expect(callsTo("open_widget_gallery")).toHaveLength(1);
+  expect(callsTo("widget_add")).toEqual([]);
   expect(screen.queryByRole("button", { name: "Petite" })).toBeNull();
 });

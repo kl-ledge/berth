@@ -156,3 +156,40 @@
 .berth-field[aria-invalid="true"] {
   border-color: var(--at-coral);
 }
+
+/* The tiles on the desktop (Widgets page). */
+.berth-placed {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.berth-placed li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--at-well);
+  font-size: 13px;
+}
+
+.berth-placed-size {
+  color: var(--at-ink2);
+}
+
+.berth-accent-button {
+  align-self: flex-start;
+  height: 34px;
+  margin-top: 10px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+  font-size: 13px;
+  font-weight: 600;
+}

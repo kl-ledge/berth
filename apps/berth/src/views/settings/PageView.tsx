@@ -27,7 +27,7 @@ export function PageView({ page, snapshot, opening = 0 }: { page: SettingsPage; 
       )}
       {page === "topbar" && <TopBar settings={settings} />}
       {page === "dock" && <Dock settings={settings} />}
-      {page === "widgets" && <Widgets settings={settings} />}
+      {page === "widgets" && <Widgets settings={settings} tiles={snapshot.tiles} />}
       {page === "weather" && <Weather settings={settings} />}
       {page === "aircraft" && <Aircraft settings={settings} />}
       {page === "lol" && <Lol settings={settings} />}

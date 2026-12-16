@@ -1,6 +1,6 @@
 // Renders the built settings window with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/settings.cjs <outDir> [theme=dark|light]
-// One image per page, plus the Widgets page scrolled to its gallery, the Weather page with search
+// One image per page, plus the Weather page with search
 // results, the Aircraft page with the house's position entered,
 // the General page with Alt+Space taken by another application, the Windows page with
 // two placement shortcuts taken, and the About page at each step of an update, then with its
@@ -83,7 +83,6 @@ const snapshotFor = (shot) => {
           invoke: async (cmd, args) => {
             if (cmd === "get_snapshot") return snap;
             if (cmd === "weather_search") return args.query.startsWith("Pa") ? results : [];
-            if (cmd === "widget_add") throw "noRoom";
             return null;
           },
         };
