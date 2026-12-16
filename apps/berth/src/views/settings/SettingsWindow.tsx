@@ -78,7 +78,9 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
             <path d="M5 5l14 14M19 5L5 19" />
           </svg>
         </button>
-        {settings && page === "appearance" && <Appearance settings={settings} accent={snapshot?.appearance.accent} />}
+        {settings && page === "appearance" && (
+          <Appearance settings={settings} accent={snapshot?.appearance.accent} systemAccent={snapshot?.appearance.systemAccent} />
+        )}
         {settings && page === "topbar" && <TopBar settings={settings} />}
         {settings && page === "dock" && <Dock settings={settings} />}
         {settings && page === "widgets" && <Widgets settings={settings} />}

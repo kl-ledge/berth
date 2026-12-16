@@ -67,6 +67,16 @@ test("the accent is chosen among the swatches and sends set_accent", () => {
   expect(callsTo("set_accent")).toEqual([{ accent: "sage" }]);
 });
 
+test("the Windows swatch shows Windows' accent whatever accent is chosen", () => {
+  const swatch = () => within(screen.getByRole("radiogroup", { name: "Couleur d'accent" })).getByRole("radio", { name: "Windows" }) as HTMLElement;
+  const { unmount } = render(<Appearance settings={settingsWith({ accent: "coral" })} systemAccent="#c21c14" />);
+  expect(swatch().style.getPropertyValue("--swatch")).toBe("#c21c14");
+  unmount();
+  // Windows gave no palette: the page's own blue.
+  render(<Appearance settings={settingsWith({ accent: "coral" })} systemAccent={null} />);
+  expect(swatch().style.getPropertyValue("--swatch")).toBe("#0078d4");
+});
+
 test("a note says so when the current theme's accent was adjusted", () => {
   const base = snapshot.appearance.accent;
   document.documentElement.dataset.theme = "light";

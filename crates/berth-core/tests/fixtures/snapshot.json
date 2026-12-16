@@ -51,7 +51,8 @@
         "hover": "#e06a54",
         "adjusted": false
       }
-    }
+    },
+    "systemAccent": null
   },
   "tiles": [
     {

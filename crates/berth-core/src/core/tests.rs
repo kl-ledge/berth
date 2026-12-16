@@ -456,3 +456,35 @@ fn the_snapshot_resolves_the_accent_again_when_its_inputs_change() {
     c.set_system_accent(Some([Rgb(0, 120, 212); 8]));
     assert_ne!(c.snapshot().appearance.accent, before);
 }
+
+#[test]
+fn the_snapshot_carries_the_windows_accent_whatever_the_choice() {
+    use crate::appearance::accent::{AccentChoice, Rgb};
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    // Nothing read from Windows: the page shows its own fallback.
+    assert_eq!(c.snapshot().appearance.system_accent, None);
+    // The bench's red palette (`AccentPalette`, 2026-12-16), with Corail chosen: the
+    // Windows swatch shows the shade the light theme would wear.
+    let red = [
+        Rgb(0xfa, 0xa6, 0x83),
+        Rgb(0xf3, 0x80, 0x64),
+        Rgb(0xe7, 0x3d, 0x2e),
+        Rgb(0xe2, 0x24, 0x1a),
+        Rgb(0xc2, 0x1c, 0x14),
+        Rgb(0x9a, 0x12, 0x0d),
+        Rgb(0x6b, 0x06, 0x05),
+        Rgb(0, 0, 0),
+    ];
+    c.set_system_accent(Some(red));
+    assert_eq!(c.snapshot().settings.accent, AccentChoice::Coral);
+    assert_eq!(
+        c.snapshot().appearance.system_accent.as_deref(),
+        Some("#c21c14")
+    );
+    c.set_accent(AccentChoice::Windows);
+    let snapshot = c.snapshot();
+    assert_eq!(
+        snapshot.appearance.system_accent,
+        Some(snapshot.appearance.accent.light.accent)
+    );
+}

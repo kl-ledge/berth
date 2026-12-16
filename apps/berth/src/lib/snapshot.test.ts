@@ -203,6 +203,9 @@ test("isSnapshot rejects a malformed appearance", () => {
   expect(isSnapshot({ ...fixture, appearance: { accent: { light: fixture.appearance.accent.light } } })).toBe(false);
   const bad = { ...fixture.appearance.accent.dark, accent: "red" };
   expect(isSnapshot({ ...fixture, appearance: { accent: { ...fixture.appearance.accent, dark: bad } } })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { accent: fixture.appearance.accent } })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: "red" } })).toBe(false);
+  expect(isSnapshot({ ...fixture, appearance: { ...fixture.appearance, systemAccent: "#c21c14" } })).toBe(true);
 });
 
 test("the fixture's glass is today's, and isSnapshot rejects a glass that is not a number", () => {

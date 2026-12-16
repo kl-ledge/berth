@@ -44,6 +44,8 @@ export interface AccentView {
 /** The colours the views wear, resolved from the settings. */
 export interface SnapshotAppearance {
   accent: AccentView;
+  /** The accent the « Windows » choice would give the light theme, read from Windows whatever the choice; `null` when Windows gave no palette. */
+  systemAccent: string | null;
 }
 
 /** Which screens show a dock: the primary one alone, or every connected screen. */

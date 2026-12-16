@@ -43,7 +43,11 @@ function isAccentView(value: unknown): value is AccentView {
 }
 
 function isAppearance(value: unknown): value is SnapshotAppearance {
-  return isRecord(value) && isAccentView(value.accent);
+  return (
+    isRecord(value) &&
+    isAccentView(value.accent) &&
+    (value.systemAccent === null || (typeof value.systemAccent === "string" && HEX.test(value.systemAccent)))
+  );
 }
 
 const SIZES: readonly string[] = ["small", "wide", "large"];

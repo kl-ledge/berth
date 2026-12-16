@@ -23,7 +23,7 @@ export interface SwatchesProps {
   accent: AccentChoice;
   /** The free colour of the snapshot, shown by the last swatch, as `#rrggbb`. */
   custom: string;
-  /** The colour the Windows swatch shows, when the accent follows Windows; a Windows blue otherwise. */
+  /** Windows' accent, which the Windows swatch shows whatever the choice; a Windows blue when Windows gave none. */
   windows?: string | undefined;
 }
 

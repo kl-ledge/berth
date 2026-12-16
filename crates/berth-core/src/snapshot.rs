@@ -136,6 +136,10 @@ pub struct TileView {
 pub struct SnapshotAppearance {
     /// The accent in both themes, resolved with the Windows palette when it is the choice.
     pub accent: AccentView,
+    /// The accent the « Windows » choice would give the light theme, read from Windows
+    /// whatever the choice, as `#rrggbb`, for the Windows swatch; `None` when Windows gave
+    /// no palette.
+    pub system_accent: Option<String>,
 }
 
 /// Everything the views render.

@@ -282,6 +282,11 @@ impl Core {
             },
             appearance: SnapshotAppearance {
                 accent: self.resolved_accent(),
+                system_accent: self.system_accent.map(|palette| {
+                    accent::resolve(AccentChoice::Windows, Rgb(0, 0, 0), Some(palette))
+                        .light
+                        .accent
+                }),
             },
             tiles,
             weather: self.weather.clone(),

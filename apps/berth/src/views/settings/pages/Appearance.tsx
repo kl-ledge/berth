@@ -26,9 +26,11 @@ const MOTIONS: readonly { motion: Motion; label: string }[] = [
 /**
  * The Appearance page: the theme of Berth's windows, then one card per tile surface, each
  * with a preview of the material. Only {@link AVAILABLE_SURFACES} can be chosen.
- * @param props - `settings` of the snapshot, and its resolved `accent` (to tell when it was adjusted).
+ * @param props - `settings` of the snapshot, its resolved `accent` (to tell when it was adjusted), and
+ * `systemAccent`, Windows' accent as the snapshot carries it whatever the choice (`null` when Windows
+ * gave none), which the Windows swatch shows.
  */
-export function Appearance({ settings, accent }: { settings: SettingsView; accent?: AccentView }) {
+export function Appearance({ settings, accent, systemAccent }: { settings: SettingsView; accent?: AccentView; systemAccent?: string | null }) {
   const worn = useWornTheme();
   const adjusted = accent?.[worn].adjusted === true;
   return (
@@ -53,11 +55,7 @@ export function Appearance({ settings, accent }: { settings: SettingsView; accen
             <span className="berth-row-desc">Celle des boutons, des sélections et des widgets.</span>
             {adjusted && <span className="berth-row-desc">Ajustée pour rester lisible</span>}
           </span>
-          <Swatches
-            accent={settings.accent}
-            custom={settings.accentCustom}
-            windows={settings.accent === "windows" ? accent?.light.accent : undefined}
-          />
+          <Swatches accent={settings.accent} custom={settings.accentCustom} windows={systemAccent ?? undefined} />
         </div>
       </Group>
       <Group>
