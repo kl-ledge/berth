@@ -13,12 +13,16 @@ const WIN: Modifiers = Modifiers {
     shift: false,
     ctrl: false,
     alt: false,
+    left_alt: false,
+    right_alt: false,
 };
 const NONE: Modifiers = Modifiers {
     win: false,
     shift: false,
     ctrl: false,
     alt: false,
+    left_alt: false,
+    right_alt: false,
 };
 
 fn down(key: u16, modifiers: Modifiers) -> KeyEvent {

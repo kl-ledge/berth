@@ -27,7 +27,8 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS,
-    KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_CONTROL, VK_LMENU, VK_LWIN, VK_MENU, VK_RMENU, VK_RWIN,
+    VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, PeekMessageW, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx,
@@ -47,8 +48,13 @@ pub struct Modifiers {
     pub shift: bool,
     /// Either Ctrl.
     pub ctrl: bool,
-    /// Either Alt.
+    /// Either Alt: the left one, AltGr, or both.
     pub alt: bool,
+    /// The left Alt (`VK_LMENU`) only.
+    pub left_alt: bool,
+    /// The right Alt (`VK_RMENU`), which is AltGr on a layout that has one. Windows
+    /// reports AltGr as a left Ctrl plus this key, so `ctrl` is also set then.
+    pub right_alt: bool,
 }
 
 /// One key event, as the hook sees it before any application.
@@ -207,8 +213,12 @@ fn install() -> io::Result<Hook> {
 }
 
 /// The modifiers held now. Inside the hook, `GetAsyncKeyState` lags only for the key of
-/// the event being decided, which is never one of the others.
-/// Source: <https://learn.microsoft.com/windows/win32/winmsg/lowlevelkeyboardproc>
+/// the event being decided, which is never one of the others: for the event of a modifier
+/// itself (`VK_LMENU`, `VK_RMENU`), the state read is the one before the event, as
+/// [`KeyEvent::modifiers`] promises. The hook receives the sided key codes, so the left Alt
+/// and AltGr are told apart by `VK_LMENU` and `VK_RMENU`, not by the generic `VK_MENU`.
+/// Source: <https://learn.microsoft.com/windows/win32/winmsg/lowlevelkeyboardproc> and
+/// <https://learn.microsoft.com/windows/win32/api/winuser/ns-winuser-kbdllhookstruct>
 fn modifiers() -> Modifiers {
     // SAFETY: GetAsyncKeyState takes a key code by value; the high bit says it is down.
     let held = |key: VIRTUAL_KEY| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0;
@@ -217,6 +227,8 @@ fn modifiers() -> Modifiers {
         shift: held(VK_SHIFT),
         ctrl: held(VK_CONTROL),
         alt: held(VK_MENU),
+        left_alt: held(VK_LMENU),
+        right_alt: held(VK_RMENU),
     }
 }
 

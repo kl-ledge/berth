@@ -15,6 +15,7 @@
 //! no Win32 call happens under it.
 
 pub mod arranging;
+mod chords;
 mod drag;
 mod front;
 mod keys;
