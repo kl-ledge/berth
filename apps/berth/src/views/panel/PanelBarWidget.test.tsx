@@ -80,7 +80,7 @@ test("Réglages du widget opens its page, then closes", async () => {
   fireEvent.click(screen.getByRole("menuitem", { name: "Réglages du widget…" }));
   await waitFor(() => expect(sent()).toHaveLength(2));
   expect(sent()).toEqual([
-    ["open_settings", { page: "aircraft" }],
+    ["open_settings", { page: "aircraft", highlight: true }],
     ["close_panel", { choice: "dismiss", count: expect.any(Number) }],
   ]);
 });

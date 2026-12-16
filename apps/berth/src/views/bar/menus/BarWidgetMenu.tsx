@@ -36,7 +36,7 @@ export function BarWidgetMenu({ widget, chosen, monitor, ...props }: BarWidgetMe
 
   const openSettings = () => {
     if (page === undefined) return;
-    send("open_settings", intents.openSettings(page).finally(onClose));
+    send("open_settings", intents.openSettings(page, { highlight: true }).finally(onClose));
   };
   const editBar = () => send("open_panel", intents.openPanel(monitor, { kind: "barEdit" }, 0, focusFirst));
   const remove = () => {
