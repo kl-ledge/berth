@@ -6,9 +6,11 @@
 //! the main thread, which keeps the windows gliding in [`Glides`]. Each frame moves every
 //! one of them a step with [`berth_shell::move_window`], which posts the move to the
 //! window's thread (`SWP_ASYNCWINDOWPOS`): the main thread never waits on the other
-//! application. A glide ends exactly on its place, or stops where it is when the primary
-//! button goes down (the user took the window). A new placement of a gliding window
-//! replaces its glide, from where the window stands.
+//! application. A glide ends exactly on its place. When the primary button goes down, every
+//! glide ends on its place at once, but the one of a window the user is moving or pointing
+//! at, which stops where it is (the user took it). A glide whose window closed, was
+//! minimized or was maximized is dropped without a move. A new placement of a gliding
+//! window replaces its glide, from where the window stands.
 //!
 //! While a window glides, its place is kept in [`TARGETS`] too, which any thread may read
 //! ([`target`]): a placement or a Win+arrow made mid-glide plans from where the window is
@@ -58,6 +60,10 @@ struct Frame {
     finished: Vec<Finished>,
     /// The windows the user took: their glides stopped without a move.
     stopped: Vec<WindowHandle>,
+    /// The glides a button cut short: their windows moved straight to their place.
+    cut: Vec<WindowHandle>,
+    /// The windows gone, minimized or maximized: their glides dropped without a move.
+    dropped: Vec<WindowHandle>,
     /// Every glide that left with this frame, whatever the reason, with its place: what
     /// [`TARGETS`] forgets.
     left: Vec<(WindowHandle, Rect)>,
@@ -88,33 +94,55 @@ impl Glides {
         });
     }
 
-    /// One frame at `now`. With `held` (the primary button is down) every glide stops
-    /// without a move; else each window moves a step, and one whose glide is done stands
-    /// exactly on its place and leaves.
+    /// One frame at `now`, every window movable and none held: tests only.
+    #[cfg(test)]
     fn step(&mut self, now: Instant, held: bool) -> Frame {
+        self.step_with(now, held, |_| true, |_| false)
+    }
+
+    /// One frame at `now`. A window that is not `movable` (gone, minimized, maximized)
+    /// drops its glide without a move. With `held` (the primary button is down), a window
+    /// the user holds (`user_has`, asked only then) stops where it is and every other one
+    /// moves straight to its place; else each window moves a step, and one whose glide is
+    /// done stands exactly on its place and leaves.
+    fn step_with(
+        &mut self,
+        now: Instant,
+        held: bool,
+        movable: impl Fn(WindowHandle) -> bool,
+        user_has: impl Fn(WindowHandle) -> bool,
+    ) -> Frame {
         let mut frame = Frame::default();
-        if held {
-            for e in self.entries.drain(..) {
-                frame.stopped.push(e.window);
-                frame.left.push((e.window, e.to));
-            }
-            return frame;
-        }
         self.entries.retain_mut(|e| {
-            let ms = now.saturating_duration_since(e.start).as_secs_f64() * 1000.0;
-            let done = e.glide.done(ms);
-            e.now = if done { e.to } else { e.glide.at(ms) };
-            e.frames += 1;
-            frame.moves.push((e.window, e.now));
-            if done {
-                frame.finished.push(Finished {
-                    window: e.window,
-                    frames: e.frames,
-                    ms,
-                });
+            let leaves = if !movable(e.window) {
+                frame.dropped.push(e.window);
+                true
+            } else if held && user_has(e.window) {
+                frame.stopped.push(e.window);
+                true
+            } else if held {
+                frame.moves.push((e.window, e.to));
+                frame.cut.push(e.window);
+                true
+            } else {
+                let ms = now.saturating_duration_since(e.start).as_secs_f64() * 1000.0;
+                let done = e.glide.done(ms);
+                e.now = if done { e.to } else { e.glide.at(ms) };
+                e.frames += 1;
+                frame.moves.push((e.window, e.now));
+                if done {
+                    frame.finished.push(Finished {
+                        window: e.window,
+                        frames: e.frames,
+                        ms,
+                    });
+                }
+                done
+            };
+            if leaves {
                 frame.left.push((e.window, e.to));
             }
-            !done
+            !leaves
         });
         frame
     }
@@ -128,6 +156,11 @@ impl Glides {
     /// Ends every glide: each window's place, for a last move.
     fn finish_all(&mut self) -> Vec<(WindowHandle, Rect)> {
         self.entries.drain(..).map(|e| (e.window, e.to)).collect()
+    }
+
+    /// The windows gliding.
+    fn windows(&self) -> Vec<WindowHandle> {
+        self.entries.iter().map(|e| e.window).collect()
     }
 
     /// Whether no window glides.
@@ -231,7 +264,23 @@ fn run(app: &AppHandle, window: WindowHandle, from: Rect, to: Rect) {
 /// Win32 call.
 fn tick() -> bool {
     let held = berth_shell::primary_button_down();
-    let frame = GLIDES.with_borrow_mut(|g| g.step(Instant::now(), held));
+    // What each window's state is, read before the map is borrowed: (movable, held by the
+    // user). The user is asked about only while the button is down.
+    let facts: Vec<(WindowHandle, bool, bool)> = GLIDES
+        .with_borrow(Glides::windows)
+        .into_iter()
+        .map(|w| {
+            let movable = berth_shell::is_window(w)
+                && !berth_shell::is_minimized(w)
+                && !berth_shell::is_maximized(w);
+            let has = held && (berth_shell::in_move_size(w) || berth_shell::under_pointer(w));
+            (w, movable, has)
+        })
+        .collect();
+    let fact = |w: WindowHandle| facts.iter().find(|f| f.0 == w).copied();
+    let movable = |w| fact(w).is_none_or(|f| f.1);
+    let user_has = |w| fact(w).is_some_and(|f| f.2);
+    let frame = GLIDES.with_borrow_mut(|g| g.step_with(Instant::now(), held, movable, user_has));
     for (window, rect) in frame.moves {
         put(window, rect);
     }
@@ -249,6 +298,18 @@ fn tick() -> bool {
     for window in frame.stopped {
         log::line(&format!(
             "placement: glide of {:#x} stopped, the user took the window",
+            window.0
+        ));
+    }
+    for window in frame.cut {
+        log::line(&format!(
+            "placement: glide of {:#x} cut short by a click, put on its place",
+            window.0
+        ));
+    }
+    for window in frame.dropped {
+        log::line(&format!(
+            "placement: glide of {:#x} dropped, the window closed, minimized or maximized",
             window.0
         ));
     }
@@ -361,15 +422,49 @@ mod tests {
     }
 
     #[test]
-    fn a_held_button_stops_every_glide_without_a_move() {
+    fn a_held_button_puts_every_glide_on_its_place_but_the_held_window_s() {
         let t0 = Instant::now();
         let mut g = Glides::default();
         g.begin(A, rect(0), rect(1000), t0);
         g.begin(B, rect(0), rect(-1000), t0);
-        let frame = g.step(ms(t0, HALF), true);
-        assert!(frame.moves.is_empty());
+        // The user grabs B; the click does not strand A half-way.
+        let frame = g.step_with(ms(t0, HALF), true, |_| true, |w| w == B);
+        assert_eq!(frame.moves, vec![(A, rect(1000))]);
+        assert_eq!(frame.cut, vec![A]);
+        assert_eq!(frame.stopped, vec![B]);
         assert!(frame.finished.is_empty());
-        assert_eq!(frame.stopped, vec![A, B]);
+        assert_eq!(frame.left, vec![(A, rect(1000)), (B, rect(-1000))]);
+        assert!(g.is_empty());
+    }
+
+    #[test]
+    fn whether_the_user_holds_a_window_is_asked_only_while_a_button_is_down() {
+        let t0 = Instant::now();
+        let mut g = Glides::default();
+        g.begin(A, rect(0), rect(1000), t0);
+        let frame = g.step_with(ms(t0, HALF), false, |_| true, |_| panic!("asked"));
+        assert_eq!(frame.moves.len(), 1);
+    }
+
+    #[test]
+    fn a_window_closed_minimized_or_maximized_drops_its_glide_without_a_move() {
+        let t0 = Instant::now();
+        let mut g = Glides::default();
+        g.begin(A, rect(0), rect(1000), t0);
+        g.begin(B, rect(0), rect(-1000), t0);
+        let frame = g.step_with(ms(t0, HALF), false, |w| w != A, |_| false);
+        assert_eq!(frame.dropped, vec![A]);
+        assert_eq!(frame.moves.len(), 1);
+        assert_eq!(frame.moves[0].0, B);
+        assert!(
+            frame.finished.is_empty(),
+            "a dropped glide is not a finished one"
+        );
+        assert_eq!(frame.left, vec![(A, rect(1000))]);
+        // Also with a button down: a dropped window is neither moved nor cut.
+        let frame = g.step_with(ms(t0, HALF), true, |_| false, |_| false);
+        assert_eq!(frame.dropped, vec![B]);
+        assert!(frame.moves.is_empty() && frame.cut.is_empty());
         assert!(g.is_empty());
     }
 
