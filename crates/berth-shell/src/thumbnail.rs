@@ -26,7 +26,8 @@ impl Thumbnail {
     /// drawn until [`Thumbnail::show`].
     ///
     /// The relationship lasts until the thumbnail is dropped, or until either window is
-    /// destroyed.
+    /// destroyed. Create it and drop it on the thread that owns `destination`: DWM ties the
+    /// thumbnail to that window, and the app does both there.
     /// Source: <https://learn.microsoft.com/windows/win32/api/dwmapi/nf-dwmapi-dwmregisterthumbnail>
     ///
     /// # Errors
@@ -57,8 +58,9 @@ impl Thumbnail {
     /// origin.
     ///
     /// The whole source window is drawn, its frame included (`fSourceClientAreaOnly` is
-    /// off), stretched to `rect`; the caller keeps the source's aspect ratio. Calling it
-    /// again moves or resizes the picture.
+    /// off), stretched to `rect`: DWM does not keep the source's aspect ratio, so the caller
+    /// does. `rect` must have a width and a height above 0. Calling it again moves or
+    /// resizes the picture.
     /// Source: <https://learn.microsoft.com/windows/win32/api/dwmapi/nf-dwmapi-dwmupdatethumbnailproperties>,
     /// <https://learn.microsoft.com/windows/win32/api/dwmapi/ns-dwmapi-dwm_thumbnail_properties>
     ///
