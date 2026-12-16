@@ -47,6 +47,13 @@ test("one card per bar widget not in the bar, in registry order", async () => {
   expect(screen.getByRole("button", { name: "Ajouter Réseau" }).textContent).toContain("Débit montant et descendant");
 });
 
+test("a card carries its hint as a title, so a truncated one can be read", async () => {
+  await renderPanel({ kind: "barEdit" });
+  expect(screen.getByRole("button", { name: "Ajouter Réseau" }).querySelector(".berth-drawer-hint")?.getAttribute("title")).toBe(
+    "Débit montant et descendant",
+  );
+});
+
 test("+ appends the widget and keeps the drawer open", async () => {
   await renderPanel({ kind: "barEdit" });
   fireEvent.click(screen.getByRole("button", { name: "Ajouter Réseau" }));
