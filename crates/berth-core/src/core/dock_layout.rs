@@ -6,7 +6,7 @@
 //!
 //! It places no window; the app turns each placement into a dock window.
 
-use crate::dock::{dock_rect, dock_reserve, hover_rect, DockScreens};
+use crate::dock::{dock_rect, dock_reserve, dock_target, hover_rect, DockScreens, DockTarget};
 use crate::layout::{MonitorId, MonitorInfo, Rect};
 use crate::settings::DockHide;
 
@@ -49,6 +49,19 @@ impl Core {
     pub fn dock_layouts(&self) -> Vec<DockPlacement> {
         self.dock_monitors()
             .map(|m| self.dock_placement(m))
+            .collect()
+    }
+
+    /// One target per dock, in [`Core::dock_layouts`] order (the primary first): where a
+    /// minimizing window can fly to, from the plate its view reported or the shell at rest.
+    pub fn dock_targets(&self) -> Vec<DockTarget> {
+        let items = self.dock_items();
+        let (pct, gap) = (self.settings.dock_pct, self.settings.dock_gap);
+        self.dock_monitors()
+            .map(|m| {
+                let shown = self.dock_placement(m).visible;
+                dock_target(m, self.dock_plate(&m.id), shown, &items, pct, gap)
+            })
             .collect()
     }
 

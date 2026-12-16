@@ -221,7 +221,7 @@ impl Core {
     }
 
     /// The slots the snapshot publishes.
-    fn dock_items(&self) -> Vec<DockItemView> {
+    pub(super) fn dock_items(&self) -> Vec<DockItemView> {
         let icons = |key: &AppKey| self.pinned_icons.get(key).cloned();
         dock_view(
             &self.settings.dock,

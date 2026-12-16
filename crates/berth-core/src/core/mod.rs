@@ -14,6 +14,8 @@ mod dock;
 mod dock_hide_tests;
 mod dock_layout;
 #[cfg(test)]
+mod dock_target_tests;
+#[cfg(test)]
 mod dock_tests;
 #[cfg(test)]
 mod dock_visibility_tests;
