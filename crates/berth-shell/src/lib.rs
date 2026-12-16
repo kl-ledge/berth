@@ -61,6 +61,8 @@ mod glass;
 #[cfg(windows)]
 mod guard;
 #[cfg(windows)]
+mod held;
+#[cfg(windows)]
 mod hidden_window;
 #[cfg(windows)]
 mod hotkey;
@@ -172,6 +174,8 @@ pub use guard::marker::{
 };
 #[cfg(windows)]
 pub use guard::{restore, run_guard, spawn_guard, GUARD_ARG};
+#[cfg(windows)]
+pub use held::{in_move_size, under_pointer};
 #[cfg(windows)]
 pub use hotkey::{Hotkey, HotkeyError};
 #[cfg(windows)]
