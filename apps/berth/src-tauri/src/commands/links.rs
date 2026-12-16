@@ -37,10 +37,10 @@ impl From<AboutLink> for WebLink {
     }
 }
 
-/// Opens `link` in the default browser, without waiting for it.
+/// Opens `link` in the default browser, on a blocking task, without waiting for it.
 #[tauri::command]
 pub async fn open_web_link(link: AboutLink) {
-    berth_shell::open_web_link(link.into());
+    tauri::async_runtime::spawn_blocking(move || berth_shell::open_web_link(link.into()));
 }
 
 #[cfg(test)]

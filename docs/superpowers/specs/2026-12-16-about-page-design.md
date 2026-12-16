@@ -16,10 +16,10 @@ De haut en bas :
 2. La présentation : « Un bureau pour Windows 11 : une barre en haut, un dock en bas et des widgets, à la place de la barre des tâches. »
 3. « Mises à jour » : inchangé.
 4. Trois liens : « Code source » (GitHub), « Notes de version » (en anglais), « Signaler un problème » (GitHub, demande un compte).
-5. « Crédits et mentions légales », replié à chaque ouverture de la page. Déplié, il montre :
+5. « Crédits et mentions légales », replié quand on arrive sur la page, par la barre latérale ou par « À propos de Berth » (les réglages rouverts là où on les avait laissés gardent leur état). Déplié, il montre :
    - Open-Meteo, météo, CC BY 4.0 ;
    - adsb.lol, avions, ODbL ;
-   - adsbdb, indicatifs des vols ;
+   - adsbdb, trajets des vols ;
    - la mention Riot Games du README, traduite : « Berth n'est pas approuvé par Riot Games et ne reflète pas l'avis de Riot Games ni des personnes qui produisent ou gèrent ses jeux. League of Legends et Riot Games sont des marques ou des marques déposées de Riot Games, Inc. »
 
 Repliée, la page tient dans la fenêtre sans défiler. Un lien s'ouvre dans le navigateur par défaut ; si Windows refuse, c'est noté dans le journal, comme pour les pages de Réglages Windows.
@@ -36,7 +36,7 @@ Repliée, la page tient dans la fenêtre sans défiler. Un lien s'ouvre dans le 
 ## Contraintes
 
 - La vue envoie le nom d'un lien, jamais une adresse : la liste des adresses est fixe, côté Rust. Seule la fenêtre des réglages a la permission.
-- L'ouverture passe par le shell Windows, dans `berth-shell`, comme `open_settings_page`. Aucune nouvelle dépendance.
+- L'ouverture passe par le shell Windows, dans `berth-shell`, par `launch`, qui laisse le navigateur passer devant les réglages. Aucune nouvelle dépendance.
 - L'élément repliable s'ouvre au clavier et annonce son état.
 
 ## Approches

@@ -101,8 +101,6 @@ mod session;
 #[cfg(windows)]
 mod shell_icon;
 #[cfg(windows)]
-mod shell_open;
-#[cfg(windows)]
 mod status;
 #[cfg(windows)]
 mod system_settings;

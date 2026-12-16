@@ -1,9 +1,9 @@
 //! The web pages Berth links to, opened in the default browser.
 //!
-//! It opens nothing beyond the fixed addresses of [`WebLink`], and never waits for
-//! the browser.
+//! It opens nothing beyond the fixed addresses of [`WebLink`].
 
-use crate::shell_open::shell_open;
+use crate::launch::{launch, Launch};
+use crate::log::log_line;
 
 /// A web page Berth links to from its About page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,9 +36,13 @@ impl WebLink {
     }
 }
 
-/// Opens `link` in the default browser, without waiting; a refusal is logged.
+/// Opens `link` in the default browser, which may take the foreground; a refusal is
+/// logged. Blocks until the shell has handed the address over, as [`launch`] does: call it
+/// off the main thread.
 pub fn open_web_link(link: WebLink) {
-    shell_open(link.url(), "link");
+    if let Err(e) = launch(&Launch::Uri(link.url().to_owned())) {
+        log_line(&format!("link: {} not opened: {e}", link.url()));
+    }
 }
 
 #[cfg(test)]

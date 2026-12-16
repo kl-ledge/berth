@@ -43,7 +43,7 @@ export function Credits() {
         <Group>
           <LinkRow link="openMeteo" label="Open-Meteo" detail="météo · CC BY 4.0" />
           <LinkRow link="adsbLol" label="adsb.lol" detail="avions · ODbL" />
-          <LinkRow link="adsbdb" label="adsbdb" detail="indicatifs des vols" />
+          <LinkRow link="adsbdb" label="adsbdb" detail="trajets des vols" />
         </Group>
         <p className="berth-caption">
           Berth n’est pas approuvé par Riot Games et ne reflète pas l’avis de Riot Games ni des personnes qui produisent ou gèrent ses jeux. League of
