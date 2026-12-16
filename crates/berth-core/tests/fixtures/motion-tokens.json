@@ -1,0 +1,21 @@
+{
+  "--cascade-card": "50ms",
+  "--cascade-day": "12ms",
+  "--dur-born": "420ms",
+  "--dur-day": "220ms",
+  "--dur-fade": "150ms",
+  "--dur-ghost": "160ms",
+  "--dur-halo": "700ms",
+  "--dur-out": "120ms",
+  "--dur-place": "240ms",
+  "--dur-pop": "200ms",
+  "--dur-resize": "260ms",
+  "--dur-rise": "260ms",
+  "--ease-born": "cubic-bezier(.2, .9, .25, 1.2)",
+  "--ease-in-soft": "cubic-bezier(.5, 0, .9, .5)",
+  "--ease-out-soft": "cubic-bezier(.2, .8, .2, 1)",
+  "--ease-pop": "cubic-bezier(.34, 1.3, .64, 1)",
+  "--frame-fill": "12%",
+  "--frame-radius": "14px",
+  "--frame-stroke": "2px"
+}
