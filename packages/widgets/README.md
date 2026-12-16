@@ -13,6 +13,7 @@ Public interface (`src/index.ts`):
 - `WidgetManifest`, `WidgetProps`: the types a widget implements.
 - `WidgetActionsContext`, `WidgetActions`, `MediaCommand` (`"playPause" | "next" | "previous"`): the app actions a widget may call (no-op without a provider); `send(name, payload)` reaches the widget's own Rust source.
 - `SkyIcon`, `SKY_LABEL`: the weather pictogram of a `Sky` and its French label.
+- `isoWeek(date)`: the ISO 8601 week number of a local date, shared with the bar's clock panel.
 - `Snapshot` and its parts (`TileView`, `SettingsView`, `WidgetKind`, `WidgetSize`, `WeatherView`, `Forecast`, `Day`, `Sky`, `Place`, `MediaState`, …) and `isSnapshot`: the TypeScript mirror of the Rust snapshot, checked down to each weather state and the media fields.
 
 Test: `pnpm --filter @berth/widgets test`. Render the three sizes of a widget with `node tools/render/shot.cjs <outDir> [dark|light] [pct] [kind] [state]` (weather: `unset`, `loading`, `ready`, `stale` or `unavailable`; music: `playing`, `paused`, `noart`, `empty` or `long`; aircraft: `ready`, `empty`, `unset`, `loading` or `unavailable`) after `pnpm --filter @berth/app build`.

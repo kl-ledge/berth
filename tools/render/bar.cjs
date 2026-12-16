@@ -226,7 +226,7 @@ const GROUND = {
       await page.waitForTimeout(100);
     }
     if (shot.cc) {
-      const button = page.locator('[aria-haspopup="dialog"]');
+      const button = page.getByRole("button", { name: /^Centre de contrôle/ });
       if (shot.cc.keyboard) {
         await button.focus();
         await page.keyboard.press("ArrowDown");

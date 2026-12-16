@@ -64,7 +64,7 @@ export function BarWindow() {
               <Tray tray={snapshot.bar.tray} pct={pct} menus={menus} />
               <span className="berth-bar-rule" aria-hidden="true" />
               <Status status={snapshot.bar.status} brightness={brightnessOf(snapshot.bar.brightness, monitor)} pct={pct} menus={menus} />
-              <Clock />
+              <Clock pct={pct} menus={menus} />
             </div>
           </>
         ) : null}

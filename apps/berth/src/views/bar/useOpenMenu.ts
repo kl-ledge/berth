@@ -9,8 +9,11 @@ import { send } from "./send";
  */
 export const PANEL_FOLDED_EVENT = "bar-panel-folded";
 
-/** A menu of the bar; `tray` is the list of hidden notification icons, `control` the control center. */
-export type BarMenu = "berth" | "app" | "window" | "help" | "tray" | "control";
+/**
+ * A menu of the bar; `tray` is the list of hidden notification icons, `control` the
+ * control center, `clock` the clock panel.
+ */
+export type BarMenu = "berth" | "app" | "window" | "help" | "tray" | "control" | "clock";
 
 /** The menu on screen and how it was opened. */
 export interface OpenMenu {

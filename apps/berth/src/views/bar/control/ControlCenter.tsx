@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { intents } from "../../../lib/ipc";
 import type { Brightness, StatusView } from "../../../lib/snapshot";
+import { cycleTab, PANEL_TAB_STOPS, usePressOutside } from "../panelDialog";
 import { send } from "../send";
 import { BrightnessModule } from "./BrightnessModule";
 import { Connections } from "./Connections";
@@ -9,9 +10,6 @@ import "./control.css";
 
 /** The panel's width in CSS pixels, from the mockup. */
 export const PANEL_WIDTH = 364;
-
-/** What Tab stops on inside the panel, in document order. */
-const TAB_STOPS = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), [tabindex="0"]';
 
 /**
  * How the panel was closed: `"escape"` gives the focus back to the status button;
@@ -55,22 +53,16 @@ export function ControlCenter({ status, brightness, top, focusFirst, onClose }: 
   useLayoutEffect(() => {
     const root = panel.current;
     if (!root) return;
-    const first = focusFirst ? root.querySelector<HTMLElement>(TAB_STOPS) : null;
+    const first = focusFirst ? root.querySelector<HTMLElement>(PANEL_TAB_STOPS) : null;
     (first ?? root).focus();
     // The opening alone places the focus; later it is the user's.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on opening.
   }, []);
 
-  useEffect(() => {
-    const onPress = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (panel.current?.contains(target) || target.closest("[aria-haspopup]")) return;
-      onClose("outside");
-    };
-    document.addEventListener("pointerdown", onPress, true);
-    return () => document.removeEventListener("pointerdown", onPress, true);
-  }, [onClose]);
+  usePressOutside(
+    panel,
+    useCallback(() => onClose("outside"), [onClose]),
+  );
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
@@ -78,19 +70,7 @@ export function ControlCenter({ status, brightness, top, focusFirst, onClose }: 
       onClose("escape");
       return;
     }
-    if (event.key !== "Tab") return;
-    const stops = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(TAB_STOPS));
-    const first = stops[0];
-    const last = stops.at(-1);
-    if (!first || !last) return;
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || active === event.currentTarget)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    cycleTab(event);
   };
 
   return (

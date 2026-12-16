@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Berth, panneau de l'horloge (maquette)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+/* Tokens: apps/berth/src/styles/tokens.css (Établi). */
+.dark  { --pane:#221f1b; --card:#2c2924; --raise:#35312d; --ink:#f3eee6; --ink2:#a09a93; --line2:#f3eee62b; --coral:#f27a63; --coral-ink:#250e0a; --module:color-mix(in srgb,#f3eee6 6%,transparent); --drop:0 20px 40px -12px rgba(0,0,0,.7); --wall:linear-gradient(160deg,#3a2f28,#16130f 70%); }
+.light { --pane:#fbf7f1; --card:#fffefb; --raise:#e9e5df; --ink:#251e14; --ink2:#70685c; --line2:#251e1433; --coral:#d6543d; --coral-ink:#ffffff; --module:color-mix(in srgb,#251e14 4%,transparent); --drop:0 20px 40px -12px rgba(37,30,20,.25); --wall:linear-gradient(160deg,#efe4d6,#cdbfae 70%); }
+
+body { margin:0; padding:24px; background:#141210; color:#f3eee6; font-family:'Geist',system-ui,sans-serif; font-size:13px; line-height:20px; }
+h1 { font-size:16px; font-weight:600; margin:0 0 4px; }
+p.note { margin:0 0 20px; color:#a09a93; max-width:900px; }
+.scenes { display:flex; flex-wrap:wrap; gap:24px; }
+figure { margin:0; }
+figcaption { margin-bottom:8px; color:#a09a93; }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:default; }
+button:focus { outline:none; }
+button:focus-visible { outline:2px solid var(--coral); outline-offset:-2px; }
+
+.screen { position:relative; width:720px; height:470px; overflow:hidden; border-radius:10px; background:var(--wall); color:var(--ink); }
+
+/* Bar: bar.css. */
+.bar { position:absolute; left:0; right:0; top:0; height:32px; box-sizing:border-box; padding:0 8px; display:flex; align-items:center; justify-content:space-between; background:var(--card); border-bottom:1px solid var(--line2); }
+.group { display:flex; align-items:center; gap:2px; }
+.bb { display:flex; align-items:center; gap:6px; height:24px; padding:0 8px; border-radius:8px; white-space:nowrap; }
+button.bb:hover, button.bb[aria-expanded="true"] { background:var(--raise); }
+.bb svg { width:16px; height:16px; }
+.rule { width:1px; height:14px; margin:0 6px; background:var(--line2); }
+.date { color:var(--ink2); }
+.time { font-weight:500; font-variant-numeric:tabular-nums; }
+
+/* Panel: the control center's material and module (control.css). */
+.panel { position:absolute; right:8px; top:38px; width:308px; box-sizing:border-box; padding:10px; display:flex; flex-direction:column; gap:10px; border-radius:22px; background:var(--card); border:1px solid var(--line2); box-shadow:var(--drop); }
+.panel[hidden] { display:none; }
+.module { border-radius:14px; background:var(--module); }
+
+.now { padding:14px 16px 12px; }
+.big { font-size:40px; line-height:44px; font-weight:500; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.big .s { color:var(--ink2); }
+.long { margin-top:4px; }
+.week { color:var(--ink2); font-size:12px; }
+
+.cal { padding:10px 10px 12px; }
+.head { display:flex; align-items:center; gap:2px; padding:0 0 6px 6px; }
+.head .title { flex:1; font-weight:600; }
+.nav { width:28px; height:28px; border-radius:8px; display:grid; place-items:center; }
+.nav:hover, .today:hover { background:var(--raise); }
+.nav svg { width:16px; height:16px; }
+.today { height:28px; padding:0 8px; border-radius:8px; color:var(--coral); font-weight:500; }
+.today[hidden] { display:none; }
+.grid { display:grid; grid-template-columns:22px repeat(7,minmax(0,1fr)); row-gap:2px; text-align:center; font-variant-numeric:tabular-nums; }
+.grid .ini { color:var(--ink2); font-size:12px; }
+.grid .wk { color:var(--ink2); font-size:11px; line-height:30px; }
+.grid .d { height:30px; line-height:30px; margin:0 2px; border-radius:15px; }
+.grid .d.out { color:var(--ink2); opacity:.55; }
+.grid .d.cur { background:var(--coral); color:var(--coral-ink); font-weight:600; }
+
+.legend { margin-top:20px; color:#a09a93; max-width:900px; }
+.legend li { margin-bottom:4px; }
+</style>
+</head>
+<body>
+<h1>Panneau de l'horloge</h1>
+<p class="note">Un clic sur la date ou l'heure de la barre ouvre ce panneau sous la barre, à droite (même matière et mêmes modules que le centre de contrôle). L'heure avance à la seconde, les flèches changent de mois. Cliquer de nouveau sur l'heure ferme le panneau. La maquette est interactive.</p>
+<div class="scenes">
+  <figure><figcaption>Sombre</figcaption><div class="screen dark" data-scene></div></figure>
+  <figure><figcaption>Clair</figcaption><div class="screen light" data-scene></div></figure>
+</div>
+<ul class="legend">
+  <li>Haut : l'heure en grand, secondes dans l'encre secondaire ; dessous la date en toutes lettres et la semaine ISO.</li>
+  <li>Calendrier : semaine du lundi au dimanche, numéro de semaine à gauche, jour courant en pastille corail. Toujours 6 lignes, avec les jours des mois voisins grisés, pour que le panneau ne change pas de hauteur d'un mois à l'autre.</li>
+  <li>‹ › : mois précédent / suivant (aussi PageUp / PageDown). « Aujourd'hui » n'apparaît que hors du mois courant et y revient. À chaque ouverture, le panneau repart du mois courant.</li>
+  <li>Fermeture : Échap, clic ailleurs, ou nouveau clic sur l'heure, comme le centre de contrôle.</li>
+</ul>
+
+<template id="scene">
+  <div class="bar">
+    <div class="group"><span class="bb" style="font-weight:600">Berth</span><span class="bb">Fichier</span><span class="bb">Fenêtre</span></div>
+    <div class="group">
+      <button class="bb" aria-label="Centre de contrôle" style="gap:12px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 010 6"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v5H9zM4 16h5v5H4zM15 16h5v5h-5zM12 8v4M6.5 16v-4h11v4"/></svg>
+      </button>
+      <span class="rule"></span>
+      <button class="bb clock" aria-haspopup="dialog" aria-expanded="true"><span class="date"></span><span class="time"></span></button>
+    </div>
+  </div>
+  <div class="panel" role="dialog" aria-label="Date et heure">
+    <div class="module now">
+      <div class="big"><span class="hm"></span><span class="s"></span></div>
+      <div class="long"></div>
+      <div class="week"></div>
+    </div>
+    <div class="module cal">
+      <div class="head">
+        <span class="title"></span>
+        <button class="today" hidden>Aujourd'hui</button>
+        <button class="nav prev" aria-label="Mois précédent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button class="nav next" aria-label="Mois suivant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+      <div class="grid"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+const fmt = (o) => new Intl.DateTimeFormat("fr-FR", o);
+const BAR_DATE = fmt({ weekday: "short", day: "numeric", month: "short" });
+const BAR_TIME = fmt({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const LONG = fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const MONTH = fmt({ month: "long", year: "numeric" });
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const two = (n) => String(n).padStart(2, "0");
+const INITIALS = ["L", "M", "M", "J", "V", "S", "D"];
+
+function isoWeek(date) {
+  const t = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  t.setDate(t.getDate() + 3 - ((t.getDay() + 6) % 7));
+  const f = new Date(t.getFullYear(), 0, 4);
+  f.setDate(f.getDate() + 3 - ((f.getDay() + 6) % 7));
+  return 1 + Math.round((t - f) / 604800000);
+}
+
+for (const screen of document.querySelectorAll("[data-scene]")) {
+  screen.append(document.getElementById("scene").content.cloneNode(true));
+  const $ = (s) => screen.querySelector(s);
+  const panel = $(".panel"), clock = $(".clock");
+  let shown = null; // first day of the month on display
+
+  function tick() {
+    const now = new Date();
+    $(".date").textContent = BAR_DATE.format(now);
+    $(".time").textContent = BAR_TIME.format(now);
+    $(".hm").textContent = `${two(now.getHours())}:${two(now.getMinutes())}`;
+    $(".s").textContent = `:${two(now.getSeconds())}`;
+    $(".long").textContent = cap(LONG.format(now));
+    $(".week").textContent = `Semaine ${isoWeek(now)}`;
+  }
+
+  function render() {
+    const now = new Date();
+    const y = shown.getFullYear(), m = shown.getMonth();
+    $(".title").textContent = cap(MONTH.format(shown));
+    $(".today").hidden = y === now.getFullYear() && m === now.getMonth();
+    const grid = $(".grid");
+    grid.replaceChildren();
+    grid.append(Object.assign(document.createElement("span"), { className: "ini" }));
+    for (const i of INITIALS) grid.append(Object.assign(document.createElement("span"), { className: "ini", textContent: i }));
+    const start = new Date(y, m, 1 - ((new Date(y, m, 1).getDay() + 6) % 7));
+    for (let row = 0; row < 6; row++) {
+      const monday = new Date(start.getFullYear(), start.getMonth(), start.getDate() + row * 7);
+      grid.append(Object.assign(document.createElement("span"), { className: "wk", textContent: isoWeek(monday) }));
+      for (let col = 0; col < 7; col++) {
+        const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + col);
+        const cell = Object.assign(document.createElement("span"), { textContent: d.getDate() });
+        cell.className = "d";
+        if (d.getMonth() !== m) cell.classList.add("out");
+        if (d.toDateString() === now.toDateString()) { cell.classList.add("cur"); cell.setAttribute("aria-current", "date"); }
+        grid.append(cell);
+      }
+    }
+  }
+
+  const move = (delta) => { shown = new Date(shown.getFullYear(), shown.getMonth() + delta, 1); render(); };
+  const home = () => { const n = new Date(); shown = new Date(n.getFullYear(), n.getMonth(), 1); render(); };
+
+  $(".prev").onclick = () => move(-1);
+  $(".next").onclick = () => move(1);
+  $(".today").onclick = home;
+  panel.addEventListener("keydown", (e) => {
+    if (e.key === "PageUp") { e.preventDefault(); move(-1); }
+    if (e.key === "PageDown") { e.preventDefault(); move(1); }
+    if (e.key === "Escape") { panel.hidden = true; clock.setAttribute("aria-expanded", "false"); clock.focus(); }
+  });
+  clock.onclick = () => {
+    const open = panel.hidden;
+    panel.hidden = !open;
+    clock.setAttribute("aria-expanded", String(open));
+    if (open) home();
+  };
+
+  home();
+  tick();
+  setInterval(tick, 1000);
+}
+</script>
+</body>
+</html>
