@@ -79,11 +79,31 @@ pub fn set_windows(app: &AppHandle, windows: Vec<(WindowHandle, AppKey)>) {
     });
 }
 
+/// Whether Berth answers the shell hook's minimize query at all. Off until the B1 spike
+/// (lot B plan, Task 1) shows on the bench that Windows takes the rectangle and that the
+/// `SHELLHOOKINFO` pointer is readable: an unverified pointer must not crash a bench build.
+/// Task 6 flips it after a GO, and ADR 0018 records it. While off, Windows animates a
+/// minimize as it does without Berth.
+pub const ANSWER_MIN_RECT: bool = false;
+
 /// The shell hook's answer, `(x, y, w, h)` in physical pixels. Takes the table's lock
-/// only, and only to clone the pointer.
+/// only, and only to clone the pointer. `None` while [`ANSWER_MIN_RECT`] is off, or when
+/// the table is not managed yet: it runs inside the hook window's procedure, where a
+/// panic must not happen.
 pub fn answer(app: &AppHandle, query: MinRectQuery) -> Option<(i32, i32, i32, i32)> {
-    let table = app.state::<MinRectState>().snapshot();
-    answer_from(&table, query).map(|r| (r.x, r.y, r.w, r.h))
+    if !ANSWER_MIN_RECT {
+        return None;
+    }
+    let table = app.try_state::<MinRectState>().map(|s| s.snapshot());
+    answer_if(ANSWER_MIN_RECT, table.as_deref(), query).map(|r| (r.x, r.y, r.w, r.h))
+}
+
+/// [`answer_from`] when `on` and a `table` is there, else nothing.
+fn answer_if(on: bool, table: Option<&MinRects>, query: MinRectQuery) -> Option<Rect> {
+    if !on {
+        return None;
+    }
+    answer_from(table?, query)
 }
 
 #[cfg(test)]
@@ -146,6 +166,18 @@ mod tests {
             answer_from(&table(Motion::System), query(0x10)),
             Some(icon())
         );
+    }
+
+    #[test]
+    fn the_answer_stays_off_until_the_switch_is_flipped() {
+        let t = table(Motion::System);
+        assert_eq!(answer_if(false, Some(&t), query(0x10)), None);
+        assert_eq!(answer_if(true, Some(&t), query(0x10)), Some(icon()));
+    }
+
+    #[test]
+    fn a_table_not_managed_yet_answers_nothing() {
+        assert_eq!(answer_if(true, None, query(0x10)), None);
     }
 
     #[test]
