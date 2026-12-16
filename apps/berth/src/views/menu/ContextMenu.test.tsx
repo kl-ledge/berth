@@ -168,6 +168,25 @@ test("a Dupliquer refused for lack of room says so and the menu stays", async ()
   expect(sent()).toEqual(["widget_duplicate"]);
 });
 
+test("a double click on Dupliquer makes one copy", async () => {
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "widget_duplicate" ? 8 : undefined));
+  draw(tileOf("clock"));
+  const duplicate = screen.getByRole("menuitem", { name: "Dupliquer" });
+  fireEvent.click(duplicate);
+  fireEvent.click(duplicate);
+  await vi.waitFor(() => expect(sent()).toEqual(["widget_duplicate", "close_menu"]));
+});
+
+test("after a refusal for lack of room, Dupliquer can be tried again", async () => {
+  invoke.mockImplementation((name: string) => (name === "widget_duplicate" ? Promise.reject("noRoom") : Promise.resolve()));
+  draw(tileOf("clock"));
+  const duplicate = screen.getByRole("menuitem", { name: /Dupliquer/ });
+  fireEvent.click(duplicate);
+  await vi.waitFor(() => expect(duplicate.textContent).toContain("Pas de place sur cet écran"));
+  fireEvent.click(duplicate);
+  await vi.waitFor(() => expect(sent()).toEqual(["widget_duplicate", "widget_duplicate"]));
+});
+
 test("Ajouter un widget… opens the gallery on the tile's screen before closing", async () => {
   draw(tileOf("clock"));
   fireEvent.click(screen.getByRole("menuitem", { name: "Ajouter un widget…" }));

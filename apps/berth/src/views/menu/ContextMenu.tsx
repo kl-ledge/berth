@@ -41,6 +41,8 @@ const openThenClose = (name: string, call: () => Promise<unknown>) => () => send
 export function ContextMenu({ tile, snapshot }: { tile: TileView; snapshot: Snapshot }) {
   const menu = useRef<HTMLDivElement>(null);
   const [noRoom, setNoRoom] = useState(false);
+  // A second click while the first copy is asked would make a second copy.
+  const duplicating = useRef(false);
   const manifest = manifestFor(tile.kind);
   const { locked } = snapshot.settings;
   const settingsPage = manifest?.settingsPage;
@@ -50,9 +52,12 @@ export function ContextMenu({ tile, snapshot }: { tile: TileView; snapshot: Snap
   }, []);
 
   const duplicate = () => {
+    if (duplicating.current) return;
+    duplicating.current = true;
     intents.duplicate(tile.id).then(close, (refusal: Refusal) => {
-      // Lack of room is said on the row and the menu stays; any other refusal is only logged.
+      // Lack of room is said on the row and the menu stays, ready for another try; any other refusal is only logged.
       if (refusal === "noRoom") {
+        duplicating.current = false;
         setNoRoom(true);
         return;
       }
