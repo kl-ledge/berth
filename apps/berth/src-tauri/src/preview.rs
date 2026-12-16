@@ -19,6 +19,7 @@ pub mod content;
 mod listings;
 mod motion;
 mod opening;
+mod session;
 mod window;
 
 use std::cell::RefCell;
@@ -35,6 +36,7 @@ use content::{on_panel, reach, PreviewContent};
 use listings::Listings;
 pub use opening::ready;
 use opening::{close, list, open, Panel};
+use session::Sessions;
 pub use window::LABEL;
 
 thread_local! {
@@ -57,6 +59,8 @@ pub struct Target {
 struct Shown {
     /// The app it shows.
     key: AppKey,
+    /// The hover it shows ([`session`]).
+    session: u32,
     card: Rect,
     /// The card it replaced for the same app, while the pointer stays on it
     /// ([`content::on_panel`]).
@@ -78,6 +82,8 @@ struct Preview {
     opening: u32,
     /// The readings of its windows.
     listings: Listings,
+    /// The hovers: a new one per app and after each close ([`session`]).
+    sessions: Sessions,
     /// The window, once created.
     window: Option<WindowHandle>,
     /// `None` until the view is sent a content. While the panel moves to another app it
@@ -97,6 +103,7 @@ impl Preview {
             target: None,
             opening: 0,
             listings: Listings::default(),
+            sessions: Sessions::default(),
             window: None,
             panel: None,
             shown: None,

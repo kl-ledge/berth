@@ -50,6 +50,9 @@ pub struct PreviewWindow {
 pub struct PreviewContent {
     /// The opening this content is for; the view sends it back once it has drawn it.
     pub opening: u32,
+    /// The hover this content is for: the same while the panel stays on one app, so that
+    /// a refreshed content (windows opened, closed or retitled) does not enter again.
+    pub session: u32,
     /// The application's name.
     pub name: String,
     /// The application's icon, for `dock_icon`.
@@ -282,6 +285,7 @@ mod tests {
     fn the_content_goes_to_typescript_in_camel_case() {
         let content = PreviewContent {
             opening: 3,
+            session: 2,
             name: "Chrome".into(),
             icon_id: None,
             max_height: 1600.0,
@@ -299,7 +303,7 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&content).unwrap(),
             concat!(
-                r#"{"opening":3,"name":"Chrome","iconId":null,"maxHeight":1600.0,"#,
+                r#"{"opening":3,"session":2,"name":"Chrome","iconId":null,"maxHeight":1600.0,"#,
                 r#""layout":{"kind":"cards","width":220},"windows":[{"id":7,"title":"Page","#,
                 r#""current":true,"source":{"width":1280,"height":720}}]}"#
             )

@@ -64,6 +64,11 @@ test("the dock preview card fades in and neither rises nor pops", () => {
   expect(motion).toMatch(/\.berth-clock-day\s*\{[^}]*berth-day-in var\(--dur-day\) ease-out[^}]*calc\(var\(--row, 0\) \* var\(--cascade-day\)\)/);
 });
 
+test("the cards of a refreshed preview content do not rise again", () => {
+  const rise = rules(motion).find(([, body]) => body.includes("berth-card-rise"));
+  expect(rise?.[0]).toContain(".berth-preview:not([data-refreshed]) .berth-preview-card");
+});
+
 test("reduced only fades in 150 ms", () => {
   const reduced = rules(motion).filter(([sel, body]) => sel.includes('[data-motion="reduced"]') && /animation:/.test(body));
   expect(reduced.length).toBeGreaterThan(0);

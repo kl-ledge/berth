@@ -87,7 +87,8 @@
 [data-motion="full"] [data-popup-phase="in"] > .berth-preview {
   animation: berth-fade-in var(--dur-fade) ease-out both;
 }
-[data-motion="full"] [data-popup-phase="in"] .berth-preview-card {
+/* A refreshed content of the same hover (`data-refreshed`) keeps its cards still. */
+[data-motion="full"] [data-popup-phase="in"] .berth-preview:not([data-refreshed]) .berth-preview-card {
   animation: berth-card-rise var(--dur-rise) var(--ease-pop) both;
   animation-delay: calc(var(--i, 0) * var(--cascade-card));
 }

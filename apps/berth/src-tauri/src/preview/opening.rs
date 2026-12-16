@@ -16,7 +16,8 @@ use super::content::{
     answers, keeps_open, shot_to_physical, PanelSize, PreviewContent, PreviewWindow, Shot,
     SourceSize,
 };
-use super::motion::{draw, draw_later, picture_delay};
+use super::motion::{card_picture_delay, draw, draw_later};
+use super::session::enters;
 use super::{dismiss, later, window, Shown, Target, PREVIEW};
 use crate::app::{monitor_info, Shared};
 use crate::dock;
@@ -66,6 +67,9 @@ fn change(handles: &[WindowHandle], shown: &[PreviewWindow], listed: &[ListedWin
 pub(super) fn open(app: &AppHandle, key: &AppKey) {
     let opens = PREVIEW.with_borrow_mut(|p| {
         p.target = p.hovered.clone().filter(|t| &t.key == key);
+        if p.target.is_some() {
+            p.sessions.open(key);
+        }
         if let Some(shown) = &mut p.shown {
             shown.held = None;
         }
@@ -171,6 +175,7 @@ fn send(app: &AppHandle, target: &Target, opening: u32, windows: Vec<ListedWindo
     let (name, icon_id) = running::identity(app, &target.key).unwrap_or_default();
     let content = PreviewContent {
         opening,
+        session: PREVIEW.with_borrow(|p| p.sessions.current()),
         name,
         icon_id,
         // Negative on a screen too low for a panel.
@@ -198,8 +203,9 @@ fn emit(app: &AppHandle, content: PreviewContent) {
 
 /// The view has drawn `opening`, on a card of size `card` with a place for each picture:
 /// places the window above the icon, shows it, without giving it the focus, and tells the
-/// view to rise from the icon; each picture is drawn once its card has landed
-/// ([`picture_delay`]). An answer for an older opening is dropped. Main thread only.
+/// view to enter, unless it shows a refreshed content of the same hover ([`super::session`]);
+/// each picture is drawn once its card has landed, at once for a refreshed content
+/// ([`card_picture_delay`]). An answer for an older opening is dropped. Main thread only.
 ///
 /// Reads the motion level, which takes the core's lock.
 pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
@@ -207,14 +213,17 @@ pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
         let panel = p.panel.as_ref()?;
         let current = answers(p.opening, opening) && panel.content.opening == opening;
         let order: Vec<u32> = panel.content.windows.iter().map(|w| w.id).collect();
+        let session = panel.content.session;
+        let entering = enters(p.shown.as_ref().map(|s| s.session), session);
         current.then_some((
             p.window?,
             p.target.clone()?,
             Rc::clone(&panel.pictures),
             order,
+            (session, entering),
         ))
     });
-    let Some((window, target, pictures, order)) = drawn else {
+    let Some((window, target, pictures, order, (session, entering))) = drawn else {
         return;
     };
     let Some((monitor, dock_pct)) = screen(app, &target.monitor) else {
@@ -238,7 +247,7 @@ pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
         };
         // The card's place in the content, as the view's cascade counts it.
         let index = order.iter().position(|o| o == id).unwrap_or(0);
-        match picture_delay(index, level) {
+        match card_picture_delay(index, level, entering) {
             0 => draw(&pictures, *id, rect),
             delay => draw_later(app, opening, *id, rect, delay),
         }
@@ -252,6 +261,7 @@ pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
             .map(|before| before.held.unwrap_or(before.card));
         p.shown = Some(Shown {
             key: target.key,
+            session,
             card: at.panel,
             held,
         });
@@ -263,7 +273,8 @@ pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
         dock::preview_open(app, true);
     }
     let anchor = (target.center_x, at.window.y + at.window.h);
-    popup::shown(app, super::LABEL, Some(opening), anchor, (x, y, w, h));
+    // Keyed by the hover, not the opening: a refreshed content does not enter again.
+    popup::shown(app, super::LABEL, Some(session), anchor, (x, y, w, h));
     // The card may have come, or shrunk, under a still cursor.
     dock::check_cursor(app);
 }
@@ -274,6 +285,7 @@ pub(super) fn close(app: &AppHandle) {
     let (window, panel) = PREVIEW.with_borrow_mut(|p| {
         p.target = None;
         p.next_opening();
+        p.sessions.close();
         p.listings.give_up();
         let shown = p.shown.take().is_some();
         (p.window.filter(|_| shown), p.panel.take())

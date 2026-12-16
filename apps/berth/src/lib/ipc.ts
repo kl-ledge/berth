@@ -96,6 +96,8 @@ export interface PreviewWindow {
 export interface PreviewContent {
   /** The opening this content is for; {@link intents.previewReady} sends it back. */
   opening: number;
+  /** The hover this content is for: the same while the panel stays on one app, so a refreshed content does not enter again. */
+  session: number;
   /** The application's name. */
   name: string;
   /** The application's icon, for {@link intents.dockIcon}. */

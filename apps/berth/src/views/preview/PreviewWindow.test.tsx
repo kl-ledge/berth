@@ -34,6 +34,7 @@ import { PreviewWindow } from "./PreviewWindow";
 
 const content = (over: Partial<PreviewContent> = {}): PreviewContent => ({
   opening: 1,
+  session: 1,
   name: "Google Chrome",
   iconId: "chrome",
   maxHeight: 600,
@@ -275,6 +276,33 @@ test("a new opening is measured before it enters", async () => {
   // The same opening sent again keeps the card where it is.
   act(() => handlers.get("berth://preview")?.({ payload: content() }));
   expect(frameEl()?.dataset.popupPhase).toBe("in");
-  act(() => handlers.get("berth://preview")?.({ payload: content({ opening: 2 }) }));
+  act(() => handlers.get("berth://preview")?.({ payload: content({ opening: 2, session: 2 }) }));
   await waitFor(() => expect(phases).toEqual(["before", "before"]));
+});
+
+test("a refreshed content does not re-enter", async () => {
+  const phases: (string | undefined)[] = [];
+  invoke.mockImplementation((name: string) => {
+    if (name === "get_snapshot") return Promise.resolve(fixture);
+    if (name === "preview_content") return Promise.resolve(pending);
+    if (name === "preview_ready") phases.push(frameEl()?.dataset.popupPhase);
+    return Promise.resolve(undefined);
+  });
+  render(<PreviewWindow />);
+  await waitFor(() => expect(phases).toEqual(["before"]));
+  act(() => handlers.get("berth://popup-shown")?.({ payload: { x: 40, y: 200 } }));
+  const group = screen.getByRole("group", { name: "Fenêtres de Google Chrome" });
+  expect(group.dataset.refreshed).toBeUndefined();
+  // A window opened under the same hover: a new opening, measured where the card stands.
+  const opened = [...content().windows, { id: 9, title: "Agenda", current: false, source: null }];
+  act(() => handlers.get("berth://preview")?.({ payload: content({ opening: 2, windows: opened }) }));
+  await waitFor(() => expect(phases).toEqual(["before", "in"]));
+  expect(frameEl()?.dataset.popupPhase).toBe("in");
+  expect(calls("preview_ready").map((ready) => ready.opening)).toEqual([1, 2]);
+  // Its cards are already there: none of them rises again.
+  expect(group.dataset.refreshed).toBe("true");
+  // Another hover enters anew.
+  act(() => handlers.get("berth://preview")?.({ payload: content({ opening: 3, session: 2 }) }));
+  await waitFor(() => expect(phases).toEqual(["before", "in", "before"]));
+  expect(group.dataset.refreshed).toBeUndefined();
 });

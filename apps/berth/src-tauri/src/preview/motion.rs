@@ -27,6 +27,17 @@ pub fn picture_delay(index: usize, level: MotionLevel) -> u32 {
     }
 }
 
+/// The milliseconds the picture of card `index` waits after the panel is shown at `level`:
+/// [`picture_delay`] when the panel `enters` (a new hover), nothing for a refreshed
+/// content of the hover on screen, whose cards are already there.
+pub fn card_picture_delay(index: usize, level: MotionLevel, enters: bool) -> u32 {
+    if enters {
+        picture_delay(index, level)
+    } else {
+        0
+    }
+}
+
 /// Draws the picture of window `id` at `rect`, if it has one.
 pub(super) fn draw(pictures: &[(u32, Thumbnail)], id: u32, rect: (i32, i32, i32, i32)) {
     let picture = pictures.iter().find(|(p, _)| *p == id).map(|(_, p)| p);
@@ -72,5 +83,12 @@ mod tests {
         assert_eq!(full, [260, 310, 360]);
         assert_eq!(picture_delay(2, MotionLevel::Reduced), 150);
         assert_eq!(picture_delay(2, MotionLevel::None), 0);
+    }
+
+    #[test]
+    fn a_refreshed_content_draws_its_pictures_at_once() {
+        assert_eq!(card_picture_delay(1, MotionLevel::Full, true), 310);
+        assert_eq!(card_picture_delay(1, MotionLevel::Full, false), 0);
+        assert_eq!(card_picture_delay(0, MotionLevel::Reduced, false), 0);
     }
 }
