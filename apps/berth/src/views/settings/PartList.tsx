@@ -3,6 +3,7 @@ import type { SettingsPage } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
 import { isConfiguration, PARTS, searchParts, type Part } from "./parts";
 import { partSummary } from "./summaries";
+import "./PartList.css";
 
 const MAIN = PARTS.filter((part) => !part.configuration);
 const CONFIGURATION = PARTS.filter((part) => part.configuration);

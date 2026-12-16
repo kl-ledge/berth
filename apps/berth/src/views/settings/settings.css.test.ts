@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import css from "./settings.css?inline";
 import controlsCss from "./controls/controls.css?inline";
 import pageCss from "./page.css?inline";
+import partCss from "./PartList.css?inline";
 import pagesCss from "./pages/pages.css?inline";
 
 /** The declarations of the first rule whose selector is exactly `selector`, in `sheet` (the window's by default). */
@@ -34,10 +35,10 @@ test("a page enters in 220 ms, sliding under full and fading under reduced, and 
 });
 
 test("the rows, chips, search and columns keep the mockup's sizes", () => {
-  expect(body(".berth-part")).toContain("height: 52px");
-  expect(body(".berth-part-chip")).toContain("width: 30px");
-  expect(body(".berth-part-chip")).toContain("height: 30px");
-  expect(body('.berth-part[aria-current="page"] .berth-part-chip')).toContain("var(--at-coral)");
+  expect(body(".berth-part", partCss)).toContain("height: 52px");
+  expect(body(".berth-part-chip", partCss)).toContain("width: 30px");
+  expect(body(".berth-part-chip", partCss)).toContain("height: 30px");
+  expect(body('.berth-part[aria-current="page"] .berth-part-chip', partCss)).toContain("var(--at-coral)");
   expect(body(".berth-set-search")).toContain("width: 380px");
   expect(body(".berth-set-left")).toContain("overflow-y: auto");
   expect(body(".berth-settings")).toContain("grid-template-columns: 480px minmax(0, 1fr)");
@@ -102,4 +103,19 @@ test("the lit target card wears an accent ring under full, an accent wash under 
   expect(body(".berth-group[data-target]::after", pageCss)).toContain("pointer-events: none");
   expect(pageCss).toContain("@keyframes berth-target-out");
   for (const sheet of [css, pageCss, controlsCss]) expect(sheet).not.toMatch(/\[data-motion="none"\][^{]*data-target/);
+});
+
+test("the part rules live in the part list's own sheet", () => {
+  expect(css).not.toMatch(/\.berth-part/);
+  expect(partCss).toContain(".berth-part-sub");
+});
+
+test("the search field has no native clear button, and « Configuration » has no letter-spacing ligature gap", () => {
+  expect(body(".berth-set-search input::-webkit-search-cancel-button")).toContain("appearance: none");
+  expect(body(".berth-settings .berth-part-group", partCss)).not.toContain("letter-spacing");
+});
+
+test("the part list's buttons beat the window's font reset", () => {
+  expect(body(".berth-settings .berth-part-group", partCss)).toContain("font-size: 11px");
+  expect(body(".berth-settings .berth-part-sub", partCss)).toContain("font-size: 13px");
 });

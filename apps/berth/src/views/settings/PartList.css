@@ -1,0 +1,138 @@
+.berth-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.berth-part {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 52px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+}
+
+.berth-part-chip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--at-raise);
+}
+
+.berth-part svg,
+.berth-part-sub svg,
+.berth-part-chevron {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.berth-part svg,
+.berth-part-sub svg {
+  stroke-width: 1.8;
+}
+
+.berth-part-label {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.berth-part-sum {
+  font-size: 12px;
+  color: var(--at-ink2);
+  white-space: nowrap;
+}
+
+/* Hover wears the accent wash (R3); the current part the raise, with its chip in the accent. */
+.berth-part:hover,
+.berth-part-sub:hover {
+  background: var(--at-wash);
+}
+
+.berth-part[aria-current="page"],
+.berth-part-sub[aria-current="page"] {
+  background: var(--at-raise);
+}
+
+.berth-part[aria-current="page"] .berth-part-chip {
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+}
+
+/* « Configuration » under Widgets: a disclosure, then one indented row per widget that has settings. */
+.berth-settings .berth-part-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 12px 2px 54px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--at-ink2);
+}
+
+.berth-part-group:hover {
+  color: var(--at-ink);
+}
+
+.berth-part-chevron {
+  stroke-width: 2;
+}
+
+.berth-part-group[aria-expanded="true"] .berth-part-chevron {
+  transform: rotate(90deg);
+}
+
+/* Movement only under the « full » motion setting; otherwise the chevron turns at once. */
+[data-motion="full"] .berth-part-chevron {
+  transition: transform var(--dur-fade, 150ms);
+}
+
+.berth-part-config {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.berth-part-config[hidden] {
+  display: none;
+}
+
+.berth-settings .berth-part-sub {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 54px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+}
+
+.berth-part-none {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--at-ink2);
+}
