@@ -38,7 +38,8 @@ pub struct Open {
     pub target: PanelTarget,
     /// The left edge of the card, in logical pixels from the bar's left edge.
     pub anchor_x: f64,
-    /// The pointer when it opened, in physical pixels on the screen.
+    /// The pointer when it opened, in physical pixels on the screen; `None` for a keyboard
+    /// or ← → walk opening.
     pub pointer: Option<(i32, i32)>,
     /// The window to give the foreground back to when it closes (see [`at_opening`]).
     pub give_back: Option<WindowHandle>,
@@ -84,6 +85,9 @@ impl Panels {
     /// pointer at `pointer`, its first item focused when `focus_first`, replacing an
     /// opening in progress, and returns what to tell the view.
     ///
+    /// A keyboard or ← → walk opening (`focus_first`) records no pointer: it may still rest
+    /// on the previous button, and the card grows from its own anchor instead.
+    ///
     /// `give_back` is [`at_opening`] for the window in front now. A replacement (the ← →
     /// walk between the bar's menus, a click on another bar button) keeps the window
     /// recorded by the first opening: the panel itself is in front by then.
@@ -105,7 +109,7 @@ impl Panels {
             monitor,
             target,
             anchor_x,
-            pointer,
+            pointer: pointer.filter(|_| !focus_first),
             give_back,
             count: self.count,
             focus_first,
@@ -280,6 +284,31 @@ mod tests {
         assert_eq!(open.target, PanelTarget::AppMenu { index: 0 });
         assert_eq!((open.anchor_x, open.pointer), (60.0, Some((75, 20))));
         assert_eq!(panels.close().map(|o| o.give_back), Some(Some(APP)));
+    }
+
+    #[test]
+    fn a_keyboard_or_walk_opening_grows_from_its_own_anchor() {
+        let mut panels = Panels::default();
+        // A click on the bar: the card grows from the pointer.
+        panels.open(
+            mid("a"),
+            PanelTarget::Help,
+            60.0,
+            Some((75, 20)),
+            false,
+            None,
+        );
+        assert_eq!(panels.current().map(|o| o.pointer), Some(Some((75, 20))));
+        // ← → or ↓ while the pointer still rests on the previous button.
+        panels.open(
+            mid("a"),
+            PanelTarget::WindowMenu,
+            120.0,
+            Some((75, 20)),
+            true,
+            None,
+        );
+        assert_eq!(panels.current().map(|o| o.pointer), Some(None));
     }
 
     #[test]
