@@ -32,6 +32,7 @@ mod zones;
 use std::time::Duration;
 
 use berth_core::layout::{MonitorId, MonitorInfo, Rect};
+use berth_core::motion::MotionLevel;
 use berth_core::placement::{glides, plan_move, screen_of, step, Direction, PlaceKey, WindowState};
 use berth_shell::{WindowGeometry, WindowHandle};
 use tauri::{AppHandle, Manager};
@@ -76,9 +77,12 @@ fn place_in(
     if !berth_shell::placeable(window) {
         return;
     }
-    let Some(before) = berth_shell::window_geometry(window) else {
+    let Some(read) = berth_shell::window_geometry(window) else {
         return;
     };
+    // A gliding window is planned from its glide's place, not from where it stands.
+    let gliding = glide::target(window);
+    let before = aimed(read, gliding);
     let restore = || {
         let restored = berth_shell::restore_and_wait(window, RESTORE_WAIT);
         if !restored {
@@ -106,14 +110,67 @@ fn place_in(
         .map(app::monitor_info)
         .collect();
     let monitors = target_screens(all, screen, &before);
-    if let Some(planned) = plan_move(key, &window_state(&geometry), &monitors, &docks, gap) {
-        let from = window_state(&geometry).window;
-        if glides(level, planned.restore_first, from, planned.outer) {
-            glide::start(app, window, from, planned.outer);
-        } else {
-            let Rect { x, y, w, h } = planned.outer;
+    let Some(planned) = plan_move(key, &window_state(&geometry), &monitors, &docks, gap) else {
+        return;
+    };
+    let from = window_state(&geometry).window;
+    let to = planned.outer;
+    match how(level, planned.restore_first, from, to, gliding.is_some()) {
+        Go::Stay => {}
+        Go::Glide => glide::start(app, window, from, to),
+        Go::Jump if gliding.is_some() => glide::jump(app, window, to, planned.restore_first),
+        Go::Jump => {
+            let Rect { x, y, w, h } = to;
             berth_shell::move_window(window, (x, y, w, h), planned.restore_first);
         }
+    }
+}
+
+/// How a placement moves a window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Go {
+    /// Not at all: the window already glides to that place.
+    Stay,
+    /// It glides there ([`glide::start`]).
+    Glide,
+    /// At once.
+    Jump,
+}
+
+/// How a window planned `from` (its glide's place when `gliding`) goes `to` under `level`.
+/// A gliding window sent to the place it glides to is left to its glide; otherwise
+/// [`glides`] decides.
+fn how(level: MotionLevel, restore_first: bool, from: Rect, to: Rect, gliding: bool) -> Go {
+    if gliding && from == to && !restore_first {
+        Go::Stay
+    } else if glides(level, restore_first, from, to) {
+        Go::Glide
+    } else {
+        Go::Jump
+    }
+}
+
+/// The geometry to plan with: `geometry` as read, or, for a window gliding to `to`, the
+/// window as if it stood there already, its invisible borders as they are now. A Win+arrow
+/// or a placement made mid-glide then decides from the place the window is going to, not
+/// from the half-way rectangle it passes through.
+fn aimed(geometry: WindowGeometry, to: Option<Rect>) -> WindowGeometry {
+    let Some(to) = to else {
+        return geometry;
+    };
+    let (wx, wy, ww, wh) = geometry.window;
+    let (fx, fy, fw, fh) = geometry.frame;
+    let (left, top) = (fx - wx, fy - wy);
+    let (right, bottom) = ((wx + ww) - (fx + fw), (wy + wh) - (fy + fh));
+    WindowGeometry {
+        window: (to.x, to.y, to.w, to.h),
+        frame: (
+            to.x + left,
+            to.y + top,
+            to.w - left - right,
+            to.h - top - bottom,
+        ),
+        ..geometry
     }
 }
 
@@ -195,8 +252,9 @@ fn press(app: &AppHandle, key: PlaceKey) {
 /// Sends the window in front `direction`'s way: a Win+arrow. Its arrow's place on its own
 /// screen, or the next screen that way when it is already there
 /// ([`berth_core::placement::step`]). The decision reads the window before a maximized
-/// one is restored, then the move takes [`place`]'s path, on the screen chosen, and may
-/// wait as it does: call it off the main thread.
+/// one is restored (a gliding window as if it stood on its glide's place, see [`aimed`]),
+/// then the move takes [`place`]'s path, on the screen chosen, and may wait as it does:
+/// call it off the main thread.
 fn step_press(app: &AppHandle, direction: Direction) {
     let Some(window) = berth_shell::foreground_window() else {
         return;
@@ -216,6 +274,7 @@ fn step_press(app: &AppHandle, direction: Direction) {
         .iter()
         .map(app::monitor_info)
         .collect();
+    let geometry = aimed(geometry, glide::target(window));
     let Some(planned) = step(direction, &window_state(&geometry), &monitors, &docks, gap) else {
         return;
     };

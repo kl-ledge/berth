@@ -9,8 +9,14 @@
 //! application. A glide ends exactly on its place, or stops where it is when the primary
 //! button goes down (the user took the window). A new placement of a gliding window
 //! replaces its glide, from where the window stands.
+//!
+//! While a window glides, its place is kept in [`TARGETS`] too, which any thread may read
+//! ([`target`]): a placement or a Win+arrow made mid-glide plans from where the window is
+//! going, not from the half-way rectangle it stands on. [`start`] writes it before the glide
+//! begins, and it is cleared when the glide leaves, whatever the reason.
 
 use std::cell::RefCell;
+use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
 use berth_core::layout::Rect;
@@ -52,6 +58,9 @@ struct Frame {
     finished: Vec<Finished>,
     /// The windows the user took: their glides stopped without a move.
     stopped: Vec<WindowHandle>,
+    /// Every glide that left with this frame, whatever the reason, with its place: what
+    /// [`TARGETS`] forgets.
+    left: Vec<(WindowHandle, Rect)>,
 }
 
 /// The windows gliding, at most one glide each. Pure: the caller gives the time and moves
@@ -85,7 +94,10 @@ impl Glides {
     fn step(&mut self, now: Instant, held: bool) -> Frame {
         let mut frame = Frame::default();
         if held {
-            frame.stopped = self.entries.drain(..).map(|e| e.window).collect();
+            for e in self.entries.drain(..) {
+                frame.stopped.push(e.window);
+                frame.left.push((e.window, e.to));
+            }
             return frame;
         }
         self.entries.retain_mut(|e| {
@@ -100,10 +112,17 @@ impl Glides {
                     frames: e.frames,
                     ms,
                 });
+                frame.left.push((e.window, e.to));
             }
             !done
         });
         frame
+    }
+
+    /// Ends `window`'s glide without a move; its place, when it was gliding.
+    fn forget(&mut self, window: WindowHandle) -> Option<Rect> {
+        let i = self.entries.iter().position(|e| e.window == window)?;
+        Some(self.entries.remove(i).to)
     }
 
     /// Ends every glide: each window's place, for a last move.
@@ -117,14 +136,50 @@ impl Glides {
     }
 }
 
+/// The place of each gliding window, readable from any thread. The lock guards the list
+/// alone: it is never held across a Win32 call, the core lock or a glide's step.
+#[derive(Debug, Default)]
+struct Targets(Mutex<Vec<(WindowHandle, Rect)>>);
+
+impl Targets {
+    /// `window` glides to `to` now, whatever it glided to before.
+    fn set(&self, window: WindowHandle, to: Rect) {
+        let mut list = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        list.retain(|(w, _)| *w != window);
+        list.push((window, to));
+    }
+
+    /// Where `window` glides to, when it glides.
+    fn get(&self, window: WindowHandle) -> Option<Rect> {
+        let list = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        list.iter().find(|(w, _)| *w == window).map(|&(_, to)| to)
+    }
+
+    /// The glide of `window` to `to` left. A newer place, set by a placement made since,
+    /// stays.
+    fn clear(&self, window: WindowHandle, to: Rect) {
+        let mut list = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        list.retain(|&(w, t)| w != window || t != to);
+    }
+}
+
 thread_local! {
     /// The glides running; main thread only.
     static GLIDES: RefCell<Glides> = RefCell::default();
 }
 
+/// The places of the gliding windows.
+static TARGETS: Targets = Targets(Mutex::new(Vec::new()));
+
+/// Where `window` glides to, when it glides. Any thread.
+pub(super) fn target(window: WindowHandle) -> Option<Rect> {
+    TARGETS.get(window)
+}
+
 /// Glides `window` from `from` to `to`. Any thread: the glide starts on the main thread,
 /// and this returns at once. When it cannot get there, the window moves to `to` at once.
 pub(super) fn start(app: &AppHandle, window: WindowHandle, from: Rect, to: Rect) {
+    TARGETS.set(window, to);
     let posted = app.clone();
     let sent = app.run_on_main_thread(move || run(&posted, window, from, to));
     if let Err(e) = sent {
@@ -132,7 +187,23 @@ pub(super) fn start(app: &AppHandle, window: WindowHandle, from: Rect, to: Rect)
             "placement: glide of {:#x} not started: {e}",
             window.0
         ));
+        TARGETS.clear(window, to);
         put(window, to);
+    }
+}
+
+/// Ends `window`'s glide, if any, and moves it to `to` at once (`restore_first` as
+/// [`berth_shell::move_window`] takes it). Any thread: the move is made on the main thread,
+/// after the glide's last step, so no later step undoes it.
+pub(super) fn jump(app: &AppHandle, window: WindowHandle, to: Rect, restore_first: bool) {
+    let sent = app.run_on_main_thread(move || {
+        if let Some(old) = GLIDES.with_borrow_mut(|g| g.forget(window)) {
+            TARGETS.clear(window, old);
+        }
+        move_to(window, to, restore_first);
+    });
+    if sent.is_err() {
+        move_to(window, to, restore_first);
     }
 }
 
@@ -141,6 +212,7 @@ pub(super) fn stop() {
     frames::stop(KEY);
     let ends = GLIDES.with_borrow_mut(Glides::finish_all);
     for (window, to) in ends {
+        TARGETS.clear(window, to);
         put(window, to);
     }
 }
@@ -163,6 +235,9 @@ fn tick() -> bool {
     for (window, rect) in frame.moves {
         put(window, rect);
     }
+    for (window, to) in frame.left {
+        TARGETS.clear(window, to);
+    }
     for f in frame.finished {
         log::line(&format!(
             "placement: glide of {:#x}: {} frames in {} ms",
@@ -182,8 +257,13 @@ fn tick() -> bool {
 
 /// Moves `window` to `rect` without waiting on its application.
 fn put(window: WindowHandle, rect: Rect) {
+    move_to(window, rect, false);
+}
+
+/// [`berth_shell::move_window`] with a [`Rect`].
+fn move_to(window: WindowHandle, rect: Rect, restore_first: bool) {
     let Rect { x, y, w, h } = rect;
-    berth_shell::move_window(window, (x, y, w, h), false);
+    berth_shell::move_window(window, (x, y, w, h), restore_first);
 }
 
 #[cfg(test)]
@@ -290,6 +370,42 @@ mod tests {
         assert!(frame.moves.is_empty());
         assert!(frame.finished.is_empty());
         assert_eq!(frame.stopped, vec![A, B]);
+        assert!(g.is_empty());
+    }
+
+    #[test]
+    fn a_gliding_window_s_place_is_known_until_its_glide_leaves() {
+        let targets = Targets::default();
+        assert_eq!(targets.get(A), None);
+        targets.set(A, rect(1000));
+        targets.set(B, rect(-1000));
+        assert_eq!(targets.get(A), Some(rect(1000)));
+        targets.clear(A, rect(1000));
+        assert_eq!(targets.get(A), None);
+        assert_eq!(targets.get(B), Some(rect(-1000)));
+    }
+
+    #[test]
+    fn a_newer_place_survives_the_end_of_the_older_glide() {
+        let targets = Targets::default();
+        targets.set(A, rect(1000));
+        // A second press aimed the window elsewhere before the first glide's end was seen.
+        targets.set(A, rect(-500));
+        targets.clear(A, rect(1000));
+        assert_eq!(targets.get(A), Some(rect(-500)));
+    }
+
+    #[test]
+    fn every_glide_that_leaves_names_its_place() {
+        let t0 = Instant::now();
+        let mut g = Glides::default();
+        g.begin(A, rect(0), rect(1000), t0);
+        g.begin(B, rect(0), rect(-1000), t0);
+        let frame = g.step(ms(t0, FULL + 1), false);
+        assert_eq!(frame.left, vec![(A, rect(1000)), (B, rect(-1000))]);
+        assert_eq!(g.forget(A), None);
+        g.begin(A, rect(0), rect(1000), t0);
+        assert_eq!(g.forget(A), Some(rect(1000)));
         assert!(g.is_empty());
     }
 
