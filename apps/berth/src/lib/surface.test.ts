@@ -90,8 +90,8 @@ test("the tiles' reduced-transparency rules come after their fill rules, or they
 /** The `background` of every rule whose selector names `selector` in `css`. */
 function backgroundsOf(css: string, selector: string): string[] {
   return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .filter((rule) => rule[1].split(",").some((part) => part.trim() === selector))
-    .flatMap((rule) => [...rule[2].matchAll(/background:\s*([^;]+);/g)].map((m) => m[1]));
+    .filter(([, selectors = ""]) => selectors.split(",").some((part) => part.trim() === selector))
+    .flatMap(([, , body = ""]) => [...body.matchAll(/background:\s*([^;]+);/g)].map((m) => m[1] ?? ""));
 }
 
 test("the popups seen through wear the search's measured tints, not the tiles'", () => {
