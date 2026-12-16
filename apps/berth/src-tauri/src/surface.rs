@@ -15,6 +15,10 @@ use berth_core::settings::{Surface, ThemeChoice};
 use berth_shell::{Accent, Corners, WindowHandle};
 use tauri::{AppHandle, Manager, Theme, WebviewWindow};
 
+mod frame_accent;
+
+pub use frame_accent::accent_rgb;
+
 /// The Theme setting now, as [`encode`] writes it; Berth's native frames follow it.
 static SETTING: AtomicU8 = AtomicU8::new(0);
 

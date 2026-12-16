@@ -19,6 +19,7 @@ mod chords;
 mod decide;
 mod drag;
 mod front;
+mod ghost;
 mod keys;
 mod preview;
 mod win_arrows;

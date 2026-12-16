@@ -37,7 +37,6 @@ thread_local! {
     };
 }
 
-#[allow(dead_code)] // lots B and C animate windows with it
 /// Runs `step` on every frame until it returns false; `step(app, elapsed_ms)` gets the
 /// milliseconds since this call. Starting the same `key` again replaces the animation and
 /// restarts its clock. Main thread only. When the frame thread cannot start, the
@@ -51,12 +50,17 @@ pub fn animate(
     begin(app);
 }
 
-#[allow(dead_code)] // lots B and C
 /// Ends the animation under `key`, if any; the thread ends with the last one. Main thread
 /// only.
 pub fn stop(key: &'static str) {
     LOOP.with_borrow_mut(|l| l.line.remove(key));
     end_if_idle();
+}
+
+/// Whether the frame thread runs: false right after [`animate`] means it could not start
+/// and the animation was dropped. Main thread only.
+pub fn ticking() -> bool {
+    LOOP.with_borrow(|l| l.alive.is_some())
 }
 
 /// Starts the thread unless one runs. A failure to spawn is logged and the animations

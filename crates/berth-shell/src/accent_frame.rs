@@ -61,6 +61,19 @@ struct Painted {
     pixels: Vec<u32>,
 }
 
+/// Whether the frame's pixels must go to Windows again, given the size and style `last`
+/// sent and whether the window is `visible`: a hidden or never-shown frame, a new size or
+/// a new style takes a whole bitmap; a visible frame that only fades or moves takes the
+/// blend alone.
+fn needs_pixels(
+    last: Option<((i32, i32), FrameStyle)>,
+    size: (i32, i32),
+    style: FrameStyle,
+    visible: bool,
+) -> bool {
+    !visible || last != Some((size, style))
+}
+
 /// An open accent frame; dropping it destroys its window. Main thread of the window only
 /// (not `Send`).
 #[derive(Debug)]
@@ -89,8 +102,9 @@ impl AccentFrame {
 
     /// Shows the frame in `style` on `rect` (x, y, width, height in physical pixels) at
     /// `opacity` (0 to 255), just under `above` in the z-order, without activating it.
-    /// The pixels are painted again only when the size or the style changes, so a fade
-    /// or a move repaints nothing.
+    /// The pixels are painted again only when the size or the style changes, and sent to
+    /// Windows again only then or when the frame was hidden: a fade or a move of a
+    /// visible frame sends the blend alone.
     ///
     /// # Errors
     ///
@@ -104,6 +118,10 @@ impl AccentFrame {
     ) -> io::Result<()> {
         let size = (rect.2, rect.3);
         let mut painted = self.painted.borrow_mut();
+        let last = painted.as_ref().map(|p| (p.size, p.style));
+        if !needs_pixels(last, size, style, self.window.is_visible()) {
+            return self.window.fade_below(rect, opacity, above);
+        }
         let current = match painted.take() {
             Some(p) if p.size == size && p.style == style => p,
             _ => Painted {
@@ -123,13 +141,26 @@ impl AccentFrame {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::Foundation::RECT;
     use windows::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, GetWindowRgn, RGN_ERROR};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, GetWindowTextW, IsWindow, IsWindowVisible, GWL_EXSTYLE, WS_EX_LAYERED,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+        GetWindowLongPtrW, GetWindowRect, GetWindowTextW, IsWindow, IsWindowVisible, GWL_EXSTYLE,
+        WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     };
 
     const CORAL: [u8; 3] = [0xd6, 0x54, 0x3d];
+
+    #[test]
+    fn a_visible_frame_that_only_fades_or_moves_sends_no_pixels() {
+        let style = FrameStyle::at_scale(CORAL, 1.0);
+        let last = Some(((40, 30), style));
+        assert!(!needs_pixels(last, (40, 30), style, true));
+        assert!(needs_pixels(last, (40, 30), style, false), "hidden");
+        assert!(needs_pixels(None, (40, 30), style, true), "never sent");
+        assert!(needs_pixels(last, (41, 30), style, true), "resized");
+        let other = FrameStyle::at_scale([0x3d, 0x54, 0xd6], 1.0);
+        assert!(needs_pixels(last, (40, 30), other, true), "restyled");
+    }
 
     #[test]
     fn the_frame_is_click_through_without_focus_or_region() {
@@ -174,5 +205,32 @@ mod tests {
             let shown = frame.show_below((0, 0, 40, 30), style, opacity, WindowHandle(0));
             assert!(shown.is_ok(), "opacity {opacity}: {shown:?}");
         }
+    }
+
+    #[test]
+    fn a_fade_moves_the_frame_and_a_hidden_frame_shows_again() {
+        let frame = AccentFrame::open().expect("frame opens");
+        let style = FrameStyle::at_scale(CORAL, 1.0);
+        let hwnd = frame.handle().hwnd();
+        let rect_now = || {
+            let mut rect = RECT::default();
+            // SAFETY: the frame's window, and a rectangle that lives for the call.
+            unsafe { GetWindowRect(hwnd, &mut rect) }.expect("window rect");
+            crate::monitors::rect_tuple(&rect)
+        };
+        frame
+            .show_below((0, 0, 40, 30), style, 0, WindowHandle(0))
+            .expect("first show");
+        frame
+            .show_below((5, 6, 40, 30), style, 128, WindowHandle(0))
+            .expect("blend alone");
+        assert_eq!(rect_now(), (5, 6, 40, 30));
+        crate::hide(frame.handle());
+        frame
+            .show_below((7, 8, 40, 30), style, 255, WindowHandle(0))
+            .expect("pixels again");
+        assert_eq!(rect_now(), (7, 8, 40, 30));
+        // SAFETY: a handle query on the frame's window.
+        assert!(unsafe { IsWindowVisible(hwnd) }.as_bool());
     }
 }

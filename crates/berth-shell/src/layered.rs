@@ -21,7 +21,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, RegisterClassW, SetWindowPos,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, IsWindowVisible, RegisterClassW, SetWindowPos,
     UpdateLayeredWindow, HTTRANSPARENT, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, ULW_ALPHA,
     WINDOW_EX_STYLE, WM_MOUSEACTIVATE, WM_NCHITTEST, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP,
@@ -145,19 +145,14 @@ impl Layered {
             },
             ..Default::default()
         };
-        let blend = BLENDFUNCTION {
-            BlendOp: AC_SRC_OVER as u8,
-            BlendFlags: 0,
-            SourceConstantAlpha: opacity,
-            AlphaFormat: AC_SRC_ALPHA as u8,
-        };
+        let blend = blend(opacity);
         let at = POINT { x, y };
         let size = SIZE { cx: w, cy: h };
         let origin = POINT::default();
         // SAFETY: `info` asks for `w × h` 32-bit pixels, which is `pixels.len()` (checked
         // above), so the copy stays inside the section's bits. The bitmap is selected
         // out of the memory DC before either is deleted, each once. The pointers given to
-        // UpdateLayeredWindow live for the call; a stale `above` makes SetWindowPos fail.
+        // UpdateLayeredWindow live for the call.
         unsafe {
             let dc = CreateCompatibleDC(None);
             if dc.is_invalid() {
@@ -194,6 +189,58 @@ impl Layered {
             let _ = DeleteObject(bitmap.into());
             let _ = DeleteDC(dc);
             updated?;
+        }
+        self.stand_below(rect, above)
+    }
+
+    /// Moves the window's last pixels to `rect`'s origin at `opacity`, just under `above`,
+    /// without sending them again: `UpdateLayeredWindow` takes no source DC and no size
+    /// when the shape and content of the window do not change. `rect`'s size must be the
+    /// one last shown, on a window still visible.
+    /// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-updatelayeredwindow>
+    ///
+    /// # Errors
+    ///
+    /// When Windows refuses the update or the move.
+    pub(crate) fn fade_below(
+        &self,
+        rect: (i32, i32, i32, i32),
+        opacity: u8,
+        above: WindowHandle,
+    ) -> io::Result<()> {
+        let blend = blend(opacity);
+        let at = POINT {
+            x: rect.0,
+            y: rect.1,
+        };
+        // SAFETY: the window this value opened; the pointers live for the call.
+        unsafe {
+            UpdateLayeredWindow(
+                self.handle.hwnd(),
+                None,
+                Some(&at),
+                None,
+                None,
+                None,
+                COLORREF(0),
+                Some(&blend),
+                ULW_ALPHA,
+            )?;
+        }
+        self.stand_below(rect, above)
+    }
+
+    /// Whether the window is shown now.
+    pub(crate) fn is_visible(&self) -> bool {
+        // SAFETY: a handle query on the window this value opened.
+        unsafe { IsWindowVisible(self.handle.hwnd()) }.as_bool()
+    }
+
+    /// Shows the window on `rect`, just under `above`, without activating it.
+    fn stand_below(&self, rect: (i32, i32, i32, i32), above: WindowHandle) -> io::Result<()> {
+        let (x, y, w, h) = rect;
+        // SAFETY: integers and handles only; a stale `above` makes the call fail.
+        unsafe {
             SetWindowPos(
                 self.handle.hwnd(),
                 Some(above.hwnd()),
@@ -205,6 +252,17 @@ impl Layered {
             )?;
         }
         Ok(())
+    }
+}
+
+/// The per-pixel alpha blend at `opacity`, applied over the pixels' own alpha.
+/// Source: <https://learn.microsoft.com/windows/win32/api/wingdi/ns-wingdi-blendfunction>
+fn blend(opacity: u8) -> BLENDFUNCTION {
+    BLENDFUNCTION {
+        BlendOp: AC_SRC_OVER as u8,
+        BlendFlags: 0,
+        SourceConstantAlpha: opacity,
+        AlphaFormat: AC_SRC_ALPHA as u8,
     }
 }
 
