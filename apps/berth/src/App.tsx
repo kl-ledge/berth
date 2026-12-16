@@ -1,5 +1,6 @@
 import { BarWindow } from "./views/bar/BarWindow";
 import { DockWindow } from "./views/dock/DockWindow";
+import { GalleryWindow } from "./views/gallery/GalleryWindow";
 import { MenuWindow } from "./views/menu/MenuWindow";
 import { openingFromParams } from "./views/panel/opening";
 import { PanelWindow } from "./views/panel/PanelWindow";
@@ -33,6 +34,9 @@ export function App() {
   if (params.get("view") === "panel") {
     const opening = openingFromParams(params);
     return opening ? <PanelWindow opening={opening} /> : <div />;
+  }
+  if (params.get("view") === "gallery") {
+    return <GalleryWindow count={Number(params.get("count")) || 0} />;
   }
   if (params.get("view") === "preview") {
     return <PreviewWindow />;

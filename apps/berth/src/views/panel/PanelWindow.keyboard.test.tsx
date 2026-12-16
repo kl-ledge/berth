@@ -105,7 +105,7 @@ test("a disabled item is reached by the arrows and does nothing on Enter", async
   await renderPanel({ kind: "berthMenu" }, true);
   const menu = screen.getByRole("menu");
   await waitFor(() => expect(invoke).toHaveBeenCalledWith("recycle_bin_is_empty"));
-  for (let i = 0; i < 4; i++) fireEvent.keyDown(menu, { key: "ArrowDown" });
+  for (let i = 0; i < 5; i++) fireEvent.keyDown(menu, { key: "ArrowDown" });
   expect(document.activeElement?.textContent).toBe("Vider la Corbeille…");
   expect(document.activeElement?.getAttribute("aria-disabled")).toBe("true");
   fireEvent.keyDown(menu, { key: "Enter" });
