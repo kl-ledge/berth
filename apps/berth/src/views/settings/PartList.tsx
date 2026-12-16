@@ -119,7 +119,8 @@ export function PartList({
           </Fragment>
         ),
       )}
-      {searching && hits.length === 0 && <p className="berth-part-none">Aucun réglage ne correspond.</p>}
+      {/* Always rendered: a live region only announces what is added to one that already exists. */}
+      <div role="status">{searching && hits.length === 0 && <p className="berth-part-none">Aucun réglage ne correspond.</p>}</div>
     </nav>
   );
 }

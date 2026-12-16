@@ -78,6 +78,15 @@ test("a query shows only the hits", () => {
   expect(screen.getByText("Aucun réglage ne correspond.")).toBeTruthy();
 });
 
+test("the empty result is announced from a status region that is always there", () => {
+  const { rerender } = list("appearance", "");
+  const status = screen.getByRole("status");
+  expect(status.textContent).toBe("");
+  rerender(<PartList page="appearance" query="xyz" snapshot={snapshot} onSelect={vi.fn()} />);
+  expect(screen.getByRole("status")).toBe(status);
+  expect(status.textContent).toBe("Aucun réglage ne correspond.");
+});
+
 test("clicking a row selects its page", () => {
   const onSelect = vi.fn();
   list("appearance", "", onSelect);
