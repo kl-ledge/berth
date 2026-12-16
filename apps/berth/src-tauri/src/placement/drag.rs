@@ -9,6 +9,9 @@
 //! [`super::place_on`] moves the window. A reading with the primary button up ends the
 //! session, in case the loop's end was lost.
 //!
+//! A maximized window is dragged too: Windows restores it inside the loop, once the pointer
+//! has moved far enough (`DragTracker::from_maximized`).
+//!
 //! Ctrl held turns the edges off and the drop zones on (`update_zones`), drawn on the
 //! pointer's screen ([`super::zones`]) above the preview; its release hides them and gives
 //! the edges back. Esc is Windows': it ends the move loop and puts the window back, so the
@@ -168,7 +171,11 @@ fn open(app: &AppHandle, window: WindowHandle) {
         window,
         id,
         start,
-        tracker: DragTracker::new(start),
+        tracker: if geometry.maximized {
+            DragTracker::from_maximized(start)
+        } else {
+            DragTracker::new(start)
+        },
         monitors,
         docks,
         gap,

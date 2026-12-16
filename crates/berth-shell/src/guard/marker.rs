@@ -17,6 +17,7 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
+use crate::arranging::EdgeSnapping;
 use crate::log::log_line;
 use crate::paths::run_dir;
 use crate::process::{current_process, seen, ProcessStamp, Seen};
@@ -59,19 +60,23 @@ pub enum RestoreAction {
     /// cannot read or parse keeps the guard's safe default (ADR 0003) among its actions.
     ShowNativeTaskbarAsIs,
     /// Set Windows' window arrangement (Snap) back to the value read before Berth turned it
-    /// off. A merged marker holds one at most, the first recorded.
+    /// off. Berth no longer writes it (see [`RestoreAction::EdgeSnapping`]); it is kept for
+    /// a marker an older Berth left. A merged marker holds one at most, the first recorded.
     WindowArranging {
         /// Whether arrangement was on before Berth changed it.
         on: bool,
     },
+    /// Set Windows' snapping at the screen edges back to the values read before Berth
+    /// turned it off. A merged marker holds one at most, the first recorded.
+    EdgeSnapping(EdgeSnapping),
 }
 
 /// What to undo when a marker exists but cannot be read or parsed: let applications give
 /// their icons back to Explorer, then show the native taskbar as it is. The original
 /// auto-hide state is unknown, so it is left alone.
 ///
-/// It carries no [`RestoreAction::WindowArranging`]: an unreadable marker cannot say the
-/// user's value, and Berth's write lasts for the session only, so sign-out gives it back.
+/// It carries no [`RestoreAction::EdgeSnapping`]: an unreadable marker cannot say the
+/// user's values, and Berth's write lasts for the session only, so sign-out gives it back.
 pub fn safe_default() -> Vec<RestoreAction> {
     vec![
         RestoreAction::RebroadcastTaskbarCreated,
@@ -237,9 +242,9 @@ pub fn clear_pending_marker(read: &[RestoreAction]) -> io::Result<()> {
 /// be read or parsed may have been another run's: [`safe_default`] is inherited instead.
 /// Inherited actions come last, without duplicates: they were recorded first, so an inherited
 /// [`RestoreAction::ShowNativeTaskbar`] holds the state from before any Berth changed it,
-/// and applying it last makes it the one that stays. [`RestoreAction::WindowArranging`] is
-/// kept once, the first recorded: a run started after a crash reads the value the crashed
-/// run set, never the user's.
+/// and applying it last makes it the one that stays. [`RestoreAction::EdgeSnapping`] and
+/// [`RestoreAction::WindowArranging`] are each kept once, the first recorded: a run started
+/// after a crash reads the value the crashed run set, never the user's.
 pub(crate) fn write_merged_at(
     path: &Path,
     me: ProcessStamp,

@@ -12,7 +12,7 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use berth_shell::{NativeTaskbar, RestoreAction};
+use berth_shell::{EdgeSnapping, NativeTaskbar, RestoreAction};
 use tauri::AppHandle;
 
 use crate::bar;
@@ -32,9 +32,9 @@ struct State {
     /// Raw handles of the registered app bar windows (bars, then the dock), as last
     /// written in the marker.
     bar_windows: Vec<isize>,
-    /// Whether the marker asks the guard to turn Windows' snapping back on
-    /// ([`crate::placement::arranging`]).
-    arranging_taken: bool,
+    /// Windows' snapping at the edges before Berth turned it off, as the marker asks the
+    /// guard to put it back ([`crate::placement::arranging`]); `None` while it is Windows'.
+    edges_were: Option<EdgeSnapping>,
     /// Set by the exit: the marker is no longer written, so that a bar change late in
     /// the exit cannot bring back a marker the exit removed.
     stopping: bool,
@@ -44,7 +44,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     taskbar: None,
     autohide_was: None,
     bar_windows: Vec::new(),
-    arranging_taken: false,
+    edges_were: None,
     stopping: false,
 });
 
@@ -54,13 +54,13 @@ fn state() -> MutexGuard<'static, State> {
 
 /// What the guard must undo for this run, in this order: unregister the bars, let
 /// applications give their icons back to Explorer, show the native taskbar with the
-/// auto-hide state it had, then turn Windows' snapping back on when Berth turned it off
-/// (`arranging_taken`). Without bars there is nothing to unregister; when the taskbar is
+/// auto-hide state it had, then put Windows' snapping at the edges back as it was when
+/// Berth turned it off (`edges_were`). Without bars there is nothing to unregister; when the taskbar is
 /// not to be hidden (`autohide_was` is `None`) there is no taskbar to show.
 pub fn marker_actions(
     bar_windows: &[isize],
     autohide_was: Option<bool>,
-    arranging_taken: bool,
+    edges_were: Option<EdgeSnapping>,
 ) -> Vec<RestoreAction> {
     let mut actions = Vec::new();
     if !bar_windows.is_empty() {
@@ -72,8 +72,8 @@ pub fn marker_actions(
     if let Some(autohide) = autohide_was {
         actions.push(RestoreAction::ShowNativeTaskbar { autohide });
     }
-    if arranging_taken {
-        actions.push(RestoreAction::WindowArranging { on: true });
+    if let Some(were) = edges_were {
+        actions.push(RestoreAction::EdgeSnapping(were));
     }
     actions
 }
@@ -139,29 +139,25 @@ pub fn bar_windows_now(windows: Vec<isize>) {
     let _ = write(&state);
 }
 
-/// Records in the marker that the guard must turn Windows' snapping back on, before
-/// Berth turns it off; returns whether the marker now holds it. Refused once the exit
-/// began.
-pub fn record_arranging() -> bool {
+/// Records in the marker that the guard must put Windows' snapping at the edges back to
+/// `were`, before Berth turns it off; returns whether the marker now holds it. Refused
+/// once the exit began.
+pub fn record_edges(were: EdgeSnapping) -> bool {
     let mut state = state();
     if state.stopping {
         return false;
     }
-    state.arranging_taken = true;
+    state.edges_were = Some(were);
     let written = write(&state);
     if !written {
-        state.arranging_taken = false;
+        state.edges_were = None;
     }
     written
 }
 
 /// Writes the marker for `state`; returns whether it was written.
 fn write(state: &State) -> bool {
-    let actions = marker_actions(
-        &state.bar_windows,
-        state.autohide_was,
-        state.arranging_taken,
-    );
+    let actions = marker_actions(&state.bar_windows, state.autohide_was, state.edges_were);
     match berth_shell::write_marker(&actions) {
         Ok(()) => true,
         Err(e) => {
