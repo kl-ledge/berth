@@ -20,3 +20,7 @@ Berth is meant to be shared, and a contributor should add a widget without readi
 - Only plain JSON crosses between a widget and its source, so loading widgets without recompiling Berth (option B) stays possible later: it would replace the compile-time lists, not the contract.
 - The list of sources is fixed at compile time, and source data is not persisted across restarts.
 - A third-party source runs with Berth's full rights: there is no sandbox. Contributions are reviewed as code.
+
+## Amendment 2026-12-16
+
+The manifest also declares `glyph` (the widget's icon), `source` (where its data comes from, shown in the tile menu), and optionally `settingsPage` and `menu`. Menu entries name existing intents only (`mediaCommand`, `setLolQueue`, `openSettings`, `setBarWidgets`); a widget adds no command. The app adds « Afficher dans la barre » itself.

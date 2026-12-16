@@ -28,6 +28,8 @@ const FILES = { [REGISTRY_PATH]: REGISTRY, [MOD_PATH]: MOD };
 test("scaffold adds the folder and one registry line", () => {
   const out = scaffold("world-clock", { source: false }, { [REGISTRY_PATH]: REGISTRY });
   assert.ok(out["packages/widgets/src/world-clock/manifest.ts"].includes('kind: "world-clock"'));
+  assert.ok(out["packages/widgets/src/world-clock/manifest.ts"].includes('glyph: "'));
+  assert.ok(out["packages/widgets/src/world-clock/manifest.ts"].includes('source: () => "'));
   assert.ok(out["packages/widgets/src/world-clock/WorldClock.tsx"]);
   assert.ok(out["packages/widgets/src/world-clock/WorldClock.test.tsx"]);
   const registry = out[REGISTRY_PATH];
