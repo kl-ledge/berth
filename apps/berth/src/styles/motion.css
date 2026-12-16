@@ -106,14 +106,19 @@
   animation: berth-sink-out var(--dur-out) ease-in both;
 }
 
-/* Glass switch: a translucent surface fades, it does not move against the window's edge.
-   The preview cards keep their rise: they move inside the card. */
+/* Glass switch (ADR 0004, GLASS_MOVES=no until the A1 bench): a translucent surface fades,
+   it does not move against the window's edge. The preview already fades in at every
+   surface; its exit fades here too. The preview cards keep their rise: they move inside
+   the card. */
 :root[data-surface="translucent"][data-motion="full"] [data-popup-phase="in"] > :is(.berth-menu, .berth-panel):not(.berth-preview),
 :root[data-surface="translucent"][data-motion="full"] [data-popup-phase="in"] > .berth-tray-list > .berth-panel {
   animation: berth-fade-in var(--dur-pop) ease-out both;
 }
 :root[data-surface="translucent"][data-motion="full"] [data-popup-phase="out"] > :is(.berth-menu, .berth-panel):not(.berth-preview),
 :root[data-surface="translucent"][data-motion="full"] [data-popup-phase="out"] > .berth-tray-list > .berth-panel {
+  animation: berth-fade-out var(--dur-out) ease-in both;
+}
+:root[data-surface="translucent"][data-motion="full"] [data-popup-phase="out"] > .berth-preview {
   animation: berth-fade-out var(--dur-out) ease-in both;
 }
 

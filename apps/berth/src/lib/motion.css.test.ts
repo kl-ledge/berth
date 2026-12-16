@@ -103,6 +103,19 @@ test("the glass switch fades a translucent menu or panel and leaves the preview 
   }
 });
 
+test("under glass the dock preview fades out and in, it never moves (GLASS_MOVES=no)", () => {
+  const glass = rules(motion).filter(([sel]) => sel.includes(':root[data-surface="translucent"][data-motion="full"]'));
+  const exit = glass.find(([sel]) => /\[data-popup-phase="out"\] > \.berth-preview(?![-\w])/.test(sel));
+  expect(exit?.[1]).toContain("animation: berth-fade-out var(--dur-out) ease-in both;");
+  expect(exit?.[0]).not.toContain("berth-preview-card");
+  // The entrance needs no glass rule: the preview fades in at every surface.
+  const entrance = rules(motion).find(([sel]) => /\[data-popup-phase="in"\] > \.berth-preview$/.test(sel));
+  expect(entrance?.[1]).toContain("berth-fade-in");
+  for (const [sel, body] of glass) {
+    if (sel.includes(".berth-preview")) expect(body).not.toMatch(/berth-(?:pop|rise|sink)-/);
+  }
+});
+
 test("the accent frame is 2 px of accent over 12 %", () => {
   const body = rules(motion).find(([sel]) => sel === ".berth-accent-frame")?.[1] ?? "";
   expect(body).toContain("border: var(--frame-stroke) solid var(--at-coral)");
