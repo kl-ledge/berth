@@ -2,6 +2,16 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.16.0 - 2026-12-17
+
+### Features
+
+- battery footer and a status bubble on hover (#115)
+
+### Fixes
+
+- collect the tray icons again once the taskbar is quiet after start (#114)
+
 ## 0.15.0 - 2026-12-17
 
 ### Features
