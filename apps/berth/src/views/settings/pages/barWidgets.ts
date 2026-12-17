@@ -27,20 +27,3 @@ export function toggled(chosen: readonly string[], kind: string, on: boolean): s
   const without = chosen.filter((k) => k !== kind);
   return on ? [...without, kind] : without;
 }
-
-/**
- * The list with `kind` swapped with its neighbour, one place to the left (`-1`) or to
- * the right (`1`); unchanged at either end or when `kind` is not in the bar.
- * @param chosen - The settings' `barWidgets`.
- * @param kind - The widget moved.
- * @param step - `-1` or `1`.
- * @returns The new list.
- */
-export function moved(chosen: readonly string[], kind: string, step: -1 | 1): string[] {
-  const list = [...chosen];
-  const from = list.indexOf(kind);
-  const to = from + step;
-  if (from < 0 || to < 0 || to >= list.length) return list;
-  [list[from], list[to]] = [list[to] as string, list[from] as string];
-  return list;
-}

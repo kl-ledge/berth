@@ -16,3 +16,9 @@ test("a missing, malformed or unknown opening is none", () => {
   expect(isPanelOpening({ ...OPENING, focusFirst: "yes" })).toBe(false);
   expect(isPanelOpening({ ...OPENING, target: { kind: "clock" } })).toBe(true);
 });
+
+test("a bar widget's menu and the bar editor are openings", () => {
+  expect(isPanelOpening({ ...OPENING, target: { kind: "barEdit" } })).toBe(true);
+  expect(isPanelOpening({ ...OPENING, target: { kind: "barWidget", widget: "system" } })).toBe(true);
+  expect(isPanelOpening({ ...OPENING, target: { kind: "barWidget" } })).toBe(false);
+});

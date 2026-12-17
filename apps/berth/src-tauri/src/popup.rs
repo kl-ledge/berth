@@ -1,10 +1,16 @@
 //! The glass of the popup windows: the context menu, the dock's preview panel, the bar's
-//! panel window and the settings window (spec 2026-12-16 § 8, « toutes les fenêtres »).
+//! panel window, the widget gallery, the size pill and the settings window (spec 2026-12-16 § 8, « toutes les fenêtres »).
 //! Each wears the Surface setting's dress ([`surface::popup_dress`]) with DWM's round
 //! corner, as the tiles do (ADR 0004), when it is created and at every sync, and tells its
 //! view each time the glass goes on or off ([`POPUP_GLASS_EVENT`]): the card is see-through
 //! only while the glass is really behind it. A refusal by Windows is tried again at the
 //! next sync; an accent refused is replaced by the acrylic until the surface changes.
+//!
+//! It also runs the show and leave protocol of the popups (spec lot A § 2, the pure part
+//! in [`motion`], the calls in `popup/leave.rs`): a popup asked to leave tells its view
+//! ([`POPUP_OUT_EVENT`]), which plays its exit and answers `popup_out_done`; Rust hides
+//! it then, or at the latest [`berth_core::motion::OUT_DEADLINE_MS`] after, and at once
+//! under the motion level `none`.
 //!
 //! The state is a thread-local that only the main thread reaches, like the docks'.
 
@@ -13,13 +19,36 @@ use std::collections::HashMap;
 
 use berth_core::settings::Surface;
 use berth_shell::Corners;
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::surface::{self, popup_dress, Dress};
 use crate::{log, windows};
 
+mod leave;
+pub mod motion;
+pub use leave::{leave, out_done, shown};
+use motion::PopupMotion;
+
 /// Sent to a popup window each time its glass goes on or off; the payload is a boolean.
 pub const POPUP_GLASS_EVENT: &str = "popup-glass";
+
+/// Sent to a popup's view when it is shown anew; the payload is a [`PopupShown`].
+pub const POPUP_SHOWN_EVENT: &str = "berth://popup-shown";
+
+/// Sent to a popup's view when it is asked to leave; the payload is the leave's token.
+pub const POPUP_OUT_EVENT: &str = "berth://popup-out";
+
+/// Where a popup's card grows from: the anchor, in physical pixels from the window's
+/// top-left, clamped inside the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PopupShown {
+    /// Pixels from the window's left edge.
+    pub x: i32,
+    /// Pixels from the window's top edge.
+    pub y: i32,
+}
 
 /// What a popup window wears, and what Windows refused it.
 #[derive(Debug, Clone, Copy)]
@@ -35,6 +64,8 @@ struct Worn {
 thread_local! {
     /// The popups' dresses by window label; main thread only.
     static POPUPS: RefCell<HashMap<String, Worn>> = RefCell::new(HashMap::new());
+    /// The popups' show and leave states; main thread only.
+    static MOTION: RefCell<PopupMotion> = RefCell::new(PopupMotion::default());
 }
 
 /// Dresses the popup window `label` as `surface` asks, if it exists and does not wear it
@@ -121,24 +152,33 @@ pub fn glass_on(label: &str) -> bool {
     POPUPS.with_borrow(|popups| popups.get(label).is_some_and(|w| w.dress.is_some()))
 }
 
-/// Forgets the popup window `label`, which was destroyed: the next one starts bare.
-/// Main thread only.
+/// Forgets the popup window `label`, which was destroyed: the next one starts bare, and
+/// its first show is announced to its view. Main thread only.
 pub fn forget(label: &str) {
     POPUPS.with_borrow_mut(|popups| {
         popups.remove(label);
     });
+    MOTION.with_borrow_mut(|m| m.hidden(label));
 }
 
-/// The windows dressed here: the menu, the preview, the bar's panel and the settings.
-const LABELS: [&str; 4] = [
+/// Whether the popup `label` is leaving now. Main thread only.
+pub fn leaving(label: &str) -> bool {
+    MOTION.with_borrow(|m| m.leaving(label))
+}
+
+/// The windows dressed here: the menu, the preview, the bar's panel, the settings, the
+/// widget gallery and the size pill.
+const LABELS: [&str; 6] = [
     crate::menu::LABEL,
+    crate::gallery::LABEL,
+    crate::pill::LABEL,
     crate::preview::LABEL,
     crate::panel::LABEL,
     crate::windows::SETTINGS_LABEL,
 ];
 
-/// Dresses the menu, the preview, the bar's panel and the settings windows, those that
-/// exist, as `surface` asks. Main thread only.
+/// Dresses the menu, the preview, the bar's panel, the settings, the gallery and the size
+/// pill windows, those that exist, as `surface` asks. Main thread only.
 pub fn follow_all(app: &AppHandle, surface: Surface) {
     for label in LABELS {
         follow(app, label, surface);
@@ -159,12 +199,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_forgotten_popup_is_announced_again() {
+        const L: &str = "forgotten";
+        MOTION.with_borrow_mut(|m| m.show(L, Some(1)));
+        forget(L);
+        assert!(MOTION.with_borrow_mut(|m| m.show(L, Some(1))));
+    }
+
+    #[test]
     fn the_settings_window_wears_the_popups_glass() {
         assert!(LABELS.contains(&crate::windows::SETTINGS_LABEL));
         for label in [
             crate::menu::LABEL,
             crate::preview::LABEL,
             crate::panel::LABEL,
+            crate::gallery::LABEL,
+            crate::pill::LABEL,
         ] {
             assert!(LABELS.contains(&label), "{label}");
         }

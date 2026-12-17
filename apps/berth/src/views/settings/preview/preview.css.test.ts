@@ -1,0 +1,32 @@
+import { expect, test } from "vitest";
+import css from "./preview.css?inline";
+
+const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: (m[1] ?? "").trim(), body: m[2] ?? "" }));
+
+test("the hover and current zone wear the placement frame", () => {
+  const rule = rules.find((r) => r.selector.includes(".berth-pv-zone[data-current]"));
+  expect(rule?.selector).toContain(".berth-pv-zone:hover");
+  expect(rule?.body).toContain("border-color: var(--at-coral)");
+  expect(css).toMatch(/\.berth-pv-zone \{[^}]*border: var\(--frame-stroke\) solid transparent/);
+  expect(rule?.body).toContain("color-mix(in oklab, var(--at-coral) var(--frame-fill), transparent)");
+});
+
+test("movement transitions only run under full", () => {
+  const moving = rules.filter((r) => /transition:[^;]*\b(left|top|width|height|bottom|gap)\b/.test(r.body));
+  expect(moving.length).toBeGreaterThan(0);
+  for (const r of moving) expect(r.selector).toContain('[data-motion="full"]');
+  expect(moving[0]?.body).toContain("--dur-resize");
+  expect(moving[0]?.body).toContain("--ease-pop");
+});
+
+test("it never reads prefers-reduced-motion", () => {
+  expect(css).not.toContain("prefers-reduced-motion");
+});
+
+test("the glass surfaces wear the tiles' fill and a light rim", () => {
+  const glass = rules.filter((r) => r.selector.includes('[data-glass="on"]'));
+  expect(glass.length).toBeGreaterThan(0);
+  const all = glass.map((r) => r.body).join("");
+  expect(all).toContain("var(--translucent-fill)");
+  expect(all).toContain("rgb(255 255 255 / 25%)");
+});

@@ -30,8 +30,59 @@ impl Core {
             None => first_free(&others, &monitor.id, &grid, size),
         }
         .ok_or(Refusal::NoRoom)?;
-        let id = InstanceId(self.settings.next_id);
         let monitor = monitor.id.clone();
+        Ok(self.push_instance(kind, size, monitor, cell))
+    }
+
+    /// Adds a tile at the first free cell of `monitor` (an unknown id means the primary).
+    /// Allowed while locked.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::NoRoom`] when no free cell on that screen can hold the tile.
+    pub fn add_on(
+        &mut self,
+        kind: WidgetKind,
+        size: Size,
+        monitor: &MonitorId,
+    ) -> Result<InstanceId, Refusal> {
+        let others = self.effective();
+        let monitor = self.monitor_or_primary(monitor);
+        let grid = self.grid(monitor);
+        let cell = first_free(&others, &monitor.id, &grid, size).ok_or(Refusal::NoRoom)?;
+        let monitor = monitor.id.clone();
+        Ok(self.push_instance(kind, size, monitor, cell))
+    }
+
+    /// Adds a copy of a tile: same kind and size, at the first free cell of the screen
+    /// the original is shown on. Allowed while locked.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::UnknownInstance`] for a missing id, [`Refusal::NoRoom`] when that
+    /// screen has no free cell for the copy.
+    pub fn duplicate(&mut self, id: InstanceId) -> Result<InstanceId, Refusal> {
+        let original = self
+            .settings
+            .instances
+            .iter()
+            .find(|i| i.id == id)
+            .ok_or(Refusal::UnknownInstance)?;
+        let (kind, size) = (original.kind.clone(), original.size);
+        let (monitor, _) = self.shown(id).ok_or(Refusal::UnknownInstance)?;
+        let monitor = monitor.id.clone();
+        self.add_on(kind, size, &monitor)
+    }
+
+    /// Stores a new instance under the next id.
+    fn push_instance(
+        &mut self,
+        kind: WidgetKind,
+        size: Size,
+        monitor: MonitorId,
+        cell: Cell,
+    ) -> InstanceId {
+        let id = InstanceId(self.settings.next_id);
         self.settings.next_id += 1;
         self.settings.instances.push(Instance {
             id,
@@ -40,7 +91,7 @@ impl Core {
             monitor,
             cell,
         });
-        Ok(id)
+        id
     }
 
     /// Removes a tile.

@@ -24,14 +24,18 @@ mod dock;
 mod drag;
 mod files;
 mod foreground;
+mod frames;
 mod front;
+mod gallery;
 mod grants;
 mod lifecycle;
 mod log;
 mod lol_http;
 mod media;
 mod menu;
+mod motion;
 mod panel;
+mod pill;
 mod placement;
 mod png;
 mod popup;
@@ -81,9 +85,10 @@ fn main() {
             commands::check_for_update,
             commands::install_update,
             commands::widgets::widget_grab,
-            commands::widgets::widget_add,
             commands::widgets::widget_remove,
             commands::widgets::widget_resize,
+            commands::widgets::widget_duplicate,
+            commands::widgets::tile_drawn,
             commands::widgets::set_locked,
             commands::widgets::set_theme,
             commands::widgets::set_accent,
@@ -100,6 +105,14 @@ fn main() {
             commands::menu::show_menu,
             commands::menu::close_menu,
             commands::menu::popup_glass,
+            commands::menu::popup_out_done,
+            commands::gallery::open_widget_gallery,
+            commands::gallery::show_gallery,
+            commands::gallery::close_gallery,
+            commands::gallery::gallery_add,
+            commands::pill::size_pill_hover,
+            commands::pill::size_pill_pointer,
+            commands::pill::show_size_pill,
             commands::panel::open_panel,
             commands::panel::show_panel,
             commands::panel::close_panel,

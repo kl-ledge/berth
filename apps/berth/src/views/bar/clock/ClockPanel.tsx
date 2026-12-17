@@ -1,5 +1,5 @@
 import { isoWeek } from "@berth/widgets";
-import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { useNow } from "../../../lib/useNow";
 import { cycleTab, PANEL_TAB_STOPS, usePressOutside } from "../panelDialog";
 import { formatLongDate, formatMonthTitle } from "./format";
@@ -149,7 +149,7 @@ export function ClockPanel({ focusFirst, onClose }: ClockPanelProps) {
               {initial}
             </span>
           ))}
-          {monthWeeks(shown.year, shown.month).map((row) => [
+          {monthWeeks(shown.year, shown.month).map((row, rowIndex) => [
             <span key={`w${row.week}`} className="berth-clock-weeknum" aria-hidden="true">
               {row.week}
             </span>,
@@ -160,6 +160,7 @@ export function ClockPanel({ focusFirst, onClose }: ClockPanelProps) {
                   key={date.getTime()}
                   className={`berth-clock-day${inMonth ? "" : " berth-clock-out"}${today ? " berth-clock-current" : ""}`}
                   aria-current={today ? "date" : undefined}
+                  style={{ "--row": rowIndex } as CSSProperties}
                 >
                   {date.getDate()}
                 </span>

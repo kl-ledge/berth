@@ -16,6 +16,20 @@ export const lolManifest: WidgetManifest<LolData> = {
   name: "League of Legends",
   description: "Le rang et les dernières parties ; le détail des parties en grand.",
   sizes: ["small", "wide", "large"],
+  glyph: "M4 6l4-3 4 3 4-3 4 3v8l-8 7-8-7zM9 11h6",
+  source: () => "Client du jeu sur ce PC",
+  settingsPage: "lol",
+  menu: ({ settings }) => [
+    {
+      type: "choice",
+      label: "File",
+      value: settings.lol.queue,
+      options: [
+        { value: "solo", label: "Solo", run: { intent: "setLolQueue", queue: "solo" } },
+        { value: "flex", label: "Flex", run: { intent: "setLolQueue", queue: "flex" } },
+      ],
+    },
+  ],
   select: (snapshot) => ({ view: parseLol(snapshot.widgets.lol), queue: snapshot.settings.lol.queue }),
   Component: Lol,
 };

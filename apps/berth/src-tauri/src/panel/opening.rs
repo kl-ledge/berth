@@ -38,6 +38,9 @@ pub struct Open {
     pub target: PanelTarget,
     /// The left edge of the card, in logical pixels from the bar's left edge.
     pub anchor_x: f64,
+    /// The pointer when it opened, in physical pixels on the screen; `None` for a keyboard
+    /// or ← → walk opening.
+    pub pointer: Option<(i32, i32)>,
     /// The window to give the foreground back to when it closes (see [`at_opening`]).
     pub give_back: Option<WindowHandle>,
     /// Number of this opening ([`PanelOpening::count`]).
@@ -50,7 +53,7 @@ impl Open {
     /// What to tell the view about this opening.
     pub fn opening(&self) -> PanelOpening {
         PanelOpening {
-            target: self.target,
+            target: self.target.clone(),
             monitor: self.monitor.clone(),
             anchor_x: self.anchor_x,
             count: self.count,
@@ -78,9 +81,12 @@ pub struct Panels {
 }
 
 impl Panels {
-    /// Opens the panel on `target`, hanging from the bar of `monitor` at `anchor_x`, its
-    /// first item focused when `focus_first`, replacing an opening in progress, and
-    /// returns what to tell the view.
+    /// Opens the panel on `target`, hanging from the bar of `monitor` at `anchor_x`, the
+    /// pointer at `pointer`, its first item focused when `focus_first`, replacing an
+    /// opening in progress, and returns what to tell the view.
+    ///
+    /// A keyboard or ← → walk opening (`focus_first`) records no pointer: it may still rest
+    /// on the previous button, and the card grows from its own anchor instead.
     ///
     /// `give_back` is [`at_opening`] for the window in front now. A replacement (the ← →
     /// walk between the bar's menus, a click on another bar button) keeps the window
@@ -90,6 +96,7 @@ impl Panels {
         monitor: MonitorId,
         target: PanelTarget,
         anchor_x: f64,
+        pointer: Option<(i32, i32)>,
         focus_first: bool,
         give_back: Option<WindowHandle>,
     ) -> PanelOpening {
@@ -102,6 +109,7 @@ impl Panels {
             monitor,
             target,
             anchor_x,
+            pointer: pointer.filter(|_| !focus_first),
             give_back,
             count: self.count,
             focus_first,
@@ -139,10 +147,10 @@ impl Panels {
 pub fn toggles(
     current: Option<&Open>,
     monitor: &MonitorId,
-    target: PanelTarget,
+    target: &PanelTarget,
     shown: bool,
 ) -> bool {
-    shown && current.is_some_and(|open| open.monitor == *monitor && open.target == target)
+    shown && current.is_some_and(|open| open.monitor == *monitor && open.target == *target)
 }
 
 /// Whether a close the view asked for opening number `count` comes too late: another
@@ -174,7 +182,7 @@ pub fn dismisses(shown: bool, front: Option<Front>, held: bool) -> bool {
 
 /// What the bar under the panel is told when ← or → is pressed in it: it opens the
 /// neighbouring menu itself, since only it knows where its buttons are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Walk {
     /// The panel open when the arrow was pressed.
     pub target: PanelTarget,
@@ -196,6 +204,7 @@ pub fn at_opening(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use berth_core::layout::WidgetKind;
 
     const BAR: WindowHandle = WindowHandle(1);
     const PANEL: WindowHandle = WindowHandle(2);
@@ -208,7 +217,14 @@ mod tests {
     #[test]
     fn each_opening_is_counted_and_sent_with_its_place() {
         let mut panels = Panels::default();
-        let first = panels.open(mid("a"), PanelTarget::BerthMenu, 12.0, false, Some(APP));
+        let first = panels.open(
+            mid("a"),
+            PanelTarget::BerthMenu,
+            12.0,
+            None,
+            false,
+            Some(APP),
+        );
         assert_eq!(
             first,
             PanelOpening {
@@ -219,7 +235,14 @@ mod tests {
                 focus_first: false
             }
         );
-        let second = panels.open(mid("a"), PanelTarget::BerthMenu, 12.0, false, Some(APP));
+        let second = panels.open(
+            mid("a"),
+            PanelTarget::BerthMenu,
+            12.0,
+            None,
+            false,
+            Some(APP),
+        );
         assert_eq!(second.count, 2);
     }
 
@@ -242,29 +265,62 @@ mod tests {
     fn another_target_replaces_the_open_one_and_keeps_the_first_window() {
         // The ← → walk between the bar's menus: the panel itself is in front by then.
         let mut panels = Panels::default();
-        panels.open(mid("a"), PanelTarget::BerthMenu, 12.0, false, Some(APP));
+        panels.open(
+            mid("a"),
+            PanelTarget::BerthMenu,
+            12.0,
+            None,
+            false,
+            Some(APP),
+        );
         panels.open(
             mid("a"),
             PanelTarget::AppMenu { index: 0 },
             60.0,
+            Some((75, 20)),
             false,
             None,
         );
         let open = panels.current().expect("open");
         assert_eq!(open.target, PanelTarget::AppMenu { index: 0 });
-        assert_eq!(open.anchor_x, 60.0);
+        assert_eq!((open.anchor_x, open.pointer), (60.0, Some((75, 20))));
         assert_eq!(panels.close().map(|o| o.give_back), Some(Some(APP)));
+    }
+
+    #[test]
+    fn a_keyboard_or_walk_opening_grows_from_its_own_anchor() {
+        let mut panels = Panels::default();
+        // A click on the bar: the card grows from the pointer.
+        panels.open(
+            mid("a"),
+            PanelTarget::Help,
+            60.0,
+            Some((75, 20)),
+            false,
+            None,
+        );
+        assert_eq!(panels.current().map(|o| o.pointer), Some(Some((75, 20))));
+        // ← → or ↓ while the pointer still rests on the previous button.
+        panels.open(
+            mid("a"),
+            PanelTarget::WindowMenu,
+            120.0,
+            Some((75, 20)),
+            true,
+            None,
+        );
+        assert_eq!(panels.current().map(|o| o.pointer), Some(None));
     }
 
     #[test]
     fn closing_ends_the_opening_once() {
         let mut panels = Panels::default();
-        panels.open(mid("b"), PanelTarget::Clock, 900.0, false, Some(APP));
+        panels.open(mid("b"), PanelTarget::Clock, 900.0, None, false, Some(APP));
         assert_eq!(panels.close().map(|o| o.monitor), Some(mid("b")));
         assert!(panels.current().is_none());
         assert!(panels.close().is_none());
         // A fresh opening forgets the window of the earlier one.
-        panels.open(mid("b"), PanelTarget::Tray, 800.0, false, None);
+        panels.open(mid("b"), PanelTarget::Tray, 800.0, None, false, None);
         assert_eq!(panels.close().map(|o| o.give_back), Some(None));
     }
 
@@ -272,8 +328,8 @@ mod tests {
     fn the_latest_opening_is_shown_and_an_older_one_sent_again() {
         let mut panels = Panels::default();
         assert_eq!(panels.show(1), Show::Nothing);
-        panels.open(mid("a"), PanelTarget::Help, 30.0, false, Some(APP));
-        let latest = panels.open(mid("a"), PanelTarget::Tray, 700.0, false, None);
+        panels.open(mid("a"), PanelTarget::Help, 30.0, None, false, Some(APP));
+        let latest = panels.open(mid("a"), PanelTarget::Tray, 700.0, None, false, None);
         assert_eq!(panels.show(1), Show::Resend(latest.clone()));
         match panels.show(2) {
             Show::At(open) => assert_eq!((open.target, open.anchor_x), (PanelTarget::Tray, 700.0)),
@@ -286,7 +342,7 @@ mod tests {
     #[test]
     fn a_keyboard_opening_tells_the_view_to_focus_the_first_item() {
         let mut panels = Panels::default();
-        let opening = panels.open(mid("a"), PanelTarget::Clock, 900.0, true, None);
+        let opening = panels.open(mid("a"), PanelTarget::Clock, 900.0, None, true, None);
         assert!(opening.focus_first);
         assert_eq!(
             serde_json::to_value(&opening).unwrap()["focusFirst"],
@@ -294,7 +350,7 @@ mod tests {
         );
         assert!(
             !panels
-                .open(mid("a"), PanelTarget::Tray, 800.0, false, None)
+                .open(mid("a"), PanelTarget::Tray, 800.0, None, false, None)
                 .focus_first
         );
     }
@@ -305,30 +361,47 @@ mod tests {
         assert!(!toggles(
             panels.current(),
             &mid("a"),
-            PanelTarget::Clock,
+            &PanelTarget::Clock,
             true
         ));
-        panels.open(mid("a"), PanelTarget::Clock, 900.0, false, Some(APP));
+        panels.open(mid("a"), PanelTarget::Clock, 900.0, None, false, Some(APP));
         let current = panels.current();
-        assert!(toggles(current, &mid("a"), PanelTarget::Clock, true));
+        assert!(toggles(current, &mid("a"), &PanelTarget::Clock, true));
         // Not shown yet (a second click while the view draws it): drawn again instead.
-        assert!(!toggles(current, &mid("a"), PanelTarget::Clock, false));
+        assert!(!toggles(current, &mid("a"), &PanelTarget::Clock, false));
         // Another panel, or the same one from another bar, replaces it.
-        assert!(!toggles(current, &mid("a"), PanelTarget::Control, true));
-        assert!(!toggles(current, &mid("b"), PanelTarget::Clock, true));
+        assert!(!toggles(current, &mid("a"), &PanelTarget::Control, true));
+        assert!(!toggles(current, &mid("b"), &PanelTarget::Clock, true));
         panels.open(
             mid("a"),
             PanelTarget::AppMenu { index: 0 },
             40.0,
+            None,
             false,
             None,
         );
         assert!(!toggles(
             panels.current(),
             &mid("a"),
-            PanelTarget::AppMenu { index: 1 },
+            &PanelTarget::AppMenu { index: 1 },
             true
         ));
+    }
+
+    #[test]
+    fn a_bar_widget_menu_asked_again_closes_but_another_widget_replaces_it() {
+        let music = PanelTarget::BarWidget {
+            widget: WidgetKind::from_static("music"),
+        };
+        let mut panels = Panels::default();
+        panels.open(mid("a"), music.clone(), 600.0, None, false, Some(APP));
+        let current = panels.current();
+        assert!(toggles(current, &mid("a"), &music, true));
+        let system = PanelTarget::BarWidget {
+            widget: WidgetKind::from_static("system"),
+        };
+        assert!(!toggles(current, &mid("a"), &system, true));
+        assert!(!toggles(current, &mid("a"), &PanelTarget::BarEdit, true));
     }
 
     #[test]
@@ -339,11 +412,12 @@ mod tests {
             mid("a"),
             PanelTarget::AppMenu { index: 0 },
             40.0,
+            None,
             false,
             None,
         );
         assert!(!outdated(panels.current(), Some(first.count)));
-        let second = panels.open(mid("a"), PanelTarget::Clock, 900.0, false, None);
+        let second = panels.open(mid("a"), PanelTarget::Clock, 900.0, None, false, None);
         // The stale menu's close, sent before the clock's opening reached the view.
         assert!(outdated(panels.current(), Some(first.count)));
         assert!(!outdated(panels.current(), Some(second.count)));

@@ -27,13 +27,15 @@ use tauri::{App, AppHandle, Manager};
 
 use crate::bar;
 use crate::brightness;
-use crate::dock;
+use crate::dock::{self, min_rect::MinRectState};
 use crate::foreground::{self, ActiveState};
 use crate::front::{self, FrontState};
+use crate::gallery::GalleryState;
 use crate::lifecycle;
 use crate::log;
 use crate::media;
 use crate::menu::MenuState;
+use crate::pill::PillState;
 use crate::placement;
 use crate::popup;
 use crate::publish::publish;
@@ -42,7 +44,7 @@ use crate::startup::{decide, settings_at_start, Start};
 use crate::surface;
 use crate::taskbar;
 use crate::weather_http::{self, WeatherHttp};
-use crate::windows::{self, Tiles};
+use crate::windows::{self, TileMotion, Tiles};
 use crate::{status, tray};
 
 /// State shared by commands, the event listener and drags.
@@ -165,9 +167,16 @@ pub fn setup(app: &mut App) {
     surface::follow_accent(&shared.snapshot().appearance.accent);
     app.manage(shared);
     app.manage(Tiles::default());
+    app.manage(TileMotion::default());
     app.manage(MenuState::default());
+    app.manage(GalleryState::default());
+    app.manage(PillState::default());
     app.manage(FrontState::default());
     app.manage(ActiveState::default());
+    // Before the running-apps worker (it writes the table at once) and the shell hook
+    // listener (it may ask at once). Empty until the first dock sync and window reading
+    // fill it, and an empty table answers nothing, which keeps Windows' own choice.
+    app.manage(MinRectState::default());
     if let Some(window) = berth_shell::foreground_window() {
         if !berth_shell::is_own_window(window) {
             front::foreign_later(app.handle(), window);
@@ -187,7 +196,13 @@ pub fn setup(app: &mut App) {
     bar::front_rect::start(app.handle());
     crate::sources::start(app.handle());
     let handle = app.handle().clone();
-    match EventListener::spawn(move |event| events::on_event(&handle, event)) {
+    let min_handle = app.handle().clone();
+    // Without a source the shell hook never reads the query's pointer (see ANSWER_MIN_RECT).
+    let min_rect: Option<berth_shell::MinRectSource> =
+        dock::min_rect::ANSWER_MIN_RECT.then(|| -> berth_shell::MinRectSource {
+            Box::new(move |query| dock::min_rect::answer(&min_handle, query))
+        });
+    match EventListener::spawn(move |event| events::on_event(&handle, event), min_rect) {
         // Managed so that it lives as long as the app.
         Ok(listener) => {
             app.manage(listener);
@@ -208,7 +223,7 @@ pub fn setup(app: &mut App) {
     let placed = app.state::<Shared>().lock().placed();
     windows::sync(app.handle(), &placed, surface, false);
     if let Some(page) = settings_at_start(placed.len()) {
-        windows::open_settings(app.handle(), Some(page));
+        windows::open_settings(app.handle(), Some(page.into()));
     }
 }
 

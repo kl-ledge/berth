@@ -1,13 +1,16 @@
 import { BarWindow } from "./views/bar/BarWindow";
 import { DockWindow } from "./views/dock/DockWindow";
+import { GalleryWindow } from "./views/gallery/GalleryWindow";
 import { MenuWindow } from "./views/menu/MenuWindow";
 import { openingFromParams } from "./views/panel/opening";
 import { PanelWindow } from "./views/panel/PanelWindow";
 import { targetFromParams } from "./views/menu/target";
+import { SizePillWindow } from "./views/pill/SizePillWindow";
 import { PreviewWindow } from "./views/preview/PreviewWindow";
 import { SearchWindow } from "./views/search/SearchWindow";
-import { isSettingsPage, SettingsWindow } from "./views/settings/SettingsWindow";
-import { WidgetWindow } from "./views/widget/WidgetWindow";
+import { isSettingsPage } from "./views/settings/jump";
+import { SettingsWindow } from "./views/settings/SettingsWindow";
+import { bornFromParams, WidgetWindow } from "./views/widget/WidgetWindow";
 
 const params = new URLSearchParams(window.location.search);
 
@@ -17,7 +20,7 @@ const params = new URLSearchParams(window.location.search);
  */
 export function App() {
   if (params.get("view") === "widget") {
-    return <WidgetWindow id={Number(params.get("id"))} />;
+    return <WidgetWindow id={Number(params.get("id"))} born={bornFromParams(params)} />;
   }
   if (params.get("view") === "bar") {
     return <BarWindow />;
@@ -33,12 +36,18 @@ export function App() {
     const opening = openingFromParams(params);
     return opening ? <PanelWindow opening={opening} /> : <div />;
   }
+  if (params.get("view") === "gallery") {
+    return <GalleryWindow count={Number(params.get("count")) || 0} />;
+  }
+  if (params.get("view") === "pill") {
+    return <SizePillWindow id={Number(params.get("id"))} count={Number(params.get("count")) || 0} />;
+  }
   if (params.get("view") === "preview") {
     return <PreviewWindow />;
   }
   if (params.get("view") === "settings") {
     const page = params.get("page");
-    return <SettingsWindow page={isSettingsPage(page) ? page : "appearance"} />;
+    return <SettingsWindow page={isSettingsPage(page) ? page : "appearance"} highlight={params.get("highlight") === "1"} />;
   }
   if (params.get("view") === "search") {
     return <SearchWindow />;

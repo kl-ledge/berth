@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "tile-menu",
+  "description": "The menu window, for the menu of a tile: « Dupliquer » copies the tile, « Ajouter un widget… » opens the gallery on its screen, the League widget's « File » row switches the ranked queue.",
+  "windows": ["menu"],
+  "permissions": ["allow-widget-duplicate", "allow-open-widget-gallery", "allow-set-lol-queue"]
+}

@@ -28,12 +28,17 @@ The manifest (`WidgetManifest<D>` in `src/types.ts`):
 | --- | --- |
 | `kind` | The id: `^[a-z][a-z0-9-]{1,31}$`. Saved in the user's settings, so never rename it. With a source, equal to the source's `kind()`. |
 | `name`, `description` | French strings shown in the gallery. |
+| `glyph` | The widget's icon: one SVG path in a 24 × 24 box, drawn stroked (1.8). |
+| `source(snapshot)` | The line under the name in the tile menu: where the data comes from (« Heure de ce PC »). |
+| `settingsPage` | Optional: `weather`, `aircraft` or `lol`. The widget's page of Réglages, offered as « Réglages de {nom}… ». |
+| `menu(snapshot)` | Optional. The widget's own menu entries (`action`, `toggle`, `choice`), each naming an existing intent. The app adds « Afficher dans la barre » after them. |
 | `sizes` | A non-empty subset of `small`, `wide`, `large`. Berth offers only these sizes everywhere. |
 | `select(snapshot)` | Picks the data your component renders from the snapshot. |
 | `parse(raw)` | Optional. Validates the raw JSON of your entry of `snapshot.widgets`; returns `null` when it does not fit. |
 | `Component` | A React component taking `{ size, data, now }`. |
 | `Bar` | Optional. A one-line view for the middle of the top bar (24 px high), taking `{ data, now }` from the same `select`. Only widgets with a `Bar` are offered on the « Barre du haut » settings page. Frame it with `BarItem` (`src/BarItem.tsx`) and cut long text with `BarText`. A source keeps running while its widget is in the bar, tile or not (`Core::wants`). |
 | `barHidden(data)` | Optional. `true` when the bar view has nothing to show: the bar leaves the widget out, separator included (music without a media session). |
+| `barHint` | Optional, required with `Bar`. One short line (40 characters at most) for the bar's widget menu and the bar editor, such as « Processeur et mémoire ». |
 
 Registration is one `entry(yourManifest),` line (plus its import) in `registry.ts`.
 

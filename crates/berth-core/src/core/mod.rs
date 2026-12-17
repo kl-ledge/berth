@@ -5,6 +5,8 @@
 //! move or add tiles live in `intents`, the weather refresh cycle in `refresh`,
 //! the top bar in `bar` and the dock in `dock`.
 
+#[cfg(test)]
+mod add_tests;
 mod aircraft;
 mod bar;
 #[cfg(test)]
@@ -14,9 +16,14 @@ mod dock;
 mod dock_hide_tests;
 mod dock_layout;
 #[cfg(test)]
+mod dock_target_tests;
+#[cfg(test)]
 mod dock_tests;
 #[cfg(test)]
 mod dock_visibility_tests;
+mod frames;
+#[cfg(test)]
+mod frames_tests;
 mod intents;
 mod lol;
 mod refresh;
@@ -54,6 +61,7 @@ use crate::weather::WeatherView;
 pub use crate::snapshot::ActiveApp;
 pub use bar::BarPlacement;
 pub use dock_layout::{DockPlacement, DockReveal};
+pub use frames::{GalleryAnchor, TileFrame};
 pub use refresh::WeatherRequest;
 
 /// Largest serialized size of one widget's data, in bytes.

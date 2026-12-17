@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Berth — widgets de la barre</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#12100c}
+.bw{font-family:Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;color:#f3eee6;-webkit-font-smoothing:antialiased;user-select:none}
+.bw button{font:inherit;color:inherit;cursor:pointer}
+.chip{position:absolute;top:3px;height:28px;display:flex;align-items:center;gap:8px;padding:0 10px;box-sizing:border-box;border-radius:8px;border:1px solid transparent;transition:left .22s cubic-bezier(.34,1.3,.64,1),background .15s,border-color .15s,transform .12s,box-shadow .12s}
+.chip:hover{background:#35312d}.chip.edit{background:#2c2924;border-color:#f3eee62b;cursor:grab}.chip.drag{transition:background .15s,transform .12s,box-shadow .12s;transform:scale(1.04);box-shadow:0 10px 24px -8px #000c;z-index:5;cursor:grabbing}.chip.on{background:#35312d}
+.mi{height:32px;border:0;border-radius:8px;background:transparent;text-align:left;padding:0 10px;display:flex;align-items:center;justify-content:space-between;font-size:13px}.mi:hover{background:#35312d}.mi:disabled{color:#6f6963;background:transparent;cursor:default}
+.add:hover{border-color:#f27a63}
+@keyframes pop{from{opacity:0;transform:translateY(-8px) scale(.95)}}@keyframes rise{from{opacity:0;transform:translateY(-10px) scale(.97)}}
+@keyframes born{0%{opacity:0;transform:translateY(60px) scale(.6)}70%{transform:scale(1.06)}100%{transform:none}}@keyframes gone{to{opacity:0;transform:scale(.6)}}@keyframes ghost{from{opacity:0;transform:scale(.9)}}
+.a-pop{animation:pop .2s cubic-bezier(.34,1.3,.64,1) both}.a-rise{animation:rise .26s cubic-bezier(.34,1.3,.64,1) both}.a-born{animation:born .38s cubic-bezier(.2,.9,.25,1.2) both}.a-gone{animation:gone .16s ease-in both}.a-ghost{animation:ghost .16s ease-out both}
+@media (prefers-reduced-motion: reduce){.a-pop,.a-rise,.a-born,.a-gone,.a-ghost{animation-duration:.01s}.chip{transition:none}}
+</style>
+</helmet>
+<div class="bw" ref="{{rootRef}}" onPointerDown="{{bgDown}}" style="position: relative; width: 1440px; height: 620px; overflow: hidden; background: radial-gradient(1000px 500px at 70% 0%, #4a2a22 0%, transparent 65%), #1a1714">
+
+  <div style="position: absolute; left: 0; top: 0; width: 1440px; height: 34px; display: flex; align-items: center; gap: 4px; padding: 0 10px; box-sizing: border-box; background: #221f1bf2; border-bottom: 1px solid #f3eee617; font-size: 13px; z-index: 10">
+    <span style="height: 28px; padding: 0 8px; display: grid; place-items: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="5" rx="1.5" fill="#f27a63"></rect><rect x="2" y="9" width="5" height="5" rx="1.5" fill="#f3eee6"></rect><rect x="9" y="9" width="5" height="5" rx="1.5" fill="#f3eee6"></rect></svg></span>
+    <span style="font-weight: 700; padding: 0 8px">Bureau</span>
+    <span style="padding: 0 8px; color: #d8d2c9">Fichier</span><span style="padding: 0 8px; color: #d8d2c9">Fenêtre</span><span style="padding: 0 8px; color: #d8d2c9">Aide</span>
+    <span style="flex: 1"></span>
+    <span style="width: 30px; height: 28px; display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f3eee6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="16" y="16" width="6" height="6" rx="1"></rect><path d="M12 8v4M5 16v-4h14v4"></path></svg></span>
+    <span style="width: 34px; height: 28px; display: grid; place-items: center"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#f3eee6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path></svg></span>
+    <span style="height: 28px; padding: 0 10px; display: grid; place-items: center; font-weight: 500">mer. 16 déc. 10:42</span>
+  </div>
+
+  <sc-if value="{{editing}}" hint-placeholder-val="{{ false }}">
+    <div class="a-ghost" style="position: absolute; left: {{zoneX}}px; top: 1px; width: {{zoneW}}px; height: 32px; border-radius: 10px; border: 1px dashed #f27a6399; z-index: 10; pointer-events: none"></div>
+  </sc-if>
+  <sc-if value="{{ghostOn}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: {{ghostX}}px; top: 3px; width: {{ghostW}}px; height: 28px; border-radius: 8px; border: 2px solid #f27a63; background: #f27a631f; box-sizing: border-box; z-index: 11; pointer-events: none; transition: left .22s cubic-bezier(.34,1.3,.64,1)"></div>
+  </sc-if>
+
+  <sc-for list="{{chips}}" as="c" hint-placeholder-count="2">
+    <div class="chip {{c.cls}}" onPointerDown="{{c.down}}" style="left: {{c.x}}px; width: {{c.w}}px; z-index: {{c.z}}; font-size: 12px">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{c.ink}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="{{c.glyph}}"></path></svg>
+      <span style="flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.text}}</span>
+      <sc-if value="{{c.x2}}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{c.remove}}" aria-label="Retirer {{c.name}}" style="position: absolute; right: -7px; top: -7px; width: 18px; height: 18px; padding: 0; border: 1px solid #f3eee62b; border-radius: 50%; background: #35312d; display: grid; place-items: center"><svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8"><path d="M1.5 1.5l5 5M6.5 1.5l-5 5" stroke="#f3eee6" stroke-width="1.3"></path></svg></button>
+      </sc-if>
+    </div>
+  </sc-for>
+
+  <sc-if value="{{menuOn}}" hint-placeholder-val="{{ false }}">
+    <div class="a-pop" style="position: absolute; left: {{menuX}}px; top: 40px; width: 260px; z-index: 20; padding: 6px; box-sizing: border-box; background: #2c2924; border: 1px solid #f3eee62b; border-radius: 12px; box-shadow: 0 20px 40px -12px #000b; transform-origin: 40px 0; display: flex; flex-direction: column; gap: 2px">
+      <div style="padding: 6px 10px 8px; display: flex; align-items: center; gap: 10px"><span style="width: 28px; height: 28px; border-radius: 8px; background: #35312d; display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f3eee6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{menuGlyph}}"></path></svg></span><span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">{{menuName}}</span><span style="font-size: 12px; color: #a09a93">{{menuPlace}}</span></span></div>
+      <div style="height: 1px; background: #f3eee617; margin: 0 6px 4px"></div>
+      <button class="mi" onClick="{{closeMenu}}"><span>Réglages du widget…</span></button>
+      <button class="mi" onClick="{{startEdit}}"><span>Modifier la barre…</span></button>
+      <div style="height: 1px; background: #f3eee617; margin: 4px 6px"></div>
+      <button class="mi" onClick="{{removeMenu}}" style="color: #ff9b8a"><span>Retirer de la barre</span></button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{editing}}" hint-placeholder-val="{{ false }}">
+    <div class="a-rise" style="position: absolute; left: 400px; top: 48px; width: 640px; z-index: 15; padding: 16px 18px; box-sizing: border-box; background: #2c2924; border: 1px solid #f3eee62b; border-radius: 16px; box-shadow: 0 24px 50px -14px #000c; transform-origin: 320px 0; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Modifier la barre</span><span style="font-size: 12px; color: #a09a93">Glissez un widget dans la barre pour le déplacer, × pour le retirer.</span></span><button onClick="{{endEdit}}" style="height: 32px; padding: 0 16px; border: 0; border-radius: 8px; background: #f27a63; color: #250e0a; font-size: 13px; font-weight: 600">Terminé</button></div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{tray}}" as="t" hint-placeholder-count="2">
+          <button class="add" onClick="{{t.add}}" style="height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 1px solid #f3eee617; border-radius: 12px; background: #221f1b; text-align: left">
+            <span style="width: 32px; height: 32px; border-radius: 9px; background: #35312d; display: grid; place-items: center; flex: none"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f3eee6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.glyph}}"></path></svg></span>
+            <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">{{t.name}}</span><span style="font-size: 12px; color: #a09a93">{{t.hint}}</span></span>
+            <span style="font-size: 18px; color: #f27a63; font-weight: 600">+</span>
+          </button>
+        </sc-for>
+        <sc-if value="{{trayEmpty}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #a09a93; padding: 8px 0">Tous les widgets sont déjà dans la barre.</span></sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <div style="position: absolute; left: 0; bottom: 0; width: 1440px; box-sizing: border-box; padding: 20px 28px; display: flex; gap: 32px; align-items: flex-end; background: #191612; border-top: 1px solid #f3eee62b">
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+      <div style="font-size: 18px; font-weight: 600">Les widgets de la barre se règlent dans la barre</div>
+      <div style="font-size: 14px; color: #a09a93; line-height: 1.5; max-width: 860px">Clic sur un widget : son menu, avec ses réglages, « Modifier la barre… » et « Retirer ». Le tiroir de « Modifier la barre… » sert à tout ranger : on glisse les widgets, la place visée est encadrée comme l’aimantation des fenêtres, et on ajoute ceux qui manquent. Les flèches de la page Barre du haut disparaissent.</div>
+    </div>
+    <button onClick="{{reset}}" style="height: 36px; padding: 0 14px; border: 1px solid #f3eee62b; border-radius: 9px; background: transparent; font-size: 13px; font-weight: 500">Remettre à zéro</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":620}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { order: ['music', 'system'], menu: null, editing: false, drag: null, born: null, gone: null };
+    this.onMove = this.onMove.bind(this); this.onUp = this.onUp.bind(this);
+  }
+  componentDidMount() { window.addEventListener('pointermove', this.onMove); window.addEventListener('pointerup', this.onUp); }
+  componentWillUnmount() { window.removeEventListener('pointermove', this.onMove); window.removeEventListener('pointerup', this.onUp); }
+  kinds() { return {
+    music: { name: 'Musique', w: 210, text: 'Marée basse · Quai Nord', hint: 'Ce qui joue, masqué sinon', ink: '#f27a63', glyph: 'M9 18V6l10-2v12M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM19 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0z' },
+    system: { name: 'Système', w: 150, text: 'CPU 12 %  RAM 41 %', hint: 'Processeur et mémoire', ink: '#f3eee6', glyph: 'M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4' },
+    network: { name: 'Réseau', w: 150, text: '↓ 4,2  ↑ 0,3 Mo/s', hint: 'Débit montant et descendant', ink: '#f3eee6', glyph: 'M7 4v14M4 15l3 3 3-3M17 20V6M14 9l3-3 3 3' },
+    aircraft: { name: 'Avions', w: 130, text: '2 au-dessus', hint: 'Les avions qui passent au-dessus', ink: '#f3eee6', glyph: 'M21 15.5v-2l-8-5V4a1 1 0 0 0-2 0v4.5l-8 5v2l8-2.5V18l-2 1.5V21l3-1 3 1v-1.5L13 18v-5z' }
+  }; }
+  layout(order) {
+    const K = this.kinds(), gap = 8, total = order.reduce((a, k) => a + K[k].w, 0) + gap * Math.max(0, order.length - 1);
+    let x = Math.round(720 - total / 2); const pos = {};
+    order.forEach(k => { pos[k] = x; x += K[k].w + gap; });
+    return { pos, start: Math.round(720 - total / 2), total };
+  }
+  local(e) { const el = this.root || document.querySelector('.bw'); const r = el.getBoundingClientRect(); return (e.clientX - r.left) / (r.width / 1440); }
+  down(e, k) {
+    if (e.button !== 0 || (e.target.closest && e.target.closest('button'))) return;
+    e.stopPropagation();
+    if (!this.state.editing) { this.setState({ menu: this.state.menu === k ? null : k }); return; }
+    const x = this.local(e), L = this.layout(this.state.order);
+    this.d = { k, off: x - L.pos[k] }; this.setState({ drag: { k, x: L.pos[k] } });
+  }
+  onMove(e) {
+    if (!this.d) return; const K = this.kinds(), x = this.local(e) - this.d.off, k = this.d.k;
+    const others = this.state.order.filter(o => o !== k), mid = x + K[k].w / 2;
+    const L = this.layout(this.state.order);
+    let i = others.findIndex(o => mid < L.pos[o] + K[o].w / 2); if (i < 0) i = others.length;
+    const order = others.slice(0, i).concat([k], others.slice(i));
+    this.setState({ drag: { k, x }, order });
+  }
+  onUp() { if (!this.d) return; this.d = null; this.setState({ drag: null }); }
+  move(k, dir) { const o = this.state.order.slice(), i = o.indexOf(k), j = i + dir; if (j < 0 || j >= o.length) return; o[i] = o[j]; o[j] = k; this.setState({ order: o }); }
+  remove(k) { this.setState({ gone: k, menu: null }); setTimeout(() => this.setState(s => ({ order: s.order.filter(o => o !== k), gone: null })), 170); }
+  add(k) { this.setState(s => ({ order: s.order.concat([k]), born: k })); setTimeout(() => this.setState({ born: null }), 420); }
+  renderVals() {
+    const s = this.state, K = this.kinds(), L = this.layout(s.order);
+    const m = s.menu, mi = m ? s.order.indexOf(m) : -1;
+    return {
+      rootRef: el => { this.root = el; },
+      editing: s.editing, zoneW: Math.max(L.total, 320) + 24, zoneX: Math.round(720 - (Math.max(L.total, 320) + 24) / 2),
+      ghostOn: !!s.drag, ghostX: s.drag ? L.pos[s.drag.k] : 0, ghostW: s.drag ? K[s.drag.k].w : 0,
+      chips: s.order.map(k => {
+        const dragging = s.drag && s.drag.k === k;
+        return Object.assign({}, K[k], { x: dragging ? Math.round(s.drag.x) : L.pos[k], z: dragging ? 12 : 11, x2: s.editing,
+          cls: [s.editing ? 'edit' : '', dragging ? 'drag' : '', m === k ? 'on' : '', s.born === k ? 'a-born' : '', s.gone === k ? 'a-gone' : ''].join(' '),
+          down: e => this.down(e, k), remove: () => this.remove(k) });
+      }),
+      menuOn: !!m && !s.editing, menuX: m ? Math.max(10, L.pos[m]) : 0, menuName: m ? K[m].name : '', menuGlyph: m ? K[m].glyph : '',
+      menuPlace: m ? K[m].hint : '', leftOff: mi <= 0, rightOff: mi === s.order.length - 1,
+      moveL: () => this.move(m, -1), moveR: () => this.move(m, 1), closeMenu: () => this.setState({ menu: null }),
+      removeMenu: () => this.remove(m), startEdit: () => this.setState({ editing: true, menu: null }), endEdit: () => this.setState({ editing: false }),
+      tray: Object.keys(K).filter(k => !s.order.includes(k)).map(k => Object.assign({}, K[k], { add: () => this.add(k) })),
+      trayEmpty: Object.keys(K).every(k => s.order.includes(k)),
+      bgDown: e => { if (!e.target.closest || !e.target.closest('button, .chip, .a-pop, .a-rise')) this.setState({ menu: null }); },
+      reset: () => this.setState({ order: ['music', 'system'], menu: null, editing: false, drag: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

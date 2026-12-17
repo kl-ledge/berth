@@ -7,7 +7,7 @@
 //!
 //! Here: the snapshot, the settings window, start with Windows, quitting, and looking
 //! for and installing Berth's own update. The tiles are
-//! in [`widgets`], the context menus in [`menu`], the bar in [`bar`], its panel window in [`panel`], the control center in
+//! in [`widgets`], the context menus in [`menu`], the widget gallery in [`gallery`], the size pill in [`pill`], the bar in [`bar`], its panel window in [`panel`], the control center in
 //! [`control`], the dock in [`dock`], its window previews in [`preview`], the file manager
 //! in [`files`], the notification area and the active application in [`tray`], the session
 //! in [`session`], the search panel in [`search`], the window placement in [`placement`], the aircraft settings in
@@ -21,10 +21,12 @@ pub mod bar;
 pub mod control;
 pub mod dock;
 pub mod files;
+pub mod gallery;
 pub mod links;
 pub mod lol;
 pub mod menu;
 pub mod panel;
+pub mod pill;
 pub mod placement;
 pub mod preview;
 pub mod search;
@@ -40,7 +42,7 @@ use berth_core::snapshot::Snapshot;
 use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
-use crate::windows::{self, SettingsPage};
+use crate::windows::{self, SettingsJump, SettingsPage};
 use crate::{lifecycle, update};
 
 /// Returns the current snapshot, for a view's first paint.
@@ -60,11 +62,15 @@ pub async fn set_autostart(app: AppHandle, on: bool) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// Shows and focuses the settings window; on `page` when given, else a new window
-/// opens on Appearance and an open one keeps its page.
+/// Shows and focuses the settings window; on `page` when given, its target card lit when
+/// `highlight`, else a new window opens on Appearance and an open one keeps its page.
 #[tauri::command]
-pub async fn open_settings(app: AppHandle, page: Option<SettingsPage>) {
-    windows::open_settings_later(&app, page);
+pub async fn open_settings(app: AppHandle, page: Option<SettingsPage>, highlight: Option<bool>) {
+    let jump = page.map(|page| SettingsJump {
+        page,
+        highlight: highlight.unwrap_or(false),
+    });
+    windows::open_settings_later(&app, jump);
 }
 
 /// Hides the settings window; it keeps its page for the next opening.

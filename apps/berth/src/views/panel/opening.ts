@@ -15,17 +15,19 @@ export interface PanelOpening {
 }
 
 /** Every panel kind Rust knows. */
-const KINDS = new Set(["berthMenu", "appMenu", "windowMenu", "help", "tray", "control", "clock"]);
+const KINDS = new Set(["berthMenu", "appMenu", "windowMenu", "help", "tray", "control", "clock", "barWidget", "barEdit"]);
 
 /**
- * Whether `value` is a panel target: a known kind, and an index for an application menu.
+ * Whether `value` is a panel target: a known kind, an index for an application menu and a
+ * widget kind for a bar widget's menu.
  * @param value - What arrived.
  * @returns `true` for a target Rust could have sent.
  */
 function isPanelTarget(value: unknown): value is PanelTarget {
   if (typeof value !== "object" || value === null) return false;
-  const { kind, index } = value as { kind?: unknown; index?: unknown };
+  const { kind, index, widget } = value as { kind?: unknown; index?: unknown; widget?: unknown };
   if (typeof kind !== "string" || !KINDS.has(kind)) return false;
+  if (kind === "barWidget") return typeof widget === "string";
   return kind !== "appMenu" || (typeof index === "number" && Number.isInteger(index) && index >= 0);
 }
 

@@ -55,3 +55,11 @@ pub async fn close_menu(app: AppHandle) {
 pub fn popup_glass(window: tauri::WebviewWindow) -> bool {
     crate::popup::glass_on(window.label())
 }
+
+/// The calling popup's view finished the exit of leave `token`: Rust hides the popup if
+/// that leave is still the current one. Synchronous, so that Tauri runs it on the main
+/// thread, where the popups' states live.
+#[tauri::command]
+pub fn popup_out_done(app: AppHandle, window: tauri::WebviewWindow, token: u32) {
+    crate::popup::out_done(&app, window.label(), token);
+}

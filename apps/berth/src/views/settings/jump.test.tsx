@@ -1,0 +1,41 @@
+// @vitest-environment jsdom
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { HIGHLIGHT_MS, parseSettingsJump, useTargetHighlight } from "./jump";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+test("parseSettingsJump reads only the payload Rust sends", () => {
+  expect(parseSettingsJump({ page: "weather", highlight: true })).toEqual({ page: "weather", highlight: true });
+  expect(parseSettingsJump({ page: "lol", highlight: false })).toEqual({ page: "lol", highlight: false });
+  expect(parseSettingsJump("widgets")).toBeNull();
+  expect(parseSettingsJump({ page: "nowhere", highlight: true })).toBeNull();
+  expect(parseSettingsJump({ page: "dock" })).toBeNull();
+  expect(parseSettingsJump(null)).toBeNull();
+});
+
+test("a lit highlight goes out after 1.2 s and can be lit again", () => {
+  expect(HIGHLIGHT_MS).toBe(1200);
+  const { result } = renderHook(() => useTargetHighlight(true));
+  expect(result.current.lit).toBe(true);
+  act(() => void vi.advanceTimersByTime(1199));
+  expect(result.current.lit).toBe(true);
+  act(() => void vi.advanceTimersByTime(1));
+  expect(result.current.lit).toBe(false);
+  const key = result.current.key;
+  act(() => result.current.light());
+  expect(result.current.lit).toBe(true);
+  expect(result.current.key).toBe(key + 1);
+  act(() => void vi.advanceTimersByTime(1200));
+  expect(result.current.lit).toBe(false);
+});
+
+test("an unlit highlight starts out, and clear puts a lit one out at once", () => {
+  const { result } = renderHook(() => useTargetHighlight(false));
+  expect(result.current.lit).toBe(false);
+  act(() => result.current.light());
+  expect(result.current.lit).toBe(true);
+  act(() => result.current.clear());
+  expect(result.current.lit).toBe(false);
+});

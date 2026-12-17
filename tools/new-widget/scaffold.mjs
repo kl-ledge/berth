@@ -46,6 +46,8 @@ export const ${camel(id)}Manifest: WidgetManifest<${withSource ? "unknown" : "nu
   kind: "${id}",
   name: "${title(id)}", // TODO: French name shown in the gallery
   description: "À compléter.", // TODO: one French line shown in the gallery
+  glyph: "M4 4h16v16H4z", // TODO: the widget's icon, one SVG path in a 24 × 24 box
+  source: () => "À compléter.", // TODO: where the data comes from, shown under the name in the tile menu
   sizes: ["small", "wide", "large"],
   select: ${withSource ? `(s) => s.widgets["${id}"] ?? null` : "() => null"},
   Component: ${Name},

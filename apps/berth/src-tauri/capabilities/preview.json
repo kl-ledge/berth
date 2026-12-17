@@ -9,6 +9,7 @@
     "allow-get-snapshot",
     "allow-dock-icon",
     "allow-popup-glass",
+    "allow-popup-out-done",
     "allow-preview-content",
     "allow-preview-ready",
     "allow-preview-activate",

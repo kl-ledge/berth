@@ -42,6 +42,30 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("c
     for (const size of manifest.sizes) expect(["small", "wide", "large"]).toContain(size);
   });
 
+  test("declares an icon path", () => {
+    expect(manifest.glyph).toMatch(/^M[MmLlHhVvCcSsQqTtAaZz0-9 .,-]+$/);
+  });
+
+  test("names its source from the fixture", () => {
+    const source = manifest.source(fixture as unknown as Snapshot);
+    expect(typeof source).toBe("string");
+    expect(source.length).toBeGreaterThan(0);
+  });
+
+  test("owns a known settings page, if any", () => {
+    expect([undefined, "weather", "aircraft", "lol"]).toContain(manifest.settingsPage);
+  });
+
+  test("declares well-formed own entries", () => {
+    for (const entry of manifest.menu?.(fixture as unknown as Snapshot) ?? []) {
+      expect(entry.label.length).toBeGreaterThan(0);
+      if (entry.type === "choice") {
+        expect(entry.options.map((option) => option.value)).toContain(entry.value);
+        for (const option of entry.options) expect(option.label.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
   test("renders in every declared size from the fixture's data", () => {
     const data = manifest.select(fixture as unknown as Snapshot);
     for (const size of manifest.sizes) {
@@ -49,6 +73,12 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("c
       expect(view.container.firstChild).not.toBeNull();
       view.unmount();
     }
+  });
+
+  test("a widget with a bar view has a short bar line", () => {
+    expect(manifest.Bar === undefined || (typeof manifest.barHint === "string" && manifest.barHint.length > 0 && manifest.barHint.length <= 40)).toBe(
+      true,
+    );
   });
 
   test("renders its bar view, when it has one and something to show, from the fixture's data", () => {
@@ -64,4 +94,18 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("c
 
 test("music, system, network and aircraft have a bar view", () => {
   expect(barManifests().map((manifest) => manifest.kind)).toEqual(["music", "system", "network", "aircraft"]);
+});
+
+test("the bar lines read as in the mockup", () => {
+  const lines = Object.fromEntries(barManifests().map((manifest) => [manifest.kind, manifest.barHint]));
+  expect(lines).toEqual({
+    music: "Ce qui joue, masqué sinon",
+    system: "Processeur et mémoire",
+    network: "Débit montant et descendant",
+    aircraft: "Les avions qui passent au-dessus",
+  });
+});
+
+test("weather, aircraft and lol are the widgets with a settings page", () => {
+  expect(registry.filter((m) => m.settingsPage).map((m) => m.kind)).toEqual(["weather", "aircraft", "lol"]);
 });

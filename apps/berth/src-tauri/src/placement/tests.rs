@@ -1,5 +1,6 @@
 use super::front::{should_observe, FrontState};
 use super::*;
+use berth_core::motion::MotionLevel;
 
 #[test]
 fn the_window_geometry_becomes_the_core_s_window_state() {
@@ -172,4 +173,70 @@ fn a_named_screen_wins_and_a_restored_window_keeps_every_screen() {
     assert_eq!(named.len(), 1);
     assert_eq!(named[0].id, MonitorId("left".into()));
     assert_eq!(target_screens(monitors, None, &RESTORED).len(), 2);
+}
+
+/// A window gliding to the right half of the left screen, a third of the way there.
+fn mid_glide_to_the_right_half() -> (Vec<MonitorInfo>, WindowGeometry, Rect) {
+    let monitors = vec![screen("left", 0, true), screen("right", 1920, false)];
+    let mid = WindowGeometry {
+        window: (392, 100, 1216, 808),
+        frame: (400, 100, 1200, 800),
+        resizable: true,
+        maximized: false,
+    };
+    let state = window_state(&mid);
+    let place = berth_core::placement::place_frame(
+        PlaceKey::RightHalf,
+        &monitors[0],
+        &[],
+        0,
+        state.frame,
+        true,
+    );
+    let to = berth_core::placement::outer_for(place, state.window, state.frame);
+    (monitors, mid, to)
+}
+
+#[test]
+fn a_win_arrow_mid_glide_decides_as_if_the_window_stood_on_its_place() {
+    let (monitors, mid, to) = mid_glide_to_the_right_half();
+    // Read live, the half-way frame is not in the right half: the press would place it there
+    // again instead of moving on.
+    let live = step(Direction::Right, &window_state(&mid), &monitors, &[], 0).unwrap();
+    assert_eq!((live.monitor, live.key), (0, PlaceKey::RightHalf));
+    // Planned from the glide's place, it moves on to the left half of the right screen.
+    let there = aimed(mid, Some(to));
+    let planned = step(Direction::Right, &window_state(&there), &monitors, &[], 0).unwrap();
+    assert_eq!((planned.monitor, planned.key), (1, PlaceKey::LeftHalf));
+}
+
+#[test]
+fn an_aimed_window_keeps_its_invisible_borders() {
+    let (_, mid, to) = mid_glide_to_the_right_half();
+    let there = aimed(mid, Some(to));
+    assert_eq!(there.window, (to.x, to.y, to.w, to.h));
+    assert_eq!(
+        there.frame,
+        (to.x + 8, to.y, to.w - 16, to.h - 8),
+        "the frame sits inside the window by the borders it had mid-glide"
+    );
+    assert_eq!(there.resizable, mid.resizable);
+    assert_eq!(aimed(mid, None), mid);
+}
+
+#[test]
+fn a_gliding_window_sent_to_its_own_place_again_is_left_to_its_glide() {
+    let to = Rect {
+        x: 952,
+        y: 40,
+        w: 976,
+        h: 1048,
+    };
+    let other = Rect { x: 0, ..to };
+    assert_eq!(how(MotionLevel::Full, false, to, to, true), Go::Stay);
+    assert_eq!(how(MotionLevel::Full, false, to, other, true), Go::Glide);
+    assert_eq!(how(MotionLevel::Reduced, false, to, other, true), Go::Jump);
+    // A window that does not glide is moved as before, even onto its own rectangle.
+    assert_eq!(how(MotionLevel::Full, false, to, to, false), Go::Jump);
+    assert_eq!(how(MotionLevel::Full, true, to, other, false), Go::Jump);
 }

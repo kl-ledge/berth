@@ -60,7 +60,8 @@ export interface ThickSliderProps {
  * back. Once released, or when set without holding it (an assistive technology), it keeps
  * the user's value until the snapshot reaches it, or for one second if it does not (a
  * refused write), so neither a snapshot from an earlier value of the drag nor Rust's delay
- * makes the thumb jump back. Values go out at most once per frame; the last one is flushed
+ * makes the thumb jump back. It says `data-held` while held, and until its first value
+ * has landed, so the gauge follows at once instead of easing from zero. Values go out at most once per frame; the last one is flushed
  * on release and on unmount.
  * @param props - See {@link ThickSliderProps}.
  * @returns The slider.
@@ -68,6 +69,11 @@ export interface ThickSliderProps {
 export function ThickSlider({ label, labelId, describedBy, value, disabled, icon, onInput }: ThickSliderProps) {
   const [local, setLocal] = useState<Local | null>(null);
   const [held, setHeld] = useState(false);
+  // False until the first real value has landed: a snapshot not yet in, or a disabled
+  // slider, shows 0, and the value that follows must not ease up from it. The flip comes
+  // in an effect, after the commit that carries that value.
+  const [primed, setPrimed] = useState(false);
+  useEffect(() => setPrimed(!disabled), [disabled]);
   const pending = useRef<number | null>(null);
   const frame = useRef(0);
   // The latest callback, for a frame scheduled by an earlier render.
@@ -126,7 +132,7 @@ export function ThickSlider({ label, labelId, describedBy, value, disabled, icon
   };
 
   return (
-    <div className="berth-cc-slider" data-disabled={disabled} style={{ "--v": shown / 100 } as CSSProperties}>
+    <div className="berth-cc-slider" data-disabled={disabled} data-held={held || !primed} style={{ "--v": shown / 100 } as CSSProperties}>
       <span className="berth-cc-slider-icon" aria-hidden="true" data-on-fill={shown >= ICON_ON_FILL}>
         {icon}
       </span>

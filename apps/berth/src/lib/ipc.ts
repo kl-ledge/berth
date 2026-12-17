@@ -23,6 +23,11 @@ export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "
 /** Why a place search failed: the request or its answer did not go through. */
 export type SearchError = "offline";
 
+/** What comes with a settings page: `highlight` lights the page's target card (a widget menu's « Réglages de X… »). */
+export interface SettingsOpenOptions {
+  highlight?: boolean;
+}
+
 /** A page of the settings window. */
 export type SettingsPage = "appearance" | "topbar" | "dock" | "widgets" | "weather" | "aircraft" | "lol" | "windows" | "general" | "about";
 
@@ -34,6 +39,21 @@ export interface CardSize {
   /** Width of the card. */
   width: number;
   /** Height of the card. */
+  height: number;
+}
+
+/** Where the widget gallery opens: the screen of a tile, or a screen by its id (a bar's). */
+export type GalleryAt = { kind: "tile"; id: number } | { kind: "monitor"; id: string };
+
+/** A rectangle of a view, in logical pixels from the window's top-left. */
+export interface CardRect {
+  /** Left edge. */
+  x: number;
+  /** Top edge. */
+  y: number;
+  /** Width. */
+  width: number;
+  /** Height. */
   height: number;
 }
 
@@ -96,6 +116,8 @@ export interface PreviewWindow {
 export interface PreviewContent {
   /** The opening this content is for; {@link intents.previewReady} sends it back. */
   opening: number;
+  /** The hover this content is for: the same while the panel stays on one app, so a refreshed content does not enter again. */
+  session: number;
   /** The application's name. */
   name: string;
   /** The application's icon, for {@link intents.dockIcon}. */
@@ -209,10 +231,12 @@ export const intents = {
   getSnapshot: () => invoke<unknown>("get_snapshot") as Promise<Snapshot>,
   /** Starts dragging tile `id` with the cursor. */
   grab: (id: number) => invoke<void>("widget_grab", { id }),
-  /** Adds a tile at the first free cell; resolves to its id. */
-  add: (kind: WidgetKind, size: WidgetSize) => invoke<number>("widget_add", { kind, size }),
   /** Removes tile `id`. */
   remove: (id: number) => invoke<void>("widget_remove", { id }),
+  /** Duplicates tile `id` (same kind and size, on its screen); resolves to the copy's id, which flies in from the original. */
+  duplicate: (id: number) => invoke<number>("widget_duplicate", { id }),
+  /** Says tile `id`'s view is drawn and listens: Rust shows a flying tile and lets it take off. */
+  tileDrawn: (id: number) => invoke<void>("tile_drawn", { id }),
   /** Changes the size of tile `id`. */
   resize: (id: number, size: WidgetSize) => invoke<void>("widget_resize", { id, size }),
   /** Locks or unlocks the layout. */
@@ -233,9 +257,10 @@ export const intents = {
   widgetAction: (kind: string, tile: number, name: string, payload: unknown) => invoke<unknown>("widget_action", { kind, tile, name, payload }),
   /**
    * Shows and focuses the settings window. With `page`, on that page; without, a new
-   * window opens on Appearance and an open one keeps its page.
+   * window opens on Appearance and an open one keeps its page. `options.highlight` lights the page's target card.
    */
-  openSettings: (page?: SettingsPage) => invoke<void>("open_settings", { page }),
+  openSettings: (page?: SettingsPage, options?: SettingsOpenOptions) =>
+    invoke<void>("open_settings", options?.highlight ? { page, highlight: true } : { page }),
   /** Hides the settings window, which keeps its page. */
   closeSettings: () => invoke<void>("close_settings"),
   /** Quits Berth. */
@@ -263,6 +288,28 @@ export const intents = {
   showMenu: (target: MenuTarget, card: CardSize) => invoke<void>("show_menu", { target, card }),
   /** Hides the menu window. */
   closeMenu: () => invoke<void>("close_menu"),
+  /**
+   * Opens the widget gallery above the dock of the screen `at` names (a tile's, a bar's);
+   * without `at`, of the screen under the calling window. Rejects with {@link Refusal}
+   * `"unknownInstance"` for a tile that is not shown.
+   */
+  openWidgetGallery: (at?: GalleryAt) => invoke<void>("open_widget_gallery", at ? { at } : {}),
+  /** Fits the gallery window to `card` above the dock and shows it, once the view has drawn opening `count`. */
+  showGallery: (count: number, card: CardSize) => invoke<void>("show_gallery", { count, card }),
+  /** Closes the gallery, handing the foreground back to the window that had it. */
+  closeGallery: () => invoke<void>("close_gallery"),
+  /** The pointer entered (`over`) or left tile `id`: its size pill shows 300 ms after an entry, and hides 250 ms after the pointer left the tile and the pill. */
+  sizePillHover: (id: number, over: boolean) => invoke<void>("size_pill_hover", { id, over }),
+  /** The pointer entered (`over`) or left the size pill, which stays while the pointer is on it. */
+  sizePillPointer: (over: boolean) => invoke<void>("size_pill_pointer", { over }),
+  /** Fits the size pill to `card` on tile `id`'s bottom edge and shows it without activating it, once the view has drawn opening `count`. */
+  showSizePill: (id: number, count: number, card: CardSize) => invoke<void>("show_size_pill", { id, count, card }),
+  /**
+   * Adds a widget of `kind` at 1×1 on the gallery's screen, flying from `card` (its card in
+   * the gallery); the gallery then closes. Rejects with {@link Refusal} `"noRoom"` when the
+   * screen is full, and the gallery stays.
+   */
+  galleryAdd: (kind: WidgetKind, card: CardRect) => invoke<number>("gallery_add", { kind, card }),
   /**
    * Opens the panel window on `target` under the bar of `monitor`, its card's left edge
    * `anchorX` logical px from the bar's left edge (the strip's zoom included, as
@@ -423,6 +470,8 @@ export const intents = {
   searchGlass: () => invoke<boolean>("search_glass"),
   /** Whether Windows' glass is behind the calling popup window (the menu, the dock's preview, the bar's panel) now. */
   popupGlass: () => invoke<boolean>("popup_glass"),
+  /** Says the popup's exit, asked by `berth://popup-out` with this `token`, is played: Rust hides the window. */
+  popupOutDone: (token: number) => invoke<void>("popup_out_done", { token }),
   /** The application icon `id` of a result as a data URL, or `null` when there is none. */
   searchIcon: (id: string) => invoke<string | null>("search_icon", { id }),
   /** Turns the Alt+Space hotkey of the search on or off. */

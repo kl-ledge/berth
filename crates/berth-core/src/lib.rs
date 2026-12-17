@@ -16,6 +16,7 @@ pub mod layout;
 pub mod lol;
 pub mod media;
 pub mod meters;
+pub mod motion;
 pub mod placement;
 pub mod publish_gate;
 pub mod search;

@@ -9,8 +9,11 @@ export const networkManifest: WidgetManifest<NetworkData | null> = {
   name: "Réseau",
   description: "Débit descendant et montant de la connexion, chaque seconde.",
   sizes: ["small", "wide"],
+  glyph: "M7 4v14M4 15l3 3 3-3M17 20V6M14 9l3-3 3 3",
+  source: () => "Connexion active",
   select: (snapshot) => parseNetwork(snapshot.widgets.network),
   parse: parseNetwork,
   Component: Network,
   Bar: NetworkBar,
+  barHint: "Débit montant et descendant",
 };

@@ -13,7 +13,7 @@ crates/berth-core/     state, settings, layout, weather, aircraft and League cli
 crates/berth-shell/    Win32 behind a safe API. Empty on other platforms. All `unsafe` lives here.
 apps/berth/src-tauri/  the app crate `berth`: windows, thin Tauri commands, the HTTP clients (weather, aircraft, self-update, and the League client on 127.0.0.1).
   src/sources/         one Rust data source per widget kind (trait `Source`, registered in `mod.rs`).
-apps/berth/src/        React views: tile, menu, settings.
+apps/berth/src/        React views: tile, menu, pill, gallery, settings.
 packages/widgets/      one folder per widget plus the registry. No Tauri imports.
 docs/                  spec, lot plan, ADRs, mockups, acceptance notes (recette/).
 tools/new-widget/      `pnpm new-widget <id> [--source]`: widget skeleton and its tests (`node --test`).
@@ -85,7 +85,7 @@ The root `package.json` scripts are `new-widget`, `release-version`, `format` an
 These boundaries are already how the code is split. Do not blur them.
 
 1. One process owns the truth. React state is a rendering of the snapshot, not a second model.
-2. Data flows one way. Rust publishes a snapshot (`berth://snapshot`, also `get_snapshot`). The view sends an intent (`widget_add`, `set_locked`, …) through `apps/berth/src/lib/ipc.ts`.
+2. Data flows one way. Rust publishes a snapshot (`berth://snapshot`, also `get_snapshot`). The view sends an intent (`widget_remove`, `set_locked`, …) through `apps/berth/src/lib/ipc.ts`.
 3. `unsafe` and Win32 stay in `berth-shell`, behind a safe API. Nowhere else.
 4. `berth-core` must stay free of Windows, Tauri, and the network. It is tested on Linux.
 5. A Tauri command validates, calls the core (usually `app::intent`), and returns. No layout or policy inside the command.
@@ -106,7 +106,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 - Rust: `//!` on every module (what it is for, and what it refuses to do). `///` on every public item. `# Errors`, `# Panics`, and `# Safety` when they apply. `#![warn(missing_docs)]` in each crate. `thiserror` for error enums. `serde(rename_all = "camelCase")` on the wire; Rust stays snake_case. Size and surface enums use lowercase serde names (`"small"`, `"opaque"`).
 - TypeScript: Prettier decides the layout (run `pnpm format`), ES modules, `type: "module"`. TSDoc on exports (typedoc fails the build on an undocumented export). `@param` / `@returns` where there are parameters. `@example` is required by the project rule for a widget-facing API; the only one today is `packages/widgets/src/actions.ts`. ESLint checks TSDoc syntax, not the presence of `@example`.
 - A comment says why. A Windows constraint cites the measurement or the docs (the existing style is a Learn URL or an ADR). No paraphrasing comments, no commented-out code, no banner comments, no `TODO` without a ticket.
-- An architecture decision goes to `docs/adr/NNNN-english-title.md` (context, decision, consequences). The next number is 0018. Keep ADRs in English, like the ones already there.
+- An architecture decision goes to `docs/adr/NNNN-english-title.md` (context, decision, consequences). The next number is 0019. Keep ADRs in English, like the ones already there.
 - Each crate and package already has a short `README.md`. Update it when the public interface changes.
 - User-visible French is inline. There is no i18n catalog. `index.html` is `lang="fr"`. Weather labels also live in Rust: `berth-core::weather::sky_label`. `crates/berth-core/tests/fixtures/sky-labels.json` holds them, written by a Rust test and compared with `SKY_LABEL` by Vitest.
 

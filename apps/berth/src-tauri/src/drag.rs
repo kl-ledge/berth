@@ -27,6 +27,12 @@ pub fn grab(app: &AppHandle, id: InstanceId) -> Result<(), Refusal> {
         .state::<Tiles>()
         .handle(id)
         .ok_or(Refusal::UnknownInstance)?;
+    // Before the cursor takes the tile: a glide's next step would pull it back, and the
+    // size pill would stay behind.
+    crate::windows::later(app, "drag", move |app| {
+        crate::windows::glide::stop(app, id);
+        crate::pill::dismiss(app);
+    });
     let app = app.clone();
     berth_shell::follow_cursor(handle, move |top_left| dropped(&app, id, handle, top_left));
     Ok(())

@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { MenuEntry, WidgetSettingsPage } from "./menu";
 import type { Snapshot, WidgetKind, WidgetSize } from "./snapshot";
 
 /** What a widget component receives. */
@@ -26,6 +27,14 @@ export interface WidgetManifest<D = unknown> {
   name: string;
   /** One-line description shown in the gallery. */
   description: string;
+  /** The widget's icon: one SVG path in a 24 × 24 box, drawn stroked (1.8). */
+  glyph: string;
+  /** The menu header's line: where the widget's data comes from. */
+  source(snapshot: Snapshot): string;
+  /** The widget's page of Réglages; absent: no « Réglages de <nom>… » entry. */
+  settingsPage?: WidgetSettingsPage;
+  /** The widget's own menu section, shown before the app's « Afficher dans la barre ». */
+  menu?(snapshot: Snapshot): readonly MenuEntry[];
   /** Sizes the widget supports. */
   sizes: readonly WidgetSize[];
   /** Picks the data this widget renders from the snapshot. */
@@ -39,6 +48,8 @@ export interface WidgetManifest<D = unknown> {
    * a tile of the widget is placed.
    */
   Bar?: ComponentType<BarWidgetProps<D>>;
+  /** One short line for the bar's widget menu and the bar editor; required with `Bar`. */
+  barHint?: string;
   /**
    * Whether the bar view has nothing to show for `data`; the bar then leaves the widget
    * out, separator included, until it has. Absent: always shown.

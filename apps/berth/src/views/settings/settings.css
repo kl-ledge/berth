@@ -1,11 +1,14 @@
-/* The settings window, after docs/mockups/berth-proto.dc.html (dark) and
-   berth-proto-clair.dc.html (light): card 780 × 500, sidebar 208, groups radius 12. */
+/* The settings window, after docs/mockups/motion-menus/Reglages.dc.html: card 1200 × 800,
+   a 48 px title bar over a 480 px left column (preview, help, part list) and the page pane;
+   the pages' head and cards of rows are in page.css. */
 :root[data-theme="dark"] {
   --set-group: #f3eee60a;
+  --set-wall: radial-gradient(400px 260px at 80% 10%, #4a2a22 0%, transparent 70%), #1a1714;
 }
 
 :root[data-theme="light"] {
   --set-group: #251e1408;
+  --set-wall: radial-gradient(400px 260px at 80% 10%, #f2c7b6 0%, transparent 70%), #e8ded2;
 }
 
 .berth-settings {
@@ -13,18 +16,19 @@
   inset: 0;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: 208px minmax(0, 1fr);
-  border-radius: 16px;
+  grid-template-rows: 48px minmax(0, 1fr);
+  grid-template-columns: 480px minmax(0, 1fr);
+  border-radius: 14px;
   overflow: hidden;
-  background: var(--at-card);
+  background: var(--at-pane);
   border: 1px solid var(--at-line2);
 }
 
 /* Surfaces (ADR 0004): the settings window wears the « Transparence » glass as the popups
    do (Rust's `popup.rs`). While Rust reports it on (`data-glass`), the window is the card
-   alone at DWM's 8 px corner, and the card wears the tiles' fill; the sidebar becomes a wash
-   of the ink over it instead of the solid pane, and the groups are washes already
-   (`--set-group`). Without the glass the card stays as it was. */
+   alone at DWM's 8 px corner, and the card wears the tiles' fill; the title bar, the left column
+   and the search become washes of the ink over it instead of solid fills, and the groups
+   (page.css) wear `--set-group`. Without the glass the card stays as it was. */
 .berth-settings[data-glass="on"] {
   border-radius: var(--glass-radius, 8px);
 }
@@ -33,14 +37,19 @@
   background: var(--translucent-fill);
 }
 
-:root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-set-side {
+:root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-set-title,
+:root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-set-left {
   background: color-mix(in oklab, var(--at-ink) 4%, transparent);
+}
+
+:root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-set-search {
+  background: color-mix(in oklab, var(--at-ink) 6%, transparent);
 }
 
 /* Transparency effects off: DWM draws the acrylic's flat colour, the card its full base. */
 @media (prefers-reduced-transparency: reduce) {
   :root[data-surface="translucent"] .berth-settings[data-glass="on"] {
-    background: var(--at-card);
+    background: var(--at-pane);
   }
 }
 
@@ -60,223 +69,174 @@
   outline-offset: 2px;
 }
 
-.berth-set-side {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 14px 10px;
-  background: var(--at-pane);
-  border-right: 1px solid var(--at-line2);
-}
-
-.berth-set-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 8px 14px;
-  font-weight: 600;
-}
-
-.berth-set-side nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .berth-logo {
   flex: none;
   fill: var(--at-coral);
 }
 
-.berth-nv {
+/* Title bar: brand, centred search, window buttons. Only the brand and the grip drag the window. */
+.berth-set-title {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 380px 1fr;
+  align-items: center;
+  background: var(--at-side);
+  border-bottom: 1px solid var(--at-line);
+}
+
+.berth-set-brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  height: 34px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  text-align: left;
+  align-self: stretch;
+  padding-left: 16px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.berth-nv:hover {
-  background: var(--at-wash);
+.berth-set-search {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 380px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--at-well);
+  border: 1px solid var(--at-line);
 }
 
-.berth-nv svg,
-.berth-set-close svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.berth-nv svg {
+.berth-set-search svg {
   flex: none;
-  stroke-width: 1.8;
+  fill: none;
+  stroke: var(--at-ink2);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.berth-set-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--at-ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.berth-set-search input::placeholder {
   color: var(--at-ink2);
 }
 
-.berth-nv[aria-current="page"] {
-  background: color-mix(in oklab, var(--at-coral) 18%, transparent);
-  font-weight: 500;
+/* No native blue « × »: Escape empties the field. */
+.berth-set-search input::-webkit-search-cancel-button {
+  appearance: none;
 }
 
-.berth-nv[aria-current="page"] svg {
-  color: var(--at-coral);
+/* The ring goes round the whole field, not the bare input inside it. */
+.berth-settings .berth-set-search input:focus-visible {
+  outline: 0;
 }
 
-.berth-set-main {
-  position: relative;
+.berth-set-search:focus-within {
+  outline: 2px solid var(--at-coral);
+  outline-offset: 2px;
+}
+
+.berth-set-controls {
   display: flex;
-  flex-direction: column;
-  min-height: 0;
+  align-self: stretch;
 }
 
-.berth-set-close {
-  position: absolute;
-  right: 10px;
-  top: 10px;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  height: 24px;
-  padding: 0 8px;
+.berth-set-grip {
+  flex: 1;
+}
+
+.berth-set-winbtn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 48px;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
   background: none;
 }
 
-.berth-set-close svg {
-  stroke-width: 2;
+.berth-settings .berth-set-winbtn {
+  color: var(--at-ink2);
 }
 
-.berth-set-close:hover {
+.berth-set-winbtn svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+.berth-set-winbtn:hover {
   background: color-mix(in oklab, var(--at-ink) 8%, transparent);
 }
 
-.berth-set-head {
-  flex: none;
-  padding: 22px 26px 14px;
-}
-
-.berth-set-head h1 {
-  margin: 0;
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.berth-set-head p,
-.berth-caption,
-.berth-row-desc {
-  margin: 0;
-  color: var(--at-ink2);
-}
-
-.berth-set-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+/* Left column: the preview, its help line and the part list. Scrolls on a small work area. */
+.berth-set-left {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  /* 2 px on top keep the coral ring of a selected card inside the scroll box. */
-  padding: 2px 26px 22px;
-  /* WebView2 draws a light classic scrollbar otherwise. */
+  min-height: 0;
+  padding: 20px;
+  overflow-y: auto;
+  background: var(--at-side);
+  border-right: 1px solid var(--at-line);
   scrollbar-width: thin;
   scrollbar-color: var(--at-line3) transparent;
 }
 
-.berth-caption,
-.berth-row-desc {
+.berth-set-left .berth-pv {
+  flex: none;
+}
+
+.berth-set-help {
+  margin: -8px 0 0;
   font-size: 12px;
-}
-
-.berth-row-desc {
-  display: block;
-}
-
-.berth-row-desc:empty {
-  display: none;
-}
-
-.berth-group {
-  border-radius: 12px;
-  background: var(--set-group);
-  border: 1px solid var(--at-line2);
-}
-
-.berth-row {
-  box-sizing: border-box;
-  padding: 12px 14px;
-}
-
-.berth-row + .berth-row {
-  border-top: 1px solid var(--at-line2);
-}
-
-.berth-row-label {
-  display: block;
-}
-
-/* « Configuration » under Widgets: one smaller, indented entry per widget that has settings. */
-.berth-nv-section {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 6px 10px 2px 30px;
-  border: 0;
-  background: none;
-  text-align: left;
-  font: inherit;
-  font-size: 11px;
-  line-height: 16px;
-  letter-spacing: 0.02em;
   color: var(--at-ink2);
 }
 
-.berth-nv-section:hover {
-  color: var(--at-ink);
+/* Page pane: scrolls, and the page in it enters again at each change (keyed by page). */
+.berth-set-main {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 28px 32px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--at-line3) transparent;
 }
 
-.berth-nv-chevron {
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.berth-set-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.berth-nv-section[aria-expanded="true"] .berth-nv-chevron {
-  transform: rotate(90deg);
+[data-motion="full"] .berth-set-pane {
+  animation: berth-pane-in 220ms var(--ease-out-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
 }
 
-/* Movement only under the « full » motion setting; otherwise the chevron turns instantly. */
-[data-motion="full"] .berth-nv-chevron {
-  transition: transform 160ms ease;
+@keyframes berth-pane-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
 }
 
-#berth-nv-config[hidden] {
-  display: none;
+[data-motion="reduced"] .berth-set-pane {
+  animation: berth-pane-fade var(--dur-fade, 150ms) ease-out both;
 }
 
-.berth-nv-sub {
-  height: 30px;
-  padding-left: 30px;
-  font-size: 13px;
-}
-
-.berth-nv-sub svg {
-  width: 14px;
-  height: 14px;
-}
-
-.berth-nv-sub + .berth-nv:not(.berth-nv-sub) {
-  margin-top: 6px;
+@keyframes berth-pane-fade {
+  from {
+    opacity: 0;
+  }
 }

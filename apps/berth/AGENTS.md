@@ -15,6 +15,8 @@ Adding a command means all of:
 3. a permission in `capabilities/default.json`, or in `capabilities/settings.json` when tiles must not have it (`close_settings`, `core:window:allow-start-dragging`);
 4. a method on `intents` in `src/lib/ipc.ts`.
 
+Some windows have a capability file of their own besides `default.json`: `capabilities/tile.json` (`tile-*`: `tile_drawn`, `size_pill_hover`), `tile-menu.json` (the menu window: `widget_duplicate`, `open_widget_gallery`, `set_lol_queue`), `gallery.json` (the gallery window) and `pill.json` (the size pill window). A command only the tiles may call goes in `tile.json`, one only the menu window may call in `tile-menu.json`; `every_registered_command_is_allowed_and_granted` fails when a command is granted to none.
+
 `cargo test -p berth` does not compile on Linux (Tauri asks for `gdk-3.0`, and this crate calls Windows-only `berth-shell` APIs with no `cfg` gate). Run it with `tools/win/berth-win cargo test -p berth`. The unit tests already in `front/`, `menu/opening.rs`, `media/throttle.rs`, and `startup.rs` are part of that Windows run; do not delete them because Linux could not execute them.
 
 Network stays in `weather_http.rs`, `aircraft_http.rs` and `lol_http.rs` (the last one only to 127.0.0.1, the League client). Do not give the webview its own HTTP access; CSP forbids it (`tauri.conf.json`).
@@ -29,7 +31,7 @@ User-visible strings are French, as in `ContextMenu.tsx` and the settings pages.
 
 Widgets are imported from `@berth/widgets`. Pass `WidgetActionsContext` from the host. Do not reach into a widget folder for a private component.
 
-Settings pages talk to Rust only through `intents` (see `views/settings/pages/send.ts`). The settings title and page titles carry `data-tauri-drag-region`; other surfaces do not.
+Settings pages talk to Rust only through `intents` (see `views/settings/pages/send.ts`). The title bar's brand and empty cells and the page titles carry `data-tauri-drag-region`; the search field and window buttons never sit inside one. Other surfaces have none.
 
 ## Commands that run here
 

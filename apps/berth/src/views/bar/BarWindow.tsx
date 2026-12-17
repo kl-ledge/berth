@@ -39,17 +39,19 @@ export function BarWindow() {
   const [monitor] = useState(() => new URLSearchParams(window.location.search).get("monitor"));
   const panel = useBarPanel(monitor, snapshot?.bar.panel);
   const pct = snapshot?.settings.barPct ?? DEFAULT_BAR_PCT;
+  // The editor's zone shows even with no widget, so the strip keeps its centre for it.
+  const editing = panel.open?.kind === "barEdit";
   return (
     <div
       className="berth-bar"
       data-glass={glass ? "on" : undefined}
-      data-widgets={snapshot && shownBarWidgets(snapshot).length > 0 ? "on" : undefined}
+      data-widgets={snapshot && (editing || shownBarWidgets(snapshot).length > 0) ? "on" : undefined}
       style={{ zoom: pct / 100 }}
     >
       {snapshot ? (
         <>
           <LeftMenus app={snapshot.bar.app} pct={pct} panel={panel} />
-          <BarWidgets snapshot={snapshot} />
+          <BarWidgets snapshot={snapshot} editing={editing} zoom={pct / 100} panel={panel} />
           <div className="berth-bar-group">
             <Tray tray={snapshot.bar.tray} pct={pct} panel={panel} />
             <span className="berth-bar-rule" aria-hidden="true" />

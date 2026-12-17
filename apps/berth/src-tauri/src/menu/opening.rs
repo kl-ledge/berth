@@ -57,6 +57,11 @@ impl Opening {
         }
     }
 
+    /// Whether a tile's menu is being opened or is open: the size pill stays away meanwhile.
+    pub fn on_tile(&self) -> bool {
+        matches!(&self.pending, Some((MenuTarget::Tile { .. }, _)))
+    }
+
     /// Ends the opening by a choice in the menu (or Escape, or a press on a tile); returns
     /// the window to hand the foreground back to. Only while `menu_in_front`: a window
     /// that took the foreground meanwhile (the settings opened by « Réglages… ») keeps it.
@@ -153,6 +158,21 @@ mod tests {
         o.open(tile(1), A, None);
         assert!(o.lost_focus(false));
         assert_eq!(o.show(&tile(1)), Show::Nothing);
+    }
+
+    #[test]
+    fn a_tile_menu_holds_the_tiles_until_its_opening_ends() {
+        let mut o = Opening::default();
+        assert!(!o.on_tile());
+        o.open(tile(1), A, None);
+        assert!(o.on_tile());
+        o.close(true);
+        assert!(!o.on_tile());
+        o.open(tile(1), A, None);
+        assert!(o.lost_focus(false));
+        assert!(!o.on_tile());
+        o.open(MenuTarget::DockBackground, A, None);
+        assert!(!o.on_tile());
     }
 
     #[test]

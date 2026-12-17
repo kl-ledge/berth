@@ -32,7 +32,8 @@ use berth_core::placement::{cancelled, place_frame, DragTracker, DragZone, Place
 use berth_shell::{MoveSizeEvent, MoveSizeHook, WindowHandle};
 use tauri::{AppHandle, Manager};
 
-use super::{preview, zones};
+use super::preview::{self, Ghost};
+use super::zones;
 use crate::app::{self, Shared};
 use crate::{log, windows};
 use cursor::{follow_cursor, zones_screen, Reading};
@@ -76,7 +77,7 @@ enum Change {
     /// zones to draw, `None` hiding either.
     Moved {
         window: WindowHandle,
-        at: Option<Rect>,
+        at: Option<Ghost>,
         drawn: Option<Drawn>,
     },
 }
@@ -145,6 +146,7 @@ fn open(app: &AppHandle, window: WindowHandle) {
         preview::show(app, None, window);
         zones::close();
     }
+    preview::drag_ended();
     if !berth_shell::placeable(window) {
         return;
     }
@@ -222,7 +224,10 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
         s.screen = screen;
         let at = zone.and_then(|z| {
             let m = s.monitors.get(z.monitor)?;
-            Some(place_frame(z.key, m, &s.docks, s.gap, frame, s.resizable))
+            Some(Ghost {
+                rect: place_frame(z.key, m, &s.docks, s.gap, frame, s.resizable),
+                dpi_scale: m.dpi_scale,
+            })
         });
         let drawn = screen.and_then(|index| {
             Some(Drawn {
@@ -239,7 +244,7 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
             drawn,
         })
     });
-    // Outside the session's borrow: opening the plate or the layer runs window procedures.
+    // Outside the session's borrow: opening the frame or the layer runs window procedures.
     match change {
         Some(Change::Lost(window)) => {
             preview::show(app, None, window);
@@ -272,6 +277,7 @@ fn close(app: &AppHandle, window: WindowHandle) {
     }
     session.alive.store(false, Ordering::Relaxed);
     preview::show(app, None, window);
+    preview::drag_ended();
     zones::close();
     let Some(zone) = session.zone else {
         return;

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
 import { barWidgetsOf } from "./BarWidgets";
-import { renderBar, resetFake } from "./testing";
+import { fake, MONITOR, panelCalls, renderBar, resetFake, withPanel } from "./testing";
 
 const invoke = vi.fn();
 
@@ -36,8 +36,8 @@ test("the chosen widgets are side by side, in the settings' order, between the t
   expect(group.classList.contains("berth-bar-widgets")).toBe(true);
   expect(document.querySelector(".berth-bar")?.getAttribute("data-widgets")).toBe("on");
   const names = within(group)
-    .getAllByRole("group")
-    .map((item) => item.getAttribute("aria-label"));
+    .getAllByRole("button")
+    .map((button) => within(button).getByRole("group").getAttribute("aria-label"));
   expect(names).toEqual(["Réseau", "Musique", "Système"]);
   expect(group.querySelectorAll(".berth-bar-rule")).toHaveLength(2);
 });
@@ -47,8 +47,8 @@ test("music with nothing playing leaves the bar, separator included", async () =
   await renderBar();
   const group = screen.getByRole("group", { name: "Widgets de la barre" });
   const names = within(group)
-    .getAllByRole("group")
-    .map((item) => item.getAttribute("aria-label"));
+    .getAllByRole("button")
+    .map((button) => within(button).getByRole("group").getAttribute("aria-label"));
   expect(names).toEqual(["Réseau", "Système"]);
   expect(group.querySelectorAll(".berth-bar-rule")).toHaveLength(1);
   expect(screen.queryByText("Rien en lecture")).toBeNull();
@@ -68,7 +68,7 @@ test("no widget chosen, no group", async () => {
   expect(document.querySelector(".berth-bar")?.hasAttribute("data-widgets")).toBe(false);
 });
 
-test("the music in the bar shows the cover the app sends, and no button", async () => {
+test("the music in the bar shows the cover the app sends, and no button inside its view", async () => {
   snapshotWith(["music"], { ...PLAYING, artId: "art-1" });
   const { container } = await renderBar();
   const music = screen.getByRole("group", { name: "Musique" });
@@ -79,4 +79,45 @@ test("the music in the bar shows the cover the app sends, and no button", async 
 
 test("kinds unknown to this build, or without a bar view, are skipped", () => {
   expect(barWidgetsOf(["music", "later-widget", "clock", "network"]).map((manifest) => manifest.kind)).toEqual(["music", "network"]);
+});
+
+/** The bar widgets' menu buttons, in bar order. */
+const widgetButtons = () => within(screen.getByRole("group", { name: "Widgets de la barre" })).getAllByRole("button");
+
+test("each bar widget is a menu button named after its widget", async () => {
+  snapshotWith(["network", "music", "system"], PLAYING);
+  await renderBar();
+  const buttons = widgetButtons();
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["Réseau", "Musique", "Système"]);
+  for (const button of buttons) {
+    expect(button.getAttribute("aria-haspopup")).toBe("menu");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  }
+});
+
+test("a click opens its menu under it", async () => {
+  snapshotWith(["network", "music", "system"], PLAYING);
+  await renderBar();
+  const system = screen.getByRole("button", { name: "Système" });
+  system.getBoundingClientRect = () => ({ x: 412, y: 0, left: 412, top: 0, right: 512, bottom: 24, width: 100, height: 24, toJSON: () => ({}) });
+  fireEvent.click(system, { detail: 1 });
+  expect(panelCalls(invoke)).toEqual([
+    ["open_panel", { monitor: MONITOR, target: { kind: "barWidget", widget: "system" }, anchorX: 412, focusFirst: false }],
+  ]);
+});
+
+test("the open widget's button is pressed", async () => {
+  fake.barWidgets = ["network", "system"];
+  fake.bar = withPanel({ kind: "barWidget", widget: "system" });
+  await renderBar();
+  expect(screen.getByRole("button", { name: "Système" }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("button", { name: "Réseau" }).getAttribute("aria-expanded")).toBe("false");
+});
+
+test("a click on the pressed button closes its menu", async () => {
+  fake.barWidgets = ["network", "system"];
+  fake.bar = withPanel({ kind: "barWidget", widget: "system" });
+  await renderBar();
+  fireEvent.click(screen.getByRole("button", { name: "Système" }), { detail: 1 });
+  expect(panelCalls(invoke)).toEqual([["close_panel", { choice: "dismiss" }]]);
 });

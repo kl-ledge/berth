@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useContext, type ReactNode } from "react";
-import { cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
 
@@ -8,7 +8,17 @@ let snapshot: unknown = fixture;
 const invoke = vi.fn((name: string) => Promise.resolve(name === "get_snapshot" ? snapshot : undefined));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: [string]) => invoke(...args) }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
+type Handler = (event: { payload: unknown }) => void;
+const handlers = new Map<string, Handler>();
+/** Resolves when the mocked `listen` of the tile's own events registers; a test replaces it to hold it back. */
+let tileGate: Promise<void> = Promise.resolve();
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (name: string, h: Handler) => {
+    handlers.set(name, h);
+    const stop = () => undefined;
+    return name.startsWith("berth://tile-") ? tileGate.then(() => stop) : Promise.resolve(stop);
+  },
+}));
 
 const systemSelect = vi.fn<() => null>(() => null);
 const systemComponent = vi.fn<(props: { size: string }) => ReactNode>(() => null);
@@ -26,7 +36,7 @@ vi.mock("@berth/widgets", async (importOriginal) => {
 });
 
 import { WidgetActionsContext } from "@berth/widgets";
-import { WidgetWindow } from "./WidgetWindow";
+import { bornFromParams, TILE_LANDED_EVENT, TILE_LEAVING_EVENT, WidgetWindow } from "./WidgetWindow";
 
 /** A widget body that sends "ping" with a payload through its actions. */
 function Pinger() {
@@ -50,6 +60,8 @@ afterEach(() => {
   systemSelect.mockReset();
   systemSelect.mockImplementation(() => null);
   snapshot = fixture;
+  handlers.clear();
+  tileGate = Promise.resolve();
 });
 
 test("a right click opens the tile menu instead of the webview's", async () => {
@@ -60,6 +72,17 @@ test("a right click opens the tile menu instead of the webview's", async () => {
   fireEvent(tile, event);
   expect(event.defaultPrevented).toBe(true);
   expect(invoke).toHaveBeenCalledWith("open_menu", { target: { kind: "tile", id: 1 } });
+});
+
+test("the pointer entering and leaving the tile is reported for the pill", async () => {
+  const { container } = render(<WidgetWindow id={3} />);
+  await waitFor(() => expect(container.firstElementChild).not.toBeNull());
+  const tile = container.firstElementChild as Element;
+  invoke.mockClear();
+  fireEvent.pointerEnter(tile);
+  expect(invoke.mock.calls).toContainEqual(["size_pill_hover", { id: 3, over: true }]);
+  fireEvent.pointerLeave(tile);
+  expect(invoke.mock.calls.at(-1)).toEqual(["size_pill_hover", { id: 3, over: false }]);
 });
 
 test("a left press on a tile closes an open menu, which keeps the focus otherwise", async () => {
@@ -218,4 +241,66 @@ test("a widget whose component throws falls back the same way", async () => {
   render(<WidgetWindow id={3} />);
   await screen.findByText("Widget indisponible");
   error.mockRestore();
+});
+
+/** The `tile_drawn` calls sent so far. */
+const drawnCalls = () => invoke.mock.calls.filter((call) => call[0] === "tile_drawn");
+
+test("a flying tile says it is drawn once it listens", async () => {
+  let open: () => void = () => undefined;
+  tileGate = new Promise((resolve) => (open = resolve));
+  invoke.mockClear();
+  const { container } = render(<WidgetWindow id={3} born="flight" />);
+  await waitFor(() => expect(container.firstElementChild).not.toBeNull());
+  expect(drawnCalls()).toEqual([]);
+  await act(async () => open());
+  await waitFor(() => expect(drawnCalls()).toEqual([["tile_drawn", { id: 3 }]]));
+  cleanup();
+  invoke.mockClear();
+  const plain = render(<WidgetWindow id={3} />);
+  await waitFor(() => expect(plain.container.firstElementChild).not.toBeNull());
+  await act(async () => undefined);
+  expect(drawnCalls()).toEqual([]);
+});
+
+test("landing lights the accent halo", async () => {
+  const { container } = render(<WidgetWindow id={3} born="flight" />);
+  await waitFor(() => expect(handlers.has(TILE_LANDED_EVENT)).toBe(true));
+  await waitFor(() => expect(container.firstElementChild).not.toBeNull());
+  act(() => handlers.get(TILE_LANDED_EVENT)?.({ payload: null }));
+  expect((container.firstElementChild as HTMLElement).dataset.born).toBe("halo");
+});
+
+test("a tile born under reduced motion fades in", async () => {
+  const { container } = render(<WidgetWindow id={3} born="fade" />);
+  await waitFor(() => expect(container.firstElementChild).not.toBeNull());
+  expect((container.firstElementChild as HTMLElement).dataset.born).toBe("fade");
+  expect(container.querySelector(".berth-tile-place")).not.toBeNull();
+});
+
+test("a leaving tile fades out", async () => {
+  const { container } = render(<WidgetWindow id={3} />);
+  await waitFor(() => expect(container.firstElementChild).not.toBeNull());
+  expect((container.firstElementChild as HTMLElement).hasAttribute("data-leaving")).toBe(false);
+  await waitFor(() => expect(handlers.has(TILE_LEAVING_EVENT)).toBe(true));
+  act(() => handlers.get(TILE_LEAVING_EVENT)?.({ payload: null }));
+  expect((container.firstElementChild as HTMLElement).hasAttribute("data-leaving")).toBe(true);
+});
+
+test("bornFromParams reads fade and flight only", () => {
+  expect(bornFromParams(new URLSearchParams("born=fade"))).toBe("fade");
+  expect(bornFromParams(new URLSearchParams("born=flight"))).toBe("flight");
+  expect(bornFromParams(new URLSearchParams("born=x"))).toBeNull();
+  expect(bornFromParams(new URLSearchParams("view=widget"))).toBeNull();
+});
+
+test("a removed tile keeps its card for its exit when the snapshot no longer has it", async () => {
+  snapshot = withTile({ id: 3, kind: "notes" });
+  const { container } = render(<WidgetWindow id={3} />);
+  await screen.findByText("Widget indisponible");
+  await waitFor(() => expect(handlers.has("berth://snapshot")).toBe(true));
+  act(() => handlers.get(TILE_LEAVING_EVENT)?.({ payload: null }));
+  act(() => handlers.get("berth://snapshot")?.({ payload: { ...fixture, tiles: fixture.tiles.filter((t) => t.id !== 3) } }));
+  expect(screen.getByText("Widget indisponible")).toBeTruthy();
+  expect((container.firstElementChild as HTMLElement).hasAttribute("data-leaving")).toBe(true);
 });

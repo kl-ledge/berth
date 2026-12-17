@@ -15,6 +15,9 @@ pub const DOCK_FLOAT: f64 = 10.0;
 pub const SHELL_EXTRA: f64 = 26.0;
 /// Logical padding on each side of the shell's content.
 pub const SHELL_PAD_X: f64 = 16.0;
+/// Logical room under the icons in the shell; mirrors `padding: 0 16px 13px` of
+/// `.berth-dock-shell` (`dock.css`).
+pub const SHELL_PAD_BOTTOM: f64 = 13.0;
 /// Logical width of a separator.
 pub const SEPARATOR_W: f64 = 9.0;
 

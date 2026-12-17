@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { ScreenPreview } from "./ScreenPreview";
+import { settingsWith } from "../testing";
+
+afterEach(cleanup);
+
+function draw(changes = {}, page: Parameters<typeof ScreenPreview>[0]["page"] = "general", onSelect = vi.fn()) {
+  return render(<ScreenPreview settings={settingsWith(changes)} page={page} onSelect={onSelect} />).container;
+}
+
+test("the drawing follows the settings", () => {
+  const c = draw({ barPct: 150, widgetPct: 150 });
+  expect((c.querySelector(".berth-pv-bar") as HTMLElement).style.height).toBe("20px");
+  const tiles = c.querySelectorAll<HTMLElement>(".berth-pv-tile");
+  expect(tiles).toHaveLength(4);
+  expect(tiles[0]?.style.width).toBe("51px");
+  cleanup();
+  expect(draw({ dockHide: "always" }).querySelector(".berth-pv-dock")?.getAttribute("data-hidden")).toBe("true");
+  cleanup();
+  expect(draw({ glassPct: 40 }).querySelector(".berth-pv")?.getAttribute("data-glass")).toBe("on");
+  cleanup();
+  expect(draw({ glassPct: 0 }).querySelector(".berth-pv")?.hasAttribute("data-glass")).toBe(false);
+  cleanup();
+  const f = draw();
+  expect(f.querySelectorAll(".berth-pv-chip")).toHaveLength(2);
+});
+
+test("a zone opens its part", () => {
+  const onSelect = vi.fn();
+  const c = draw({}, "general", onSelect);
+  for (const part of ["appearance", "windows", "widgets", "topbar", "dock"]) {
+    fireEvent.click(c.querySelector(`[data-part="${part}"]`)!);
+    expect(onSelect).toHaveBeenLastCalledWith(part);
+  }
+});
+
+test("the chosen part's zone is framed", () => {
+  const c = draw({}, "weather");
+  const current = [...c.querySelectorAll("[data-part]")].filter((z) => z.hasAttribute("data-current"));
+  expect(current.map((z) => z.getAttribute("data-part"))).toEqual(["widgets"]);
+  cleanup();
+  expect(draw({}, "general").querySelectorAll("[data-current]")).toHaveLength(0);
+});
+
+test("the preview is out of the tab order and hidden from assistive tech", () => {
+  const c = draw();
+  expect(c.querySelector(".berth-pv")?.getAttribute("aria-hidden")).toBe("true");
+  for (const z of c.querySelectorAll<HTMLElement>(".berth-pv-zone")) expect(z.tabIndex).toBe(-1);
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});

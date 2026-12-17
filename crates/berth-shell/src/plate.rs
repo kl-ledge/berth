@@ -24,17 +24,17 @@ use windows::core::w;
 use windows::Win32::Foundation::{
     ERROR_CLASS_ALREADY_EXISTS, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM,
 };
-use windows::Win32::Graphics::Gdi::{GetStockObject, BLACK_BRUSH, HBRUSH, HDC};
+use windows::Win32::Graphics::Gdi::{GetStockObject, BLACK_BRUSH, HBRUSH};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindow, RegisterClassW, SetWindowPos,
     GW_OWNER, HTTRANSPARENT, MA_NOACTIVATE, MINMAXINFO, SWP_NOACTIVATE, SWP_NOMOVE, SWP_SHOWWINDOW,
-    WINDOWPOS, WINDOW_EX_STYLE, WINDOW_STYLE, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_MOUSEACTIVATE,
-    WM_NCCALCSIZE, WM_NCHITTEST, WM_WINDOWPOSCHANGING, WNDCLASSW, WS_CAPTION, WS_CLIPSIBLINGS,
-    WS_EX_NOACTIVATE, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_SYSMENU,
+    WINDOWPOS, WINDOW_EX_STYLE, WINDOW_STYLE, WM_GETMINMAXINFO, WM_MOUSEACTIVATE, WM_NCCALCSIZE,
+    WM_NCHITTEST, WM_WINDOWPOSCHANGING, WNDCLASSW, WS_CAPTION, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE,
+    WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_SYSMENU,
 };
 
-mod fill;
+mod blur;
 mod slide;
 
 use crate::appbar::pinned_origin;
@@ -124,7 +124,7 @@ impl Plate {
             // alpha and blur nothing itself: the black background is see-through, and the
             // system backdrop shows. tao does the same for a transparent window.
             // Source: <https://learn.microsoft.com/windows/win32/api/dwmapi/nf-dwmapi-dwmenableblurbehindwindow>
-            fill::blur_behind(hwnd, true)?;
+            blur::blur_behind(hwnd)?;
             Ok(plate)
         }
     }
@@ -164,7 +164,6 @@ impl Plate {
 impl Drop for Plate {
     fn drop(&mut self) {
         let _ = ORIGINS.try_with(|origins| origins.borrow_mut().remove(&self.handle.0));
-        fill::forget(self.handle.0);
         // SAFETY: the plate's own window, destroyed once.
         let _ = unsafe { DestroyWindow(self.handle.hwnd()) };
     }
@@ -184,9 +183,6 @@ unsafe extern "system" fn plate_proc(
         // Source: <https://learn.microsoft.com/windows/win32/dwm/customframe#removing-the-standard-frame>
         WM_NCCALCSIZE => LRESULT(0),
         WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),
-        // A solid plate fills itself ([`Plate::set_fill`]); a see-through one takes the
-        // class's black, which DWM composes away.
-        WM_ERASEBKGND if fill::erase(hwnd, HDC(wparam.0 as *mut _)) => LRESULT(1),
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
         // Windows holds a captioned window to a minimum size (`SM_CXMINTRACK`, 136 px at
         // 100 %), even when a program sizes it: a dock of one or two icons is narrower, and

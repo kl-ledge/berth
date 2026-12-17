@@ -9,9 +9,32 @@ export const musicManifest: WidgetManifest<MediaState | null> = {
   name: "Musique",
   description: "Pilote le lecteur en cours ; la pochette grandit avec la tuile.",
   sizes: ["small", "wide", "large"],
+  glyph: "M9 18V6l10-2v12M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM19 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
+  source: () => "Lecteur en cours",
+  menu: ({ media }) => [
+    {
+      type: "action",
+      label: media?.playing ? "Pause" : "Lecture",
+      disabled: media === null,
+      run: { intent: "mediaCommand", action: "playPause" },
+    },
+    {
+      type: "action",
+      label: "Piste suivante",
+      disabled: media === null,
+      run: { intent: "mediaCommand", action: "next" },
+    },
+    {
+      type: "action",
+      label: "Piste précédente",
+      disabled: media === null,
+      run: { intent: "mediaCommand", action: "previous" },
+    },
+  ],
   select: (snapshot) => snapshot.media,
   Component: Music,
   Bar: MusicBar,
+  barHint: "Ce qui joue, masqué sinon",
   // Nothing playing: the bar keeps its room for the other widgets.
   barHidden: (media) => media === null,
 };

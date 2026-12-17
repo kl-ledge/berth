@@ -34,6 +34,7 @@ import { PreviewWindow } from "./PreviewWindow";
 
 const content = (over: Partial<PreviewContent> = {}): PreviewContent => ({
   opening: 1,
+  session: 1,
   name: "Google Chrome",
   iconId: "chrome",
   maxHeight: 600,
@@ -233,4 +234,75 @@ test("under glass the card sits at the window's corner, otherwise 8 px in for it
   expect(getComputedStyle(group).left).toBe("8px");
   expect(getComputedStyle(group).borderRadius).toBe("16px");
   style.remove();
+});
+
+/** The element the stylesheet animates the card from: the frame around it. */
+const frameEl = () => document.querySelector<HTMLElement>("[data-popup-phase]");
+
+test("the card rises from the dock inside a frame of its own", async () => {
+  render(<PreviewWindow />);
+  const group = await screen.findByRole("group", { name: "Fenêtres de Google Chrome" });
+  expect(group.parentElement).toBe(frameEl());
+  expect(frameEl()?.dataset.popupFrom).toBe("rise");
+});
+
+test("cards rise one after the other", async () => {
+  pending = content({
+    windows: [
+      { id: 7, title: "Gmail", current: true, source: null },
+      { id: 8, title: "GitHub", current: false, source: null },
+      { id: 9, title: "Agenda", current: false, source: null },
+    ],
+  });
+  render(<PreviewWindow />);
+  await screen.findByRole("button", { name: "Agenda" });
+  const cards = Array.from(document.querySelectorAll<HTMLElement>(".berth-preview-card"));
+  expect(cards.map((card) => card.style.getPropertyValue("--i"))).toEqual(["0", "1", "2"]);
+  expect(cards[0]?.style.width).toBe("220px");
+});
+
+test("a new opening is measured before it enters", async () => {
+  const phases: (string | undefined)[] = [];
+  invoke.mockImplementation((name: string) => {
+    if (name === "get_snapshot") return Promise.resolve(fixture);
+    if (name === "preview_content") return Promise.resolve(pending);
+    if (name === "preview_ready") phases.push(frameEl()?.dataset.popupPhase);
+    return Promise.resolve(undefined);
+  });
+  render(<PreviewWindow />);
+  await waitFor(() => expect(phases).toEqual(["before"]));
+  act(() => handlers.get("berth://popup-shown")?.({ payload: { x: 40, y: 200 } }));
+  expect(frameEl()?.dataset.popupPhase).toBe("in");
+  // The same opening sent again keeps the card where it is.
+  act(() => handlers.get("berth://preview")?.({ payload: content() }));
+  expect(frameEl()?.dataset.popupPhase).toBe("in");
+  act(() => handlers.get("berth://preview")?.({ payload: content({ opening: 2, session: 2 }) }));
+  await waitFor(() => expect(phases).toEqual(["before", "before"]));
+});
+
+test("a refreshed content does not re-enter", async () => {
+  const phases: (string | undefined)[] = [];
+  invoke.mockImplementation((name: string) => {
+    if (name === "get_snapshot") return Promise.resolve(fixture);
+    if (name === "preview_content") return Promise.resolve(pending);
+    if (name === "preview_ready") phases.push(frameEl()?.dataset.popupPhase);
+    return Promise.resolve(undefined);
+  });
+  render(<PreviewWindow />);
+  await waitFor(() => expect(phases).toEqual(["before"]));
+  act(() => handlers.get("berth://popup-shown")?.({ payload: { x: 40, y: 200 } }));
+  const group = screen.getByRole("group", { name: "Fenêtres de Google Chrome" });
+  expect(group.dataset.refreshed).toBeUndefined();
+  // A window opened under the same hover: a new opening, measured where the card stands.
+  const opened = [...content().windows, { id: 9, title: "Agenda", current: false, source: null }];
+  act(() => handlers.get("berth://preview")?.({ payload: content({ opening: 2, windows: opened }) }));
+  await waitFor(() => expect(phases).toEqual(["before", "in"]));
+  expect(frameEl()?.dataset.popupPhase).toBe("in");
+  expect(calls("preview_ready").map((ready) => ready.opening)).toEqual([1, 2]);
+  // Its cards are already there: none of them rises again.
+  expect(group.dataset.refreshed).toBe("true");
+  // Another hover enters anew.
+  act(() => handlers.get("berth://preview")?.({ payload: content({ opening: 3, session: 2 }) }));
+  await waitFor(() => expect(phases).toEqual(["before", "in", "before"]));
+  expect(group.dataset.refreshed).toBeUndefined();
 });

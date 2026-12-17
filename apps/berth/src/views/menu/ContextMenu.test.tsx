@@ -1,21 +1,30 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { manifestFor } from "@berth/widgets";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { TileView } from "../../lib/snapshot";
+import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
+import type { MediaState, SettingsView, Snapshot, TileView } from "../../lib/snapshot";
 
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 
-vi.mock("@berth/widgets", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@berth/widgets")>();
-  const system = { kind: "system", name: "Système", description: "Test", sizes: ["small", "wide"], select: () => null, Component: () => null };
-  return { ...actual, manifestFor: (kind: string) => (kind === "system" ? system : actual.manifestFor(kind)) };
-});
-
 import { ContextMenu } from "./ContextMenu";
 import menuCss from "./menu.css?inline";
 
-const tile: TileView = { id: 7, kind: "clock", size: "small", canGrow: ["small", "wide"] };
+const BRUXELLES = { name: "Bruxelles", region: "Bruxelles-Capitale", latitude: 50.85, longitude: 4.35 };
+const PLAYING: MediaState = { title: "Titre", artist: "Artiste", playing: true, positionMs: 0, durationMs: 1000, artId: null };
+
+/** The fixture with `settings` changes and top-level `changes` applied. */
+function snapshotWith(settings: Partial<SettingsView> = {}, changes: Partial<Snapshot> = {}): Snapshot {
+  const base = fixture as Snapshot;
+  return { ...base, ...changes, settings: { ...base.settings, ...settings } };
+}
+
+/** A tile of `kind`, id 7, small, with room to grow to 2×1 only unless `changes` say otherwise. */
+const tileOf = (kind: string, changes: Partial<TileView> = {}): TileView => ({ id: 7, kind, size: "small", canGrow: ["small", "wide"], ...changes });
+
+/** Draws the menu of `tile` over `snapshot`. */
+const draw = (tile: TileView, snapshot: Snapshot = snapshotWith()) => render(<ContextMenu tile={tile} snapshot={snapshot} />);
 
 beforeEach(() => {
   invoke.mockReset();
@@ -27,149 +36,280 @@ afterEach(cleanup);
 /** Names of the commands sent so far, in order. */
 const sent = () => invoke.mock.calls.map((call) => call[0]);
 
-test("current size is checked", () => {
-  render(<ContextMenu tile={tile} locked={false} />);
-  // A menu may own only menu items, groups and separators: the segment is a group of menuitemradio.
-  expect(screen.getByRole("group", { name: "Taille" })).toBeTruthy();
-  expect(screen.queryByRole("radiogroup")).toBeNull();
-  expect(screen.getByRole("menuitemradio", { name: "Petite" }).getAttribute("aria-checked")).toBe("true");
-  expect(screen.getByRole("menuitemradio", { name: "Large" }).getAttribute("aria-checked")).toBe("false");
+test("the header shows the widget's icon, name and source line", () => {
+  const { container } = draw(tileOf("weather"), snapshotWith({ place: BRUXELLES }));
+  expect(screen.getByText("Météo")).toBeTruthy();
+  expect(screen.getByText("Bruxelles · Open-Meteo")).toBeTruthy();
+  expect(container.querySelector(".berth-menu-head path")?.getAttribute("d")).toBe(manifestFor("weather")?.glyph);
 });
 
-test("a size without room is disabled and says why", () => {
-  render(<ContextMenu tile={tile} locked={false} />);
-  const large = screen.getByRole("menuitemradio", { name: "Grande" });
+test("the sizes read 1×1, 2×1, 2×2 and the current one is checked", () => {
+  draw(tileOf("clock", { size: "wide" }));
+  const sizes = within(screen.getByRole("group", { name: "Taille" })).getAllByRole("menuitemradio");
+  expect(sizes.map((size) => size.textContent)).toEqual(["1×1", "2×1", "2×2"]);
+  expect(sizes.map((size) => size.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
+  // A menu may own only menu items, groups and separators: the segment is a group of menuitemradio.
+  expect(screen.queryByRole("radiogroup")).toBeNull();
+});
+
+test("a size without room is disabled and says « Pas de place sur cet écran »", () => {
+  draw(tileOf("clock"));
+  const large = screen.getByRole("menuitemradio", { name: "2×2" });
   expect(large.getAttribute("aria-disabled")).toBe("true");
   expect(large.getAttribute("title")).toBe("Pas de place sur cet écran");
   fireEvent.click(large);
-  expect(sent()).not.toContain("widget_resize");
+  expect(sent()).toEqual([]);
 });
 
-test("locked: remove is disabled, label is « Déverrouiller la disposition »", () => {
-  render(<ContextMenu tile={tile} locked={true} />);
-  const remove = screen.getByRole("menuitem", { name: "Retirer ce widget" });
-  expect(remove.getAttribute("aria-disabled")).toBe("true");
-  fireEvent.click(remove);
-  expect(sent()).not.toContain("widget_remove");
-  fireEvent.click(screen.getByRole("menuitem", { name: "Déverrouiller la disposition" }));
-  expect(invoke.mock.calls[0]).toEqual(["set_locked", { locked: false }]);
+test("only the declared sizes are offered", () => {
+  draw(tileOf("system", { canGrow: ["small", "wide", "large"] }));
+  expect(screen.getAllByRole("menuitemradio").map((size) => size.textContent)).toEqual(["1×1", "2×1"]);
 });
 
-test("choosing a size sends resize then closes", () => {
-  render(<ContextMenu tile={tile} locked={false} />);
-  fireEvent.click(screen.getByRole("menuitemradio", { name: "Large" }));
+test("choosing a size sends widget_resize, then closes", () => {
+  draw(tileOf("clock"));
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "2×1" }));
   expect(invoke.mock.calls).toEqual([["widget_resize", { id: 7, size: "wide" }], ["close_menu"]]);
 });
 
-test("a refused resize is logged and the menu still closes", async () => {
-  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-  invoke.mockImplementation((name: string) => (name === "widget_resize" ? Promise.reject("noRoom") : Promise.resolve()));
-  render(<ContextMenu tile={tile} locked={false} />);
-  fireEvent.click(screen.getByRole("menuitemradio", { name: "Large" }));
-  await vi.waitFor(() => expect(log).toHaveBeenCalledWith("widget_resize refused", "noRoom"));
-  expect(sent()).toContain("close_menu");
-  log.mockRestore();
+test("choosing the current size only closes", () => {
+  draw(tileOf("clock"));
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "1×1" }));
+  expect(sent()).toEqual(["close_menu"]);
 });
 
-test("arrow keys move focus, Escape closes", () => {
-  render(<ContextMenu tile={tile} locked={true} />);
-  const small = screen.getByRole("menuitemradio", { name: "Petite" });
-  expect(document.activeElement).toBe(small);
-  fireEvent.keyDown(small, { key: "ArrowRight" });
-  const wide = screen.getByRole("menuitemradio", { name: "Large" });
-  expect(document.activeElement).toBe(wide);
-  // Grande has no room: the segment wraps back to Petite.
-  fireEvent.keyDown(wide, { key: "ArrowRight" });
+test("the weather section changes the city", async () => {
+  draw(tileOf("weather"), snapshotWith({ place: BRUXELLES }));
+  const city = screen.getByRole("menuitem", { name: /Changer de ville…/ });
+  expect(city.textContent).toContain("Bruxelles");
+  fireEvent.click(city);
+  expect(invoke.mock.calls).toEqual([["open_settings", { page: "weather", highlight: true }]]);
+  await vi.waitFor(() => expect(sent()).toEqual(["open_settings", "close_menu"]));
+});
+
+test("the music section follows the player", async () => {
+  const { container } = draw(tileOf("music"), snapshotWith({}, { media: PLAYING }));
+  const own = container.querySelector(".berth-own") as HTMLElement;
+  expect(
+    within(own)
+      .getAllByRole("menuitem")
+      .map((row) => row.textContent),
+  ).toEqual(["Pause", "Piste suivante", "Piste précédente"]);
+  expect(within(own).getByRole("menuitemcheckbox", { name: "Afficher dans la barre" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Pause" }));
+  expect(invoke.mock.calls[0]).toEqual(["media_command", { action: "playPause" }]);
+  await vi.waitFor(() => expect(sent()).toContain("close_menu"));
+  cleanup();
+  invoke.mockClear();
+
+  draw(tileOf("music"), snapshotWith({}, { media: { ...PLAYING, playing: false } }));
+  expect(screen.getByRole("menuitem", { name: "Lecture" })).toBeTruthy();
+  cleanup();
+
+  draw(tileOf("music"), snapshotWith({}, { media: null }));
+  const rows = ["Lecture", "Piste suivante", "Piste précédente"].map((name) => screen.getByRole("menuitem", { name }));
+  expect(rows.map((row) => row.getAttribute("aria-disabled"))).toEqual(["true", "true", "true"]);
+  rows.forEach((row) => fireEvent.click(row));
+  expect(sent()).toEqual([]);
+});
+
+test("the League section switches the queue in the row", () => {
+  draw(tileOf("lol"));
+  const queue = screen.getByRole("group", { name: "File" });
+  const options = within(queue).getAllByRole("menuitemradio");
+  expect(options.map((option) => option.textContent)).toEqual(["Solo", "Flex"]);
+  expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+  fireEvent.click(within(queue).getByRole("menuitemradio", { name: "Flex" }));
+  expect(invoke.mock.calls).toEqual([["set_lol_queue", { queue: "flex" }]]);
+  expect(sent()).not.toContain("close_menu");
+});
+
+test("« Afficher dans la barre » toggles the kind, added last, and the menu stays", () => {
+  draw(tileOf("system"), snapshotWith({ barWidgets: ["music"] }));
+  const toggle = screen.getByRole("menuitemcheckbox", { name: "Afficher dans la barre" });
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(toggle);
+  expect(invoke.mock.calls).toEqual([["set_bar_widgets", { kinds: ["music", "system"] }]]);
+  expect(sent()).not.toContain("close_menu");
+});
+
+test("the accent-washed section appears only for a widget that has one", () => {
+  const weather = draw(tileOf("weather"));
+  expect(weather.container.querySelector(".berth-own")).not.toBeNull();
+  cleanup();
+  for (const kind of ["clock", "calendar"]) {
+    const { container } = draw(tileOf(kind));
+    expect(container.querySelector(".berth-own")).toBeNull();
+    expect(screen.getAllByRole("menuitem").filter((row) => row.textContent?.startsWith("Réglages de"))).toEqual([]);
+    cleanup();
+  }
+});
+
+test("« Réglages de Avions… » opens the aircraft page", async () => {
+  draw(tileOf("aircraft"));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Réglages de Avions…" }));
+  expect(invoke.mock.calls).toEqual([["open_settings", { page: "aircraft", highlight: true }]]);
+  await vi.waitFor(() => expect(sent()).toEqual(["open_settings", "close_menu"]));
+});
+
+test("every entry that opens a widget page asks settings to light its card", async () => {
+  for (const [kind, name, page] of [
+    ["weather", /^Réglages de Météo…$/, "weather"],
+    ["aircraft", /^Régler le lieu et le rayon…/, "aircraft"],
+    ["lol", /^Réglages de League of Legends…$/, "lol"],
+  ] as const) {
+    draw(tileOf(kind));
+    fireEvent.click(screen.getByRole("menuitem", { name }));
+    expect(invoke.mock.calls).toEqual([["open_settings", { page, highlight: true }]]);
+    await vi.waitFor(() => expect(sent()).toEqual(["open_settings", "close_menu"]));
+    cleanup();
+    invoke.mockClear();
+  }
+});
+
+test("Dupliquer sends widget_duplicate with the tile id, then closes", async () => {
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "widget_duplicate" ? 8 : undefined));
+  draw(tileOf("clock"));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Dupliquer" }));
+  await vi.waitFor(() => expect(invoke.mock.calls).toEqual([["widget_duplicate", { id: 7 }], ["close_menu"]]));
+});
+
+test("a Dupliquer refused for lack of room says so and the menu stays", async () => {
+  invoke.mockImplementation((name: string) => (name === "widget_duplicate" ? Promise.reject("noRoom") : Promise.resolve()));
+  draw(tileOf("clock"));
+  const duplicate = screen.getByRole("menuitem", { name: /Dupliquer/ });
+  fireEvent.click(duplicate);
+  await vi.waitFor(() => expect(duplicate.textContent).toContain("Pas de place sur cet écran"));
+  expect(sent()).toEqual(["widget_duplicate"]);
+});
+
+test("a double click on Dupliquer makes one copy", async () => {
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "widget_duplicate" ? 8 : undefined));
+  draw(tileOf("clock"));
+  const duplicate = screen.getByRole("menuitem", { name: "Dupliquer" });
+  fireEvent.click(duplicate);
+  fireEvent.click(duplicate);
+  await vi.waitFor(() => expect(sent()).toEqual(["widget_duplicate", "close_menu"]));
+});
+
+test("after a refusal for lack of room, Dupliquer can be tried again", async () => {
+  invoke.mockImplementation((name: string) => (name === "widget_duplicate" ? Promise.reject("noRoom") : Promise.resolve()));
+  draw(tileOf("clock"));
+  const duplicate = screen.getByRole("menuitem", { name: /Dupliquer/ });
+  fireEvent.click(duplicate);
+  await vi.waitFor(() => expect(duplicate.textContent).toContain("Pas de place sur cet écran"));
+  fireEvent.click(duplicate);
+  await vi.waitFor(() => expect(sent()).toEqual(["widget_duplicate", "widget_duplicate"]));
+});
+
+test("Ajouter un widget… opens the gallery on the tile's screen before closing", async () => {
+  draw(tileOf("clock"));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Ajouter un widget…" }));
+  expect(invoke.mock.calls).toEqual([["open_widget_gallery", { at: { kind: "tile", id: 7 } }]]);
+  await vi.waitFor(() => expect(invoke.mock.calls).toEqual([["open_widget_gallery", { at: { kind: "tile", id: 7 } }], ["close_menu"]]));
+});
+
+test("the lock is a checkbox with a switch", () => {
+  draw(tileOf("clock"));
+  const lock = screen.getByRole("menuitemcheckbox", { name: "Verrouiller la disposition" });
+  expect(lock.getAttribute("aria-checked")).toBe("false");
+  expect(lock.querySelector(".berth-menu-switch")).not.toBeNull();
+  fireEvent.click(lock);
+  expect(invoke.mock.calls).toEqual([["set_locked", { locked: true }]]);
+  cleanup();
+
+  draw(tileOf("clock"), snapshotWith({ locked: true }));
+  expect(screen.getByRole("menuitemcheckbox", { name: "Verrouiller la disposition" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.queryByText(/Déverrouiller/)).toBeNull();
+  expect(sent()).not.toContain("close_menu");
+});
+
+test("Retirer ce widget is a danger row, disabled while locked", () => {
+  draw(tileOf("clock"));
+  const remove = screen.getByRole("menuitem", { name: "Retirer ce widget" });
+  expect(remove.getAttribute("data-tone")).toBe("danger");
+  fireEvent.click(remove);
+  expect(invoke.mock.calls).toEqual([["widget_remove", { id: 7 }], ["close_menu"]]);
+  cleanup();
+  invoke.mockClear();
+
+  draw(tileOf("clock"), snapshotWith({ locked: true }));
+  const locked = screen.getByRole("menuitem", { name: "Retirer ce widget" });
+  expect(locked.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(locked);
+  expect(sent()).not.toContain("widget_remove");
+});
+
+test("no « Quitter Berth » and no « Réglages… »", () => {
+  draw(tileOf("weather"));
+  expect(screen.queryByText("Quitter Berth")).toBeNull();
+  expect(screen.queryByText("Réglages…")).toBeNull();
+});
+
+test("↑ ↓ walk the rows, ← → stay inside a segment, Escape closes", () => {
+  draw(tileOf("lol", { canGrow: ["small", "wide", "large"] }));
+  const small = screen.getByRole("menuitemradio", { name: "1×1" });
   expect(document.activeElement).toBe(small);
   fireEvent.keyDown(small, { key: "ArrowDown" });
-  const add = screen.getByRole("menuitem", { name: "Ajouter un widget…" });
-  expect(document.activeElement).toBe(add);
-  // Locked: « Retirer ce widget » is skipped.
-  fireEvent.keyDown(add, { key: "ArrowDown" });
-  const unlock = screen.getByRole("menuitem", { name: "Déverrouiller la disposition" });
-  expect(document.activeElement).toBe(unlock);
-  fireEvent.keyDown(unlock, { key: "ArrowUp" });
-  expect(document.activeElement).toBe(add);
-  fireEvent.keyDown(add, { key: "ArrowUp" });
+  const solo = screen.getByRole("menuitemradio", { name: "Solo" });
+  expect(document.activeElement).toBe(solo);
+  fireEvent.keyDown(solo, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "Flex" }));
+  fireEvent.keyDown(document.activeElement as Element, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Réglages de League of Legends…" }));
+  fireEvent.keyDown(document.activeElement as Element, { key: "ArrowUp" });
+  fireEvent.keyDown(document.activeElement as Element, { key: "ArrowUp" });
   expect(document.activeElement).toBe(small);
-  fireEvent.keyDown(small, { key: "ArrowUp" });
-  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Quitter Berth" }));
+  // ← and → wrap inside « Taille »: → on the last size stays in the segment.
+  const large = screen.getByRole("menuitemradio", { name: "2×2" });
+  fireEvent.keyDown(small, { key: "ArrowLeft" });
+  expect(document.activeElement).toBe(large);
+  fireEvent.keyDown(large, { key: "ArrowRight" });
+  expect(screen.getByRole("group", { name: "Taille" }).contains(document.activeElement)).toBe(true);
+  // ↑ from the first stop wraps to the last row.
+  fireEvent.keyDown(document.activeElement as Element, { key: "ArrowUp" });
+  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Retirer ce widget" }));
   expect(sent()).toEqual([]);
   fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
   expect(sent()).toEqual(["close_menu"]);
 });
 
 test("Enter in the segment chooses the focused size", () => {
-  render(<ContextMenu tile={tile} locked={false} />);
-  const small = screen.getByRole("menuitemradio", { name: "Petite" });
-  fireEvent.keyDown(small, { key: "ArrowRight" });
-  fireEvent.keyDown(screen.getByRole("menuitemradio", { name: "Large" }), { key: "Enter" });
+  draw(tileOf("clock"));
+  fireEvent.keyDown(screen.getByRole("menuitemradio", { name: "1×1" }), { key: "ArrowRight" });
+  fireEvent.keyDown(screen.getByRole("menuitemradio", { name: "2×1" }), { key: "Enter" });
   expect(sent()).toEqual(["widget_resize", "close_menu"]);
 });
 
-test("the current size only closes", () => {
-  render(<ContextMenu tile={tile} locked={false} />);
-  fireEvent.click(screen.getByRole("menuitemradio", { name: "Petite" }));
-  expect(sent()).toEqual(["close_menu"]);
-});
-
-test("remove sends widget_remove with the tile id", () => {
-  render(<ContextMenu tile={tile} locked={false} />);
-  fireEvent.click(screen.getByRole("menuitem", { name: "Retirer ce widget" }));
-  expect(invoke.mock.calls).toEqual([["widget_remove", { id: 7 }], ["close_menu"]]);
-});
-
-test("tile menu still offers Réglages… and Quitter Berth", () => {
-  render(<ContextMenu tile={tile} locked={false} />);
-  expect(screen.getByRole("menuitem", { name: "Réglages…" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("menuitem", { name: "Quitter Berth" }));
-  expect(invoke.mock.calls).toEqual([["quit"], ["close_menu"]]);
-});
-
-test("the other rows send their command, then close", () => {
-  render(<ContextMenu tile={tile} locked={false} />);
-  fireEvent.click(screen.getByRole("menuitem", { name: "Ajouter un widget…" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Verrouiller la disposition" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Réglages…" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Quitter Berth" }));
-  expect(invoke.mock.calls).toEqual([
-    ["open_settings", { page: "widgets" }],
-    ["close_menu"],
-    ["set_locked", { locked: true }],
-    ["close_menu"],
-    ["open_settings", { page: undefined }],
-    ["close_menu"],
-    ["quit"],
-    ["close_menu"],
-  ]);
-});
-
-test("the segment offers only the sizes the widget declares", () => {
-  render(<ContextMenu tile={{ id: 8, kind: "system", size: "small", canGrow: ["small", "wide", "large"] }} locked={false} />);
-  expect(screen.getByRole("menuitemradio", { name: "Petite" })).toBeTruthy();
-  expect(screen.getByRole("menuitemradio", { name: "Large" })).toBeTruthy();
-  expect(screen.queryByText("Grande")).toBeNull();
-});
-
-test("an unknown kind shows only its current size", () => {
-  render(<ContextMenu tile={{ id: 9, kind: "notes", size: "wide", canGrow: ["small", "wide", "large"] }} locked={false} />);
-  expect(screen.getAllByRole("menuitemradio").map((radio) => radio.textContent)).toEqual(["Large"]);
+test("an unknown kind shows its kind and only its current size", () => {
+  draw(tileOf("notes", { size: "wide", canGrow: ["small", "wide", "large"] }));
+  expect(screen.getByText("notes")).toBeTruthy();
+  expect(screen.getByText("Widget indisponible")).toBeTruthy();
+  expect(screen.getAllByRole("menuitemradio").map((size) => size.textContent)).toEqual(["2×1"]);
 });
 
 test("a tile stored at an undeclared size keeps one reachable segment stop", () => {
-  render(<ContextMenu tile={{ id: 8, kind: "system", size: "large", canGrow: ["small", "wide", "large"] }} locked={false} />);
-  const stops = screen.getAllByRole("menuitemradio").filter((radio) => radio.tabIndex === 0);
-  expect(stops.map((radio) => radio.textContent)).toEqual(["Large"]);
+  draw(tileOf("system", { size: "large", canGrow: ["small", "wide", "large"] }));
+  const stops = screen.getAllByRole("menuitemradio").filter((size) => size.tabIndex === 0);
+  expect(stops.map((size) => size.textContent)).toEqual(["2×1"]);
 });
 
-/** The widest the tile menu's card measured in Chromium (French labels « Petite », « Large »,
- * « Grande » with their paddings): 238 px in Geist, 269 px in a larger fallback font. */
-const WIDEST_MEASURED = 269;
+/** The body of the first rule whose selector is exactly `selector`. */
+const rule = (selector: string) => {
+  const at = menuCss.indexOf(`${selector} {`);
+  return at < 0 ? "" : menuCss.slice(at, menuCss.indexOf("}", at));
+};
 
-test("the tile menu's card is never narrower than its size row in the widest font measured", () => {
-  const rule = /\.berth-menu\.berth-tile-menu \{([^}]*)\}/.exec(menuCss)?.[1] ?? "";
-  const min = Number(/min-width:\s*(\d+)px/.exec(rule)?.[1]);
-  expect(min).toBeGreaterThanOrEqual(WIDEST_MEASURED);
-  // Still free to grow with a larger font: the view measures the card and Rust fits the window to it.
-  expect(rule).toMatch(/width:\s*max-content/);
+test("the card, the own section and the danger row wear the mockup's styles", () => {
+  const card = rule(".berth-menu.berth-tile-menu");
+  expect(card).toMatch(/min-width:\s*268px/);
+  expect(card).toMatch(/max-width:\s*280px/);
+  expect(card).toMatch(/width:\s*max-content/);
+  const own = rule(".berth-own");
+  expect(own).toContain("color-mix(in oklab, var(--at-coral) 8%, transparent)");
+  expect(own).toContain("color-mix(in oklab, var(--at-coral) 20%, transparent)");
+  expect(menuCss).toMatch(/\.berth-mi\[data-tone="danger"\][^{]*\{[^}]*var\(--danger-text\)/);
+  expect(menuCss).not.toContain("272px");
+  // Lot D draws the header in the bar's panel: it is never scoped to the tile menu.
+  expect(menuCss).not.toMatch(/\.berth-tile-menu[^{]*\.berth-menu-head/);
 });

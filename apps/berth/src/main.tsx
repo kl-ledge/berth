@@ -9,6 +9,7 @@ import { applyBenchTheme } from "./lib/surface";
 import { bootTheme } from "./lib/theme";
 import "./styles/tokens.css";
 import "./styles/berth.css";
+import "./styles/motion.css";
 
 if (!applyBenchTheme(window.location.search, document.documentElement)) bootTheme();
 

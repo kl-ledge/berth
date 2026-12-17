@@ -256,6 +256,8 @@ impl RunningState {
 pub(super) fn read_running(app: &AppHandle) {
     let state = app.state::<RunningState>();
     let groups = group(&berth_shell::task_windows());
+    // Every running group, pinned or not, before any lock: the shell hook's table.
+    super::min_rect::set_windows(app, window_keys(&groups));
     let front = berth_shell::foreground_window();
     let unknown: Vec<Group> = state.running().unknown(&groups).cloned().collect();
     let read: Vec<(AppKey, String, Option<Vec<u8>>)> = unknown
@@ -299,6 +301,15 @@ pub(super) fn read_running(app: &AppHandle) {
         core.set_active_key(given.1);
     }
     sync_and_publish_later(app);
+}
+
+/// Each window of `groups` with its group's key, group by group, topmost first: what the
+/// minimize table matches a minimizing window against.
+fn window_keys(groups: &[Group]) -> Vec<(WindowHandle, AppKey)> {
+    groups
+        .iter()
+        .flat_map(|g| g.windows.iter().map(|&w| (w, g.key.clone())))
+        .collect()
 }
 
 /// The dock icon with id `id` as a `data:` URL; `None` once no app uses it.

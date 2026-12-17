@@ -7,6 +7,8 @@ export const calendarManifest: WidgetManifest<null> = {
   name: "Calendrier",
   description: "Le jour seul, le mois, ou le mois en grand.",
   sizes: ["small", "wide", "large"],
+  glyph: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  source: () => "Date de ce PC",
   select: () => null,
   Component: Calendar,
 };

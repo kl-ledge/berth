@@ -1,10 +1,13 @@
 //! System event listener: display changes, foreground changes, fullscreen windows, other
 //! processes' popup menus closing, changes of the window list, Explorer restarts and the
-//! end of the Windows session.
+//! end of the Windows session; it also answers Windows' question of where a window
+//! minimizes to ([`MinRectQuery`]).
 //!
 //! One thread owns a hidden window and WinEvent hooks and turns what they receive into
-//! [`ShellEvent`]s. It decides nothing: reacting to an event is the caller's job.
+//! [`ShellEvent`]s. It decides nothing: reacting to an event, and the rectangle a window
+//! minimizes to, are the caller's.
 
+mod min_rect;
 mod win_events;
 mod windows_changed;
 
@@ -26,7 +29,9 @@ use crate::explorer::{explorer_tray, is_restart};
 use crate::hidden_window::{self, pump};
 use crate::log::log_line;
 use crate::WindowHandle;
-use win_events::Hooks;
+use win_events::{Hooks, HSHELL_HIGHBIT};
+
+pub use min_rect::MinRectQuery;
 
 /// Something in the Windows session that Berth may need to react to.
 #[derive(Debug, Clone, PartialEq)]
@@ -96,9 +101,15 @@ pub struct EventListener {
 }
 
 type Callback = Box<dyn Fn(ShellEvent)>;
+/// The listener thread's own copy of the source; no longer needs to be `Send` there.
+type Source = Box<dyn Fn(MinRectQuery) -> Option<(i32, i32, i32, i32)>>;
+
+/// What answers « where does this window minimize to? » (see [`EventListener::spawn`]).
+pub type MinRectSource = Box<dyn Fn(MinRectQuery) -> Option<(i32, i32, i32, i32)> + Send>;
 
 thread_local! {
     static CALLBACK: RefCell<Option<Callback>> = const { RefCell::new(None) };
+    static MIN_RECT: RefCell<Option<Source>> = const { RefCell::new(None) };
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
     static SHELL_HOOK: Cell<u32> = const { Cell::new(0) };
     static EXPLORER_TRAY: Cell<Option<isize>> = const { Cell::new(None) };
@@ -110,6 +121,22 @@ const DEBOUNCE_MS: u32 = 300;
 impl EventListener {
     /// Starts the listener thread; `on_event` runs on that thread for every event.
     ///
+    /// `min_rect`, when given, runs on that thread too, each time Windows asks where a window
+    /// minimizes to or restores from, and gives the rectangle `(x, y, w, h)`, physical
+    /// pixels, or `None` to leave Windows' own choice. Without it (`None`) the question is
+    /// answered `LRESULT(0)` without reading its lParam at all, as before Berth answered it:
+    /// pass `None` until the bench verified that the `SHELLHOOKINFO` pointer is readable. The thread that minimizes waits for the answer,
+    /// and it can be one of Berth's own (the main thread minimizing a Berth window, any
+    /// synchronous `ShowWindow`): waiting on any lock that thread may hold deadlocks, however
+    /// briefly it is held. `min_rect` can also run in the middle of `on_event`, when
+    /// `on_event` makes a cross-thread Win32 call (`SetWindowPos` on another thread's
+    /// window, say) and this thread handles incoming sent messages meanwhile; a std `Mutex`
+    /// is not re-entrant, so it must not take a lock `on_event` may hold either.
+    ///
+    /// The rule for `min_rect`: never take the core lock; read only a snapshot behind a
+    /// short, data-only lock that no thread holds across a Win32 call (or an atomic); never
+    /// call Win32.
+    ///
     /// # Requirements
     /// Call [`crate::init_dpi_awareness`] first, so that `fullscreen_on` compares physical
     /// pixels. Do not drop the listener from inside `on_event`: `Drop` joins the listener
@@ -120,13 +147,16 @@ impl EventListener {
     /// fullscreen hooks are best effort, logged when refused.
     ///
     /// # Panics
-    /// A panic inside `on_event` cannot unwind through Windows' callbacks and aborts
+    /// A panic inside `on_event` or `min_rect` cannot unwind through Windows' callbacks and aborts
     /// the process.
-    pub fn spawn(on_event: impl Fn(ShellEvent) + Send + 'static) -> io::Result<EventListener> {
+    pub fn spawn(
+        on_event: impl Fn(ShellEvent) + Send + 'static,
+        min_rect: Option<MinRectSource>,
+    ) -> io::Result<EventListener> {
         let (ready, started) = mpsc::channel();
         let thread = thread::Builder::new()
             .name("berth-shell-events".into())
-            .spawn(move || listen(Box::new(on_event), ready))?;
+            .spawn(move || listen(Box::new(on_event), min_rect, ready))?;
         match started.recv() {
             Ok(Ok(window)) => Ok(EventListener {
                 window,
@@ -163,8 +193,13 @@ impl Drop for EventListener {
 }
 
 /// Body of the listener thread: set up, report readiness, pump messages until WM_CLOSE.
-fn listen(on_event: Callback, ready: mpsc::Sender<io::Result<isize>>) {
+fn listen(
+    on_event: Callback,
+    min_rect: Option<MinRectSource>,
+    ready: mpsc::Sender<io::Result<isize>>,
+) {
     CALLBACK.set(Some(on_event));
+    MIN_RECT.set(min_rect.map(|source| -> Source { source }));
     // Read before any TaskbarCreated can arrive, so the first one is compared to it.
     EXPLORER_TRAY.set(explorer_tray());
     let window = match create_window() {
@@ -257,6 +292,13 @@ unsafe extern "system" fn window_proc(
                 emit(ShellEvent::ExplorerRestarted);
             }
         }
+        // Answered with a value of its own: Windows reads the return of this one code.
+        m if m != 0
+            && m == SHELL_HOOK.get()
+            && wparam.0 & !HSHELL_HIGHBIT == min_rect::HSHELL_GETMINRECT =>
+        {
+            return min_rect::on_get_min_rect(lparam.0)
+        }
         m if m != 0 && m == SHELL_HOOK.get() => win_events::on_shell_hook(wparam.0, lparam.0),
         // SAFETY: forwards the arguments Windows gave us unchanged.
         _ => return unsafe { DefWindowProcW(window, msg, wparam, lparam) },
@@ -286,7 +328,7 @@ mod tests {
 
     #[test]
     fn listener_stops_when_dropped() {
-        let listener = EventListener::spawn(|_| {}).expect("listener starts");
+        let listener = EventListener::spawn(|_| {}, None).expect("listener starts");
         drop(listener);
     }
 }

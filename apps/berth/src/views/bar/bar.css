@@ -95,6 +95,14 @@ button.bb:focus-visible {
   overflow: hidden;
 }
 
+/* A widget's menu button: unlike the other buttons (.bb is flex: none), it shrinks and clips
+   with the group, so the widgets still give way before the tray. */
+.bb.berth-bar-widget {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .berth-bar-rule {
   flex: none;
   width: 1px;

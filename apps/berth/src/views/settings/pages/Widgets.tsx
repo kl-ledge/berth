@@ -1,17 +1,19 @@
+import { SIZE_LABELS, registry } from "@berth/widgets";
+
 import { intents } from "../../../lib/ipc";
-import type { SettingsView } from "../../../lib/snapshot";
+import type { SettingsView, TileView } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Switch } from "../controls/Switch";
 import { Page } from "../Page";
-import { AddWidget } from "./AddWidget";
 import { send } from "./send";
 
 /**
- * The Widgets page: tile scale, layout lock and the gallery; the weather city is on the Weather page.
- * @param props - `settings` of the snapshot.
+ * The Widgets page: tile scale, layout lock, the tiles on the desktop, and the button that opens
+ * the widget gallery; the weather city is on the Weather page.
+ * @param props - `settings` and `tiles` of the snapshot.
  */
-export function Widgets({ settings }: { settings: SettingsView }) {
+export function Widgets({ settings, tiles }: { settings: SettingsView; tiles: readonly TileView[] }) {
   return (
     <Page title="Widgets" subtitle="Les tuiles posées sur le bureau.">
       <Group>
@@ -33,7 +35,26 @@ export function Widgets({ settings }: { settings: SettingsView }) {
           onChange={(locked) => send("set_locked", intents.setLocked(locked))}
         />
       </Group>
-      <AddWidget />
+      <Group>
+        <div className="berth-row">
+          <span className="berth-row-label">Sur le bureau</span>
+          {tiles.length === 0 ? (
+            <p className="berth-caption">Aucun widget sur le bureau.</p>
+          ) : (
+            <ul className="berth-placed">
+              {tiles.map((tile) => (
+                <li key={tile.id}>
+                  <span>{registry.find((m) => m.kind === tile.kind)?.name ?? tile.kind}</span>
+                  <span className="berth-placed-size">{SIZE_LABELS[tile.size]}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button type="button" className="berth-accent-button" onClick={() => send("open_widget_gallery", intents.openWidgetGallery())}>
+            Ajouter un widget…
+          </button>
+        </div>
+      </Group>
     </Page>
   );
 }

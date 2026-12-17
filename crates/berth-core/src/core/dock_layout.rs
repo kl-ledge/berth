@@ -6,7 +6,7 @@
 //!
 //! It places no window; the app turns each placement into a dock window.
 
-use crate::dock::{dock_rect, dock_reserve, hover_rect, DockScreens};
+use crate::dock::{dock_rect, dock_reserve, dock_target, hover_rect, DockScreens, DockTarget};
 use crate::layout::{MonitorId, MonitorInfo, Rect};
 use crate::settings::DockHide;
 
@@ -52,8 +52,21 @@ impl Core {
             .collect()
     }
 
+    /// One target per dock, in [`Core::dock_layouts`] order (the primary first): where a
+    /// minimizing window can fly to, from the plate its view reported or the shell at rest.
+    pub fn dock_targets(&self) -> Vec<DockTarget> {
+        let items = self.dock_items();
+        let (pct, gap) = (self.settings.dock_pct, self.settings.dock_gap);
+        self.dock_monitors()
+            .map(|m| {
+                let shown = self.dock_placement(m).visible;
+                dock_target(m, self.dock_plate(&m.id), shown, &items, pct, gap)
+            })
+            .collect()
+    }
+
     /// The placement of `m`'s dock.
-    fn dock_placement(&self, m: &MonitorInfo) -> DockPlacement {
+    pub(super) fn dock_placement(&self, m: &MonitorInfo) -> DockPlacement {
         let pct = self.settings.dock_pct;
         let revealed = self.is_revealed(&m.id);
         DockPlacement {
@@ -85,7 +98,7 @@ impl Core {
     }
 
     /// The plate `monitor`'s dock view last reported, if any.
-    fn dock_plate(&self, monitor: &MonitorId) -> Option<Rect> {
+    pub(super) fn dock_plate(&self, monitor: &MonitorId) -> Option<Rect> {
         self.dock_plates
             .iter()
             .find(|(m, _)| m == monitor)

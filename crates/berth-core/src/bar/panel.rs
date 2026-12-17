@@ -3,10 +3,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::layout::MonitorId;
+use crate::layout::{MonitorId, WidgetKind};
 
 /// What a bar panel shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum PanelTarget {
     /// The Berth menu.
@@ -26,6 +26,13 @@ pub enum PanelTarget {
     Control,
     /// The clock's panel.
     Clock,
+    /// The menu of one widget of the bar's middle.
+    BarWidget {
+        /// The widget's kind.
+        widget: WidgetKind,
+    },
+    /// The drawer of « Modifier la barre… ».
+    BarEdit,
 }
 
 /// The open bar panel, as the snapshot tells it.
@@ -55,6 +62,13 @@ mod tests {
             (PanelTarget::Tray, r#"{"kind":"tray"}"#),
             (PanelTarget::Control, r#"{"kind":"control"}"#),
             (PanelTarget::Clock, r#"{"kind":"clock"}"#),
+            (
+                PanelTarget::BarWidget {
+                    widget: WidgetKind::from_static("music"),
+                },
+                r#"{"kind":"barWidget","widget":"music"}"#,
+            ),
+            (PanelTarget::BarEdit, r#"{"kind":"barEdit"}"#),
         ];
         for (target, json) in targets {
             assert_eq!(serde_json::to_string(&target).unwrap(), json);

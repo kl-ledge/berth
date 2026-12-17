@@ -19,6 +19,8 @@
 #[cfg(windows)]
 mod accent;
 #[cfg(windows)]
+mod accent_frame;
+#[cfg(windows)]
 mod activation;
 #[cfg(windows)]
 mod app_info;
@@ -59,6 +61,8 @@ mod glass;
 #[cfg(windows)]
 mod guard;
 #[cfg(windows)]
+mod held;
+#[cfg(windows)]
 mod hidden_window;
 #[cfg(windows)]
 mod hotkey;
@@ -72,6 +76,8 @@ mod key_state;
 mod keyboard_hook;
 #[cfg(windows)]
 mod launch;
+#[cfg(windows)]
+mod layered;
 #[cfg(windows)]
 mod log;
 #[cfg(windows)]
@@ -125,6 +131,8 @@ mod zone_layer;
 #[cfg(windows)]
 pub use accent::{set_accent, Accent};
 #[cfg(windows)]
+pub use accent_frame::{paint_frame, AccentFrame, FrameStyle, TITLE as ACCENT_FRAME_TITLE};
+#[cfg(windows)]
 pub use activation::set_no_activate;
 #[cfg(windows)]
 pub use app_info::{app_info, AppInfo};
@@ -150,7 +158,7 @@ pub use drag::{
     secondary_button_down,
 };
 #[cfg(windows)]
-pub use events::{EventListener, ShellEvent};
+pub use events::{EventListener, MinRectQuery, MinRectSource, ShellEvent};
 #[cfg(windows)]
 pub use files::{find_files, FoundFile};
 #[cfg(windows)]
@@ -166,6 +174,8 @@ pub use guard::marker::{
 };
 #[cfg(windows)]
 pub use guard::{restore, run_guard, spawn_guard, GUARD_ARG};
+#[cfg(windows)]
+pub use held::{in_move_size, under_pointer};
 #[cfg(windows)]
 pub use hotkey::{Hotkey, HotkeyError};
 #[cfg(windows)]

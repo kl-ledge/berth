@@ -1,6 +1,17 @@
 /* The control center's slider; its empty track colour, --cc-off, comes from the panel (control.css). */
 /* The thick slider: 28 px, radius 14; coral up to the thumb's centre, then the empty track;
    a 28 px white thumb; the pictogram at (8, 6), dark once the coral reaches under it. */
+@property --v {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* The gauge eases to a value set by a click or a key, never while the thumb is held. */
+[data-motion="full"] .berth-cc-slider:not([data-held="true"]) {
+  transition: --v var(--dur-pop) ease-out;
+}
+
 .berth-cc-slider {
   position: relative;
   height: 28px;

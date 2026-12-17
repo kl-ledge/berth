@@ -117,3 +117,31 @@ test("a disabled slider sends nothing", () => {
   act(() => vi.runAllTimers());
   expect(onInput).not.toHaveBeenCalled();
 });
+
+test("a held slider says so, so the gauge follows the pointer without delay", () => {
+  render(<ThickSlider label="Son" value={20} disabled={false} icon={null} onInput={() => undefined} />);
+  const root = () => slider().parentElement;
+  expect(root()?.getAttribute("data-held")).toBe("false");
+  fireEvent.pointerDown(slider());
+  expect(root()?.getAttribute("data-held")).toBe("true");
+  fireEvent.pointerUp(slider());
+  expect(root()?.getAttribute("data-held")).toBe("false");
+});
+
+test("the first value to land after mount does not ease up from zero", () => {
+  const { rerender } = render(<ThickSlider label="Son" value={0} disabled icon={null} onInput={() => undefined} />);
+  const root = slider().parentElement as HTMLElement;
+  expect(root.getAttribute("data-held")).toBe("true");
+  // What the gauge's style says about the transition at the moment `--v` changes.
+  const heldAtWrite: (string | null)[] = [];
+  const setProperty = CSSStyleDeclaration.prototype.setProperty;
+  vi.spyOn(CSSStyleDeclaration.prototype, "setProperty").mockImplementation(function (this: CSSStyleDeclaration, name, value, priority) {
+    if (name === "--v") heldAtWrite.push(root.getAttribute("data-held"));
+    setProperty.call(this, name, value, priority);
+  });
+  rerender(<ThickSlider label="Son" value={60} disabled={false} icon={null} onInput={() => undefined} />);
+  expect(heldAtWrite).toEqual(["true"]);
+  // Once that value has landed, the gauge eases again.
+  expect(root.getAttribute("data-held")).toBe("false");
+  vi.restoreAllMocks();
+});

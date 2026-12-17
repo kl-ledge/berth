@@ -28,6 +28,7 @@
 mod accent;
 mod changes;
 mod glass;
+pub mod min_rect;
 mod pointer;
 mod report;
 pub mod running;
@@ -87,7 +88,8 @@ struct DockWindow {
 
 /// Opens, moves, shows, hides and closes the dock windows so that they match `layout`,
 /// one per monitor that has a dock, dresses them for `surface` (their plates follow),
-/// then checks the cursor against them. Main thread only; called by
+/// then checks the cursor against them. The minimize table follows through
+/// `glass::report_plates`, which refreshes it on every sync. Main thread only; called by
 /// `app::sync_and_publish_later`.
 ///
 /// A window is moved twice ([`place`]): its monitor may change scale, and the move onto

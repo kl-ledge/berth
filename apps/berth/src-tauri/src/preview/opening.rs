@@ -1,6 +1,6 @@
 //! Carrying out an opening of the preview panel: lists the windows off the main thread,
 //! registers their DWM thumbnails, sends the content to the view, places and shows the
-//! window once the view has drawn it ([`ready`]), and hides it.
+//! window once the view has drawn it ([`ready`]), and has it leave ([`close`]).
 //!
 //! When the panel opens and closes is [`super`]'s job, which owns the state. Main thread
 //! only, but for the listing; the state is never borrowed across a call on a window.
@@ -16,11 +16,13 @@ use super::content::{
     answers, keeps_open, shot_to_physical, PanelSize, PreviewContent, PreviewWindow, Shot,
     SourceSize,
 };
+use super::motion::{card_picture_delay, draw, draw_later};
+use super::session::enters;
 use super::{dismiss, later, window, Shown, Target, PREVIEW};
 use crate::app::{monitor_info, Shared};
 use crate::dock;
 use crate::dock::running::{self, ListedWindow};
-use crate::{log, windows};
+use crate::{log, popup, windows};
 
 /// Event that gives the open preview window its content, a [`PreviewContent`].
 const PREVIEW_EVENT: &str = "berth://preview";
@@ -32,7 +34,7 @@ pub(super) struct Panel {
     handles: Vec<WindowHandle>,
     /// The picture of each window DWM has one for, by the window's id. Shared so that
     /// [`ready`] draws them without borrowing the state.
-    pictures: Rc<Vec<(u32, Thumbnail)>>,
+    pub(super) pictures: Rc<Vec<(u32, Thumbnail)>>,
 }
 
 /// What a new reading of the windows changes in the panel.
@@ -65,6 +67,9 @@ fn change(handles: &[WindowHandle], shown: &[PreviewWindow], listed: &[ListedWin
 pub(super) fn open(app: &AppHandle, key: &AppKey) {
     let opens = PREVIEW.with_borrow_mut(|p| {
         p.target = p.hovered.clone().filter(|t| &t.key == key);
+        if p.target.is_some() {
+            p.sessions.open(key);
+        }
         if let Some(shown) = &mut p.shown {
             shown.held = None;
         }
@@ -170,6 +175,7 @@ fn send(app: &AppHandle, target: &Target, opening: u32, windows: Vec<ListedWindo
     let (name, icon_id) = running::identity(app, &target.key).unwrap_or_default();
     let content = PreviewContent {
         opening,
+        session: PREVIEW.with_borrow(|p| p.sessions.current()),
         name,
         icon_id,
         // Negative on a screen too low for a panel.
@@ -196,15 +202,28 @@ fn emit(app: &AppHandle, content: PreviewContent) {
 }
 
 /// The view has drawn `opening`, on a card of size `card` with a place for each picture:
-/// places the window above the icon, draws the pictures and shows it, without giving it the
-/// focus. An answer for an older opening is dropped. Main thread only.
+/// places the window above the icon, shows it, without giving it the focus, and tells the
+/// view to enter, unless it shows a refreshed content of the same hover ([`super::session`]);
+/// each picture is drawn once its card has landed, at once for a refreshed content
+/// ([`card_picture_delay`]). An answer for an older opening is dropped. Main thread only.
+///
+/// Reads the motion level, which takes the core's lock.
 pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
     let drawn = PREVIEW.with_borrow(|p| {
         let panel = p.panel.as_ref()?;
         let current = answers(p.opening, opening) && panel.content.opening == opening;
-        current.then_some((p.window?, p.target.clone()?, Rc::clone(&panel.pictures)))
+        let order: Vec<u32> = panel.content.windows.iter().map(|w| w.id).collect();
+        let session = panel.content.session;
+        let entering = enters(p.shown.as_ref().map(|s| s.session), session);
+        current.then_some((
+            p.window?,
+            p.target.clone()?,
+            Rc::clone(&panel.pictures),
+            order,
+            (session, entering),
+        ))
     });
-    let Some((window, target, pictures)) = drawn else {
+    let Some((window, target, pictures, order, (session, entering))) = drawn else {
         return;
     };
     let Some((monitor, dock_pct)) = screen(app, &target.monitor) else {
@@ -220,11 +239,17 @@ pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
     );
     let Rect { x, y, w, h } = at.window;
     windows::place(window, (x, y, w, h));
-    for (id, picture) in pictures.iter() {
+    let level = crate::motion::level(app);
+    for (id, _) in pictures.iter() {
         let shot = shots.iter().find(|shot| shot.id == *id);
-        let rect = shot.and_then(|&shot| shot_to_physical(shot, monitor.dpi_scale));
-        if let Some(Err(e)) = rect.map(|rect| picture.show(rect)) {
-            log::line(&format!("preview: picture not drawn: {e}"));
+        let Some(rect) = shot.and_then(|&shot| shot_to_physical(shot, monitor.dpi_scale)) else {
+            continue;
+        };
+        // The card's place in the content, as the view's cascade counts it.
+        let index = order.iter().position(|o| o == id).unwrap_or(0);
+        match card_picture_delay(index, level, entering) {
+            0 => draw(&pictures, *id, rect),
+            delay => draw_later(app, opening, *id, rect, delay),
         }
     }
     let opens = PREVIEW.with_borrow_mut(|p| {
@@ -236,6 +261,7 @@ pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
             .map(|before| before.held.unwrap_or(before.card));
         p.shown = Some(Shown {
             key: target.key,
+            session,
             card: at.panel,
             held,
         });
@@ -246,24 +272,30 @@ pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
         berth_shell::show(window);
         dock::preview_open(app, true);
     }
+    let anchor = (target.center_x, at.window.y + at.window.h);
+    // Keyed by the hover, not the opening: a refreshed content does not enter again.
+    popup::shown(app, super::LABEL, Some(session), anchor, (x, y, w, h));
     // The card may have come, or shrunk, under a still cursor.
     dock::check_cursor(app);
 }
 
-/// Hides the panel and forgets what it showed.
+/// Has the panel leave ([`popup::leave`]), its pictures dropped at once, and forgets what
+/// it showed.
 pub(super) fn close(app: &AppHandle) {
     let (window, panel) = PREVIEW.with_borrow_mut(|p| {
         p.target = None;
         p.next_opening();
+        p.sessions.close();
         p.listings.give_up();
         let shown = p.shown.take().is_some();
         (p.window.filter(|_| shown), p.panel.take())
     });
-    if let Some(window) = window {
-        berth_shell::hide(window);
+    // Before the window leaves: DWM draws them outside the view's exit.
+    drop(panel);
+    if window.is_some() {
+        popup::leave(app, super::LABEL);
         dock::preview_open(app, false);
     }
-    drop(panel);
     dock::check_cursor(app);
 }
 

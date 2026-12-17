@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "tile",
+  "description": "The tile windows alone: a tile born in flight says once its view is drawn, so that Rust shows it and lets it fly to its place; a tile reports the pointer entering and leaving it, for its size pill.",
+  "windows": ["tile-*"],
+  "permissions": ["allow-tile-drawn", "allow-size-pill-hover"]
+}

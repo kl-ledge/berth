@@ -29,3 +29,7 @@ The doubt was whether DWM paints a thumbnail over a web view at all, or whether 
 - The panel's rounded corners and the title bar's colour belong to the source window, not to Berth.
 - A `Thumbnail` is created and dropped on the thread that owns the destination window.
 - To measure: 125 % and 150 %; a window minimized for a long time; Store applications (their frame window and its content).
+
+## Motion (2026-12-16)
+
+The panel rises from its icon and its cards land one after the other (spec lot A). DWM composes the live pictures over the web view, outside its CSS transforms, so a picture shown at once would stand still while its card moves. Each picture is therefore drawn only once its card has landed (`preview::motion::picture_delay`: the rise and the card's place in the cascade under `full`, the fade under `reduced`, at once under `none`), and only if the panel still shows the same opening by then. When the panel leaves, its pictures are dropped at once and the empty cards play the exit. A new reading of the app's windows (one opened, closed or retitled) is the same hover: the panel keeps one session per stay on an app (`preview::session`, new with the app or after a close), `popup::shown` is keyed by it, and the view, told by the content's `session`, measures the new cards where the card stands without entering again; their pictures are drawn at once.

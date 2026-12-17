@@ -28,9 +28,32 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
   }),
 }));
 
+/** The latest value of the window's `useTargetHighlight`, as the hook returned it. */
+const lastHighlight: { current?: { lit: boolean; key: number } } = {};
+vi.mock("./jump", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./jump")>();
+  return {
+    ...original,
+    useTargetHighlight: (initial: boolean) => {
+      const result = original.useTargetHighlight(initial);
+      lastHighlight.current = result;
+      return result;
+    },
+  };
+});
+
+const { minimize } = vi.hoisted(() => ({ minimize: vi.fn(() => Promise.resolve()) }));
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ minimize }) }));
+
 import { SETTINGS_PAGE_EVENT, SettingsWindow } from "./SettingsWindow";
 
+const scrollIntoView = vi.fn();
+
 beforeEach(() => {
+  // jsdom has no layout, so no scrollIntoView.
+  Element.prototype.scrollIntoView = scrollIntoView;
+  scrollIntoView.mockClear();
+  minimize.mockClear();
   handlers.clear();
   windowEvents.clear();
   delete document.documentElement.dataset.surface;
@@ -41,13 +64,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
+/** The label of a part row, read through its `aria-labelledby`. */
+const labelOf = (b: HTMLElement) => {
+  const id = b.getAttribute("aria-labelledby");
+  return id ? document.getElementById(id)?.textContent : b.textContent;
+};
 const current = () =>
   screen
     .getAllByRole("button")
     .filter((b) => b.getAttribute("aria-current") === "page")
-    .map((b) => b.textContent);
+    .map(labelOf);
+const parts = () =>
+  within(screen.getByRole("navigation", { name: "Parties de Berth" }))
+    .queryAllByRole("button")
+    .map(labelOf);
+const search = () => screen.getByRole("searchbox", { name: "Chercher un réglage" }) as HTMLInputElement;
 
-test("sidebar switches pages and marks the current one", async () => {
+test("the part list switches pages and marks the current one", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(heading()).toBe("Apparence"));
   expect(current()).toEqual(["Apparence"]);
@@ -66,67 +99,100 @@ test("sidebar switches pages and marks the current one", async () => {
   }
 });
 
-test("sidebar lists pages in the mockup order, Dock after Barre du haut", async () => {
+test("a preview zone opens its page", async () => {
+  const { container } = render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  fireEvent.click(container.querySelector('[data-part="dock"]') as HTMLElement);
+  expect(heading()).toBe("Dock");
+});
+
+test("typing in the search opens the first hit and keeps the focus", async () => {
+  render(<SettingsWindow page="dock" />);
+  await waitFor(() => expect(heading()).toBe("Dock"));
+  search().focus();
+  fireEvent.change(search(), { target: { value: "couleur" } });
+  expect(heading()).toBe("Apparence");
+  fireEvent.change(search(), { target: { value: "demarrage" } });
+  expect(heading()).toBe("Général");
+  expect(document.activeElement).toBe(search());
+});
+
+test("Escape empties the search and keeps the page", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(heading()).toBe("Apparence"));
-  const labels = within(screen.getByRole("navigation", { name: "Pages des réglages" }))
-    .getAllByRole("button")
-    .map((b) => b.textContent);
-  expect(labels).toEqual(["Apparence", "Barre du haut", "Dock", "Widgets", "Configuration", "Fenêtres", "Général", "À propos"]);
+  fireEvent.change(search(), { target: { value: "dock" } });
+  expect(heading()).toBe("Dock");
+  fireEvent.keyDown(search(), { key: "Escape" });
+  expect(search().value).toBe("");
+  expect(heading()).toBe("Dock");
+  expect(parts()).toEqual(["Apparence", "Barre du haut", "Dock", "Widgets", "Configuration", "Fenêtres", "Général", "À propos"]);
+  expect(callsTo("close_settings")).toEqual([]);
 });
 
-const disclosure = () => screen.getByRole("button", { name: "Configuration des widgets" });
-const subLabels = () =>
-  within(screen.getByRole("navigation", { name: "Pages des réglages" }))
-    .queryAllByRole("button")
-    .map((b) => b.textContent)
-    .filter((t) => ["Météo", "Avions", "League of Legends"].includes(t ?? ""));
+test("a search without hit says so and keeps the page", async () => {
+  render(<SettingsWindow page="widgets" />);
+  await waitFor(() => expect(heading()).toBe("Widgets"));
+  fireEvent.change(search(), { target: { value: "xyz" } });
+  expect(screen.getByText("Aucun réglage ne correspond.")).toBeTruthy();
+  expect(heading()).toBe("Widgets");
+});
 
-test("the widget configuration list is folded by default", async () => {
+test("the search sits in the title bar, outside any drag region", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(heading()).toBe("Apparence"));
-  expect(disclosure().getAttribute("aria-expanded")).toBe("false");
-  const controls = disclosure().getAttribute("aria-controls");
-  expect(controls).toBeTruthy();
-  expect(document.getElementById(controls as string)).not.toBeNull();
-  expect(subLabels()).toEqual([]);
+  expect(search().placeholder).toBe("Chercher un réglage (dock, couleur, démarrage…)");
+  for (const control of [
+    search(),
+    screen.getByRole("button", { name: "Réduire les réglages" }),
+    screen.getByRole("button", { name: "Fermer les réglages" }),
+  ]) {
+    expect(control.closest("[data-tauri-drag-region]")).toBeNull();
+    expect(control.closest(".berth-set-title")).not.toBeNull();
+  }
 });
 
-test("the disclosure is a native button (Enter and Space toggle it), opens and closes, keeping page ids", async () => {
+test("the help line is under the preview", async () => {
+  const { container } = render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  expect(container.querySelector(".berth-pv")?.nextElementSibling?.textContent).toBe(
+    "Cliquez une partie de l'écran pour la régler. L'aperçu suit chaque changement.",
+  );
+});
+
+test("the minimise button minimises the window", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(heading()).toBe("Apparence"));
-  // jsdom does not turn Enter/Space into a click; a native button does it in the browser.
-  expect(disclosure().tagName).toBe("BUTTON");
-  expect(disclosure().getAttribute("type")).toBe("button");
-  fireEvent.click(disclosure());
-  expect(disclosure().getAttribute("aria-expanded")).toBe("true");
-  expect(subLabels()).toEqual(["Météo", "Avions", "League of Legends"]);
-  fireEvent.click(disclosure());
-  expect(disclosure().getAttribute("aria-expanded")).toBe("false");
-  expect(subLabels()).toEqual([]);
-  fireEvent.click(disclosure());
-  fireEvent.click(screen.getByRole("button", { name: "Avions" }));
-  expect(heading()).toBe("Avions");
-  expect(current()).toEqual(["Avions"]);
+  fireEvent.click(screen.getByRole("button", { name: "Réduire les réglages" }));
+  expect(minimize).toHaveBeenCalledTimes(1);
 });
 
-test.each([
-  ["weather", "Météo"],
-  ["aircraft", "Avions"],
-  ["lol", "League of Legends"],
-] as const)("the disclosure is open when the window starts on %s", async (page, label) => {
-  render(<SettingsWindow page={page} />);
-  await waitFor(() => expect(heading()).toBe(label));
-  expect(disclosure().getAttribute("aria-expanded")).toBe("true");
-  expect(current()).toEqual([label]);
+test("a page change remounts the pane so it enters again", async () => {
+  const { container } = render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  const before = container.querySelector(".berth-set-pane");
+  expect(before).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Dock" }));
+  expect(container.querySelector(".berth-set-pane")).not.toBe(before);
 });
 
-test("it opens when Rust switches the window to a widget page", async () => {
+test("it opens Configuration when Rust switches the window to a widget page", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
-  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: "weather" }));
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: false } }));
   await waitFor(() => expect(heading()).toBe("Météo"));
-  expect(disclosure().getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("button", { name: "Configuration" }).getAttribute("aria-expanded")).toBe("true");
+  expect(current()).toEqual(["Météo"]);
+});
+
+test("a jump from Rust clears the search, so the page it opens is in the list", async () => {
+  render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+  fireEvent.change(search(), { target: { value: "dock" } });
+  expect(heading()).toBe("Dock");
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "about", highlight: false } }));
+  await waitFor(() => expect(heading()).toBe("À propos"));
+  expect(search().value).toBe("");
+  expect(current()).toEqual(["À propos"]);
 });
 
 test("starts on the page of its URL", async () => {
@@ -137,10 +203,121 @@ test("starts on the page of its URL", async () => {
 test("an open window switches to the page Rust sends, and ignores anything else", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
-  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: "widgets" }));
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "widgets", highlight: false } }));
   await waitFor(() => expect(heading()).toBe("Widgets"));
-  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: "nowhere" }));
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: "about" }));
   expect(heading()).toBe("Widgets");
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "nowhere", highlight: false } }));
+  expect(heading()).toBe("Widgets");
+});
+
+test("a window opened lit starts lit, a lit jump relights it and a plain re-open clears it", async () => {
+  render(<SettingsWindow page="weather" highlight />);
+  await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+  expect(lastHighlight.current?.lit).toBe(true);
+  const key = lastHighlight.current?.key ?? 0;
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "aircraft", highlight: true } }));
+  expect(lastHighlight.current?.lit).toBe(true);
+  expect(lastHighlight.current?.key).toBe(key + 1);
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "dock", highlight: false } }));
+  expect(lastHighlight.current?.lit).toBe(false);
+  await waitFor(() => expect(heading()).toBe("Dock"));
+});
+
+/** The pane, when its target card is lit. */
+const litPane = (container: HTMLElement) => container.querySelector('.berth-set-pane[data-highlight="on"]');
+
+test("a jump with a highlight lights the target card for 1.2 s", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { container } = render(<SettingsWindow page="appearance" />);
+    await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    await waitFor(() => expect(heading()).toBe("Météo"));
+    expect(container.querySelector('.berth-set-pane[data-highlight="on"] [data-target]')).not.toBeNull();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1200)));
+    expect(container.querySelector("[data-highlight]")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("asking again replays the ring", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { container } = render(<SettingsWindow page="appearance" />);
+    await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    await waitFor(() => expect(litPane(container)).not.toBeNull());
+    const first = container.querySelector(".berth-set-pane");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1200)));
+    expect(litPane(container)).toBeNull();
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    expect(litPane(container)).not.toBeNull();
+    expect(container.querySelector(".berth-set-pane")).not.toBe(first);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a jump without a highlight lights nothing", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { container } = render(<SettingsWindow page="appearance" />);
+    await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "lol", highlight: false } }));
+    await waitFor(() => expect(heading()).toBe("League of Legends"));
+    expect(container.querySelector("[data-highlight]")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a window opened with a highlight lights at once", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { container } = render(<SettingsWindow page="lol" highlight />);
+    await waitFor(() => expect(heading()).toBe("League of Legends"));
+    expect(container.querySelector('.berth-set-pane[data-highlight="on"] [data-target]')).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("choosing a page by hand puts the light out", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { container } = render(<SettingsWindow page="appearance" />);
+    await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    await waitFor(() => expect(litPane(container)).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Avions" }));
+    expect(heading()).toBe("Avions");
+    expect(container.querySelector("[data-highlight]")).toBeNull();
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    await waitFor(() => expect(litPane(container)).not.toBeNull());
+    fireEvent.change(search(), { target: { value: "dock" } });
+    expect(heading()).toBe("Dock");
+    expect(container.querySelector("[data-highlight]")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a second lit jump restarts the 1.2 s", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { container } = render(<SettingsWindow page="appearance" />);
+    await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    await waitFor(() => expect(litPane(container)).not.toBeNull());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(800)));
+    act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(800)));
+    expect(litPane(container)).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("opening About again folds the credits", async () => {
@@ -150,7 +327,7 @@ test("opening About again folds the credits", async () => {
   await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
   credits()?.setAttribute("open", "");
   expect(credits()?.open).toBe(true);
-  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: "about" }));
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "about", highlight: false } }));
   expect(credits()?.open).toBe(false);
 });
 
@@ -172,7 +349,7 @@ test("every control is reachable by keyboard and labelled", async () => {
   await waitFor(() => expect(heading()).toBe("Apparence"));
   for (const label of ["Apparence", "Widgets", "Général", "À propos"]) {
     fireEvent.click(screen.getByRole("button", { name: label }));
-    for (const role of ["button", "switch", "slider", "textbox"] as const) {
+    for (const role of ["button", "switch", "slider", "textbox", "searchbox"] as const) {
       const all = screen.queryAllByRole(role);
       // Testing Library only matches an element by name when it has an accessible name.
       expect(screen.queryAllByRole(role, { name: /\S/ }), `${label} ${role}`).toEqual(all);
@@ -203,4 +380,32 @@ test("the card is see-through only once Rust says the window's glass is on", asy
   expect(card()?.getAttribute("data-glass")).toBe("on");
   act(() => windowEvents.get("popup-glass")?.({ payload: false }));
   expect(card()?.getAttribute("data-glass")).toBeNull();
+});
+
+test("a page change puts the pane back at the top, and a lit jump brings its target card into view", async () => {
+  const { container } = render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  const main = container.querySelector(".berth-set-main") as HTMLElement;
+  main.scrollTop = 300;
+  fireEvent.click(screen.getByRole("button", { name: "Fenêtres" }));
+  await waitFor(() => expect(heading()).toBe("Fenêtres"));
+  expect(main.scrollTop).toBe(0);
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  main.scrollTop = 300;
+  await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
+  await waitFor(() => expect(heading()).toBe("Météo"));
+  expect(main.scrollTop).toBe(0);
+  expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  expect(scrollIntoView.mock.contexts[0]).toBe(container.querySelector("[data-target]"));
+});
+
+test("a window opened lit before its snapshot scrolls the target in once the snapshot is there", async () => {
+  let publish: (value: unknown) => void = () => undefined;
+  invoke.mockImplementation((name: string) => (name === "get_snapshot" ? new Promise((resolve) => (publish = resolve)) : Promise.resolve(undefined)));
+  render(<SettingsWindow page="weather" highlight />);
+  await waitFor(() => expect(callsTo("get_snapshot").length).toBeGreaterThan(0));
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  await act(async () => publish(snapshot));
+  await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" }));
 });

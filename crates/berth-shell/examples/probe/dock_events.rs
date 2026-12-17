@@ -20,11 +20,14 @@ pub fn run() -> io::Result<()> {
         PathBuf::from(std::env::var("TEMP").map_err(io::Error::other)?).join("berth-lot3-test");
     std::fs::create_dir_all(&folder)?;
     let start = Instant::now();
-    let _listener = EventListener::spawn(move |event| {
-        if event == ShellEvent::WindowsChanged {
-            println!("{:>6} ms  WindowsChanged", start.elapsed().as_millis());
-        }
-    })?;
+    let _listener = EventListener::spawn(
+        move |event| {
+            if event == ShellEvent::WindowsChanged {
+                println!("{:>6} ms  WindowsChanged", start.elapsed().as_millis());
+            }
+        },
+        None,
+    )?;
     let before: Vec<isize> = task_windows().iter().map(|w| w.window.0).collect();
     println!(
         "{:>6} ms  launch {}",

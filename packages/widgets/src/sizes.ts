@@ -16,3 +16,6 @@ export function renderSize(declared: readonly WidgetSize[], actual: WidgetSize):
   const fitting = sorted.filter((size) => rank(size) <= rank(actual));
   return fitting[fitting.length - 1] ?? sorted[0] ?? actual;
 }
+
+/** How each size is named in menus and pills: columns × rows. */
+export const SIZE_LABELS: Readonly<Record<WidgetSize, string>> = { small: "1×1", wide: "2×1", large: "2×2" };
