@@ -33,7 +33,9 @@ use crate::bar::{self, closing, hold, Choice, Closing};
 use crate::foreground::AppAction;
 use crate::menu::CardSize;
 use crate::{log, popup, windows};
-use opening::{at_opening, dismisses, outdated, toggles, Front, Panels, Show, Walk};
+use opening::{
+    at_opening, dismisses, focus_loss_closes, outdated, toggles, Front, Panels, Show, Walk,
+};
 
 /// The panel window's label; the capability `panel` names it.
 pub const LABEL: &str = "panel";
@@ -248,8 +250,26 @@ pub fn foreground_changed(app: &AppHandle) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
     };
-    let panel = windows::native_handle(&window).ok();
-    let front = berth_shell::foreground_window().map(|front| {
+    if dismisses(shown(&window), front(&window), hold::holding(app)) {
+        close(app, Choice::Dismiss);
+    }
+}
+
+/// Closes the shown panel that lost the focus, unless the foreground went to a bar or
+/// back to the panel, or a tray menu holds it ([`focus_loss_closes`]). Main thread only.
+pub fn focus_lost(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return;
+    };
+    if shown(&window) && focus_loss_closes(front(&window), hold::holding(app)) {
+        close(app, Choice::Dismiss);
+    }
+}
+
+/// What has the foreground now, as the panel `window` sees it; `None` when no window has it.
+fn front(window: &WebviewWindow) -> Option<Front> {
+    let panel = windows::native_handle(window).ok();
+    berth_shell::foreground_window().map(|front| {
         if Some(front) == panel {
             Front::Panel
         } else if bar::is_bar(front) {
@@ -257,10 +277,7 @@ pub fn foreground_changed(app: &AppHandle) {
         } else {
             Front::Other
         }
-    });
-    if dismisses(shown(&window), front, hold::holding(app)) {
-        close(app, Choice::Dismiss);
-    }
+    })
 }
 
 /// Ends a tray menu's hold: a shown panel without the foreground takes it back when

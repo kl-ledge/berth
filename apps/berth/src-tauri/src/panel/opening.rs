@@ -180,6 +180,16 @@ pub fn dismisses(shown: bool, front: Option<Front>, held: bool) -> bool {
     shown && !held && front == Some(Front::Other)
 }
 
+/// Whether the shown panel closes when it loses the focus, `front` having the foreground
+/// then: not when it went to a bar, nor back to the panel, nor while a tray menu `held`
+/// it. A press in a bar's page activates the bar despite `WS_EX_NOACTIVATE` (measured on
+/// the owner's machine, the bar editor's chips), and the bar's view decides itself whether
+/// that press closes the panel (`useBarPanel`); closing here would take the bar editor
+/// away under the pointer. With no window in front yet, it closes, as it always did.
+pub fn focus_loss_closes(front: Option<Front>, held: bool) -> bool {
+    !held && !matches!(front, Some(Front::Bar | Front::Panel))
+}
+
 /// What the bar under the panel is told when ← or → is pressed in it: it opens the
 /// neighbouring menu itself, since only it knows where its buttons are.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -425,6 +435,21 @@ mod tests {
         assert!(!outdated(panels.current(), None));
         panels.close();
         assert!(!outdated(panels.current(), Some(first.count)));
+    }
+
+    #[test]
+    fn losing_the_focus_to_a_bar_keeps_the_panel() {
+        use Front::{Bar, Other, Panel};
+        // A press in a bar's page activates it despite WS_EX_NOACTIVATE (measured on the
+        // bench: the bar editor's chips took the foreground and the drawer closed under
+        // the pointer). The bar's view decides whether its press closes the panel.
+        assert!(!focus_loss_closes(Some(Bar), false));
+        assert!(!focus_loss_closes(Some(Panel), false));
+        // Another window, or none settled yet: the panel closes, as before.
+        assert!(focus_loss_closes(Some(Other), false));
+        assert!(focus_loss_closes(None, false));
+        // An application's menu opened from the tray list holds it.
+        assert!(!focus_loss_closes(Some(Other), true));
     }
 
     #[test]

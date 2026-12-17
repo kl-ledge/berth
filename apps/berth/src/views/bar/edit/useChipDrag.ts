@@ -155,7 +155,7 @@ export function useChipDrag({ order, zoom, source, onDrop }: ChipDragOptions): {
       p.started = true;
       const width = p.widths[p.kind] ?? 0;
       const left = clampLeft(event.clientX - p.grab, width, p.zone);
-      p.preview = previewOrder(p.preview, p.widths, p.start, CHIP_GAP * zoom, p.kind, left);
+      p.preview = previewOrder(p.preview, p.widths, p.start, CHIP_GAP * zoom, p.kind, left, p.zone);
       const slotLeft = slots(p.preview, p.widths, p.start, CHIP_GAP * zoom).find((slot) => slot.kind === p.kind)?.left ?? left;
       setLive({
         preview: p.preview,

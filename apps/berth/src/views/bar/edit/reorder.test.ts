@@ -27,6 +27,17 @@ describe("reorder arithmetic", () => {
     expect(previewOrder(["system", "music"], W, 0, 8, "music", -40)).toEqual(["music", "system"]);
   });
 
+  test("held against an edge of the zone it drops at that end, past a narrower chip", () => {
+    // Measured on the bench: a 212 px chip could never pass a 115 px last chip, whose
+    // centre lies beyond the clamped chip's centre.
+    const widths = { network: 150, system: 212, aircraft: 115 };
+    const zone = { left: 0, right: 493 };
+    expect(previewOrder(["network", "system", "aircraft"], widths, 0, 8, "system", 281, zone)).toEqual(["network", "aircraft", "system"]);
+    expect(previewOrder(["network", "aircraft", "system"], widths, 0, 8, "system", 0, zone)).toEqual(["system", "network", "aircraft"]);
+    // Away from the edges, the centres decide as before.
+    expect(previewOrder(["network", "system", "aircraft"], widths, 0, 8, "system", 200, zone)).toEqual(["network", "system", "aircraft"]);
+  });
+
   test("dropIndex is strict at a centre", () => {
     const others = [{ kind: "a", left: 0, width: 100 }];
     expect(dropIndex(others, 50)).toBe(1);
