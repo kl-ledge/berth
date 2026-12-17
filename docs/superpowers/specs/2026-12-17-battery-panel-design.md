@@ -1,6 +1,6 @@
 # Berth — la batterie dans le centre de contrôle
 
-Date : 2026-12-17 · État : variante A choisie par le propriétaire sur la maquette le 2026-12-17.
+Date : 2026-12-17 · État : variante A livrée (#110), puis remplacée par la variante B le même jour : voir [`2026-12-17-status-hover-design.md`](2026-12-17-status-hover-design.md).
 
 Maquette : [`docs/mockups/berth-battery-panel.html`](../../mockups/berth-battery-panel.html) (clair et sombre, interactive).
 
