@@ -6,5 +6,7 @@ export type { BarWidgetProps, WidgetManifest, WidgetProps } from "./types";
 export { WidgetActionsContext, type WidgetActions, type MediaCommand } from "./actions";
 export { SKY_LABEL, SkyIcon } from "./weather/icons";
 export { isoWeek } from "./calendar/month";
+export { formatRate } from "./network/format";
+export { parseNetwork, type NetworkData } from "./network/parse";
 export * from "./snapshot";
 export { isSnapshot } from "./snapshotGuards";

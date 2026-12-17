@@ -48,13 +48,15 @@ enum HideKind {
     /// window, which the menu and the panel rely on when they name none to give the
     /// foreground to (« Windows picks one »).
     Window,
-    /// `berth_shell::hide` (no activation): the preview, never focused, must not move it.
+    /// `berth_shell::hide` (no activation): the preview and the status bubble, never
+    /// focused, must not move it.
     NoActivate,
 }
 
-/// How the popup `label` is hidden: without activation for the preview only.
+/// How the popup `label` is hidden: without activation for the preview and the status
+/// bubble only.
 fn hide_kind(label: &str) -> HideKind {
-    if label == crate::preview::LABEL {
+    if label == crate::preview::LABEL || label == crate::status_tip::LABEL {
         HideKind::NoActivate
     } else {
         HideKind::Window
@@ -126,9 +128,10 @@ mod tests {
     }
 
     #[test]
-    fn the_focusable_popups_hide_as_windows_and_the_preview_without_activation() {
+    fn the_focusable_popups_hide_as_windows_and_the_others_without_activation() {
         assert_eq!(hide_kind(crate::menu::LABEL), HideKind::Window);
         assert_eq!(hide_kind(crate::panel::LABEL), HideKind::Window);
         assert_eq!(hide_kind(crate::preview::LABEL), HideKind::NoActivate);
+        assert_eq!(hide_kind(crate::status_tip::LABEL), HideKind::NoActivate);
     }
 }

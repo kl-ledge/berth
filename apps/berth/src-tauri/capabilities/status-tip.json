@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "status-tip",
+  "description": "The bar's status bubble alone: it reads its content and the snapshot, listens to Berth's events, asks whether its glass is on, plays its exit, and says once it is drawn.",
+  "windows": ["status-tip"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-snapshot",
+    "allow-popup-glass",
+    "allow-popup-out-done",
+    "allow-status-tip-content",
+    "allow-status-tip-ready"
+  ]
+}

@@ -52,7 +52,7 @@ use changes::{dock_changes, DockChange};
 use glass::DockGlass;
 pub use glass::{glass_on, retheme, set_shell, ShellRect};
 pub(crate) use pointer::cursor_on_shell;
-use report::PointerMessages;
+pub(crate) use report::PointerMessages;
 pub use report::ReportStamp;
 
 thread_local! {

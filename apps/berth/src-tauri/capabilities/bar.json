@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "bar",
-  "description": "Commands only the top bars use: their glass, opening and closing the bar's panel window, and the notification area's pinned icons and the active application's icon.",
+  "description": "Commands only the top bars use: their glass, opening and closing the bar's panel window, the notification area's pinned icons and the active application's icon, and the pointer on the status pictograms for the status bubble.",
   "windows": ["bar-*"],
   "permissions": [
     "allow-bar-glass",
@@ -10,6 +10,8 @@
     "allow-tray-pin",
     "allow-tray-click",
     "allow-tray-image",
-    "allow-app-icon"
+    "allow-app-icon",
+    "allow-bar-status-hover",
+    "allow-bar-status-dismiss"
   ]
 }

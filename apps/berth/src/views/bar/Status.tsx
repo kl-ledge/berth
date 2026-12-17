@@ -5,6 +5,7 @@ import { statusButtonLabel } from "./control/labels";
 import { volumeLevel } from "./glyphs";
 import { BatteryIcon, NetworkIcon, VolumeIcon } from "./icons";
 import type { BarPanelState } from "./useBarPanel";
+import { useStatusHover } from "./useStatusHover";
 
 /** The control center's room from the bar's right edge, from the mockup. */
 const EDGE = 8;
@@ -22,7 +23,8 @@ export interface StatusProps {
 /**
  * The status group: one button with the volume, network and battery pictograms (absent
  * hardware has none) that opens the control center in the panel window, 8 px from the
- * bar's right edge, like a menu of the bar (↓ too).
+ * bar's right edge, like a menu of the bar (↓ too). The pointer resting on a pictogram
+ * opens a bubble with its value under it ({@link useStatusHover}); a press closes it.
  * @param props - See {@link StatusProps}.
  * @returns The status button.
  */
@@ -38,8 +40,10 @@ export function Status({ status, pct, panel }: StatusProps) {
     panel.show({ kind: "control" }, anchorX(), true);
   };
 
+  const hover = useStatusHover();
+
   return (
-    <div className="berth-bar-status" role="group" aria-label="État du système">
+    <div className="berth-bar-status" role="group" aria-label="État du système" {...hover}>
       <button
         type="button"
         className="bb berth-bar-state"
@@ -49,9 +53,19 @@ export function Status({ status, pct, panel }: StatusProps) {
         onClick={toggle}
         onKeyDown={onKeyDown}
       >
-        {status.volume ? <VolumeIcon level={volumeLevel(status.volume)} zoom={pct / 100} /> : null}
-        <NetworkIcon network={status.network} zoom={pct / 100} />
-        {status.battery ? <BatteryIcon percent={status.battery.percent} charging={status.battery.charging} zoom={pct / 100} /> : null}
+        {status.volume ? (
+          <span data-status-item="volume">
+            <VolumeIcon level={volumeLevel(status.volume)} zoom={pct / 100} />
+          </span>
+        ) : null}
+        <span data-status-item="network">
+          <NetworkIcon network={status.network} zoom={pct / 100} />
+        </span>
+        {status.battery ? (
+          <span data-status-item="battery">
+            <BatteryIcon percent={status.battery.percent} charging={status.battery.charging} zoom={pct / 100} />
+          </span>
+        ) : null}
       </button>
     </div>
   );

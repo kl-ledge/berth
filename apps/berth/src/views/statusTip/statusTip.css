@@ -1,0 +1,50 @@
+/* The bar's status bubble, after the mockup's `.tip` (docs/mockups/berth-status-hover.html).
+   As the dock's preview panel (preview.css), the card sits at (8, 0) in its window, which
+   Rust fits to the card plus the margin that holds the shadow; the window is hidden while
+   this view is measured, at any size: nothing here depends on the viewport. The material
+   is `.berth-panel` (bar.css). The window takes no pointer. */
+.berth-status-tip {
+  position: fixed;
+  left: 8px;
+  top: 0;
+  box-sizing: border-box;
+  width: max-content;
+  padding: 7px 12px 8px;
+  border-radius: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* A window that wears glass is the card alone: the card sits at its corner, with DWM's radius. */
+.berth-status-tip[data-glass="on"] {
+  left: 0;
+  border-radius: var(--glass-radius, 8px);
+}
+
+.berth-status-tip-title {
+  display: block;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.berth-status-tip-detail {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--at-ink2);
+}
+
+.berth-status-tip-detail[data-low="true"] {
+  color: var(--at-coral);
+}
+
+/* The two rates keep their place while the figures move. */
+.berth-status-tip-rates {
+  display: flex;
+  gap: 12px;
+}
+
+.berth-status-tip-rates span {
+  min-width: 9.5ch;
+}

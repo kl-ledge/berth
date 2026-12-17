@@ -35,6 +35,7 @@ use berth_core::settings::Surface;
 use berth_shell::{AppBar, AppBarNotice, Edge, WindowHandle};
 use tauri::{AppHandle, Manager};
 
+use crate::dock::{PointerMessages, ReportStamp};
 use crate::windows::{self, place};
 use crate::{log, surface};
 use changes::{bar_changes, BarChange};
@@ -75,6 +76,8 @@ struct BarWindow {
     accent_refused: bool,
     /// Where the glass state is reported to the bar's view.
     app: AppHandle,
+    /// The order of its view's pointer messages ([`pointer_from`]).
+    pointer: PointerMessages,
 }
 
 impl Bars {
@@ -109,6 +112,7 @@ pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
             BarChange::Create(placement) => create(app, placement, surface),
             BarChange::Close(monitor) => {
                 crate::panel::fold(app, &monitor);
+                crate::status_tip::fold(app, &monitor);
                 close(app, &monitor);
             }
             BarChange::Reserve { monitor, rect } => BARS.with_borrow_mut(|bars| {
@@ -126,6 +130,7 @@ pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
             // taking it back for the window it was opened over.
             BarChange::Hide(monitor) => {
                 crate::panel::fold(app, &monitor);
+                crate::status_tip::fold(app, &monitor);
                 BARS.with_borrow_mut(|bars| {
                     if let Some(bar) = bars.get_mut(&monitor) {
                         berth_shell::hide(bar.handle);
@@ -185,6 +190,7 @@ fn create(app: &AppHandle, placement: BarPlacement, surface: Surface) {
         glass: None,
         accent_refused: false,
         app: app.clone(),
+        pointer: PointerMessages::default(),
     };
     // An opaque bar is left as Tauri made it, unless a theme is forced.
     if let Some(theme) = surface::forced_theme() {
@@ -237,6 +243,19 @@ pub fn monitor_of(label: &str) -> Option<MonitorId> {
             .iter()
             .find(|bar| bar.label == label)
             .map(|bar| bar.placement.monitor.clone())
+    })
+}
+
+/// The monitor of bar window `label`, when the pointer message it stamped `stamp` counts:
+/// `None` for another window, or for a message that comes before the last taken from that
+/// bar (async commands reach the main thread in no set order, see `dock/report.rs`). Main
+/// thread only.
+pub fn pointer_from(label: &str, stamp: ReportStamp) -> Option<MonitorId> {
+    BARS.with_borrow_mut(|bars| {
+        let bar = bars.windows.iter_mut().find(|bar| bar.label == label)?;
+        bar.pointer
+            .take(stamp)
+            .then(|| bar.placement.monitor.clone())
     })
 }
 

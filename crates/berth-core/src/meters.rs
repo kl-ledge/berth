@@ -190,6 +190,10 @@ pub enum Link {
     Unknown,
 }
 
+/// The Network widget's kind: its source publishes [`NetworkData`] under it, and the
+/// status bubble wants it while it shows the network.
+pub const NETWORK_KIND: &str = "network";
+
 /// Data published to the Network widget.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]

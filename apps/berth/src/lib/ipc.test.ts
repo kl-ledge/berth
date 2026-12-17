@@ -114,6 +114,21 @@ test("the size pill commands carry the tile, the pointer and the card", async ()
   ]);
 });
 
+test("the status bubble's commands carry the pictogram, the stamp, the opening and the card", async () => {
+  const stamp = { session: "s", seq: 2 };
+  await expectCalls([
+    [
+      () => intents.barStatusHover({ item: "network", center: 812.5 }, stamp),
+      "bar_status_hover",
+      { hover: { item: "network", center: 812.5 }, stamp },
+    ],
+    [() => intents.barStatusHover(null, stamp), "bar_status_hover", { hover: null, stamp }],
+    [() => intents.barStatusDismiss(stamp), "bar_status_dismiss", { stamp }],
+    [() => intents.statusTipContent(), "status_tip_content", undefined],
+    [() => intents.statusTipReady(3, { width: 140, height: 42 }), "status_tip_ready", { opening: 3, card: { width: 140, height: 42 } }],
+  ]);
+});
+
 async function expectCalls(calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][]) {
   for (const [call, command, args] of calls) {
     invoke.mockClear();

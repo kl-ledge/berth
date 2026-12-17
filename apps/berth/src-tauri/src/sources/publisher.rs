@@ -82,17 +82,28 @@ impl Publisher {
         }
     }
 
+    /// Drops the kind's data from the core and publishes the snapshot, so that no view shows
+    /// the value of a measure that stopped.
+    pub fn clear(&self) {
+        self.app
+            .state::<Shared>()
+            .lock()
+            .clear_widget_data(&self.kind);
+        publish_snapshot_later(&self.app);
+    }
+
     /// The app handle, for sources that read the core's state.
     pub(crate) fn app(&self) -> &AppHandle {
         &self.app
     }
 
-    /// Whether at least one tile of the kind is placed.
+    /// Whether the kind is wanted ([`berth_core::core::Core::wants`]): a tile of it placed,
+    /// a bar widget of it, or for the network, the status bubble showing it.
     pub fn wanted(&self) -> bool {
         self.app.state::<Shared>().lock().wants(&self.kind)
     }
 
-    /// Sleeps, a second at a time, until a tile of the kind is placed.
+    /// Sleeps, a second at a time, until the kind is wanted ([`Self::wanted`]).
     pub fn wait_wanted(&self) {
         while !self.wanted() {
             std::thread::sleep(WANT_STEP);

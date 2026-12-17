@@ -45,6 +45,7 @@ mod search;
 mod sources;
 mod startup;
 mod status;
+mod status_tip;
 mod surface;
 mod taskbar;
 mod tray;
@@ -152,6 +153,10 @@ fn main() {
             commands::preview::preview_ready,
             commands::preview::preview_activate,
             commands::preview::preview_close_window,
+            commands::status_tip::bar_status_hover,
+            commands::status_tip::bar_status_dismiss,
+            commands::status_tip::status_tip_content,
+            commands::status_tip::status_tip_ready,
             commands::dock::set_dock_pct,
             commands::dock::set_dock_gap,
             commands::dock::set_dock_magnify,

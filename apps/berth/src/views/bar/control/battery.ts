@@ -3,7 +3,7 @@ import type { BatteryView } from "../../../lib/snapshot";
 /** Below this charge, on battery, the note warns. */
 const LOW_PERCENT = 20;
 
-/** The battery module's state line, and whether it warns of a low charge (drawn in coral). */
+/** The battery footer's state line, and whether it warns of a low charge (drawn in coral). */
 export interface BatteryNote {
   text: string;
   low: boolean;
@@ -23,7 +23,7 @@ function timeLeft(minutes: number): string {
 }
 
 /**
- * The state line of the Batterie module: « En charge » while Windows charges,
+ * The state line of the control center's battery footer and of the status bubble: « En charge » while Windows charges,
  * « Branchée, chargée » or « Branchée » plugged in without charging, otherwise
  * « Sur batterie » (« Batterie faible » under 20 %) with the time left when it is known.
  * @param battery - The battery from the snapshot.

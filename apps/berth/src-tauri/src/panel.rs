@@ -348,9 +348,12 @@ pub fn monitor_of(label: &str) -> Option<MonitorId> {
 }
 
 /// Tells the core which panel is open, then publishes the snapshot, so that the bars
-/// press its button.
+/// press its button. The status bubble closes and stays closed while one is
+/// ([`crate::status_tip::block`]).
 fn tell_core(app: &AppHandle, panel: Option<BarPanelView>) {
+    let open = panel.is_some();
     app.state::<Shared>().lock().set_bar_panel(panel);
+    crate::status_tip::block(app, open);
     publish_snapshot_later(app);
 }
 
