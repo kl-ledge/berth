@@ -122,6 +122,11 @@ button.bb:focus-visible {
   gap: 12px;
 }
 
+/* Each pictogram in its own box, which the pointer reports (`useStatusHover`). */
+.berth-bar-state [data-status-item] {
+  display: flex;
+}
+
 .berth-bar-clock {
   gap: 8px;
 }

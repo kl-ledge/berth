@@ -476,7 +476,31 @@ export const intents = {
   searchIcon: (id: string) => invoke<string | null>("search_icon", { id }),
   /** Turns the Alt+Space hotkey of the search on or off. */
   setSearchHotkey: (on: boolean) => invoke<void>("set_search_hotkey", { on }),
+  /** Tells which status pictogram of the calling bar is under the pointer, or `null` between them or off them, stamped `stamp`. */
+  barStatusHover: (hover: StatusHover | null, stamp: ReportStamp) => invoke<void>("bar_status_hover", { hover, stamp }),
+  /** Closes the status bubble at once (a press on the status button), stamped `stamp` in one count with the hovers. */
+  barStatusDismiss: (stamp: ReportStamp) => invoke<void>("bar_status_dismiss", { stamp }),
+  /** The open status bubble's content; `null` while it is closed. */
+  statusTipContent: () => invoke<StatusTipContent | null>("status_tip_content"),
+  /** Says that `opening` is drawn on a card of size `card`; Rust places the bubble, and shows it the first time. */
+  statusTipReady: (opening: number, card: CardSize) => invoke<void>("status_tip_ready", { opening, card }),
 };
 
 /** A status pictogram of the top bar that opens a bubble on hover. */
 export type StatusItem = "volume" | "network" | "battery";
+
+/** The status pictogram under the pointer, with its centre in logical px from the bar view's left. */
+export interface StatusHover {
+  /** The pictogram. */
+  item: StatusItem;
+  /** Its centre. */
+  center: number;
+}
+
+/** What the status bubble draws: the pictogram of an opening. */
+export interface StatusTipContent {
+  /** The opening this content is for; {@link intents.statusTipReady} sends it back. */
+  opening: number;
+  /** The pictogram hovered. */
+  item: StatusItem;
+}
