@@ -185,7 +185,10 @@
   flex-direction: column;
   gap: 16px;
   min-height: 0;
-  padding: 20px;
+  /* 19 px at the right: with the 1 px border the content is 440 px, the preview's width. At 20 px it was 439 and the column scrolled sideways. */
+  padding: 20px 19px 20px 20px;
+  /* Never sideways: what is too long ellipsizes. */
+  overflow-x: hidden;
   overflow-y: auto;
   background: var(--at-side);
   border-right: 1px solid var(--at-line);

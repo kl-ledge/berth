@@ -30,7 +30,7 @@ test("menu rows, bar buttons, search rows, previews and settings parts wear the 
   expect(ruleBody(search, '.berth-search-row[aria-selected="true"]')).toContain(WASH);
   const settings = await read("../views/settings/settings.css");
   const parts = await read("../views/settings/PartList.css");
-  expect(ruleBody(parts, ".berth-part:hover,\n.berth-part-sub:hover")).toContain(WASH);
+  expect(ruleBody(parts, ".berth-part:hover")).toContain(WASH);
   expect(ruleBody(settings, ".berth-set-winbtn:hover")).toMatch(/color-mix\(in oklab, var\(--at-ink\) \d+%, transparent\)/);
   const pages = await read("../views/settings/pages/pages.css");
   expect(ruleBody(pages, ".berth-city-results button:hover")).toMatch(/color-mix\(in oklab, var\(--at-ink\) \d+%, transparent\)/);

@@ -7,7 +7,7 @@ import { useRootAccent } from "../../lib/accent";
 import { POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useSnapshot } from "../../lib/useSnapshot";
-import { parseSettingsJump, useTargetHighlight } from "./jump";
+import { parseSettingsJump, resolvePage, useTargetHighlight } from "./jump";
 import { PageView } from "./PageView";
 import { PartList } from "./PartList";
 import { searchParts } from "./parts";
@@ -41,7 +41,9 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
   useRootGlass(snapshot?.settings.glassPct);
   useRootMotion(snapshot?.settings.motion);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
-  const [page, setPage] = useState(initial);
+  // A widget's own page id is a section of Widgets: it shows that page and scrolls to the section.
+  const [place, setPlace] = useState(() => resolvePage(initial));
+  const { page, section } = place;
   // The pane is keyed by the lighting too, so that asking again for the same page replays both its entrance and the ring.
   // A plain re-open clears what an earlier lit jump left.
   const { lit, key, light, clear } = useTargetHighlight(highlight);
@@ -56,13 +58,14 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
     const pane = main.current;
     if (!pane) return;
     pane.scrollTop = 0;
-    if (lit) pane.querySelector("[data-target]")?.scrollIntoView({ block: "nearest" });
-  }, [page, key, snapshot !== null]); // eslint-disable-line react-hooks/exhaustive-deps -- `lit` only matters when the key moves with it; the page mounts with the snapshot
+    // A widget's section comes into view: kept as it is when lit (its card rings), brought to the top otherwise.
+    if (section) pane.querySelector(`[data-section="${section}"]`)?.scrollIntoView({ block: lit ? "nearest" : "start" });
+  }, [page, section, key, snapshot !== null]); // eslint-disable-line react-hooks/exhaustive-deps -- `lit` only matters when the key moves with it; the page mounts with the snapshot
 
   // A page chosen by hand (preview, part list, search) is not the one a widget menu asked for: the light goes out.
   const select = (next: SettingsPage) => {
     clear();
-    setPage(next);
+    setPlace(resolvePage(next));
   };
 
   const search = (next: string) => {
@@ -77,7 +80,7 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
       if (!jump) return;
       // A query would hide the page Rust opens from the part list.
       setQuery("");
-      setPage(jump.page);
+      setPlace(resolvePage(jump.page));
       setOpening((n) => n + 1);
       if (jump.highlight) light();
       else clear();
@@ -94,8 +97,8 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
         <PartList page={page} query={query} snapshot={snapshot ?? undefined} onSelect={select} />
       </div>
       <main className="berth-set-main" ref={main}>
-        <div className="berth-set-pane" key={`${page}:${key}`} data-highlight={lit ? "on" : undefined}>
-          <PageView page={page} snapshot={snapshot ?? undefined} opening={opening} />
+        <div className="berth-set-pane" key={`${page}:${section ?? ""}:${key}`} data-highlight={lit ? "on" : undefined}>
+          <PageView page={page} section={section} snapshot={snapshot ?? undefined} opening={opening} />
         </div>
       </main>
     </div>

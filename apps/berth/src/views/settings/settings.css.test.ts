@@ -107,20 +107,31 @@ test("the lit target card wears an accent ring under full, an accent wash under 
 
 test("the part rules live in the part list's own sheet", () => {
   expect(css).not.toMatch(/\.berth-part/);
-  expect(partCss).toContain(".berth-part-sub");
+  expect(partCss).toContain(".berth-part-label");
 });
 
-test("the search field has no native clear button, and « Configuration » has no letter-spacing ligature gap", () => {
+test("the part list never scrolls sideways: its column hides overflow-x and long labels ellipsize", () => {
+  const left = body(".berth-set-left");
+  expect(left).toContain("overflow-x: hidden");
+  expect(left).toContain("overflow-y: auto");
+  // 480 px column - 1 px border - 20 px - 19 px padding = the 440 px preview.
+  expect(left).toContain("padding: 20px 19px 20px 20px");
+  expect(css).toContain("grid-template-columns: 480px");
+  for (const selector of [".berth-part-label", ".berth-part-sum"]) {
+    const rule = body(selector, partCss);
+    expect(rule).toContain("min-width: 0");
+    expect(rule).toContain("text-overflow: ellipsis");
+    expect(rule).toContain("overflow: hidden");
+  }
+  expect(body(".berth-parts", partCss)).toContain("min-width: 0");
+});
+
+test("a widget's section on the Widgets page has a title and a line, in the page's sheet", () => {
+  expect(body(".berth-wsection-head h2", pageCss)).toContain("font-weight: 600");
+  expect(body(".berth-wsection-head p", pageCss)).toContain("color: var(--at-ink2)");
+  expect(partCss).not.toMatch(/part-(sub|group|config|chevron)/);
+});
+
+test("the search field has no native clear button", () => {
   expect(body(".berth-set-search input::-webkit-search-cancel-button")).toContain("appearance: none");
-  expect(body(".berth-settings .berth-part-group", partCss)).not.toContain("letter-spacing");
-});
-
-test("the part list's buttons beat the window's font reset", () => {
-  expect(body(".berth-settings .berth-part-group", partCss)).toContain("font-size: 11px");
-  expect(body(".berth-settings .berth-part-sub", partCss)).toContain("font-size: 13px");
-});
-
-test("the scoped sub-row rule carries the size only, so the hover wash is not undone", () => {
-  expect(body(".berth-settings .berth-part-sub", partCss)).not.toContain("background");
-  expect(partCss.indexOf("\n.berth-part-sub {")).toBeLessThan(partCss.indexOf(".berth-part:hover,\n.berth-part-sub:hover"));
 });
