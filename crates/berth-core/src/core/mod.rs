@@ -252,7 +252,7 @@ impl Core {
             || (self.network_watch && kind.as_str() == "network")
     }
 
-    /// Whether the status bubble shows the network: [`wants`](Self::wants) the network
+    /// Sets whether the status bubble shows the network: [`wants`](Self::wants) the network
     /// source while it does, so the bubble has a throughput to show.
     pub fn set_network_watch(&mut self, on: bool) {
         self.network_watch = on;
