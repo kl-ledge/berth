@@ -61,10 +61,7 @@ function useBirth(id: number, born: Born | null | undefined, present: boolean) {
   const told = useRef(false);
   useEffect(() => {
     let live = true;
-    const stops = [
-      listenHere(TILE_LANDED_EVENT, () => setLanded(true)),
-      listenHere(TILE_LEAVING_EVENT, () => setLeaving(true)),
-    ];
+    const stops = [listenHere(TILE_LANDED_EVENT, () => setLanded(true)), listenHere(TILE_LEAVING_EVENT, () => setLeaving(true))];
     void Promise.all(stops).then(() => {
       if (live) setListening(true);
     });

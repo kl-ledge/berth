@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-const listen = vi.fn((..._args: unknown[]) => Promise.resolve(() => undefined));
+const listen = vi.fn<(...args: unknown[]) => Promise<() => void>>(() => Promise.resolve(() => undefined));
 vi.mock("@tauri-apps/api/event", () => ({ listen: (...args: unknown[]) => listen(...args) }));
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ label: "tile-7" }) }));
 
