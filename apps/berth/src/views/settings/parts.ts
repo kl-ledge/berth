@@ -1,6 +1,6 @@
 import type { SettingsPage } from "../../lib/ipc";
 
-/** One entry of the part list: page, label, the 24 × 24 icon path, search keywords, and whether it is a widget's configuration (folded under Widgets). */
+/** One entry of the part list: page, label, the 24 × 24 icon path, search keywords, and whether it is a widget's options (a section of the Widgets page: searchable, not a row of the list). */
 export interface Part {
   page: SettingsPage;
   label: string;
@@ -65,15 +65,6 @@ export const PARTS: readonly Part[] = [
   },
   { page: "about", label: "À propos", icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5h.01", keywords: "à propos version mise à jour" },
 ];
-
-/**
- * Whether `page` is a widget's configuration, folded under Widgets.
- * @param page - A settings page.
- * @returns `true` for the weather, aircraft and League of Legends pages.
- */
-export function isConfiguration(page: SettingsPage): boolean {
-  return PARTS.some((part) => part.page === page && part.configuration === true);
-}
 
 /**
  * Lower-cases `text` and removes its diacritics, so that a search ignores case and accents.

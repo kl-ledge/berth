@@ -125,7 +125,7 @@ To show an image the source holds (a game icon), do not fetch it yourself: `useS
 - Every clickable element is a real `<button>`: Berth never turns those into a tile drag.
 - User-visible strings are French; code, identifiers and comments are English.
 - Data crossing to your component is JSON: a source publishes at most 64 KiB serialized per value (larger values are refused and logged), and at most one publication per second per source (the last value wins). Publish a display state, not a log.
-- Configuration of your own: a page under « Configuration » in the settings window (`apps/berth/src/views/settings/pages/`, listed in `Sidebar.tsx` with `sub: true`), backed by a field of `Settings` in `berth-core` (a schema version and a migration), a core intent, a command granted to the settings window only, and an accessor your source reads. Météo and Avions are the examples. A secret (an API key) stays out of the snapshot: publish only whether it is set.
+- Configuration of your own: a titled section of the Widgets page in the settings window (a component in `apps/berth/src/views/settings/pages/` wrapped in `WidgetSection`, rendered by `Widgets.tsx`; add the page id to `SECTIONS` and `PAGES` in `jump.ts`, and a searchable `configuration: true` entry to `parts.ts`, which the list does not show), backed by a field of `Settings` in `berth-core` (a schema version and a migration), a core intent, a command granted to the settings window only, and an accessor your source reads. Météo and Avions are the examples. A secret (an API key) stays out of the snapshot: publish only whether it is set.
 - TSDoc on every export.
 
 ## Test and render

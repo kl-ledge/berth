@@ -35,7 +35,7 @@ use tauri::{AppHandle, Manager};
 use super::preview::{self, Ghost};
 use super::zones;
 use crate::app::{self, Shared};
-use crate::{log, windows};
+use crate::{log, surface, windows};
 use cursor::{follow_cursor, zones_screen, Reading};
 
 /// The move-size hook, kept as managed state for the app's life.
@@ -88,7 +88,6 @@ struct Drawn {
     index: usize,
     docks: Vec<Rect>,
     gap: u16,
-    hovered: Option<PlaceKey>,
 }
 
 thread_local! {
@@ -235,7 +234,6 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
                 index,
                 docks: s.docks.clone(),
                 gap: s.gap,
-                hovered: zone.map(|z| z.key),
             })
         });
         Some(Change::Moved {
@@ -252,7 +250,7 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
         }
         Some(Change::Moved { window, at, drawn }) => {
             let above = match drawn {
-                Some(d) => zones::show(&d.monitor, d.index, &d.docks, d.gap, d.hovered, window),
+                Some(d) => zones::show(&d.monitor, d.index, &d.docks, d.gap, zone_rgb(app), window),
                 None => {
                     zones::hide();
                     None
@@ -262,6 +260,13 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
         }
         None => {}
     }
+}
+
+/// The accent the zones are outlined in: the one the preview's frame reads, of the worn
+/// theme, read each time the zones are shown.
+fn zone_rgb(app: &AppHandle) -> [u8; 3] {
+    let dark = surface::theme(app.webview_windows().into_values().next()) != Some("light");
+    surface::accent_rgb(dark)
 }
 
 /// Ends the session of `window`: hides the preview, closes the zones and places the window when

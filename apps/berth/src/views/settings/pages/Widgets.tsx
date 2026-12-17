@@ -6,14 +6,18 @@ import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Switch } from "../controls/Switch";
 import { Page } from "../Page";
+import type { WidgetSection } from "../jump";
+import { Aircraft } from "./Aircraft";
+import { Lol } from "./Lol";
 import { send } from "./send";
+import { Weather } from "./Weather";
 
 /**
- * The Widgets page: tile scale, layout lock, the tiles on the desktop, and the button that opens
- * the widget gallery; the weather city is on the Weather page.
- * @param props - `settings` and `tiles` of the snapshot.
+ * The Widgets page: tile scale, layout lock, the tiles on the desktop, the button that opens
+ * the widget gallery, then one section per widget that has options (weather, aircraft, League of Legends).
+ * @param props - `settings` and `tiles` of the snapshot, and `section` when a jump asked for one widget's section (its card is the one lit).
  */
-export function Widgets({ settings, tiles }: { settings: SettingsView; tiles: readonly TileView[] }) {
+export function Widgets({ settings, tiles, section }: { settings: SettingsView; tiles: readonly TileView[]; section?: WidgetSection | undefined }) {
   return (
     <Page title="Widgets" subtitle="Les tuiles posées sur le bureau.">
       <Group>
@@ -55,6 +59,9 @@ export function Widgets({ settings, tiles }: { settings: SettingsView; tiles: re
           </button>
         </div>
       </Group>
+      <Weather settings={settings} target={section === "weather"} />
+      <Aircraft settings={settings} target={section === "aircraft"} />
+      <Lol settings={settings} target={section === "lol"} />
     </Page>
   );
 }

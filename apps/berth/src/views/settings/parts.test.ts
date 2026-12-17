@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isConfiguration, normalize, PARTS, searchParts } from "./parts";
+import { normalize, PARTS, searchParts } from "./parts";
 
 const ALL = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "lol", "windows", "general", "about"];
 
@@ -29,9 +29,8 @@ describe("parts", () => {
     expect(searchParts(query)).toEqual(expected);
   });
 
-  it("the configuration pages are the three widgets", () => {
+  it("the widgets' options are the three searchable sections of Widgets", () => {
     expect(PARTS.filter((p) => p.configuration).map((p) => p.page)).toEqual(["weather", "aircraft", "lol"]);
-    for (const part of PARTS) expect(isConfiguration(part.page)).toBe(part.configuration === true);
     expect(PARTS.map((p) => p.page)).toEqual(ALL);
   });
 });
