@@ -71,6 +71,15 @@ impl TrayBridge {
 
 /// Starts the worker, then the host, and keeps the host until [`release`]. When the host
 /// cannot start, the bar shows no icon and the cause is logged.
+///
+/// The host's own broadcast at its start is not enough: Berth hides the native taskbar at
+/// the same moment, Explorer shows it again and again for a few seconds, and each show
+/// puts its window back above the spy. On 17 December 2026 the icons of Claude, Ledge
+/// Desktop, Codex, Teams, Kaspersky and Cisco were missing from a Berth started hours
+/// after them: none had reached the spy, and as none of them changes its icon by itself,
+/// they would have stayed out of the bar until an Explorer restart. A `TaskbarCreated`
+/// broadcast sent later brought all six in. The icons are therefore asked for again once
+/// the taskbar is quiet, as after a restart ([`recollect_later`]).
 pub fn start(app: &AppHandle) {
     app.manage(TrayBridge::default());
     app.manage(MenuHold::default());
@@ -87,7 +96,10 @@ pub fn start(app: &AppHandle) {
     match TrayHost::spawn(move |event| {
         let _ = queue.send(event);
     }) {
-        Ok(host) => *app.state::<TrayBridge>().host() = Some(host),
+        Ok(host) => {
+            *app.state::<TrayBridge>().host() = Some(host);
+            recollect_later(app);
+        }
         Err(e) => log::line(&format!("tray: host not started: {e}")),
     }
 }
@@ -142,8 +154,9 @@ const RECOLLECT_LONGEST: Duration = Duration::from_secs(15);
 /// How often [`recollect_later`] looks at the taskbar.
 const RECOLLECT_POLL: Duration = Duration::from_millis(250);
 
-/// Whether to collect the icons again, `waited` after an Explorer restart, when the
-/// native taskbar last showed `quiet_for` ago (`None`: no hidden taskbar to watch).
+/// Whether to collect the icons again, `waited` after an Explorer restart or the host's
+/// start, when the native taskbar last showed `quiet_for` ago (`None`: no hidden taskbar
+/// to watch).
 ///
 /// The quiet time counts from the restart at the earliest: a show seen before it (at
 /// Berth's start) says nothing of the new taskbar, which may not have shown yet.
@@ -152,13 +165,14 @@ fn recollect_due(quiet_for: Option<Duration>, waited: Duration) -> bool {
     quiet >= RECOLLECT_QUIET || waited >= RECOLLECT_LONGEST
 }
 
-/// Has every icon collected again after an Explorer restart, once [`recollect_due`].
+/// Has every icon collected again after an Explorer restart, or after the host's start
+/// ([`start`]), once [`recollect_due`].
 ///
 /// Asked too early, the applications' answers go to Explorer's new taskbar rather than to
 /// the spy: the integration bench lost 13 icons of 17 with a fixed 1 s wait, while
 /// Explorer was still showing its taskbar.
 ///
-/// A second restart during the wait replaces the first one's wait.
+/// A second restart during the wait replaces the first one's wait, or the start's.
 pub fn recollect_later(app: &AppHandle) {
     static RESTARTS: AtomicU64 = AtomicU64::new(0);
     let mine = next_restart(&RESTARTS);
