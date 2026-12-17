@@ -21,7 +21,7 @@ use crate::WindowHandle;
 
 mod paint;
 
-pub use paint::paint_frame;
+pub use paint::{paint_frame, paint_outline};
 
 /// The frame's window title, as the bench's window lister shows it.
 pub const TITLE: &str = "Berth placement";

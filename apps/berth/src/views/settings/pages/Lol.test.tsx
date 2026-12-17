@@ -11,7 +11,7 @@ vi.mock("@tauri-apps/api/core", async () => {
 
 import { Lol } from "./Lol";
 
-const show = (lol: LolSettings) => render(<Lol settings={settingsWith({ lol })} />);
+const show = (lol: LolSettings, target = false) => render(<Lol settings={settingsWith({ lol })} target={target} />);
 
 beforeEach(() => invoke.mockResolvedValue(undefined));
 afterEach(() => {
@@ -48,9 +48,11 @@ test("the page says where the profile comes from", () => {
   expect(screen.getByText("Le profil vient du client League of Legends ouvert sur ce PC. Rien n’est envoyé sur Internet.")).toBeTruthy();
 });
 
-test("the page says where it sits", () => {
-  const { container } = show({ queue: "solo" });
-  expect(container.querySelector(".berth-crumb")?.textContent).toBe("Réglages › Widgets › League of Legends");
+test("it is a titled section of the Widgets page, lit only when targeted", () => {
+  const { container } = show({ queue: "solo" }, true);
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("League of Legends");
+  expect(container.querySelector('[data-section="lol"]')).not.toBeNull();
+  expect(container.querySelector(".berth-crumb")).toBeNull();
   const targets = container.querySelectorAll("[data-target]");
   expect(targets).toHaveLength(1);
   expect(targets[0]?.contains(screen.getByRole("group", { name: "File classée" }))).toBe(true);

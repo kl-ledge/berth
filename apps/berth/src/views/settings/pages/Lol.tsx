@@ -1,8 +1,8 @@
 import { intents } from "../../../lib/ipc";
 import type { LolQueue, SettingsView } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
-import { Page } from "../Page";
 import { send } from "./send";
+import { WidgetSection } from "./WidgetSection";
 
 const QUEUES: readonly { queue: LolQueue; label: string }[] = [
   { queue: "solo", label: "Solo" },
@@ -10,18 +10,14 @@ const QUEUES: readonly { queue: LolQueue; label: string }[] = [
 ];
 
 /**
- * The League of Legends page of « Configuration »: the ranked queue the tile
+ * The League of Legends section of the Widgets page: the ranked queue the tile
  * follows, as a two-segment control showing the saved choice.
- * @param props - `settings` of the snapshot.
+ * @param props - `settings` of the snapshot, and `target` when a widget menu asked for this section (its card is the one lit).
  */
-export function Lol({ settings }: { settings: SettingsView }) {
+export function Lol({ settings, target = false }: { settings: SettingsView; target?: boolean }) {
   return (
-    <Page
-      title="League of Legends"
-      subtitle="Le rang et les dernières parties, lus sur le client du jeu."
-      crumb="Réglages › Widgets › League of Legends"
-    >
-      <Group target>
+    <WidgetSection kind="lol" title="League of Legends" subtitle="Le rang et les dernières parties, lus sur le client du jeu.">
+      <Group target={target}>
         <div className="berth-row berth-seg-row">
           <span>
             <span className="berth-row-label">File classée</span>
@@ -42,6 +38,6 @@ export function Lol({ settings }: { settings: SettingsView }) {
         </div>
       </Group>
       <p className="berth-caption">Le profil vient du client League of Legends ouvert sur ce PC. Rien n’est envoyé sur Internet.</p>
-    </Page>
+    </WidgetSection>
   );
 }

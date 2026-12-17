@@ -34,6 +34,37 @@ pub fn paint_frame(width: i32, height: i32, style: FrameStyle) -> Vec<u32> {
     pixels
 }
 
+/// The pixels of a `width × height` rounded outline in `style`: only the stroke, the accent
+/// at `alpha` (0 to 255) premultiplied, nothing inside it and nothing outside the rounded
+/// rectangle. `stroked` says which sides draw it, top, right, bottom, left; a side left
+/// out is drawn as if the rectangle went on past it, so no stroke and no corner appear
+/// there. Same layout as [`paint_frame`]; empty when either side is not positive.
+pub fn paint_outline(
+    width: i32,
+    height: i32,
+    style: FrameStyle,
+    stroked: [bool; 4],
+    alpha: u8,
+) -> Vec<u32> {
+    if width <= 0 || height <= 0 {
+        return Vec::new();
+    }
+    // An open side is pushed out past the corner radius and the stroke, then clipped.
+    let reach = style.radius_px.max(0) + style.stroke_px + 1;
+    let [top, right, bottom, left] = stroked.map(|s| if s { 0 } else { reach });
+    let shape = Shape::new(width + left + right, height + top + bottom, style);
+    let mut pixels = Vec::with_capacity((width * height) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let depth = shape.depth(f64::from(x + left) + 0.5, f64::from(y + top) + 0.5);
+            let band = coverage(depth) - coverage(depth - f64::from(style.stroke_px));
+            let a = (f64::from(alpha) * band).round() as u8;
+            pixels.push(premultiplied(style.rgb, a));
+        }
+    }
+    pixels
+}
+
 /// The rounded rectangle being painted, with its radius bound to half the shorter side.
 struct Shape {
     width: i32,
@@ -133,6 +164,45 @@ mod tests {
     fn the_fill_is_the_accent_at_12_percent_premultiplied() {
         let pixels = paint_frame(100, 60, FrameStyle::at_scale(CORAL, 1.0));
         assert_eq!(pixel(&pixels, 100, 50, 30), 0x1F1A_0A07);
+    }
+
+    #[test]
+    fn an_outline_is_the_accent_at_its_alpha_with_clear_corners_and_inside() {
+        let style = FrameStyle::at_scale(CORAL, 1.0);
+        let px = paint_outline(100, 60, style, [true; 4], 128);
+        assert_eq!(pixel(&px, 100, 0, 0), 0, "corner outside the radius");
+        assert_eq!(pixel(&px, 100, 99, 59), 0, "opposite corner");
+        assert_eq!(pixel(&px, 100, 50, 30), 0, "inside is not filled");
+        // CORAL premultiplied at 128: c * 128 / 255, rounded.
+        assert_eq!(pixel(&px, 100, 50, 0), 0x806B_2A1F);
+        assert_eq!(pixel(&px, 100, 0, 30), 0x806B_2A1F);
+        assert!(px.iter().all(|&c| (c >> 24) <= 128), "never past its alpha");
+    }
+
+    #[test]
+    fn an_open_side_has_no_stroke_and_no_corner() {
+        let style = FrameStyle::at_scale(CORAL, 1.0);
+        // The left side is open: the top stroke runs to the edge, the left edge is clear.
+        let px = paint_outline(100, 60, style, [true, true, true, false], 128);
+        assert_eq!(
+            pixel(&px, 100, 0, 0),
+            0x806B_2A1F,
+            "top stroke reaches the edge"
+        );
+        assert_eq!(
+            pixel(&px, 100, 0, 59),
+            0x806B_2A1F,
+            "bottom stroke reaches the edge"
+        );
+        assert_eq!(pixel(&px, 100, 0, 30), 0, "no stroke on the open side");
+        assert_eq!(pixel(&px, 100, 99, 0), 0, "the closed corners stay round");
+    }
+
+    #[test]
+    fn an_empty_outline_has_no_pixels() {
+        let style = FrameStyle::at_scale(CORAL, 1.0);
+        assert!(paint_outline(0, 10, style, [true; 4], 128).is_empty());
+        assert_eq!(paint_outline(7, 5, style, [true; 4], 128).len(), 35);
     }
 
     #[test]

@@ -1,6 +1,6 @@
-import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { intents } from "./ipc";
+import { listenHere } from "./listenHere";
 
 /** Rust's event: the popup window is shown, with the anchor it grows from. */
 export const POPUP_SHOWN_EVENT = "berth://popup-shown";
@@ -86,7 +86,7 @@ export function usePopupMotion(
     let live = true;
     const stops: Array<() => void> = [];
     const watch = (name: string, handler: (payload: never) => void) =>
-      listen<never>(name, (event) => handler(event.payload)).then((stop) => (live ? stops.push(stop) : stop()));
+      listenHere<never>(name, (event) => handler(event.payload)).then((stop) => (live ? stops.push(stop) : stop()));
     void Promise.all([
       watch(POPUP_SHOWN_EVENT, (shown: PopupShown) => {
         const box = card.current;

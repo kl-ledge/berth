@@ -131,7 +131,9 @@ mod zone_layer;
 #[cfg(windows)]
 pub use accent::{set_accent, Accent};
 #[cfg(windows)]
-pub use accent_frame::{paint_frame, AccentFrame, FrameStyle, TITLE as ACCENT_FRAME_TITLE};
+pub use accent_frame::{
+    paint_frame, paint_outline, AccentFrame, FrameStyle, TITLE as ACCENT_FRAME_TITLE,
+};
 #[cfg(windows)]
 pub use activation::set_no_activate;
 #[cfg(windows)]

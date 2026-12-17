@@ -41,7 +41,9 @@ export function reordered(order: readonly string[], kind: string, index: number)
 
 /**
  * One pointer step: the order the drag previews when the dragged chip's left edge is `left`,
- * judged against the other chips' centres in the current preview layout.
+ * judged against the other chips' centres in the current preview layout. A chip held
+ * against an edge of `zone` ({@link clampLeft}) drops at that end: a chip wider than the
+ * last (or first) one could otherwise never bring its centre past that chip's.
  */
 export function previewOrder(
   order: readonly string[],
@@ -50,9 +52,13 @@ export function previewOrder(
   gap: number,
   kind: string,
   left: number,
+  zone?: { left: number; right: number },
 ): string[] {
+  const width = widths[kind] ?? 0;
   const others = slots(order, widths, start, gap).filter((slot) => slot.kind !== kind);
-  return reordered(order, kind, dropIndex(others, left + (widths[kind] ?? 0) / 2));
+  if (zone && left >= zone.right - width) return reordered(order, kind, others.length);
+  if (zone && left <= zone.left) return reordered(order, kind, 0);
+  return reordered(order, kind, dropIndex(others, left + width / 2));
 }
 
 /** `left` held so a chip of `width` stays inside `zone`. */

@@ -7,16 +7,17 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 
 use super::opening::PanelOpening;
 use super::LABEL;
-use crate::bar::{hold, Choice};
+use crate::bar::Choice;
 use crate::menu::encode;
 
 /// Opens the panel window, hidden, on `opening`, and dresses it for the Surface setting
 /// like the menu window: neither owned nor activated by a click on another window, it
 /// takes the focus when it is shown, for the keyboard of the menus.
 ///
-/// Losing the focus closes it: dismissed, the foreground left to the window that took
-/// it, unless a tray menu opened from its list holds it ([`hold`]). Alt+F4 only closes
-/// the panel: the window is reused by every opening.
+/// Losing the focus closes it ([`super::focus_lost`]): dismissed, the foreground left to
+/// the window that took it, unless that is a bar or a tray menu opened from its list
+/// holds it ([`crate::bar::hold`]). Alt+F4 only closes the panel: the window is reused
+/// by every opening.
 ///
 /// # Errors
 ///
@@ -38,13 +39,9 @@ pub fn create(app: &AppHandle, opening: &PanelOpening) -> tauri::Result<WebviewW
     crate::popup::follow(app, LABEL, crate::popup::current_surface(app));
     let panel = window.clone();
     window.on_window_event(move |event| match event {
-        // Hiding the panel takes its focus too: only a shown panel closes here. An
-        // application's menu opened from the tray list takes it while a hold is on.
-        WindowEvent::Focused(false)
-            if panel.is_visible().unwrap_or(false) && !hold::holding(panel.app_handle()) =>
-        {
-            super::close(panel.app_handle(), Choice::Dismiss);
-        }
+        // Posted, so that the foreground has settled when `focus_lost` reads it: only a
+        // shown panel closes, and not for a bar (see `focus_loss_closes`).
+        WindowEvent::Focused(false) => super::later(panel.app_handle(), super::focus_lost),
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
             super::close(panel.app_handle(), Choice::Dismiss);
