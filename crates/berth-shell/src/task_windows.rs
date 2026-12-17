@@ -8,9 +8,6 @@
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
-use windows::Win32::System::Com::CoTaskMemFree;
-use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc};
-use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowThreadProcessId,
     IsWindowVisible, GWL_EXSTYLE, GW_OWNER, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
@@ -19,6 +16,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use crate::app_info::is_frame_host;
 use crate::com::Apartment;
 use crate::process::image_path;
+use crate::remote_app::is_remote_app_host;
+use crate::window_property::window_text_property;
 use crate::WindowHandle;
 
 /// Which application a window belongs to, as the dock groups it.
@@ -27,7 +26,8 @@ pub enum AppIdentity {
     /// Full path of the executable, in its original case.
     Exe(String),
     /// Application User Model ID of a Store application hosted by
-    /// `ApplicationFrameHost.exe`.
+    /// `ApplicationFrameHost.exe`, or of a remote application (WSLg, RemoteApp) shown by
+    /// the Remote Desktop client `msrdc.exe`.
     Aumid(String),
 }
 
@@ -73,14 +73,15 @@ pub fn shows_in_taskbar(traits: WindowTraits) -> bool {
 
 /// The windows the taskbar would show, topmost first, without this process's own.
 /// A window whose process Windows does not reveal (protected), or a Store frame without an
-/// AUMID, is left out.
+/// AUMID, is left out; a window of the Remote Desktop client without an AUMID (its own
+/// session window) counts as the client's.
 pub fn task_windows() -> Vec<TaskWindow> {
     let _com = Apartment::mta();
     shown()
         .into_iter()
         .filter_map(|(hwnd, pid)| {
             let path = image_path(pid);
-            let aumid = if path.as_deref().is_some_and(is_frame_host) {
+            let aumid = if path.as_deref().is_some_and(hosts_apps) {
                 window_aumid(hwnd)
             } else {
                 None
@@ -109,8 +110,15 @@ fn shown() -> Vec<(HWND, u32)> {
     shown
 }
 
+/// Whether the executable shows the windows of other applications, each window carrying
+/// the AUMID of its own.
+fn hosts_apps(path: &str) -> bool {
+    is_frame_host(path) || is_remote_app_host(path)
+}
+
 /// The task window for `window` of process `pid`, given its executable's path and, for a
-/// Store frame, its AUMID. `None` without a path, or for a frame without an AUMID.
+/// host of other applications, its AUMID. `None` without a path, or for a Store frame
+/// without an AUMID.
 fn identify(
     window: WindowHandle,
     pid: u32,
@@ -118,10 +126,10 @@ fn identify(
     aumid: Option<String>,
 ) -> Option<TaskWindow> {
     let path = path?;
-    let app = if is_frame_host(&path) {
-        AppIdentity::Aumid(aumid?)
-    } else {
-        AppIdentity::Exe(path)
+    let app = match aumid {
+        Some(id) if hosts_apps(&path) => AppIdentity::Aumid(id),
+        None if is_frame_host(&path) => return None,
+        _ => AppIdentity::Exe(path),
     };
     Some(TaskWindow { window, pid, app })
 }
@@ -181,23 +189,8 @@ fn is_cloaked(hwnd: HWND) -> bool {
 
 /// The AUMID the shell associates with `hwnd`; for an `ApplicationFrameHost.exe` frame,
 /// that of the hosted application. Needs COM on the calling thread.
-/// Source: <https://learn.microsoft.com/windows/win32/api/shellapi/nf-shellapi-shgetpropertystoreforwindow>
 fn window_aumid(hwnd: HWND) -> Option<String> {
-    // SAFETY: a window handle by value; a stale one makes the call fail.
-    let store: IPropertyStore = unsafe { SHGetPropertyStoreForWindow(hwnd) }.ok()?;
-    // SAFETY: the key is a static PROPERTYKEY.
-    let mut value = unsafe { store.GetValue(&PKEY_AppUserModel_ID) }.ok()?;
-    // SAFETY: `value` was filled by GetValue; the string it yields is ours to free.
-    let text = unsafe { PropVariantToStringAlloc(&value) }.ok().map(|s| {
-        // SAFETY: a NUL-terminated string, read before it is freed.
-        let text = unsafe { s.to_string() }.unwrap_or_default();
-        // SAFETY: allocated by PropVariantToStringAlloc with the COM allocator, freed once.
-        unsafe { CoTaskMemFree(Some(s.0 as *const _)) };
-        text
-    });
-    // SAFETY: clears the value GetValue filled; PROPVARIANT has no Drop of its own.
-    let _ = unsafe { PropVariantClear(&mut value) };
-    text.filter(|t| !t.is_empty())
+    window_text_property(hwnd, &PKEY_AppUserModel_ID)
 }
 
 #[cfg(test)]

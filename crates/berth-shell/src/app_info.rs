@@ -1,8 +1,11 @@
-//! Which application owns a window: its name and its icon, read from its executable.
+//! Which application owns a window: its name and its icon, read from its executable, or
+//! for a window of a host of other applications, from the window.
 //!
 //! Never asks the window itself (`WM_GETICON`, `WM_GETTEXT`): that is a message to the
-//! window's thread, which blocks for as long as a frozen application does not answer. This
-//! module decides nothing about when to refresh the information.
+//! window's thread, which blocks for as long as a frozen application does not answer. The
+//! one exception is the icon of a remote application's window, which only the Remote
+//! Desktop client has and gives with a timeout ([`crate::remote_app`]). This module decides
+//! nothing about when to refresh the information.
 //!
 //! `SHGetFileInfoW` and the PNG encoder need COM: a thread that has not joined it joins the
 //! MTA for the length of the call, so any thread may ask (the app asks from its event
@@ -22,6 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use crate::com::Apartment;
 use crate::image::icon_png;
 use crate::process::image_path;
+use crate::remote_app::{self, is_remote_app_host};
 use crate::WindowHandle;
 pub(crate) use version::executable_name;
 
@@ -32,9 +36,12 @@ pub struct AppInfo {
     pub pid: u32,
     /// Display name: the executable's description, else its product name, else its file
     /// name without extension (a name that repeats the file name does not count); for a
-    /// Store application hosted by `ApplicationFrameHost.exe`, the window's title.
+    /// Store application hosted by `ApplicationFrameHost.exe`, the window's title; for a
+    /// remote application shown by the Remote Desktop client (WSLg), the name of its Start
+    /// menu entry, else the one its window's title ends with.
     pub name: String,
-    /// The executable's large icon as PNG; `None` when Windows gives none.
+    /// The executable's large icon as PNG, or the remote application's; `None` when
+    /// Windows gives none.
     pub icon_png: Option<Vec<u8>>,
 }
 
@@ -49,6 +56,15 @@ pub fn app_info(window: WindowHandle) -> Option<AppInfo> {
         return None;
     }
     let path = image_path(pid)?;
+    if is_remote_app_host(&path) {
+        let title = window_title(window);
+        let name = remote_app::app_name(window.hwnd(), title.as_deref());
+        return Some(AppInfo {
+            pid,
+            name: name.unwrap_or_else(|| executable_name(&path)),
+            icon_png: remote_app::app_icon(window.hwnd()).or_else(|| executable_icon(&path)),
+        });
+    }
     let hosted_title = if is_frame_host(&path) {
         window_title(window)
     } else {
