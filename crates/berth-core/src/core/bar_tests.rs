@@ -261,7 +261,7 @@ fn bar_widgets_drop_repeats() {
 #[test]
 fn a_bar_widget_is_wanted_without_any_tile() {
     let mut c = two_monitors();
-    let network = WidgetKind::from_static("network");
+    let network = WidgetKind::from_static(crate::meters::NETWORK_KIND);
     assert!(!c.wants(&network));
     c.set_bar_widgets(vec![network.clone()]);
     assert!(c.wants(&network));
@@ -272,7 +272,7 @@ fn a_bar_widget_is_wanted_without_any_tile() {
 #[test]
 fn the_network_watch_wants_the_network_source() {
     let mut c = two_monitors();
-    let network = WidgetKind::from_static("network");
+    let network = WidgetKind::from_static(crate::meters::NETWORK_KIND);
     assert!(!c.wants(&network));
     c.set_network_watch(true);
     assert!(c.wants(&network));

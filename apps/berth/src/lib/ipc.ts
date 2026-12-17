@@ -489,6 +489,12 @@ export const intents = {
 /** A status pictogram of the top bar that opens a bubble on hover. */
 export type StatusItem = "volume" | "network" | "battery";
 
+/**
+ * Every {@link StatusItem}, to check a name read from the page or sent by Rust before it is
+ * trusted as one.
+ */
+export const STATUS_ITEMS: readonly StatusItem[] = ["volume", "network", "battery"];
+
 /** The status pictogram under the pointer, with its centre in logical px from the bar view's left. */
 export interface StatusHover {
   /** The pictogram. */

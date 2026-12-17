@@ -48,6 +48,7 @@ use crate::layout::{
     MonitorId, MonitorInfo, Placed, Rect, Size, WidgetKind,
 };
 use crate::media::MediaState;
+use crate::meters::NETWORK_KIND;
 use crate::settings::{
     Motion, Settings, ThemeChoice, GLASS_PCT_MAX, GLASS_PCT_MIN, WIDGET_PCT_MAX, WIDGET_PCT_MIN,
 };
@@ -249,7 +250,7 @@ impl Core {
     pub fn wants(&self, kind: &WidgetKind) -> bool {
         self.settings.instances.iter().any(|i| &i.kind == kind)
             || self.settings.bar_widgets.contains(kind)
-            || (self.network_watch && kind.as_str() == "network")
+            || (self.network_watch && kind.as_str() == NETWORK_KIND)
     }
 
     /// Sets whether the status bubble shows the network: [`wants`](Self::wants) the network

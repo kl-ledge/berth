@@ -1,7 +1,7 @@
 import { parseNetwork } from "@berth/widgets";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { intents, type StatusItem, type StatusTipContent } from "../../lib/ipc";
+import { intents, STATUS_ITEMS, type StatusTipContent } from "../../lib/ipc";
 import { glassRadius, POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useRootMotion } from "../../lib/motion";
@@ -17,13 +17,11 @@ import "./statusTip.css";
 /** Event by which Rust sends the bubble's view a new content; its payload is a {@link StatusTipContent}. */
 export const STATUS_TIP_EVENT = "berth://status-tip";
 
-const ITEMS: readonly unknown[] = ["volume", "network", "battery"] satisfies StatusItem[];
-
 /** Whether `value` has the shape of a {@link StatusTipContent}; what Rust sends is data, not trusted. */
 function isStatusTipContent(value: unknown): value is StatusTipContent {
   if (typeof value !== "object" || value === null) return false;
   const content = value as Partial<StatusTipContent>;
-  return typeof content.opening === "number" && ITEMS.includes(content.item);
+  return typeof content.opening === "number" && STATUS_ITEMS.some((item) => item === content.item);
 }
 
 /** What Rust was last told: the card's size for an opening. */

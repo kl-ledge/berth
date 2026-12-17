@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use berth_core::bar::NetworkView;
-use berth_core::meters::{counted, rates, History, IfSample, Link, NetworkData};
+use berth_core::meters::{counted, rates, History, IfSample, Link, NetworkData, NETWORK_KIND};
 use tauri::Manager;
 
 use super::{Publisher, Source};
@@ -45,7 +45,7 @@ fn link_of(view: &NetworkView) -> Link {
 
 impl Source for NetworkSource {
     fn kind(&self) -> &'static str {
-        "network"
+        NETWORK_KIND
     }
 
     fn run(self: Arc<Self>, publisher: Publisher) {

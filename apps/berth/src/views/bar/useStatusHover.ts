@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, type PointerEvent } from "react";
-import { intents, type StatusHover, type StatusItem } from "../../lib/ipc";
+import { intents, STATUS_ITEMS, type StatusHover, type StatusItem } from "../../lib/ipc";
 import { nextStamp } from "../dock/stamp";
 import { send } from "./send";
 
@@ -12,8 +12,6 @@ export interface StatusHoverHandlers {
   /** Closes the bubble at once. */
   onPointerDown: () => void;
 }
-
-const ITEMS: readonly string[] = ["volume", "network", "battery"] satisfies StatusItem[];
 
 /**
  * Tells Rust which status pictogram the pointer rests on, so that it can open the bubble
@@ -49,10 +47,10 @@ export function useStatusHover(): StatusHoverHandlers {
   return {
     onPointerOver: (event) => {
       const span = (event.target as Element).closest<HTMLElement>("[data-status-item]");
-      const item = span?.dataset.statusItem;
-      if (!span || item === undefined || !ITEMS.includes(item)) return report(null);
+      const item = STATUS_ITEMS.find((name) => name === span?.dataset.statusItem);
+      if (!span || item === undefined) return report(null);
       const rect = span.getBoundingClientRect();
-      report({ item: item as StatusItem, center: rect.left + rect.width / 2 });
+      report({ item, center: rect.left + rect.width / 2 });
     },
     onPointerOut: (event) => {
       const next = event.relatedTarget;
