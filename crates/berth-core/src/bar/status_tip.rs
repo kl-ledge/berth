@@ -47,7 +47,11 @@ pub struct StatusTipTracker {
     close_at: Option<u64>,
     /// The bubble was dismissed: no entry counts until the pointer has left the pictograms.
     ended: bool,
+    /// A bar panel is open: the pictograms are followed, but nothing opens.
     blocked: bool,
+    /// The pictogram under the pointer, followed even while blocked, so that the bubble
+    /// can come back when the panel closes over it.
+    under: Option<StatusItem>,
 }
 
 impl StatusTipTracker {
@@ -55,8 +59,15 @@ impl StatusTipTracker {
     ///
     /// The bubble opens after [`PREVIEW_OPEN_MS`] of rest; an open one moves to another
     /// pictogram at once and closes [`PREVIEW_LEAVE_MS`] after the pointer left them all.
+    ///
+    /// While blocked ([`block`](Self::block)) it only follows the pointer: leaving the
+    /// pictograms still ends a press.
     pub fn hover(&mut self, now: u64, item: Option<StatusItem>) -> TipStep {
+        self.under = item;
         if self.blocked {
+            if item.is_none() {
+                self.ended = false;
+            }
             return TipStep::Keep;
         }
         let Some(item) = item else {
@@ -108,16 +119,20 @@ impl StatusTipTracker {
         self.close()
     }
 
-    /// While a bar panel is open: closes, then ignores every pictogram.
+    /// While a bar panel is open (`on`): closes, and opens nothing until it is turned off.
     ///
-    /// Turning it off leaves the tracker dismissed, as after a press.
-    pub fn block(&mut self, on: bool) -> TipStep {
+    /// A panel does not end the hover as a press does: turned off at `now` with the pointer
+    /// resting on a pictogram, the bubble opens after the usual [`PREVIEW_OPEN_MS`], unless
+    /// a press came and the pointer has not left the pictograms since.
+    pub fn block(&mut self, on: bool, now: u64) -> TipStep {
         self.blocked = on;
         if on {
-            self.dismiss()
-        } else {
-            TipStep::Keep
+            return self.close();
         }
+        if let (false, Some(item)) = (self.ended, self.under) {
+            self.pending = Some((item, now + PREVIEW_OPEN_MS));
+        }
+        TipStep::Keep
     }
 
     /// When `tick` must be called next.
@@ -237,19 +252,67 @@ mod tests {
     fn a_panel_blocks_even_a_pending_bubble() {
         let mut t = StatusTipTracker::default();
         t.hover(0, Some(Volume));
-        assert_eq!(t.block(true), TipStep::Keep);
+        assert_eq!(t.block(true, 100), TipStep::Keep);
         assert_eq!(t.tick(500), TipStep::Keep);
         assert_eq!(t.hover(600, Some(Network)), TipStep::Keep);
-        t.block(false);
-        t.hover(700, None);
-        t.hover(800, Some(Network));
-        assert_eq!(t.tick(1200), TipStep::Open(Network));
+        assert_eq!(t.deadline(), None);
+        // The pointer still rests on Network when the panel closes: no new entry needed.
+        assert_eq!(t.block(false, 700), TipStep::Keep);
+        assert_eq!(t.tick(1099), TipStep::Keep);
+        assert_eq!(t.tick(1100), TipStep::Open(Network));
     }
 
     #[test]
     fn block_closes_an_open_bubble() {
         let mut t = opened();
-        assert_eq!(t.block(true), TipStep::Close);
+        assert_eq!(t.block(true, 500), TipStep::Close);
+    }
+
+    #[test]
+    fn a_press_then_a_panel_comes_back_after_a_leave() {
+        let mut t = opened();
+        assert_eq!(t.dismiss(), TipStep::Close);
+        t.block(true, 500);
+        t.hover(600, None);
+        t.block(false, 700);
+        assert_eq!(t.deadline(), None);
+        t.hover(800, Some(Volume));
+        assert_eq!(t.tick(1199), TipStep::Keep);
+        assert_eq!(t.tick(1200), TipStep::Open(Volume));
+    }
+
+    #[test]
+    fn a_panel_closing_under_a_resting_pointer_opens_without_a_new_hover() {
+        let mut t = StatusTipTracker::default();
+        t.block(true, 0);
+        t.hover(100, Some(Volume));
+        assert_eq!(t.block(false, 1000), TipStep::Keep);
+        assert_eq!(t.deadline(), Some(1400));
+        assert_eq!(t.tick(1399), TipStep::Keep);
+        assert_eq!(t.tick(1400), TipStep::Open(Volume));
+    }
+
+    #[test]
+    fn a_panel_closing_with_the_pointer_off_waits_for_an_entry() {
+        let mut t = StatusTipTracker::default();
+        t.block(true, 0);
+        t.hover(100, Some(Volume));
+        t.hover(200, None);
+        t.block(false, 1000);
+        assert_eq!(t.deadline(), None);
+        t.hover(1500, Some(Battery));
+        assert_eq!(t.tick(1899), TipStep::Keep);
+        assert_eq!(t.tick(1900), TipStep::Open(Battery));
+    }
+
+    #[test]
+    fn a_press_still_holds_after_a_panel_if_the_pointer_never_left() {
+        let mut t = opened();
+        t.dismiss();
+        t.block(true, 500);
+        t.block(false, 600);
+        assert_eq!(t.deadline(), None);
+        assert_eq!(t.tick(100_000), TipStep::Keep);
     }
 
     #[test]

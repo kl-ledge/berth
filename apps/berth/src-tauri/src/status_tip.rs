@@ -191,10 +191,14 @@ pub fn dismiss(app: &AppHandle) {
     run(app, step);
 }
 
-/// While the bar's panel window shows something (`on`), closes the bubble and opens none.
-/// Main thread only.
+/// While the bar's panel window shows something (`on`), closes the bubble and opens none;
+/// once it shows nothing, a pointer still resting on a pictogram opens it after the usual
+/// wait. Main thread only.
 pub fn block(app: &AppHandle, on: bool) {
-    let step = TIP.with_borrow_mut(|t| t.tracker.block(on));
+    let step = TIP.with_borrow_mut(|t| {
+        let now = t.now();
+        t.tracker.block(on, now)
+    });
     run(app, step);
 }
 
