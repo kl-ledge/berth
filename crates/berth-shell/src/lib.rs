@@ -99,6 +99,8 @@ mod plate;
 #[cfg(windows)]
 mod process;
 #[cfg(windows)]
+mod remote_app;
+#[cfg(windows)]
 mod running;
 #[cfg(windows)]
 mod session;
@@ -123,6 +125,8 @@ mod web_link;
 mod window_actions;
 #[cfg(windows)]
 mod window_place;
+#[cfg(windows)]
+mod window_property;
 #[cfg(windows)]
 mod worker;
 #[cfg(windows)]

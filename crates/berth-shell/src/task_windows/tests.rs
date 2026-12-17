@@ -85,6 +85,32 @@ fn unreadable_process_is_skipped() {
             app: AppIdentity::Aumid("Microsoft.Foo!App".into()),
         })
     );
+    let client = r"C:\Program Files\WSL\msrdc.exe";
+    let chrome = "Microsoft.RemoteApp.UYk5r6roYQnI8Ro+IHniptjcYJkhIH3P2UN5OGwzEvY=";
+    assert_eq!(
+        identify(window, 7, Some(client.into()), Some(chrome.into())),
+        Some(TaskWindow {
+            window,
+            pid: 7,
+            app: AppIdentity::Aumid(chrome.into()),
+        })
+    );
+    assert_eq!(
+        identify(window, 7, Some(client.into()), None),
+        Some(TaskWindow {
+            window,
+            pid: 7,
+            app: AppIdentity::Exe(client.into()),
+        })
+    );
+    assert_eq!(
+        identify(window, 7, Some(notepad.into()), Some("Notepad".into())),
+        Some(TaskWindow {
+            window,
+            pid: 7,
+            app: AppIdentity::Exe(notepad.into()),
+        })
+    );
     assert_eq!(
         identify(window, 7, Some(notepad.into()), None),
         Some(TaskWindow {
