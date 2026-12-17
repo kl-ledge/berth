@@ -132,6 +132,8 @@ pub struct Core {
     bar_panel: Option<BarPanelView>,
     tray: Vec<TrayIcon>,
     status: StatusView,
+    /// The status bubble shows the network: its source measures even with no widget.
+    network_watch: bool,
     /// The Windows accent palette, as the shell last read it.
     system_accent: Option<[Rgb; 8]>,
     running: Vec<RunningApp>,
@@ -181,6 +183,7 @@ impl Core {
                 dark_mode: None,
                 dnd: None,
             },
+            network_watch: false,
             system_accent: None,
             running: Vec::new(),
             active_key: None,
@@ -246,6 +249,13 @@ impl Core {
     pub fn wants(&self, kind: &WidgetKind) -> bool {
         self.settings.instances.iter().any(|i| &i.kind == kind)
             || self.settings.bar_widgets.contains(kind)
+            || (self.network_watch && kind.as_str() == "network")
+    }
+
+    /// Whether the status bubble shows the network: [`wants`](Self::wants) the network
+    /// source while it does, so the bubble has a throughput to show.
+    pub fn set_network_watch(&mut self, on: bool) {
+        self.network_watch = on;
     }
 
     /// Builds the snapshot the views render.

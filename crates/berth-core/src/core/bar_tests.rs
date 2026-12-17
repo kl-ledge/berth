@@ -270,6 +270,18 @@ fn a_bar_widget_is_wanted_without_any_tile() {
 }
 
 #[test]
+fn the_network_watch_wants_the_network_source() {
+    let mut c = two_monitors();
+    let network = WidgetKind::from_static("network");
+    assert!(!c.wants(&network));
+    c.set_network_watch(true);
+    assert!(c.wants(&network));
+    c.set_bar_widgets(vec![network.clone()]);
+    c.set_network_watch(false);
+    assert!(c.wants(&network));
+}
+
+#[test]
 fn bar_widgets_ignore_the_layout_lock() {
     let mut c = two_monitors();
     c.set_locked(true);
