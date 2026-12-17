@@ -8,6 +8,10 @@ Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventiona
 
 - animate berth and rework its menus and settings (#107)
 
+### Fixes
+
+- repair widget removal, the bar editor, settings widgets and ctrl zones (#109)
+
 ## 0.13.0 - 2026-12-16
 
 ### Features
