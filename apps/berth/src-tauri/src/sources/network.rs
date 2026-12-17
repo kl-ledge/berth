@@ -1,4 +1,10 @@
-//! The Network widget's source: download and upload rates over the physical cards, every second.
+//! The Network widget's source: download and upload rates over the physical cards, every
+//! second, while a Network widget is shown or the status bubble shows the network
+//! (`Core::wants`).
+//!
+//! Its data never outlives its measure: when nothing wants it any more, it drops it from
+//! the snapshot ([`Publisher::clear`]), and a restart publishes only after a full step, so
+//! the first value after a pause is a real measure of the last second.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -16,7 +22,7 @@ const STEP: Duration = Duration::from_secs(1);
 /// Values kept for each curve (one minute).
 const HISTORY: usize = 60;
 
-/// Feeds the `network` widget; measures only while a tile of it is placed.
+/// Feeds the `network` widget and the status bubble; measures only while one wants it.
 pub struct NetworkSource;
 
 /// The counters of the cards that count.
@@ -71,6 +77,7 @@ impl Source for NetworkSource {
                     publisher.publish(value);
                 }
             }
+            publisher.clear();
         }
     }
 }

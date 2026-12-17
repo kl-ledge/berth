@@ -65,15 +65,18 @@ impl ReportedShell {
 /// The order of a dock's pointer messages: the app under the pointer, and the presses that
 /// dismiss the preview panel. They count in one sequence, as a hover that lands after the
 /// press that followed it would bring the panel back.
+///
+/// A bar's pointer messages, about its status pictograms, count the same way
+/// ([`crate::bar::pointer_from`]).
 #[derive(Debug, Default)]
-pub(super) struct PointerMessages {
+pub(crate) struct PointerMessages {
     last: Option<ReportStamp>,
 }
 
 impl PointerMessages {
     /// Whether the message stamped `stamp` counts: not when it comes before the last one
     /// taken. Takes it when it does.
-    pub(super) fn take(&mut self, stamp: ReportStamp) -> bool {
+    pub(crate) fn take(&mut self, stamp: ReportStamp) -> bool {
         if self.last.as_ref().is_some_and(|last| !stamp.follows(last)) {
             return false;
         }

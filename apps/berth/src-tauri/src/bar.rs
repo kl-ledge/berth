@@ -35,6 +35,7 @@ use berth_core::settings::Surface;
 use berth_shell::{AppBar, AppBarNotice, Edge, WindowHandle};
 use tauri::{AppHandle, Manager};
 
+use crate::dock::{PointerMessages, ReportStamp};
 use crate::windows::{self, place};
 use crate::{log, surface};
 use changes::{bar_changes, BarChange};
@@ -75,6 +76,8 @@ struct BarWindow {
     accent_refused: bool,
     /// Where the glass state is reported to the bar's view.
     app: AppHandle,
+    /// The order of its view's pointer messages ([`pointer_from`]).
+    pointer: PointerMessages,
 }
 
 impl Bars {
@@ -185,6 +188,7 @@ fn create(app: &AppHandle, placement: BarPlacement, surface: Surface) {
         glass: None,
         accent_refused: false,
         app: app.clone(),
+        pointer: PointerMessages::default(),
     };
     // An opaque bar is left as Tauri made it, unless a theme is forced.
     if let Some(theme) = surface::forced_theme() {
@@ -237,6 +241,19 @@ pub fn monitor_of(label: &str) -> Option<MonitorId> {
             .iter()
             .find(|bar| bar.label == label)
             .map(|bar| bar.placement.monitor.clone())
+    })
+}
+
+/// The monitor of bar window `label`, when the pointer message it stamped `stamp` counts:
+/// `None` for another window, or for a message that comes before the last taken from that
+/// bar (async commands reach the main thread in no set order, see `dock/report.rs`). Main
+/// thread only.
+pub fn pointer_from(label: &str, stamp: ReportStamp) -> Option<MonitorId> {
+    BARS.with_borrow_mut(|bars| {
+        let bar = bars.windows.iter_mut().find(|bar| bar.label == label)?;
+        bar.pointer
+            .take(stamp)
+            .then(|| bar.placement.monitor.clone())
     })
 }
 
