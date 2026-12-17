@@ -415,21 +415,16 @@ mod tests {
             w: 160,
             h: 50,
         };
-        let (side, below) = preview_window_margin(false);
-        let scale = 1.5;
-        let (side, below) = (
-            (side * scale).round() as i32,
-            (below * scale).round() as i32,
-        );
+        // At 1.5: 8 px each side are 12, the 12 px of shadow below are 18.
         assert_eq!(
-            around(card, false, scale),
+            around(card, false, 1.5),
             Rect {
-                x: 900 - side,
+                x: 888,
                 y: 44,
-                w: 160 + 2 * side,
-                h: 50 + below,
+                w: 184,
+                h: 68,
             }
         );
-        assert_eq!(around(card, true, scale), card);
+        assert_eq!(around(card, true, 1.5), card);
     }
 }
