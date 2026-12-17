@@ -51,9 +51,12 @@ fn status_view(status: SystemStatus) -> StatusView {
             Network::Offline => NetworkView::Offline,
             Network::Unknown => NetworkView::Unknown,
         },
-        battery: status
-            .battery
-            .map(|(percent, charging)| BatteryView { percent, charging }),
+        battery: status.battery.map(|battery| BatteryView {
+            percent: battery.percent,
+            charging: battery.plugged,
+            filling: battery.charging,
+            minutes_left: battery.minutes_left,
+        }),
         outputs: status
             .outputs
             .into_iter()
@@ -83,7 +86,7 @@ fn wifi_bars(windows_bars: u8) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use berth_shell::AudioOutput;
+    use berth_shell::{AudioOutput, Battery};
 
     fn reading() -> SystemStatus {
         SystemStatus {
@@ -136,7 +139,12 @@ mod tests {
         );
         let wired = status_view(SystemStatus {
             network: Network::Wired,
-            battery: Some((80, false)),
+            battery: Some(Battery {
+                percent: 80,
+                plugged: true,
+                charging: false,
+                minutes_left: None,
+            }),
             ..reading()
         });
         assert_eq!(wired.network, NetworkView::Wired);
@@ -144,7 +152,9 @@ mod tests {
             wired.battery,
             Some(BatteryView {
                 percent: 80,
-                charging: false
+                charging: true,
+                filling: false,
+                minutes_left: None,
             })
         );
     }

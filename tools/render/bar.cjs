@@ -89,7 +89,7 @@ const bar = {
   status: {
     volume: { percent: 65, muted: false },
     network: { kind: "wired" },
-    battery: { percent: 80, charging: false },
+    battery: { percent: 80, charging: false, filling: false, minutesLeft: 190 },
     outputs,
     bluetooth: "on",
     darkMode: theme === "dark",

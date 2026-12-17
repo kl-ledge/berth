@@ -71,6 +71,22 @@ pub struct AudioOutput {
     pub default: bool,
 }
 
+/// The battery, as `GetSystemPowerStatus` reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Battery {
+    /// Charge in percent, 0 to 100.
+    pub percent: u8,
+    /// Whether the charger is plugged in, or Windows says the battery charges.
+    pub plugged: bool,
+    /// Whether Windows says the battery charges; a plugged-in PC that limits its charge
+    /// does not.
+    pub charging: bool,
+    /// Time left on battery in minutes, rounded to the nearest 5 so that Windows' estimate,
+    /// which moves often, does not report a change at each step; `None` while Windows does
+    /// not know it (always on the charger, and for a while after unplugging).
+    pub minutes_left: Option<u32>,
+}
+
 /// Everything the status area and the control center show.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SystemStatus {
@@ -79,9 +95,9 @@ pub struct SystemStatus {
     pub volume: Option<(u8, bool)>,
     /// Internet connection.
     pub network: Network,
-    /// Battery charge in percent (0 to 100) and whether it is charging; `None` on a machine
-    /// without a battery or when Windows does not know the charge.
-    pub battery: Option<(u8, bool)>,
+    /// The battery; `None` on a machine without one or when Windows does not know the
+    /// charge.
+    pub battery: Option<Battery>,
     /// Active audio outputs in Windows' order; empty without one.
     pub outputs: Vec<AudioOutput>,
     /// Whether the Bluetooth radio is on; `None` without one or when not read.

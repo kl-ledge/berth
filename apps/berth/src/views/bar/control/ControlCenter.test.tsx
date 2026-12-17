@@ -137,3 +137,42 @@ test("brightness: a level drives the slider, reading and unsupported disable it"
   expect(slider().disabled).toBe(true);
   expect(screen.getByText("Indisponible sur cet écran")).toBeTruthy();
 });
+
+test("without a battery there is no Batterie module", () => {
+  open();
+  expect(screen.queryByRole("meter", { name: "Batterie" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Options d'alimentation" })).toBeNull();
+});
+
+test("the Batterie module shows the charge, the gauge and the time left", () => {
+  open({ ...STATUS, battery: { percent: 72, charging: false, filling: false, minutesLeft: 190 } });
+  const meter = screen.getByRole("meter", { name: "Batterie" });
+  expect(meter.getAttribute("aria-valuenow")).toBe("72");
+  expect(meter.getAttribute("aria-valuetext")).toBe("72 %");
+  const module = meter.closest(".berth-cc-battery") as HTMLElement;
+  expect(module.textContent).toContain("72 %");
+  expect(module.textContent).toContain("Sur batterie · environ 3 h 10");
+});
+
+test("a low battery note is marked, so it is drawn in coral", () => {
+  open({ ...STATUS, battery: { percent: 12, charging: false, filling: false, minutesLeft: 25 } });
+  expect(screen.getByText("Batterie faible · environ 25 min").getAttribute("data-low")).toBe("true");
+});
+
+test("Options d'alimentation opens the power Settings page, then closes", () => {
+  const { onClose } = open({ ...STATUS, battery: { percent: 100, charging: true, filling: false, minutesLeft: null } });
+  expect(screen.getByText("Branchée, chargée")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Options d'alimentation" }));
+  expect(invoke).toHaveBeenCalledWith("open_system_page", { page: "power" });
+  expect(onClose).toHaveBeenCalledWith("page");
+});
+
+test("the Batterie module leaves when the battery does", () => {
+  const onClose = vi.fn();
+  const brightness: Brightness = { kind: "level", percent: 50 };
+  const battery = { percent: 72, charging: false, filling: false, minutesLeft: null };
+  const { rerender } = render(<ControlCenter status={{ ...STATUS, battery }} brightness={brightness} focusFirst={false} onClose={onClose} />);
+  expect(screen.getByRole("meter", { name: "Batterie" })).toBeTruthy();
+  rerender(<ControlCenter status={STATUS} brightness={brightness} focusFirst={false} onClose={onClose} />);
+  expect(screen.queryByRole("meter", { name: "Batterie" })).toBeNull();
+});

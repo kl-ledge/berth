@@ -3,6 +3,7 @@ import { intents } from "../../../lib/ipc";
 import type { Brightness, StatusView } from "../../../lib/snapshot";
 import { cycleTab, PANEL_TAB_STOPS, usePressOutside } from "../panelDialog";
 import { send } from "../send";
+import { BatteryModule } from "./BatteryModule";
 import { BrightnessModule } from "./BrightnessModule";
 import { Connections } from "./Connections";
 import { SoundModule } from "./SoundModule";
@@ -33,7 +34,8 @@ export interface ControlCenterProps {
 
 /**
  * The control center, drawn in the panel window under the bar's right end: connections
- * and quick settings, the Son module and the Luminosité module. It is a non-modal `role="dialog"` (it holds
+ * and quick settings, the Son module, the Luminosité module and, on a machine with a
+ * battery, the Batterie module. It is a non-modal `role="dialog"` (it holds
  * sliders, so it is no menu): the bar stays usable, Tab and Shift+Tab cycle inside it,
  * Escape closes it, and a press outside closes it, except on a bar button with a popup
  * (`aria-haspopup`), whose own click closes or switches. Opening it asks Rust to read
@@ -84,6 +86,7 @@ export function ControlCenter({ status, brightness, focusFirst, onClose }: Contr
       <Connections status={status} onClose={onClose} />
       <SoundModule status={status} onClose={onClose} />
       <BrightnessModule brightness={brightness} />
+      {status.battery ? <BatteryModule battery={status.battery} onClose={onClose} /> : null}
     </div>
   );
 }

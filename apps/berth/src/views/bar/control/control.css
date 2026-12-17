@@ -165,6 +165,44 @@
   gap: 8px;
 }
 
+/* The Batterie module (docs/mockups/berth-battery-panel.html, variant A): the charge in
+   large type over an 8 px gauge that only shows, then the link to Windows' power page. */
+.berth-cc-battery {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.berth-cc-percent {
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.berth-cc-gauge {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--cc-off);
+  overflow: hidden;
+}
+
+.berth-cc-gauge-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--at-coral);
+}
+
+.berth-cc .berth-cc-battery .berth-cc-link {
+  justify-content: flex-start;
+  width: max-content;
+  margin: 0 -4px;
+  padding: 0 8px;
+}
+
 .berth-cc-head {
   display: flex;
   align-items: center;
@@ -179,6 +217,10 @@
 .berth-cc-note {
   font-size: 12px;
   color: var(--at-ink2);
+}
+
+.berth-cc .berth-cc-note[data-low="true"] {
+  color: var(--at-coral);
 }
 
 .berth-cc-output {
@@ -269,8 +311,13 @@
 @media (forced-colors: active) {
   .berth-cc-module,
   .berth-cc-chip,
-  .berth-cc-outputs {
+  .berth-cc-outputs,
+  .berth-cc-gauge {
     border: 1px solid CanvasText;
+  }
+
+  .berth-cc-gauge-fill {
+    background: Highlight;
   }
 
   .berth-cc-chip[data-on="true"] {

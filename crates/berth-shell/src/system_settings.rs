@@ -22,6 +22,8 @@ pub enum SettingsPage {
     Bluetooth,
     /// Notifications (`ms-settings:notifications`).
     Notifications,
+    /// Power and battery (`ms-settings:powersleep`).
+    Power,
 }
 
 impl SettingsPage {
@@ -34,6 +36,7 @@ impl SettingsPage {
             SettingsPage::Network => "ms-settings:network-status",
             SettingsPage::Bluetooth => "ms-settings:bluetooth",
             SettingsPage::Notifications => "ms-settings:notifications",
+            SettingsPage::Power => "ms-settings:powersleep",
         }
     }
 }
@@ -79,5 +82,6 @@ mod tests {
             SettingsPage::Notifications.uri(),
             "ms-settings:notifications"
         );
+        assert_eq!(SettingsPage::Power.uri(), "ms-settings:powersleep");
     }
 }

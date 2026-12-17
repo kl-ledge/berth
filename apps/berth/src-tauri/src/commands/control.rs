@@ -62,8 +62,8 @@ pub async fn read_brightness(app: AppHandle, window: WebviewWindow) {
 }
 
 /// A Windows Settings page the control center links to, as the view names it:
-/// `"sound"`, `"volumeMixer"`, `"network"`, `"bluetooth"` or `"notifications"`; anything
-/// else is rejected by deserialisation.
+/// `"sound"`, `"volumeMixer"`, `"network"`, `"bluetooth"`, `"notifications"` or `"power"`;
+/// anything else is rejected by deserialisation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SystemPage {
@@ -77,6 +77,8 @@ pub enum SystemPage {
     Bluetooth,
     /// Notifications.
     Notifications,
+    /// Power and battery.
+    Power,
 }
 
 impl From<SystemPage> for SettingsPage {
@@ -87,6 +89,7 @@ impl From<SystemPage> for SettingsPage {
             SystemPage::Network => SettingsPage::Network,
             SystemPage::Bluetooth => SettingsPage::Bluetooth,
             SystemPage::Notifications => SettingsPage::Notifications,
+            SystemPage::Power => SettingsPage::Power,
         }
     }
 }
@@ -122,6 +125,7 @@ mod tests {
             (r#""network""#, SettingsPage::Network),
             (r#""bluetooth""#, SettingsPage::Bluetooth),
             (r#""notifications""#, SettingsPage::Notifications),
+            (r#""power""#, SettingsPage::Power),
         ];
         for (text, page) in pages {
             assert_eq!(parse(text).map(SettingsPage::from), Some(page), "{text}");
