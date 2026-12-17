@@ -1,10 +1,10 @@
 // Renders the built settings window with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/settings.cjs <outDir> [theme=dark|light]
-// One image per page, plus the Weather page with search
+// One image per page (a widget's page id opens Widgets scrolled to that widget's section), plus the Weather section with search
 // results, the Aircraft page with the house's position entered,
 // the General page with Alt+Space taken by another application, the Windows page with
 // two placement shortcuts taken, and the About page at each step of an update, then with its
-// credits unfolded. Fails if the About page scrolls while its credits are folded.
+// credits unfolded. Fails if the About page scrolls while its credits are folded, or if the part list scrolls sideways.
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -120,6 +120,16 @@ const snapshotFor = (shot) => {
       });
       if (overflow > 0) throw new Error(`${shot.name}: the page overflows by ${overflow} px`);
     }
+    const sideways = await page.evaluate(() => {
+      const left = document.querySelector(".berth-set-left");
+      const edge = left.getBoundingClientRect().left + left.clientWidth;
+      const wide = [...left.querySelectorAll("*")]
+        .filter((el) => el.getBoundingClientRect().right > edge + 0.5)
+        .map((el) => `${el.tagName.toLowerCase()}.${el.className && el.className.baseVal === undefined ? el.className : ""}`);
+      return { by: left.scrollWidth - left.clientWidth, wide };
+    });
+    if (sideways.by > 0)
+      throw new Error(`${shot.name}: the part list scrolls sideways by ${sideways.by} px (${sideways.wide.slice(0, 5).join(", ")})`);
     const file = path.join(outDir, `settings-${shot.name}-${theme}.png`);
     await page.screenshot({ path: file });
     console.log(file);

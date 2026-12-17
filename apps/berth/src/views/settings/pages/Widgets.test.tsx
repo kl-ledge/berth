@@ -96,3 +96,17 @@ test("a tile whose kind is not in the registry shows the kind", () => {
   render(<Widgets settings={settingsWith()} tiles={[{ id: 9, kind: "mystery", size: "small", canGrow: [] } as never]} />);
   expect(screen.getByRole("listitem").textContent).toBe("mystery1×1");
 });
+
+test("each widget with options has its own section below the page's cards, lit only when targeted", () => {
+  const { container, rerender } = render(<Widgets settings={settingsWith()} tiles={snapshot.tiles} />);
+  const sections = [...container.querySelectorAll("[data-section]")];
+  expect(sections.map((el) => el.getAttribute("data-section"))).toEqual(["weather", "aircraft", "lol"]);
+  expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Météo", "Avions", "League of Legends"]);
+  const lastCard = [...container.querySelectorAll(".berth-set-body > .berth-group")].at(-1) as HTMLElement;
+  expect(lastCard.compareDocumentPosition(sections[0] as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(container.querySelector("[data-target]")).toBeNull();
+  rerender(<Widgets settings={settingsWith()} tiles={snapshot.tiles} section="aircraft" />);
+  const targets = container.querySelectorAll("[data-target]");
+  expect(targets).toHaveLength(1);
+  expect(sections[1]?.contains(targets[0] ?? null)).toBe(true);
+});

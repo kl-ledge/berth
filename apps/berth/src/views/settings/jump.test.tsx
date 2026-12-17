@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { HIGHLIGHT_MS, parseSettingsJump, useTargetHighlight } from "./jump";
+import { HIGHLIGHT_MS, parseSettingsJump, resolvePage, useTargetHighlight } from "./jump";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -13,6 +13,14 @@ test("parseSettingsJump reads only the payload Rust sends", () => {
   expect(parseSettingsJump({ page: "nowhere", highlight: true })).toBeNull();
   expect(parseSettingsJump({ page: "dock" })).toBeNull();
   expect(parseSettingsJump(null)).toBeNull();
+});
+
+test("a widget's own page id resolves to Widgets and its section; any other page stays", () => {
+  expect(resolvePage("weather")).toEqual({ page: "widgets", section: "weather" });
+  expect(resolvePage("aircraft")).toEqual({ page: "widgets", section: "aircraft" });
+  expect(resolvePage("lol")).toEqual({ page: "widgets", section: "lol" });
+  expect(resolvePage("widgets")).toEqual({ page: "widgets", section: undefined });
+  expect(resolvePage("dock")).toEqual({ page: "dock", section: undefined });
 });
 
 test("a lit highlight goes out after 1.2 s and can be lit again", () => {

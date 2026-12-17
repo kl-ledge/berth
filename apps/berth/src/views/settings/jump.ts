@@ -6,6 +6,21 @@ export const HIGHLIGHT_MS = 1200;
 
 const PAGES: readonly string[] = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "lol", "windows", "general", "about"];
 
+/** The widgets whose own options are a section of the Widgets page. */
+export type WidgetSection = "weather" | "aircraft" | "lol";
+
+const SECTIONS: readonly string[] = ["weather", "aircraft", "lol"];
+
+/**
+ * Where a settings page really lives. A widget's own page id (kept as input for Rust callers and saved
+ * state) is a section of the Widgets page.
+ * @param page - Any settings page id.
+ * @returns The page to show, and the widget section to bring into view on it (`undefined` for a plain page).
+ */
+export function resolvePage(page: SettingsPage): { page: SettingsPage; section: WidgetSection | undefined } {
+  return SECTIONS.includes(page) ? { page: "widgets", section: page as WidgetSection } : { page, section: undefined };
+}
+
 /** A jump of the settings window: the page to show and whether its target card is lit. */
 export interface SettingsJump {
   page: SettingsPage;

@@ -113,3 +113,30 @@
     opacity: 0;
   }
 }
+
+/* A widget's options on the Widgets page: its name and a line, then its cards; the same gap as the page's own cards. */
+.berth-wsection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.berth-wsection-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.berth-wsection-head h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+.berth-wsection-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--at-ink2);
+}
