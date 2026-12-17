@@ -92,7 +92,8 @@
 .berth-cc-row:hover,
 .berth-cc .berth-cc-tile:hover,
 .berth-cc-output:hover,
-.berth-cc-link:hover {
+.berth-cc-link:hover,
+.berth-cc-foot-gear:hover {
   background: color-mix(in oklab, var(--at-ink) 8%, transparent);
 }
 
@@ -165,42 +166,40 @@
   gap: 8px;
 }
 
-/* The Batterie module (docs/mockups/berth-battery-panel.html, variant A): the charge in
-   large type over an 8 px gauge that only shows, then the link to Windows' power page. */
-.berth-cc-battery {
-  padding: 10px 12px;
+/* The battery's footer (docs/mockups/berth-status-hover.html): one 32 px line under the
+   modules, the pictogram, the charge and the state on the left, the gear on the right. */
+.berth-cc-foot {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  height: 32px;
+  margin: -2px 2px -4px;
+  padding: 0 4px 0 8px;
 }
 
-.berth-cc-percent {
-  font-size: 28px;
-  line-height: 32px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+.berth-cc-foot-level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-variant-numeric: tabular-nums;
 }
 
-.berth-cc-gauge {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--cc-off);
-  overflow: hidden;
+.berth-cc-foot-icon {
+  display: flex;
 }
 
-.berth-cc-gauge-fill {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-  background: var(--at-coral);
+.berth-cc-foot-percent {
+  font-weight: 500;
 }
 
-.berth-cc .berth-cc-battery .berth-cc-link {
-  justify-content: flex-start;
-  width: max-content;
-  margin: 0 -4px;
-  padding: 0 8px;
+.berth-cc .berth-cc-foot-gear {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--at-ink2);
 }
 
 .berth-cc-head {
@@ -311,13 +310,8 @@
 @media (forced-colors: active) {
   .berth-cc-module,
   .berth-cc-chip,
-  .berth-cc-outputs,
-  .berth-cc-gauge {
+  .berth-cc-outputs {
     border: 1px solid CanvasText;
-  }
-
-  .berth-cc-gauge-fill {
-    background: Highlight;
   }
 
   .berth-cc-chip[data-on="true"] {
