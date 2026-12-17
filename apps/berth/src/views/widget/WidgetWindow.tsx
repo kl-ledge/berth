@@ -7,9 +7,9 @@ import {
   type WidgetManifest,
   type WidgetSize,
 } from "@berth/widgets";
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
+import { listenHere } from "../../lib/listenHere";
 import { glassRadius, useRootGlass, useRootSurface, windowMargin } from "../../lib/surface";
 import { useNow } from "../../lib/useNow";
 import { useRootMotion } from "../../lib/motion";
@@ -61,7 +61,10 @@ function useBirth(id: number, born: Born | null | undefined, present: boolean) {
   const told = useRef(false);
   useEffect(() => {
     let live = true;
-    const stops = [listen(TILE_LANDED_EVENT, () => setLanded(true)), listen(TILE_LEAVING_EVENT, () => setLeaving(true))];
+    const stops = [
+      listenHere(TILE_LANDED_EVENT, () => setLanded(true)),
+      listenHere(TILE_LEAVING_EVENT, () => setLeaving(true)),
+    ];
     void Promise.all(stops).then(() => {
       if (live) setListening(true);
     });
