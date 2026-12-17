@@ -477,3 +477,6 @@ export const intents = {
   /** Turns the Alt+Space hotkey of the search on or off. */
   setSearchHotkey: (on: boolean) => invoke<void>("set_search_hotkey", { on }),
 };
+
+/** A status pictogram of the top bar that opens a bubble on hover. */
+export type StatusItem = "volume" | "network" | "battery";
