@@ -89,11 +89,12 @@ export function StatusTipWindow() {
   useLayoutEffect(() => {
     const box = card.current;
     if (!content || !box || !listening) return;
-    const rect = box.getBoundingClientRect();
-    // The layout size too: the entrance scales the card while it plays, which the rectangle
-    // follows and the offset size does not.
-    const width = Math.max(Math.ceil(rect.width), box.offsetWidth);
-    const height = Math.max(Math.ceil(rect.height), box.offsetHeight);
+    // The computed size: the entrance scales the card while it plays, which the client
+    // rectangle follows and this does not, and no render follows the entrance's end; the
+    // offset size would round a fractional card down and clip it.
+    const style = getComputedStyle(box);
+    const width = Math.ceil(parseFloat(style.width));
+    const height = Math.ceil(parseFloat(style.height));
     const last = reported.current;
     if (last && last.opening === content.opening && last.width === width && last.height === height) return;
     reported.current = { opening: content.opening, width, height };

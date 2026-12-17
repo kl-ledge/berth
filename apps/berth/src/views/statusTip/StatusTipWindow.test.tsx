@@ -43,7 +43,7 @@ const snapshot = (status: StatusView = STATUS, widgets: Record<string, unknown> 
 
 let pending: StatusTipContent | null;
 let first: ReturnType<typeof snapshot>;
-/** What the card measures. */
+/** What the card measures, in CSS pixels, before any transform. */
 let size = { width: 120, height: 42 };
 
 beforeEach(() => {
@@ -51,8 +51,11 @@ beforeEach(() => {
   pending = { opening: 3, item: "battery" };
   first = snapshot();
   size = { width: 120, height: 42 };
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
-    () => ({ ...size, left: 0, top: 0, right: size.width, bottom: size.height, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect,
+  const computed = window.getComputedStyle.bind(window);
+  vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) =>
+    element.classList.contains("berth-status-tip")
+      ? ({ width: `${size.width}px`, height: `${size.height}px` } as CSSStyleDeclaration)
+      : computed(element, pseudo),
   );
   invoke.mockReset();
   invoke.mockImplementation((name: string) => {
@@ -111,6 +114,13 @@ test("the network bubble waits for the rates, and a card that grows is placed ag
   await waitFor(() => expect(tip.textContent).toContain("↓ 12,5 Mo/s"));
   await settle();
   expect(readies()).toHaveLength(2);
+});
+
+test("a fractional card is reported whole, rounded up", async () => {
+  size = { width: 120.4, height: 41.5 };
+  render(<StatusTipWindow />);
+  await waitFor(() => expect(readies()).toHaveLength(1));
+  expect(readies()[0]).toEqual({ opening: 3, card: { width: 121, height: 42 } });
 });
 
 test("a pictogram without hardware draws nothing and says nothing", async () => {
