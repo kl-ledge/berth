@@ -86,7 +86,7 @@ async function capture(browser, base, cell) {
   });
   const snapshot = {
     ...fixture,
-    bar: { app: null, tray: cell.tray ? TRAY : { pinned: [], hidden: [] }, status: cell.status, brightness: [] },
+    bar: { app: null, tray: cell.tray ? TRAY : { pinned: [], hidden: [] }, status: cell.status, brightness: [], panel: null },
     settings: { ...fixture.settings, barPct: cell.pct, surface: "opaque" },
   };
   await context.addInitScript(
