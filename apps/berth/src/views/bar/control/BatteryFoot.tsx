@@ -28,7 +28,7 @@ export interface BatteryFootProps {
 /**
  * The battery's footer (docs/mockups/berth-status-hover.html): one line with the pictogram,
  * the charge, the state, and a gear button that opens Windows' power page and folds the
- * panel.
+ * panel. A low charge (`data-low`) fills the pictogram and the state in coral.
  * @param props - See {@link BatteryFootProps}.
  * @returns The footer.
  */
@@ -39,7 +39,7 @@ export function BatteryFoot({ battery, onClose }: BatteryFootProps) {
     onClose("page");
   };
   return (
-    <div className="berth-cc-foot">
+    <div className="berth-cc-foot" data-low={note.low}>
       <span className="berth-cc-foot-level">
         <span className="berth-cc-foot-icon" style={{ zoom: ICON_ZOOM }}>
           <BatteryIcon percent={battery.percent} charging={battery.charging} zoom={ICON_ZOOM} />

@@ -153,6 +153,12 @@ test("shows the battery footer with its charge and state", () => {
 test("marks a low battery in the footer", () => {
   open({ ...STATUS, battery: { percent: 15, charging: false, filling: false, minutesLeft: 25 } });
   expect(screen.getByText(/^Batterie faible/).getAttribute("data-low")).toBe("true");
+  expect(document.querySelector(".berth-cc-foot")?.getAttribute("data-low")).toBe("true");
+});
+
+test("a charge that is not low leaves the footer plain", () => {
+  open({ ...STATUS, battery: { percent: 72, charging: false, filling: false, minutesLeft: 190 } });
+  expect(document.querySelector(".berth-cc-foot")?.getAttribute("data-low")).toBe("false");
 });
 
 test("the gear opens the power page and folds the panel", () => {

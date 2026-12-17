@@ -193,6 +193,11 @@
   font-weight: 500;
 }
 
+/* A low charge fills the pictogram in coral, as its state line. */
+.berth-cc-foot[data-low="true"] [data-part="level"] {
+  fill: var(--at-coral);
+}
+
 .berth-cc .berth-cc-foot-gear {
   width: 32px;
   height: 32px;
@@ -306,7 +311,8 @@
 }
 
 /* Forced colours drop the tints: chips, modules and track keep an outline, a state on
-   is the system's highlight, and the slider draws its fill with system colours. */
+   and a low battery's charge are the system's highlight, and the slider draws its fill
+   with system colours. */
 @media (forced-colors: active) {
   .berth-cc-module,
   .berth-cc-chip,
@@ -321,6 +327,10 @@
 
   .berth-cc-option[aria-selected="true"] {
     outline: 1px solid Highlight;
+  }
+
+  .berth-cc-foot[data-low="true"] [data-part="level"] {
+    fill: Highlight;
   }
 
   .berth-cc :focus-visible {
