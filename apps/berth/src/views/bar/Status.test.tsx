@@ -62,19 +62,19 @@ test("the pictograms follow the readouts; no battery, no battery pictogram", asy
   expect(group.querySelector('[data-icon="wifi"]')).not.toBeNull();
   expect(group.querySelector('[data-icon="battery"]')).toBeNull();
   cleanup();
-  fake.bar = { ...fake.bar, status: { ...CONTROL_STATUS, battery: { percent: 80, charging: false } } };
+  fake.bar = { ...fake.bar, status: { ...CONTROL_STATUS, battery: { percent: 80, charging: false, filling: false, minutesLeft: null } } };
   await renderBar();
   expect(screen.getByRole("button", { name: /, batterie 80 %$/ }).querySelector('[data-icon="battery"]')).not.toBeNull();
 });
 
 test("a plugged-in charger puts a coral bolt on the battery, cut out of it", async () => {
   const battery = () => screen.getByRole("group", { name: "État du système" }).querySelector('[data-icon="battery"]');
-  fake.bar = { ...fake.bar, status: { ...CONTROL_STATUS, battery: { percent: 80, charging: false } } };
+  fake.bar = { ...fake.bar, status: { ...CONTROL_STATUS, battery: { percent: 80, charging: false, filling: false, minutesLeft: null } } };
   await renderBar();
   expect(battery()?.querySelector('[data-part="bolt"]')).toBeNull();
   expect(battery()?.querySelector("mask")).toBeNull();
   cleanup();
-  fake.bar = { ...fake.bar, status: { ...CONTROL_STATUS, battery: { percent: 80, charging: true } } };
+  fake.bar = { ...fake.bar, status: { ...CONTROL_STATUS, battery: { percent: 80, charging: true, filling: true, minutesLeft: null } } };
   await renderBar();
   expect(screen.getByRole("button", { name: /, batterie 80 %, branchée$/ })).toBeTruthy();
   const bolt = battery()?.querySelector('[data-part="bolt"]');

@@ -4,7 +4,18 @@
  */
 
 import { isNullableBoolean, isNullableString, isRecord } from "./guardBasics";
-import type { BarPanelView, BarView, Brightness, MonitorBrightness, NetworkView, OutputView, PanelTarget, StatusView, TrayIcon } from "./snapshot";
+import type {
+  BarPanelView,
+  BarView,
+  BatteryView,
+  Brightness,
+  MonitorBrightness,
+  NetworkView,
+  OutputView,
+  PanelTarget,
+  StatusView,
+  TrayIcon,
+} from "./snapshot";
 
 function isTrayIcon(value: unknown): value is TrayIcon {
   return isRecord(value) && typeof value.key === "string" && typeof value.tip === "string" && isNullableString(value.imageId);
@@ -29,13 +40,22 @@ function isStatus(value: unknown): value is StatusView {
     isRecord(value) &&
     (value.volume === null || (isRecord(value.volume) && typeof value.volume.percent === "number" && typeof value.volume.muted === "boolean")) &&
     isNetwork(value.network) &&
-    (value.battery === null ||
-      (isRecord(value.battery) && typeof value.battery.percent === "number" && typeof value.battery.charging === "boolean")) &&
+    (value.battery === null || isBattery(value.battery)) &&
     Array.isArray(value.outputs) &&
     value.outputs.every(isOutput) &&
     (value.bluetooth === "absent" || value.bluetooth === "on" || value.bluetooth === "off") &&
     isNullableBoolean(value.darkMode) &&
     isNullableBoolean(value.dnd)
+  );
+}
+
+function isBattery(value: unknown): value is BatteryView {
+  return (
+    isRecord(value) &&
+    typeof value.percent === "number" &&
+    typeof value.charging === "boolean" &&
+    typeof value.filling === "boolean" &&
+    (value.minutesLeft === null || typeof value.minutesLeft === "number")
   );
 }
 

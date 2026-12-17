@@ -27,7 +27,7 @@ const server = http.createServer((req, res) => {
 const STATUS = {
   volume: { percent: 65, muted: false },
   network: { kind: "wired" },
-  battery: { percent: 80, charging: false },
+  battery: { percent: 80, charging: false, filling: false, minutesLeft: null },
   outputs: [{ id: "out-1", name: "Haut-parleurs", current: true }],
   bluetooth: "on",
   darkMode: theme === "dark",
@@ -65,7 +65,10 @@ const ROWS = [
   })),
   ...SCALES.map((dpr) => ({
     title: `Écran ${dpr * 100} %, barre 100 % : batterie à 80 %, puis branchée à 0, 10, 50, 80, 100 %`,
-    cells: [{ percent: 80, charging: false }, ...[0, 10, 50, 80, 100].map((percent) => ({ percent, charging: true }))].map((battery) => ({
+    cells: [
+      { percent: 80, charging: false, filling: false, minutesLeft: null },
+      ...[0, 10, 50, 80, 100].map((percent) => ({ percent, charging: true, filling: percent < 100, minutesLeft: null })),
+    ].map((battery) => ({
       dpr,
       pct: 100,
       status: { ...STATUS, volume: null, battery },
@@ -83,7 +86,7 @@ async function capture(browser, base, cell) {
   });
   const snapshot = {
     ...fixture,
-    bar: { app: null, tray: cell.tray ? TRAY : { pinned: [], hidden: [] }, status: cell.status, brightness: [] },
+    bar: { app: null, tray: cell.tray ? TRAY : { pinned: [], hidden: [] }, status: cell.status, brightness: [], panel: null },
     settings: { ...fixture.settings, barPct: cell.pct, surface: "opaque" },
   };
   await context.addInitScript(

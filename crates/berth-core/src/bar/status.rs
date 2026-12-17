@@ -35,8 +35,13 @@ pub enum NetworkView {
 pub struct BatteryView {
     /// 0 to 100.
     pub percent: u8,
-    /// Whether the charger is plugged in.
+    /// Whether the charger is plugged in (the bar's bolt).
     pub charging: bool,
+    /// Whether Windows says the battery charges; a plugged-in PC that limits its charge
+    /// does not.
+    pub filling: bool,
+    /// Time left on battery in minutes, rounded to 5; `None` while Windows does not know it.
+    pub minutes_left: Option<u32>,
 }
 
 /// One audio output the user can switch to.
@@ -121,6 +126,30 @@ mod tests {
                 "darkMode": null,
                 "dnd": null
             })
+        );
+    }
+
+    #[test]
+    fn battery_view_serializes_minutes_left() {
+        let battery = BatteryView {
+            percent: 72,
+            charging: false,
+            filling: false,
+            minutes_left: Some(190),
+        };
+        assert_eq!(
+            serde_json::to_value(battery).unwrap(),
+            serde_json::json!({"percent": 72, "charging": false, "filling": false, "minutesLeft": 190})
+        );
+        let plugged = BatteryView {
+            percent: 100,
+            charging: true,
+            filling: false,
+            minutes_left: None,
+        };
+        assert_eq!(
+            serde_json::to_value(plugged).unwrap()["minutesLeft"],
+            serde_json::Value::Null
         );
     }
 

@@ -67,7 +67,7 @@ export interface CardRect {
 export type PanelClose = "dismiss" | "page";
 
 /** A Windows Settings page the control center links to. */
-export type SystemPage = "sound" | "volumeMixer" | "network" | "bluetooth" | "notifications";
+export type SystemPage = "sound" | "volumeMixer" | "network" | "bluetooth" | "notifications" | "power";
 
 /** A web page the About page links to; Rust holds the addresses. */
 export type WebLink = "source" | "releases" | "issues" | "openMeteo" | "adsbLol" | "adsbdb";

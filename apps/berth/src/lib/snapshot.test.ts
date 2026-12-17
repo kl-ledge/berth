@@ -141,7 +141,7 @@ test("isSnapshot accepts a bar with an app and tray icons", () => {
     status: {
       volume: { percent: 3, muted: true },
       network: { kind: "wifi", bars: 2 },
-      battery: { percent: 9, charging: false },
+      battery: { percent: 9, charging: false, filling: false, minutesLeft: 25 },
       ...controlFields,
     },
     brightness: [],
@@ -149,6 +149,13 @@ test("isSnapshot accepts a bar with an app and tray icons", () => {
   };
   expect(isSnapshot({ ...fixture, bar })).toBe(true);
   expect(isSnapshot({ ...fixture, bar: { ...bar, tray: { pinned: [{ key: 1 }], hidden: [] } } })).toBe(false);
+});
+
+test("isSnapshot rejects a battery without its charge state or with a malformed time left", () => {
+  const withBattery = (battery: unknown) => ({ ...fixture, bar: { ...fixture.bar, status: { ...fixture.bar.status, battery } } });
+  expect(isSnapshot(withBattery({ percent: 80, charging: true, filling: true, minutesLeft: null }))).toBe(true);
+  expect(isSnapshot(withBattery({ percent: 80, charging: true }))).toBe(false);
+  expect(isSnapshot(withBattery({ percent: 80, charging: false, filling: false, minutesLeft: "3 h" }))).toBe(false);
 });
 
 test("the fixture carries a dock of two pinned apps, a separator and a running app in front", () => {

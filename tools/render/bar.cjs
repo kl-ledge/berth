@@ -1,13 +1,17 @@
-// Renders the built top bar view with a mocked Tauri bridge and saves PNGs at device scale 2.
+// Renders the built top bar and its panels with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/bar.cjs <outDir> [theme=dark|light] [surface=opaque|translucent]
-// Without a surface: one image of the closed bar at 75, 100 and 150 %, then one per open menu at
-// 100 %, then the notification area: list open, a row dragged towards the bar, a pinned icon dragged
-// towards the list, over a plain ground; then the control center (cropped to the right 380 px, like
-// tools/render/mockup-cc.cjs): open by the pointer and by the keyboard, its output list unfolded, a
-// long list that scrolls, a screen without DDC/CI, a brightness being read, no output at all, and
-// open at 150 %. With a surface: the closed bar and the open panels (the control center among them)
-// at 100 %, named <shot>-<surface>-<theme>.png, over a colourful ground. A browser has no Windows
-// acrylic: the ground stands in for the blurred wallpaper the acrylic would show.
+// The bar window is the strip alone: one image of it at 75, 100 and 150 % and one on the desktop.
+// Its menus, the notification area's list and the control center are drawn by the panel window
+// (`index.html?view=panel&opening=…`), one opening each, cropped to the card plus 8 px on each side
+// and 28 px below for the shadow: the Berth menu (by the pointer and by the keyboard), the
+// application's menu, « Fenêtre », « Aide », the hidden icons (five, sixteen, and sixteen under the
+// pointer), then the control center: by the pointer and by the keyboard, its output list unfolded,
+// a long list that scrolls, a screen without DDC/CI, a brightness being read, no output at all, a
+// low battery, a charging one and none. Panels do not zoom with the bar, so they are drawn at 100 %
+// only; a drag between the list and the bar spans two windows and is not drawn. With a surface:
+// the closed bar and the open panels (the control center among them) at 100 %, named
+// <shot>-<surface>-<theme>.png, over a colourful ground. A browser has no Windows acrylic: the
+// ground stands in for the blurred wallpaper the acrylic would show.
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -89,7 +93,7 @@ const bar = {
   status: {
     volume: { percent: 65, muted: false },
     network: { kind: "wired" },
-    battery: { percent: 80, charging: false },
+    battery: { percent: 80, charging: false, filling: false, minutesLeft: 190 },
     outputs,
     bluetooth: "on",
     darkMode: theme === "dark",
@@ -97,6 +101,7 @@ const bar = {
   },
   // The page opens as the bar of the monitor "primary" (`&monitor=primary`).
   brightness: [{ monitor: "primary", brightness: LEVEL }],
+  panel: null,
 };
 const windows = [
   { id: 1, title: "Terminal", current: true },
@@ -113,154 +118,170 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream" }).end(fs.readFileSync(file));
 });
 
-const SHOTS = [
+const LOW = { percent: 12, charging: false, filling: false, minutesLeft: 25 };
+const CHARGING = { percent: 64, charging: true, filling: true, minutesLeft: null };
+
+/** The bar window's shots; `pct` is the bar's zoom. */
+const BAR_SHOTS = [
   { name: "bar-75", pct: 75 },
   { name: "bar-100", pct: 100 },
   { name: "bar-150", pct: 150 },
   { name: "bar-desktop", pct: 100, desktop: true },
-  { name: "menu-berth", pct: 100, open: "Menu Berth" },
-  { name: "menu-berth-keyboard", pct: 100, open: "Menu Berth", keyboard: true },
-  { name: "menu-berth-150", pct: 150, open: "Menu Berth" },
-  { name: "menu-app", pct: 100, open: "Terminal" },
-  { name: "menu-window", pct: 100, open: "Fenêtre" },
-  { name: "menu-help", pct: 100, open: "Aide" },
-  { name: "tray-list", pct: 100, open: "Icônes masquées (5)" },
-  { name: "tray-list-150", pct: 150, open: "Icônes masquées (5)" },
-  { name: "tray-drag-to-bar", pct: 100, open: "Icônes masquées (5)", drag: "row" },
-  { name: "tray-drag-to-list", pct: 100, open: "Icônes masquées (5)", drag: "pinned" },
-  { name: "tray-list-long", pct: 100, open: "Icônes masquées (16)", long: true },
-  { name: "tray-list-long-150", pct: 150, open: "Icônes masquées (16)", long: true },
-  { name: "tray-list-long-hover", pct: 100, open: "Icônes masquées (16)", long: true, hoverList: true },
-  { name: "cc", pct: 100, cc: {} },
-  { name: "cc-keyboard", pct: 100, cc: { keyboard: true } },
-  { name: "cc-outputs", pct: 100, cc: { unfold: true } },
-  { name: "cc-outputs-long", pct: 100, cc: { unfold: true, outputs: longOutputs } },
-  { name: "cc-unsupported", pct: 100, cc: { brightness: { kind: "unsupported" } } },
-  { name: "cc-reading", pct: 100, cc: { brightness: { kind: "reading" } } },
-  { name: "cc-no-output", pct: 100, cc: { outputs: [], volume: null } },
-  { name: "cc-150", pct: 150, cc: {} },
+];
+/** The panel window's shots: one opening of `target` each; `cc` changes the control center's readouts. */
+const PANEL_SHOTS = [
+  { name: "menu-berth", target: { kind: "berthMenu" } },
+  { name: "menu-berth-keyboard", target: { kind: "berthMenu" }, keyboard: true },
+  { name: "menu-app", target: { kind: "appMenu", index: 0 } },
+  { name: "menu-window", target: { kind: "windowMenu" } },
+  { name: "menu-help", target: { kind: "help" } },
+  { name: "tray-list", target: { kind: "tray" } },
+  { name: "tray-list-long", target: { kind: "tray" }, long: true },
+  { name: "tray-list-long-hover", target: { kind: "tray" }, long: true, hoverList: true },
+  { name: "cc", target: { kind: "control" }, cc: {} },
+  { name: "cc-keyboard", target: { kind: "control" }, keyboard: true, cc: {} },
+  { name: "cc-outputs", target: { kind: "control" }, cc: { unfold: true } },
+  { name: "cc-outputs-long", target: { kind: "control" }, cc: { unfold: true, outputs: longOutputs } },
+  { name: "cc-unsupported", target: { kind: "control" }, cc: { brightness: { kind: "unsupported" } } },
+  { name: "cc-reading", target: { kind: "control" }, cc: { brightness: { kind: "reading" } } },
+  { name: "cc-no-output", target: { kind: "control" }, cc: { outputs: [], volume: null } },
+  { name: "cc-battery-low", target: { kind: "control" }, cc: { battery: LOW } },
+  { name: "cc-battery-charging", target: { kind: "control" }, cc: { battery: CHARGING } },
+  { name: "cc-no-battery", target: { kind: "control" }, cc: { battery: null } },
 ];
 
 /** The snapshot's surface and slider for `surface`: translucent at Transparence 100, else the fixture's. */
 const surfaceSettings = (surface) => (surface === "translucent" ? { surface, glassPct: 100 } : surface ? { surface, glassPct: 0 } : {});
 const SURFACE_SHOTS = ["bar-100", "menu-berth", "menu-app", "menu-window", "tray-list", "cc"];
-const shots = surface ? SHOTS.filter((shot) => SURFACE_SHOTS.includes(shot.name)) : SHOTS;
+const pick = (list) => (surface ? list.filter((shot) => SURFACE_SHOTS.includes(shot.name)) : list);
 // A soft stand-in for a blurred wallpaper: bright and dark zones side by side, so that the
 // tints show over both.
 const GROUND = {
   dark: "linear-gradient(100deg, #f4efe6 0 18%, #d6543d 30%, #3a1f4f 52%, #0d1b2a 70%, #6fa8dc 88%)",
   light: "linear-gradient(100deg, #101010 0 18%, #d6543d 30%, #8e7cc3 52%, #fff8e7 70%, #2a6f97 88%)",
 };
+const ground = surface ? GROUND[theme] : theme === "dark" ? "#191612" : "#e1dcd6";
+// Rust takes the bar's acrylic off while a panel is open, and puts it behind the panel window.
+const glass = surface !== undefined && surface !== "opaque";
+
+/** The snapshot of one shot. */
+function snapshotOf(shot) {
+  const cc = shot.cc ?? {};
+  const status = {
+    ...bar.status,
+    ...(cc.outputs && { outputs: cc.outputs }),
+    ...(cc.volume !== undefined && { volume: cc.volume }),
+    ...(cc.battery !== undefined && { battery: cc.battery }),
+  };
+  return {
+    ...fixture,
+    bar: {
+      ...bar,
+      ...(shot.desktop && { app: null }),
+      ...(shot.long && { tray: longTray }),
+      status,
+      brightness: [{ monitor: "primary", brightness: cc.brightness ?? LEVEL }],
+    },
+    // No motion: a panel shows at once, without its opening animation.
+    settings: { ...fixture.settings, barPct: shot.pct ?? 100, motion: "none", ...surfaceSettings(surface) },
+  };
+}
+
+/** A page with the mocked bridge for `snap`, at `url`, over the ground. */
+async function pageOf(browser, base, { snap, label, url, width, height, barGlass, popupGlass }) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
+  await context.addInitScript(
+    ({ snap, label, icon, windows, trayImages, barGlass, popupGlass }) => {
+      let callbacks = 0;
+      window.__TAURI_INTERNALS__ = {
+        metadata: { currentWindow: { label }, currentWebview: { windowLabel: label, label } },
+        transformCallback: () => ++callbacks,
+        invoke: async (cmd, args) => {
+          if (cmd === "get_snapshot") return snap;
+          if (cmd === "app_icon") return icon;
+          if (cmd === "tray_image") return trayImages[args.id] ?? null;
+          if (cmd === "app_windows") return windows;
+          if (cmd === "recycle_bin_is_empty") return false;
+          if (cmd === "bar_glass") return barGlass;
+          if (cmd === "popup_glass") return popupGlass;
+          return null;
+        },
+      };
+      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+      // Fixed time so the render matches the mockup: Sunday 6 December, 14:32.
+      const fixed = new Date(2026, 11, 6, 14, 32, 0).getTime();
+      const RealDate = Date;
+      window.Date = class extends RealDate {
+        constructor(...args) {
+          if (args.length === 0) super(fixed);
+          else super(...args);
+        }
+        static now() {
+          return fixed;
+        }
+      };
+    },
+    { snap, label, icon, windows, trayImages, barGlass, popupGlass },
+  );
+  const page = await context.newPage();
+  page.on("pageerror", (e) => console.log("pageerror:", e.message));
+  await page.goto(url);
+  // The window is transparent over the desktop; a wallpaper-like ground stands in for it.
+  await page.addStyleTag({ content: `html{background:${ground} !important; min-height:100%}` });
+  return { context, page };
+}
+
+const fileOf = (shot) => path.join(outDir, `${shot.name}${surface ? `-${surface}` : ""}-${theme}.png`);
 
 (async () => {
   await new Promise((resolve) => server.listen(0, resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   // Headless Chromium hides scrollbars by default; WebView2 shows them.
   const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
-  for (const shot of shots) {
-    const height = shot.cc ? 640 : shot.open ? 440 : Math.round((32 * shot.pct) / 100) + 8;
-    const context = await browser.newContext({ viewport: { width: 1100, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
-    const cc = shot.cc && {
-      status: {
-        ...bar.status,
-        ...(shot.cc.outputs && { outputs: shot.cc.outputs }),
-        ...(shot.cc.volume !== undefined && { volume: shot.cc.volume }),
-      },
-      brightness: [{ monitor: "primary", brightness: shot.cc.brightness ?? LEVEL }],
-    };
-    const snapshot = {
-      ...fixture,
-      bar: shot.desktop ? { ...bar, app: null } : shot.long ? { ...bar, tray: longTray } : cc ? { ...bar, ...cc } : bar,
-      settings: { ...fixture.settings, barPct: shot.pct, ...surfaceSettings(surface) },
-    };
-    await context.addInitScript(
-      ({ snap, icon, windows, trayImages, glass }) => {
-        let callbacks = 0;
-        window.__TAURI_INTERNALS__ = {
-          metadata: { currentWindow: { label: "bar-1" }, currentWebview: { windowLabel: "bar-1", label: "bar-1" } },
-          transformCallback: () => ++callbacks,
-          invoke: async (cmd, args) => {
-            if (cmd === "get_snapshot") return snap;
-            if (cmd === "app_icon") return icon;
-            if (cmd === "tray_image") return trayImages[args.id] ?? null;
-            if (cmd === "app_windows") return windows;
-            if (cmd === "recycle_bin_is_empty") return false;
-            // Rust takes the acrylic off while a panel is open.
-            if (cmd === "bar_glass") return glass;
-            return null;
-          },
-        };
-        window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-        // Fixed time so the render matches the mockup: Sunday 6 December, 14:32.
-        const fixed = new Date(2026, 11, 6, 14, 32, 0).getTime();
-        const RealDate = Date;
-        window.Date = class extends RealDate {
-          constructor(...args) {
-            if (args.length === 0) super(fixed);
-            else super(...args);
-          }
-          static now() {
-            return fixed;
-          }
-        };
-      },
-      { snap: snapshot, icon, windows, trayImages, glass: surface !== undefined && surface !== "opaque" && !shot.open && !shot.cc },
-    );
-    const page = await context.newPage();
-    page.on("pageerror", (e) => console.log("pageerror:", e.message));
-    await page.goto(`${base}/index.html?view=bar&monitor=primary`);
-    // The window is transparent over the desktop; a wallpaper-like ground stands in for it.
-    const ground = surface ? GROUND[theme] : theme === "dark" ? "#191612" : "#e1dcd6";
-    await page.addStyleTag({ content: `html{background:${ground} !important; min-height:100%}` });
+  for (const shot of pick(BAR_SHOTS)) {
+    const { context, page } = await pageOf(browser, base, {
+      snap: snapshotOf(shot),
+      label: "bar-1",
+      url: `${base}/index.html?view=bar&monitor=primary`,
+      width: 1100,
+      height: Math.round((32 * shot.pct) / 100) + 8,
+      barGlass: glass,
+      popupGlass: false,
+    });
     await page.waitForSelector(".berth-bar .bb");
     await page.evaluate(() => document.fonts.ready);
-    if (shot.open) {
-      const button = page.getByRole("button", { name: shot.open, exact: true });
-      if (shot.keyboard) {
-        await button.focus();
-        await page.keyboard.press("ArrowDown");
-        await page.keyboard.press("ArrowDown");
-      } else {
-        await button.click();
-        await button.hover();
-      }
-      await page.waitForSelector('[role="menu"] [role^="menuitem"]');
-      await page.waitForTimeout(100);
-    }
-    if (shot.cc) {
-      const button = page.getByRole("button", { name: /^Centre de contrôle/ });
-      if (shot.cc.keyboard) {
-        await button.focus();
-        await page.keyboard.press("ArrowDown");
-      } else {
-        await button.click();
-      }
-      await page.waitForSelector('[role="dialog"]');
-      if (shot.cc.unfold) await page.getByRole("button", { name: /^Sortie audio/ }).click();
-      // The pointer rests off the panel so no hover tints it.
-      if (!shot.cc.keyboard) await page.mouse.move(10, 600);
-      await page.waitForTimeout(200);
-    }
+    await page.screenshot({ path: fileOf(shot) });
+    console.log(fileOf(shot));
+    await context.close();
+  }
+  let count = 0;
+  for (const shot of pick(PANEL_SHOTS)) {
+    const opening = { target: shot.target, monitor: "primary", anchorX: 8, count: ++count, focusFirst: Boolean(shot.keyboard) };
+    const { context, page } = await pageOf(browser, base, {
+      snap: snapshotOf(shot),
+      label: "panel",
+      url: `${base}/index.html?view=panel&opening=${encodeURIComponent(JSON.stringify(opening))}`,
+      width: 700,
+      height: 900,
+      barGlass: false,
+      popupGlass: glass,
+    });
+    await page.waitForSelector(".berth-panel");
+    await page.evaluate(() => document.fonts.ready);
+    // The pointer rests off the card so no hover tints it.
+    if (!shot.keyboard) await page.mouse.move(1, 899);
+    if (shot.cc?.unfold) await page.getByRole("button", { name: /^Sortie audio/ }).click();
     if (shot.hoverList) {
       // The pointer over the list, off the scrollbar: the minimized thumb appears.
       await page.getByRole("menuitem", { name: "Steam" }).hover();
-      await page.waitForTimeout(100);
     }
-    if (shot.drag) {
-      // A press, then a move past the 4 px threshold onto the target zone; no release.
-      const from = shot.drag === "row" ? page.getByRole("menuitem", { name: "Steam" }) : page.getByRole("button", { name: "Discord" });
-      const to = shot.drag === "row" ? page.locator('[data-tray-zone="bar"]') : page.getByRole("menuitem", { name: "Epic Games" });
-      const a = await from.boundingBox();
-      const b = await to.boundingBox();
-      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(a.x + a.width / 2 + 6, a.y + a.height / 2, { steps: 2 });
-      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 });
-      await page.waitForTimeout(100);
-    }
-    const file = path.join(outDir, `${shot.name}${surface ? `-${surface}` : ""}-${theme}.png`);
-    await page.screenshot({ path: file, ...(shot.cc && { clip: { x: 1100 - 380, y: 0, width: 380, height } }) });
-    console.log(file);
+    // The window menu answers after `app_windows`; the rest settles in a frame or two.
+    await page.waitForTimeout(200);
+    const card = await page.locator(".berth-panel").boundingBox();
+    const x = Math.max(0, card.x - 8);
+    const y = Math.max(0, card.y - 8);
+    await page.screenshot({ path: fileOf(shot), clip: { x, y, width: card.width + 16, height: Math.min(900 - y, card.height + 36) } });
+    console.log(fileOf(shot));
     await context.close();
   }
   await browser.close();

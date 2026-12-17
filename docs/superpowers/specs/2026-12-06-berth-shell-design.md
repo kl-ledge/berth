@@ -135,6 +135,7 @@ Ouvert par le groupe volume / réseau / batterie de la barre. Panneau de 364 px 
 - Deux modules courts à droite : Mode sombre, Ne pas déranger, même pastille.
 - Module Son : nom de la **sortie audio** à droite du titre (déroule la liste, point corail sur la sortie courante), curseur épais de 28 px avec pictogramme et bouton blanc, puis deux liens toujours visibles : **« Mélangeur de volume »** et **« Paramètres du son »**, qui ouvrent ceux de Windows.
 - Module Luminosité : même curseur épais.
+- Module Batterie, sous Luminosité, sur une machine qui a une batterie : état à droite du titre (« En charge », « Branchée », « Sur batterie · environ 3 h 10 », « Batterie faible » en corail sous 20 %), pourcentage en grand, jauge corail qui ne se déplace pas, lien **« Options d'alimentation »** vers la page Windows (demande du propriétaire, 2026-12-17 ; [conception](2026-12-17-battery-panel-design.md), maquette `docs/mockups/berth-battery-panel.html`).
 
 Choix du rédacteur : noms de sorties d'exemple ; pas de choix du micro dans le panneau.
 

@@ -202,11 +202,23 @@ export interface MonitorBrightness {
   brightness: Brightness;
 }
 
+/** The battery, as the status area and the control center show it. */
+export interface BatteryView {
+  /** Charge, 0 to 100. */
+  percent: number;
+  /** Whether the charger is plugged in (the bar's bolt). */
+  charging: boolean;
+  /** Whether Windows says the battery charges; a plugged-in PC that limits its charge does not. */
+  filling: boolean;
+  /** Time left on battery in minutes, rounded to 5; `null` while Windows does not know it. */
+  minutesLeft: number | null;
+}
+
 /** The status readouts; absent hardware is `null`, unknown settings too. */
 export interface StatusView {
   volume: { percent: number; muted: boolean } | null;
   network: NetworkView;
-  battery: { percent: number; charging: boolean } | null;
+  battery: BatteryView | null;
   /** Active audio outputs. */
   outputs: OutputView[];
   bluetooth: Toggle;
