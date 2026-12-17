@@ -112,6 +112,7 @@ pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
             BarChange::Create(placement) => create(app, placement, surface),
             BarChange::Close(monitor) => {
                 crate::panel::fold(app, &monitor);
+                crate::status_tip::fold(app, &monitor);
                 close(app, &monitor);
             }
             BarChange::Reserve { monitor, rect } => BARS.with_borrow_mut(|bars| {
@@ -129,6 +130,7 @@ pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
             // taking it back for the window it was opened over.
             BarChange::Hide(monitor) => {
                 crate::panel::fold(app, &monitor);
+                crate::status_tip::fold(app, &monitor);
                 BARS.with_borrow_mut(|bars| {
                     if let Some(bar) = bars.get_mut(&monitor) {
                         berth_shell::hide(bar.handle);

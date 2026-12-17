@@ -4,13 +4,14 @@
 //!
 //! `berth_core::bar::StatusTipTracker` decides when the bubble opens, moves and closes;
 //! this module feeds it the bars' hovers and presses ([`hover`], [`dismiss_from`]), the
-//! bar's panel window ([`block`]) and the time (`tick`), and carries out its steps. An
-//! opening sends the view which pictogram to show ([`STATUS_TIP_EVENT`]); the view draws
-//! it from the snapshot and answers with its card's size ([`ready`]): only then is the
-//! window placed under the pictogram and shown, without activation. Each opening has a
-//! number, and an answer for an older one is dropped; a close takes one too. While the
-//! bubble shows the network, the core is told to want the network source
-//! (`Core::set_network_watch`), so that it measures the rates even with no Network widget.
+//! bar's panel window ([`block`]), the bars that close or hide ([`fold`]) and the time
+//! (`tick`), and carries out its steps. An opening sends the view which pictogram to show
+//! ([`STATUS_TIP_EVENT`]); the view draws it from the snapshot and answers with its card's
+//! size ([`ready`]): only then is the window placed under the pictogram and shown, without
+//! activation. Each opening has a number, and an answer for an older one is dropped; a
+//! close takes one too. While the bubble shows the network, the core is told to want the
+//! network source (`Core::set_network_watch`), so that it measures the rates even with no
+//! Network widget.
 //!
 //! The state lives in a thread-local that only the main thread reaches, like the
 //! preview's. It is never borrowed across a call on a window, which may deliver messages,
@@ -198,6 +199,24 @@ pub fn block(app: &AppHandle, on: bool) {
     let step = TIP.with_borrow_mut(|t| {
         let now = t.now();
         t.tracker.block(on, now)
+    });
+    run(app, step);
+}
+
+/// The bar of `monitor` closes or hides: a bubble open or about to open on it closes, and
+/// the press that may have ended its hover is forgotten, since the pointer cannot rest on
+/// a bar that is gone. Main thread only; never while the bars' registry is borrowed.
+pub fn fold(app: &AppHandle, monitor: &MonitorId) {
+    let on = |t: &Option<Target>| t.as_ref().is_some_and(|t| t.monitor == *monitor);
+    let step = TIP.with_borrow_mut(|t| {
+        if !on(&t.target) && !on(&t.hovered) {
+            return TipStep::Keep;
+        }
+        t.hovered = None;
+        let step = t.tracker.dismiss();
+        let now = t.now();
+        t.tracker.hover(now, None);
+        step
     });
     run(app, step);
 }
