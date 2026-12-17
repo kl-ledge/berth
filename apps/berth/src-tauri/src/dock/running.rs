@@ -65,6 +65,13 @@ fn launch_target(app: &AppIdentity) -> String {
     }
 }
 
+/// The taskbar windows, with Berth's settings window among them: the dock gives it back
+/// like another program's window once another one covers it.
+fn task_windows() -> Vec<TaskWindow> {
+    let own: Vec<WindowHandle> = crate::windows::settings_handle().into_iter().collect();
+    berth_shell::task_windows_with(&own)
+}
+
 /// Groups `windows` by application, in the order each application first appears.
 fn group(windows: &[TaskWindow]) -> Vec<Group> {
     let mut groups: Vec<Group> = Vec::new();
@@ -255,7 +262,7 @@ impl RunningState {
 /// next reading tries again.
 pub(super) fn read_running(app: &AppHandle) {
     let state = app.state::<RunningState>();
-    let groups = group(&berth_shell::task_windows());
+    let groups = group(&task_windows());
     // Every running group, pinned or not, before any lock: the shell hook's table.
     super::min_rect::set_windows(app, window_keys(&groups));
     let front = berth_shell::foreground_window();
@@ -276,8 +283,12 @@ pub(super) fn read_running(app: &AppHandle) {
             running.learn(key, name, png.as_deref());
         }
         running.forget_gone(&groups);
-        // A Berth window in front leaves the application before it the active one.
-        if let Some(window) = front.filter(|&w| !berth_shell::is_own_window(w)) {
+        // A Berth window in front leaves the application before it the active one; the
+        // settings window, which the dock lists, is the active one itself.
+        let settings = crate::windows::settings_handle();
+        if let Some(window) =
+            front.filter(|&w| !berth_shell::is_own_window(w) || Some(w) == settings)
+        {
             running.front = Some(window);
         }
         let given = (running.apps(&groups), active_key(&groups, running.front));

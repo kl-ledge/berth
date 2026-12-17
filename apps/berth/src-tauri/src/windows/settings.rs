@@ -2,6 +2,9 @@
 //! asked while it is open switches its page ([`SettingsJump`]) and may light the
 //! page's target card.
 
+use std::sync::atomic::{AtomicIsize, Ordering};
+
+use berth_shell::WindowHandle;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
@@ -11,6 +14,17 @@ use super::later;
 
 /// Label of the settings window.
 pub(crate) const SETTINGS_LABEL: &str = "settings";
+
+/// The settings window's handle, 0 until it is created. Kept here because reading it
+/// from Tauri off the main thread waits on that thread; the window is hidden, never
+/// destroyed, so the handle stays valid.
+static SETTINGS_HANDLE: AtomicIsize = AtomicIsize::new(0);
+
+/// The settings window's handle, once it was created; it may be hidden. Any thread.
+pub(crate) fn settings_handle() -> Option<WindowHandle> {
+    let handle = SETTINGS_HANDLE.load(Ordering::Relaxed);
+    (handle != 0).then_some(WindowHandle(handle))
+}
 
 /// Event that switches the open settings window to another page; its payload is a
 /// [`SettingsJump`]: `{"page":"weather","highlight":true}`.
@@ -144,6 +158,8 @@ pub fn open_settings(app: &AppHandle, jump: Option<SettingsJump>) {
             let _ = window.unminimize();
             let _ = window.show();
             let _ = window.set_focus();
+            // Berth's own windows raise no window-list event: the dock lists it now.
+            crate::dock::running::refresh(app);
         }
         SettingsOpening::Create(jump) => {
             if let Err(e) = create_settings(app, jump) {
@@ -156,7 +172,8 @@ pub fn open_settings(app: &AppHandle, jump: Option<SettingsJump>) {
 /// Opens the settings window, focused, on `jump`, at [`settings_size`] of the primary
 /// monitor's work area, dressed for the « Transparence » slider as the popups are
 /// (`popup::follow`, at every sync after). Closing it (Alt+F4 included) only hides it,
-/// so that it reopens where it was.
+/// so that it reopens where it was. The dock lists it like another program's window
+/// ([`settings_handle`]), and reads its windows again when it shows or hides.
 fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
     let url = WebviewUrl::App(
         format!(
@@ -179,14 +196,18 @@ fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
         .center()
         .focused(true)
         .build()?;
+    SETTINGS_HANDLE.store(super::native_handle(&window)?.0, Ordering::Relaxed);
     crate::popup::follow(app, SETTINGS_LABEL, crate::popup::current_surface(app));
     let hidden = window.clone();
+    let handle = app.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
             let _ = hidden.hide();
+            crate::dock::running::refresh(&handle);
         }
     });
+    crate::dock::running::refresh(app);
     Ok(())
 }
 
@@ -194,6 +215,7 @@ fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
 pub fn close_settings(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(SETTINGS_LABEL) {
         let _ = window.hide();
+        crate::dock::running::refresh(app);
     }
 }
 

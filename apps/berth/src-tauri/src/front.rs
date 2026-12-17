@@ -13,7 +13,7 @@ use berth_shell::WindowHandle;
 use tauri::{AppHandle, Manager};
 
 use crate::app::Shared;
-use crate::windows::{self, Tiles, SETTINGS_LABEL};
+use crate::windows::{self, Tiles};
 use foreground::{Answer, Foreground, Moment, OwnWindow};
 
 /// The [`Foreground`] record. Only the main thread uses it; the mutex makes it managed
@@ -44,7 +44,9 @@ pub fn own_later(app: &AppHandle, window: WindowHandle, secondary_down: bool) {
 fn own(app: &AppHandle, window: WindowHandle, secondary_down: bool) {
     let kind = if app.state::<Tiles>().all().contains(&window) {
         OwnWindow::Tile(window)
-    } else if settings_handle(app) == Some(window) {
+    } else if windows::settings_handle() == Some(window) {
+        // The dock lists the settings window: it becomes the active application.
+        crate::dock::running::refresh(app);
         OwnWindow::Settings(window)
     } else {
         OwnWindow::Other
@@ -62,11 +64,6 @@ fn own(app: &AppHandle, window: WindowHandle, secondary_down: bool) {
             berth_shell::give_foreground(previous);
         }
     }
-}
-
-fn settings_handle(app: &AppHandle) -> Option<WindowHandle> {
-    let window = app.get_webview_window(SETTINGS_LABEL)?;
-    windows::native_handle(&window).ok()
 }
 
 fn later(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'static) {

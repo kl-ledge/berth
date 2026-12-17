@@ -76,8 +76,15 @@ pub fn shows_in_taskbar(traits: WindowTraits) -> bool {
 /// AUMID, is left out; a window of the Remote Desktop client without an AUMID (its own
 /// session window) counts as the client's.
 pub fn task_windows() -> Vec<TaskWindow> {
+    task_windows_with(&[])
+}
+
+/// [`task_windows`], plus those of this process's windows that `listed_own` names, when
+/// they show in the taskbar: the settings window, which the dock lists like another
+/// program's. The rest of this process's windows (bars, dock, tiles, menus) stay out.
+pub fn task_windows_with(listed_own: &[WindowHandle]) -> Vec<TaskWindow> {
     let _com = Apartment::mta();
-    shown()
+    shown(listed_own)
         .into_iter()
         .filter_map(|(hwnd, pid)| {
             let path = image_path(pid);
@@ -94,20 +101,44 @@ pub fn task_windows() -> Vec<TaskWindow> {
 /// The handles of the windows [`task_windows`] would consider, before reading which
 /// application they belong to: cheap enough for the event listener after every change.
 pub(crate) fn listed_handles() -> Vec<isize> {
-    shown()
+    // The listener's hooks skip this process's windows: none of its own to remember.
+    shown(&[])
         .into_iter()
         .map(|(hwnd, _)| hwnd.0 as isize)
         .collect()
 }
 
-/// The windows of other processes that show in the taskbar, with their owner's id,
-/// topmost first.
-fn shown() -> Vec<(HWND, u32)> {
-    let mut shown: Vec<(HWND, u32)> = Vec::new();
-    // SAFETY: the callback receives the pointer to `shown`, which outlives the call; it
-    // runs on this thread, inside EnumWindows. A failed enumeration just ends early.
-    let _ = unsafe { EnumWindows(Some(collect), LPARAM(&mut shown as *mut Vec<_> as isize)) };
-    shown
+/// What [`collect`] fills during one enumeration.
+struct Collect<'a> {
+    /// The windows kept, with their owner's id.
+    shown: Vec<(HWND, u32)>,
+    /// This process's windows that may be kept.
+    listed_own: &'a [WindowHandle],
+}
+
+/// The windows of other processes, and those of `listed_own`, that show in the taskbar,
+/// with their owner's id, topmost first.
+fn shown(listed_own: &[WindowHandle]) -> Vec<(HWND, u32)> {
+    let mut collected = Collect {
+        shown: Vec::new(),
+        listed_own,
+    };
+    // SAFETY: the callback receives the pointer to `collected`, which outlives the call;
+    // it runs on this thread, inside EnumWindows. A failed enumeration just ends early.
+    let _ = unsafe {
+        EnumWindows(
+            Some(collect),
+            LPARAM(&mut collected as *mut Collect as isize),
+        )
+    };
+    collected.shown
+}
+
+/// Whether a window of process `pid` may be listed: one of another process, or one of
+/// this process (`own_pid`) that the caller names (`listed_own`). Process 0 owns no
+/// window a person can use.
+fn may_list(pid: u32, own_pid: u32, listed_own: bool) -> bool {
+    pid != 0 && (pid != own_pid || listed_own)
 }
 
 /// Whether the executable shows the windows of other applications, each window carrying
@@ -137,14 +168,17 @@ fn identify(
 /// # Safety
 /// Called by `EnumWindows` with the `LPARAM` made in [`shown`].
 unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> windows::core::BOOL {
-    // SAFETY: `lparam` is the vector passed by `shown`, alive and not aliased during
+    // SAFETY: `lparam` is the `Collect` passed by `shown`, alive and not aliased during
     // the enumeration.
-    let shown = unsafe { &mut *(lparam.0 as *mut Vec<(HWND, u32)>) };
+    let collected = unsafe { &mut *(lparam.0 as *mut Collect) };
     let mut pid = 0u32;
     // SAFETY: `pid` is a valid out-pointer.
     unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-    if pid != 0 && pid != std::process::id() && shows_in_taskbar(traits(hwnd)) {
-        shown.push((hwnd, pid));
+    let named = collected
+        .listed_own
+        .contains(&WindowHandle(hwnd.0 as isize));
+    if may_list(pid, std::process::id(), named) && shows_in_taskbar(traits(hwnd)) {
+        collected.shown.push((hwnd, pid));
     }
     true.into()
 }

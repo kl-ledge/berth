@@ -26,10 +26,10 @@ mod tween;
 
 use birth::Born;
 pub use pending::TileMotion;
-pub(crate) use settings::SETTINGS_LABEL;
 pub use settings::{
     close_settings, open_settings, open_settings_later, SettingsJump, SettingsPage,
 };
+pub(crate) use settings::{settings_handle, SETTINGS_LABEL};
 pub use tiles::Tiles;
 
 const TILE_PREFIX: &str = "tile-";
