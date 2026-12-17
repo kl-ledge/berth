@@ -101,11 +101,16 @@ pub(super) fn run(
             // SAFETY: takes no arguments.
             let _ = ready.send(Ok(unsafe { GetCurrentThreadId() }));
             log_line(&format!(
-                "tray: spy window up, Explorer tray {}",
+                "tray: spy window up, Explorer tray {}, spy {} the first Shell_TrayWnd",
                 if explorer_tray().is_some() {
                     "found"
                 } else {
                     "missing"
+                },
+                if window::is_first(window) {
+                    "is"
+                } else {
+                    "is not"
                 }
             ));
             broadcast();
