@@ -226,7 +226,9 @@ pub use status::{
 };
 #[cfg(windows)]
 pub use system_settings::{open_settings_page, SettingsPage};
-pub use task_windows::{shows_in_taskbar, task_windows, AppIdentity, TaskWindow, WindowTraits};
+pub use task_windows::{
+    shows_in_taskbar, task_windows, task_windows_with, AppIdentity, TaskWindow, WindowTraits,
+};
 #[cfg(windows)]
 pub use taskbar::{restore_native_taskbar, NativeTaskbar};
 #[cfg(windows)]

@@ -136,3 +136,33 @@ fn this_process_windows_are_not_listed() {
     assert!(listed.iter().all(|w| w.pid != std::process::id()));
     assert!(!handles.contains(&window.0));
 }
+
+#[test]
+fn own_windows_are_listed_only_when_named() {
+    const OWN: u32 = 40;
+    assert!(may_list(7, OWN, false));
+    assert!(!may_list(OWN, OWN, false));
+    assert!(may_list(OWN, OWN, true));
+    assert!(!may_list(0, OWN, true));
+}
+
+#[test]
+fn a_named_window_of_this_process_is_listed_and_no_other() {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+
+    let named = crate::desktop_layer::tests::test_window(0, (0, 0, 10, 10));
+    let other = crate::desktop_layer::tests::test_window(0, (20, 0, 10, 10));
+    for window in [named, other] {
+        // SAFETY: the test's own windows, shown without taking the foreground.
+        let _ = unsafe { ShowWindow(window.hwnd(), SW_SHOWNOACTIVATE) };
+    }
+    let listed = task_windows_with(&[named]);
+    crate::desktop_layer::tests::destroy(named);
+    crate::desktop_layer::tests::destroy(other);
+    let own: Vec<WindowHandle> = listed
+        .iter()
+        .filter(|w| w.pid == std::process::id())
+        .map(|w| w.window)
+        .collect();
+    assert_eq!(own, vec![named]);
+}

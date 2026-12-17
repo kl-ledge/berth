@@ -68,7 +68,7 @@ pub(super) fn active_key(groups: &[Group], front: Option<WindowHandle>) -> Optio
 
 /// The taskbar windows of the application `key`, topmost first.
 fn windows_of(key: &AppKey) -> Vec<TaskWindow> {
-    let mut windows = berth_shell::task_windows();
+    let mut windows = super::task_windows();
     windows.retain(|w| app_key(&w.app) == *key);
     windows
 }
