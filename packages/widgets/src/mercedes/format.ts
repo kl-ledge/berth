@@ -8,7 +8,7 @@ const minutesSince = (measuredAt: number, now: Date) => Math.max(0, Math.floor((
 
 /**
  * How old a reading is: « à l'instant » under a minute, « il y a 12 min » under an hour,
- * then « il y a 3 h ».
+ * « il y a 3 h » under a day, then « il y a 2 j ».
  * @param measuredAt - When the car measured, in ms since the Unix epoch.
  * @param now - The current time.
  * @returns The age, in French.
@@ -17,7 +17,8 @@ export function ageText(measuredAt: number, now: Date): string {
   const minutes = minutesSince(measuredAt, now);
   if (minutes < 1) return "à l'instant";
   if (minutes < 60) return `il y a ${minutes} min`;
-  return `il y a ${Math.floor(minutes / 60)} h`;
+  if (minutes < 24 * 60) return `il y a ${Math.floor(minutes / 60)} h`;
+  return `il y a ${Math.floor(minutes / (24 * 60))} j`;
 }
 
 /**

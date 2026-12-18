@@ -216,7 +216,7 @@ Couleurs (demande du propriétaire) :
 
 États :
 
-- **Relevé ancien :** l'âge est calculé à partir de `measuredAt` et de `now`. Au-delà de 60 minutes, il devient « Relevé il y a … », en ambre.
+- **Relevé ancien :** l'âge est calculé à partir de `measuredAt` et de `now` (« il y a 12 min », puis « il y a 3 h », puis à partir de 24 h « il y a 2 j »). Au-delà de 60 minutes, il devient « Relevé il y a … », en ambre.
 - **Pas connecté** (`unset`, ou aucune donnée) : « Mercedes », « Pas connecté », « Connecte ton compte Mercedes me. » et un bouton « Se connecter… » qui ouvre la page des réglages (`WidgetActions`, comme les autres widgets).
 - **Connexion à refaire** (`reauth`) : la tuile garde les dernières valeurs et remplace la ligne d'âge par « Reconnecte-toi », en ambre ; le bouton « Se connecter… » apparaît en petite taille à la place de la dernière ligne.
 

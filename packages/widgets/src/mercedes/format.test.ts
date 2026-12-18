@@ -15,6 +15,13 @@ test("the age reads in minutes, then in hours", () => {
   expect(ageText(ago(200), NOW)).toBe("il y a 3 h");
 });
 
+test("past a day, the age reads in days", () => {
+  expect(ageText(ago(23 * 60 + 59), NOW)).toBe("il y a 23 h");
+  expect(ageText(ago(24 * 60), NOW)).toBe("il y a 1 j");
+  expect(ageText(ago(47 * 60), NOW)).toBe("il y a 1 j");
+  expect(ageText(ago(3 * 24 * 60 + 5), NOW)).toBe("il y a 3 j");
+});
+
 test("a measure from the future reads as just now", () => {
   expect(ageText(ago(-5), NOW)).toBe("à l'instant");
 });
