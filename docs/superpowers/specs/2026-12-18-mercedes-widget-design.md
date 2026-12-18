@@ -157,7 +157,7 @@ Un relevé est aussi lancé dès qu'une tuile apparaît, si le dernier date de p
 - 429 : doubler l'attente, jusqu'à 60 minutes, puis revenir à 5 minutes après un succès ;
 - réseau (le journal dit `timeout`, `connect` ou `network`), délai dépassé, message illisible : garder le dernier relevé, réessayer au tour suivant sans changer l'attente en cours (5 minutes, ou celle qu'un 429 a doublée : seul un succès la ramène à 5 minutes) ; journal masqué.
 
-La version de l'app envoyée dans les en-têtes est 1.73.0 par défaut. Au premier relevé de chaque démarrage, lire `/v1/config` : si `forceUpdate.status` vaut `FORCE` ou `INFORM_ALWAYS`, prendre la version publiée sur l'App Store comme le fait mbapi2020 (`AppVersionManager`). Sans cela, Mercedes peut refuser une version trop ancienne.
+La version de l'app envoyée dans les en-têtes est 1.73.0 par défaut. Au premier relevé de chaque démarrage, lire `/v1/config` : si `forceUpdate.status` vaut `FORCE` ou `INFORM_ALWAYS`, prendre la version publiée sur l'App Store comme le fait mbapi2020 (`AppVersionManager`). Sans cela, Mercedes peut refuser une version trop ancienne. Seule une réponse fixe la version pour le reste du démarrage : tant que `/v1/config` (ou l'App Store, quand il le faut) ne répond pas, Berth envoie 1.73.0 et redemande au relevé suivant, une fois par minute au plus.
 
 ### Décodage
 
@@ -248,7 +248,7 @@ Messages (vérifiés, voir ci-dessous) :
 
 **Le `vin` de la commande est le VIN, pas le FIN.** Les voitures récentes ont deux identifiants différents (`/v2/vehicles` donne `fin` et `vin`) ; le relevé (`VehicleStatusUpdates`) et `/capabilities/commands` acceptent le FIN, mais une commande envoyée avec le FIN est refusée par le serveur (`RIS_COULD_NOT_SEND_COMMAND`, en moins d'une seconde). Le réglage de la voiture garde donc les deux.
 
-Valeur lue dans le relevé (`off` | `on` | `null` quand inconnue) : `precond_now` (171, 1 = actif) et, en repli, `precond_state.activation_state` (179, champ 1 du message, 1 = actif). `precond_active` (167) ne bouge pas pendant un préchauffage immédiat : ne pas s'en servir. `preheatAvailable` : la commande `ZEV_PRECONDITIONING_START` est déclarée disponible dans `/v1/vehicle/<FIN>/capabilities/commands`. Sans elle, pas de bouton.
+Valeur lue dans le relevé (`off` | `on` | `null` quand inconnue) : `precond_now` (171, 1 = actif) et, en repli, `precond_state.activation_state` (179, champ 1 du message, 1 = actif). `precond_active` (167) ne bouge pas pendant un préchauffage immédiat : ne pas s'en servir. `preheatAvailable` : la commande `ZEV_PRECONDITIONING_START` est déclarée disponible dans `/v1/vehicle/<FIN>/capabilities/commands`. Sans elle, pas de bouton. Seule une réponse 2xx est gardée (pour la voiture, jusqu'au redémarrage) ; sans réponse, pas de bouton, et la question est reposée au relevé suivant.
 
 Vérifié le 2026-12-18 sur la voiture du propriétaire (EQA 250+, garée au travail), par un script jetable lancé par lui, préchauffage confirmé dans l'app :
 

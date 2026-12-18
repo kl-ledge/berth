@@ -18,8 +18,8 @@
 mod headers;
 mod sign_in;
 
-use std::sync::OnceLock;
-use std::time::Duration;
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
@@ -71,8 +71,8 @@ pub struct MercedesHttp {
     client: Option<Client>,
     /// Berth's session, sent as `X-SessionId`.
     session: String,
-    /// The app version, read once per process.
-    version: OnceLock<String>,
+    /// The app version, once Mercedes answered which one to send.
+    version: Mutex<Version>,
 }
 
 impl MercedesHttp {
@@ -89,43 +89,57 @@ impl MercedesHttp {
         MercedesHttp {
             client,
             session: session_id().to_owned(),
-            version: OnceLock::new(),
+            version: Mutex::new(Version::Unknown { asked: None }),
         }
     }
 
     /// The app version to send: 1.73.0, or the App Store's when `/v1/config`
     /// says `forceUpdate.status` is `FORCE` or `INFORM_ALWAYS`, as mbapi2020's
-    /// `app_version.py` does. Read on the first call, then kept for the process.
+    /// `app_version.py` does. Kept for the process once settled; while
+    /// `/v1/config` (or the store, when asked for) does not answer, 1.73.0 is
+    /// sent and the next call asks again.
     pub fn app_version(&self) -> String {
-        self.version.get_or_init(|| self.read_version()).clone()
-    }
-
-    fn read_version(&self) -> String {
-        let Some(client) = &self.client else {
+        let now = Instant::now();
+        {
+            let mut kept = self.version.lock().unwrap_or_else(PoisonError::into_inner);
+            match &*kept {
+                Version::Settled(version) => return version.clone(),
+                Version::Unknown { asked } if !ask_again(*asked, now) => {
+                    return DEFAULT_APP_VERSION.to_owned();
+                }
+                Version::Unknown { .. } => *kept = Version::Unknown { asked: Some(now) },
+            }
+        }
+        let Some(version) = self.read_version() else {
             return DEFAULT_APP_VERSION.to_owned();
         };
+        *self.version.lock().unwrap_or_else(PoisonError::into_inner) =
+            Version::Settled(version.clone());
+        version
+    }
+
+    /// The version settled by `/v1/config` and the store, `None` when one of
+    /// them did not answer.
+    fn read_version(&self) -> Option<String> {
+        let client = self.client.as_ref()?;
         let config = client
             .get(format!("{BFF}/v1/config"))
             .headers(app_headers(DEFAULT_APP_VERSION, &self.session));
-        let found = tauri::async_runtime::block_on(async {
-            let answer = send("config", config).await?;
-            if answer.status >= 400 {
-                return None;
-            }
-            let id = store_id(&answer.body)?;
+        tauri::async_runtime::block_on(async {
+            let answer = send("config", config).await;
+            let id = match config_read(answer.as_ref().map(|a| (a.status, a.body.as_str()))) {
+                ConfigRead::Unknown => return None,
+                ConfigRead::Default => return Some(DEFAULT_APP_VERSION.to_owned()),
+                ConfigRead::Lookup(id) => id,
+            };
             let url =
                 Url::parse_with_params(STORE_LOOKUP, [("id", id.as_str()), ("country", "de")])
                     .ok()?;
             let lookup = send("store version", client.get(url)).await?;
-            store_version(&lookup.body)
-        });
-        match found {
-            Some(version) => {
-                log::line(&format!("mercedes: app version {version}"));
-                version
-            }
-            None => DEFAULT_APP_VERSION.to_owned(),
-        }
+            let version = store_version(&lookup.body)?;
+            log::line(&format!("mercedes: app version {version}"));
+            Some(version)
+        })
     }
 
     /// Signs in to Mercedes me like the phone app, as the device `device`
@@ -258,24 +272,21 @@ impl MercedesHttp {
     }
 
     /// Whether the car `fin` offers pre-heating, from
-    /// `/v1/vehicle/<FIN>/capabilities/commands`. False on any error.
-    pub fn preheat_available(&self, access: &str, fin: &str) -> bool {
-        let Some(client) = &self.client else {
-            return false;
-        };
+    /// `/v1/vehicle/<FIN>/capabilities/commands`; `None` when that did not
+    /// answer 2xx, to ask again at the next reading.
+    pub fn preheat_available(&self, access: &str, fin: &str) -> Option<bool> {
+        let client = self.client.as_ref()?;
         // The FIN goes into the path: letters and digits only.
         if fin.is_empty() || !fin.chars().all(|c| c.is_ascii_alphanumeric()) {
-            return false;
+            return Some(false);
         }
         let version = self.app_version();
         let request = client
             .get(format!("{BFF}/v1/vehicle/{fin}/capabilities/commands"))
             .headers(api_headers(access, &version, &self.session));
         let step = format!("capabilities {}", mask_id(fin));
-        tauri::async_runtime::block_on(send(&step, request)).is_some_and(|answer| {
-            (200..300).contains(&answer.status)
-                && berth_core::mercedes::preheat_available(&answer.body)
-        })
+        let answer = tauri::async_runtime::block_on(send(&step, request));
+        capability(answer.as_ref().map(|a| (a.status, a.body.as_str())))
     }
 }
 
@@ -405,6 +416,52 @@ fn api_error(status: u16) -> RefreshError {
     }
 }
 
+/// The app version as far as Mercedes said.
+enum Version {
+    /// Not settled yet; asked last at `asked`.
+    Unknown { asked: Option<Instant> },
+    /// Settled for the process.
+    Settled(String),
+}
+
+/// How long an unanswered `/v1/config` is not asked again: one reading
+/// (refresh, then websocket) asks once, not at each of its calls.
+const ASK_AGAIN: Duration = Duration::from_secs(60);
+
+/// Whether to ask `/v1/config` again at `now`, after a try at `asked`.
+fn ask_again(asked: Option<Instant>, now: Instant) -> bool {
+    asked.is_none_or(|asked| now.saturating_duration_since(asked) >= ASK_AGAIN)
+}
+
+/// What a `/v1/config` answer, as `(status, body)`, says of the version.
+#[derive(Debug, PartialEq, Eq)]
+enum ConfigRead {
+    /// No answer, or an error status: ask again later.
+    Unknown,
+    /// Nothing newer asked for: the default version, for good.
+    Default,
+    /// A newer app asked for: look its version up under this App Store id.
+    Lookup(String),
+}
+
+fn config_read(answer: Option<(u16, &str)>) -> ConfigRead {
+    match answer {
+        Some((status, body)) if status < 400 => {
+            store_id(body).map_or(ConfigRead::Default, ConfigRead::Lookup)
+        }
+        _ => ConfigRead::Unknown,
+    }
+}
+
+/// The preheat capability in a capabilities answer `(status, body)`: known
+/// on a 2xx only.
+fn capability(answer: Option<(u16, &str)>) -> Option<bool> {
+    let (status, body) = answer?;
+    (200..300)
+        .contains(&status)
+        .then(|| berth_core::mercedes::preheat_available(body))
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Config {
@@ -498,6 +555,39 @@ mod tests {
         );
         assert_eq!(store_id(r#"{}"#), None);
         assert_eq!(store_id("not json"), None);
+    }
+
+    #[test]
+    fn only_an_answered_config_settles_the_version() {
+        assert_eq!(config_read(None), ConfigRead::Unknown);
+        for status in [429, 500, 503] {
+            assert_eq!(config_read(Some((status, "{}"))), ConfigRead::Unknown);
+        }
+        let ok = r#"{"forceUpdate":{"status":"OK"}}"#;
+        assert_eq!(config_read(Some((200, ok))), ConfigRead::Default);
+        assert_eq!(config_read(Some((200, "{}"))), ConfigRead::Default);
+        let force = r#"{"forceUpdate":{"status":"FORCE","storeUrl":"x/id15"}}"#;
+        assert_eq!(
+            config_read(Some((200, force))),
+            ConfigRead::Lookup("15".to_owned())
+        );
+    }
+
+    #[test]
+    fn an_unanswered_config_is_asked_again_a_minute_later() {
+        let now = Instant::now();
+        assert!(ask_again(None, now));
+        assert!(!ask_again(Some(now), now + Duration::from_secs(59)));
+        assert!(ask_again(Some(now), now + ASK_AGAIN));
+    }
+
+    #[test]
+    fn only_a_2xx_settles_the_preheat_capability() {
+        assert_eq!(capability(None), None);
+        assert_eq!(capability(Some((500, ""))), None);
+        assert_eq!(capability(Some((429, ""))), None);
+        assert_eq!(capability(Some((401, ""))), None);
+        assert_eq!(capability(Some((200, "{}"))), Some(false));
     }
 
     #[test]

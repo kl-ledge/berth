@@ -58,7 +58,8 @@ pub(super) struct Link {
     pub state: CarState,
     /// Whether `state` holds a status push of the car `fin`.
     pub has_state: bool,
-    /// Whether the car offers preheating, asked once per process and car.
+    /// Whether the car offers preheating, kept once a 2xx said so, per
+    /// process and car.
     preheat: Option<(String, bool)>,
 }
 
@@ -78,6 +79,19 @@ impl Link {
     /// Forgets everything of the account: after a sign-out.
     pub fn forget_all(&mut self) {
         *self = Link::default();
+    }
+
+    /// Whether the preheat capability of the car `fin` is known.
+    fn knows_preheat(&self, fin: &str) -> bool {
+        self.preheat.as_ref().is_some_and(|(known, _)| known == fin)
+    }
+
+    /// Keeps the preheat capability of the car `fin` when Mercedes gave it;
+    /// `None` (no answer) leaves it to be asked again.
+    fn remember_preheat(&mut self, fin: &str, available: Option<bool>) {
+        if let Some(available) = available {
+            self.preheat = Some((fin.to_owned(), available));
+        }
     }
 
     /// Keeps the state of the car `fin`, starting afresh for another car.
@@ -185,7 +199,7 @@ impl MercedesSource {
     }
 
     /// Reads the car once: token, websocket, first status push of the car,
-    /// and on the first reading of the process its preheat capability.
+    /// and its preheat capability until Mercedes has given it.
     fn read(&self, link: &mut Link, car: &MercedesCar) -> Result<MercedesView, Failure> {
         link.follow(&car.fin);
         let access = self.access(link)?;
@@ -197,9 +211,9 @@ impl MercedesSource {
             .map_err(|e| socket_failure(link, &e))?;
         drop(socket);
         link.has_state = true;
-        if link.preheat.as_ref().is_none_or(|(fin, _)| *fin != car.fin) {
+        if !link.knows_preheat(&car.fin) {
             let available = http.preheat_available(&access, &car.fin);
-            link.preheat = Some((car.fin.clone(), available));
+            link.remember_preheat(&car.fin, available);
         }
         Ok(car_view(link, car))
     }
@@ -359,6 +373,19 @@ mod tests {
         );
         link.renew(None);
         assert!(link.access.is_none());
+    }
+
+    #[test]
+    fn an_unknown_capability_is_asked_again() {
+        let mut link = Link::default();
+        assert!(!link.knows_preheat("F1"));
+        link.remember_preheat("F1", None);
+        assert!(!link.knows_preheat("F1"));
+        link.remember_preheat("F1", Some(true));
+        assert!(link.knows_preheat("F1"));
+        assert!(!link.knows_preheat("F2"));
+        link.remember_preheat("F1", None);
+        assert!(link.knows_preheat("F1"));
     }
 
     #[test]
