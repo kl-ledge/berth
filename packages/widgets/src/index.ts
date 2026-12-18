@@ -2,7 +2,7 @@ export { registry, manifestFor, barManifests } from "./registry";
 export { SIZE_LABELS, renderSize } from "./sizes";
 export { Tile, tileDimensions, CELL_W, CELL_H, GUTTER } from "./Tile";
 export type { MenuAction, MenuChoice, MenuEntry, MenuIntent, MenuToggle, WidgetSettingsPage } from "./menu";
-export type { BarWidgetProps, WidgetManifest, WidgetProps } from "./types";
+export type { BarMenuEntry, BarWidgetProps, WidgetManifest, WidgetProps } from "./types";
 export { WidgetActionsContext, type WidgetActions, type MediaCommand } from "./actions";
 export { SKY_LABEL, SkyIcon } from "./weather/icons";
 export { isoWeek } from "./calendar/month";

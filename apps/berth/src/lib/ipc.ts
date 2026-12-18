@@ -29,7 +29,8 @@ export interface SettingsOpenOptions {
 }
 
 /** A page of the settings window. */
-export type SettingsPage = "appearance" | "topbar" | "dock" | "widgets" | "weather" | "aircraft" | "lol" | "windows" | "general" | "about";
+export type SettingsPage =
+  "appearance" | "topbar" | "dock" | "widgets" | "weather" | "aircraft" | "lol" | "mercedes" | "windows" | "general" | "about";
 
 /** What the one menu window opens on: a desktop tile, a dock app, or the dock's background. */
 export type MenuTarget = { kind: "tile"; id: number } | { kind: "dockApp"; key: AppKey } | { kind: "dockBackground" };

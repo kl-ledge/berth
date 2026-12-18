@@ -53,7 +53,7 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("c
   });
 
   test("owns a known settings page, if any", () => {
-    expect([undefined, "weather", "aircraft", "lol"]).toContain(manifest.settingsPage);
+    expect([undefined, "weather", "aircraft", "lol", "mercedes"]).toContain(manifest.settingsPage);
   });
 
   test("declares well-formed own entries", () => {
@@ -92,8 +92,8 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("c
   });
 });
 
-test("music, system, network and aircraft have a bar view", () => {
-  expect(barManifests().map((manifest) => manifest.kind)).toEqual(["music", "system", "network", "aircraft"]);
+test("music, system, network, aircraft and mercedes have a bar view", () => {
+  expect(barManifests().map((manifest) => manifest.kind)).toEqual(["music", "system", "network", "aircraft", "mercedes"]);
 });
 
 test("the bar lines read as in the mockup", () => {
@@ -103,9 +103,10 @@ test("the bar lines read as in the mockup", () => {
     system: "Processeur et mémoire",
     network: "Débit montant et descendant",
     aircraft: "Les avions qui passent au-dessus",
+    mercedes: "Batterie et charge de la voiture",
   });
 });
 
-test("weather, aircraft and lol are the widgets with a settings page", () => {
-  expect(registry.filter((m) => m.settingsPage).map((m) => m.kind)).toEqual(["weather", "aircraft", "lol"]);
+test("weather, aircraft, lol and mercedes are the widgets with a settings page", () => {
+  expect(registry.filter((m) => m.settingsPage).map((m) => m.kind)).toEqual(["weather", "aircraft", "lol", "mercedes"]);
 });
