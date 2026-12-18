@@ -217,6 +217,7 @@ impl MercedesHttp {
     ///
     /// [`RefreshError::Refused`] on 401 or 403, [`RefreshError::Throttled`]
     /// on 429, [`RefreshError::Unavailable`] otherwise.
+    #[expect(dead_code, reason = "nothing refreshes the car list yet")]
     pub fn vehicles(&self, access: &str) -> Result<Vec<MercedesCar>, RefreshError> {
         let version = self.app_version();
         tauri::async_runtime::block_on(self.read_vehicles(access, &version))

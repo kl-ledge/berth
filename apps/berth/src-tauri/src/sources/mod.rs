@@ -12,7 +12,7 @@ mod lol;
 mod lol_image;
 mod lol_link;
 mod lol_refresh;
-mod mercedes;
+pub(crate) mod mercedes;
 mod network;
 mod publisher;
 mod system;

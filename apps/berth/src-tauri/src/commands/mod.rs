@@ -12,7 +12,7 @@
 //! in [`preview`], the file manager
 //! in [`files`], the notification area and the active application in [`tray`], the session
 //! in [`session`], the search panel in [`search`], the window placement in [`placement`], the aircraft settings in
-//! [`aircraft`], the League of Legends settings in [`lol`], the About page's web links in
+//! [`aircraft`], the League of Legends settings in [`lol`], the Mercedes sign-in in [`mercedes`], the About page's web links in
 //! [`links`].
 //!
 //! [`app::intent`]: crate::app::intent
@@ -26,6 +26,7 @@ pub mod gallery;
 pub mod links;
 pub mod lol;
 pub mod menu;
+pub mod mercedes;
 pub mod panel;
 pub mod pill;
 pub mod placement;

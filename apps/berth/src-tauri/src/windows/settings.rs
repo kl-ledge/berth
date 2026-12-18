@@ -49,6 +49,8 @@ pub enum SettingsPage {
     Aircraft,
     /// The League of Legends widget's queue.
     Lol,
+    /// The Mercedes widget's account and car.
+    Mercedes,
     /// Behaviour around other windows: fullscreen.
     Windows,
     /// Start with Windows, quit.
@@ -67,6 +69,7 @@ impl SettingsPage {
             SettingsPage::Weather => "weather",
             SettingsPage::Aircraft => "aircraft",
             SettingsPage::Lol => "lol",
+            SettingsPage::Mercedes => "mercedes",
             SettingsPage::Windows => "windows",
             SettingsPage::General => "general",
             SettingsPage::About => "about",
@@ -271,6 +274,7 @@ mod tests {
             (SettingsPage::Weather, "weather"),
             (SettingsPage::Aircraft, "aircraft"),
             (SettingsPage::Lol, "lol"),
+            (SettingsPage::Mercedes, "mercedes"),
             (SettingsPage::About, "about"),
         ] {
             assert_eq!(page.as_str(), name);

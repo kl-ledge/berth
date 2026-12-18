@@ -39,11 +39,19 @@ static WAKE: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
 
 /// Ends the source's wait at once, and makes it renew its access token from
 /// the refresh token stored now: after a sign-in or a sign-out.
-#[expect(dead_code, reason = "the Mercedes sign-in commands call it")]
 pub fn wake() {
     let (flag, signal) = &WAKE;
     *flag.lock().unwrap_or_else(PoisonError::into_inner) = true;
     signal.notify_all();
+}
+
+/// Deletes the cached view, for the sign-out command: the source clears it
+/// itself only when a tile wants it.
+pub fn clear_cache() {
+    match cache::remove(&cache::path()) {
+        Ok(()) => log::line("mercedes: sign-out -> cache deleted"),
+        Err(e) => log::line(&format!("mercedes: cache not deleted -> {e}")),
+    }
 }
 
 /// Takes the flag [`wake`] sets.

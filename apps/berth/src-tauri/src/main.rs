@@ -33,10 +33,6 @@ mod log;
 mod lol_http;
 mod media;
 mod menu;
-#[expect(
-    dead_code,
-    reason = "the Mercedes sign-in commands are its other callers"
-)]
 mod mercedes_http;
 mod mercedes_socket;
 mod motion;
@@ -178,6 +174,9 @@ fn main() {
             commands::aircraft::set_aircraft,
             commands::aircraft::set_aircraft_key,
             commands::lol::set_lol_queue,
+            commands::mercedes::mercedes_sign_in,
+            commands::mercedes::mercedes_sign_out,
+            commands::mercedes::set_mercedes_car,
             commands::session::session_action,
             commands::session::recycle_bin_is_empty,
             commands::search::open_search,

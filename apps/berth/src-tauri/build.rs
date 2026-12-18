@@ -107,6 +107,9 @@ fn main() {
             "set_aircraft",
             "set_aircraft_key",
             "set_lol_queue",
+            "mercedes_sign_in",
+            "mercedes_sign_out",
+            "set_mercedes_car",
         ]),
     ))
     .expect("failed to run the Tauri build script");
