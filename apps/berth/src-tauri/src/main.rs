@@ -33,6 +33,11 @@ mod log;
 mod lol_http;
 mod media;
 mod menu;
+#[expect(
+    dead_code,
+    reason = "the Mercedes source and settings commands are its callers"
+)]
+mod mercedes_http;
 mod motion;
 mod panel;
 mod pill;

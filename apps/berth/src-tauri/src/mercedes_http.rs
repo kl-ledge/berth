@@ -1,0 +1,453 @@
+//! The Mercedes widget's network: the Mercedes me sign-in, the token refresh,
+//! the account's cars and their commands, and the app version Mercedes
+//! expects in the headers.
+//!
+//! Blocking calls for the Mercedes source's thread and the settings commands,
+//! each run on Tauri's async runtime: never call one from async code. Each
+//! request copies the one the throwaway script made when it signed in on the
+//! owner's account on 2026-12-18 (after ReneNulschDE/mbapi2020, MIT): same
+//! URL, body and headers. The refresh, which the script never made, copies
+//! mbapi2020's `async_refresh_access_token`. The answers are read by
+//! `berth_core::mercedes`; nothing is parsed twice here.
+//!
+//! The password only goes into the two request bodies that need it. Nothing
+//! here logs a password, a token, an e-mail address or a body: each step logs
+//! `mercedes: <step> -> HTTP <status>`, with vehicle ids masked, and the
+//! errors carry no detail of the request.
+
+mod headers;
+mod sign_in;
+
+use std::sync::OnceLock;
+use std::time::Duration;
+
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
+use berth_core::mercedes::{cars, mask_id, tokens, MercedesCar, Pkce, SignInError, Tokens};
+use reqwest::header::{HeaderValue, CONTENT_TYPE, LOCATION};
+use reqwest::{Client, RequestBuilder, Url};
+use serde::Deserialize;
+use uuid::Uuid;
+
+use self::headers::{api_headers, app_headers, put};
+use self::sign_in::Flow;
+use crate::log;
+
+const LOGIN: &str = "https://id.mercedes-benz.com";
+const BFF: &str = "https://bff.emea-prod.mobilesdk.mercedes-benz.com";
+const STORE_LOOKUP: &str = "https://itunes.apple.com/lookup";
+/// The app version sent while `/v1/config` asks for nothing newer.
+const DEFAULT_APP_VERSION: &str = "1.73.0";
+const FORM: &str = "application/x-www-form-urlencoded";
+/// The script's deadline, per request.
+const TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Why a token refresh or a read with the access token failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefreshError {
+    /// Mercedes refused the token: the user must sign in again.
+    Refused,
+    /// Too many requests (429): wait longer before the next try.
+    Throttled,
+    /// The network, a timeout, another status or an unreadable answer.
+    Unavailable,
+}
+
+/// The Mercedes me HTTP client.
+pub struct MercedesHttp {
+    /// The client of the app's API and of the refresh. `None` when it could
+    /// not be built: every call then fails.
+    client: Option<Client>,
+    /// Berth's session, sent as `X-SessionId`.
+    session: String,
+    /// The device, sent as the `CIAM.DEVICE` cookie and the refresh's
+    /// `X-Device-Id`, the same value as in mbapi2020.
+    device: String,
+    /// The app version, read once per process.
+    version: OnceLock<String>,
+}
+
+impl MercedesHttp {
+    /// Builds the client, with a 30 s deadline per request, and new session
+    /// and device ids. A client that cannot be built is logged.
+    pub fn new() -> MercedesHttp {
+        let client = Client::builder()
+            .timeout(TIMEOUT)
+            .build()
+            .map_err(|e| log::line(&format!("mercedes: no HTTP client: {}", e.without_url())))
+            .ok();
+        MercedesHttp {
+            client,
+            session: Uuid::new_v4().to_string(),
+            device: Uuid::new_v4().to_string(),
+            version: OnceLock::new(),
+        }
+    }
+
+    /// The app version to send: 1.73.0, or the App Store's when `/v1/config`
+    /// says `forceUpdate.status` is `FORCE` or `INFORM_ALWAYS`, as mbapi2020's
+    /// `app_version.py` does. Read on the first call, then kept for the process.
+    pub fn app_version(&self) -> String {
+        self.version.get_or_init(|| self.read_version()).clone()
+    }
+
+    fn read_version(&self) -> String {
+        let Some(client) = &self.client else {
+            return DEFAULT_APP_VERSION.to_owned();
+        };
+        let config = client
+            .get(format!("{BFF}/v1/config"))
+            .headers(app_headers(DEFAULT_APP_VERSION, &self.session));
+        let found = tauri::async_runtime::block_on(async {
+            let answer = send("config", config).await?;
+            if answer.status >= 400 {
+                return None;
+            }
+            let id = store_id(&answer.body)?;
+            let url =
+                Url::parse_with_params(STORE_LOOKUP, [("id", id.as_str()), ("country", "de")])
+                    .ok()?;
+            let lookup = send("store version", client.get(url)).await?;
+            store_version(&lookup.body)
+        });
+        match found {
+            Some(version) => {
+                log::line(&format!("mercedes: app version {version}"));
+                version
+            }
+            None => DEFAULT_APP_VERSION.to_owned(),
+        }
+    }
+
+    /// Signs in to Mercedes me like the phone app, then reads the account's
+    /// cars. The password goes into the request bodies only.
+    ///
+    /// # Errors
+    ///
+    /// The [`SignInError`] to show: the password refused, two-factor
+    /// authentication, legal texts to accept, an account without a car, or
+    /// Mercedes not answering as expected (429, network, unknown answer).
+    pub fn sign_in(
+        &self,
+        email: &str,
+        password: &str,
+    ) -> Result<(Tokens, Vec<MercedesCar>), SignInError> {
+        // Before the runtime is entered: the version may make its own requests.
+        let version = self.app_version();
+        let flow =
+            Flow::new(&self.device, &version, &self.session).ok_or(SignInError::Unavailable)?;
+        let pkce = Pkce::from_random(random().ok_or(SignInError::Unavailable)?);
+        // The script's `secrets.token_urlsafe(24)`.
+        let rid = URL_SAFE_NO_PAD.encode(random::<24>().ok_or(SignInError::Unavailable)?);
+        tauri::async_runtime::block_on(async {
+            let code = flow.code(email, password, &pkce, &rid).await?;
+            let tokens = flow.tokens(&code, &pkce).await?;
+            let cars = self
+                .read_vehicles(&tokens.access, &version)
+                .await
+                .map_err(|_| SignInError::Unavailable)?;
+            if cars.is_empty() {
+                return Err(SignInError::NoCar);
+            }
+            Ok((tokens, cars))
+        })
+    }
+
+    /// Renews the access token with `refresh_token`. The answer may carry a
+    /// new refresh token, to keep in place of the old one.
+    ///
+    /// # Errors
+    ///
+    /// [`RefreshError::Refused`] on 400, 401 or 403, [`RefreshError::Throttled`]
+    /// on 429, [`RefreshError::Unavailable`] otherwise.
+    pub fn refresh(&self, refresh_token: &str) -> Result<Tokens, RefreshError> {
+        let Some(client) = &self.client else {
+            return Err(RefreshError::Unavailable);
+        };
+        let version = self.app_version();
+        // mbapi2020 reads /v1/config before each refresh, with the same headers.
+        let config = client
+            .get(format!("{BFF}/v1/config"))
+            .headers(app_headers(&version, &self.session));
+        let mut headers = app_headers(&version, &self.session);
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static(FORM));
+        put(&mut headers, "x-device-id", &self.device);
+        put(&mut headers, "x-request-id", &Uuid::new_v4().to_string());
+        let body = form(&[
+            ("grant_type", "refresh_token"),
+            ("refresh_token", refresh_token),
+        ]);
+        let request = client
+            .post(format!("{LOGIN}/as/token.oauth2"))
+            .headers(headers)
+            .body(body);
+        tauri::async_runtime::block_on(async {
+            let before = send("config before refresh", config)
+                .await
+                .ok_or(RefreshError::Unavailable)?;
+            match before.status {
+                429 => return Err(RefreshError::Throttled),
+                500.. => return Err(RefreshError::Unavailable),
+                _ => {}
+            }
+            let answer = send("refresh", request)
+                .await
+                .ok_or(RefreshError::Unavailable)?;
+            if !(200..300).contains(&answer.status) {
+                return Err(refresh_error(answer.status));
+            }
+            tokens(&answer.body).ok_or(RefreshError::Unavailable)
+        })
+    }
+
+    /// The cars of the account, from `/v2/vehicles`.
+    ///
+    /// # Errors
+    ///
+    /// [`RefreshError::Refused`] on 401 or 403, [`RefreshError::Throttled`]
+    /// on 429, [`RefreshError::Unavailable`] otherwise.
+    pub fn vehicles(&self, access: &str) -> Result<Vec<MercedesCar>, RefreshError> {
+        let version = self.app_version();
+        tauri::async_runtime::block_on(self.read_vehicles(access, &version))
+    }
+
+    async fn read_vehicles(
+        &self,
+        access: &str,
+        version: &str,
+    ) -> Result<Vec<MercedesCar>, RefreshError> {
+        let Some(client) = &self.client else {
+            return Err(RefreshError::Unavailable);
+        };
+        let request = client
+            .get(format!("{BFF}/v2/vehicles"))
+            .headers(api_headers(access, version, &self.session));
+        let answer = send("vehicles", request)
+            .await
+            .ok_or(RefreshError::Unavailable)?;
+        if !(200..300).contains(&answer.status) {
+            return Err(api_error(answer.status));
+        }
+        // An answer that is not JSON at all is a failure, not an account
+        // without a car.
+        if serde_json::from_str::<serde_json::Value>(&answer.body).is_err() {
+            return Err(RefreshError::Unavailable);
+        }
+        Ok(cars(&answer.body))
+    }
+
+    /// Whether the car `fin` offers pre-heating, from
+    /// `/v1/vehicle/<FIN>/capabilities/commands`. False on any error.
+    pub fn preheat_available(&self, access: &str, fin: &str) -> bool {
+        let Some(client) = &self.client else {
+            return false;
+        };
+        // The FIN goes into the path: letters and digits only.
+        if fin.is_empty() || !fin.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return false;
+        }
+        let version = self.app_version();
+        let request = client
+            .get(format!("{BFF}/v1/vehicle/{fin}/capabilities/commands"))
+            .headers(api_headers(access, &version, &self.session));
+        let step = format!("capabilities {}", mask_id(fin));
+        tauri::async_runtime::block_on(send(&step, request)).is_some_and(|answer| {
+            (200..300).contains(&answer.status)
+                && berth_core::mercedes::preheat_available(&answer.body)
+        })
+    }
+}
+
+/// What a request answered, read whole.
+struct Answer {
+    status: u16,
+    /// The final URL, after the redirects the client followed.
+    url: String,
+    location: Option<String>,
+    body: String,
+}
+
+/// Sends `request` and logs `mercedes: <step> -> HTTP <status>`, or the error
+/// without its URL. `None` when no whole answer came.
+async fn send(step: &str, request: RequestBuilder) -> Option<Answer> {
+    let response = match request.send().await {
+        Ok(response) => response,
+        Err(e) => {
+            log::line(&format!("mercedes: {step} -> {}", e.without_url()));
+            return None;
+        }
+    };
+    let status = response.status().as_u16();
+    log::line(&format!("mercedes: {step} -> HTTP {status}"));
+    let url = response.url().to_string();
+    let location = response
+        .headers()
+        .get(LOCATION)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    match response.text().await {
+        Ok(body) => Some(Answer {
+            status,
+            url,
+            location,
+            body,
+        }),
+        Err(e) => {
+            log::line(&format!("mercedes: {step} answer -> {}", e.without_url()));
+            None
+        }
+    }
+}
+
+/// The error of a refresh answered with `status`.
+fn refresh_error(status: u16) -> RefreshError {
+    match status {
+        400 | 401 | 403 => RefreshError::Refused,
+        429 => RefreshError::Throttled,
+        _ => RefreshError::Unavailable,
+    }
+}
+
+/// The error of a call with the access token answered with `status`. A 400
+/// there says nothing about the token.
+fn api_error(status: u16) -> RefreshError {
+    match status {
+        401 | 403 => RefreshError::Refused,
+        429 => RefreshError::Throttled,
+        _ => RefreshError::Unavailable,
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Config {
+    force_update: Option<ForceUpdate>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ForceUpdate {
+    status: Option<String>,
+    store_url: Option<String>,
+}
+
+/// The App Store id to look the app version up with, when a `/v1/config`
+/// answer asks for a newer app: the digits after the first `/id` of
+/// `storeUrl` that has some, as mbapi2020's `/id(\d+)` finds them.
+fn store_id(config: &str) -> Option<String> {
+    let update = serde_json::from_str::<Config>(config).ok()?.force_update?;
+    if !matches!(update.status.as_deref(), Some("FORCE" | "INFORM_ALWAYS")) {
+        return None;
+    }
+    let url = update.store_url?;
+    url.match_indices("/id").find_map(|(at, _)| {
+        let digits: String = url[at + 3..]
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect();
+        (!digits.is_empty()).then_some(digits)
+    })
+}
+
+#[derive(Deserialize)]
+struct Lookup {
+    #[serde(default)]
+    results: Vec<LookupResult>,
+}
+
+#[derive(Deserialize)]
+struct LookupResult {
+    version: Option<String>,
+}
+
+/// The version of the first result of an App Store lookup, if it is digits
+/// and dots: it goes into a header.
+fn store_version(lookup: &str) -> Option<String> {
+    let version = serde_json::from_str::<Lookup>(lookup)
+        .ok()?
+        .results
+        .into_iter()
+        .next()?
+        .version?;
+    let valid = !version.is_empty() && version.chars().all(|c| c.is_ascii_digit() || c == '.');
+    valid.then_some(version)
+}
+
+/// An `application/x-www-form-urlencoded` body.
+fn form(pairs: &[(&str, &str)]) -> String {
+    url::form_urlencoded::Serializer::new(String::new())
+        .extend_pairs(pairs)
+        .finish()
+}
+
+/// `N` bytes from the system's random generator.
+fn random<const N: usize>() -> Option<[u8; N]> {
+    let mut bytes = [0u8; N];
+    getrandom::fill(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_forced_update_gives_the_app_store_id() {
+        let body = r#"{"forceUpdate":{"status":"FORCE","storeUrl":"https://apps.apple.com/de/app/mercedes-benz/id1530019248"}}"#;
+        assert_eq!(store_id(body).as_deref(), Some("1530019248"));
+        let inform = body.replace("FORCE", "INFORM_ALWAYS");
+        assert_eq!(store_id(&inform).as_deref(), Some("1530019248"));
+    }
+
+    #[test]
+    fn no_forced_update_keeps_the_default_version() {
+        assert_eq!(
+            store_id(r#"{"forceUpdate":{"status":"OK","storeUrl":"x/id1"}}"#),
+            None
+        );
+        assert_eq!(
+            store_id(r#"{"forceUpdate":{"status":"FORCE","storeUrl":"no id"}}"#),
+            None
+        );
+        assert_eq!(store_id(r#"{}"#), None);
+        assert_eq!(store_id("not json"), None);
+    }
+
+    #[test]
+    fn the_store_version_is_the_first_result() {
+        assert_eq!(
+            store_version(r#"{"results":[{"version":"1.74.1"},{"version":"0.1"}]}"#).as_deref(),
+            Some("1.74.1")
+        );
+        assert_eq!(store_version(r#"{"results":[]}"#), None);
+        assert_eq!(store_version(r#"{"results":[{"version":""}]}"#), None);
+    }
+
+    #[test]
+    fn a_refused_refresh_is_told_apart_from_a_busy_server() {
+        for status in [400, 401, 403] {
+            assert_eq!(refresh_error(status), RefreshError::Refused);
+        }
+        assert_eq!(refresh_error(429), RefreshError::Throttled);
+        for status in [404, 500, 502, 503] {
+            assert_eq!(refresh_error(status), RefreshError::Unavailable);
+        }
+    }
+
+    #[test]
+    fn only_401_and_403_refuse_an_access_token() {
+        assert_eq!(api_error(401), RefreshError::Refused);
+        assert_eq!(api_error(403), RefreshError::Refused);
+        assert_eq!(api_error(429), RefreshError::Throttled);
+        assert_eq!(api_error(400), RefreshError::Unavailable);
+        assert_eq!(api_error(500), RefreshError::Unavailable);
+    }
+
+    #[test]
+    fn a_form_body_encodes_the_callback() {
+        assert_eq!(
+            form(&[("redirect_uri", "rismycar://login-callback"), ("a", "b c")]),
+            "redirect_uri=rismycar%3A%2F%2Flogin-callback&a=b+c"
+        );
+    }
+}
