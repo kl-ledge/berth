@@ -1,0 +1,10 @@
+{
+  "version": "0.17.0",
+  "video": "0.17.0.webm",
+  "features": [
+    {
+      "title": "Le widget Mercedes",
+      "text": "La batterie, la charge et l'autonomie de ta Mercedes électrique, en tuile et dans la barre du haut, relevées toutes les 5 minutes sur le service Mercedes me. Un clic sur la tuile ou dans le menu de la barre lance le préchauffage. Connecte ton compte dans Réglages › Widgets › Mercedes."
+    }
+  ]
+}

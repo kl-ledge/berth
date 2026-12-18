@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Quoi de neuf 0.17.0 : le widget Mercedes</title>
+<!-- One 1280×720 scene of the « Quoi de neuf » video for Berth 0.17.0. `render(t)` draws the frame at t seconds;
+     tools/render/whats-new.cjs steps it at 30 fps. Surfaces and values come from docs/mockups/berth-mercedes.html
+     (validated by the owner). Fictional data only. The render server provides /fonts.css (Geist from the built app). -->
+<link rel="stylesheet" href="/fonts.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden}
+body{font:13px/20px Geist,system-ui,sans-serif}
+/* Berth surfaces, from the Mercedes mockup. */
+.L{--c:#fffefb;--pane:#fbf7f1;--fld:#fffefb;--raise:#e9e5df;--i:#251e14;--i2:#70685c;--l:#251e141c;--l2:#251e1433;--coral:#d6543d;--ok:#059669;--warn:#b45309;--bad:oklch(0.505 0.213 27.518);--wash:color-mix(in oklab,#d6543d 14%,transparent);--drop:0 20px 40px -12px rgba(37,30,20,.25);background:linear-gradient(150deg,#e9dccb,#cfdad8)}
+.D{--c:#2c2924;--pane:#221f1b;--fld:#191612;--raise:#35312d;--i:#f3eee6;--i2:#a09a93;--l:#f3eee617;--l2:#f3eee62b;--coral:#f27a63;--ok:#34d399;--warn:#fbbf24;--bad:oklch(0.704 0.191 22.216);--wash:color-mix(in oklab,#f27a63 16%,transparent);--drop:0 20px 40px -12px rgba(0,0,0,.7);background:linear-gradient(150deg,#1d2430,#3a2a2c)}
+.desk{position:relative;border-radius:14px;border:1px solid var(--line);padding:22px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;font:13px/20px Geist,system-ui,sans-serif;color:var(--i)}
+.t{box-sizing:border-box;flex:none;padding:14px;border-radius:20px;background:var(--c);border:1px solid var(--l2);box-shadow:0 4px 12px -6px rgba(0,0,0,.6);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;font-variant-numeric:tabular-nums}
+.s{width:142px;height:150px}.w{width:298px;height:150px}.g{width:298px;height:314px}
+.cap{font-size:12px;line-height:16px;color:var(--i2);display:flex;justify-content:space-between;align-items:center;gap:6px;white-space:nowrap;min-height:24px}
+.cap .r{display:inline-flex;align-items:center;gap:6px}
+.big{font-weight:600;letter-spacing:-.02em;line-height:1}
+.mut{color:var(--i2)}.warn{color:var(--warn)}.hot{color:var(--coral)}.ok{color:var(--ok)}
+.track{position:relative;border-radius:99px;background:var(--raise);overflow:hidden}
+.track i{display:block;height:100%;border-radius:99px}
+.tick{position:absolute;top:0;bottom:0;width:2px;background:var(--i2)}
+.ln{font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pairs b{display:block;font-size:18px;line-height:22px;font-weight:600}.pairs span{font-size:12px;line-height:16px;color:var(--i2)}.pairs div:nth-child(even){text-align:right}
+.btn{height:24px;padding:0 9px;border:1px solid var(--l2);border-radius:8px;background:var(--raise);color:var(--i);font:500 12px Geist,system-ui,sans-serif;align-self:flex-start;cursor:pointer}
+/* The discreet preheat button: a 24 px icon button in the tile's header. */
+.hb{flex:none;display:grid;place-items:center;width:24px;height:24px;margin:-4px -6px -4px 0;padding:0;border:0;border-radius:8px;background:none;color:var(--i2);cursor:pointer}
+.hb:hover{background:var(--raise)}
+.hb[data-pre=on]{background:var(--wash);color:var(--coral)}
+.hb[data-pre=fail]{color:var(--warn)}
+.hb[data-pre=sending]{cursor:progress}.hb[data-pre=sending] svg{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.hb[data-pre=sending] svg{animation:none;opacity:.5}}
+/* The top bar and a bar widget's menu. */
+.barwrap{min-height:260px;align-items:flex-start}
+.bar{position:relative;width:100%;height:32px;padding:0 8px;display:flex;align-items:center;justify-content:space-between;background:var(--c);color:var(--i);border:1px solid var(--l2);border-radius:10px;font:13px/20px Geist,system-ui,sans-serif;white-space:nowrap}
+.bar .grp2{display:flex;align-items:center;gap:2px;min-width:0}
+.bb{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--i);font:inherit;cursor:pointer;white-space:nowrap}
+.bb:hover,.bb[aria-expanded=true]{background:var(--wash)}
+.rule{width:1px;height:14px;background:var(--l2);margin:0 4px}
+.menu{position:absolute;top:38px;width:260px;padding:6px;border-radius:12px;background:var(--c);border:1px solid var(--l2);box-shadow:var(--drop);z-index:3}
+.mh{display:flex;align-items:center;gap:10px;padding:8px 8px 10px}
+.chip{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--raise);color:var(--i)}
+.mh b{display:block;font-size:13px;line-height:18px;font-weight:600;color:var(--i)}.mh span{display:block;font-size:12px;line-height:16px;color:var(--i2)}
+.mi{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;font:inherit;color:var(--i);text-align:left;cursor:pointer}
+.mi:hover,.mi:focus-visible{background:var(--wash);outline:none}
+.mi[aria-disabled=true]{color:var(--i2);opacity:.6;cursor:default}.mi[aria-disabled=true]:hover{background:none}
+.mi.danger{color:var(--bad)}
+.mrule{height:1px;margin:4px 6px;background:var(--l2)}
+.note{font-size:12px;color:var(--i2);width:100%}
+.note button{margin-left:8px}
+
+.screen{position:absolute;inset:0;color:var(--i)}
+.stage{position:absolute;left:0;top:0;width:1280px;height:720px}
+.topbar{position:absolute;left:16px;right:16px;top:14px}
+.topbar .bar{border-radius:12px;height:36px;font-size:14px}
+.desk2{position:absolute;left:50%;top:132px;transform-origin:top center;display:flex;gap:16px;align-items:flex-start}
+.menu{top:58px}
+.caption{position:absolute;left:0;right:0;bottom:48px;text-align:center;font-size:26px;line-height:34px;font-weight:500;color:var(--i)}
+.caption span{display:inline-block;padding:10px 22px;border-radius:14px;background:color-mix(in oklab,var(--c) 82%,transparent);border:1px solid var(--l2)}
+.card{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px}
+.card small{font-size:20px;color:var(--coral);font-weight:600;letter-spacing:.01em}
+.card h1{margin:0;font-size:64px;line-height:1.05;font-weight:600;letter-spacing:-.03em;color:var(--i)}
+.card p{margin:0;font-size:24px;line-height:32px;color:var(--i2)}
+.card .path{font-size:30px;color:var(--i);font-weight:600}
+.cursor{position:absolute;width:22px;height:22px;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.hb{width:24px;height:24px}
+.ring{position:absolute;border:3px solid var(--coral);border-radius:50%;pointer-events:none}
+</style></head><body class="D">
+<div class="screen" id="screen"></div>
+<script>
+const BOLT=c=>`<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h6L10 22l9-12h-6.2z" fill="${c}"/></svg>`;
+const HEAT=(s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3c-2 2.5 2 4.5 0 7s2 4.5 0 7M12 5c-2 2.5 2 4.5 0 7s2 4.5 0 7M16 3c-2 2.5 2 4.5 0 7s2 4.5 0 7"/></svg>`;
+const CAR='M5 17h14M5 17v2h2v-2M17 17v2h2v-2M4 17v-4l2-5a2 2 0 0 1 1.9-1.3h8.2A2 2 0 0 1 18 8l2 5v4M4 13h16M8 15h.01M16 15h.01';
+const ARROW='<svg class="cursor" viewBox="0 0 24 24" style="left:LEFTpx;top:TOPpx"><path d="M3 2l7 19 2.6-7.6L20 11z" fill="#fff" stroke="#14090C" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const span=(t,a,b)=>ease((t-a)/(b-a));
+const fade=(t,a,b,f=.45)=>Math.min(clamp((t-a)/f),clamp((b-t)/f));
+const lerp=(a,b,x)=>a+(b-a)*x;
+const km=p=>Math.round(414*p/100);
+
+// Timeline, in seconds.
+const T={title:[0,3.2],charge:[3.2,10.8],done:[10.8,14.8],pre:[14.8,22],end:[22,25.5]};
+const DURATION=25.5;
+
+function car(t){
+  if(t<T.done[0]){const p=Math.round(lerp(72,79,span(t,3.8,9.8)));return{p,on:1,plug:1,lab:'En charge',det:'10,4 kW',end:'10:49',limit:100,age:'il y a 2 min'};}
+  return{p:80,full:1,plug:1,lab:'Charge terminée',det:'Branchée',limit:80,age:'il y a 1 min'};
+}
+function pre(t){if(t<17.4)return'off';if(t<19)return'sending';return'on';}
+const fill=d=>d.full?'var(--ok)':'var(--coral)';
+const tone=d=>d.on?'hot':d.full?'ok':'';
+const bolt=d=>BOLT(d.full?'var(--ok)':'var(--coral)');
+const track=(d,h)=>`<div class="track" style="height:${h}px"><i style="width:${d.p}%;background:${fill(d)}"></i>${d.limit<100?`<span class="tick" style="left:calc(${d.limit}% - 1px)"></span>`:''}</div>`;
+const hb=(P,t)=>`<button class="hb" data-pre="${P==='sending'?'sending':P}" style="${P==='sending'?`opacity:${.35+.65*Math.abs(Math.cos(t*Math.PI))}`:''}">${HEAT(16)}</button>`;
+const cap=(d,P,t,right)=>`<div class="cap"><span style="display:inline-flex;gap:4px;align-items:center">EQA 250+${bolt(d)}</span><span class="r">${right??''}${hb(P,t)}</span></div>`;
+const tiles=(d,P,t)=>
+ `<div class="t s">${cap(d,P,t)}<div class="big" style="font-size:34px">${d.p} %</div>${track(d,6)}<div><div class="ln ${tone(d)}">${d.lab}</div><div class="ln mut">${d.on?`Pleine à ${d.end}`:km(d.p)+' km'}</div></div></div>`+
+ `<div class="t w">${cap(d,P,t,`<span>${d.age}</span>`)}<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px"><div class="big" style="font-size:40px;white-space:nowrap;flex:none">${d.p} %</div><div style="text-align:right;min-width:0"><div class="ln ${tone(d)}" style="font-size:13px;font-weight:600">${d.lab}</div><div class="ln mut">${d.det}</div></div></div>${track(d,8)}<div class="cap" style="color:var(--i);min-height:16px"><span>${km(d.p)} km</span><span>${d.on?`Pleine à ${d.end}`:''}</span></div></div>`+
+ `<div class="t g">${cap(d,P,t,`<span>${d.age}</span>`)}<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px"><div class="big" style="font-size:56px;white-space:nowrap;flex:none">${d.p} %</div><div style="text-align:right;padding-bottom:4px;min-width:0"><div class="${tone(d)}" style="font-size:14px;font-weight:600;line-height:18px">${d.lab}</div><div class="ln mut" style="font-size:13px">${d.det}</div></div></div>${track(d,10)}<div class="pairs"><div><b>${km(d.p)} km</b><span>Autonomie</span></div><div><b>${d.on?d.end:'—'}</b><span>${d.on?'Pleine à':'Fin de charge'}</span></div><div><b>${d.limit} %</b><span>Limite de charge</span></div><div><b>Travail</b><span>Programme</span></div></div></div>`;
+const barItem=(d,P)=>`${bolt(d)}${P==='on'?`<span class="hot" style="display:inline-flex">${HEAT(14)}</span>`:''}<span>EQA 250+ ${d.p} %</span>${d.on?`<span class="mut">· pleine à ${d.end}</span>`:'<span class="ok">· charge terminée</span>'}`;
+const menu=(hover)=>`<div class="menu" style="left:590px"><div class="mh"><span class="chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${CAR}"/></svg></span><span><b>Mercedes</b><span>Batterie et charge de la voiture</span></span></div><div class="mrule"></div><div class="mi" style="${hover?'background:var(--wash)':''}">Préchauffer<span class="mut" style="display:inline-flex">${HEAT(14)}</span></div><div class="mrule"></div><div class="mi">Réglages du widget…</div><div class="mi">Modifier la barre…</div><div class="mrule"></div><div class="mi danger">Retirer de la barre</div></div>`;
+
+// Cursor path during the preheat scene: to the bar item, click, down to « Préchauffer », click.
+const ITEM=[736,34],ENTRY=[706,155],REST=[1060,560];
+function cursor(t){
+  if(t<15.2||t>21.6)return null;
+  let p;
+  if(t<16)p=[lerp(REST[0],ITEM[0],span(t,15.2,16)),lerp(REST[1],ITEM[1],span(t,15.2,16))];
+  else if(t<16.8)p=ITEM;
+  else if(t<17.3)p=[lerp(ITEM[0],ENTRY[0],span(t,16.8,17.3)),lerp(ITEM[1],ENTRY[1],span(t,16.8,17.3))];
+  else p=[lerp(ENTRY[0],REST[0],span(t,19.6,21.2)),lerp(ENTRY[1],REST[1],span(t,19.6,21.2))];
+  return p;
+}
+function ring(t,at,x,y){const k=(t-at)/.4;if(k<0||k>1)return'';const r=8+18*k;return`<span class="ring" style="left:${x-r}px;top:${y-r}px;width:${2*r}px;height:${2*r}px;opacity:${1-k}"></span>`;}
+
+function caption(t){
+  const items=[[T.charge,'La batterie, la charge et l\'autonomie de ta Mercedes, sur le bureau.'],
+               [T.done,'Charge terminée : la jauge passe au vert.'],
+               [T.pre,'Préchauffe l\'habitacle d\'un clic, depuis la tuile ou la barre du haut.']];
+  return items.map(([[a,b],s])=>{const o=fade(t,a+.2,b-.1);return o>0?`<div class="caption" style="opacity:${o}"><span>${s}</span></div>`:'';}).join('');
+}
+
+function render(t){
+  const s=document.getElementById('screen');
+  if(t<T.title[1]){
+    const o=fade(t,0,T.title[1],.6);
+    s.innerHTML=`<div class="card" style="opacity:${o};transform:translateY(${(1-span(t,0,.9))*12}px)"><small>Nouveau dans Berth 0.17.0</small><h1>Ta Mercedes, sur le bureau</h1><p>La batterie et la charge de ta voiture électrique, sans ouvrir l'app.</p></div>`;
+    return;
+  }
+  if(t>=T.end[0]){
+    const o=fade(t,T.end[0],DURATION+1,.6);
+    s.innerHTML=`<div class="card" style="opacity:${o}"><p>Pour commencer</p><div class="path">Réglages › Widgets › Mercedes</div><p>Connecte ton compte Mercedes me.<br>Le mot de passe n'est jamais gardé.</p></div>`;
+    return;
+  }
+  const d=car(t),P=pre(t);
+  const open=t>=16.1&&t<17.4;
+  const o=Math.min(clamp((t-T.title[1])/.5),clamp((T.end[0]-t)/.5));
+  const c=cursor(t);
+  s.innerHTML=`<div class="stage" style="opacity:${o}">
+   <div class="topbar"><div class="bar"><span class="grp2"><span class="bb" style="font-weight:600">Berth</span><span class="bb">Explorateur</span></span><span class="grp2"><span class="bb">Processeur 12 %</span><span class="rule"></span><span class="bb"${open?' aria-expanded="true"':''}>${barItem(d,P)}</span></span><span class="grp2"><span class="bb mut">FR</span><span class="bb">09:42</span></span></div>${open?menu(t>=16.9):''}</div>
+   <div class="desk2" style="transform:translateX(-50%) scale(1.32)">${tiles(d,P,t)}</div>
+   ${caption(t)}
+   ${ring(t,16,...ITEM)}${ring(t,17.35,...ENTRY)}
+   ${c?ARROW.replace('LEFT',c[0]).replace('TOP',c[1]):''}
+  </div>`;
+}
+window.render=render;window.DURATION=DURATION;
+render(Number(new URLSearchParams(location.search).get('t')??5));
+</script>
+</body></html>

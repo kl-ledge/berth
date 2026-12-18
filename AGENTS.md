@@ -23,7 +23,7 @@ tools/check.sh         full pre-commit gate. Needs the owner's Windows via tools
 lefthook.yml           git hooks (Linux-only checks), run by .githooks/ once a clone opts in.
 tools/win/berth-win    one-way sync to the Windows tree, then cargo / pnpm / tauri / run / stop.
 tools/win-test/bt      drives the owner's mouse and keyboard from WSL. Not for unattended runs.
-tools/render/          PNG renders of a built view, with Playwright (a dev dependency).
+tools/render/          PNG renders of a built view, and the « Quoi de neuf » video (whats-new.cjs), with Playwright (a dev dependency).
 .github/workflows/     ci.yml: Linux checks on pull requests and pushes to main. ci-windows.yml: berth and berth-shell on Windows, when Rust changes. release.yml: the Windows check gate, then the signed NSIS installer, and its update manifest for a final tag, published in this repository's releases (ADR 0014). Tag or manual run, not pull requests.
 ```
 

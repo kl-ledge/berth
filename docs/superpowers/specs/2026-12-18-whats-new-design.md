@@ -49,7 +49,7 @@ Format des notes :
 
 1. La maquette de la fenêtre (clair et sombre), validée par le propriétaire.
 2. Un plan sous `docs/superpowers/plans/`, avec le champ de réglages (`SETTINGS_VERSION` 17 et son bras de migration), la fonction de décision et ses tests, la fenêtre, sa capability et ses commandes, le bouton « Quoi de neuf » de « À propos », et l'attente du plein écran.
-3. `tools/render/whats-new.cjs <x.y.z>` : rendre une scène en WebM avec Playwright (`recordVideo`), à écrire avec la première vidéo.
+3. `tools/render/whats-new.cjs <x.y.z>` : rendre la scène en WebM, image par image avec Playwright puis `ffmpeg` (écrit avec la vidéo de la 0.17.0).
 
 ## Décidé par le propriétaire (2026-12-18)
 
