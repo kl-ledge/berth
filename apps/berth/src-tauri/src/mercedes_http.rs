@@ -145,8 +145,7 @@ impl MercedesHttp {
     ) -> Result<(Tokens, Vec<MercedesCar>), SignInError> {
         // Before the runtime is entered: the version may make its own requests.
         let version = self.app_version();
-        let flow =
-            Flow::new(device, &version, &self.session).ok_or(SignInError::Unavailable)?;
+        let flow = Flow::new(device, &version, &self.session).ok_or(SignInError::Unavailable)?;
         let pkce = Pkce::from_random(random().ok_or(SignInError::Unavailable)?);
         // The script's `secrets.token_urlsafe(24)`.
         let rid = URL_SAFE_NO_PAD.encode(random::<24>().ok_or(SignInError::Unavailable)?);
@@ -171,8 +170,11 @@ impl MercedesHttp {
     ///
     /// # Errors
     ///
-    /// [`RefreshError::Refused`] on 400, 401 or 403, [`RefreshError::Throttled`]
-    /// on 429, [`RefreshError::Unavailable`] otherwise.
+    /// [`RefreshError::Refused`] on 401, 403, or 400 with the OAuth error
+    /// `invalid_grant`; [`RefreshError::Throttled`] on 429;
+    /// [`RefreshError::Unavailable`] otherwise, another 400 included (the
+    /// stored login is kept). A 4xx answer's OAuth `error` is logged,
+    /// sanitized; its `error_description` never is.
     pub fn refresh(&self, device: &str, refresh_token: &str) -> Result<Tokens, RefreshError> {
         let Some(client) = &self.client else {
             return Err(RefreshError::Unavailable);
@@ -207,7 +209,12 @@ impl MercedesHttp {
                 .await
                 .ok_or(RefreshError::Unavailable)?;
             if !(200..300).contains(&answer.status) {
-                return Err(refresh_error(answer.status));
+                if (400..500).contains(&answer.status) {
+                    let code = oauth_code(&answer.body);
+                    let code = code.as_deref().unwrap_or("unreadable");
+                    log::line(&format!("mercedes: refresh -> error {code}"));
+                }
+                return Err(refresh_error(answer.status, &answer.body));
             }
             tokens(&answer.body).ok_or(RefreshError::Unavailable)
         })
@@ -288,7 +295,8 @@ async fn send(step: &str, request: RequestBuilder) -> Option<Answer> {
     let mut response = match request.send().await {
         Ok(response) => response,
         Err(e) => {
-            log::line(&format!("mercedes: {step} -> {}", e.without_url()));
+            let kind = network_kind(e.is_timeout(), e.is_connect());
+            log::line(&format!("mercedes: {step} -> {kind}: {}", e.without_url()));
             return None;
         }
     };
@@ -344,10 +352,44 @@ fn append_capped(body: &mut Vec<u8>, chunk: &[u8], max: usize) -> bool {
     true
 }
 
-/// The error of a refresh answered with `status`.
-fn refresh_error(status: u16) -> RefreshError {
+/// The word the log gives a request that got no answer.
+fn network_kind(timeout: bool, connect: bool) -> &'static str {
+    if timeout {
+        "timeout"
+    } else if connect {
+        "connect"
+    } else {
+        "network"
+    }
+}
+
+/// The longest OAuth error code logged.
+const MAX_CODE: usize = 40;
+
+#[derive(Deserialize)]
+struct OAuthError {
+    error: Option<String>,
+}
+
+/// The OAuth `error` of a refused request (RFC 6749, 5.2), when it is a
+/// code of at most [`MAX_CODE`] lowercase letters and underscores: safe to
+/// log. `error_description` is never read: it may quote what was sent.
+fn oauth_code(body: &str) -> Option<String> {
+    let code = serde_json::from_str::<OAuthError>(body).ok()?.error?;
+    let safe = !code.is_empty()
+        && code.len() <= MAX_CODE
+        && code.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+    safe.then_some(code)
+}
+
+/// The error of a refresh answered with `status` and `body`. Only
+/// `invalid_grant` says the refresh token itself is refused; another 400
+/// (`invalid_request`, `invalid_client`, an unreadable body) is not a reason
+/// to delete the only credential.
+fn refresh_error(status: u16, body: &str) -> RefreshError {
     match status {
-        400 | 401 | 403 => RefreshError::Refused,
+        401 | 403 => RefreshError::Refused,
+        400 if oauth_code(body).as_deref() == Some("invalid_grant") => RefreshError::Refused,
         429 => RefreshError::Throttled,
         _ => RefreshError::Unavailable,
     }
@@ -470,13 +512,60 @@ mod tests {
 
     #[test]
     fn a_refused_refresh_is_told_apart_from_a_busy_server() {
-        for status in [400, 401, 403] {
-            assert_eq!(refresh_error(status), RefreshError::Refused);
+        let grant = r#"{"error":"invalid_grant","error_description":"token gone"}"#;
+        assert_eq!(refresh_error(400, grant), RefreshError::Refused);
+        for status in [401, 403] {
+            assert_eq!(refresh_error(status, ""), RefreshError::Refused);
         }
-        assert_eq!(refresh_error(429), RefreshError::Throttled);
+        assert_eq!(refresh_error(429, grant), RefreshError::Throttled);
         for status in [404, 500, 502, 503] {
-            assert_eq!(refresh_error(status), RefreshError::Unavailable);
+            assert_eq!(refresh_error(status, grant), RefreshError::Unavailable);
         }
+    }
+
+    #[test]
+    fn another_400_keeps_the_login() {
+        for body in [
+            r#"{"error":"invalid_request"}"#,
+            r#"{"error":"invalid_client"}"#,
+            r#"{"error_description":"invalid_grant"}"#,
+            "<html>Bad Request</html>",
+            "",
+        ] {
+            assert_eq!(
+                refresh_error(400, body),
+                RefreshError::Unavailable,
+                "{body}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_logged_oauth_code_is_sanitized() {
+        let grant = r#"{"error":"invalid_grant","error_description":"Token abc123 revoked"}"#;
+        assert_eq!(oauth_code(grant).as_deref(), Some("invalid_grant"));
+        assert_eq!(oauth_code(r#"{"error":"Invalid-Grant"}"#), None);
+        assert_eq!(oauth_code(r#"{"error":"a b"}"#), None);
+        assert_eq!(oauth_code(r#"{"error":""}"#), None);
+        assert_eq!(
+            oauth_code(&format!(r#"{{"error":"{}"}}"#, "a".repeat(40))).map(|c| c.len()),
+            Some(40)
+        );
+        assert_eq!(
+            oauth_code(&format!(r#"{{"error":"{}"}}"#, "a".repeat(41))),
+            None
+        );
+        assert_eq!(oauth_code(r#"{"error":7}"#), None);
+        assert_eq!(oauth_code(r#"{"error_description":"invalid_grant"}"#), None);
+        assert_eq!(oauth_code("not json"), None);
+    }
+
+    #[test]
+    fn a_network_failure_is_named() {
+        assert_eq!(network_kind(true, false), "timeout");
+        assert_eq!(network_kind(false, true), "connect");
+        assert_eq!(network_kind(true, true), "timeout");
+        assert_eq!(network_kind(false, false), "network");
     }
 
     #[test]

@@ -43,11 +43,9 @@ pub async fn mercedes_sign_in(
         let app = app.clone();
         // `sign_in` blocks (it enters the async runtime, and may wait minutes): the
         // password is moved in and dropped there.
-        tauri::async_runtime::spawn_blocking(move || {
-            match app.try_state::<MercedesHttp>() {
-                Some(http) => http.sign_in(&device, &email, &password),
-                None => Err(SignInError::Unavailable),
-            }
+        tauri::async_runtime::spawn_blocking(move || match app.try_state::<MercedesHttp>() {
+            Some(http) => http.sign_in(&device, &email, &password),
+            None => Err(SignInError::Unavailable),
         })
         .await
         .unwrap_or(Err(SignInError::Unavailable))

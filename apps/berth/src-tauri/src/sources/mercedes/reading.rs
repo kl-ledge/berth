@@ -180,11 +180,7 @@ impl MercedesSource {
                 log::line(&format!("mercedes: login key not saved -> {e}"));
             }
         }
-        link.access = Some(Access::new(
-            tokens.access.clone(),
-            tokens.expires_in_s,
-            now,
-        ));
+        link.access = Some(Access::new(tokens.access.clone(), tokens.expires_in_s, now));
         Ok(tokens.access)
     }
 
@@ -357,7 +353,10 @@ mod tests {
         assert_eq!(access, Some(now + Duration::from_secs(14_399)));
         assert!(fresh(now + Duration::from_secs(14_399), now));
         link.renew(Some(Access::new("t".to_owned(), u64::MAX, now)));
-        assert_eq!(link.access.as_ref().map(|a| a.until), Some(now + LONGEST_TOKEN));
+        assert_eq!(
+            link.access.as_ref().map(|a| a.until),
+            Some(now + LONGEST_TOKEN)
+        );
         link.renew(None);
         assert!(link.access.is_none());
     }
