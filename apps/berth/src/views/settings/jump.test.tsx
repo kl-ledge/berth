@@ -19,6 +19,7 @@ test("a widget's own page id resolves to Widgets and its section; any other page
   expect(resolvePage("weather")).toEqual({ page: "widgets", section: "weather" });
   expect(resolvePage("aircraft")).toEqual({ page: "widgets", section: "aircraft" });
   expect(resolvePage("lol")).toEqual({ page: "widgets", section: "lol" });
+  expect(resolvePage("mercedes")).toEqual({ page: "widgets", section: "mercedes" });
   expect(resolvePage("widgets")).toEqual({ page: "widgets", section: undefined });
   expect(resolvePage("dock")).toEqual({ page: "dock", section: undefined });
 });

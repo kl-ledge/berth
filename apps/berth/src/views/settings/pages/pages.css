@@ -229,3 +229,26 @@
   background: var(--at-pane);
   border: 1px solid var(--at-line2);
 }
+
+/* The Mercedes sign-in form: fields stacked in one row, the button at the start. */
+.berth-form {
+  display: grid;
+  gap: 8px;
+}
+
+.berth-form-go {
+  justify-self: start;
+  margin-top: 0;
+}
+
+.berth-form-go[disabled] {
+  opacity: 0.6;
+}
+
+.berth-error {
+  color: var(--danger-text);
+}
+
+.berth-warn {
+  color: var(--warning);
+}

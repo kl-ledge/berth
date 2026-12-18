@@ -52,6 +52,13 @@ export const PARTS: readonly Part[] = [
     configuration: true,
   },
   {
+    page: "mercedes",
+    label: "Mercedes",
+    icon: "M5 17h14M5 17v2h2v-2M17 17v2h2v-2M4 17v-4l2-5a2 2 0 0 1 1.9-1.3h8.2A2 2 0 0 1 18 8l2 5v4M4 13h16M8 15h.01M16 15h.01",
+    keywords: "mercedes voiture batterie charge préchauffage eqa compte",
+    configuration: true,
+  },
+  {
     page: "windows",
     label: "Fenêtres",
     icon: "M3 4h8v16H3zM13 4h8v7h-8zM13 13h8v7h-8z",
