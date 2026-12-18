@@ -38,12 +38,38 @@ Useful commands: `bt mon` (monitors), `bt wins <process>` (windows of a process)
 
 ## Releasing
 
-1. On an up-to-date `main`, run `pnpm release-version <x.y.z>` (above the current version; a `-rc.1` suffix makes a GitHub pre-release).
-2. Read the new section of `CHANGELOG.md` and fix any line that would not make sense to a reader.
-3. Commit `chore: release vX.Y.Z` and get it onto `main`.
-4. `git tag -a vX.Y.Z -m "Berth X.Y.Z"` on that commit, then `git push origin vX.Y.Z`. The tag runs `release.yml`, which checks that it matches `tauri.conf.json`, builds the installer on Windows and publishes the GitHub release.
+1. On an up-to-date `main`, list the features since the previous final release, with the same range and filter `pnpm release-version` uses for the Features section of a final release:
+
+   ```sh
+   git log "$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude 'v*-*')"..HEAD --format=%s | grep '^feat'
+   ```
+
+   If it prints a line, the release presents its features with a video first: see « New features: the video and « Quoi de neuf » » below. If it prints nothing (fixes and chores only), there is no video; go to step 3.
+2. Open a pull request `chore: what's new for vX.Y.Z` with the video, its source and its French notes, and merge it. Its type is `chore`, never `feat`: a `feat:` subject would land in the Features section it presents.
+3. Run `pnpm release-version <x.y.z>` (above the current version; a `-rc.1` suffix makes a GitHub pre-release).
+4. Read the new section of `CHANGELOG.md` and fix any line that would not make sense to a reader. When it has a Features section, check that the French notes of step 2 cover every line of it, and nothing else.
+5. Commit `chore: release vX.Y.Z` and get it onto `main` through a pull request. Its body says either « Features: none, no video » or « Features: yes », with the video's path and the step 2 pull request.
+6. `git tag -a vX.Y.Z -m "Berth X.Y.Z"` on that commit, then `git push origin vX.Y.Z`. The tag runs `release.yml`, which checks that it matches `tauri.conf.json`, builds the installer on Windows and publishes the GitHub release.
 
 Never edit a version by hand: `pnpm release-version --check` (in CI) fails when the files disagree.
+
+### New features: the video and « Quoi de neuf »
+
+A final release with at least one `feat:` commit since the previous final `v*` tag (a non-empty Features section in what `pnpm release-version` writes) ships a short motion-design video of the new features. The first time Berth starts after that version is installed, a « Quoi de neuf » window lists the features and plays the video.
+
+**The window is not built yet.** Its behaviour is fixed in [`docs/superpowers/specs/2026-12-18-whats-new-design.md`](docs/superpowers/specs/2026-12-18-whats-new-design.md); a plan and a mockup come before the code. Until it ships, a feature release still prepares the video and the notes below, so the window finds them on its first release.
+
+- **Which releases.** Final releases with features. Fix-only and chore-only releases have none. A `-rc` pre-release does not need one: it is not on the update feed (no `latest.json`, ADR 0014) and is installed by hand. The final release that follows needs it, covering everything since the previous final tag, as its CHANGELOG section does. A `chore: what's new` pull request may land before the `-rc`, so the candidate carries it.
+- **Length and content.** 15 to 45 seconds, one scene per feature, in the order of the Features section. No narration and no audio track. On-screen text in French, like every string a person sees. It shows the real UI: the built views (`pnpm --filter @berth/app build`) or a motion mockup in the style of `docs/mockups/motion-menus/` (same tokens, same durations and curves as `Spec.dc.html`). Fictional data only: no capture of a real desktop, wallpaper, window title or account (see the captures rule in `AGENTS.md`).
+- **Format and budget.** WebM, VP9, 1280×720, 30 fps, no audio, **3 MB at most**. The file is embedded in `berth.exe` with the rest of the views, so it weighs on the installer and on every update download. WebM/VP9 plays in WebView2 without the Windows media codecs, which N editions lack.
+- **How it is made.** Playwright, already a dev dependency, records the scene (`recordVideo`); a render script `tools/render/whats-new.cjs <x.y.z>` is to write with the first video, next to the other renderers (Node 22, `pnpm exec playwright install chromium` once). Fonts come from the built app, offline, as `tools/render/mockup.cjs` does. Re-encoding to VP9 within the budget may use `ffmpeg` on the machine that renders; it is not a repository dependency.
+- **Where it lives.**
+  - Source: `docs/mockups/whats-new/<x.y.z>/` — the scene page(s) and a `README.md` with the command that renders it. Rendered frames stay local (`.gitignore` keeps images under `docs/` out of git).
+  - Output: `apps/berth/public/whats-new/<x.y.z>.webm`, copied by Vite into `dist/` and served from `'self'`; the CSP already allows it, and nothing is streamed (the webview has no network).
+  - Notes: `apps/berth/public/whats-new/<x.y.z>.json` — `{ "version": "<x.y.z>", "video": "<x.y.z>.webm", "features": [{ "title": "…", "text": "…" }] }`, in French, one entry per line of the Features section, rewritten for a reader (the CHANGELOG stays English).
+  - Naming: the version without `v`, as in `tauri.conf.json`.
+- **One video in the bundle.** A new feature release deletes the previous `.webm` from `apps/berth/public/whats-new/` (its source and git history keep it) and keeps every `.json`, which are small. A fix-only release changes nothing there.
+- **Check before the pull request.** The file plays in Chromium, lasts 15–45 s, is under 3 MB (`stat -c %s`), and its text has no typo. Say in the pull request how it was rendered.
 
 ## Pull requests
 
