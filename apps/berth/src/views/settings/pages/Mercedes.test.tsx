@@ -89,6 +89,16 @@ test("shows_account_when_active", () => {
   expect(callsTo("mercedes_sign_out")).toEqual([undefined]);
 });
 
+test("shows_sign_out_error_once_signed_out", async () => {
+  invoke.mockRejectedValueOnce("La clé de connexion n'a pas pu être effacée.");
+  const { rerender } = show(active);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Se déconnecter" }));
+  });
+  rerender(<Mercedes settings={settingsWith({ mercedes: signedOut })} widget={undefined} />);
+  expect(screen.getByRole("alert").textContent).toBe("La clé de connexion n'a pas pu être effacée.");
+});
+
 test("car_row_only_with_two_cars", () => {
   const { rerender } = show(active);
   expect(screen.queryByRole("group", { name: "Voiture" })).toBeNull();

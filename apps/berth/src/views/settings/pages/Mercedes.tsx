@@ -15,7 +15,7 @@ function messageOf(error: unknown): string {
  * The sign-in form. The password lives only in the field while typing and is emptied as soon as the
  * call settles, whatever the outcome; it is never kept in state, logged or sent anywhere else.
  */
-function SignIn({ mercedes }: { mercedes: MercedesSettingsView }) {
+function SignIn({ mercedes, notice }: { mercedes: MercedesSettingsView; notice: string | null }) {
   const emailId = useId();
   const passwordId = useId();
   const password = useRef<HTMLInputElement>(null);
@@ -69,9 +69,9 @@ function SignIn({ mercedes }: { mercedes: MercedesSettingsView }) {
         placeholder="Mot de passe"
         aria-label="Mot de passe"
       />
-      {error && (
+      {(error ?? notice) && (
         <p className="berth-row-desc berth-error" role="alert">
-          {error}
+          {error ?? notice}
         </p>
       )}
       <button type="submit" className="berth-accent-button berth-form-go" disabled={busy}>
@@ -81,8 +81,19 @@ function SignIn({ mercedes }: { mercedes: MercedesSettingsView }) {
   );
 }
 
-/** The signed-in rows: the account, the reading's age, and the car when the account has several. */
-function Account({ mercedes, widget }: { mercedes: MercedesSettingsView; widget: unknown }) {
+/**
+ * The signed-in rows: the account, the reading's age, and the car when the account has several.
+ * `onSignOutError` gets the French message of a sign-out that left the key in the Credential Manager.
+ */
+function Account({
+  mercedes,
+  widget,
+  onSignOutError,
+}: {
+  mercedes: MercedesSettingsView;
+  widget: unknown;
+  onSignOutError: (message: string) => void;
+}) {
   const data = parseMercedes(widget);
   const carName = mercedes.cars.find((car) => car.fin === mercedes.car)?.name;
   const account = [mercedes.email, carName].filter(Boolean).join(" · ");
@@ -94,7 +105,16 @@ function Account({ mercedes, widget }: { mercedes: MercedesSettingsView; widget:
           <span className="berth-row-label">Compte Mercedes me</span>
           <span className="berth-row-desc">{account}</span>
         </span>
-        <button type="button" className="berth-small" onClick={() => send("mercedes_sign_out", intents.mercedesSignOut())}>
+        <button
+          type="button"
+          className="berth-small"
+          onClick={() => {
+            intents.mercedesSignOut().catch((reason: unknown) => {
+              console.error("mercedes_sign_out failed", reason);
+              if (typeof reason === "string" && reason.trim()) onSignOutError(reason);
+            });
+          }}
+        >
           Se déconnecter
         </button>
       </div>
@@ -134,10 +154,16 @@ function Account({ mercedes, widget }: { mercedes: MercedesSettingsView; widget:
  */
 export function Mercedes({ settings, widget, target = false }: { settings: SettingsView; widget: unknown; target?: boolean }) {
   const mercedes = settings.mercedes;
+  // A failed sign-out still signs out, so its message is shown above the sign-in form that replaces the account.
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   return (
     <WidgetSection kind="mercedes" title="Mercedes" subtitle="La batterie et la charge de ta voiture, lues sur le service Mercedes me.">
       <Group target={target}>
-        {mercedes.session === "active" ? <Account mercedes={mercedes} widget={widget} /> : <SignIn mercedes={mercedes} />}
+        {mercedes.session === "active" ? (
+          <Account mercedes={mercedes} widget={widget} onSignOutError={setSignOutError} />
+        ) : (
+          <SignIn mercedes={mercedes} notice={signOutError} />
+        )}
       </Group>
       <p className="berth-caption">
         Le mot de passe n'est pas gardé. Seule une clé de connexion reste, dans le Gestionnaire d'identifiants de Windows. Seul le préchauffage est
