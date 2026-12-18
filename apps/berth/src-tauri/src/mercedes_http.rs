@@ -41,6 +41,9 @@ const DEFAULT_APP_VERSION: &str = "1.73.0";
 const FORM: &str = "application/x-www-form-urlencoded";
 /// The script's deadline, per request.
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// The biggest answer read. The login pages and `/v2/vehicles` are tens of KiB;
+/// the timeout bounds the time an answer takes, not its size.
+const MAX_BODY: usize = 2 * 1024 * 1024;
 
 /// Why a token refresh or a read with the access token failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -268,9 +271,10 @@ struct Answer {
 }
 
 /// Sends `request` and logs `mercedes: <step> -> HTTP <status>`, or the error
-/// without its URL. `None` when no whole answer came.
+/// without its URL. `None` when no whole answer came, or when it is over
+/// [`MAX_BODY`].
 async fn send(step: &str, request: RequestBuilder) -> Option<Answer> {
-    let response = match request.send().await {
+    let mut response = match request.send().await {
         Ok(response) => response,
         Err(e) => {
             log::line(&format!("mercedes: {step} -> {}", e.without_url()));
@@ -285,18 +289,48 @@ async fn send(step: &str, request: RequestBuilder) -> Option<Answer> {
         .get(LOCATION)
         .and_then(|value| value.to_str().ok())
         .map(str::to_owned);
-    match response.text().await {
-        Ok(body) => Some(Answer {
-            status,
-            url,
-            location,
-            body,
-        }),
-        Err(e) => {
-            log::line(&format!("mercedes: {step} answer -> {}", e.without_url()));
-            None
+    let too_large = || log::line(&format!("mercedes: {step} -> answer too large"));
+    if declared_too_large(response.content_length(), MAX_BODY) {
+        too_large();
+        return None;
+    }
+    let mut body = Vec::new();
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                if !append_capped(&mut body, &chunk, MAX_BODY) {
+                    too_large();
+                    return None;
+                }
+            }
+            Ok(None) => break,
+            Err(e) => {
+                log::line(&format!("mercedes: {step} answer -> {}", e.without_url()));
+                return None;
+            }
         }
     }
+    Some(Answer {
+        status,
+        url,
+        location,
+        body: String::from_utf8_lossy(&body).into_owned(),
+    })
+}
+
+/// Whether a declared `Content-Length` is over `max`.
+fn declared_too_large(length: Option<u64>, max: usize) -> bool {
+    length.is_some_and(|n| n > u64::try_from(max).unwrap_or(u64::MAX))
+}
+
+/// Appends `chunk` to `body` if the whole stays within `max`; false, and
+/// `body` unchanged, otherwise.
+fn append_capped(body: &mut Vec<u8>, chunk: &[u8], max: usize) -> bool {
+    if body.len() + chunk.len() > max {
+        return false;
+    }
+    body.extend_from_slice(chunk);
+    true
 }
 
 /// The error of a refresh answered with `status`.
@@ -449,5 +483,22 @@ mod tests {
             form(&[("redirect_uri", "rismycar://login-callback"), ("a", "b c")]),
             "redirect_uri=rismycar%3A%2F%2Flogin-callback&a=b+c"
         );
+    }
+
+    #[test]
+    fn an_answer_may_fill_the_cap_but_not_pass_it() {
+        let mut body = Vec::new();
+        assert!(append_capped(&mut body, b"abc", 5));
+        assert!(append_capped(&mut body, b"de", 5));
+        assert!(!append_capped(&mut body, b"f", 5));
+        assert_eq!(body, b"abcde");
+    }
+
+    #[test]
+    fn a_declared_length_over_the_cap_is_refused_before_reading() {
+        assert!(!declared_too_large(None, 5));
+        assert!(!declared_too_large(Some(5), 5));
+        assert!(declared_too_large(Some(6), 5));
+        assert!(declared_too_large(Some(u64::MAX), MAX_BODY));
     }
 }
