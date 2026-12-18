@@ -6,8 +6,14 @@ use super::wire::{fields, Field, Value, WireError};
 const COMMAND_STATUS: u32 = 17;
 /// The push field of a pending-request notice.
 const PENDING_REQUEST: u32 = 18;
+/// The push field of the account's assigned vehicles.
+const ASSIGNED_VEHICLES: u32 = 19;
+/// The push field of a data change event.
+const DATA_CHANGE: u32 = 21;
 /// The push field of a vehicle status update.
 const VEHICLE_STATUS: u32 = 24;
+/// The push field of a command capabilities update.
+const CAPABILITIES: u32 = 27;
 
 /// Command state: the car finished the command.
 pub const COMMAND_FINISHED: i64 = 5;
@@ -33,6 +39,18 @@ pub enum Push {
     },
     /// The server asks for the pending commands.
     PendingRequest,
+    /// The account's vehicles, to acknowledge.
+    AssignedVehicles,
+    /// A data change event, to acknowledge with `sequence`.
+    DataChange {
+        /// Sequence number to acknowledge.
+        sequence: i32,
+    },
+    /// The commands a car accepts changed, to acknowledge with `sequence`.
+    Capabilities {
+        /// Sequence number to acknowledge.
+        sequence: i64,
+    },
     /// Any other push, by its field number.
     Other(u32),
 }
@@ -385,6 +403,23 @@ fn command_push(buf: &[u8]) -> Result<Push, WireError> {
     Ok(Push::Command { sequence, statuses })
 }
 
+/// The varint field `number` of `buf`, 0 when absent (proto3's default).
+fn sequence(buf: &[u8], number: u32) -> Result<u64, WireError> {
+    let mut found = 0;
+    for field in fields(buf) {
+        if let Field {
+            number: n,
+            value: Value::Varint(v),
+        } = field?
+        {
+            if n == number {
+                found = v;
+            }
+        }
+    }
+    Ok(found)
+}
+
 /// Decodes one server push frame.
 pub fn decode_push(frame: &[u8]) -> Result<Push, WireError> {
     let mut first = None;
@@ -393,6 +428,19 @@ pub fn decode_push(frame: &[u8]) -> Result<Push, WireError> {
         match (field.number, field.value) {
             (COMMAND_STATUS, Value::Bytes(b)) => return command_push(b),
             (PENDING_REQUEST, Value::Bytes(_)) => return Ok(Push::PendingRequest),
+            (ASSIGNED_VEHICLES, Value::Bytes(_)) => return Ok(Push::AssignedVehicles),
+            // `DataChangeEvent.sequence_number` is field 3, an int32.
+            (DATA_CHANGE, Value::Bytes(b)) => {
+                return Ok(Push::DataChange {
+                    sequence: sequence(b, 3)? as i32,
+                })
+            }
+            // `CommandCapabilitiesUpdate.sequence_number` is field 1, an int64.
+            (CAPABILITIES, Value::Bytes(b)) => {
+                return Ok(Push::Capabilities {
+                    sequence: sequence(b, 1)? as i64,
+                })
+            }
             (VEHICLE_STATUS, Value::Bytes(b)) => return status_push(b),
             (number, _) => {
                 first.get_or_insert(number);
@@ -552,6 +600,22 @@ pub(crate) mod tests {
                 value: 55,
                 at_ms: None
             })
+        );
+    }
+
+    #[test]
+    fn acknowledged_pushes_decode() {
+        assert_eq!(
+            decode_push(&hex(include_str!("fixtures/assigned_vehicles.hex"))),
+            Ok(Push::AssignedVehicles)
+        );
+        assert_eq!(
+            decode_push(&hex(include_str!("fixtures/data_change_5.hex"))),
+            Ok(Push::DataChange { sequence: 5 })
+        );
+        assert_eq!(
+            decode_push(&hex(include_str!("fixtures/capabilities_update_6.hex"))),
+            Ok(Push::Capabilities { sequence: 6 })
         );
     }
 

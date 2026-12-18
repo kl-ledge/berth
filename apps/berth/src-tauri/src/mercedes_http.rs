@@ -29,6 +29,7 @@ use reqwest::{Client, RequestBuilder, Url};
 use serde::Deserialize;
 use uuid::Uuid;
 
+pub(crate) use self::headers::websocket_headers;
 use self::headers::{api_headers, app_headers, put};
 use self::sign_in::Flow;
 use crate::log;
@@ -44,6 +45,13 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 /// The biggest answer read. The login pages and `/v2/vehicles` are tens of KiB;
 /// the timeout bounds the time an answer takes, not its size.
 const MAX_BODY: usize = 2 * 1024 * 1024;
+
+/// Berth's session id, one per process, sent as `X-SessionId` by the HTTP
+/// calls and the websocket, as the script sent one for its whole run.
+pub(crate) fn session_id() -> &'static str {
+    static SESSION: OnceLock<String> = OnceLock::new();
+    SESSION.get_or_init(|| Uuid::new_v4().to_string())
+}
 
 /// Why a token refresh or a read with the access token failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,8 +79,8 @@ pub struct MercedesHttp {
 }
 
 impl MercedesHttp {
-    /// Builds the client, with a 30 s deadline per request, and new session
-    /// and device ids. A client that cannot be built is logged.
+    /// Builds the client, with a 30 s deadline per request, the process's
+    /// session id and a new device id. A client that cannot be built is logged.
     pub fn new() -> MercedesHttp {
         let client = Client::builder()
             .timeout(TIMEOUT)
@@ -81,7 +89,7 @@ impl MercedesHttp {
             .ok();
         MercedesHttp {
             client,
-            session: Uuid::new_v4().to_string(),
+            session: session_id().to_owned(),
             device: Uuid::new_v4().to_string(),
             version: OnceLock::new(),
         }

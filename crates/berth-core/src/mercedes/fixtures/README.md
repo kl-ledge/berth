@@ -16,6 +16,9 @@ Server pushes (`PushMessage`):
 | `cmd_finished.hex` | the same, sequence 3, state 5 (FINISHED) |
 | `cmd_failed.hex` | the same, sequence 4, state 6 (FAILED), one error with code `RIS_COULD_NOT_SEND_COMMAND` |
 | `pending_request.hex` | field 18, an empty `apptwin_pending_command_request` |
+| `assigned_vehicles.hex` | field 19, `assigned_vehicles` with the VIN |
+| `data_change_5.hex` | field 21, `data_change_event`: one scope with the VIN, tracking_id `t`, sequence 5 (field 3; field 1 is the scopes) |
+| `capabilities_update_6.hex` | field 27, `command_capabilities_update`: sequence 6, the FIN, full_update true, no capability |
 
 Client messages (`ClientMessage`) Berth must produce byte for byte:
 
@@ -26,3 +29,6 @@ Client messages (`ClientMessage`) Berth must produce byte for byte:
 | `ack_status_7.hex` | acknowledge_vehicle_status_updates { sequence_number: 7 } |
 | `ack_command_3.hex` | acknowledge_apptwin_command_status_update_by_vin { sequence_number: 3 } |
 | `pending_response.hex` | an empty apptwin_pending_commands_response (`aa0100`, what mbapi2020 sends) |
+| `ack_assigned_vehicles.hex` | an empty acknowledge_assigned_vehicles (`ba0100`, what mbapi2020 sends) |
+| `ack_data_change_5.hex` | acknowledge_data_change_event { sequence_number: 5 } |
+| `ack_capabilities_6.hex` | acknowledge_command_capabilities_update { sequence_number: 6 } |

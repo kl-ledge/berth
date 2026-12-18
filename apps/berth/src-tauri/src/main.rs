@@ -38,6 +38,8 @@ mod menu;
     reason = "the Mercedes source and settings commands are its callers"
 )]
 mod mercedes_http;
+#[expect(dead_code, reason = "the Mercedes source is its caller")]
+mod mercedes_socket;
 mod motion;
 mod panel;
 mod pill;

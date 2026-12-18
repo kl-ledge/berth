@@ -63,6 +63,30 @@ pub(super) fn api_headers(token: &str, version: &str, session: &str) -> HeaderMa
     headers
 }
 
+/// The headers of the app's websocket handshake: the access token `token` raw,
+/// without « Bearer », and `session` twice (mbapi2020's
+/// `_websocket_connection_headers` and `apply_websocket_headers`).
+pub(crate) fn websocket_headers(token: &str, version: &str, session: &str) -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    if let Ok(mut raw) = HeaderValue::from_str(token) {
+        raw.set_sensitive(true);
+        headers.insert(AUTHORIZATION, raw);
+    }
+    put(&mut headers, "app-session-id", session);
+    put(&mut headers, "output-format", "PROTO");
+    put(&mut headers, "x-sessionid", session);
+    let tracking = Uuid::new_v4().to_string().to_uppercase();
+    put(&mut headers, "x-trackingid", &tracking);
+    put(&mut headers, "ris-os-name", OS_NAME);
+    put(&mut headers, "ris-os-version", OS_VERSION);
+    put(&mut headers, "ris-sdk-version", SDK_VERSION);
+    put(&mut headers, "x-locale", "de-DE");
+    put(&mut headers, "x-applicationname", APP_NAME);
+    put(&mut headers, "ris-application-version", version);
+    put(&mut headers, "user-agent", APP_UA);
+    headers
+}
+
 /// The headers of the login page's own calls, as mobile Safari sends them.
 pub(super) fn safari_headers(accept: &str, referer: bool) -> HeaderMap {
     let mut headers = HeaderMap::new();
@@ -97,6 +121,25 @@ mod tests {
         assert_eq!(headers["ris-os-name"], "ios");
         assert_eq!(headers["ris-sdk-version"], "4.20.1");
         assert_eq!(headers["x-applicationname"], "mycar-store-ece");
+    }
+
+    #[test]
+    fn websocket_headers_carry_the_raw_token_and_one_session() {
+        let headers = websocket_headers("t", "1.73.0", "session");
+        let auth: Vec<_> = headers.get_all("authorization").iter().collect();
+        assert_eq!(auth, ["t"]);
+        assert!(headers["authorization"].is_sensitive());
+        assert_eq!(headers["app-session-id"], "session");
+        assert_eq!(headers["x-sessionid"], "session");
+        assert_eq!(headers["output-format"], "PROTO");
+        assert_eq!(headers["x-locale"], "de-DE");
+        assert_eq!(headers["ris-application-version"], "1.73.0");
+        assert_eq!(
+            headers["user-agent"],
+            "Mercedes-Benz/3044 CFNetwork/3860.400.22 Darwin/25.3.0"
+        );
+        let tracking = headers["x-trackingid"].to_str().unwrap();
+        assert_eq!(tracking, tracking.to_uppercase());
     }
 
     #[test]

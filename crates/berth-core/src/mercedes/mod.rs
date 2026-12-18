@@ -19,7 +19,10 @@ pub mod view;
 pub mod wire;
 
 pub use account::{cars, mask_email, mask_id, preheat_available, MercedesCar};
-pub use client::{ack_command, ack_status, pending_response, start_preheat, stop_preheat};
+pub use client::{
+    ack_assigned_vehicles, ack_capabilities, ack_command, ack_data_change, ack_status,
+    pending_response, start_preheat, stop_preheat,
+};
 pub use login::{
     authorize_query, code_from_location, pass_step, resume_from_url, tokens, PassStep, Pkce,
     SignInError, Tokens,

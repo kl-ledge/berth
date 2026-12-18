@@ -8,8 +8,14 @@ const COMMAND_REQUEST: u32 = 3;
 const ACK_COMMAND: u32 = 19;
 /// `ClientMessage` field: the answer to a pending-request push.
 const PENDING_RESPONSE: u32 = 21;
+/// `ClientMessage` field: acknowledges the assigned-vehicles push.
+const ACK_ASSIGNED_VEHICLES: u32 = 23;
+/// `ClientMessage` field: acknowledges a data change event.
+const ACK_DATA_CHANGE: u32 = 26;
 /// `ClientMessage` field: acknowledges a vehicle status push.
 const ACK_STATUS: u32 = 28;
+/// `ClientMessage` field: acknowledges a command capabilities update.
+const ACK_CAPABILITIES: u32 = 30;
 
 /// Preconditioning type "now".
 const PRECOND_NOW: u64 = 3;
@@ -61,6 +67,24 @@ pub fn pending_response() -> Vec<u8> {
     out
 }
 
+/// Acknowledges the assigned-vehicles push: an empty message (`ba0100`,
+/// what mbapi2020 sends).
+pub fn ack_assigned_vehicles() -> Vec<u8> {
+    let mut out = Vec::new();
+    put_bytes_field(&mut out, ACK_ASSIGNED_VEHICLES, &[]);
+    out
+}
+
+/// Acknowledges a data change event by its sequence number.
+pub fn ack_data_change(sequence: i32) -> Vec<u8> {
+    ack(ACK_DATA_CHANGE, i64::from(sequence) as u64)
+}
+
+/// Acknowledges a command capabilities update by its sequence number.
+pub fn ack_capabilities(sequence: i64) -> Vec<u8> {
+    ack(ACK_CAPABILITIES, sequence as u64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -88,6 +112,22 @@ mod tests {
         assert_eq!(
             pending_response(),
             hex(include_str!("fixtures/pending_response.hex"))
+        );
+    }
+
+    #[test]
+    fn other_acknowledgements_match_fixtures() {
+        assert_eq!(
+            ack_assigned_vehicles(),
+            hex(include_str!("fixtures/ack_assigned_vehicles.hex"))
+        );
+        assert_eq!(
+            ack_data_change(5),
+            hex(include_str!("fixtures/ack_data_change_5.hex"))
+        );
+        assert_eq!(
+            ack_capabilities(6),
+            hex(include_str!("fixtures/ack_capabilities_6.hex"))
         );
     }
 }
