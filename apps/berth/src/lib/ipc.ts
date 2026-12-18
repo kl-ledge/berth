@@ -254,6 +254,8 @@ export const intents = {
   mediaCommand: (action: MediaCommand) => invoke<void>("media_command", { action }),
   /** The cover with id `id` as a data URL; `null` once another cover is current. */
   mediaArt: (id: string) => invoke<string | null>("media_art", { id }),
+  /** Sends action `name` of the bar widget of kind `kind` to the widget's source (its `bar_action`). */
+  barWidgetAction: (kind: string, name: string, payload: unknown) => invoke<unknown>("bar_widget_action", { kind, name, payload }),
   /** Sends action `name` of tile `tile`, a widget of kind `kind`, to the widget's source. */
   widgetAction: (kind: string, tile: number, name: string, payload: unknown) => invoke<unknown>("widget_action", { kind, tile, name, payload }),
   /**

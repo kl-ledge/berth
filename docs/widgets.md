@@ -113,6 +113,8 @@ void actions.send("open", { id: 42 });
 
 To show an image the source holds (a game icon), do not fetch it yourself: `useSourceImage(id, retryKey?)` (`src/useSourceImage.ts`) calls the source's `image` action with `{ id }` when the id changes and returns the `data:` URL it answers, or `null` while it is fetched or when there is none (a failed `send` included). Each hook instance asks for itself. While the answer is `null`, a change of `retryKey` asks again, so an icon the source lacked shows once it has it; a URL already resolved is not asked again. The source implements `image` and returns a `data:` string; the `lol` tile uses it for champion icons.
 
+A widget in the top bar has no tile, so `send` is refused there. Its entries in the bar menu (`barMenu`) go instead through `bar_widget_action`: choosing one closes the menu and sends `(kind, action, payload)` to `Source::bar_action` for your kind, with no tile id; a failure is logged.
+
 ## Size and grid contract
 
 - A tile is `small` (1 x 1 cell, 142 x 150 px), `wide` (2 x 1) or `large` (2 x 2), at 100 % scale. Wrap your content in `<Tile size={size}>`: it sets the dimensions, radius and surface.
