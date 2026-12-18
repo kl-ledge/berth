@@ -154,7 +154,7 @@ Un relevé est aussi lancé dès qu'une tuile apparaît, si le dernier date de p
 
 - renouvellement refusé (400, 401, 403) : effacer le secret, publier l'état `reauth` et l'écrire dans le cache avec les dernières valeurs, pour qu'après un redémarrage la tuile montre toujours « Reconnecte-toi » et non « Pas connecté » ; plus de relevé jusqu'à une nouvelle connexion. La page des réglages montre alors le formulaire de connexion, l'e-mail déjà rempli, avec au-dessus, en ambre : « Mercedes a refusé la connexion enregistrée. Reconnecte-toi. » (choix du rédacteur) ;
 - 429 : doubler l'attente, jusqu'à 60 minutes, puis revenir à 5 minutes après un succès ;
-- réseau, délai dépassé, message illisible : garder le dernier relevé, réessayer au tour suivant ; journal masqué.
+- réseau, délai dépassé, message illisible : garder le dernier relevé, réessayer au tour suivant sans changer l'attente en cours (5 minutes, ou celle qu'un 429 a doublée : seul un succès la ramène à 5 minutes) ; journal masqué.
 
 La version de l'app envoyée dans les en-têtes est 1.73.0 par défaut. Au premier relevé de chaque démarrage, lire `/v1/config` : si `forceUpdate.status` vaut `FORCE` ou `INFORM_ALWAYS`, prendre la version publiée sur l'App Store comme le fait mbapi2020 (`AppVersionManager`). Sans cela, Mercedes peut refuser une version trop ancienne.
 

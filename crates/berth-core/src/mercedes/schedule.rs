@@ -19,10 +19,12 @@ pub enum Outcome {
 }
 
 /// The pause before the next read. Throttling doubles the pause, up to
-/// [`MAX_BACKOFF`]; anything else returns to [`READ_EVERY`].
+/// [`MAX_BACKOFF`]; only a read that worked returns to [`READ_EVERY`], so a
+/// failure between two 429 keeps the longer pause (spec, « Relevé »).
 pub fn next_delay(outcome: Outcome, previous: Duration) -> Duration {
     match outcome {
-        Outcome::Ok | Outcome::Failed => READ_EVERY,
+        Outcome::Ok => READ_EVERY,
+        Outcome::Failed => previous.max(READ_EVERY),
         Outcome::Throttled => (previous.max(READ_EVERY) * 2).min(MAX_BACKOFF),
     }
 }
@@ -41,6 +43,12 @@ mod tests {
         assert_eq!(next_delay(Outcome::Throttled, min(5)), min(10));
         assert_eq!(next_delay(Outcome::Throttled, min(40)), min(60));
         assert_eq!(next_delay(Outcome::Throttled, min(60)), min(60));
-        assert_eq!(next_delay(Outcome::Failed, min(40)), min(5));
+        assert_eq!(next_delay(Outcome::Failed, min(5)), min(5));
+    }
+
+    #[test]
+    fn a_failure_keeps_the_backed_off_delay() {
+        assert_eq!(next_delay(Outcome::Failed, min(40)), min(40));
+        assert_eq!(next_delay(Outcome::Ok, min(40)), min(5));
     }
 }
