@@ -41,6 +41,8 @@ mod clipboard;
 #[cfg(windows)]
 mod com;
 #[cfg(windows)]
+pub mod credentials;
+#[cfg(windows)]
 mod desktop_layer;
 #[cfg(windows)]
 mod drag;
