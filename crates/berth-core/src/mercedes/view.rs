@@ -187,6 +187,9 @@ fn preheat(car: &CarUpdate) -> Option<Preheat> {
     }
 }
 
+/// The minutes of a day: an end of charge at or past it is not a time.
+const MINUTES_PER_DAY: i64 = 24 * 60;
+
 /// Builds the view of a car state.
 pub fn view(state: &CarState, ctx: &ViewContext) -> MercedesView {
     let car = &state.car;
@@ -194,7 +197,7 @@ pub fn view(state: &CarState, ctx: &ViewContext) -> MercedesView {
     let charging = charge == Some(Charge::Charging);
     let end_time = car
         .end_of_charge_minutes
-        .filter(|_| charging)
+        .filter(|m| charging && (0..MINUTES_PER_DAY).contains(m))
         .map(|m| format!("{:02}:{:02}", m / 60, m % 60));
     let end_day = end_time.is_some()
         && car
@@ -367,6 +370,23 @@ mod tests {
         assert_eq!(view(&s, &c).preheat, Some(Preheat::Sending));
         c.preheat_override = None;
         assert_eq!(view(&s, &c).preheat, Some(Preheat::On));
+    }
+
+    #[test]
+    fn an_end_time_outside_the_day_is_not_shown() {
+        for (minutes, shown) in [
+            (0, Some("00:00")),
+            (1439, Some("23:59")),
+            (1440, None),
+            (-1, None),
+            (i64::MAX, None),
+        ] {
+            let mut s = state(&[CHARGING]);
+            s.car.end_of_charge_minutes = Some(minutes);
+            let v = view(&s, &ctx(2));
+            assert_eq!(v.end_time.as_deref(), shown, "{minutes}");
+            assert_eq!(v.end_day, shown.is_some(), "{minutes}");
+        }
     }
 
     #[test]

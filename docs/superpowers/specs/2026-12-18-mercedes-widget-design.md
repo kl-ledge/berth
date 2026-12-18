@@ -45,7 +45,7 @@ Valeurs lues ce matin-là, à 08:49, voiture en charge au travail (field number 
 | `vehicle_data_connection_state` | 248 | 1 = connectée |
 | `position_lat`, `position_long`, `position_heading` | 165, 166, 164 | présents. Berth ne les lit pas (voir « À éviter absolument ») |
 
-Chaque attribut porte son propre horodatage (secondes et nanosecondes), et un statut quand la valeur manque. La correspondance numéro → nom vient du `FileDescriptorProto` embarqué dans `custom_components/mbapi2020/proto/vehicle_events_pb2.py` (lu sans exécuter le fichier : `ast.literal_eval` de l'argument d'`AddSerializedFile`, puis `descriptor_pb2.FileDescriptorProto.ParseFromString`).
+Chaque attribut porte son propre horodatage (secondes et nanosecondes), et un statut quand la valeur manque. Un attribut dont le statut n'est pas `VALID` (0 ; 1 `NOT_RECEIVED`, 3 `INVALID`, 4 `NOT_AVAILABLE`) est lu comme absent, et non comme 0 : une mise à jour partielle garde alors la dernière valeur. La correspondance numéro → nom vient du `FileDescriptorProto` embarqué dans `custom_components/mbapi2020/proto/vehicle_events_pb2.py` (lu sans exécuter le fichier : `ast.literal_eval` de l'argument d'`AddSerializedFile`, puis `descriptor_pb2.FileDescriptorProto.ParseFromString`).
 
 ## Buts
 
@@ -180,7 +180,7 @@ Une valeur JSON, un état d'affichage :
 - `soc` : pourcentage entier ;
 - `charge` : `charging` | `done` | `paused` | `plugged` | `unplugged` | `error` | `null` ;
 - `powerKw` : nombre, seulement en charge ;
-- `endTime` : « HH:MM », seulement en charge ; `endDay` si la fin tombe un autre jour (champ 95), affiché « Pleine demain à HH:MM » (choix du rédacteur) ;
+- `endTime` : « HH:MM », seulement en charge et pour 0 à 1439 minutes (au-delà, ni `endTime` ni `endDay`) ; `endDay` si la fin tombe un autre jour (champ 95), affiché « Pleine demain à HH:MM » (choix du rédacteur) ;
 - `rangeKm` : entier ;
 - `limit` : pourcentage, la limite du programme choisi (champ 27, entrée dont le programme vaut le champ 190), à défaut `max_soc` (138), à défaut `null` ;
 - `program` : `standard` | `home` | `work` | `instant` | `null` ;

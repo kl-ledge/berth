@@ -65,7 +65,7 @@ pub struct Measured<T> {
 }
 
 /// What a push says about one car. A field is `None` when the push does not
-/// carry it.
+/// carry it, or carries it with a status other than `VALID`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CarUpdate {
     /// The car's FIN or VIN.
@@ -113,56 +113,82 @@ pub struct CommandStatus {
     pub errors: Vec<String>,
 }
 
+/// `AttributeStatus.VALID`: the only status whose value is the car's.
+/// The others (1 `NOT_RECEIVED`, 3 `INVALID`, 4 `NOT_AVAILABLE`) come with
+/// no value, which proto3 would read as 0.
+const VALID: u64 = 0;
+
 /// An attribute: field 1 holds the value, field 2 the metadata.
 struct Attribute<'a> {
     value: Option<Value<'a>>,
     at_ms: Option<u64>,
+    /// The metadata's status; `None` when it carries none, which is `VALID`.
+    status: Option<u64>,
+}
+
+impl Attribute<'_> {
+    /// Whether the value can be believed: no status, or `VALID`.
+    fn valid(&self) -> bool {
+        self.status.is_none_or(|status| status == VALID)
+    }
 }
 
 fn attribute(buf: &[u8]) -> Result<Attribute<'_>, WireError> {
     let mut attr = Attribute {
         value: None,
         at_ms: None,
+        status: None,
     };
     for field in fields(buf) {
         let field = field?;
         match (field.number, field.value) {
             (1, value) => attr.value = Some(value),
-            (2, Value::Bytes(meta)) => attr.at_ms = timestamp_ms(meta)?,
+            (2, Value::Bytes(meta)) => (attr.at_ms, attr.status) = metadata(meta)?,
             _ => {}
         }
     }
     Ok(attr)
 }
 
-/// Metadata `{1 timestamp {1 seconds, 2 nanos}}` as milliseconds.
-fn timestamp_ms(meta: &[u8]) -> Result<Option<u64>, WireError> {
+/// Metadata `{1 timestamp {1 seconds, 2 nanos}, 2 status}`: the timestamp
+/// as milliseconds, and the status.
+fn metadata(meta: &[u8]) -> Result<(Option<u64>, Option<u64>), WireError> {
+    let (mut at_ms, mut status) = (None, None);
     for field in fields(meta) {
-        if let Field {
-            number: 1,
-            value: Value::Bytes(timestamp),
-        } = field?
-        {
-            let (mut seconds, mut nanos) = (0, 0);
-            for part in fields(timestamp) {
-                match part? {
-                    Field {
-                        number: 1,
-                        value: Value::Varint(v),
-                    } => seconds = v,
-                    Field {
-                        number: 2,
-                        value: Value::Varint(v),
-                    } => nanos = v,
-                    _ => {}
-                }
-            }
-            return Ok(seconds
-                .checked_mul(1000)
-                .and_then(|ms| ms.checked_add(nanos / 1_000_000)));
+        match field? {
+            Field {
+                number: 1,
+                value: Value::Bytes(timestamp),
+            } => at_ms = timestamp_ms(timestamp)?,
+            Field {
+                number: 2,
+                value: Value::Varint(v),
+            } => status = Some(v),
+            _ => {}
         }
     }
-    Ok(None)
+    Ok((at_ms, status))
+}
+
+/// A `Timestamp {1 seconds, 2 nanos}` as milliseconds.
+fn timestamp_ms(timestamp: &[u8]) -> Result<Option<u64>, WireError> {
+    let (mut seconds, mut nanos) = (0, 0);
+    for part in fields(timestamp) {
+        match part? {
+            Field {
+                number: 1,
+                value: Value::Varint(v),
+            } => seconds = v,
+            Field {
+                number: 2,
+                value: Value::Varint(v),
+            } => nanos = v,
+            _ => {}
+        }
+    }
+    Ok(seconds
+        .checked_mul(1000)
+        .and_then(|ms| ms.checked_add(nanos / 1_000_000)))
 }
 
 fn int(attr: &Attribute) -> i64 {
@@ -235,8 +261,10 @@ fn activation_state(buf: &[u8]) -> Result<Option<bool>, WireError> {
 
 /// The attribute fields `car_update` reads. Any other field, the position
 /// (164, 165, 166) included, is skipped without being parsed.
-const ATTRIBUTES: [u32; 11] = [37, 49, 50, 95, 96, 138, 141, 171, 183, 190, 196];
+const ATTRIBUTES: [u32; 13] = [27, 37, 49, 50, 95, 96, 138, 141, 171, 179, 183, 190, 196];
 
+/// The update of one car. An attribute whose metadata says it has no valid
+/// value is left `None`, so that a partial update keeps the last value.
 fn car_update(buf: &[u8]) -> Result<CarUpdate, WireError> {
     let mut car = CarUpdate::default();
     for field in fields(buf) {
@@ -244,11 +272,14 @@ fn car_update(buf: &[u8]) -> Result<CarUpdate, WireError> {
         match (field.number, field.value) {
             (1, Value::Bytes(id)) => car.id = String::from_utf8_lossy(id).into_owned(),
             (2, Value::Varint(v)) => car.full = v != 0,
-            (27, Value::Bytes(b)) => programs(b, car.programs.get_or_insert_with(Vec::new))?,
-            (179, Value::Bytes(b)) => car.precond_active_state = activation_state(b)?,
             (number, Value::Bytes(b)) if ATTRIBUTES.contains(&number) => {
                 let attr = attribute(b)?;
+                if !attr.valid() {
+                    continue;
+                }
                 match number {
+                    27 => programs(b, car.programs.get_or_insert_with(Vec::new))?,
+                    179 => car.precond_active_state = activation_state(b)?,
                     37 => car.charging_power_kw = Some(double(&attr)),
                     49 => car.charging_active = Some(boolean(&attr)),
                     50 => car.charging_status = Some(int(&attr)),
@@ -601,6 +632,61 @@ pub(crate) mod tests {
                 at_ms: None
             })
         );
+    }
+
+    /// An attribute `{1 value, 2 metadata {2 status}}`, the status left out
+    /// when `None`.
+    fn attribute_with(value: u64, status: Option<u64>) -> Vec<u8> {
+        use crate::mercedes::wire::{put_bytes_field, put_varint_field};
+        let mut attr = Vec::new();
+        put_varint_field(&mut attr, 1, value);
+        if let Some(status) = status {
+            let mut meta = Vec::new();
+            put_varint_field(&mut meta, 2, status);
+            put_bytes_field(&mut attr, 2, &meta);
+        }
+        attr
+    }
+
+    #[test]
+    fn an_attribute_without_a_valid_status_is_absent() {
+        use crate::mercedes::wire::{put_bytes_field, put_varint_field};
+        let mut update = Vec::new();
+        put_bytes_field(&mut update, 1, b"CAR");
+        // soc NOT_AVAILABLE (4), weekday NOT_AVAILABLE, range VALID (0),
+        // max range with no status at all, selected program INVALID (3),
+        // precond_now NOT_RECEIVED (1).
+        put_bytes_field(&mut update, 196, &attribute_with(0, Some(4)));
+        put_bytes_field(&mut update, 95, &attribute_with(0, Some(4)));
+        put_bytes_field(&mut update, 183, &attribute_with(250, Some(0)));
+        put_bytes_field(&mut update, 141, &attribute_with(400, None));
+        put_bytes_field(&mut update, 190, &attribute_with(0, Some(3)));
+        put_bytes_field(&mut update, 171, &attribute_with(0, Some(1)));
+        // charge_programs and precond_state carry their metadata in field 2 too.
+        let mut entry = Vec::new();
+        put_varint_field(&mut entry, 1, 0);
+        put_varint_field(&mut entry, 2, 100);
+        let mut programs = Vec::new();
+        put_bytes_field(&mut programs, 1, &entry);
+        let mut meta = Vec::new();
+        put_varint_field(&mut meta, 2, 4);
+        put_bytes_field(&mut programs, 2, &meta);
+        put_bytes_field(&mut update, 27, &programs);
+        let mut activation = Vec::new();
+        put_varint_field(&mut activation, 1, 1);
+        let mut precond = Vec::new();
+        put_bytes_field(&mut precond, 1, &activation);
+        put_bytes_field(&mut precond, 2, &meta);
+        put_bytes_field(&mut update, 179, &precond);
+        let car = car_update(&update).unwrap();
+        assert_eq!(car.soc, None);
+        assert_eq!(car.end_of_charge_weekday, None);
+        assert_eq!(car.range_km, Some(250));
+        assert_eq!(car.max_range_km, Some(400));
+        assert_eq!(car.selected_program, None);
+        assert_eq!(car.precond_now, None);
+        assert_eq!(car.programs, None);
+        assert_eq!(car.precond_active_state, None);
     }
 
     #[test]
