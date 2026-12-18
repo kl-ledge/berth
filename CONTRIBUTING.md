@@ -69,6 +69,7 @@ A final release with at least one `feat:` commit since the previous final `v*` t
   - Notes: `apps/berth/public/whats-new/<x.y.z>.json` — `{ "version": "<x.y.z>", "video": "<x.y.z>.webm", "features": [{ "title": "…", "text": "…" }] }`, in French, one entry per line of the Features section, rewritten for a reader (the CHANGELOG stays English).
   - Naming: the version without `v`, as in `tauri.conf.json`.
 - **One video in the bundle.** A new feature release deletes the previous `.webm` from `apps/berth/public/whats-new/` (its source and git history keep it) and keeps every `.json`, which are small. A fix-only release changes nothing there.
+- **Not on the GitHub release.** The video ships only inside the app; `release.yml` does not attach it (owner's decision, 2026-12-18).
 - **Check before the pull request.** The file plays in Chromium, lasts 15–45 s, is under 3 MB (`stat -c %s`), and its text has no typo. Say in the pull request how it was rendered.
 
 ## Pull requests

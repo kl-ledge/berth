@@ -48,11 +48,11 @@ Format des notes :
 ## À construire
 
 1. La maquette de la fenêtre (clair et sombre), validée par le propriétaire.
-2. Un plan sous `docs/superpowers/plans/`, avec le champ de réglages (`SETTINGS_VERSION` 17 et son bras de migration), la fonction de décision et ses tests, la fenêtre, sa capability et ses commandes.
+2. Un plan sous `docs/superpowers/plans/`, avec le champ de réglages (`SETTINGS_VERSION` 17 et son bras de migration), la fonction de décision et ses tests, la fenêtre, sa capability et ses commandes, le bouton « Quoi de neuf » de « À propos », et l'attente du plein écran.
 3. `tools/render/whats-new.cjs <x.y.z>` : rendre une scène en WebM avec Playwright (`recordVideo`), à écrire avec la première vidéo.
 
-## Ouvert (au propriétaire)
+## Décidé par le propriétaire (2026-12-18)
 
-- Rouvrir la fenêtre plus tard, par exemple depuis la page « À propos » (« Quoi de neuf »).
-- Joindre aussi la vidéo à la release GitHub (`release.yml`).
-- Différer l'ouverture quand une application est en plein écran au démarrage.
+- **Rouvrir depuis « À propos » : oui.** La page « À propos » des réglages porte un bouton « Quoi de neuf » qui rouvre la fenêtre sur la version installée : ses notes, et sa vidéo si elle est embarquée (le paquet n'en garde qu'une, la plus récente). Sans notes pour la version installée, le bouton montre les dernières notes embarquées. Rouvrir ne change pas la dernière version vue.
+- **Vidéo jointe à la release GitHub : non.** Elle ne vit que dans l'app ; `release.yml` ne change pas.
+- **Plein écran au démarrage : différer.** Quand une application occupe tout un écran au premier plan au moment où la fenêtre devrait s'ouvrir, Berth attend qu'elle quitte le plein écran ou le premier plan, puis ouvre la fenêtre. Berth arrêté entre-temps : la dernière version vue n'a pas été écrite, la fenêtre revient au démarrage suivant. La détection du plein écran est dans `berth-shell` ; la décision d'attendre reste une fonction pure de `berth-core`.
