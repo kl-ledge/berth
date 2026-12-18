@@ -147,6 +147,15 @@ test("choosing a widget entry closes the menu and sends its action", async () =>
   ]);
 });
 
+test("an entry without a payload sends null, which the Rust side can read", async () => {
+  fake.barWidgets = ["fake" as never];
+  barMenu.mockReturnValue([{ label: "Préchauffer", action: "preheat" }]);
+  await renderPanel(FAKE);
+  invoke.mockClear();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Préchauffer" }));
+  expect(sent()).toContainEqual(["bar_widget_action", { kind: "fake", name: "preheat", payload: null }]);
+});
+
 test("a widget entry's glyph is drawn at the row's end, hidden from assistive technology", async () => {
   fake.barWidgets = ["fake" as never];
   barMenu.mockReturnValue([{ label: "Préchauffer", action: "preheat", glyph: "M8 3v18" }]);

@@ -59,7 +59,9 @@ export function BarWidgetMenu({ widget, chosen, data, monitor, ...props }: BarWi
   }
   const choose = (entry: BarMenuEntry) => {
     onClose();
-    send("bar_widget_action", intents.barWidgetAction(widget, entry.action, entry.payload));
+    // A missing payload would leave the command's `payload` argument out, and Rust's
+    // `serde_json::Value` refuses a missing argument: `null` reaches it.
+    send("bar_widget_action", intents.barWidgetAction(widget, entry.action, entry.payload ?? null));
   };
   const remove = () => {
     onClose();
