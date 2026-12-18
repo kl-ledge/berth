@@ -16,6 +16,7 @@ fn main() {
             "media_command",
             "media_art",
             "widget_action",
+            "bar_widget_action",
             "open_settings",
             "close_settings",
             "quit",

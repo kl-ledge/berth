@@ -35,10 +35,9 @@ mod media;
 mod menu;
 #[expect(
     dead_code,
-    reason = "the Mercedes source and settings commands are its callers"
+    reason = "the Mercedes sign-in commands are its other callers"
 )]
 mod mercedes_http;
-#[expect(dead_code, reason = "the Mercedes source is its caller")]
 mod mercedes_socket;
 mod motion;
 mod panel;
@@ -109,6 +108,7 @@ fn main() {
             commands::widgets::media_command,
             commands::widgets::media_art,
             commands::widgets::widget_action,
+            commands::widgets::bar_widget_action,
             commands::menu::open_menu,
             commands::menu::show_menu,
             commands::menu::close_menu,

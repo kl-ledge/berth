@@ -1,4 +1,5 @@
-//! Commands of the desktop tiles: placement, scale, weather and media.
+//! Commands of the desktop tiles: placement, scale, weather and media, and the actions a
+//! widget sends its source from a tile or from the top bar.
 
 use berth_core::appearance::accent::AccentChoice;
 use berth_core::core::Refusal;
@@ -206,4 +207,27 @@ pub async fn widget_action(
     })
     .await
     .map_err(|e| format!("widget action: {e}"))?
+}
+
+/// Routes action `name` of the widget of kind `kind` in the top bar, an entry of its
+/// bar menu, to its source; there is no tile.
+///
+/// # Errors
+///
+/// `no source for <kind>` when the kind has none; otherwise the source's own message.
+/// On success, the JSON value the source answered with.
+#[tauri::command]
+pub async fn bar_widget_action(
+    app: AppHandle,
+    kind: String,
+    name: String,
+    payload: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let sources = app.state::<Sources>();
+        let source = sources::find(&sources.0, &kind).ok_or(format!("no source for {kind}"))?;
+        source.bar_action(&name, payload)
+    })
+    .await
+    .map_err(|e| format!("bar widget action: {e}"))?
 }

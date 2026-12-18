@@ -9,7 +9,8 @@
 //! drop zones, and Windows' own window arrangement (Snap). For the dock's slide: Windows'
 //! animation setting, DWM's frame pace, and moving the plate with its window in one batch. For
 //! the dock's previews: a live DWM thumbnail of another window. For the About page: its web
-//! links, opened in the default browser.
+//! links, opened in the default browser. For the Mercedes widget: its secret in the Credential
+//! Manager and today's local weekday.
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -38,6 +39,8 @@ mod brightness;
 mod click_through;
 #[cfg(windows)]
 mod clipboard;
+#[cfg(windows)]
+mod clock;
 #[cfg(windows)]
 mod com;
 #[cfg(windows)]
@@ -158,6 +161,8 @@ pub use brightness::{BrightnessReading, BrightnessWorker};
 pub use click_through::set_click_through;
 #[cfg(windows)]
 pub use clipboard::set_clipboard_text;
+#[cfg(windows)]
+pub use clock::local_weekday;
 #[cfg(windows)]
 pub use desktop_layer::{hide, make_desktop_tile, place, set_layer, show, show_at, WindowHandle};
 #[cfg(windows)]

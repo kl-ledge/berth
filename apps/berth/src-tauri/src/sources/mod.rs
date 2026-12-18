@@ -12,6 +12,7 @@ mod lol;
 mod lol_image;
 mod lol_link;
 mod lol_refresh;
+mod mercedes;
 mod network;
 mod publisher;
 mod system;
@@ -45,6 +46,25 @@ pub trait Source: Send + Sync + 'static {
         let _ = (tile, name, payload);
         Err("no actions".into())
     }
+
+    /// Handles an action asked from the widget's entry in the top bar's menu,
+    /// with no tile.
+    ///
+    /// # Errors
+    ///
+    /// A message the view logs; the default knows no bar action.
+    ///
+    /// # Returns
+    ///
+    /// The JSON answer; `null` for an action with no result.
+    fn bar_action(
+        &self,
+        name: &str,
+        payload: serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        let _ = (name, payload);
+        Err("no bar actions".into())
+    }
 }
 
 /// The sources Berth runs, one per widget kind that has one.
@@ -54,6 +74,7 @@ pub fn all() -> Vec<Arc<dyn Source>> {
         Arc::new(network::NetworkSource),
         Arc::new(aircraft::AircraftSource),
         Arc::new(lol::LolSource::new()),
+        Arc::new(mercedes::MercedesSource::new()),
         // new-widget: sources
     ]
 }
@@ -146,6 +167,12 @@ mod tests {
         let source = Fake("a");
         let result = source.action(InstanceId(1), "ping", serde_json::json!({}));
         assert_eq!(result, Err("no actions".to_string()));
+    }
+
+    #[test]
+    fn the_default_bar_action_is_refused() {
+        let result = Fake("a").bar_action("ping", serde_json::json!({}));
+        assert_eq!(result, Err("no bar actions".to_string()));
     }
 
     /// The kinds named by the manifests under `packages/widgets/src`, found by
