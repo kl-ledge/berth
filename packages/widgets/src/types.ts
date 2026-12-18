@@ -30,6 +30,8 @@ export interface BarMenuEntry {
   payload?: unknown;
   /** Whether the row is shown but cannot be used. */
   disabled?: boolean;
+  /** An icon at the row's end, in the second ink: one SVG path in a 24 × 24 box, drawn stroked (2). */
+  glyph?: string;
 }
 
 /** Everything the registry needs to know about a widget. */

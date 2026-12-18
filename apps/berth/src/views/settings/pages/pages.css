@@ -236,7 +236,8 @@
   gap: 8px;
 }
 
-.berth-form-go {
+/* `.berth-settings .berth-accent-button` sets a 10 px top margin; the form's gap spaces the button. */
+.berth-settings .berth-form-go {
   justify-self: start;
   margin-top: 0;
 }

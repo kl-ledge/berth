@@ -2,9 +2,11 @@ import type { BarMenuEntry, WidgetManifest } from "../types";
 import { Mercedes } from "./Mercedes";
 import { MercedesBar } from "./MercedesBar";
 import { parseMercedes, type MercedesData } from "./parse";
+import { HEAT } from "./PreheatButton";
 
 /**
- * The preheat entry of the bar menu, in its four looks; none unless the view is ready and
+ * The preheat entry of the bar menu, in its four looks, with the heat icon at its end except while
+ * the command is sent; none unless the view is ready and
  * preheating can be used.
  * @param data - The Mercedes view, `null` until the source publishes.
  * @returns The entries.
@@ -15,11 +17,11 @@ export function mercedesBarMenu(data: MercedesData | null): BarMenuEntry[] {
     case "sending":
       return [{ label: "Envoi à la voiture…", action: "preheat", disabled: true }];
     case "on":
-      return [{ label: "Arrêter le préchauffage", action: "preheat", payload: { on: false } }];
+      return [{ label: "Arrêter le préchauffage", action: "preheat", payload: { on: false }, glyph: HEAT }];
     case "failed":
-      return [{ label: "Réessayer le préchauffage", action: "preheat", payload: { on: true } }];
+      return [{ label: "Réessayer le préchauffage", action: "preheat", payload: { on: true }, glyph: HEAT }];
     default:
-      return [{ label: "Préchauffer", action: "preheat", payload: { on: true } }];
+      return [{ label: "Préchauffer", action: "preheat", payload: { on: true }, glyph: HEAT }];
   }
 }
 

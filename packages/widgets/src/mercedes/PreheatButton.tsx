@@ -3,7 +3,7 @@ import { WidgetActionsContext } from "../actions";
 import type { MercedesPreheat } from "./parse";
 
 /** The heat glyph: three wavy lines, stroked, in a 24 × 24 box. */
-const HEAT = "M8 3c-2 2.5 2 4.5 0 7s2 4.5 0 7M12 5c-2 2.5 2 4.5 0 7s2 4.5 0 7M16 3c-2 2.5 2 4.5 0 7s2 4.5 0 7";
+export const HEAT = "M8 3c-2 2.5 2 4.5 0 7s2 4.5 0 7M12 5c-2 2.5 2 4.5 0 7s2 4.5 0 7M16 3c-2 2.5 2 4.5 0 7s2 4.5 0 7";
 
 /** The button's tooltip and accessible name, per preheat state. */
 const TIPS: Record<MercedesPreheat, string> = {

@@ -8,6 +8,15 @@ import { MenuItem, MenuRule, Popup, type MenuFrame } from "./Popup";
 /** Width of a bar widget's menu, from the mockup. */
 const WIDTH = 260;
 
+/** A widget entry's icon: its path in a 24 × 24 box, stroked in the current colour, at 14 px. */
+function Glyph({ d }: { d: string }) {
+  return (
+    <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d={d} />
+    </svg>
+  );
+}
+
 /** What a {@link BarWidgetMenu} needs. */
 export interface BarWidgetMenuProps extends MenuFrame {
   /** The widget the menu is about, one of the bar's. */
@@ -22,7 +31,7 @@ export interface BarWidgetMenuProps extends MenuFrame {
 
 /**
  * The menu of a widget in the top bar: a header with its icon, its name and its bar hint,
- * then the entries of the widget's own `barMenu` and a rule (choosing one closes the menu and
+ * then the entries of the widget's own `barMenu` (with their icon at the end) and a rule (choosing one closes the menu and
  * sends its action to the widget's source), then « Réglages du widget… » when it has a settings page, « Modifier la barre… », and
  * « Retirer de la barre » in the danger tone. No moves to the left or right: the bar's
  * editor orders the widgets. The settings page opens while the panel still holds the
@@ -64,7 +73,13 @@ export function BarWidgetMenu({ widget, chosen, data, monitor, ...props }: BarWi
       {own.length > 0 ? (
         <>
           {own.map((entry) => (
-            <MenuItem key={entry.action} label={entry.label} disabled={entry.disabled === true} onSelect={() => choose(entry)} />
+            <MenuItem
+              key={entry.action}
+              label={entry.label}
+              icon={entry.glyph === undefined ? undefined : <Glyph d={entry.glyph} />}
+              disabled={entry.disabled === true}
+              onSelect={() => choose(entry)}
+            />
           ))}
           <MenuRule />
         </>

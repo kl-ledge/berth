@@ -189,6 +189,11 @@ button.bb:focus-visible {
   font-size: 12px;
 }
 
+.berth-mi-icon {
+  display: inline-flex;
+  flex: none;
+}
+
 @media (forced-colors: active) {
   button.bb:focus-visible {
     outline-color: Highlight;

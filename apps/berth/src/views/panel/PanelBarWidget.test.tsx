@@ -147,6 +147,16 @@ test("choosing a widget entry closes the menu and sends its action", async () =>
   ]);
 });
 
+test("a widget entry's glyph is drawn at the row's end, hidden from assistive technology", async () => {
+  fake.barWidgets = ["fake" as never];
+  barMenu.mockReturnValue([{ label: "Préchauffer", action: "preheat", glyph: "M8 3v18" }]);
+  await renderPanel(FAKE);
+  const entry = screen.getByRole("menuitem", { name: "Préchauffer" });
+  const icon = entry.querySelector(".berth-mi-icon");
+  expect(icon?.getAttribute("aria-hidden")).toBe("true");
+  expect(icon?.querySelector("path")?.getAttribute("d")).toBe("M8 3v18");
+});
+
 test("a disabled widget entry is aria-disabled and sends nothing", async () => {
   fake.barWidgets = ["fake" as never];
   barMenu.mockReturnValue([{ label: "Préchauffer", action: "preheat", disabled: true }]);

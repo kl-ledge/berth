@@ -7,6 +7,7 @@ import { mercedesManifest } from "./manifest";
 import { Mercedes } from "./Mercedes";
 import { MercedesBar } from "./MercedesBar";
 import type { MercedesData } from "./parse";
+import { HEAT } from "./PreheatButton";
 
 afterEach(cleanup);
 
@@ -324,11 +325,15 @@ describe("manifest", () => {
 
   test("the bar menu offers the preheat in its four looks", () => {
     const menu = mercedesManifest.barMenu!;
-    expect(menu({ ...charging, preheat: "off" })).toEqual([{ label: "Préchauffer", action: "preheat", payload: { on: true } }]);
-    expect(menu({ ...charging, preheat: null })).toEqual([{ label: "Préchauffer", action: "preheat", payload: { on: true } }]);
+    expect(menu({ ...charging, preheat: "off" })).toEqual([{ label: "Préchauffer", action: "preheat", payload: { on: true }, glyph: HEAT }]);
+    expect(menu({ ...charging, preheat: null })).toEqual([{ label: "Préchauffer", action: "preheat", payload: { on: true }, glyph: HEAT }]);
     expect(menu({ ...charging, preheat: "sending" })).toEqual([{ label: "Envoi à la voiture…", action: "preheat", disabled: true }]);
-    expect(menu({ ...charging, preheat: "on" })).toEqual([{ label: "Arrêter le préchauffage", action: "preheat", payload: { on: false } }]);
-    expect(menu({ ...charging, preheat: "failed" })).toEqual([{ label: "Réessayer le préchauffage", action: "preheat", payload: { on: true } }]);
+    expect(menu({ ...charging, preheat: "on" })).toEqual([
+      { label: "Arrêter le préchauffage", action: "preheat", payload: { on: false }, glyph: HEAT },
+    ]);
+    expect(menu({ ...charging, preheat: "failed" })).toEqual([
+      { label: "Réessayer le préchauffage", action: "preheat", payload: { on: true }, glyph: HEAT },
+    ]);
   });
 
   test("the bar menu is empty without a car to preheat", () => {
