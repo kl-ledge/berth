@@ -256,6 +256,7 @@ dependencies = [
  "berth-core",
  "berth-shell",
  "getrandom 0.3.4",
+ "log",
  "reqwest",
  "rustls",
  "rustls-native-certs",
