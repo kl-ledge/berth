@@ -2,6 +2,21 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.17.0 - 2026-12-18
+
+### Features
+
+- show the Mercedes battery and charge, and preheat on a click (#119)
+
+### Fixes
+
+- shrink the battery icon in the control center footer (#117)
+
+### Other
+
+- what's new for v0.17.0 (#121)
+- ship a what's new video with every feature release (#118)
+
 ## 0.16.0 - 2026-12-17
 
 ### Features
