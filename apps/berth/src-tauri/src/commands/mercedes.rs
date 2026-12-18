@@ -5,12 +5,12 @@
 use berth_core::core::Refusal;
 use berth_core::mercedes::{mask_email, SignInError};
 use berth_shell::credentials;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use crate::app;
 use crate::log;
 use crate::mercedes_http::MercedesHttp;
-use crate::sources::mercedes::{clear_cache, wake};
+use crate::sources::mercedes::{clear_cache, device_id, signed_in, wake};
 
 /// Where the refresh token is kept; the source reads it from here.
 const TARGET: &str = "Berth/mercedes";
@@ -27,8 +27,9 @@ fn error_kind(error: SignInError) -> &'static str {
 }
 
 /// Signs in to Mercedes me and keeps the account: the refresh token in the
-/// Credential Manager, the e-mail and the cars in the settings. The error is the
-/// French text to show.
+/// Credential Manager, the e-mail and the cars in the settings, the access
+/// token handed to the source for its first readings. The device id is made
+/// and kept at the first try. The error is the French text to show.
 #[tauri::command]
 pub async fn mercedes_sign_in(
     app: AppHandle,
@@ -36,13 +37,20 @@ pub async fn mercedes_sign_in(
     password: String,
 ) -> Result<(), String> {
     let masked = mask_email(&email);
+    let device = device_id(&app);
     let signed = {
         let email = email.clone();
+        let app = app.clone();
         // `sign_in` blocks (it enters the async runtime, and may wait minutes): the
         // password is moved in and dropped there.
-        tauri::async_runtime::spawn_blocking(move || MercedesHttp::new().sign_in(&email, &password))
-            .await
-            .unwrap_or(Err(SignInError::Unavailable))
+        tauri::async_runtime::spawn_blocking(move || {
+            match app.try_state::<MercedesHttp>() {
+                Some(http) => http.sign_in(&device, &email, &password),
+                None => Err(SignInError::Unavailable),
+            }
+        })
+        .await
+        .unwrap_or(Err(SignInError::Unavailable))
     };
     let (tokens, cars) = signed.map_err(|e| {
         log::line(&format!("mercedes: sign-in -> {}", error_kind(e)));
@@ -63,7 +71,7 @@ pub async fn mercedes_sign_in(
     })
     .map_err(|e| e.to_string())?;
     log::line(&format!("mercedes: sign-in -> ok ({masked})"));
-    wake();
+    signed_in(tokens.access, tokens.expires_in_s);
     Ok(())
 }
 

@@ -5,8 +5,10 @@
 //! The pace is `berth_core::mercedes::schedule` (5 minutes, doubled on 429 up
 //! to an hour). The last view is cached on disk (`cache.rs`) and shown at
 //! start; a refused login turns it into « Reconnecte-toi », cached as well,
-//! and reading stops until [`wake`] after a new sign-in. A sign-out deletes
-//! the cache. A reading (`reading.rs`) and a command (`preheat.rs`) share one
+//! and reading stops until [`signed_in`] hands over a new sign-in's access
+//! token. A sign-out ([`wake`]) deletes the cache. The HTTP client is the
+//! app's one [`MercedesHttp`] (Tauri state), shared with the sign-in, and the
+//! device it speaks as is the settings' `mercedes.deviceId` ([`device_id`]). A reading (`reading.rs`) and a command (`preheat.rs`) share one
 //! mutex, so they never overlap; the preheat state they publish is in
 //! `shown.rs`.
 
@@ -20,12 +22,13 @@ use std::time::{Duration, Instant};
 
 use berth_core::layout::InstanceId;
 use berth_core::mercedes::{next_delay, unset_view, MercedesCar, Session, READ_EVERY};
-use tauri::Manager;
+use tauri::{AppHandle, Manager};
+use uuid::Uuid;
 
-use self::reading::Link;
+use self::reading::{Access, Failure, Link};
 use self::shown::Shown;
 use super::{Publisher, Source};
-use crate::app::Shared;
+use crate::app::{self, Shared};
 use crate::log;
 use crate::mercedes_http::MercedesHttp;
 
@@ -34,15 +37,54 @@ const KIND: &str = "mercedes";
 /// How often a wait looks at the settings, the tiles and the preheat state.
 const STEP: Duration = Duration::from_secs(1);
 
-/// Set by [`wake`], taken by the source's wait.
-static WAKE: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
+/// What a sign-in or a sign-out leaves for the source: set by [`wake`] and
+/// [`signed_in`], taken by the source's wait.
+struct Wake {
+    /// Whether the login changed since the source last looked.
+    pending: bool,
+    /// The sign-in's access token, for the first readings.
+    access: Option<Access>,
+}
+
+static WAKE: (Mutex<Wake>, Condvar) = (
+    Mutex::new(Wake {
+        pending: false,
+        access: None,
+    }),
+    Condvar::new(),
+);
+
+fn set_wake(access: Option<Access>) {
+    let (wake, signal) = &WAKE;
+    *wake.lock().unwrap_or_else(PoisonError::into_inner) = Wake {
+        pending: true,
+        access,
+    };
+    signal.notify_all();
+}
 
 /// Ends the source's wait at once, and makes it renew its access token from
-/// the refresh token stored now: after a sign-in or a sign-out.
+/// the refresh token stored now: after a sign-out.
 pub fn wake() {
-    let (flag, signal) = &WAKE;
-    *flag.lock().unwrap_or_else(PoisonError::into_inner) = true;
-    signal.notify_all();
+    set_wake(None);
+}
+
+/// After a sign-in: ends the source's wait at once and hands it the
+/// sign-in's access token, valid `expires_in_s` seconds, so that the first
+/// readings use it and the first refresh comes when it runs out.
+pub fn signed_in(access: String, expires_in_s: u64) {
+    set_wake(Some(Access::new(access, expires_in_s, Instant::now())));
+}
+
+/// The device id the sign-in and the refresh send, from the settings; made
+/// and saved at the first sign-in (spec, « Connexion »).
+pub fn device_id(app: &AppHandle) -> String {
+    if let Some(kept) = app.state::<Shared>().lock().mercedes_device() {
+        return kept;
+    }
+    let fresh = || Uuid::new_v4().to_string();
+    app::intent(app, |core| Ok(core.mercedes_device_id(fresh)))
+        .unwrap_or_else(|_| Uuid::new_v4().to_string())
 }
 
 /// Deletes the cached view, for the sign-out command: the source clears it
@@ -54,14 +96,18 @@ pub fn clear_cache() {
     }
 }
 
-/// Takes the flag [`wake`] sets.
-fn woken() -> bool {
-    std::mem::take(&mut *WAKE.0.lock().unwrap_or_else(PoisonError::into_inner))
+/// Takes what [`wake`] or [`signed_in`] left: `None` when neither came, else
+/// the access token handed over, if any.
+fn woken() -> Option<Option<Access>> {
+    let mut wake = WAKE.0.lock().unwrap_or_else(PoisonError::into_inner);
+    if !std::mem::take(&mut wake.pending) {
+        return None;
+    }
+    Some(wake.access.take())
 }
 
 /// Feeds the `mercedes` widget; reads only while a tile or the bar shows it.
 pub struct MercedesSource {
-    http: MercedesHttp,
     /// The token and the car's state, held by a reading or a command.
     link: Mutex<Link>,
     /// The view and the preheat state; never held across the network.
@@ -71,10 +117,9 @@ pub struct MercedesSource {
 }
 
 impl MercedesSource {
-    /// A source with its own HTTP client.
+    /// A source; its HTTP client is the app's, reached once it runs.
     pub fn new() -> MercedesSource {
         MercedesSource {
-            http: MercedesHttp::new(),
             link: Mutex::new(Link::default()),
             shown: Mutex::new(Shown::default()),
             publisher: OnceLock::new(),
@@ -87,6 +132,21 @@ impl MercedesSource {
 
     fn shown(&self) -> MutexGuard<'_, Shown> {
         self.shown.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The app's Mercedes HTTP client; unavailable before the source runs.
+    fn http(&self) -> Result<&MercedesHttp, Failure> {
+        let app = self.publisher.get().ok_or(Failure::Unavailable)?.app();
+        app.try_state::<MercedesHttp>()
+            .map(|http| http.inner())
+            .ok_or(Failure::Unavailable)
+    }
+
+    /// The HTTP client and the device id, for a refresh.
+    fn http_and_device(&self) -> Result<(&MercedesHttp, String), Failure> {
+        let http = self.http()?;
+        let app = self.publisher.get().ok_or(Failure::Unavailable)?.app();
+        Ok((http, device_id(app)))
     }
 
     /// The action of a tile or of the bar's menu.
@@ -123,8 +183,8 @@ impl MercedesSource {
     fn wait(&self, publisher: &Publisher, until: Option<Instant>, used: &Used) -> Woke {
         let tiles = tile_count(publisher);
         loop {
-            if woken() {
-                return Woke::Renew;
+            if let Some(handed) = woken() {
+                return Woke::Renew(handed);
             }
             if !publisher.wanted() {
                 return Woke::Unwanted;
@@ -142,9 +202,9 @@ impl MercedesSource {
             }
             self.shown().publish(publisher, now);
             let step = until.map_or(STEP, |until| STEP.min(until - now));
-            let flag = WAKE.0.lock().unwrap_or_else(PoisonError::into_inner);
-            if !*flag {
-                drop(WAKE.1.wait_timeout(flag, step));
+            let wake = WAKE.0.lock().unwrap_or_else(PoisonError::into_inner);
+            if !wake.pending {
+                drop(WAKE.1.wait_timeout(wake, step));
             }
         }
     }
@@ -155,8 +215,9 @@ enum Woke {
     /// Time to read: the delay ran out, the settings changed, or a tile
     /// appeared with the last reading older than 5 minutes.
     Due,
-    /// [`wake`]: the login changed; read with a renewed token.
-    Renew,
+    /// [`wake`] or [`signed_in`]: the login changed; read with the token
+    /// handed over, or a renewed one.
+    Renew(Option<Access>),
     /// Neither a tile nor the bar shows the widget any more.
     Unwanted,
 }
@@ -193,12 +254,15 @@ impl Source for MercedesSource {
         let mut loaded = false;
         loop {
             publisher.wait_wanted();
+            // A sign-in or a sign-out while nothing showed the widget: taken
+            // now, so that it makes one reading, not two in a row.
+            let renewed = woken().map(|handed| self.link().renew(handed)).is_some();
             // Nothing is read from disk while nothing shows the widget.
             if !loaded {
                 loaded = true;
                 self.shown().base = Some(cache::load(&cache::path()).unwrap_or_else(unset_view));
             }
-            let mut due = next.is_none_or(|next| Instant::now() >= next);
+            let mut due = renewed || next.is_none_or(|next| Instant::now() >= next);
             loop {
                 let used = settings(&publisher);
                 let until = match &used {
@@ -221,8 +285,8 @@ impl Source for MercedesSource {
                 };
                 match self.wait(&publisher, until, &used) {
                     Woke::Unwanted => break,
-                    Woke::Renew => {
-                        self.link().forget_access();
+                    Woke::Renew(handed) => {
+                        self.link().renew(handed);
                         due = true;
                     }
                     Woke::Due => due = true,

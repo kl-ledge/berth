@@ -115,9 +115,9 @@ La section « Mercedes » de la page Widgets montre l'un de deux groupes (maquet
 - **Pas connecté :** « Compte Mercedes me » / « Le même que dans l'app Mercedes. », un champ e-mail, un champ mot de passe, le bouton « Se connecter ». Sous le groupe : « Le mot de passe n'est pas gardé. Seule une clé de connexion reste, dans le Gestionnaire d'identifiants de Windows. Rien n'est envoyé à la voiture. »
 - **Connecté :** une ligne « Compte Mercedes me » avec l'e-mail et le nom de la voiture, et un bouton « Se déconnecter » ; une ligne « Relevé » (« Toutes les 5 minutes, tant qu'une tuile est affichée. ») avec l'âge du dernier relevé. Avec plusieurs voitures sur le compte, une ligne « Voiture » pour choisir celle de la tuile.
 
-« Se connecter » appelle une commande avec l'e-mail et le mot de passe. Elle déroule le flux de la table ci-dessus, puis :
+« Se connecter » appelle une commande avec l'e-mail et le mot de passe. Elle déroule le flux de la table ci-dessus, en tant qu'appareil `mercedes.deviceId` : un UUID créé à la première tentative et gardé dans les réglages (pas un secret, absent du snapshot), envoyé comme cookie `CIAM.DEVICE` de la connexion et comme en-tête `X-Device-Id` de chaque renouvellement, comme le `device_guid` que mbapi2020 garde. Puis elle :
 
-- garde le jeton de renouvellement (et l'heure d'expiration du jeton d'accès, sans le jeton d'accès lui-même, qui reste en mémoire) dans le Gestionnaire d'identifiants ;
+- garde le jeton de renouvellement dans le Gestionnaire d'identifiants ; le jeton d'accès et son heure d'expiration restent en mémoire et passent au relevé, qui s'en sert jusqu'à ce qu'il expire (le premier renouvellement vient donc environ 4 h après la connexion) ;
 - lit `/v2/vehicles` et retient les voitures du compte ; une seule : elle est choisie d'office ;
 - déclenche un relevé immédiat si une tuile existe ;
 - oublie le mot de passe (il ne quitte pas la pile de la commande).
@@ -133,7 +133,7 @@ La section « Mercedes » de la page Widgets montre l'un de deux groupes (maquet
 | aucune voiture dans `assignedVehicles` | « Aucune voiture sur ce compte. » |
 | 429, réseau, réponse inattendue | « Mercedes ne répond pas, réessaie plus tard. » (le détail, masqué, va au journal) |
 
-« Se déconnecter » efface le secret, oublie la voiture choisie, vide le cache disque et repasse la tuile en « Pas connecté ».
+« Se déconnecter » efface le secret, oublie la voiture choisie et l'identifiant d'appareil (un autre compte aura un autre appareil), vide le cache disque et repasse la tuile en « Pas connecté ».
 
 Le choix de la voiture (son FIN, pour le relevé, et son VIN, pour les commandes) est un réglage de `berth-core` (`mercedes.car`, schéma et migration sur le modèle de `lol.queue`), pas un secret. L'e-mail affiché dans les réglages vient de la même source que l'état connecté ; il n'est pas un secret non plus mais ne va pas au journal.
 
@@ -284,7 +284,7 @@ Ceux des scripts d'essai, qui ont marché sur le compte du propriétaire (repris
 
 - API de l'app (`bff.…`, `/v1/config` sans `Authorization`) : `Authorization: Bearer <jeton>`, `X-SessionId` (UUID de la session de Berth), `X-TrackingId` (UUID neuf en majuscules), `ris-os-name: ios`, `ris-os-version: 26.3`, `ris-sdk-version: 4.20.1`, `ris-application-version: <version de l'app>`, `X-ApplicationName: mycar-store-ece`, `X-Locale: fr-BE`, `Content-Type: application/json; charset=UTF-8`, `User-Agent: Mercedes-Benz/3044 CFNetwork/3860.400.22 Darwin/25.3.0` ;
 - WebSocket : `Authorization: <jeton sans « Bearer »>`, `APP-SESSION-ID` et `X-SessionId` (le même UUID), `OUTPUT-FORMAT: PROTO`, `X-TrackingId`, `ris-os-name`, `ris-os-version`, `ris-sdk-version`, `X-Locale: de-DE`, `X-ApplicationName`, `ris-application-version`, `User-Agent` comme ci-dessus ;
-- connexion sur `id.mercedes-benz.com` : agent utilisateur de Safari mobile (`Mozilla/5.0 (iPhone; CPU iPhone OS 15_8_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6.6 Mobile/15E148 Safari/604.1`), `origin` et `referer` sur `https://id.mercedes-benz.com`, corps JSON ; cookie `CIAM.DEVICE=<UUID>` ; le corps de `/ciam/auth/ua` est `{"browserName": "Mobile Safari", "browserVersion": "15.6.6", "osName": "iOS"}`.
+- connexion sur `id.mercedes-benz.com` : agent utilisateur de Safari mobile (`Mozilla/5.0 (iPhone; CPU iPhone OS 15_8_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6.6 Mobile/15E148 Safari/604.1`), `origin` et `referer` sur `https://id.mercedes-benz.com`, corps JSON ; cookie `CIAM.DEVICE=<mercedes.deviceId>` ; le corps de `/ciam/auth/ua` est `{"browserName": "Mobile Safari", "browserVersion": "15.6.6", "osName": "iOS"}`.
 
 Vérification : une seule version publiée, recettée par le propriétaire. Pas de script d'essai supplémentaire : les en-têtes ci-dessus ont été vérifiés pour chaque appel. Pour que la recette dise ce qui casse, le journal de Berth note chaque étape de la connexion, du relevé et des commandes avec son statut HTTP ou son état, masqué (choix du rédacteur).
 

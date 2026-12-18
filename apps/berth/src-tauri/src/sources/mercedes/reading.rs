@@ -30,9 +30,21 @@ const REFRESH_MARGIN: Duration = Duration::from_secs(60);
 const LONGEST_TOKEN: Duration = Duration::from_secs(24 * 3600);
 
 /// The access token and the instant it expires. Deliberately not `Debug`.
-struct Access {
+pub(super) struct Access {
     token: String,
     until: Instant,
+}
+
+impl Access {
+    /// The token `token`, valid `expires_in_s` seconds from `now` (24 h at
+    /// most).
+    pub fn new(token: String, expires_in_s: u64, now: Instant) -> Access {
+        let lifetime = Duration::from_secs(expires_in_s).min(LONGEST_TOKEN);
+        Access {
+            token,
+            until: now + lifetime,
+        }
+    }
 }
 
 /// What a reading and a command share, behind the source's one mutex: so a
@@ -55,6 +67,12 @@ impl Link {
     /// refresh token stored now.
     pub fn forget_access(&mut self) {
         self.access = None;
+    }
+
+    /// After a sign-in or a sign-out: the sign-in's access token, used until
+    /// it needs renewing, or none (renewed from the refresh token stored now).
+    pub fn renew(&mut self, handed: Option<Access>) {
+        self.access = handed;
     }
 
     /// Forgets everything of the account: after a sign-out.
@@ -155,17 +173,18 @@ impl MercedesSource {
                 return Err(Failure::Unavailable);
             }
         };
-        let tokens = self.http.refresh(&secret).map_err(refresh_failure)?;
+        let (http, device) = self.http_and_device()?;
+        let tokens = http.refresh(&device, &secret).map_err(refresh_failure)?;
         if let Some(rotated) = tokens.refresh.as_deref().filter(|r| *r != secret) {
             if let Err(e) = credentials::write(TARGET, rotated) {
                 log::line(&format!("mercedes: login key not saved -> {e}"));
             }
         }
-        let lifetime = Duration::from_secs(tokens.expires_in_s).min(LONGEST_TOKEN);
-        link.access = Some(Access {
-            token: tokens.access.clone(),
-            until: now + lifetime,
-        });
+        link.access = Some(Access::new(
+            tokens.access.clone(),
+            tokens.expires_in_s,
+            now,
+        ));
         Ok(tokens.access)
     }
 
@@ -174,7 +193,8 @@ impl MercedesSource {
     fn read(&self, link: &mut Link, car: &MercedesCar) -> Result<MercedesView, Failure> {
         link.follow(&car.fin);
         let access = self.access(link)?;
-        let mut socket = CarSocket::connect(&access, &self.http.app_version())
+        let http = self.http()?;
+        let mut socket = CarSocket::connect(&access, &http.app_version())
             .map_err(|e| socket_failure(link, &e))?;
         socket
             .read_state(&car.fin, &mut link.state, READ_TIMEOUT)
@@ -182,7 +202,7 @@ impl MercedesSource {
         drop(socket);
         link.has_state = true;
         if link.preheat.as_ref().is_none_or(|(fin, _)| *fin != car.fin) {
-            let available = self.http.preheat_available(&access, &car.fin);
+            let available = http.preheat_available(&access, &car.fin);
             link.preheat = Some((car.fin.clone(), available));
         }
         Ok(car_view(link, car))
@@ -326,6 +346,20 @@ mod tests {
             socket_failure(&mut link, &SocketError::Throttled),
             Failure::Throttled
         );
+    }
+
+    #[test]
+    fn a_handed_token_is_used_until_it_needs_renewing() {
+        let now = Instant::now();
+        let mut link = Link::default();
+        link.renew(Some(Access::new("t".to_owned(), 14_399, now)));
+        let access = link.access.as_ref().map(|a| a.until);
+        assert_eq!(access, Some(now + Duration::from_secs(14_399)));
+        assert!(fresh(now + Duration::from_secs(14_399), now));
+        link.renew(Some(Access::new("t".to_owned(), u64::MAX, now)));
+        assert_eq!(link.access.as_ref().map(|a| a.until), Some(now + LONGEST_TOKEN));
+        link.renew(None);
+        assert!(link.access.is_none());
     }
 
     #[test]

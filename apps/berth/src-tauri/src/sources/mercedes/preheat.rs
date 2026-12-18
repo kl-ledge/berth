@@ -115,7 +115,11 @@ impl MercedesSource {
             }
             Err(failure) => return fail(failure),
         };
-        let mut socket = match CarSocket::connect(&access, &self.http.app_version()) {
+        let version = match self.http() {
+            Ok(http) => http.app_version(),
+            Err(failure) => return fail(failure),
+        };
+        let mut socket = match CarSocket::connect(&access, &version) {
             Ok(socket) => socket,
             Err(e) => return fail(socket_failure(link, &e)),
         };

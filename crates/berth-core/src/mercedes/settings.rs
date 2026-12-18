@@ -1,6 +1,7 @@
 //! What Berth keeps of the Mercedes me account in `settings.json`: the e-mail,
-//! the cars and the chosen one. No token lives here; the FIN and VIN are not
-//! secrets but are never logged, and the snapshot carries no VIN.
+//! the cars, the chosen one and the device id. No token lives here; the FIN
+//! and VIN are not secrets but are never logged, and the snapshot carries no
+//! VIN and no device id.
 
 use serde::{Deserialize, Serialize};
 
@@ -31,6 +32,10 @@ pub struct MercedesSettings {
     pub car: Option<String>,
     /// Where the sign-in stands.
     pub session: Session,
+    /// The device id (a UUID) made at the first sign-in: the `CIAM.DEVICE`
+    /// cookie of the sign-in and the `X-Device-Id` of the refresh, as
+    /// mbapi2020 keeps one `device_guid`. Not a secret; not in the views.
+    pub device_id: Option<String>,
 }
 
 /// A car the settings page offers, without its VIN.

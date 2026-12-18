@@ -37,7 +37,7 @@ impl Core {
         self.settings.mercedes.session = session;
     }
 
-    /// Forgets the account: no e-mail, no car, signed out.
+    /// Forgets the account: no e-mail, no car, no device, signed out.
     pub fn sign_out_mercedes(&mut self) {
         self.settings.mercedes = crate::mercedes::MercedesSettings::default();
     }
@@ -55,6 +55,35 @@ impl Core {
     pub fn mercedes_session(&self) -> Session {
         self.settings.mercedes.session
     }
+
+    /// The device id kept, when it is a UUID.
+    #[must_use]
+    pub fn mercedes_device(&self) -> Option<String> {
+        let kept = self.settings.mercedes.device_id.as_deref();
+        kept.filter(|id| is_uuid(id)).map(str::to_owned)
+    }
+
+    /// The device Berth signs in and renews the login as: the one kept, or
+    /// `fresh()` kept from now on. A kept value that is not a UUID (a hand
+    /// edit: it goes into a cookie and a header) is replaced the same way. A
+    /// sign-out forgets it.
+    pub fn mercedes_device_id(&mut self, fresh: impl FnOnce() -> String) -> String {
+        let kept = &mut self.settings.mercedes.device_id;
+        if !kept.as_deref().is_some_and(is_uuid) {
+            *kept = Some(fresh());
+        }
+        kept.clone().unwrap_or_default()
+    }
+}
+
+/// Whether `id` is a UUID in its usual text form: 36 characters, hex digits
+/// and dashes at 8, 13, 18 and 23.
+fn is_uuid(id: &str) -> bool {
+    id.len() == 36
+        && id.char_indices().all(|(i, c)| match i {
+            8 | 13 | 18 | 23 => c == '-',
+            _ => c.is_ascii_hexdigit(),
+        })
 }
 
 #[cfg(test)]
@@ -123,6 +152,54 @@ mod tests {
         let m = c.snapshot().settings.mercedes;
         assert_eq!(m.session, Session::Refused);
         assert_eq!((m.email.as_deref(), m.cars.len()), (Some("a@b.c"), 2));
+    }
+
+    const D1: &str = "0f3c6a52-9a1e-4c55-8a39-1d2b3c4d5e6f";
+    const D2: &str = "11111111-2222-4333-8444-555555555555";
+    const D3: &str = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+
+    #[test]
+    fn a_kept_device_that_is_not_a_uuid_is_replaced() {
+        let mut c = fresh();
+        c.settings.mercedes.device_id = Some("x; Path=/".to_owned());
+        assert_eq!(c.mercedes_device(), None);
+        assert_eq!(c.mercedes_device_id(|| D2.to_owned()), D2);
+        assert_eq!(c.mercedes_device().as_deref(), Some(D2));
+        assert!(is_uuid(D1));
+        for bad in [
+            "",
+            "0f3c6a52-9a1e-4c55-8a39-1d2b3c4d5e6",
+            "0f3c6a52x9a1e-4c55-8a39-1d2b3c4d5e6f",
+            "0f3c6a52-9a1e-4c55-8a39-1d2b3c4d5e6g",
+        ] {
+            assert!(!is_uuid(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_device_is_made_once_and_kept_out_of_the_views() {
+        let mut c = fresh();
+        assert_eq!(c.mercedes_device(), None);
+        assert_eq!(c.mercedes_device_id(|| D1.to_owned()), D1);
+        assert_eq!(c.mercedes_device_id(|| D2.to_owned()), D1);
+        c.set_mercedes_account("a@b.c".to_owned(), two());
+        c.set_mercedes_session(Session::Refused);
+        assert_eq!(c.mercedes_device_id(|| D3.to_owned()), D1);
+        assert_eq!(c.settings().mercedes.device_id.as_deref(), Some(D1));
+        let snapshot = serde_json::to_string(&c.snapshot()).unwrap();
+        assert!(!snapshot.contains(D1));
+        let saved = serde_json::to_value(&c.settings().mercedes).unwrap();
+        assert_eq!(saved["deviceId"], D1);
+    }
+
+    #[test]
+    fn sign_out_forgets_the_device() {
+        let mut c = fresh();
+        c.mercedes_device_id(|| D1.to_owned());
+        c.set_mercedes_account("a@b.c".to_owned(), two());
+        c.sign_out_mercedes();
+        assert_eq!(c.settings().mercedes.device_id, None);
+        assert_eq!(c.mercedes_device_id(|| D2.to_owned()), D2);
     }
 
     #[test]

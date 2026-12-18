@@ -71,16 +71,15 @@ pub struct MercedesHttp {
     client: Option<Client>,
     /// Berth's session, sent as `X-SessionId`.
     session: String,
-    /// The device, sent as the `CIAM.DEVICE` cookie and the refresh's
-    /// `X-Device-Id`, the same value as in mbapi2020.
-    device: String,
     /// The app version, read once per process.
     version: OnceLock<String>,
 }
 
 impl MercedesHttp {
-    /// Builds the client, with a 30 s deadline per request, the process's
-    /// session id and a new device id. A client that cannot be built is logged.
+    /// Builds the client, with a 30 s deadline per request and the process's
+    /// session id. A client that cannot be built is logged. One client serves
+    /// the sign-in command and the source (Tauri state), so that they share
+    /// the app version read.
     pub fn new() -> MercedesHttp {
         let client = Client::builder()
             .timeout(TIMEOUT)
@@ -90,7 +89,6 @@ impl MercedesHttp {
         MercedesHttp {
             client,
             session: session_id().to_owned(),
-            device: Uuid::new_v4().to_string(),
             version: OnceLock::new(),
         }
     }
@@ -130,8 +128,9 @@ impl MercedesHttp {
         }
     }
 
-    /// Signs in to Mercedes me like the phone app, then reads the account's
-    /// cars. The password goes into the request bodies only.
+    /// Signs in to Mercedes me like the phone app, as the device `device`
+    /// (the `CIAM.DEVICE` cookie, kept in the settings), then reads the
+    /// account's cars. The password goes into the request bodies only.
     ///
     /// # Errors
     ///
@@ -140,13 +139,14 @@ impl MercedesHttp {
     /// Mercedes not answering as expected (429, network, unknown answer).
     pub fn sign_in(
         &self,
+        device: &str,
         email: &str,
         password: &str,
     ) -> Result<(Tokens, Vec<MercedesCar>), SignInError> {
         // Before the runtime is entered: the version may make its own requests.
         let version = self.app_version();
         let flow =
-            Flow::new(&self.device, &version, &self.session).ok_or(SignInError::Unavailable)?;
+            Flow::new(device, &version, &self.session).ok_or(SignInError::Unavailable)?;
         let pkce = Pkce::from_random(random().ok_or(SignInError::Unavailable)?);
         // The script's `secrets.token_urlsafe(24)`.
         let rid = URL_SAFE_NO_PAD.encode(random::<24>().ok_or(SignInError::Unavailable)?);
@@ -164,14 +164,16 @@ impl MercedesHttp {
         })
     }
 
-    /// Renews the access token with `refresh_token`. The answer may carry a
-    /// new refresh token, to keep in place of the old one.
+    /// Renews the access token with `refresh_token`, as the device `device`
+    /// (`X-Device-Id`, the sign-in's `CIAM.DEVICE`, as mbapi2020 sends its
+    /// one `device_guid`). The answer may carry a new refresh token, to keep
+    /// in place of the old one.
     ///
     /// # Errors
     ///
     /// [`RefreshError::Refused`] on 400, 401 or 403, [`RefreshError::Throttled`]
     /// on 429, [`RefreshError::Unavailable`] otherwise.
-    pub fn refresh(&self, refresh_token: &str) -> Result<Tokens, RefreshError> {
+    pub fn refresh(&self, device: &str, refresh_token: &str) -> Result<Tokens, RefreshError> {
         let Some(client) = &self.client else {
             return Err(RefreshError::Unavailable);
         };
@@ -182,7 +184,7 @@ impl MercedesHttp {
             .headers(app_headers(&version, &self.session));
         let mut headers = app_headers(&version, &self.session);
         headers.insert(CONTENT_TYPE, HeaderValue::from_static(FORM));
-        put(&mut headers, "x-device-id", &self.device);
+        put(&mut headers, "x-device-id", device);
         put(&mut headers, "x-request-id", &Uuid::new_v4().to_string());
         let body = form(&[
             ("grant_type", "refresh_token"),
