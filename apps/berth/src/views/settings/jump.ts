@@ -4,12 +4,12 @@ import type { SettingsPage } from "../../lib/ipc";
 /** How long the target card stays lit, in milliseconds. */
 export const HIGHLIGHT_MS = 1200;
 
-const PAGES: readonly string[] = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "lol", "windows", "general", "about"];
+const PAGES: readonly string[] = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "lol", "mercedes", "windows", "general", "about"];
 
 /** The widgets whose own options are a section of the Widgets page. */
-export type WidgetSection = "weather" | "aircraft" | "lol";
+export type WidgetSection = "weather" | "aircraft" | "lol" | "mercedes";
 
-const SECTIONS: readonly string[] = ["weather", "aircraft", "lol"];
+const SECTIONS: readonly string[] = ["weather", "aircraft", "lol", "mercedes"];
 
 /**
  * Where a settings page really lives. A widget's own page id (kept as input for Rust callers and saved

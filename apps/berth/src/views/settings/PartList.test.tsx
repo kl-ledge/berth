@@ -23,7 +23,8 @@ function list(page: SettingsPage, query = "", onSelect = vi.fn()) {
 test("lists the seven parts in the mockup order, with no row for a widget's own settings", () => {
   list("appearance");
   expect(names()).toEqual(["Apparence", "Barre du haut", "Dock", "Widgets", "Fenêtres", "Général", "À propos"]);
-  for (const label of ["Météo", "Avions", "League of Legends", "Configuration"]) expect(screen.queryByRole("button", { name: label })).toBeNull();
+  for (const label of ["Météo", "Avions", "League of Legends", "Mercedes", "Configuration"])
+    expect(screen.queryByRole("button", { name: label })).toBeNull();
 });
 
 test("each row shows its live summary", () => {

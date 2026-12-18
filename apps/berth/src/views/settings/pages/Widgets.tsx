@@ -9,15 +9,26 @@ import { Page } from "../Page";
 import type { WidgetSection } from "../jump";
 import { Aircraft } from "./Aircraft";
 import { Lol } from "./Lol";
+import { Mercedes } from "./Mercedes";
 import { send } from "./send";
 import { Weather } from "./Weather";
 
 /**
  * The Widgets page: tile scale, layout lock, the tiles on the desktop, the button that opens
- * the widget gallery, then one section per widget that has options (weather, aircraft, League of Legends).
- * @param props - `settings` and `tiles` of the snapshot, and `section` when a jump asked for one widget's section (its card is the one lit).
+ * the widget gallery, then one section per widget that has options (weather, aircraft, League of Legends, Mercedes).
+ * @param props - `settings`, `tiles` and `widgets` (the widgets' data) of the snapshot, and `section` when a jump asked for one widget's section (its card is the one lit).
  */
-export function Widgets({ settings, tiles, section }: { settings: SettingsView; tiles: readonly TileView[]; section?: WidgetSection | undefined }) {
+export function Widgets({
+  settings,
+  tiles,
+  section,
+  widgets = {},
+}: {
+  settings: SettingsView;
+  tiles: readonly TileView[];
+  section?: WidgetSection | undefined;
+  widgets?: Record<string, unknown>;
+}) {
   return (
     <Page title="Widgets" subtitle="Les tuiles posées sur le bureau.">
       <Group>
@@ -62,6 +73,7 @@ export function Widgets({ settings, tiles, section }: { settings: SettingsView; 
       <Weather settings={settings} target={section === "weather"} />
       <Aircraft settings={settings} target={section === "aircraft"} />
       <Lol settings={settings} target={section === "lol"} />
+      <Mercedes settings={settings} widget={widgets["mercedes"]} target={section === "mercedes"} />
     </Page>
   );
 }

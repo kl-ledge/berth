@@ -184,7 +184,7 @@ test("Rust's widget page ids land on Widgets, at that widget's section, with no 
   expect(parts()).toEqual(["Apparence", "Barre du haut", "Dock", "Widgets", "Fenêtres", "Général", "À propos"]);
   expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
   expect(scrollIntoView.mock.contexts.at(-1)).toBe(container.querySelector('[data-section="weather"]'));
-  expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Météo", "Avions", "League of Legends"]);
+  expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Météo", "Avions", "League of Legends", "Mercedes"]);
 });
 
 test("the URL's widget page id opens Widgets too", async () => {

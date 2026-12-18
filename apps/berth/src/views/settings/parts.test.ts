@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalize, PARTS, searchParts } from "./parts";
 
-const ALL = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "lol", "windows", "general", "about"];
+const ALL = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "lol", "mercedes", "windows", "general", "about"];
 
 describe("parts", () => {
   it("normalize folds case and accents", () => {
@@ -29,8 +29,8 @@ describe("parts", () => {
     expect(searchParts(query)).toEqual(expected);
   });
 
-  it("the widgets' options are the three searchable sections of Widgets", () => {
-    expect(PARTS.filter((p) => p.configuration).map((p) => p.page)).toEqual(["weather", "aircraft", "lol"]);
+  it("the widgets' options are the four searchable sections of Widgets", () => {
+    expect(PARTS.filter((p) => p.configuration).map((p) => p.page)).toEqual(["weather", "aircraft", "lol", "mercedes"]);
     expect(PARTS.map((p) => p.page)).toEqual(ALL);
   });
 });
