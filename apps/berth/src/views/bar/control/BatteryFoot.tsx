@@ -12,10 +12,10 @@ const GEAR =
 
 /**
  * The CSS zoom of the icon's wrapper, which scales the bar's battery pictogram (16 px box,
- * the glyph 13.5 × 7) to about 22 × 12 px; the same value goes to the icon, so it snaps
- * its strokes to device pixels.
+ * the glyph 13.5 × 7) to about 17 × 9 px, the height of the charge beside it; the same
+ * value goes to the icon, so it snaps its strokes to device pixels.
  */
-const ICON_ZOOM = 1.6;
+const ICON_ZOOM = 1.25;
 
 /** What a {@link BatteryFoot} needs. */
 export interface BatteryFootProps {

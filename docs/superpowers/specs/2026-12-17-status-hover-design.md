@@ -33,7 +33,7 @@ Remplace la variante A de [`2026-12-17-battery-panel-design.md`](2026-12-17-batt
 
 ### Pied « Batterie »
 
-- Sous Luminosité, à la place du module : l'icône de batterie (22 × 12, remplie à la charge, éclair quand le chargeur est branché, remplissage corail quand l'état est « faible »), le pourcentage (500), l'état (12 px, encre secondaire, corail quand faible), puis à droite une roue dentée de 32 × 32.
+- Sous Luminosité, à la place du module : l’icône de batterie (17 × 9, remplie à la charge, éclair quand le chargeur est branché, remplissage corail quand l'état est « faible »), le pourcentage (500), l'état (12 px, encre secondaire, corail quand faible), puis à droite une roue dentée de 32 × 32.
 - La roue dentée est un bouton nommé « Options d'alimentation » : il ouvre `ms-settings:powersleep` et ferme le panneau avec `"page"`, comme le lien d'aujourd'hui.
 - Le texte de l'état reste celui de `batteryNote` (spec du matin). Sans batterie : pas de pied.
 - La jauge `role="meter"` disparaît avec le module ; le pourcentage et l'état restent lisibles par un lecteur d'écran (le pied n'est pas `aria-hidden`).
