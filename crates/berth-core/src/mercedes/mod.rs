@@ -11,10 +11,15 @@
 
 pub mod client;
 pub mod push;
+pub mod view;
 pub mod wire;
 
 pub use client::{ack_command, ack_status, pending_response, start_preheat, stop_preheat};
 pub use push::{
     decode_push, CarUpdate, CommandStatus, Measured, Push, COMMAND_FAILED, COMMAND_FINISHED,
+};
+pub use view::{
+    reauth, short_name, unset_view, view, CarState, Charge, MercedesView, Preheat, Program,
+    ViewContext, ViewState,
 };
 pub use wire::WireError;
