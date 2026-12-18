@@ -15,6 +15,7 @@ pub mod fs;
 pub mod layout;
 pub mod lol;
 pub mod media;
+pub mod mercedes;
 pub mod meters;
 pub mod motion;
 pub mod placement;
