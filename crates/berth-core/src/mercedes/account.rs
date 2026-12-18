@@ -8,9 +8,12 @@ use super::view::short_name;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MercedesCar {
-    /// The vehicle identification number the commands are addressed to.
+    /// The FIN, the car's id in the readings (`VehicleStatusUpdates`) and
+    /// `/capabilities/commands`.
     pub fin: String,
-    /// The VIN, which is the FIN when the account does not give one.
+    /// The vehicle identification number the commands are addressed to: a
+    /// command sent with the FIN is refused. The FIN when the account does
+    /// not give one.
     pub vin: String,
     /// A short model name for display.
     pub name: String,
