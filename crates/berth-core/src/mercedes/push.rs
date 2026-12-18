@@ -139,7 +139,9 @@ fn timestamp_ms(meta: &[u8]) -> Result<Option<u64>, WireError> {
                     _ => {}
                 }
             }
-            return Ok(Some(seconds * 1000 + nanos / 1_000_000));
+            return Ok(seconds
+                .checked_mul(1000)
+                .and_then(|ms| ms.checked_add(nanos / 1_000_000)));
         }
     }
     Ok(None)
@@ -213,6 +215,10 @@ fn activation_state(buf: &[u8]) -> Result<Option<bool>, WireError> {
     Ok(None)
 }
 
+/// The attribute fields `car_update` reads. Any other field, the position
+/// (164, 165, 166) included, is skipped without being parsed.
+const ATTRIBUTES: [u32; 11] = [37, 49, 50, 95, 96, 138, 141, 171, 183, 190, 196];
+
 fn car_update(buf: &[u8]) -> Result<CarUpdate, WireError> {
     let mut car = CarUpdate::default();
     for field in fields(buf) {
@@ -222,7 +228,7 @@ fn car_update(buf: &[u8]) -> Result<CarUpdate, WireError> {
             (2, Value::Varint(v)) => car.full = v != 0,
             (27, Value::Bytes(b)) => programs(b, car.programs.get_or_insert_with(Vec::new))?,
             (179, Value::Bytes(b)) => car.precond_active_state = activation_state(b)?,
-            (number, Value::Bytes(b)) => {
+            (number, Value::Bytes(b)) if ATTRIBUTES.contains(&number) => {
                 let attr = attribute(b)?;
                 match number {
                     37 => car.charging_power_kw = Some(double(&attr)),
@@ -241,8 +247,6 @@ fn car_update(buf: &[u8]) -> Result<CarUpdate, WireError> {
                             at_ms: attr.at_ms,
                         })
                     }
-                    // Everything else, the position (164, 165, 166) included,
-                    // is skipped unread.
                     _ => {}
                 }
             }
@@ -505,6 +509,49 @@ pub(crate) mod tests {
         assert_eq!(
             decode_push(&hex(include_str!("fixtures/pending_request.hex"))),
             Ok(Push::PendingRequest)
+        );
+    }
+
+    #[test]
+    fn malformed_position_field_is_skipped() {
+        use crate::mercedes::wire::{put_bytes_field, put_varint_field};
+        let mut soc = Vec::new();
+        put_varint_field(&mut soc, 1, 55);
+        let mut update = Vec::new();
+        put_bytes_field(&mut update, 1, b"CAR");
+        put_bytes_field(&mut update, 165, &[0x0a, 0x7f, 1]);
+        put_bytes_field(&mut update, 196, &soc);
+        let mut entry = Vec::new();
+        put_bytes_field(&mut entry, 2, &update);
+        let mut status = Vec::new();
+        put_bytes_field(&mut status, 2, &entry);
+        let mut frame = Vec::new();
+        put_bytes_field(&mut frame, VEHICLE_STATUS, &status);
+        let Push::Status { cars, .. } = decode_push(&frame).unwrap() else {
+            panic!("not a status push")
+        };
+        assert_eq!(cars[0].soc.as_ref().map(|m| m.value), Some(55));
+    }
+
+    #[test]
+    fn overflowing_timestamp_is_dropped() {
+        use crate::mercedes::wire::{put_bytes_field, put_varint_field};
+        let mut ts = Vec::new();
+        put_varint_field(&mut ts, 1, u64::MAX);
+        let mut meta = Vec::new();
+        put_bytes_field(&mut meta, 1, &ts);
+        let mut soc = Vec::new();
+        put_varint_field(&mut soc, 1, 55);
+        put_bytes_field(&mut soc, 2, &meta);
+        let mut update = Vec::new();
+        put_bytes_field(&mut update, 196, &soc);
+        let car = car_update(&update).unwrap();
+        assert_eq!(
+            car.soc,
+            Some(Measured {
+                value: 55,
+                at_ms: None
+            })
         );
     }
 
