@@ -9,15 +9,24 @@
 //! The vehicle position fields (164, 165, 166) are never decoded: they are
 //! skipped as unknown fields.
 
+pub mod account;
 pub mod client;
+pub mod login;
 pub mod push;
+pub mod schedule;
 pub mod view;
 pub mod wire;
 
+pub use account::{cars, mask_email, mask_id, preheat_available, MercedesCar};
 pub use client::{ack_command, ack_status, pending_response, start_preheat, stop_preheat};
+pub use login::{
+    authorize_query, code_from_location, pass_step, resume_from_url, tokens, PassStep, Pkce,
+    SignInError, Tokens,
+};
 pub use push::{
     decode_push, CarUpdate, CommandStatus, Measured, Push, COMMAND_FAILED, COMMAND_FINISHED,
 };
+pub use schedule::{next_delay, Outcome, MAX_BACKOFF, READ_EVERY};
 pub use view::{
     reauth, short_name, unset_view, view, CarState, Charge, MercedesView, Preheat, Program,
     ViewContext, ViewState,
