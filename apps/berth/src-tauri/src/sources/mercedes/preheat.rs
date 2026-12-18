@@ -102,6 +102,9 @@ impl MercedesSource {
     /// the same connection until it shows the asked state, 60 s at most.
     fn send(&self, link: &mut Link, publisher: &Publisher, car: &MercedesCar, on: bool) -> Sent {
         let step = if on { "start" } else { "stop" };
+        // The state read next must be this car's: another one may have been
+        // chosen since the last reading.
+        link.follow(&car.fin);
         let fail = |failure: Failure| {
             log::line(&format!("mercedes: preheat {step} -> {}", failure.code()));
             Sent::Failed(failure.code().into())

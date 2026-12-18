@@ -73,19 +73,28 @@ pub async fn mercedes_sign_in(
     Ok(())
 }
 
+/// What the sign-out answers when the login key stayed in the Credential
+/// Manager.
+const KEY_NOT_DELETED: &str =
+    "La clé de connexion n'a pas pu être effacée du Gestionnaire d'identifiants.";
+
 /// Signs out: the login key, the account in the settings and the cached view go.
+/// The account and the cache go even when the key cannot be deleted; the error
+/// then says so, in French.
 #[tauri::command]
-pub async fn mercedes_sign_out(app: AppHandle) -> Result<(), Refusal> {
-    if let Err(e) = credentials::delete(TARGET) {
+pub async fn mercedes_sign_out(app: AppHandle) -> Result<(), String> {
+    let deleted = credentials::delete(TARGET);
+    if let Err(e) = &deleted {
         log::line(&format!("mercedes: login key not deleted -> {e}"));
     }
-    app::intent(&app, |core| {
+    let signed_out = app::intent(&app, |core| {
         core.sign_out_mercedes();
         Ok(())
-    })?;
+    });
     clear_cache();
     wake();
-    Ok(())
+    signed_out.map_err(|e| e.to_string())?;
+    deleted.map_err(|_| KEY_NOT_DELETED.to_owned())
 }
 
 /// Chooses the car the widget follows.

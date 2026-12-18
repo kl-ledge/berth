@@ -377,7 +377,10 @@ export const intents = {
   setAircraftKey: (key: string | null) => invoke<void>("set_aircraft_key", { key }),
   /** Signs in to Mercedes me; the password is used for this call only. Rejects with a French message to show as is. */
   mercedesSignIn: (email: string, password: string) => invoke<void>("mercedes_sign_in", { email, password }),
-  /** Signs out of Mercedes me and forgets the stored login key. */
+  /**
+   * Signs out of Mercedes me and forgets the stored login key. The account is forgotten even when the key cannot be
+   * deleted; the call then rejects with a French message.
+   */
   mercedesSignOut: () => invoke<void>("mercedes_sign_out"),
   /** Chooses the car of the Mercedes me account the widget shows, by its FIN. */
   setMercedesCar: (fin: string) => invoke<void>("set_mercedes_car", { fin }),

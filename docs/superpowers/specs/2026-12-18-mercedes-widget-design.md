@@ -133,7 +133,7 @@ La section « Mercedes » de la page Widgets montre l'un de deux groupes (maquet
 | aucune voiture dans `assignedVehicles` | « Aucune voiture sur ce compte. » |
 | 429, réseau, réponse inattendue | « Mercedes ne répond pas, réessaie plus tard. » (le détail, masqué, va au journal) |
 
-« Se déconnecter » efface le secret, oublie la voiture choisie et l'identifiant d'appareil (un autre compte aura un autre appareil), vide le cache disque et repasse la tuile en « Pas connecté ».
+« Se déconnecter » efface le secret, oublie la voiture choisie et l'identifiant d'appareil (un autre compte aura un autre appareil), vide le cache disque et repasse la tuile en « Pas connecté ». Si le Gestionnaire d'identifiants refuse d'effacer le secret, le reste est fait quand même et la commande répond « La clé de connexion n'a pas pu être effacée du Gestionnaire d'identifiants. »
 
 Le choix de la voiture (son FIN, pour le relevé, et son VIN, pour les commandes) est un réglage de `berth-core` (`mercedes.car`, schéma et migration sur le modèle de `lol.queue`), pas un secret. L'e-mail affiché dans les réglages vient de la même source que l'état connecté ; il n'est pas un secret non plus mais ne va pas au journal.
 

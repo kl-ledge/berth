@@ -79,6 +79,29 @@ impl Shown {
         }
     }
 
+    /// The view of the disk cache, or the unset one. The preheat state it
+    /// was saved with is dropped: an « on » of before the restart may be long
+    /// over, and the next reading gives the car's own.
+    pub fn load(&mut self, cached: Option<MercedesView>) {
+        self.base = Some(
+            cached.map_or_else(berth_core::mercedes::unset_view, |view| MercedesView {
+                preheat: None,
+                ..view
+            }),
+        );
+    }
+
+    /// Signed in: a « Reconnecte-toi » left from before the new sign-in shows
+    /// its values as ready, so that a failed first reading does not ask to
+    /// sign in again.
+    pub fn signed_in(&mut self) {
+        if let Some(base) = self.base.as_mut() {
+            if base.state == ViewState::Reauth {
+                base.state = ViewState::Ready;
+            }
+        }
+    }
+
     /// Forgets the view last published, so that the next one goes out even
     /// when it is the same (no view wanted it meanwhile).
     pub fn forget_published(&mut self) {
@@ -148,6 +171,34 @@ mod tests {
         assert_eq!(shown.view(now).unwrap().preheat, Some(Preheat::Failed));
         shown.preheat = Some((Preheat::Failed, now - Duration::from_secs(6 * 60)));
         assert_eq!(shown.view(now).unwrap().preheat, Some(Preheat::Off));
+    }
+
+    #[test]
+    fn a_signed_in_account_never_shows_reconnect() {
+        let now = Instant::now();
+        let mut shown = Shown {
+            base: Some(reauth(ready())),
+            ..Shown::default()
+        };
+        shown.signed_in();
+        let view = shown.view(now).unwrap();
+        assert_eq!((view.state, view.soc), (ViewState::Ready, Some(72)));
+        let mut unset = Shown {
+            base: Some(unset_view()),
+            ..Shown::default()
+        };
+        unset.signed_in();
+        assert_eq!(unset.view(now).unwrap().state, ViewState::Unset);
+    }
+
+    #[test]
+    fn a_cached_view_shows_no_preheat_state() {
+        let mut shown = Shown::default();
+        shown.load(Some(ready()));
+        let view = shown.view(Instant::now()).unwrap();
+        assert_eq!((view.preheat, view.soc), (None, Some(72)));
+        shown.load(None);
+        assert_eq!(shown.view(Instant::now()).unwrap(), unset_view());
     }
 
     #[test]

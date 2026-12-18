@@ -260,7 +260,7 @@ impl Source for MercedesSource {
             // Nothing is read from disk while nothing shows the widget.
             if !loaded {
                 loaded = true;
-                self.shown().base = Some(cache::load(&cache::path()).unwrap_or_else(unset_view));
+                self.shown().load(cache::load(&cache::path()));
             }
             let mut due = renewed || next.is_none_or(|next| Instant::now() >= next);
             loop {
@@ -275,7 +275,11 @@ impl Source for MercedesSource {
                         None
                     }
                     (Session::Active, Some(car)) => {
-                        self.shown().publish(&publisher, Instant::now());
+                        {
+                            let mut shown = self.shown();
+                            shown.signed_in();
+                            shown.publish(&publisher, Instant::now());
+                        }
                         if due {
                             delay = next_delay(self.reading(&publisher, car), delay);
                             next = Some(Instant::now() + delay);

@@ -95,7 +95,7 @@ impl Link {
     }
 
     /// Keeps the state of the car `fin`, starting afresh for another car.
-    fn follow(&mut self, fin: &str) {
+    pub fn follow(&mut self, fin: &str) {
         if self.fin.as_deref() != Some(fin) {
             self.fin = Some(fin.to_owned());
             self.state = CarState::default();
