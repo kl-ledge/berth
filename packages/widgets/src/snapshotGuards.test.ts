@@ -46,3 +46,14 @@ test("the lol settings are required, and the queue must be a known one", () => {
   }
   expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, lol: { queue: "aram" } } })).toBe(false);
 });
+
+test("the mercedes settings are required, with a known session and well-formed cars", () => {
+  const without = structuredClone(fixture) as { settings: { mercedes?: unknown } };
+  delete without.settings.mercedes;
+  expect(isSnapshot(without)).toBe(false);
+  const mercedes = { email: "a@b.c", cars: [{ fin: "F1", name: "EQA" }], car: "F1", session: "active" };
+  const withMercedes = (over: object) => ({ ...fixture, settings: { ...fixture.settings, mercedes: { ...mercedes, ...over } } });
+  for (const session of ["none", "active", "refused"]) expect(isSnapshot(withMercedes({ session }))).toBe(true);
+  expect(isSnapshot(withMercedes({ session: "gone" }))).toBe(false);
+  expect(isSnapshot(withMercedes({ cars: [{ fin: "F1" }] }))).toBe(false);
+});

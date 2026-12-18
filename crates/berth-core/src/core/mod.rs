@@ -26,6 +26,7 @@ mod frames;
 mod frames_tests;
 mod intents;
 mod lol;
+mod mercedes;
 mod refresh;
 #[cfg(test)]
 mod scale_tests;
@@ -295,6 +296,7 @@ impl Core {
                 window_gap: s.window_gap,
                 aircraft: s.aircraft.view(),
                 lol: s.lol,
+                mercedes: s.mercedes.view(),
                 bar_widgets: s.bar_widgets.clone(),
                 file_manager: s.file_manager.clone(),
                 files_in_dock: s.dock.contains(&DockEntry::Files),

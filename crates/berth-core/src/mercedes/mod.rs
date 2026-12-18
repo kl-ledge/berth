@@ -14,6 +14,7 @@ pub mod client;
 pub mod login;
 pub mod push;
 pub mod schedule;
+pub mod settings;
 pub mod view;
 pub mod wire;
 
@@ -27,6 +28,7 @@ pub use push::{
     decode_push, CarUpdate, CommandStatus, Measured, Push, COMMAND_FAILED, COMMAND_FINISHED,
 };
 pub use schedule::{next_delay, Outcome, MAX_BACKOFF, READ_EVERY};
+pub use settings::{CarChoice, MercedesSettings, MercedesSettingsView, Session};
 pub use view::{
     reauth, short_name, unset_view, view, CarState, Charge, MercedesView, Preheat, Program,
     ViewContext, ViewState,

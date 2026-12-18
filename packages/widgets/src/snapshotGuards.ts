@@ -99,6 +99,7 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.windowGap === "number" &&
     isAircraftSettings(value.aircraft) &&
     isLolSettings(value.lol) &&
+    isMercedesSettings(value.mercedes) &&
     Array.isArray(value.barWidgets) &&
     value.barWidgets.every((kind) => typeof kind === "string") &&
     isFileManager(value.fileManager) &&
@@ -138,6 +139,22 @@ const LOL_QUEUES: readonly string[] = ["solo", "flex"];
 
 function isLolSettings(value: unknown): boolean {
   return isRecord(value) && typeof value.queue === "string" && LOL_QUEUES.includes(value.queue);
+}
+
+const MERCEDES_SESSIONS: readonly string[] = ["none", "active", "refused"];
+
+const isCarChoice = (value: unknown) => isRecord(value) && typeof value.fin === "string" && typeof value.name === "string";
+
+function isMercedesSettings(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    (value.email === null || typeof value.email === "string") &&
+    Array.isArray(value.cars) &&
+    value.cars.every(isCarChoice) &&
+    (value.car === null || typeof value.car === "string") &&
+    typeof value.session === "string" &&
+    MERCEDES_SESSIONS.includes(value.session)
+  );
 }
 
 const HOTKEY_STATES: readonly string[] = ["active", "taken", "off"];

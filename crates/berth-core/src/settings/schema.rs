@@ -11,6 +11,7 @@ use crate::dock::{default_dock, DockEntry, DockScreens};
 use crate::files::FileManager;
 use crate::layout::{Cell, Instance, InstanceId, MonitorId, Size, WidgetKind};
 use crate::lol::LolSettings;
+use crate::mercedes::MercedesSettings;
 use crate::SETTINGS_VERSION;
 
 /// Smallest allowed widget scale, in percent.
@@ -203,6 +204,8 @@ pub struct Settings {
     pub aircraft: AircraftSettings,
     /// The League of Legends widget's ranked queue.
     pub lol: LolSettings,
+    /// The Mercedes me account, its cars and the chosen one (no token).
+    pub mercedes: MercedesSettings,
     /// Widgets shown in the middle of the top bar, in bar order, independent of the tiles.
     pub bar_widgets: Vec<WidgetKind>,
 }
@@ -236,6 +239,7 @@ impl Default for Settings {
             window_gap: WINDOW_GAP_DEFAULT,
             aircraft: AircraftSettings::default(),
             lol: LolSettings::default(),
+            mercedes: MercedesSettings::default(),
             bar_widgets: Vec::new(),
         }
     }
