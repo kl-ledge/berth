@@ -184,6 +184,8 @@ pub fn setup(app: &mut App) {
         }
     }
     app.manage(WeatherHttp::new());
+    // Before the sources start: the Mercedes source and the sign-in share it.
+    app.manage(crate::mercedes_http::MercedesHttp::new());
     weather_http::spawn_refresh(app.handle().clone());
     crate::update::start(app.handle());
     media::start(app.handle());

@@ -15,10 +15,20 @@ berth-shell = { path = "../../../crates/berth-shell" }
 serde = { version = "1", features = ["derive"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
-reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "cookies"] }
 tokio = { version = "1", features = ["macros", "sync", "time"] }
 base64 = "0.23"
 serde_json = "1"
+getrandom = "0.3"
+uuid = { version = "1", features = ["v4"] }
+url = "2"
+tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-native-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
+rustls-native-certs = "0.8"
+# Not used by Berth, whose log is `crate::log`: it turns off the `log` macros of
+# every dependency at compile time. tungstenite's `trace!` prints the websocket
+# handshake request, Authorization header included.
+log = { version = "0.4", features = ["max_level_off", "release_max_level_off"] }
 
 [dev-dependencies]
 tempfile = "3"

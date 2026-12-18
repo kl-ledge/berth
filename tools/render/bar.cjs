@@ -7,7 +7,8 @@
 // application's menu, « Fenêtre », « Aide », the hidden icons (five, sixteen, and sixteen under the
 // pointer), then the control center: by the pointer and by the keyboard, its output list unfolded,
 // a long list that scrolls, a screen without DDC/CI, a brightness being read, no output at all, a
-// low battery, a charging one and none. Panels do not zoom with the bar, so they are drawn at 100 %
+// low battery, a charging one and none; then the Mercedes widget in the bar (charging, done, unplugged,
+// signed out, preheating; mercedes.cjs) and its menu with the preheat entry in its four looks. Panels do not zoom with the bar, so they are drawn at 100 %
 // only; a drag between the list and the bar spans two windows and is not drawn. With a surface:
 // the closed bar and the open panels (the control center among them) at 100 %, named
 // <shot>-<surface>-<theme>.png, over a colourful ground. A browser has no Windows acrylic: the
@@ -16,6 +17,7 @@ const path = require("path");
 const fs = require("fs");
 const http = require("http");
 const { chromium } = require("playwright");
+const { MERCEDES } = require("./mercedes.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
@@ -127,6 +129,7 @@ const BAR_SHOTS = [
   { name: "bar-100", pct: 100 },
   { name: "bar-150", pct: 150 },
   { name: "bar-desktop", pct: 100, desktop: true },
+  ...["charging", "done", "unplugged", "unset", "preheat-on"].map((state) => ({ name: `bar-mercedes-${state}`, pct: 100, mercedes: state })),
 ];
 /** The panel window's shots: one opening of `target` each; `cc` changes the control center's readouts. */
 const PANEL_SHOTS = [
@@ -148,6 +151,11 @@ const PANEL_SHOTS = [
   { name: "cc-battery-low", target: { kind: "control" }, cc: { battery: LOW } },
   { name: "cc-battery-charging", target: { kind: "control" }, cc: { battery: CHARGING } },
   { name: "cc-no-battery", target: { kind: "control" }, cc: { battery: null } },
+  ...["charging", "preheat-sending", "preheat-on", "preheat-failed"].map((state) => ({
+    name: `menu-mercedes-${state}`,
+    target: { kind: "barWidget", widget: "mercedes" },
+    mercedes: state,
+  })),
 ];
 
 /** The snapshot's surface and slider for `surface`: translucent at Transparence 100, else the fixture's. */
@@ -183,7 +191,14 @@ function snapshotOf(shot) {
       brightness: [{ monitor: "primary", brightness: cc.brightness ?? LEVEL }],
     },
     // No motion: a panel shows at once, without its opening animation.
-    settings: { ...fixture.settings, barPct: shot.pct ?? 100, motion: "none", ...surfaceSettings(surface) },
+    settings: {
+      ...fixture.settings,
+      barPct: shot.pct ?? 100,
+      motion: "none",
+      ...surfaceSettings(surface),
+      ...(shot.mercedes && { barWidgets: ["mercedes"] }),
+    },
+    ...(shot.mercedes && { widgets: { ...fixture.widgets, mercedes: MERCEDES[shot.mercedes] } }),
   };
 }
 

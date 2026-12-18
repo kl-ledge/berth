@@ -8,6 +8,21 @@ import { listeners, openingOf, renderPanel, type Handler } from "./testing";
 
 const invoke = vi.fn();
 
+/** What the fake widget's `barMenu` answers; a test sets it, or makes it throw. */
+const barMenu = vi.fn<(data: unknown) => unknown[]>();
+vi.mock("@berth/widgets", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@berth/widgets")>();
+  const fakeManifest = {
+    ...actual.manifestFor("aircraft"),
+    kind: "fake",
+    name: "Faux",
+    settingsPage: "aircraft",
+    select: () => ({ seen: true }),
+    barMenu: (data: unknown) => barMenu(data),
+  };
+  return { ...actual, manifestFor: (kind: string) => (kind === "fake" ? fakeManifest : actual.manifestFor(kind)) };
+});
+
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: (name: string, handler: Handler) => {
@@ -20,6 +35,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
 }));
 
 beforeEach(() => {
+  barMenu.mockReset();
   resetFake(invoke);
   listeners.clear();
   fake.barWidgets = ["music", "aircraft"];
@@ -105,4 +121,83 @@ test("the music menu closes when playback stops and its bar view hides", async (
   });
   await waitFor(() => expect(sent()).toContainEqual(["close_panel", { choice: "dismiss", count: opening.count }]));
   expect(screen.queryByRole("menu")).toBeNull();
+});
+
+const FAKE: PanelTarget = { kind: "barWidget", widget: "fake" as never };
+
+test("a widget's own entries come first, then a rule, then the usual entries", async () => {
+  fake.barWidgets = ["fake" as never];
+  barMenu.mockReturnValue([{ label: "Préchauffer", action: "preheat", payload: { on: true } }]);
+  await renderPanel(FAKE);
+  const menu = screen.getByRole("menu", { name: "Faux" });
+  expect(items(menu)).toEqual(["Préchauffer", "Réglages du widget…", "Modifier la barre…", "Retirer de la barre"]);
+  expect(menu.querySelectorAll('[role="separator"]')).toHaveLength(3);
+  expect(barMenu).toHaveBeenCalledWith({ seen: true });
+});
+
+test("choosing a widget entry closes the menu and sends its action", async () => {
+  fake.barWidgets = ["fake" as never];
+  barMenu.mockReturnValue([{ label: "Préchauffer", action: "preheat", payload: { on: true } }]);
+  await renderPanel(FAKE);
+  invoke.mockClear();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Préchauffer" }));
+  expect(sent()).toEqual([
+    ["close_panel", { choice: "dismiss", count: expect.any(Number) }],
+    ["bar_widget_action", { kind: "fake", name: "preheat", payload: { on: true } }],
+  ]);
+});
+
+test("an entry without a payload sends null, which the Rust side can read", async () => {
+  fake.barWidgets = ["fake" as never];
+  barMenu.mockReturnValue([{ label: "Préchauffer", action: "preheat" }]);
+  await renderPanel(FAKE);
+  invoke.mockClear();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Préchauffer" }));
+  expect(sent()).toContainEqual(["bar_widget_action", { kind: "fake", name: "preheat", payload: null }]);
+});
+
+test("a widget entry's glyph is drawn at the row's end, hidden from assistive technology", async () => {
+  fake.barWidgets = ["fake" as never];
+  barMenu.mockReturnValue([{ label: "Préchauffer", action: "preheat", glyph: "M8 3v18" }]);
+  await renderPanel(FAKE);
+  const entry = screen.getByRole("menuitem", { name: "Préchauffer" });
+  const icon = entry.querySelector(".berth-mi-icon");
+  expect(icon?.getAttribute("aria-hidden")).toBe("true");
+  expect(icon?.querySelector("path")?.getAttribute("d")).toBe("M8 3v18");
+});
+
+test("a disabled widget entry is aria-disabled and sends nothing", async () => {
+  fake.barWidgets = ["fake" as never];
+  barMenu.mockReturnValue([{ label: "Préchauffer", action: "preheat", disabled: true }]);
+  await renderPanel(FAKE);
+  invoke.mockClear();
+  const entry = screen.getByRole("menuitem", { name: "Préchauffer" });
+  expect(entry.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(entry);
+  expect(sent()).toEqual([]);
+});
+
+test("a rejected widget action is not an unhandled rejection", async () => {
+  fake.barWidgets = ["fake" as never];
+  barMenu.mockReturnValue([{ label: "Préchauffer", action: "preheat" }]);
+  await renderPanel(FAKE);
+  const base = invoke.getMockImplementation();
+  invoke.mockImplementation((name: string, ...rest: unknown[]) =>
+    name === "bar_widget_action" ? Promise.reject(new Error("refused")) : base?.(name, ...rest),
+  );
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Préchauffer" }));
+  await waitFor(() => expect(errors).toHaveBeenCalled());
+  errors.mockRestore();
+});
+
+test("a barMenu that throws shows only the usual entries", async () => {
+  fake.barWidgets = ["fake" as never];
+  barMenu.mockImplementation(() => {
+    throw new Error("boom");
+  });
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  await renderPanel(FAKE);
+  expect(items(screen.getByRole("menu", { name: "Faux" }))).toEqual(["Réglages du widget…", "Modifier la barre…", "Retirer de la barre"]);
+  errors.mockRestore();
 });

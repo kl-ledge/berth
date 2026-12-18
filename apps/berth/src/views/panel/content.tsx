@@ -133,7 +133,9 @@ export function panelOf(snapshot: Snapshot, opening: PanelOpening, actions: Pane
       const manifest = manifestFor(target.widget);
       if (!barWidgets.includes(target.widget) || manifest?.Bar === undefined || hiddenInBar(manifest, snapshot)) return GONE;
       return {
-        node: <BarWidgetMenu key={key} widget={target.widget} chosen={barWidgets} monitor={monitor} {...frame} />,
+        node: (
+          <BarWidgetMenu key={key} widget={target.widget} data={barDataOf(manifest, snapshot)} chosen={barWidgets} monitor={monitor} {...frame} />
+        ),
         instant: true,
       };
     }
@@ -146,5 +148,14 @@ function hiddenInBar(manifest: NonNullable<ReturnType<typeof manifestFor>>, snap
     return manifest.barHidden?.(manifest.select(snapshot)) === true;
   } catch {
     return true;
+  }
+}
+
+/** The data the widget's `select` gives from `snapshot`, for its menu; `undefined` when `select` throws. */
+function barDataOf(manifest: NonNullable<ReturnType<typeof manifestFor>>, snapshot: Snapshot): unknown {
+  try {
+    return manifest.select(snapshot);
+  } catch {
+    return undefined;
   }
 }

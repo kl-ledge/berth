@@ -33,6 +33,8 @@ mod log;
 mod lol_http;
 mod media;
 mod menu;
+mod mercedes_http;
+mod mercedes_socket;
 mod motion;
 mod panel;
 mod pill;
@@ -102,6 +104,7 @@ fn main() {
             commands::widgets::media_command,
             commands::widgets::media_art,
             commands::widgets::widget_action,
+            commands::widgets::bar_widget_action,
             commands::menu::open_menu,
             commands::menu::show_menu,
             commands::menu::close_menu,
@@ -171,6 +174,9 @@ fn main() {
             commands::aircraft::set_aircraft,
             commands::aircraft::set_aircraft_key,
             commands::lol::set_lol_queue,
+            commands::mercedes::mercedes_sign_in,
+            commands::mercedes::mercedes_sign_out,
+            commands::mercedes::set_mercedes_car,
             commands::session::session_action,
             commands::session::recycle_bin_is_empty,
             commands::search::open_search,

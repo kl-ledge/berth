@@ -30,7 +30,7 @@ The manifest (`WidgetManifest<D>` in `src/types.ts`):
 | `name`, `description` | French strings shown in the gallery. |
 | `glyph` | The widget's icon: one SVG path in a 24 × 24 box, drawn stroked (1.8). |
 | `source(snapshot)` | The line under the name in the tile menu: where the data comes from (« Heure de ce PC »). |
-| `settingsPage` | Optional: `weather`, `aircraft` or `lol`. The widget's page of Réglages, offered as « Réglages de {nom}… ». |
+| `settingsPage` | Optional: `weather`, `aircraft`, `lol` or `mercedes`. The widget's page of Réglages, offered as « Réglages de {nom}… ». |
 | `menu(snapshot)` | Optional. The widget's own menu entries (`action`, `toggle`, `choice`), each naming an existing intent. The app adds « Afficher dans la barre » after them. |
 | `sizes` | A non-empty subset of `small`, `wide`, `large`. Berth offers only these sizes everywhere. |
 | `select(snapshot)` | Picks the data your component renders from the snapshot. |
@@ -39,6 +39,7 @@ The manifest (`WidgetManifest<D>` in `src/types.ts`):
 | `Bar` | Optional. A one-line view for the middle of the top bar (24 px high), taking `{ data, now }` from the same `select`. Only widgets with a `Bar` are offered on the « Barre du haut » settings page. Frame it with `BarItem` (`src/BarItem.tsx`) and cut long text with `BarText`. A source keeps running while its widget is in the bar, tile or not (`Core::wants`). |
 | `barHidden(data)` | Optional. `true` when the bar view has nothing to show: the bar leaves the widget out, separator included (music without a media session). |
 | `barHint` | Optional, required with `Bar`. One short line (40 characters at most) for the bar's widget menu and the bar editor, such as « Processeur et mémoire ». |
+| `barMenu(data)` | Optional. Entries (`label`, `action`, optional `payload`, `disabled` and `glyph` (an SVG path, 24 × 24, stroked 2, drawn at the row's end)) shown first in the widget's top-bar menu; the `action` and its `payload` reach the source's `bar_action`. Mercedes offers its preheat there. |
 
 Registration is one `entry(yourManifest),` line (plus its import) in `registry.ts`.
 
@@ -111,6 +112,8 @@ void actions.send("open", { id: 42 });
 `send(name, payload?)` returns a promise that resolves with the JSON value `Source::action` returns (`null` when the action has no result, which is what the default context resolves too), and rejects with the source's message when the action fails (the view also logs it), so `await` it in a try/catch to show a failure. It reaches `Source::action(tile, name, payload)` for your kind, with the id of the tile that sent it. The default `action` refuses everything; implement it to handle yours. `Source::action` returns `Result<serde_json::Value, String>`: return `Ok(serde_json::Value::Null)` when there is nothing to answer. Payloads and answers are plain JSON.
 
 To show an image the source holds (a game icon), do not fetch it yourself: `useSourceImage(id, retryKey?)` (`src/useSourceImage.ts`) calls the source's `image` action with `{ id }` when the id changes and returns the `data:` URL it answers, or `null` while it is fetched or when there is none (a failed `send` included). Each hook instance asks for itself. While the answer is `null`, a change of `retryKey` asks again, so an icon the source lacked shows once it has it; a URL already resolved is not asked again. The source implements `image` and returns a `data:` string; the `lol` tile uses it for champion icons.
+
+A widget in the top bar has no tile, so `send` is refused there. Its entries in the bar menu (`barMenu`) go instead through `bar_widget_action`: choosing one closes the menu and sends `(kind, action, payload)` to `Source::bar_action` for your kind, with no tile id; a failure is logged.
 
 ## Size and grid contract
 

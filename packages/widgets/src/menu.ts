@@ -2,7 +2,7 @@ import type { MediaCommand } from "./actions";
 import type { LolQueue, WidgetKind } from "./snapshot";
 
 /** A settings page a widget may own. */
-export type WidgetSettingsPage = "weather" | "aircraft" | "lol";
+export type WidgetSettingsPage = "weather" | "aircraft" | "lol" | "mercedes";
 
 /** What an own menu entry asks of the app: only intents that already exist. */
 export type MenuIntent =

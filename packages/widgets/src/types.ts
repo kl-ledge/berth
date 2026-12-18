@@ -20,6 +20,20 @@ export interface BarWidgetProps<D> {
   now: Date;
 }
 
+/** One entry of a widget's own section in its top-bar menu. */
+export interface BarMenuEntry {
+  /** The row's French label. */
+  label: string;
+  /** The action's name, sent to the widget's source (its `bar_action`). */
+  action: string;
+  /** Plain JSON data for the action. */
+  payload?: unknown;
+  /** Whether the row is shown but cannot be used. */
+  disabled?: boolean;
+  /** An icon at the row's end, in the second ink: one SVG path in a 24 × 24 box, drawn stroked (2). */
+  glyph?: string;
+}
+
 /** Everything the registry needs to know about a widget. */
 export interface WidgetManifest<D = unknown> {
   kind: WidgetKind;
@@ -55,4 +69,9 @@ export interface WidgetManifest<D = unknown> {
    * out, separator included, until it has. Absent: always shown.
    */
   barHidden?(data: D): boolean;
+  /**
+   * Entries shown first in the widget's top-bar menu, before « Réglages du widget… »;
+   * each entry's `action` reaches the source's `bar_action`. Absent: none.
+   */
+  barMenu?: (data: D) => BarMenuEntry[];
 }

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Widget Mercedes Berth</title>
+<meta name="claude:search" content="Maquette interactive du widget Mercedes de Berth : la batterie et la charge d'une voiture électrique en trois tailles de tuile, en clair et en sombre, un bouton discret de préchauffage, le widget dans la barre du haut avec son menu, et la page de connexion des réglages.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap">
+<style>
+/* Page: Synapse. */
+:root{color-scheme:light dark;--bg:light-dark(#FAF4F4,#14090C);--ink:light-dark(#14090C,#fff);--body:light-dark(#2A2024,#F3E9EA);--mut:light-dark(#6B5A5E,#B9A6AB);--card:light-dark(#fff,#1E0F14);--line:light-dark(#ECDCDD,#3A1820);--red:light-dark(#D11F2C,#FF8A8A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+main,header{max-width:1240px;margin:auto;padding-inline:max(4vw,16px)}
+header{padding-block:24px 0}header svg{height:34px;display:block}
+.sy-line{stroke:#F5333F}.sy-word{fill:var(--ink)}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;color:var(--ink);margin:0;letter-spacing:-.02em}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin-top:28px}
+h2{font-size:22px;line-height:1.2}
+h2 small{font:600 14px Manrope,system-ui,sans-serif;letter-spacing:0;color:var(--red);margin-left:8px}
+p{margin:8px 0 0;max-width:70ch}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;margin:28px 0 8px;padding:14px 20px;background:var(--card);border:1px solid var(--line);border-radius:14px;position:sticky;top:8px;z-index:2}
+.ctl label,.ctl fieldset{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;border:0;margin:0;padding:0;flex-wrap:wrap}
+.ctl fieldset label{font-weight:500;gap:6px;white-space:nowrap}
+.ctl input{accent-color:#F5333F}.ctl input[type=range]{width:170px}.ctl input[type=radio]{width:20px;height:20px;margin:0}
+.ctl output{min-width:3.6em;font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid #F5333F;outline-offset:3px}
+section{padding:32px 0;border-top:1px solid var(--line)}
+ul.why{margin:10px 0 0;padding-left:20px;max-width:70ch}ul.why li{margin:2px 0}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:16px;margin-top:18px}
+.ctl .chk{font-weight:500}.ctl input[type=checkbox]{width:20px;height:20px;margin:0}
+footer{border-top:1px solid var(--line);padding:24px 0 56px;color:var(--mut)}
+
+/* Berth surfaces: apps/berth/src/styles/tokens.css, berth.css, bar/bar.css, menu/menu.css, settings/page.css, controls.css. */
+.L{--c:#fffefb;--pane:#fbf7f1;--fld:#fffefb;--raise:#e9e5df;--i:#251e14;--i2:#70685c;--l:#251e141c;--l2:#251e1433;--coral:#d6543d;--ok:#059669;--warn:#b45309;--bad:oklch(0.505 0.213 27.518);--wash:color-mix(in oklab,#d6543d 14%,transparent);--drop:0 20px 40px -12px rgba(37,30,20,.25);background:linear-gradient(150deg,#e9dccb,#cfdad8)}
+.D{--c:#2c2924;--pane:#221f1b;--fld:#191612;--raise:#35312d;--i:#f3eee6;--i2:#a09a93;--l:#f3eee617;--l2:#f3eee62b;--coral:#f27a63;--ok:#34d399;--warn:#fbbf24;--bad:oklch(0.704 0.191 22.216);--wash:color-mix(in oklab,#f27a63 16%,transparent);--drop:0 20px 40px -12px rgba(0,0,0,.7);background:linear-gradient(150deg,#1d2430,#3a2a2c)}
+.desk{position:relative;border-radius:14px;border:1px solid var(--line);padding:22px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;font:13px/20px Geist,system-ui,sans-serif;color:var(--i)}
+.t{box-sizing:border-box;flex:none;padding:14px;border-radius:20px;background:var(--c);border:1px solid var(--l2);box-shadow:0 4px 12px -6px rgba(0,0,0,.6);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;font-variant-numeric:tabular-nums}
+.s{width:142px;height:150px}.w{width:298px;height:150px}.g{width:298px;height:314px}
+.cap{font-size:12px;line-height:16px;color:var(--i2);display:flex;justify-content:space-between;align-items:center;gap:6px;white-space:nowrap;min-height:24px}
+.cap .r{display:inline-flex;align-items:center;gap:6px}
+.big{font-weight:600;letter-spacing:-.02em;line-height:1}
+.mut{color:var(--i2)}.warn{color:var(--warn)}.hot{color:var(--coral)}.ok{color:var(--ok)}
+.track{position:relative;border-radius:99px;background:var(--raise);overflow:hidden}
+.track i{display:block;height:100%;border-radius:99px}
+.tick{position:absolute;top:0;bottom:0;width:2px;background:var(--i2)}
+.ln{font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pairs b{display:block;font-size:18px;line-height:22px;font-weight:600}.pairs span{font-size:12px;line-height:16px;color:var(--i2)}.pairs div:nth-child(even){text-align:right}
+.btn{height:24px;padding:0 9px;border:1px solid var(--l2);border-radius:8px;background:var(--raise);color:var(--i);font:500 12px Geist,system-ui,sans-serif;align-self:flex-start;cursor:pointer}
+/* The discreet preheat button: a 24 px icon button in the tile's header. */
+.hb{flex:none;display:grid;place-items:center;width:24px;height:24px;margin:-4px -6px -4px 0;padding:0;border:0;border-radius:8px;background:none;color:var(--i2);cursor:pointer}
+.hb:hover{background:var(--raise)}
+.hb[data-pre=on]{background:var(--wash);color:var(--coral)}
+.hb[data-pre=fail]{color:var(--warn)}
+.hb[data-pre=sending]{cursor:progress}.hb[data-pre=sending] svg{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.hb[data-pre=sending] svg{animation:none;opacity:.5}}
+/* The top bar and a bar widget's menu. */
+.barwrap{min-height:260px;align-items:flex-start}
+.bar{position:relative;width:100%;height:32px;padding:0 8px;display:flex;align-items:center;justify-content:space-between;background:var(--c);color:var(--i);border:1px solid var(--l2);border-radius:10px;font:13px/20px Geist,system-ui,sans-serif;white-space:nowrap}
+.bar .grp2{display:flex;align-items:center;gap:2px;min-width:0}
+.bb{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--i);font:inherit;cursor:pointer;white-space:nowrap}
+.bb:hover,.bb[aria-expanded=true]{background:var(--wash)}
+.rule{width:1px;height:14px;background:var(--l2);margin:0 4px}
+.menu{position:absolute;top:38px;width:260px;padding:6px;border-radius:12px;background:var(--c);border:1px solid var(--l2);box-shadow:var(--drop);z-index:3}
+.mh{display:flex;align-items:center;gap:10px;padding:8px 8px 10px}
+.chip{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--raise);color:var(--i)}
+.mh b{display:block;font-size:13px;line-height:18px;font-weight:600;color:var(--i)}.mh span{display:block;font-size:12px;line-height:16px;color:var(--i2)}
+.mi{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;font:inherit;color:var(--i);text-align:left;cursor:pointer}
+.mi:hover,.mi:focus-visible{background:var(--wash);outline:none}
+.mi[aria-disabled=true]{color:var(--i2);opacity:.6;cursor:default}.mi[aria-disabled=true]:hover{background:none}
+.mi.danger{color:var(--bad)}
+.mrule{height:1px;margin:4px 6px;background:var(--l2)}
+.note{font-size:12px;color:var(--i2);width:100%}
+.note button{margin-left:8px}
+/* Settings. */
+.set{background:var(--pane);border-radius:12px;padding:20px 22px;width:100%;display:flex;flex-direction:column;gap:10px;transition:box-shadow .3s}
+.set.flash{box-shadow:0 0 0 3px var(--coral)}
+.set h3{margin:0;font:600 17px/1.2 Geist,system-ui,sans-serif}.set .sub{margin:0;font-size:13px;color:var(--i2)}
+.grp{border-radius:12px;background:var(--c);border:1px solid var(--l)}
+.row{padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}.row+.row{border-top:1px solid var(--l)}
+.row .lb{display:block;font-size:14px}.row .ds{display:block;font-size:12px;color:var(--i2)}
+.fld{box-sizing:border-box;width:100%;height:32px;padding:0 10px;border:1px solid var(--l2);border-radius:8px;background:var(--fld);color:var(--i);font:13px Geist,system-ui,sans-serif}
+.form{display:grid;gap:8px;padding:14px 16px}
+.go{height:32px;padding:0 14px;border:0;border-radius:8px;background:var(--coral);color:#fff;font:600 13px Geist,system-ui,sans-serif;justify-self:start;cursor:pointer}
+.D .go{color:#250e0a}.go[disabled]{opacity:.6;cursor:progress}
+.capt{margin:0;font-size:12px;color:var(--i2);max-width:none}
+.err{font-size:12px;color:var(--bad)}
+</style></head><body>
+<header><svg viewBox="0 0 328 88" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="synapse"><g transform="translate(0,4) scale(0.833333)"><path class="sy-line" d="M68 30 C62 22 40 22 34 33 C29 46 67 50 62 63 C56 74 34 74 28 66" stroke-width="3" stroke-linecap="round"/><circle cx="68" cy="30" r="4.5" fill="#FF8A3D"/><circle cx="34" cy="33" r="3.5" fill="#FF8A3D"/><circle cx="28" cy="66" r="4.5" fill="#FF8A3D"/><circle cx="48" cy="48" r="6.5" fill="#FF8A3D"/><circle cx="62" cy="63" r="12" fill="#FF8A3D" opacity="0.22"/><circle cx="62" cy="63" r="5" fill="#FFB07A"/></g><path class="sy-word" transform="translate(94,53.2)" d="M16.620 0.840L16.620 0.840Q10.860 0.840 7.140-1.680Q3.420-4.200 2.640-9.060L2.640-9.060L9-10.680Q9.420-8.400 10.500-7.080Q11.580-5.760 13.170-5.220Q14.760-4.680 16.620-4.680L16.620-4.680Q19.440-4.680 20.850-5.700Q22.260-6.720 22.260-8.280L22.260-8.280Q22.260-9.900 20.910-10.680Q19.560-11.460 16.800-12L16.800-12L14.940-12.300Q11.880-12.900 9.360-13.950Q6.840-15 5.310-16.830Q3.780-18.660 3.780-21.480L3.780-21.480Q3.780-25.800 6.990-28.140Q10.200-30.480 15.420-30.480L15.420-30.480Q20.400-30.480 23.640-28.260Q26.880-26.040 27.840-22.320L27.840-22.320L21.480-20.400Q21-22.920 19.380-23.970Q17.760-25.020 15.420-25.020L15.420-25.020Q13.020-25.020 11.730-24.180Q10.440-23.340 10.440-21.780L10.440-21.780Q10.440-20.220 11.760-19.440Q13.080-18.660 15.300-18.300L15.300-18.300L17.160-17.940Q20.460-17.340 23.130-16.380Q25.800-15.420 27.360-13.620Q28.920-11.820 28.920-8.760L28.920-8.760Q28.920-4.140 25.590-1.650Q22.260 0.840 16.620 0.840ZM55.780 12L37.180 12L37.180 6L53.560 6Q55.240 6 55.240 4.200L55.240 4.200L55.240-4.080L54.220-4.080Q53.740-3 52.660-1.950Q51.580-0.900 49.780-0.210Q47.980 0.480 45.220 0.480L45.220 0.480Q41.800 0.480 39.160-1.050Q36.520-2.580 35.080-5.370Q33.640-8.160 33.640-11.880L33.640-11.880L33.640-29.640L40.480-29.640L40.480-12.420Q40.480-8.820 42.250-7.080Q44.020-5.340 47.260-5.340L47.260-5.340Q50.920-5.340 53.050-7.740Q55.180-10.140 55.180-14.640L55.180-14.640L55.180-29.640L62.020-29.640L62.020 5.640Q62.020 8.580 60.340 10.290Q58.660 12 55.780 12L55.780 12ZM75.680 0L68.780 0L68.780-29.640L75.560-29.640L75.560-25.500L76.580-25.500Q77.360-27.180 79.400-28.680Q81.440-30.180 85.580-30.180L85.580-30.180Q89-30.180 91.640-28.620Q94.280-27.060 95.750-24.300Q97.220-21.540 97.220-17.760L97.220-17.760L97.220 0L90.320 0L90.320-17.220Q90.320-20.820 88.550-22.590Q86.780-24.360 83.540-24.360L83.540-24.360Q79.880-24.360 77.780-21.930Q75.680-19.500 75.680-15L75.680-15L75.680 0ZM112.860 0.840L112.860 0.840Q109.740 0.840 107.220-0.270Q104.700-1.380 103.230-3.480Q101.760-5.580 101.760-8.640L101.760-8.640Q101.760-11.640 103.230-13.680Q104.700-15.720 107.280-16.770Q109.860-17.820 113.160-17.820L113.160-17.820L121.740-17.820L121.740-19.620Q121.740-21.960 120.300-23.430Q118.860-24.900 115.800-24.900L115.800-24.900Q112.800-24.900 111.270-23.490Q109.740-22.080 109.260-19.860L109.260-19.860L102.900-21.960Q103.620-24.300 105.210-26.220Q106.800-28.140 109.440-29.310Q112.080-30.480 115.920-30.480L115.920-30.480Q121.740-30.480 125.070-27.570Q128.400-24.660 128.400-19.140L128.400-19.140L128.400-7.500Q128.400-5.700 130.080-5.700L130.080-5.700L132.600-5.700L132.600 0L127.740 0Q125.580 0 124.200-1.080Q122.820-2.160 122.820-4.020L122.820-4.020L122.820-4.140L121.800-4.140Q121.440-3.300 120.540-2.100Q119.640-0.900 117.810-0.030Q115.980 0.840 112.860 0.840ZM114.000-4.800L114.000-4.800Q117.420-4.800 119.580-6.750Q121.740-8.700 121.740-12L121.740-12L121.740-12.600L113.580-12.600Q111.360-12.600 109.980-11.640Q108.600-10.680 108.600-8.820L108.600-8.820Q108.600-7.020 110.040-5.910Q111.480-4.800 114.000-4.800ZM143.200 12L136.300 12L136.300-29.640L143.080-29.640L143.080-25.740L144.100-25.740Q145.120-27.600 147.370-29.040Q149.620-30.480 153.820-30.480L153.820-30.480Q157.420-30.480 160.510-28.710Q163.600-26.940 165.460-23.520Q167.320-20.100 167.320-15.300L167.320-15.300L167.320-14.340Q167.320-9.540 165.460-6.120Q163.600-2.700 160.540-0.930Q157.480 0.840 153.820 0.840L153.820 0.840Q151 0.840 149.110 0.180Q147.220-0.480 146.050-1.560Q144.880-2.640 144.220-3.720L144.220-3.720L143.200-3.720L143.200 12ZM151.780-5.160L151.780-5.160Q155.560-5.160 157.990-7.590Q160.420-10.020 160.420-14.520L160.420-14.520L160.420-15.120Q160.420-19.680 157.960-22.080Q155.500-24.480 151.780-24.480L151.780-24.480Q148.060-24.480 145.570-22.080Q143.080-19.680 143.080-15.120L143.080-15.120L143.080-14.520Q143.080-10.020 145.570-7.590Q148.060-5.160 151.780-5.160ZM184.880 0.840L184.880 0.840Q179.120 0.840 175.400-1.680Q171.680-4.200 170.900-9.060L170.900-9.060L177.260-10.680Q177.680-8.400 178.760-7.080Q179.840-5.760 181.430-5.220Q183.020-4.680 184.880-4.680L184.880-4.680Q187.700-4.680 189.110-5.700Q190.520-6.720 190.520-8.280L190.520-8.280Q190.520-9.900 189.170-10.680Q187.820-11.460 185.060-12L185.060-12L183.200-12.300Q180.140-12.900 177.620-13.950Q175.100-15 173.570-16.830Q172.040-18.660 172.040-21.480L172.040-21.480Q172.040-25.800 175.250-28.140Q178.460-30.480 183.680-30.480L183.680-30.480Q188.660-30.480 191.900-28.260Q195.140-26.040 196.100-22.320L196.100-22.320L189.740-20.400Q189.260-22.920 187.640-23.970Q186.020-25.020 183.680-25.020L183.680-25.020Q181.280-25.020 179.990-24.180Q178.700-23.340 178.700-21.780L178.700-21.780Q178.700-20.220 180.020-19.440Q181.340-18.660 183.560-18.300L183.560-18.300L185.420-17.940Q188.720-17.340 191.390-16.380Q194.060-15.420 195.620-13.620Q197.180-11.820 197.180-8.760L197.180-8.760Q197.180-4.140 193.850-1.650Q190.520 0.840 184.880 0.840ZM215.700 0.840L215.700 0.840Q211.260 0.840 207.870-1.050Q204.480-2.940 202.590-6.390Q200.700-9.840 200.700-14.460L200.700-14.460L200.700-15.180Q200.700-19.860 202.560-23.280Q204.420-26.700 207.780-28.590Q211.140-30.480 215.520-30.480L215.520-30.480Q219.840-30.480 223.080-28.590Q226.320-26.700 228.120-23.280Q229.920-19.860 229.920-15.300L229.920-15.300L229.920-12.840L207.660-12.840Q207.780-9.360 210.120-7.260Q212.460-5.160 215.880-5.160L215.880-5.160Q219.240-5.160 220.860-6.630Q222.480-8.100 223.320-9.960L223.320-9.960L229.020-7.020Q228.180-5.400 226.590-3.570Q225.000-1.740 222.360-0.450Q219.720 0.840 215.700 0.840ZM207.720-18.060L207.720-18.060L222.900-18.060Q222.660-21 220.650-22.740Q218.640-24.480 215.460-24.480L215.460-24.480Q212.160-24.480 210.180-22.740Q208.200-21 207.720-18.060Z"/></svg></header>
+<main>
+<h1>Widget Mercedes</h1>
+<p>La batterie et la charge de la voiture, sur le bureau, sans ouvrir l'app. Berth lit l'état toutes les 5 minutes sur le service Mercedes me. Il n'envoie à la voiture que le préchauffage, et seulement quand on clique dessus.</p>
+<p><strong>La maquette est interactive.</strong> Clique sur l'icône de chaleur d'une tuile pour lancer ou arrêter le préchauffage, sur le widget de la barre du haut pour ouvrir son menu, et sur « Se connecter » ou « Se déconnecter » dans les réglages.</p>
+<div class="ctl">
+<fieldset><span>État</span>
+<label><input type="radio" name="st" value="charging" checked> En charge</label>
+<label><input type="radio" name="st" value="done"> Charge terminée</label>
+<label><input type="radio" name="st" value="away"> Débranchée</label>
+<label><input type="radio" name="st" value="stale"> Relevé ancien</label>
+<label><input type="radio" name="st" value="off"> Pas connecté</label></fieldset>
+<label>Batterie <input type="range" id="pct" min="3" max="100" value="72"><output id="out" for="pct">72 %</output></label>
+<label class="chk"><input type="checkbox" id="fail"> La voiture ne répond pas</label>
+</div>
+
+<section><h2>Les tuiles</h2>
+<p>Petite, large et grande. La grande reprend la composition de la large. Hors charge, la jauge est dans la couleur principale de Berth (ambre sous 20 %). En charge, l'éclair et le libellé sont corail ; charge terminée, la jauge, l'éclair et le libellé passent au vert. Débranchée, c'est le mode normal : pas de libellé d'état. L'icône de chaleur, en haut à droite, lance ou arrête le préchauffage : grise au repos, elle clignote pendant l'envoi, passe en corail sur fond teinté pendant le préchauffage, et en ambre si la voiture n'a pas répondu (un clic réessaie).</p>
+<div class="pair" id="tiles"></div></section>
+
+<section><h2>Dans la barre du haut</h2>
+<p>Le widget s'ajoute à la barre comme les autres, depuis le menu d'une tuile (« Afficher dans la barre ») ou l'éditeur de la barre. Clique dessus : son menu s'ouvre dessous. C'est le menu de tous les widgets de la barre, avec en plus le préchauffage.</p>
+<div id="bars" style="display:grid;gap:16px;margin-top:18px"></div></section>
+
+<section><h2>Réglages, page Widgets</h2>
+<p>La connexion se fait une fois. Le mot de passe sert à se connecter puis est oublié : Berth ne garde qu'une clé de connexion, dans le Gestionnaire d'identifiants de Windows. Pour voir le refus, laisse le mot de passe vide.</p>
+<div class="pair" id="sets"></div></section>
+
+<footer>Valeurs d'exemple : EQA 250+, 414 km à 100 %, charge à 10,4 kW au travail, limite 100 % (80 % dans l'état « Charge terminée », pour montrer le trait sur la jauge). Avec plusieurs voitures sur le compte, une ligne « Voiture » s'ajoute aux réglages. Si Mercedes refuse la clé de connexion, la tuile garde les dernières valeurs et affiche « Reconnecte-toi ».</footer>
+</main>
+<script>{
+const $=i=>document.getElementById(i);
+const BOLT='<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h6L10 22l9-12h-6.2z" fill="var(--coral)"/></svg>';
+const HEAT=(s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3c-2 2.5 2 4.5 0 7s2 4.5 0 7M12 5c-2 2.5 2 4.5 0 7s2 4.5 0 7M16 3c-2 2.5 2 4.5 0 7s2 4.5 0 7"/></svg>`;
+const CAR='M5 17h14M5 17v2h2v-2M17 17v2h2v-2M4 17v-4l2-5a2 2 0 0 1 1.9-1.3h8.2A2 2 0 0 1 18 8l2 5v4M4 13h16M8 15h.01M16 15h.01';
+const states={
+ charging:{plug:1,on:1,lab:'En charge',det:'10,4 kW',end:'10:49',limit:100,age:'il y a 2 min'},
+ done:{plug:1,full:1,lab:'Charge terminée',det:'Branchée',limit:80,age:'il y a 4 min'},
+ away:{limit:100,age:'il y a 3 min'},
+ stale:{limit:100,age:'il y a 3 h',old:1},
+ off:{off:1}};
+let PRE='off',inBar=true,menu=null,note='',err=false,busy=false,timer=null;
+const st=()=>document.querySelector('[name=st]:checked').value;
+const setSt=v=>{document.querySelector(`[name=st][value=${v}]`).checked=true};
+const kmAt=p=>Math.round(414*p/100);
+const fill=(d,p)=>d.full?'var(--ok)':p<20&&!d.on?'var(--warn)':'var(--coral)';
+const tone=d=>d.on?'hot':d.full?'ok':'';
+const bolt=d=>d.plug?BOLT.replace('var(--coral)',d.full?'var(--ok)':'var(--coral)'):'';
+const age=d=>`<span class="${d.old?'warn':''}">${d.old?'Relevé ':''}${d.age}</span>`;
+const track=(d,p,h)=>`<div class="track" style="height:${h}px"><i style="width:${p}%;background:${fill(d,p)}"></i>${d.limit<100?`<span class="tick" style="left:calc(${d.limit}% - 1px)"></span>`:''}</div>`;
+const TIP={off:'Préchauffer',sending:'Envoi à la voiture…',on:"Préchauffage en cours. Cliquer pour l'arrêter",fail:"La voiture n'a pas répondu. Cliquer pour réessayer"};
+const hb=()=>`<button class="hb" type="button" data-act="pre" data-pre="${PRE}" title="${TIP[PRE]}" aria-label="${TIP[PRE]}"${PRE==='on'?' aria-pressed="true"':''}>${HEAT(16)}</button>`;
+const cap=(d,right)=>`<div class="cap"><span style="display:inline-flex;gap:4px;align-items:center">EQA 250+${bolt(d)}</span><span class="r">${right??''}${hb()}</span></div>`;
+const off=size=>`<div class="t ${size}"><div class="cap"><span>Mercedes</span></div><div><div style="font-size:${size==='s'?15:17}px;font-weight:600">Pas connecté</div><div class="ln mut" style="white-space:normal">Connecte ton compte Mercedes me.</div></div><button class="btn" type="button" data-act="login">Se connecter…</button></div>`;
+const T={
+ s:(d,p)=>`<div class="t s">${cap(d)}<div class="big" style="font-size:34px">${p} %</div>${track(d,p,6)}<div>${d.lab?`<div class="ln ${tone(d)}">${d.lab}</div><div class="ln mut">${d.on?`Pleine à ${d.end}`:kmAt(p)+' km'}</div>`:`<div class="ln">${kmAt(p)} km</div><div class="ln">${d.old?age(d):'&nbsp;'}</div>`}</div></div>`,
+ w:(d,p)=>`<div class="t w">${cap(d,age(d))}<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px"><div class="big" style="font-size:40px;white-space:nowrap;flex:none">${p} %</div><div style="text-align:right;min-width:0"><div class="ln ${tone(d)}" style="font-size:13px;font-weight:600">${d.lab??''}</div><div class="ln mut">${d.det??''}</div></div></div>${track(d,p,8)}<div class="cap" style="color:var(--i);min-height:16px"><span>${kmAt(p)} km</span><span>${d.on?`Pleine à ${d.end}`:''}</span></div></div>`,
+ g:(d,p)=>`<div class="t g">${cap(d,age(d))}<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px"><div class="big" style="font-size:${p>99?50:56}px;white-space:nowrap;flex:none">${p} %</div><div style="text-align:right;padding-bottom:4px;min-width:0"><div class="${tone(d)}" style="font-size:14px;font-weight:600;line-height:18px">${d.lab??''}</div><div class="ln mut" style="font-size:13px">${d.det??''}</div></div></div>${track(d,p,10)}<div class="pairs"><div><b>${kmAt(p)} km</b><span>Autonomie</span></div><div><b>${d.on?d.end:'—'}</b><span>${d.on?'Pleine à':'Fin de charge'}</span></div><div><b>${d.limit} %</b><span>Limite de charge</span></div><div><b>Travail</b><span>Programme</span></div></div></div>`};
+const barItem=(d,p)=>d.off?'<span class="mut">Mercedes · pas connecté</span>':`${bolt(d)}${PRE==='on'?`<span class="hot" style="display:inline-flex">${HEAT(14)}</span>`:''}<span>EQA 250+ ${p} %</span>${d.on?`<span class="mut">· pleine à ${d.end}</span>`:d.full?'<span class="ok">· charge terminée</span>':`<span class="mut">· ${kmAt(p)} km</span>`}`;
+const preItem=d=>d.off?'':PRE==='sending'?`<div class="mi" role="menuitem" aria-disabled="true">Envoi à la voiture…</div>`:`<button class="mi" role="menuitem" type="button" data-act="pre">${PRE==='on'?'Arrêter le préchauffage':PRE==='fail'?'Réessayer le préchauffage':'Préchauffer'}<span class="mut" style="display:inline-flex">${HEAT(14)}</span></button><div class="mrule"></div>`;
+const menuHtml=(d)=>`<div class="menu" role="menu" aria-label="Mercedes" style="left:${menu.left}px"><div class="mh"><span class="chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${CAR}"/></svg></span><span><b>Mercedes</b><span>Batterie et charge de la voiture</span></span></div><div class="mrule"></div>${preItem(d)}<button class="mi" role="menuitem" type="button" data-act="settings">Réglages du widget…</button><button class="mi" role="menuitem" type="button" data-act="editbar">Modifier la barre…</button><div class="mrule"></div><button class="mi danger" role="menuitem" type="button" data-act="remove">Retirer de la barre</button></div>`;
+const bar=(th,d,p)=>`<div class="desk ${th} barwrap"><div class="bar"><span class="grp2"><button class="bb" type="button" style="font-weight:600">Berth</button><button class="bb" type="button">Explorateur</button></span><span class="grp2"><span class="bb" style="cursor:default">Processeur 12 %</span>${inBar?`<span class="rule"></span><button class="bb" type="button" data-act="menu" data-th="${th}" aria-haspopup="menu" aria-expanded="${menu?.th===th}">${barItem(d,p)}</button>`:''}</span><span class="grp2"><span class="bb mut" style="cursor:default">FR</span><span class="bb" style="cursor:default">09:42</span></span></div>${menu?.th===th?menuHtml(d):''}${note?`<div class="note">${note}</div>`:''}</div>`;
+const sets=(th,d)=>`<div class="desk ${th}"><div class="set" data-set><h3>Mercedes</h3><p class="sub">La batterie et la charge de ta voiture, lues sur le service Mercedes me.</p>${!d.off?`<div class="grp"><div class="row"><span><span class="lb">Compte Mercedes me</span><span class="ds">prenom@exemple.be · EQA 250+</span></span><button class="btn" type="button" data-act="logout" style="align-self:center">Se déconnecter</button></div><div class="row"><span><span class="lb">Relevé</span><span class="ds">Toutes les 5 minutes, tant qu'une tuile est affichée.</span></span><span class="ds">${d.age}</span></div></div>`:`<div class="grp"><div class="form"><span><span class="lb" style="font-size:14px;display:block">Compte Mercedes me</span><span style="font-size:12px;color:var(--i2)">Le même que dans l'app Mercedes.</span></span><input class="fld" type="email" placeholder="E-mail" aria-label="E-mail" value="prenom@exemple.be" data-email><input class="fld" type="password" placeholder="Mot de passe" aria-label="Mot de passe" data-pw>${err?'<span class="err">E-mail ou mot de passe refusé.</span>':''}<button class="go" type="button" data-act="signin"${busy?' disabled':''}>${busy?'Connexion…':'Se connecter'}</button></div></div>`}<p class="capt">Le mot de passe n'est pas gardé. Seule une clé de connexion reste, dans le Gestionnaire d'identifiants de Windows. Seul le préchauffage est envoyé à la voiture, quand tu cliques dessus.</p></div></div>`;
+const draw=()=>{const d=states[st()],p=+$('pct').value;$('out').textContent=p+' %';
+ $('tiles').innerHTML=['L','D'].map(th=>`<div class="desk ${th}">${['s','w','g'].map(sz=>d.off?off(sz):T[sz](d,p)).join('')}</div>`).join('');
+ $('bars').innerHTML=['L','D'].map(th=>bar(th,d,p)).join('');};
+const drawSets=()=>{$('sets').innerHTML=['L','D'].map(th=>sets(th,states[st()])).join('')};
+const preheat=()=>{if(PRE==='sending')return;const target=PRE==='on'?'off':'on';PRE='sending';draw();clearTimeout(timer);
+ timer=setTimeout(()=>{PRE=$('fail').checked?'fail':target;draw();},1600);};
+const flash=()=>{const el=document.querySelector('[data-set]');el.scrollIntoView({behavior:'smooth',block:'center'});document.querySelectorAll('[data-set]').forEach(s=>{s.classList.add('flash');setTimeout(()=>s.classList.remove('flash'),1400)});};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');
+ if(!b){if(menu&&!e.target.closest('.menu')){menu=null;draw();}return;}
+ const a=b.dataset.act;
+ if(a==='pre'){menu=null;preheat();}
+ else if(a==='menu'){if(menu?.th===b.dataset.th){menu=null}else{const r=b.getBoundingClientRect(),w=b.closest('.desk').getBoundingClientRect();menu={th:b.dataset.th,left:Math.max(8,Math.min(r.left-w.left,w.width-268))};}note='';draw();if(menu)document.querySelector('.menu .mi:not([aria-disabled])')?.focus();}
+ else if(a==='settings'){menu=null;draw();flash();}
+ else if(a==='editbar'){menu=null;note="« Modifier la barre… » ouvre l'éditeur de la barre, comme pour les autres widgets.";draw();}
+ else if(a==='remove'){menu=null;inBar=false;note='Mercedes est retiré de la barre. <button class="btn" type="button" data-act="putback">Remettre</button>';draw();}
+ else if(a==='putback'){inBar=true;note='';draw();}
+ else if(a==='login'){flash();setTimeout(()=>document.querySelector('[data-email]')?.focus({preventScroll:true}),400);}
+ else if(a==='signin'){const pw=b.closest('.form').querySelector('[data-pw]').value;if(!pw){err=true;drawSets();return;}err=false;busy=true;drawSets();setTimeout(()=>{busy=false;setSt('charging');PRE='off';draw();drawSets();},1000);}
+ else if(a==='logout'){setSt('off');PRE='off';menu=null;draw();drawSets();}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu){menu=null;draw();}});
+document.querySelector('.ctl').addEventListener('input',e=>{if(e.target.name==='st'){err=false;drawSets();}draw();});
+draw();drawSets();
+}</script>
+</body></html>

@@ -6,9 +6,13 @@
 // for system: ready (default), loading;
 // for lol: profile (default; Joueur1, solo Émeraude IV, client open), apex (Grand Maître, client closed
 // since the day before), unset, queue, champSelect, inGame, ended. Fake data only; `send("image")` answers null, so champions show initials.
+// for mercedes (the mockup's values, from mercedes.cjs): charging (default; 72 %, 10,4 kW, full at 10:49),
+// done (limit 80), unplugged, stale (read 3 h ago), low (15 %, unplugged), full (100 %, charging), unset, reauth,
+// preheat-on, preheat-sending, preheat-failed (charging, with the preheat button in that look).
 const path = require("path");
 const fs = require("fs");
 const { chromium } = require("playwright");
+const { MERCEDES } = require("./mercedes.cjs");
 
 const http = require("http");
 const root = path.resolve(__dirname, "../..");
@@ -212,6 +216,8 @@ const LOL = {
   },
 };
 if (lolState && !(lolState in LOL)) throw new Error(`unknown lol state ${lolState}`);
+const mercedesState = kind === "mercedes" ? stateArg || "charging" : null;
+if (mercedesState && !(mercedesState in MERCEDES)) throw new Error(`unknown mercedes state ${mercedesState}`);
 fs.mkdirSync(outDir, { recursive: true });
 
 const SIZES = { small: [142, 150], wide: [298, 150], large: [298, 314] };
@@ -234,6 +240,7 @@ const server = http.createServer((req, res) => {
     if (aircraftState) widgets.aircraft = AIRCRAFT[aircraftState];
     if (systemState) widgets.system = SYSTEM[systemState];
     if (lolState) widgets.lol = LOL[lolState];
+    if (mercedesState) widgets.mercedes = MERCEDES[mercedesState];
     const snapshot = {
       ...fixture,
       settings: { ...fixture.settings, widgetPct: Number(pct) },
@@ -254,6 +261,7 @@ const server = http.createServer((req, res) => {
       ({ snap, art }) => {
         let callbacks = 0;
         window.__TAURI_INTERNALS__ = {
+          metadata: { currentWindow: { label: "widget-1" }, currentWebview: { windowLabel: "widget-1", label: "widget-1" } },
           transformCallback: () => ++callbacks,
           invoke: async (cmd, args) => {
             if (cmd === "get_snapshot") return snap;
@@ -297,7 +305,9 @@ const server = http.createServer((req, res) => {
               ? `-${systemState}`
               : lolState
                 ? `-${lolState}`
-                : "";
+                : mercedesState
+                  ? `-${mercedesState}`
+                  : "";
     const file = path.join(outDir, `${kind}${state}-${size}-${theme}-${pct}.png`);
     await page.screenshot({ path: file });
     console.log(file);

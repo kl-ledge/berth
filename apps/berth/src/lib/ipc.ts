@@ -29,7 +29,8 @@ export interface SettingsOpenOptions {
 }
 
 /** A page of the settings window. */
-export type SettingsPage = "appearance" | "topbar" | "dock" | "widgets" | "weather" | "aircraft" | "lol" | "windows" | "general" | "about";
+export type SettingsPage =
+  "appearance" | "topbar" | "dock" | "widgets" | "weather" | "aircraft" | "lol" | "mercedes" | "windows" | "general" | "about";
 
 /** What the one menu window opens on: a desktop tile, a dock app, or the dock's background. */
 export type MenuTarget = { kind: "tile"; id: number } | { kind: "dockApp"; key: AppKey } | { kind: "dockBackground" };
@@ -253,6 +254,8 @@ export const intents = {
   mediaCommand: (action: MediaCommand) => invoke<void>("media_command", { action }),
   /** The cover with id `id` as a data URL; `null` once another cover is current. */
   mediaArt: (id: string) => invoke<string | null>("media_art", { id }),
+  /** Sends action `name` of the bar widget of kind `kind` to the widget's source (its `bar_action`). */
+  barWidgetAction: (kind: string, name: string, payload: unknown) => invoke<unknown>("bar_widget_action", { kind, name, payload }),
   /** Sends action `name` of tile `tile`, a widget of kind `kind`, to the widget's source. */
   widgetAction: (kind: string, tile: number, name: string, payload: unknown) => invoke<unknown>("widget_action", { kind, tile, name, payload }),
   /**
@@ -372,6 +375,15 @@ export const intents = {
     invoke<void>("set_aircraft", { followWeather, position, radiusKm }),
   /** Sets the adsb.lol key; `null` or blank removes it. */
   setAircraftKey: (key: string | null) => invoke<void>("set_aircraft_key", { key }),
+  /** Signs in to Mercedes me; the password is used for this call only. Rejects with a French message to show as is. */
+  mercedesSignIn: (email: string, password: string) => invoke<void>("mercedes_sign_in", { email, password }),
+  /**
+   * Signs out of Mercedes me and forgets the stored login key. The account is forgotten even when the key cannot be
+   * deleted; the call then rejects with a French message.
+   */
+  mercedesSignOut: () => invoke<void>("mercedes_sign_out"),
+  /** Chooses the car of the Mercedes me account the widget shows, by its FIN. */
+  setMercedesCar: (fin: string) => invoke<void>("set_mercedes_car", { fin }),
   /** Sets the ranked queue the League of Legends tile shows. */
   setLolQueue: (queue: LolQueue) => invoke<void>("set_lol_queue", { queue }),
   /** Chooses whether a fullscreen window hides the bar on its monitor. */

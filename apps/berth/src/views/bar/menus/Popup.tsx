@@ -133,6 +133,8 @@ export interface MenuItemProps {
   label: string;
   /** The shortcut shown on the right in the second ink, such as « Win L ». */
   shortcut?: string;
+  /** An icon shown on the right in the second ink, in place of a shortcut. */
+  icon?: ReactNode;
   /** The same shortcut in `aria-keyshortcuts` syntax, such as `Meta+L`. */
   keys?: string;
   /** Greys the item out; it stays reachable but does nothing. */
@@ -148,7 +150,7 @@ export interface MenuItemProps {
  * @param props - See {@link MenuItemProps}.
  * @returns The menu item.
  */
-export function MenuItem({ label, shortcut, keys, disabled = false, danger = false, onSelect }: MenuItemProps) {
+export function MenuItem({ label, shortcut, icon, keys, disabled = false, danger = false, onSelect }: MenuItemProps) {
   return (
     <button
       type="button"
@@ -164,6 +166,10 @@ export function MenuItem({ label, shortcut, keys, disabled = false, danger = fal
       {shortcut ? (
         <span className="berth-mi-key" aria-hidden="true">
           {shortcut}
+        </span>
+      ) : icon ? (
+        <span className="berth-mi-key berth-mi-icon" aria-hidden="true">
+          {icon}
         </span>
       ) : null}
     </button>

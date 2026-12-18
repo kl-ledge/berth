@@ -62,6 +62,8 @@ pub struct SettingsView {
     pub aircraft: crate::aircraft::AircraftSettingsView,
     /// The League of Legends widget's settings.
     pub lol: crate::lol::LolSettings,
+    /// The Mercedes me account's settings, without the VINs.
+    pub mercedes: crate::mercedes::MercedesSettingsView,
     /// Widgets shown in the middle of the top bar, in bar order.
     pub bar_widgets: Vec<WidgetKind>,
     /// The file manager behind the Files slot and the search's "show in folder".

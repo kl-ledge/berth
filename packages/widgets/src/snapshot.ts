@@ -111,6 +111,8 @@ export interface SettingsView {
   aircraft: AircraftSettingsView;
   /** The League of Legends widget's settings. */
   lol: LolSettings;
+  /** The Mercedes me account's settings; the VINs and tokens never reach the views. */
+  mercedes: MercedesSettingsView;
   /** Widgets shown in the middle of the top bar, in bar order, independent of the tiles. */
   barWidgets: WidgetKind[];
   /** The file manager the Files slot and the search open folders and files with. */
@@ -150,6 +152,29 @@ export type LolQueue = "solo" | "flex";
 export interface LolSettings {
   /** Which ranked queue the tile shows. */
   queue: LolQueue;
+}
+
+/** Where the Mercedes me sign-in stands. */
+export type MercedesSession = "none" | "active" | "refused";
+
+/** A car of the Mercedes me account the settings page offers. */
+export interface MercedesCarChoice {
+  /** The FIN identifying the car. */
+  fin: string;
+  /** A short model name for display. */
+  name: string;
+}
+
+/** The Mercedes me widget's settings (mirror of the Rust `MercedesSettingsView`). */
+export interface MercedesSettingsView {
+  /** The account's e-mail address, once signed in. */
+  email: string | null;
+  /** The cars of the account. */
+  cars: MercedesCarChoice[];
+  /** The FIN of the chosen car. */
+  car: string | null;
+  /** Where the sign-in stands. */
+  session: MercedesSession;
 }
 
 /** The application in front, as the bar names it. */

@@ -3,12 +3,14 @@
 // One image per page (a widget's page id opens Widgets scrolled to that widget's section), plus the Weather section with search
 // results, the Aircraft page with the house's position entered,
 // the General page with Alt+Space taken by another application, the Windows page with
-// two placement shortcuts taken, and the About page at each step of an update, then with its
+// two placement shortcuts taken, the Mercedes section signed out, refused at sign-in, signed in and
+// with its login key refused (mercedes.cjs), and the About page at each step of an update, then with its
 // credits unfolded. Fails if the About page scrolls while its credits are folded, or if the part list scrolls sideways.
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
 const { chromium } = require("playwright");
+const { MERCEDES, MERCEDES_SETTINGS } = require("./mercedes.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
@@ -51,6 +53,10 @@ const SHOTS = [
     aircraft: { followWeather: false, position: { latitude: 48.8566, longitude: 2.3522 }, radiusKm: 10, hasKey: false },
   },
   { name: "lol", page: "lol" },
+  { name: "mercedes", page: "mercedes" },
+  { name: "mercedes-error", page: "mercedes", signIn: true },
+  { name: "mercedes-active", page: "mercedes", mercedes: MERCEDES_SETTINGS },
+  { name: "mercedes-refused", page: "mercedes", mercedes: { ...MERCEDES_SETTINGS, session: "refused" } },
   { name: "general", page: "general" },
   { name: "general-taken", page: "general", hotkey: "taken" },
   { name: "about", page: "about" },
@@ -64,6 +70,12 @@ const SHOTS = [
 ];
 
 const snapshotFor = (shot) => {
+  if (shot.mercedes)
+    return {
+      ...snapshot,
+      settings: { ...snapshot.settings, mercedes: shot.mercedes },
+      widgets: { ...snapshot.widgets, mercedes: MERCEDES.charging },
+    };
   if (shot.aircraft) return { ...snapshot, settings: { ...snapshot.settings, aircraft: shot.aircraft } };
   if (shot.hotkey) return { ...snapshot, search: { ...snapshot.search, hotkey: shot.hotkey } };
   if (shot.update) return { ...snapshot, update: shot.update };
@@ -86,6 +98,8 @@ const snapshotFor = (shot) => {
           invoke: async (cmd, args) => {
             if (cmd === "get_snapshot") return snap;
             if (cmd === "weather_search") return args.query.startsWith("Pa") ? results : [];
+            // Rust's answer to a wrong password.
+            if (cmd === "mercedes_sign_in") throw "E-mail ou mot de passe refusé.";
             return null;
           },
         };
@@ -93,6 +107,21 @@ const snapshotFor = (shot) => {
       },
       { snap: snapshotFor(shot), results },
     );
+    // The Mercedes reading's age counts from the fixed clock of mercedes.cjs: Sunday 6 December, 14:32.
+    if (shot.mercedes)
+      await context.addInitScript(() => {
+        const fixed = new Date(2026, 11, 6, 14, 32, 0).getTime();
+        const RealDate = Date;
+        window.Date = class extends RealDate {
+          constructor(...args) {
+            if (args.length === 0) super(fixed);
+            else super(...args);
+          }
+          static now() {
+            return fixed;
+          }
+        };
+      });
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
     await page.goto(`${base}/index.html?view=settings&page=${shot.page}`);
@@ -102,6 +131,11 @@ const snapshotFor = (shot) => {
     if (shot.search) {
       await page.fill(".berth-field", shot.search);
       await page.waitForSelector(".berth-city-results button");
+    }
+    if (shot.signIn) {
+      await page.fill('input[type="email"]', "prenom@exemple.be");
+      await page.click(".berth-form-go");
+      await page.waitForSelector(".berth-error");
     }
     if (shot.query) {
       await page.fill('input[type="search"]', shot.query);

@@ -28,6 +28,12 @@
     "lol": {
       "queue": "solo"
     },
+    "mercedes": {
+      "email": null,
+      "cars": [],
+      "car": null,
+      "session": "none"
+    },
     "barWidgets": [
       "music",
       "network"

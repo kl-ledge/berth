@@ -32,7 +32,8 @@ use crate::SETTINGS_VERSION;
 /// - 14 → 15: when the dock steps aside (`dockHide`, `maximized`: before a maximized window, as before);
 /// - 15 → 16: one « Transparence » slider: the stored `surface` goes, `glassPct` alone says
 ///   it ([`glass_from_surface`]); and five accent presets: Lagon, Rose and Graphite become the
-///   free colour, holding their light shade ([`accent_from_retired`]).
+///   free colour, holding their light shade ([`accent_from_retired`]);
+/// - 16 → 17: the Mercedes me widget (`mercedes`: no account, no car, signed out).
 ///
 /// # Errors
 ///
@@ -500,6 +501,13 @@ mod tests {
             (s.accent, s.accent_custom.as_str()),
             (AccentChoice::Sage, "#2040c0")
         );
+    }
+
+    #[test]
+    fn v16_document_gets_no_mercedes_account() {
+        let s = migrate(serde_json::json!({"version":16,"dockGap":8}), 16).unwrap();
+        assert_eq!((s.version, s.dock_gap), (SETTINGS_VERSION, 8));
+        assert_eq!(s.mercedes, crate::mercedes::MercedesSettings::default());
     }
 
     #[test]

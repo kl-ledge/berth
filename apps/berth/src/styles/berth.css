@@ -96,6 +96,60 @@ body {
   outline-offset: 2px;
 }
 
+/* The Mercedes tile's preheat button: a 24 px icon button in the header (mockup
+   berth-mercedes.html, `.hb`). Grey at rest, coral on the wash while preheating, amber when
+   the car did not answer; the icon pulses while the command is sent, under full motion only. */
+.berth-preheat {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -6px -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--at-ink2);
+  cursor: pointer;
+}
+
+.berth-preheat:hover {
+  background: var(--at-raise);
+}
+
+.berth-preheat[data-preheat="on"] {
+  background: var(--at-wash);
+  color: var(--at-coral);
+}
+
+.berth-preheat[data-preheat="failed"] {
+  color: var(--warning);
+}
+
+.berth-preheat[data-preheat="sending"] {
+  cursor: progress;
+}
+
+.berth-preheat:focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: 2px;
+}
+
+@keyframes berth-preheat-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+[data-motion="full"] .berth-preheat[data-preheat="sending"] svg {
+  animation: berth-preheat-pulse 1s ease-in-out infinite;
+}
+
+:root:not([data-motion="full"]) .berth-preheat[data-preheat="sending"] svg {
+  opacity: 0.5;
+}
+
 /* Glass surfaces (ADR 0004). Windows' blur is behind the window, which is the card
    alone: no room for an outer shadow (DWM draws one), and the radius follows the
    window's corners as DWM rounds them. Translucent: card at 70 % (80 % in light, below).
