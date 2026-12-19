@@ -69,6 +69,16 @@ export function waiting(data: LedgeData): LedgeSession[] {
 }
 
 /**
+ * The calm count: the sessions at work, or, when none works, the resting ones.
+ * @param data - The parsed Ledge data, with nobody waiting.
+ * @returns The number and its words (« au travail » or « au repos »).
+ */
+export function calmCount(data: LedgeData): { count: number; words: string } {
+  const working = data.sessions.filter((s) => s.status === "working").length;
+  return working > 0 ? { count: working, words: "au travail" } : { count: data.sessions.length, words: "au repos" };
+}
+
+/**
  * A short French age of a status.
  * @param since - RFC 3339 instant the status began.
  * @param now - The current time.

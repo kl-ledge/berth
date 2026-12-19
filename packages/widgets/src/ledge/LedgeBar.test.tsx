@@ -34,9 +34,13 @@ test("shows the oldest wait and how many more", () => {
 
 test("calm and offline lines", () => {
   const calm = render(<LedgeBar data={ok([session("Otto", "working"), session("Max", "working"), session("Lu", "idle")])} now={now} />);
-  expect(screen.getByText("3")).toBeTruthy();
+  expect(screen.getByText("2")).toBeTruthy();
   expect(screen.getByText("au travail")).toBeTruthy();
   calm.unmount();
+  const resting = render(<LedgeBar data={ok([session("Lu", "idle"), session("Bix", "idle"), session("Max", "idle")])} now={now} />);
+  expect(screen.getByText("3")).toBeTruthy();
+  expect(screen.getByText("au repos")).toBeTruthy();
+  resting.unmount();
   render(<LedgeBar data={{ state: "offline", sessions: [] }} now={now} />);
   expect(screen.getByText("Ledge ne répond pas")).toBeTruthy();
 });

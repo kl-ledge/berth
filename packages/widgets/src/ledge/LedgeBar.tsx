@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BarItem, BarText, barCaption } from "../BarItem";
 import type { BarMenuEntry, BarWidgetProps } from "../types";
-import { waiting, type LedgeData } from "./parse";
+import { calmCount, waiting, type LedgeData } from "./parse";
 
 /** The bar menu's glyph: an arrow leaving the box, « open elsewhere ». */
 export const ARROW = "M7 17 17 7M9 7h8v8";
@@ -44,7 +44,7 @@ function useFlash(ids: readonly string[]): boolean {
 
 /**
  * The Ledge widget in the top bar: the oldest wait (« Nova  Fusionner feat/lot-4 ?  +1 »),
- * « 3 au travail » when nobody waits, « Ledge ne répond pas » offline. The item flashes
+ * « 2 au travail » (or « 3 au repos » when nobody works) when nobody waits, « Ledge ne répond pas » offline. The item flashes
  * for 300 ms when a new session starts waiting.
  * @param props - The Ledge source's data, `null` until it publishes.
  * @returns The bar item.
@@ -73,6 +73,7 @@ export function LedgeBar({ data }: BarWidgetProps<LedgeData | null>) {
   }
   const first = waits[0];
   if (!first) {
+    const calm = calmCount(data);
     return (
       <BarItem label="Ledge" {...frame}>
         <Bot color="var(--at-ink2)" />
@@ -80,8 +81,8 @@ export function LedgeBar({ data }: BarWidgetProps<LedgeData | null>) {
           <span style={barCaption}>Aucune session</span>
         ) : (
           <>
-            <span>{String(data.sessions.length)}</span>
-            <span style={barCaption}>au travail</span>
+            <span>{String(calm.count)}</span>
+            <span style={barCaption}>{calm.words}</span>
           </>
         )}
       </BarItem>

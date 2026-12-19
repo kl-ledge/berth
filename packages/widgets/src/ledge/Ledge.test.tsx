@@ -40,10 +40,22 @@ test("small counts the waits", () => {
   expect(screen.getByText("t'attendent")).toBeTruthy();
 });
 
-test("small without a wait counts the sessions", () => {
+test("small without a wait counts the sessions at work", () => {
   show(ok([otto, max, lu]), "small");
-  expect(screen.getByText("3")).toBeTruthy();
+  expect(screen.getByText("2")).toBeTruthy();
   expect(screen.getByText("au travail, personne n'attend")).toBeTruthy();
+});
+
+test("small with nobody at work counts the resting ones", () => {
+  show(ok([lu, session({ name: "Bix", status: "idle" })]), "small");
+  expect(screen.getByText("2")).toBeTruthy();
+  expect(screen.getByText("au repos, personne n'attend")).toBeTruthy();
+});
+
+test("small with no session says so, with no count", () => {
+  show(ok([]), "small");
+  expect(screen.getByText("Aucune session")).toBeTruthy();
+  expect(screen.queryByText("0")).toBeNull();
 });
 
 test("wide lists the waits first, at most 3 rows, the last with the rest", () => {

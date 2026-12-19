@@ -3,7 +3,7 @@ import type { WidgetSize } from "../snapshot";
 import { Tile } from "../Tile";
 import { WidgetActionsContext } from "../actions";
 import type { WidgetProps } from "../types";
-import { sinceLabel, waiting, type LedgeData, type LedgeSession, type LedgeStatus } from "./parse";
+import { calmCount, sinceLabel, waiting, type LedgeData, type LedgeSession, type LedgeStatus } from "./parse";
 
 const caption: CSSProperties = { color: "var(--at-ink2)", fontSize: 12, lineHeight: "16px" };
 const column: CSSProperties = { display: "flex", flexDirection: "column" };
@@ -73,18 +73,23 @@ function plural(n: number, one: string, many: string): string {
 function Small({ data }: { data: LedgeData }) {
   const waits = waiting(data);
   const calm = waits.length === 0;
-  const count = calm ? data.sessions.length : waits.length;
-  const text = calm ? "au travail, personne n'attend" : plural(count, "t'attend", "t'attendent");
+  const rest = calmCount(data);
+  const count = calm ? rest.count : waits.length;
+  const text = calm ? `${rest.words}, personne n'attend` : plural(count, "t'attend", "t'attendent");
   return (
     <div className="berth-fill" style={{ ...column, justifyContent: "space-between" }}>
       <div style={{ ...caption, display: "flex", justifyContent: "space-between" }}>
         <span>Ledge</span>
         {!calm && <span>{data.sessions.length}</span>}
       </div>
-      <div>
-        <div style={{ fontSize: 44, lineHeight: "46px", fontWeight: 600, color: calm ? "var(--at-ink)" : "var(--at-coral)" }}>{String(count)}</div>
-        <div style={calm ? caption : { fontSize: 12, lineHeight: "16px" }}>{text}</div>
-      </div>
+      {data.sessions.length === 0 ? (
+        <div style={{ fontSize: 15, fontWeight: 600 }}>Aucune session</div>
+      ) : (
+        <div>
+          <div style={{ fontSize: 44, lineHeight: "46px", fontWeight: 600, color: calm ? "var(--at-ink)" : "var(--at-coral)" }}>{String(count)}</div>
+          <div style={calm ? caption : { fontSize: 12, lineHeight: "16px" }}>{text}</div>
+        </div>
+      )}
       <div aria-hidden style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
         {data.sessions.slice(0, 12).map((s) => (
           <Dot key={s.id} status={s.status} />
