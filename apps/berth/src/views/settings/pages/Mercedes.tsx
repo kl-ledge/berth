@@ -123,7 +123,13 @@ function Account({
           <span className="berth-row-label">Relevé</span>
           <span className="berth-row-desc">Toutes les 5 minutes, tant qu'une tuile est affichée.</span>
         </span>
-        {measuredAt !== null && <span className="berth-row-desc">{ageText(measuredAt, new Date())}</span>}
+        {data?.state === "waiting" ? (
+          <span className="berth-row-desc" style={data.unreachable ? { color: "var(--warning)" } : undefined}>
+            {data.unreachable ? "Mercedes ne répond pas" : "En attente du premier relevé"}
+          </span>
+        ) : (
+          measuredAt !== null && <span className="berth-row-desc">{ageText(measuredAt, new Date())}</span>
+        )}
       </div>
       {mercedes.cars.length >= 2 && (
         <div className="berth-row berth-seg-row">

@@ -159,9 +159,11 @@ impl CarSocket {
         }
     }
 
-    /// Reads until the first status push that holds the car `fin` (the FIN,
-    /// the key of the status map), applies it to `state` and acknowledges
-    /// it. The pushes read on the way are answered and otherwise ignored.
+    /// Reads until the first status push that holds the car, known by any of
+    /// `ids` (its FIN and its VIN: the pushes key it by the VIN when the two
+    /// differ), applies it to `state` and acknowledges it. The pushes read on
+    /// the way are answered and otherwise ignored; a status of another car is
+    /// logged with its id masked.
     ///
     /// # Errors
     ///
@@ -169,7 +171,7 @@ impl CarSocket {
     /// [`SocketError::Io`] when the socket fails or is closed.
     pub fn read_state(
         &mut self,
-        fin: &str,
+        ids: &[&str],
         state: &mut CarState,
         timeout: Duration,
     ) -> Result<(), SocketError> {
@@ -179,10 +181,16 @@ impl CarSocket {
                 .next_push(deadline)
                 .inspect_err(|e| log::line(&format!("mercedes: ws status -> {e:?}")))?;
             if let Push::Status { cars, .. } = push {
-                if let Some(car) = cars.iter().find(|car| car.id == fin) {
+                if let Some(car) = cars.iter().find(|car| ids.contains(&car.id.as_str())) {
                     state.apply(car);
-                    log::line(&format!("mercedes: ws status {} -> read", mask_id(fin)));
+                    log::line(&format!("mercedes: ws status {} -> read", mask_id(&car.id)));
                     return Ok(());
+                }
+                for car in &cars {
+                    log::line(&format!(
+                        "mercedes: ws status {} -> another car",
+                        mask_id(&car.id)
+                    ));
                 }
             }
         }
@@ -190,7 +198,7 @@ impl CarSocket {
 
     /// Sends the command `message`, whose request id is `request_id`, then
     /// follows its status until it finishes or fails, `timeout` at most. The
-    /// status pushes of the car `fin` that come meanwhile are applied to
+    /// status pushes of the car (any of `ids`) that come meanwhile are applied to
     /// `state`; every push is answered. The message carries the car's VIN,
     /// not its FIN (spec, « Préchauffage »).
     ///
@@ -205,7 +213,7 @@ impl CarSocket {
     /// no final state in time is [`CommandEnd::TimedOut`], not an error.
     pub fn command(
         &mut self,
-        fin: &str,
+        ids: &[&str],
         message: Vec<u8>,
         request_id: &str,
         timeout: Duration,
@@ -215,7 +223,7 @@ impl CarSocket {
         let grace = deadline.min(Instant::now() + PENDING_GRACE);
         while !self.pending_answered {
             match self.next_push(grace) {
-                Ok(push) => apply_status(&push, fin, state),
+                Ok(push) => apply_status(&push, ids, state),
                 Err(SocketError::Timeout) => {
                     log::line("mercedes: ws pending request -> not received");
                     break;
@@ -238,7 +246,7 @@ impl CarSocket {
                     return Err(e);
                 }
             };
-            apply_status(&push, fin, state);
+            apply_status(&push, ids, state);
             if let Push::Command { statuses, .. } = &push {
                 for status in statuses.iter().filter(|s| s.request_id == request_id) {
                     log_command(status);
@@ -308,10 +316,10 @@ impl Drop for CarSocket {
     }
 }
 
-/// Applies the status of the car `fin` that `push` may carry.
-fn apply_status(push: &Push, fin: &str, state: &mut CarState) {
+/// Applies the status of the car (any of `ids`) that `push` may carry.
+fn apply_status(push: &Push, ids: &[&str], state: &mut CarState) {
     if let Push::Status { cars, .. } = push {
-        for car in cars.iter().filter(|car| car.id == fin) {
+        for car in cars.iter().filter(|car| ids.contains(&car.id.as_str())) {
             state.apply(car);
         }
     }
@@ -683,13 +691,37 @@ mod tests {
     }
 
     #[test]
+    fn a_status_keyed_by_the_vin_is_the_cars() {
+        // Seen on the owner's account on 2026-12-19: the status pushes carry
+        // the VIN, not the FIN, when the two differ.
+        let Push::Status { sequence, cars } = fixture!("vsu_charging.hex") else {
+            unreachable!()
+        };
+        let mut by_vin = cars[0].clone();
+        by_vin.id = "W1N9N00000TEST001".into();
+        let push = Push::Status {
+            sequence,
+            cars: vec![by_vin.clone()],
+        };
+        let mut state = CarState::default();
+        apply_status(
+            &push,
+            &["W1N0000000TEST001", "W1N9N00000TEST001"],
+            &mut state,
+        );
+        let mut expected = CarState::default();
+        expected.apply(&by_vin);
+        assert_eq!(format!("{state:?}"), format!("{expected:?}"));
+    }
+
+    #[test]
     fn the_status_of_another_car_is_not_applied() {
         let push = fixture!("vsu_charging.hex");
         let mut state = CarState::default();
-        apply_status(&push, "W1N0000000OTHER1", &mut state);
+        apply_status(&push, &["W1N0000000OTHER1"], &mut state);
         let mut expected = CarState::default();
         assert_eq!(format!("{state:?}"), format!("{expected:?}"));
-        apply_status(&push, "W1N0000000TEST001", &mut state);
+        apply_status(&push, &["W1N0000000TEST001"], &mut state);
         let Push::Status { cars, .. } = &push else {
             unreachable!()
         };
@@ -814,12 +846,12 @@ mod tests {
         });
         let mut state = CarState::default();
         socket
-            .read_state(FIN, &mut state, Duration::from_secs(5))
+            .read_state(&[FIN], &mut state, Duration::from_secs(5))
             .unwrap();
         let command = berth_core::mercedes::start_preheat("W1N9N00000TEST001", RID);
         let end = socket
             .command(
-                FIN,
+                &[FIN],
                 command.clone(),
                 RID,
                 Duration::from_secs(5),
@@ -848,9 +880,9 @@ mod tests {
         });
         let started = Instant::now();
         let mut state = CarState::default();
-        let read = socket.read_state(FIN, &mut state, Duration::from_millis(300));
+        let read = socket.read_state(&[FIN], &mut state, Duration::from_millis(300));
         assert_eq!(read, Err(SocketError::Timeout));
-        let end = socket.command(FIN, vec![1], RID, Duration::from_millis(300), &mut state);
+        let end = socket.command(&[FIN], vec![1], RID, Duration::from_millis(300), &mut state);
         assert_eq!(end, Ok(CommandEnd::TimedOut));
         assert!(started.elapsed() < Duration::from_secs(3));
         drop(socket);

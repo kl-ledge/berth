@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use berth_core::mercedes::{MercedesView, Preheat, ViewState};
+use berth_core::mercedes::{waiting_view, MercedesView, Preheat, ViewState};
 
 use crate::sources::Publisher;
 
@@ -91,14 +91,27 @@ impl Shown {
         );
     }
 
-    /// Signed in: a « Reconnecte-toi » left from before the new sign-in shows
-    /// its values as ready, so that a failed first reading does not ask to
-    /// sign in again.
-    pub fn signed_in(&mut self) {
-        if let Some(base) = self.base.as_mut() {
-            if base.state == ViewState::Reauth {
-                base.state = ViewState::Ready;
-            }
+    /// Signed in with `car` chosen: a « Reconnecte-toi » left from before
+    /// the new sign-in shows its values as ready, so that a failed first
+    /// reading does not ask to sign in again; with no values yet, « Relevé en
+    /// attente » for that car.
+    pub fn signed_in(&mut self, car: &str) {
+        let Some(base) = self.base.as_mut() else {
+            return;
+        };
+        match base.state {
+            ViewState::Reauth => base.state = ViewState::Ready,
+            ViewState::Unset => *base = waiting_view(car),
+            ViewState::Waiting if base.car != car => base.car = car.to_owned(),
+            ViewState::Waiting | ViewState::Ready => {}
+        }
+    }
+
+    /// A reading failed: while still waiting for values, « Pas de réponse »;
+    /// values already shown stay as they are.
+    pub fn read_failed(&mut self) {
+        if let Some(base) = self.base.as_mut().filter(|b| b.state == ViewState::Waiting) {
+            base.unreachable = true;
         }
     }
 
@@ -111,7 +124,7 @@ impl Shown {
 
 #[cfg(test)]
 mod tests {
-    use berth_core::mercedes::{reauth, unset_view};
+    use berth_core::mercedes::{reauth, unset_view, waiting_view};
 
     use super::*;
 
@@ -180,15 +193,47 @@ mod tests {
             base: Some(reauth(ready())),
             ..Shown::default()
         };
-        shown.signed_in();
+        shown.signed_in("EQA 250+");
         let view = shown.view(now).unwrap();
         assert_eq!((view.state, view.soc), (ViewState::Ready, Some(72)));
         let mut unset = Shown {
             base: Some(unset_view()),
             ..Shown::default()
         };
-        unset.signed_in();
-        assert_eq!(unset.view(now).unwrap().state, ViewState::Unset);
+        unset.signed_in("EQA 250+");
+        let waiting = unset.view(now).unwrap();
+        assert_eq!(
+            (waiting.state, waiting.car.as_str()),
+            (ViewState::Waiting, "EQA 250+")
+        );
+    }
+
+    #[test]
+    fn waiting_follows_the_chosen_car_and_keeps_its_failure() {
+        let mut shown = Shown {
+            base: Some(waiting_view("EQA 250+")),
+            ..Shown::default()
+        };
+        shown.read_failed();
+        shown.signed_in("EQE 300");
+        let view = shown.view(Instant::now()).unwrap();
+        assert_eq!((view.car.as_str(), view.unreachable), ("EQE 300", true));
+    }
+
+    #[test]
+    fn a_failed_reading_marks_only_a_waiting_view() {
+        let mut waiting = Shown {
+            base: Some(waiting_view("EQA 250+")),
+            ..Shown::default()
+        };
+        waiting.read_failed();
+        assert!(waiting.view(Instant::now()).unwrap().unreachable);
+        let mut ready_one = Shown {
+            base: Some(ready()),
+            ..Shown::default()
+        };
+        ready_one.read_failed();
+        assert_eq!(ready_one.view(Instant::now()).unwrap(), ready());
     }
 
     #[test]
@@ -204,7 +249,7 @@ mod tests {
     #[test]
     fn no_preheat_without_values() {
         let now = Instant::now();
-        for base in [unset_view(), reauth(ready())] {
+        for base in [unset_view(), waiting_view("EQA 250+"), reauth(ready())] {
             let shown = Shown {
                 base: Some(base),
                 preheat: Some((Preheat::Failed, now)),

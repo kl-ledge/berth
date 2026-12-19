@@ -16,7 +16,8 @@ function Tail({ d }: { d: MercedesData }) {
 /**
  * The Mercedes widget in the top bar: the bolt while plugged, the coral heat icon while
  * preheating, « EQA 250+ 72 % », then the end of the charge, « charge terminée » or the
- * range; « Mercedes · pas connecté » without an account.
+ * range; « Mercedes · pas connecté » without an account; before the first reading, the car and
+ * « · relevé en attente… », or « · Mercedes ne répond pas » in amber once a reading failed.
  * @param props - The Mercedes source's view, `null` until it publishes.
  * @returns The bar item.
  */
@@ -25,6 +26,18 @@ export function MercedesBar({ data }: BarWidgetProps<MercedesData | null>) {
     return (
       <BarItem label="Mercedes">
         <span style={barCaption}>Mercedes · pas connecté</span>
+      </BarItem>
+    );
+  }
+  if (data.state === "waiting") {
+    return (
+      <BarItem label="Mercedes">
+        <span>{data.car}</span>
+        {data.unreachable ? (
+          <span style={{ color: "var(--warning)" }}>· Mercedes ne répond pas</span>
+        ) : (
+          <span style={barCaption}>· relevé en attente…</span>
+        )}
       </BarItem>
     );
   }

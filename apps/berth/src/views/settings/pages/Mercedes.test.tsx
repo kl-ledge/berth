@@ -89,6 +89,14 @@ test("shows_account_when_active", () => {
   expect(callsTo("mercedes_sign_out")).toEqual([undefined]);
 });
 
+test("the reading row waits for the first reading, or says Mercedes does not answer", () => {
+  show(active, { state: "waiting", car: "EQA 250+" });
+  expect(screen.getByText("En attente du premier relevé")).toBeTruthy();
+  cleanup();
+  show(active, { state: "waiting", car: "EQA 250+", unreachable: true });
+  expect(screen.getByText("Mercedes ne répond pas")).toBeTruthy();
+});
+
 test("shows_sign_out_error_once_signed_out", async () => {
   invoke.mockRejectedValueOnce("La clé de connexion n'a pas pu être effacée.");
   const { rerender } = show(active);

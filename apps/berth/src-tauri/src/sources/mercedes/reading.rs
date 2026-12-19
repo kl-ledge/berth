@@ -207,7 +207,7 @@ impl MercedesSource {
         let mut socket = CarSocket::connect(&access, &http.app_version())
             .map_err(|e| socket_failure(link, &e))?;
         socket
-            .read_state(&car.fin, &mut link.state, READ_TIMEOUT)
+            .read_state(&[&car.fin, &car.vin], &mut link.state, READ_TIMEOUT)
             .map_err(|e| socket_failure(link, &e))?;
         drop(socket);
         link.has_state = true;
@@ -234,6 +234,10 @@ impl MercedesSource {
                 log::line(&format!("mercedes: read {masked} -> {}", failure.code()));
                 if failure == Failure::Refused {
                     self.refused(&mut link, publisher);
+                } else {
+                    let mut shown = self.shown();
+                    shown.read_failed();
+                    shown.publish(publisher, Instant::now());
                 }
                 outcome(failure)
             }

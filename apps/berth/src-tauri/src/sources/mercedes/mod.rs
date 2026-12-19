@@ -277,7 +277,7 @@ impl Source for MercedesSource {
                     (Session::Active, Some(car)) => {
                         {
                             let mut shown = self.shown();
-                            shown.signed_in();
+                            shown.signed_in(&car.name);
                             shown.publish(&publisher, Instant::now());
                         }
                         if due {

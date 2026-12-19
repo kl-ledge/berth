@@ -32,6 +32,8 @@ const MERCEDES = {
   low: car(15, "unplugged", 3),
   full: charging(100),
   unset: { state: "unset", car: "", preheatAvailable: false },
+  waiting: { state: "waiting", car: "EQA 250+", preheatAvailable: false },
+  unreachable: { state: "waiting", car: "EQA 250+", preheatAvailable: false, unreachable: true },
   reauth: { ...charging(72), state: "reauth" },
   "preheat-on": charging(72, { preheat: "on" }),
   "preheat-sending": charging(72, { preheat: "sending" }),
