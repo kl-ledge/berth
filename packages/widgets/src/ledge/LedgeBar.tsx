@@ -18,20 +18,24 @@ function Bot({ color }: { color: string }) {
 
 /**
  * Whether a session newly waits: tracks the waiting ids and answers `true` for 300 ms when one
- * appears that was not there before (never on first render, never under reduced motion).
+ * appears that was not there before (never on first render, never under reduced motion). The
+ * timer lives in a ref, cleared only by a newer flash or on unmount: a change of the ids within
+ * the 300 ms (a wait answered, Ledge going offline) cannot leave the flash on.
  */
 function useFlash(ids: readonly string[]): boolean {
   const [flashing, setFlashing] = useState(false);
   const seen = useRef<ReadonlySet<string> | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const key = ids.join("\n");
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     const before = seen.current;
     seen.current = new Set(ids);
     if (before === null || !ids.some((id) => !before.has(id))) return;
     if (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     setFlashing(true);
-    const timer = setTimeout(() => setFlashing(false), FLASH_MS);
-    return () => clearTimeout(timer);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setFlashing(false), FLASH_MS);
     // `key` stands for `ids`: a new array with the same ids must not re-run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

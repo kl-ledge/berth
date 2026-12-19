@@ -71,6 +71,23 @@ test("flashes once for a new wait, not for the same ones", () => {
   expect(frame().classList.contains("ledge-flash")).toBe(false);
 });
 
+test("a wait gone within the flash does not leave it on", () => {
+  vi.useFakeTimers();
+  const { rerender } = render(<LedgeBar data={ok([nova])} now={now} />);
+  rerender(<LedgeBar data={ok([nova, iris])} now={now} />);
+  expect(frame().classList.contains("ledge-flash")).toBe(true);
+  act(() => void vi.advanceTimersByTime(100));
+  rerender(<LedgeBar data={ok([nova])} now={now} />);
+  act(() => void vi.advanceTimersByTime(300));
+  expect(frame().classList.contains("ledge-flash")).toBe(false);
+  rerender(<LedgeBar data={ok([nova, iris])} now={now} />);
+  act(() => void vi.advanceTimersByTime(100));
+  rerender(<LedgeBar data={{ state: "offline", sessions: [] }} now={now} />);
+  act(() => void vi.advanceTimersByTime(300));
+  rerender(<LedgeBar data={ok([])} now={now} />);
+  expect(frame().classList.contains("ledge-flash")).toBe(false);
+});
+
 test("nothing flashes under reduced motion", () => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   const { rerender } = render(<LedgeBar data={ok([nova])} now={now} />);
