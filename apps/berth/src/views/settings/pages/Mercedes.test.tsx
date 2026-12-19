@@ -89,6 +89,11 @@ test("shows_account_when_active", () => {
   expect(callsTo("mercedes_sign_out")).toEqual([undefined]);
 });
 
+test("the reading row gives the age of the car's last update", () => {
+  show(active, { state: "ready", car: "EQA 250+", measuredAt: Date.now() - 16 * 3_600_000, updatedAt: Date.now() - 4 * 60_000 });
+  expect(screen.getByText("il y a 4 min")).toBeTruthy();
+});
+
 test("the reading row waits for the first reading, or says Mercedes does not answer", () => {
   show(active, { state: "waiting", car: "EQA 250+" });
   expect(screen.getByText("En attente du premier relevé")).toBeTruthy();

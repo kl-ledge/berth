@@ -3,7 +3,7 @@ import { WidgetActionsContext } from "../actions";
 import type { WidgetSize } from "../snapshot";
 import { Tile } from "../Tile";
 import type { WidgetProps } from "../types";
-import { ageText, chargeLabel, endLine, isStale, kw, programLabel } from "./format";
+import { ageText, chargeLabel, endLine, isStale, kw, programLabel, seenAt } from "./format";
 import type { MercedesData } from "./parse";
 import { PreheatButton } from "./PreheatButton";
 
@@ -95,12 +95,13 @@ function Gauge({ d, height }: { d: MercedesData; height: number }) {
   );
 }
 
-/** How old the reading is, amber past an hour; « Reconnecte-toi » in amber when the account must sign in again. */
+/** How long ago the car last sent anything (`seenAt`), amber past an hour; « Reconnecte-toi » in amber when the account must sign in again. */
 function Age({ d, now }: { d: MercedesData; now: Date }) {
   if (d.state === "reauth") return <span style={{ color: WARN }}>Reconnecte-toi</span>;
-  if (d.measuredAt === null) return null;
-  const age = ageText(d.measuredAt, now);
-  return isStale(d.measuredAt, now) ? <span style={{ color: WARN }}>{`Relevé ${age}`}</span> : <span>{age}</span>;
+  const at = seenAt(d);
+  if (at === null) return null;
+  const age = ageText(at, now);
+  return isStale(at, now) ? <span style={{ color: WARN }}>{`Relevé ${age}`}</span> : <span>{age}</span>;
 }
 
 /** The header: the car's name and its bolt, then `right` and the preheat button when it can be used. */
@@ -257,7 +258,8 @@ function SmallLines({ d, now }: { d: MercedesData; now: Date }) {
       </div>
     );
   }
-  const stale = d.measuredAt !== null && isStale(d.measuredAt, now);
+  const at = seenAt(d);
+  const stale = at !== null && isStale(at, now);
   return (
     <div>
       <div style={line}>{range(d)}</div>

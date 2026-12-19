@@ -18,6 +18,7 @@ const charging = {
   measuredAt: 1_797_500_000_000,
   fetchedAt: 1_797_500_060_000,
   unreachable: false,
+  updatedAt: 1_797_500_030_000,
 };
 
 test("a full charging view parses as is", () => {
@@ -41,6 +42,7 @@ test("the unset view, as the source first publishes it, parses", () => {
     measuredAt: null,
     fetchedAt: null,
     unreachable: false,
+    updatedAt: null,
   };
   expect(parseMercedes(unset)).toEqual(unset);
 });
@@ -62,6 +64,7 @@ test("a minimal unset view parses, its absent fields read as empty", () => {
     measuredAt: null,
     fetchedAt: null,
     unreachable: false,
+    updatedAt: null,
   });
 });
 
@@ -85,6 +88,7 @@ test("a wrong value is refused", () => {
   expect(parseMercedes({ ...charging, car: 3 })).toBeNull();
   expect(parseMercedes({ ...charging, measuredAt: Number.NaN })).toBeNull();
   expect(parseMercedes({ ...charging, unreachable: "yes" })).toBeNull();
+  expect(parseMercedes({ ...charging, updatedAt: "07:32" })).toBeNull();
 });
 
 test("anything but a view is refused", () => {

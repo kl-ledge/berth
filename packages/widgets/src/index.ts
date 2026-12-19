@@ -9,6 +9,6 @@ export { isoWeek } from "./calendar/month";
 export { formatRate } from "./network/format";
 export { parseNetwork, type NetworkData } from "./network/parse";
 export { parseMercedes, type MercedesData } from "./mercedes/parse";
-export { ageText } from "./mercedes/format";
+export { ageText, seenAt } from "./mercedes/format";
 export * from "./snapshot";
 export { isSnapshot } from "./snapshotGuards";

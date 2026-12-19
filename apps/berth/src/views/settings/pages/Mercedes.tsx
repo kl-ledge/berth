@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from "react";
-import { ageText, parseMercedes } from "@berth/widgets";
+import { ageText, parseMercedes, seenAt } from "@berth/widgets";
 import { intents } from "../../../lib/ipc";
 import type { MercedesSettingsView, SettingsView } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
@@ -97,7 +97,7 @@ function Account({
   const data = parseMercedes(widget);
   const carName = mercedes.cars.find((car) => car.fin === mercedes.car)?.name;
   const account = [mercedes.email, carName].filter(Boolean).join(" · ");
-  const measuredAt = data?.measuredAt ?? null;
+  const lastSeen = data ? seenAt(data) : null;
   return (
     <>
       <div className="berth-row berth-seg-row">
@@ -128,7 +128,7 @@ function Account({
             {data.unreachable ? "Mercedes ne répond pas" : "En attente du premier relevé"}
           </span>
         ) : (
-          measuredAt !== null && <span className="berth-row-desc">{ageText(measuredAt, new Date())}</span>
+          lastSeen !== null && <span className="berth-row-desc">{ageText(lastSeen, new Date())}</span>
         )}
       </div>
       {mercedes.cars.length >= 2 && (
