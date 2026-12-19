@@ -32,6 +32,7 @@ const charging: MercedesData = {
   measuredAt: ago(2),
   fetchedAt: ago(1),
   unreachable: false,
+  updatedAt: null,
 };
 const done: MercedesData = { ...charging, charge: "done", powerKw: null, endTime: null, limit: 80, measuredAt: ago(4) };
 const away: MercedesData = { ...charging, charge: "unplugged", powerKw: null, endTime: null, measuredAt: ago(3) };
@@ -53,6 +54,7 @@ const unset: MercedesData = {
   measuredAt: null,
   fetchedAt: null,
   unreachable: false,
+  updatedAt: null,
 };
 const waiting: MercedesData = { ...unset, state: "waiting", car: "EQA 250+" };
 const down: MercedesData = { ...waiting, unreachable: true };
@@ -171,6 +173,25 @@ describe.each(SIZES)("stale, %s", (size) => {
     show(stale, size);
     expect(screen.getByText("Relevé il y a 3 h").style.color).toBe("var(--warning)");
   });
+});
+
+describe.each<WidgetSize>(["wide", "large"])("the car's last update, %s", (size) => {
+  test("gives the age, not the date the battery last changed", () => {
+    // The soc kept its date of the evening before; the car sent other values 4 min ago.
+    show({ ...away, measuredAt: ago(16 * 60), updatedAt: ago(4) }, size);
+    expect(screen.getByText("il y a 4 min").style.color).toBe("");
+    expect(screen.queryByText(/Relevé il y a/)).toBeNull();
+  });
+
+  test("past an hour, reads in amber", () => {
+    show({ ...away, measuredAt: ago(16 * 60), updatedAt: ago(4 * 60) }, size);
+    expect(screen.getByText("Relevé il y a 4 h").style.color).toBe("var(--warning)");
+  });
+});
+
+test("the small tile tells a stale car by its last update", () => {
+  show({ ...away, measuredAt: ago(16 * 60), updatedAt: ago(4) }, "small");
+  expect(screen.queryByText(/Relevé il y a/)).toBeNull();
 });
 
 test("a recent reading keeps the small tile free of an age", () => {

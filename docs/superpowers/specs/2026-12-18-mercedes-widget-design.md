@@ -187,6 +187,7 @@ Une valeur JSON, un état d'affichage :
 - `limit` : pourcentage, la limite du programme choisi (champ 27, entrée dont le programme vaut le champ 190), à défaut `max_soc` (138), à défaut `null` ;
 - `program` : `standard` | `home` | `work` | `instant` | `null` ;
 - `measuredAt` : horodatage (ms) de l'attribut `soc` ;
+- `updatedAt` : la date la plus récente parmi tous les attributs du message, quel que soit leur statut, la position exceptée (ms) : le dernier envoi de la voiture, ce que l'app Mercedes affiche comme « mise à jour » ; absent d'une vue mise en cache avant lui ;
 - `fetchedAt` : horodatage (ms) du relevé.
 
 `chargingstatus` → `charge` : 0, 5, 6, 9, 10, 11, 13, 14 → `charging` ; 1 → `done` ; 2 → `paused` ; 3 → `unplugged` (pas de libellé dans la tuile) ; 4 → `error` ; 8, 12 → `plugged` ; 7, 15, 16, ou absent → `null` (pas de ligne d'état). En repli, `chargingactive` vrai donne `charging`.
@@ -217,7 +218,7 @@ Couleurs (demande du propriétaire) :
 
 États :
 
-- **Relevé ancien :** l'âge est calculé à partir de `measuredAt` et de `now` (« il y a 12 min », puis « il y a 3 h », puis à partir de 24 h « il y a 2 j »). Au-delà de 60 minutes, il devient « Relevé il y a … », en ambre.
+- **Relevé ancien :** l'âge est calculé à partir de `updatedAt` (à défaut `measuredAt`) et de `now`. Un attribut garde la date de son dernier changement : le 2026-12-19, la batterie d'une voiture garée datait de la veille à 19:19 alors que la voiture avait envoyé d'autres valeurs à 07:32, l'heure que l'app Mercedes affichait. L'âge suit donc le dernier envoi de la voiture, comme l'app (« il y a 12 min », puis « il y a 3 h », puis à partir de 24 h « il y a 2 j »). Au-delà de 60 minutes, il devient « Relevé il y a … », en ambre.
 - **Relevé en attente** (`waiting`, ajouté le 2026-12-19, maquette validée) : le compte est connecté mais aucun relevé n'a encore donné de valeurs (premier relevé en cours, ou Mercedes injoignable). Le nom de la voiture en en-tête, « — % » en encre secondaire, une jauge vide, « — km » (large) ou quatre tirets (grande), pas de bouton de préchauffage. Large et grande : « Relevé en attente… » / « Premier relevé en cours » en encre secondaire, ou après un relevé échoué (`unreachable`) « Pas de réponse » en ambre / « Nouvel essai dans 5 min ». Petite : « En attente… » / « Premier relevé », ou « Pas de réponse » / « Essai dans 5 min ». Une fois des valeurs reçues, un relevé échoué ne change rien à la tuile.
 - **Pas connecté** (`unset`, ou aucune donnée) : « Mercedes », « Pas connecté », « Connecte ton compte Mercedes me. » et un bouton « Se connecter… » qui ouvre la page des réglages (`WidgetActions`, comme les autres widgets).
 - **Connexion à refaire** (`reauth`) : la tuile garde les dernières valeurs et remplace la ligne d'âge par « Reconnecte-toi », en ambre ; le bouton « Se connecter… » apparaît en petite taille à la place de la dernière ligne.

@@ -98,6 +98,12 @@ pub struct CarUpdate {
     pub precond_now: Option<i64>,
     /// Whether preconditioning is active.
     pub precond_active_state: Option<bool>,
+    /// The newest date among the attributes the update carries, whatever
+    /// their status, the position's left out: when the car last sent
+    /// anything, what the Mercedes me app shows as its update time. An
+    /// attribute keeps the date of its last change, so the soc's date may be
+    /// much older (spec, « Relevé ancien »).
+    pub updated_at_ms: Option<u64>,
 }
 
 /// The status of one command.
@@ -259,8 +265,11 @@ fn activation_state(buf: &[u8]) -> Result<Option<bool>, WireError> {
     Ok(None)
 }
 
-/// The attribute fields `car_update` reads. Any other field, the position
-/// (164, 165, 166) included, is skipped without being parsed.
+/// The attribute fields `car_update` reads. Of any other field only the date
+/// is read, for [`CarUpdate::updated_at_ms`]; the position (164, 165, 166)
+/// is skipped without being parsed.
+const POSITION: [u32; 3] = [164, 165, 166];
+/// The attribute fields `car_update` reads the value of.
 const ATTRIBUTES: [u32; 13] = [27, 37, 49, 50, 95, 96, 138, 141, 171, 179, 183, 190, 196];
 
 /// The update of one car. An attribute whose metadata says it has no valid
@@ -269,6 +278,15 @@ fn car_update(buf: &[u8]) -> Result<CarUpdate, WireError> {
     let mut car = CarUpdate::default();
     for field in fields(buf) {
         let field = field?;
+        if let Value::Bytes(b) = field.value {
+            if field.number > 2 && !POSITION.contains(&field.number) {
+                // Not every field is an attribute: one that does not read as
+                // one gives no date and fails nothing.
+                if let Some(at) = attribute(b).ok().and_then(|attr| attr.at_ms) {
+                    car.updated_at_ms = Some(car.updated_at_ms.map_or(at, |was| was.max(at)));
+                }
+            }
+        }
         match (field.number, field.value) {
             (1, Value::Bytes(id)) => car.id = String::from_utf8_lossy(id).into_owned(),
             (2, Value::Varint(v)) => car.full = v != 0,
@@ -632,6 +650,48 @@ pub(crate) mod tests {
                 at_ms: None
             })
         );
+    }
+
+    /// An attribute `{1 value, 2 metadata {1 {1 seconds}, 2 status}}`.
+    fn dated(value: u64, seconds: u64, status: u64) -> Vec<u8> {
+        use crate::mercedes::wire::{put_bytes_field, put_varint_field};
+        let mut ts = Vec::new();
+        put_varint_field(&mut ts, 1, seconds);
+        let mut meta = Vec::new();
+        put_bytes_field(&mut meta, 1, &ts);
+        put_varint_field(&mut meta, 2, status);
+        let mut attr = Vec::new();
+        put_varint_field(&mut attr, 1, value);
+        put_bytes_field(&mut attr, 2, &meta);
+        attr
+    }
+
+    #[test]
+    fn the_update_time_is_the_newest_date_of_any_attribute_but_the_position() {
+        // Seen on the owner's car on 2026-12-19: the soc kept the date it last
+        // changed (the evening before) while other attributes, and the app's
+        // « mise à jour », said 07:32 that morning.
+        use crate::mercedes::wire::put_bytes_field;
+        let mut update = Vec::new();
+        put_bytes_field(&mut update, 1, b"CAR");
+        put_bytes_field(&mut update, 196, &dated(80, 1_797_617_987, 0));
+        put_bytes_field(&mut update, 100, &dated(0, 1_797_663_060, 3));
+        put_bytes_field(&mut update, 248, &dated(1, 1_797_663_151, 0));
+        put_bytes_field(&mut update, 165, &dated(50, 1_797_670_000, 0));
+        put_bytes_field(&mut update, 250, b"not an attribute \xff");
+        let car = car_update(&update).unwrap();
+        assert_eq!(
+            car.soc.as_ref().and_then(|m| m.at_ms),
+            Some(1_797_617_987_000)
+        );
+        assert_eq!(car.updated_at_ms, Some(1_797_663_151_000));
+    }
+
+    #[test]
+    fn the_charging_fixture_was_updated_no_earlier_than_its_soc() {
+        let (_, car) = status(CHARGING);
+        let soc_at = car.soc.as_ref().and_then(|m| m.at_ms).unwrap();
+        assert!(car.updated_at_ms.is_some_and(|at| at >= soc_at));
     }
 
     /// An attribute `{1 value, 2 metadata {2 status}}`, the status left out

@@ -41,6 +41,8 @@ export interface MercedesData {
   fetchedAt: number | null;
   /** While waiting: the last reading failed. */
   unreachable: boolean;
+  /** When the car last sent anything, in ms since the Unix epoch: the age shown, as in the Mercedes me app. */
+  updatedAt: number | null;
 }
 
 const STATES: readonly MercedesState[] = ["unset", "waiting", "ready", "reauth"];
@@ -100,6 +102,7 @@ export function parseMercedes(raw: unknown): MercedesData | null {
     measuredAt: number(raw.measuredAt),
     fetchedAt: number(raw.fetchedAt),
     unreachable: flag(raw.unreachable),
+    updatedAt: number(raw.updatedAt),
   };
   return Object.values(view).includes(BAD) ? null : (view as MercedesData);
 }

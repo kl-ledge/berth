@@ -44,6 +44,9 @@ impl CarState {
             precond_now,
             precond_active_state,
         );
+        if let Some(at) = update.updated_at_ms {
+            car.updated_at_ms = Some(car.updated_at_ms.map_or(at, |was| was.max(at)));
+        }
     }
 }
 
@@ -143,6 +146,11 @@ pub struct MercedesView {
     /// from a view cached before it existed.
     #[serde(default)]
     pub unreachable: bool,
+    /// When the car last sent anything, in ms since the Unix epoch: the age
+    /// the tile shows, as the Mercedes me app does. Absent from a view cached
+    /// before it existed.
+    #[serde(default)]
+    pub updated_at: Option<u64>,
 }
 
 /// What `view` needs besides the car state.
@@ -235,6 +243,7 @@ pub fn view(state: &CarState, ctx: &ViewContext) -> MercedesView {
         measured_at: car.soc.as_ref().and_then(|m| m.at_ms),
         fetched_at: Some(ctx.fetched_at_ms),
         unreachable: false,
+        updated_at: car.updated_at_ms,
     }
 }
 
@@ -256,6 +265,7 @@ pub fn unset_view() -> MercedesView {
         measured_at: None,
         fetched_at: None,
         unreachable: false,
+        updated_at: None,
     }
 }
 
@@ -452,8 +462,31 @@ mod tests {
     fn a_view_cached_before_unreachable_existed_still_reads() {
         let mut json = serde_json::to_value(view(&state(&[CHARGING]), &ctx(3))).unwrap();
         json.as_object_mut().unwrap().remove("unreachable");
+        json.as_object_mut().unwrap().remove("updatedAt");
         let back: MercedesView = serde_json::from_value(json).unwrap();
-        assert_eq!((back.soc, back.unreachable), (Some(72), false));
+        assert_eq!(
+            (back.soc, back.unreachable, back.updated_at),
+            (Some(72), false, None)
+        );
+    }
+
+    #[test]
+    fn a_partial_update_keeps_the_newest_update_time() {
+        let mut state = state(&[CHARGING]);
+        let full_at = state.car.updated_at_ms.unwrap();
+        let older = CarUpdate {
+            id: "W1N0000000TEST001".into(),
+            updated_at_ms: Some(full_at - 1000),
+            ..CarUpdate::default()
+        };
+        state.apply(&older);
+        assert_eq!(view(&state, &ctx(3)).updated_at, Some(full_at));
+        let newer = CarUpdate {
+            updated_at_ms: Some(full_at + 1000),
+            ..older
+        };
+        state.apply(&newer);
+        assert_eq!(view(&state, &ctx(3)).updated_at, Some(full_at + 1000));
     }
 
     #[test]
@@ -484,6 +517,7 @@ mod tests {
             "measuredAt",
             "fetchedAt",
             "unreachable",
+            "updatedAt",
         ];
         expected.sort();
         assert_eq!(keys, expected);

@@ -22,6 +22,17 @@ export function ageText(measuredAt: number, now: Date): string {
 }
 
 /**
+ * When the car was last heard of: its last update, as the Mercedes me app shows it, else (a view
+ * cached before the update time existed) when it measured the state of charge. The soc keeps the
+ * date of its last change, which may be long before.
+ * @param d - The Mercedes view.
+ * @returns The time in ms since the Unix epoch, or `null`.
+ */
+export function seenAt(d: Pick<MercedesData, "updatedAt" | "measuredAt">): number | null {
+  return d.updatedAt ?? d.measuredAt;
+}
+
+/**
  * Whether a reading is older than an hour.
  * @param measuredAt - When the car measured, in ms since the Unix epoch.
  * @param now - The current time.
