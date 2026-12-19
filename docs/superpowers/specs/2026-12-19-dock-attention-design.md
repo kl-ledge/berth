@@ -50,7 +50,7 @@ Le propriétaire veut les deux corrections (2026-12-19, « 3 ») : l'invite UAC 
 - **Reconnaissance.** Une fenêtre de la liste des fenêtres du dock dont la classe est exactement `$$$Secure UAP Dummy Window Class For Interim Dialog` est l'invite UAC en attente, même si Windows refuse de dire son processus. Elle est rattachée à `%SystemRoot%\System32\consent.exe` (chemin construit, pas lu), comme une application à part.
 - **Toujours en attente d'attention**, tant qu'elle existe, sans attendre `HSHELL_FLASH` : on n'a pas mesuré si Windows l'envoie pour elle, et elle n'existe que pour être cliquée.
 - **Nom** : le titre de la fenêtre (« Interpréteur de commandes Windows demande votre autorisation »), lu comme pour une application Store. **Icône** : le bouclier de Windows (`SHGetStockIconInfo(SIID_SHIELD)`), pas celle de `consent.exe`.
-- **Clic** : amène la fenêtre au premier plan, ce qui ouvre l'invite sur le bureau sécurisé. Jamais de lancement, jamais de réduction (même si elle est déjà « au premier plan »).
+- **Clic** : ouvre l'invite sur le bureau sécurisé, par `SwitchToThisWindow` (mesuré, voir « Risques et mesures au banc »). Jamais de lancement, jamais de réduction (même si elle est déjà « au premier plan »).
 - **Menu (clic droit)** : l'en-tête et la fenêtre, rien d'autre. Ni « Garder dans le dock », ni « Nouvelle fenêtre », ni séparateur, ni « Fermer » (UIPI refuserait de toute façon un message vers une fenêtre SYSTEM). *(Choix de l'agent.)*
 - **Glisser** : l'entrée ne s'épingle pas en la glissant dans la partie épinglée. *(Choix de l'agent.)*
 - L'entrée disparaît quand l'invite est acceptée, refusée ou expire : la fenêtre d'attente est détruite.
@@ -103,6 +103,7 @@ Le chemin habituel du dock : `berth-shell` lit Windows, l'app relaie, `berth-cor
 ## Risques et mesures au banc
 
 - **Le clic ouvre-t-il l'invite ?** `SetForegroundWindow` (ou le chemin `berth_shell::activate`) d'un processus en intégrité moyenne vers une fenêtre SYSTEM : Alt+Tab y arrive (mesuré le 2026-12-19), le dock doit être vérifié. Repli à mesurer si refusé : `SwitchToThisWindow`. Le plan commence par cette mesure, avant le reste. Si les deux sont refusés, le travail s'arrête là et revient au propriétaire : pas de troisième voie inventée (Alt+Tab simulé, barre native rendue). *(Choix de l'agent.)*
+  - **Mesuré le 2026-12-19** (`probe --prompt`, après un clic sur une boîte de la sonde, comme le clic sur le dock) : la fenêtre d'attente est réduite. `activate` répond `true` mais l'invite reste en attente : sa restauration passe par `ShowWindowAsync`, un message que UIPI ne laisse pas passer vers une fenêtre SYSTEM. `SwitchToThisWindow(hwnd, TRUE)` l'ouvre tout de suite sur le bureau sécurisé. Le dock utilise donc `berth_shell::open_elevation_prompt`.
 - **`HSHELL_FLASH` arrive-t-il ?** À vérifier pour une application ordinaire (`FlashWindowEx` depuis un petit script) et pour la fenêtre UAC ; l'UAC ne dépend pas de la réponse.
 - **`GA_ROOTOWNER`** : vérifier au banc qu'un dialogue qui clignote marque bien l'application de sa fenêtre principale.
 - **Le dock au-dessus d'un plein écran** : un jeu en plein écran exclusif peut empêcher de le voir ; l'invite UAC bascule de toute façon sur le bureau sécurisé quand on la clique. À noter dans la recette.

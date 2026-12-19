@@ -1,4 +1,5 @@
 use super::*;
+use crate::elevation_prompt::consent_path;
 
 const PLAIN: WindowTraits = WindowTraits {
     visible: true,
@@ -66,18 +67,33 @@ fn cloaked_or_untitled_window_is_hidden() {
 }
 
 #[test]
+fn an_unreadable_prompt_is_listed_as_consent() {
+    let window = WindowHandle(42);
+    assert_eq!(
+        identify(window, 7, None, None, true),
+        Some(TaskWindow {
+            window,
+            pid: 7,
+            app: AppIdentity::Exe(consent_path()),
+        })
+    );
+    assert_eq!(identify(window, 7, None, None, false), None);
+}
+
+#[test]
 fn unreadable_process_is_skipped() {
     let window = WindowHandle(42);
     let notepad = r"C:\Windows\notepad.exe";
     let host = r"C:\Windows\System32\ApplicationFrameHost.exe";
-    assert_eq!(identify(window, 7, None, None), None);
-    assert_eq!(identify(window, 7, Some(host.into()), None), None);
+    assert_eq!(identify(window, 7, None, None, false), None);
+    assert_eq!(identify(window, 7, Some(host.into()), None, false), None);
     assert_eq!(
         identify(
             window,
             7,
             Some(host.into()),
-            Some("Microsoft.Foo!App".into())
+            Some("Microsoft.Foo!App".into()),
+            false
         ),
         Some(TaskWindow {
             window,
@@ -88,7 +104,7 @@ fn unreadable_process_is_skipped() {
     let client = r"C:\Program Files\WSL\msrdc.exe";
     let chrome = "Microsoft.RemoteApp.UYk5r6roYQnI8Ro+IHniptjcYJkhIH3P2UN5OGwzEvY=";
     assert_eq!(
-        identify(window, 7, Some(client.into()), Some(chrome.into())),
+        identify(window, 7, Some(client.into()), Some(chrome.into()), false),
         Some(TaskWindow {
             window,
             pid: 7,
@@ -96,7 +112,7 @@ fn unreadable_process_is_skipped() {
         })
     );
     assert_eq!(
-        identify(window, 7, Some(client.into()), None),
+        identify(window, 7, Some(client.into()), None, false),
         Some(TaskWindow {
             window,
             pid: 7,
@@ -104,7 +120,13 @@ fn unreadable_process_is_skipped() {
         })
     );
     assert_eq!(
-        identify(window, 7, Some(notepad.into()), Some("Notepad".into())),
+        identify(
+            window,
+            7,
+            Some(notepad.into()),
+            Some("Notepad".into()),
+            false
+        ),
         Some(TaskWindow {
             window,
             pid: 7,
@@ -112,7 +134,7 @@ fn unreadable_process_is_skipped() {
         })
     );
     assert_eq!(
-        identify(window, 7, Some(notepad.into()), None),
+        identify(window, 7, Some(notepad.into()), None, false),
         Some(TaskWindow {
             window,
             pid: 7,

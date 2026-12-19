@@ -15,6 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::app_info::is_frame_host;
 use crate::com::Apartment;
+use crate::elevation_prompt::{consent_path, is_elevation_prompt};
 use crate::process::image_path;
 use crate::remote_app::is_remote_app_host;
 use crate::window_property::window_text_property;
@@ -73,7 +74,7 @@ pub fn shows_in_taskbar(traits: WindowTraits) -> bool {
 
 /// The windows the taskbar would show, topmost first, without this process's own.
 /// A window whose process Windows does not reveal (protected), or a Store frame without an
-/// AUMID, is left out; a window of the Remote Desktop client without an AUMID (its own
+/// AUMID, is left out, except the pending UAC prompt, listed as `consent.exe`'s; a window of the Remote Desktop client without an AUMID (its own
 /// session window) counts as the client's.
 pub fn task_windows() -> Vec<TaskWindow> {
     task_windows_with(&[])
@@ -93,7 +94,9 @@ pub fn task_windows_with(listed_own: &[WindowHandle]) -> Vec<TaskWindow> {
             } else {
                 None
             };
-            identify(WindowHandle(hwnd.0 as isize), pid, path, aumid)
+            let window = WindowHandle(hwnd.0 as isize);
+            let prompt = path.is_none() && is_elevation_prompt(window);
+            identify(window, pid, path, aumid, prompt)
         })
         .collect()
 }
@@ -149,14 +152,20 @@ fn hosts_apps(path: &str) -> bool {
 
 /// The task window for `window` of process `pid`, given its executable's path and, for a
 /// host of other applications, its AUMID. `None` without a path, or for a Store frame
-/// without an AUMID.
+/// without an AUMID; a pending UAC prompt (`prompt`), whose process cannot be read,
+/// counts as `consent.exe`'s.
 fn identify(
     window: WindowHandle,
     pid: u32,
     path: Option<String>,
     aumid: Option<String>,
+    prompt: bool,
 ) -> Option<TaskWindow> {
-    let path = path?;
+    let path = match path {
+        Some(path) => path,
+        None if prompt => consent_path(),
+        None => return None,
+    };
     let app = match aumid {
         Some(id) if hosts_apps(&path) => AppIdentity::Aumid(id),
         None if is_frame_host(&path) => return None,
