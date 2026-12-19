@@ -2,6 +2,7 @@
 //!
 //! It does not know how apps are launched or how running windows are found.
 
+mod attention;
 mod entries;
 mod geometry;
 mod min_rect;
@@ -14,6 +15,7 @@ mod visibility;
 
 use serde::{Deserialize, Serialize};
 
+pub use attention::Attention;
 pub use entries::normalize;
 pub use geometry::{
     dock_rect, dock_reserve, hover_rect, icon_logical, shell_width, DOCK_FLOAT, DOCK_ICON,
