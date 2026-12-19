@@ -1,0 +1,209 @@
+import { useContext, type CSSProperties, type ReactNode } from "react";
+import type { WidgetSize } from "../snapshot";
+import { Tile } from "../Tile";
+import { WidgetActionsContext } from "../actions";
+import type { WidgetProps } from "../types";
+import { sinceLabel, waiting, type LedgeData, type LedgeSession, type LedgeStatus } from "./parse";
+
+const caption: CSSProperties = { color: "var(--at-ink2)", fontSize: 12, lineHeight: "16px" };
+const column: CSSProperties = { display: "flex", flexDirection: "column" };
+const plain: CSSProperties = {
+  background: "none",
+  border: 0,
+  padding: 0,
+  margin: 0,
+  font: "inherit",
+  color: "inherit",
+  textAlign: "left",
+  cursor: "pointer",
+};
+const pill: CSSProperties = {
+  font: "inherit",
+  fontSize: 12,
+  lineHeight: "16px",
+  padding: "4px 10px",
+  borderRadius: 8,
+  border: "1px solid var(--at-line2)",
+  background: "var(--at-raise)",
+  color: "var(--at-ink)",
+  cursor: "pointer",
+};
+
+/** The colour of a status: coral waits, blue works, green rests. */
+const COLOR: Record<LedgeStatus, string> = { waiting: "var(--at-coral)", working: "var(--info)", idle: "var(--success)" };
+
+/** The tool's name as the tile writes it (`claude` → « Claude »). */
+function toolName(tool: string): string {
+  return tool.charAt(0).toUpperCase() + tool.slice(1);
+}
+
+function Dot({ status, size = 8 }: { status: LedgeStatus; size?: number }) {
+  return <span aria-hidden style={{ width: size, height: size, borderRadius: "50%", flex: "none", background: COLOR[status] }} />;
+}
+
+function Ellipsis({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+  return (
+    <span className="berth-ellipsis" style={{ minWidth: 0, ...style }}>
+      {children}
+    </span>
+  );
+}
+
+/** One session on one line: dot, name, project (or question), then `tail`. */
+function Row({ s, tail }: { s: LedgeSession; tail: string }) {
+  const { send } = useContext(WidgetActionsContext);
+  return (
+    <button type="button" style={{ ...plain, display: "flex", alignItems: "center", gap: 8, minWidth: 0 }} onClick={() => void send("open", { id: s.id })}>
+      <Dot status={s.status} />
+      <span style={{ fontWeight: 600 }}>{s.name}</span>
+      <Ellipsis style={{ ...caption, fontSize: 13, flex: 1 }}>{s.status === "waiting" && s.question ? s.question : s.project}</Ellipsis>
+      <span style={caption}>{tail}</span>
+    </button>
+  );
+}
+
+function plural(n: number, one: string, many: string): string {
+  return n === 1 ? one : many;
+}
+
+function Small({ data }: { data: LedgeData }) {
+  const waits = waiting(data);
+  const calm = waits.length === 0;
+  const count = calm ? data.sessions.length : waits.length;
+  const text = calm ? "au travail, personne n'attend" : plural(count, "t'attend", "t'attendent");
+  return (
+    <div className="berth-fill" style={{ ...column, justifyContent: "space-between" }}>
+      <div style={{ ...caption, display: "flex", justifyContent: "space-between" }}>
+        <span>Ledge</span>
+        {!calm && <span>{data.sessions.length}</span>}
+      </div>
+      <div>
+        <div style={{ fontSize: 44, lineHeight: "46px", fontWeight: 600, color: calm ? "var(--at-ink)" : "var(--at-coral)" }}>{String(count)}</div>
+        <div style={calm ? caption : { fontSize: 12, lineHeight: "16px" }}>{text}</div>
+      </div>
+      <div aria-hidden style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+        {data.sessions.slice(0, 12).map((s) => (
+          <Dot key={s.id} status={s.status} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Wide({ data, now }: { data: LedgeData; now: Date }) {
+  const waits = waiting(data);
+  const ordered = [...waits, ...data.sessions.filter((s) => s.status !== "waiting")];
+  const rows = ordered.slice(0, 3);
+  const more = ordered.length - rows.length;
+  return (
+    <div className="berth-fill" style={{ ...column, gap: 8 }}>
+      <div style={{ ...caption, display: "flex", justifyContent: "space-between" }}>
+        <span>{`Ledge · ${data.sessions.length} ${plural(data.sessions.length, "session", "sessions")}`}</span>
+        {waits.length > 0 ? (
+          <span style={{ color: "var(--at-coral)" }}>{`${waits.length} ${plural(waits.length, "t'attend", "t'attendent")}`}</span>
+        ) : (
+          <span>personne ne t'attend</span>
+        )}
+      </div>
+      {rows.map((s, i) => (
+        <Row key={s.id} s={s} tail={i === rows.length - 1 && more > 0 ? `+${more}` : s.status === "waiting" ? sinceLabel(s.since, now) : toolName(s.tool)} />
+      ))}
+    </div>
+  );
+}
+
+function Large({ data, now }: { data: LedgeData; now: Date }) {
+  const { send } = useContext(WidgetActionsContext);
+  const waits = waiting(data);
+  const cards = waits.slice(0, 2);
+  const rest = data.sessions.filter((s) => !cards.includes(s)).slice(0, 3);
+  const working = data.sessions.filter((s) => s.status === "working").length;
+  const idle = data.sessions.filter((s) => s.status === "idle").length;
+  const summary = [
+    working > 0 ? `${working} ${plural(working, "travaille", "travaillent")}` : "",
+    idle > 0 ? `${idle} au repos` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div className="berth-fill" style={{ ...column, gap: 8 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+        <span style={{ fontSize: 15, fontWeight: 600 }}>Ledge</span>
+        <span style={caption}>{summary}</span>
+      </div>
+      {waits.length > 0 && <div style={{ fontSize: 12, color: "var(--at-coral)", fontWeight: 500 }}>{`À toi · ${waits.length}`}</div>}
+      {cards.map((s) => (
+        <div key={s.id} style={{ ...column, gap: 6, padding: "8px 10px", borderRadius: 12, background: "var(--at-raise)" }}>
+          <div style={{ display: "flex", gap: 6, alignItems: "baseline" }}>
+            <span style={{ fontWeight: 600 }}>{s.name}</span>
+            <Ellipsis style={{ ...caption, fontSize: 13, flex: 1 }}>{`${s.project} · ${toolName(s.tool)}`}</Ellipsis>
+            <span style={caption}>{sinceLabel(s.since, now)}</span>
+          </div>
+          <div style={{ fontSize: 12, lineHeight: "16px" }}>{s.question}</div>
+          <div>
+            <button
+              type="button"
+              style={{ ...pill, background: "var(--at-coral)", borderColor: "var(--at-coral)", color: "var(--at-coral-ink)", fontWeight: 600 }}
+              onClick={() => void send("open", { id: s.id })}
+            >
+              Ouvrir
+            </button>
+          </div>
+        </div>
+      ))}
+      {rest.length > 0 && (
+        <>
+          <div style={{ height: 1, background: "var(--at-line)" }} />
+          <div style={{ ...column, gap: 2, fontSize: 12, lineHeight: "18px" }}>
+            {rest.map((s) => (
+              <Row key={s.id} s={s} tail={toolName(s.tool)} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Notice({ size, offline }: { size: WidgetSize; offline: boolean }) {
+  const { send } = useContext(WidgetActionsContext);
+  return (
+    <div className="berth-fill" style={{ ...column, gap: 6, justifyContent: "center" }}>
+      <div style={caption}>Ledge</div>
+      <div style={{ fontSize: size === "small" ? 13 : 15, fontWeight: 600 }}>{offline ? "Ledge ne répond pas" : "Ledge n'est pas installé"}</div>
+      {offline && size !== "small" && <div style={{ ...caption, color: "var(--at-ink2)" }}>Le daemon ne tourne pas dans WSL. La tuile réessaie toutes les 30 s.</div>}
+      {offline && (
+        <div>
+          <button type="button" style={pill} onClick={() => void send("open-app")}>
+            Démarrer Ledge
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The Ledge widget: how many agent sessions wait for you (small), the first sessions with the
+ * waiting ones first (wide), and a card per wait with its question (large). Nothing is answered
+ * from here: a row or « Ouvrir » opens the session in Ledge. Offline and absent get a notice.
+ * @param props - Tile size, the Ledge source's data (`null` until it publishes) and the time.
+ */
+export function Ledge({ size, data, now }: WidgetProps<LedgeData | null>) {
+  if (data === null) {
+    return (
+      <Tile size={size}>
+        <div className="berth-fill" style={{ ...column, justifyContent: "space-between" }}>
+          <div style={caption}>Ledge</div>
+          <div style={{ ...caption, fontSize: 28 }}>…</div>
+        </div>
+      </Tile>
+    );
+  }
+  let body: ReactNode;
+  if (data.state !== "ok") body = <Notice size={size} offline={data.state === "offline"} />;
+  else if (size === "small") body = <Small data={data} />;
+  else if (size === "wide") body = <Wide data={data} now={now} />;
+  else body = <Large data={data} now={now} />;
+  return <Tile size={size}>{body}</Tile>;
+}

@@ -9,6 +9,7 @@ import { weatherManifest } from "./weather/manifest";
 import { aircraftManifest } from "./aircraft/manifest";
 import { lolManifest } from "./lol/manifest";
 import { mercedesManifest } from "./mercedes/manifest";
+import { ledgeManifest } from "./ledge/manifest";
 
 /** Forgets a manifest's data type so manifests of different widgets share one list. */
 function entry<D>(manifest: WidgetManifest<D>): WidgetManifest {
@@ -26,6 +27,7 @@ export const registry: readonly WidgetManifest[] = [
   entry(aircraftManifest),
   entry(lolManifest),
   entry(mercedesManifest),
+  entry(ledgeManifest),
 ];
 
 /**
