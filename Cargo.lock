@@ -250,7 +250,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "berth"
-version = "0.17.3"
+version = "0.18.0"
 dependencies = [
  "base64 0.23.1",
  "berth-core",
@@ -275,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "berth-core"
-version = "0.17.3"
+version = "0.18.0"
 dependencies = [
  "base64 0.23.1",
  "serde",
@@ -287,7 +287,7 @@ dependencies = [
 
 [[package]]
 name = "berth-shell"
-version = "0.17.3"
+version = "0.18.0"
 dependencies = [
  "berth-core",
  "serde",
