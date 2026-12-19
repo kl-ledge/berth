@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Quoi de neuf 0.19.0 : le widget Ledge</title>
+<!-- One 1280×720 scene of the « Quoi de neuf » video for Berth 0.19.0. `render(t)` draws the frame at t seconds;
+     tools/render/whats-new.cjs steps it at 30 fps. Surfaces and values follow the built widget
+     (packages/widgets/src/ledge/Ledge.tsx, LedgeBar.tsx) and the tokens of apps/berth/src/styles/tokens.css.
+     Fictional data only. The render server provides /fonts.css (Geist from the built app). -->
+<link rel="stylesheet" href="/fonts.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden}
+body{font:13px/20px Geist,system-ui,sans-serif}
+/* Berth surfaces, dark, as in the 0.17.0 scene, plus the status colours of the Ledge widget. */
+.D{--c:#2c2924;--pane:#221f1b;--raise:#35312d;--i:#f3eee6;--i2:#a09a93;--l:#f3eee617;--l2:#f3eee62b;--coral:#f27a63;--coral-ink:#250e0a;--info:#60a5fa;--ok:#34d399;--bad:oklch(0.704 0.191 22.216);--wash:color-mix(in oklab,#f27a63 16%,transparent);--drop:0 20px 40px -12px rgba(0,0,0,.7);background:linear-gradient(150deg,#1d2430,#3a2a2c)}
+.t{box-sizing:border-box;flex:none;padding:14px;border-radius:20px;background:var(--c);border:1px solid var(--l2);box-shadow:0 4px 12px -6px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden;font-variant-numeric:tabular-nums;color:var(--i);transition:none}
+.s{width:142px;height:150px}.w{width:298px;height:150px}.g{width:298px;height:314px}
+.fill{flex:1;display:flex;flex-direction:column;min-height:0}
+.cap{color:var(--i2);font-size:12px;line-height:16px}
+.el{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.row{display:flex;align-items:center;gap:8px;min-width:0}
+.card{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:12px;background:var(--raise)}
+.open{font:600 12px/16px Geist,system-ui,sans-serif;padding:3px 10px;border-radius:8px;border:1px solid var(--coral);background:var(--coral);color:var(--coral-ink)}
+/* The top bar and the bar widget's menu. */
+.topbar{position:absolute;left:16px;right:16px;top:14px}
+.bar{position:relative;width:100%;height:36px;padding:0 8px;display:flex;align-items:center;justify-content:space-between;background:var(--c);color:var(--i);border:1px solid var(--l2);border-radius:12px;font:14px/20px Geist,system-ui,sans-serif;white-space:nowrap}
+.grp2{display:flex;align-items:center;gap:2px;min-width:0}
+.bb{position:relative;display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:8px;color:var(--i);white-space:nowrap}
+.bb[aria-expanded=true]{background:var(--wash)}
+.rule{width:1px;height:14px;background:var(--l2);margin:0 4px}
+.badge{font-size:11px;line-height:16px;padding:0 6px;border-radius:999px;background:var(--coral);color:var(--coral-ink);font-weight:600}
+.menu{position:absolute;top:34px;left:0;width:260px;padding:6px;border-radius:12px;background:var(--c);border:1px solid var(--l2);box-shadow:var(--drop);z-index:3;font-size:13px}
+.mh{display:flex;align-items:center;gap:10px;padding:8px 8px 10px}
+.chip{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--raise);color:var(--i)}
+.mh b{display:block;font-size:13px;line-height:18px;font-weight:600}.mh span span{display:block;font-size:12px;line-height:16px;color:var(--i2)}
+.mi{display:flex;align-items:center;justify-content:space-between;gap:16px;height:30px;padding:0 10px;border-radius:8px;color:var(--i)}
+.mi.danger{color:var(--bad)}
+.mrule{height:1px;margin:4px 6px;background:var(--l2)}
+
+.screen{position:absolute;inset:0;color:var(--i)}
+.stage{position:absolute;left:0;top:0;width:1280px;height:720px}
+.desk2{position:absolute;left:50%;top:132px;transform-origin:top center;display:flex;gap:16px;align-items:flex-start}
+.caption{position:absolute;left:0;right:0;bottom:48px;text-align:center;font-size:26px;line-height:34px;font-weight:500;color:var(--i)}
+.caption span{display:inline-block;padding:10px 22px;border-radius:14px;background:color-mix(in oklab,var(--c) 82%,transparent);border:1px solid var(--l2)}
+.title{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px}
+.title small{font-size:20px;color:var(--coral);font-weight:600;letter-spacing:.01em}
+.title h1{margin:0;font-size:64px;line-height:1.05;font-weight:600;letter-spacing:-.03em;color:var(--i)}
+.title p{margin:0;font-size:24px;line-height:32px;color:var(--i2)}
+.title .path{font-size:30px;color:var(--i);font-weight:600}
+.hint{position:absolute;display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:14px;background:var(--c);border:1px solid var(--l2);box-shadow:var(--drop);font-size:18px;line-height:24px;white-space:nowrap}
+.hint b{font-weight:600}
+.cursor{position:absolute;width:22px;height:22px;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.ring{position:absolute;border:3px solid var(--coral);border-radius:50%;pointer-events:none}
+</style></head><body class="D">
+<div class="screen" id="screen"></div>
+<script>
+const BOT='M8 6h8a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4zM9 12h.01M15 12h.01';
+const ARROWPATH='M7 17 17 7M9 7h8v8';
+const bot=(c,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" aria-hidden="true" style="flex:none"><path d="${BOT}"/></svg>`;
+const arrow=(s=14)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ARROWPATH}"/></svg>`;
+const CURSOR='<svg class="cursor" viewBox="0 0 24 24" style="left:LEFTpx;top:TOPpx"><path d="M3 2l7 19 2.6-7.6L20 11z" fill="#fff" stroke="#14090C" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const span=(t,a,b)=>ease((t-a)/(b-a));
+const fade=(t,a,b,f=.45)=>Math.min(clamp((t-a)/f),clamp((b-t)/f));
+const lerp=(a,b,x)=>a+(b-a)*x;
+const plural=(n,one,many)=>n===1?one:many;
+
+// Timeline, in seconds.
+const T={title:[0,3.2],bar:[3.2,9.2],menu:[9.2,14],tile:[14,19],open:[19,23.6],calm:[23.6,27.4],end:[27.4,30.5]};
+const DURATION=30.5;
+const IRIS_WAITS=6;   // Iris starts waiting: the bar item flashes once.
+const FLASH=.3;       // LedgeBar's FLASH_MS, and its 300 ms background transition.
+
+// Fictional sessions, in Ledge's order. Nova waits first (the oldest wait), Iris joins at IRIS_WAITS.
+function sessions(t){
+  const calm=t>=T.calm[0];
+  const iris=t>=IRIS_WAITS;
+  return [
+    {id:'nova',name:'Nova',project:'Berth',tool:'Claude',status:calm?'idle':'waiting',question:'Fusionner feat/lot-4 ?',since:t<T.tile[0]?'6 min':'7 min'},
+    {id:'iris',name:'Iris',project:'Berth',tool:'Claude',status:calm?'idle':iris?'waiting':'working',question:'Option A ou B ?',since:t-IRIS_WAITS<60?"à l'instant":'1 min'},
+    {id:'otto',name:'Otto',project:'Berth',tool:'Claude',status:'working'},
+    {id:'max',name:'Max',project:'Berth',tool:'Codex',status:'working'},
+    {id:'lu',name:'Lu',project:'Berth',tool:'Claude',status:'idle'},
+  ];
+}
+const COLOR={waiting:'var(--coral)',working:'var(--info)',idle:'var(--ok)'};
+const dot=s=>`<span class="dot" style="background:${COLOR[s.status]}"></span>`;
+const waitingOf=ss=>ss.filter(s=>s.status==='waiting');
+const calmCount=ss=>{const w=ss.filter(s=>s.status==='working').length;return w>0?{count:w,words:'au travail'}:{count:ss.length,words:'au repos'};};
+const row=(s,tail,fs=13)=>`<div class="row">${dot(s)}<span style="font-weight:600">${s.name}</span><span class="el cap" style="font-size:${fs}px;flex:1">${s.status==='waiting'&&s.question?s.question:s.project}</span><span class="cap">${tail}</span></div>`;
+
+function small(ss){
+  const w=waitingOf(ss),calm=w.length===0,rest=calmCount(ss),n=calm?rest.count:w.length;
+  const text=calm?`${rest.words}, personne n'attend`:plural(n,"t'attend","t'attendent");
+  return `<div class="t s"><div class="fill" style="justify-content:space-between"><div class="cap" style="display:flex;justify-content:space-between"><span>Ledge</span>${calm?'':`<span>${ss.length}</span>`}</div><div><div style="font-size:44px;line-height:46px;font-weight:600;color:${calm?'var(--i)':'var(--coral)'}">${n}</div><div style="font-size:12px;line-height:16px;${calm?'color:var(--i2)':''}">${text}</div></div><div style="display:flex;gap:5px;flex-wrap:wrap">${ss.map(dot).join('')}</div></div></div>`;
+}
+function wide(ss){
+  const w=waitingOf(ss),ordered=[...w,...ss.filter(s=>s.status!=='waiting')],rows=ordered.slice(0,3),more=ordered.length-rows.length;
+  return `<div class="t w"><div class="fill" style="gap:8px"><div class="cap" style="display:flex;justify-content:space-between"><span>Ledge · ${ss.length} sessions</span>${w.length?`<span style="color:var(--coral)">${w.length} ${plural(w.length,"t'attend","t'attendent")}</span>`:"<span>personne ne t'attend</span>"}</div>${rows.map((s,i)=>row(s,i===rows.length-1&&more>0?`+${more}`:s.status==='waiting'?s.since:s.tool)).join('')}</div></div>`;
+}
+// largeRows() of Ledge.tsx: 12 lines with no card, 6 with one, 2 with two.
+const LARGE_ROWS=[12,6,2];
+function large(ss){
+  const w=waitingOf(ss),cards=w.slice(0,2),others=ss.filter(s=>!cards.includes(s)),rest=others.slice(0,LARGE_ROWS[cards.length]),more=others.length-rest.length;
+  const working=ss.filter(s=>s.status==='working').length,idle=ss.filter(s=>s.status==='idle').length;
+  const summary=[working?`${working} ${plural(working,'travaille','travaillent')}`:'',idle?`${idle} au repos`:''].filter(Boolean).join(' · ');
+  return `<div class="t g" id="large"><div class="fill" style="gap:6px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;line-height:20px"><span style="font-size:15px;font-weight:600">Ledge</span><span class="cap">${summary}</span></div>
+    ${w.length?`<div style="font-size:12px;line-height:16px;color:var(--coral);font-weight:500">À toi · ${w.length}</div>`:''}
+    ${cards.map((s,i)=>`<div class="card"><div style="display:flex;gap:6px;align-items:baseline;line-height:18px"><span style="font-weight:600">${s.name}</span><span class="el cap" style="font-size:13px;flex:1">${s.project} · ${s.tool}</span><span class="cap">${s.since}</span></div><div style="font-size:12px;line-height:16px">${s.question}</div>${i===0?`<div style="display:flex"><span class="open" id="open">Ouvrir</span></div>`:''}</div>`).join('')}
+    ${rest.length?`<div style="height:1px;flex:none;background:var(--l)"></div><div style="display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:18px">${rest.map((s,i)=>row(s,i===rest.length-1&&more>0?`+${more}`:s.tool,13)).join('')}</div>`:''}
+  </div></div>`;
+}
+// The bar item: the oldest wait and « +N », else « 2 au travail ».
+function barItem(ss,flash,open,menuHtml){
+  const w=waitingOf(ss),first=w[0];
+  const bg=open?'var(--wash)':flash>0?`color-mix(in oklab,#f27a63 ${16*flash}%,transparent)`:'none';
+  const inner=first
+    ?`${bot('var(--coral)')}<span style="font-weight:600">${first.name}</span><span class="el" style="color:var(--i2);max-width:220px">${first.question}</span>${w.length>1?`<span class="badge">+${w.length-1}</span>`:''}`
+    :(()=>{const c=calmCount(ss);return `${bot('var(--i2)')}<span>${c.count}</span><span style="color:var(--i2)">${c.words}</span>`;})();
+  return `<span class="bb" id="item" style="background:${bg}">${inner}${menuHtml}</span>`;
+}
+function menu(ss,hover){
+  const w=waitingOf(ss);
+  return `<div class="menu"><div class="mh"><span class="chip">${bot('currentColor')}</span><span><b>Ledge</b><span>Sessions d'agents</span></span></div><div class="mrule"></div>${w.map((s,i)=>`<div class="mi" ${i===0?'id="entry"':''} style="${hover&&i===0?'background:var(--wash)':''}">${s.name} · ${s.question}<span style="color:var(--i2);display:inline-flex">${arrow()}</span></div>`).join('')}<div class="mi">Ouvrir Ledge</div><div class="mrule"></div><div class="mi">Modifier la barre…</div><div class="mrule"></div><div class="mi danger">Retirer de la barre</div></div>`;
+}
+// The flash: on for 300 ms, then the 300 ms background transition back to none.
+function flash(t){const k=t-IRIS_WAITS;if(k<0)return 0;if(k<FLASH)return clamp(k/.05);return clamp(1-(k-FLASH)/FLASH);}
+
+function caption(t){
+  const items=[[[T.bar[0],IRIS_WAITS-.2],"Dans la barre du haut : qui t'attend d'abord, et sa question."],
+               [[IRIS_WAITS-.2,T.bar[1]],"Une nouvelle attente ? La barre s'allume un instant."],
+               [T.menu,"Son menu : une ligne par attente, puis « Ouvrir Ledge »."],
+               [T.tile,"La grande tuile : chaque question en carte, puis les autres sessions."],
+               [T.open,"Un clic ouvre la session dans Ledge Desktop, pour y répondre."],
+               [T.calm,"Personne n'attend : juste qui est au travail."]];
+  return items.map(([[a,b],s])=>{const o=fade(t,a+.2,b-.1);return o>0?`<div class="caption" style="opacity:${o}"><span>${s}</span></div>`:'';}).join('');
+}
+function ring(t,at,p){if(!p)return'';const k=(t-at)/.4;if(k<0||k>1)return'';const r=8+18*k;return`<span class="ring" style="left:${p[0]-r}px;top:${p[1]-r}px;width:${2*r}px;height:${2*r}px;opacity:${1-k}"></span>`;}
+const REST=[1060,560];
+function center(id,dx=0,dy=0){const e=document.getElementById(id);if(!e)return null;const r=e.getBoundingClientRect();return[r.left+r.width/2+dx,r.top+r.height/2+dy];}
+const path=(t,a,b,from,to)=>[lerp(from[0],to[0],span(t,a,b)),lerp(from[1],to[1],span(t,a,b))];
+
+function render(t){
+  const s=document.getElementById('screen');
+  if(t<T.title[1]){
+    const o=fade(t,0,T.title[1],.6);
+    s.innerHTML=`<div class="title" style="opacity:${o};transform:translateY(${(1-span(t,0,.9))*12}px)"><small>Nouveau dans Berth 0.19.0</small><h1>Tes agents Ledge, sur le bureau</h1><p>Qui travaille, qui t'attend, d'un coup d'œil.</p></div>`;
+    return;
+  }
+  if(t>=T.end[0]){
+    const o=fade(t,T.end[0],DURATION+1,.6);
+    s.innerHTML=`<div class="title" style="opacity:${o}"><p>Pour commencer</p><div class="path">Rien à régler</div><p>Si Ledge est installé, le widget trouve<br>ses sessions tout seul.</p></div>`;
+    return;
+  }
+  const ss=sessions(t);
+  const open=t>=10.4&&t<13.4;
+  const o=Math.min(clamp((t-T.title[1])/.5),clamp((T.end[0]-t)/.5));
+  const focus=t>=T.tile[0]+.2&&t<T.open[1]-.2?span(t,T.tile[0],T.tile[0]+.6)*Math.min(1,clamp((T.open[1]-.2-t)/.5)):0;
+  const dim=1-.6*focus;
+  // The calm state: a short cross-fade of the whole stage's content when the waits are answered.
+  s.innerHTML=`<div class="stage" style="opacity:${o}">
+   <div class="topbar"><div class="bar"><span class="grp2"><span class="bb" style="font-weight:600">Berth</span><span class="bb">Explorateur</span></span><span class="grp2"><span class="bb">Processeur 12 %</span><span class="rule"></span>${barItem(ss,flash(t),open,open?menu(ss,t>=11.3):'')}</span><span class="grp2"><span class="bb" style="color:var(--i2)">FR</span><span class="bb">09:42</span></span></div></div>
+   <div class="desk2" style="transform:translateX(-50%) scale(1.32)"><div style="opacity:${dim}">${small(ss)}</div><div style="opacity:${dim}">${wide(ss)}</div>${large(ss)}</div>
+   ${caption(t)}
+   <div id="fx" style="position:absolute;inset:0;z-index:5"></div>
+  </div>`;
+  // Cursor, rings and the hint, placed on the rendered layout.
+  const item=center('item',-30,2),entry=center('entry',-40,0),btn=center('open',4,2);
+  let c=null;
+  if(t>=9.5&&t<10.2)c=path(t,9.5,10.2,REST,item);
+  else if(t>=10.2&&t<10.9)c=item;
+  else if(t>=10.9&&t<11.3)c=path(t,10.9,11.3,item,entry||item);
+  else if(t>=11.3&&t<13.4)c=entry||item;
+  else if(t>=13.4&&t<14.2)c=path(t,13.4,14.2,entry||item,REST);
+  else if(t>=19.2&&t<20.1)c=path(t,19.2,20.1,REST,btn||REST);
+  else if(t>=20.1&&t<21.6)c=btn;
+  else if(t>=21.6&&t<22.6)c=path(t,21.6,22.6,btn||REST,REST);
+  let fx=ring(t,10.25,item)+ring(t,20.15,btn);
+  const ho=fade(t,20.5,T.open[1]-.15,.35);
+  if(ho>0)fx+=`<div class="hint" style="left:640px;top:${598-8*(1-ho)}px;transform:translateX(-50%) translateY(-100%);opacity:${ho}"><span style="color:var(--coral);display:inline-flex">${arrow(20)}</span><span>Nova s'ouvre dans <b>Ledge Desktop</b></span></div>`;
+  if(c)fx+=CURSOR.replace('LEFT',c[0]).replace('TOP',c[1]);
+  document.getElementById('fx').innerHTML=fx;
+}
+window.render=render;window.DURATION=DURATION;
+render(Number(new URLSearchParams(location.search).get('t')??5));
+</script>
+</body></html>

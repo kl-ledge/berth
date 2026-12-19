@@ -1,0 +1,11 @@
+{
+  "version": "0.19.0",
+  "video": "0.19.0.webm",
+  "poster": 8,
+  "features": [
+    {
+      "title": "Le widget Ledge",
+      "text": "Les sessions d'agents de Ledge, en tuile et dans la barre du haut : qui t'attend d'abord, avec sa question, et qui travaille. Un clic ouvre la session dans Ledge Desktop. Rien à régler si Ledge est installé."
+    }
+  ]
+}
