@@ -7,8 +7,14 @@
 //! recognised by its class, measured on 2026-12-19 (spec
 //! `docs/superpowers/specs/2026-12-19-dock-attention-design.md`).
 
+use windows::core::PCWSTR;
 use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
-use windows::Win32::UI::WindowsAndMessaging::SwitchToThisWindow;
+use windows::Win32::UI::Shell::{
+    SHDefExtractIconW, SHGetStockIconInfo, SHGSI_ICONLOCATION, SHSTOCKICONINFO, SIID_SHIELD,
+};
+use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, SwitchToThisWindow, HICON};
+
+use crate::image::icon_png;
 
 use crate::fullscreen::class_name;
 use crate::WindowHandle;
@@ -33,6 +39,41 @@ pub fn is_elevation_prompt(window: WindowHandle) -> bool {
 pub fn open_elevation_prompt(window: WindowHandle) {
     // SAFETY: a window handle by value; Windows ignores a stale one.
     unsafe { SwitchToThisWindow(window.hwnd(), true) };
+}
+
+/// Windows' shield, the mark of an elevation, as PNG, `px` pixels square: the icon of the
+/// pending UAC prompt in the dock (`consent.exe`'s own icon is another one). `None` when
+/// Windows gives none.
+/// Source: <https://learn.microsoft.com/windows/win32/api/shellapi/nf-shellapi-shgetstockiconinfo>
+pub fn shield_icon_png(px: u32) -> Option<Vec<u8>> {
+    let mut info = SHSTOCKICONINFO {
+        cbSize: size_of::<SHSTOCKICONINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `info` is a writable SHSTOCKICONINFO whose `cbSize` is set.
+    unsafe { SHGetStockIconInfo(SIID_SHIELD, SHGSI_ICONLOCATION, &mut info) }.ok()?;
+    let mut icon = HICON::default();
+    // The location names a resource (imageres.dll); extracting it there gives the size asked,
+    // where SHGSI_ICON gives only the small and large system sizes.
+    // Source: <https://learn.microsoft.com/windows/win32/api/shlobj_core/nf-shlobj_core-shdefextracticonw>
+    // SAFETY: `szPath` is NUL-terminated by Windows and outlives the call; `icon` is a
+    // valid out-pointer.
+    unsafe {
+        SHDefExtractIconW(
+            PCWSTR(info.szPath.as_ptr()),
+            info.iIcon,
+            0,
+            Some(&mut icon),
+            None,
+            px,
+        )
+    }
+    .ok()
+    .ok()?;
+    let png = icon_png(icon);
+    // SAFETY: the icon was created by SHDefExtractIconW for us and is destroyed once.
+    let _ = unsafe { DestroyIcon(icon) };
+    png
 }
 
 /// Whether a window class is the pending UAC prompt's.
@@ -68,6 +109,14 @@ mod tests {
             "$$$Secure UAP Dummy Window Class"
         ));
         assert!(!is_elevation_prompt_class("Notepad"));
+    }
+
+    #[test]
+    fn the_shield_is_a_png_of_the_size_asked() {
+        let png = shield_icon_png(128).expect("Windows has a shield icon");
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+        let side = u32::from_be_bytes(png[16..20].try_into().unwrap());
+        assert_eq!(side, 128);
     }
 
     #[test]
