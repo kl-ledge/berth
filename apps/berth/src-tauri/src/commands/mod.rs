@@ -5,8 +5,8 @@
 //! is posted to it, never waited for. One that may block (another application's windows,
 //! the session) runs on a blocking task, never under the core lock.
 //!
-//! Here: the snapshot, the settings window, start with Windows, quitting, and looking
-//! for and installing Berth's own update. The tiles are
+//! Here: the snapshot, the settings window, the « Quoi de neuf » window, start with
+//! Windows, quitting, and looking for and installing Berth's own update. The tiles are
 //! in [`widgets`], the context menus in [`menu`], the widget gallery in [`gallery`], the size pill in [`pill`], the bar in [`bar`], its panel window in [`panel`], the control center in
 //! [`control`], the status bubble in [`status_tip`], the dock in [`dock`], its window previews
 //! in [`preview`], the file manager
@@ -46,7 +46,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
 use crate::windows::{self, SettingsJump, SettingsPage};
-use crate::{lifecycle, update};
+use crate::{lifecycle, update, whats_new};
 
 /// Returns the current snapshot, for a view's first paint.
 #[tauri::command]
@@ -80,6 +80,20 @@ pub async fn open_settings(app: AppHandle, page: Option<SettingsPage>, highlight
 #[tauri::command]
 pub async fn close_settings(app: AppHandle) {
     windows::later(&app, "settings window", windows::close_settings);
+}
+
+/// Opens the « Quoi de neuf » window on the newest notes at or below the installed
+/// version (the About page's « Voir »); changes nothing in the settings. Does nothing
+/// without notes.
+#[tauri::command]
+pub async fn open_whats_new(app: AppHandle) {
+    whats_new::open_on_demand(&app);
+}
+
+/// Hides the « Quoi de neuf » window; a startup view still pending counts as seen.
+#[tauri::command]
+pub async fn close_whats_new(app: AppHandle) {
+    windows::later(&app, "whats new", whats_new::close);
 }
 
 /// Looks for a newer Berth now and downloads it; returns at once, the snapshot's update

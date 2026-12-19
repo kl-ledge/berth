@@ -208,6 +208,8 @@ pub struct Settings {
     pub mercedes: MercedesSettings,
     /// Widgets shown in the middle of the top bar, in bar order, independent of the tiles.
     pub bar_widgets: Vec<WidgetKind>,
+    /// The newest version whose « Quoi de neuf » was shown or skipped; `None` for a file written before schema 18.
+    pub last_seen_version: Option<String>,
 }
 
 impl Default for Settings {
@@ -241,6 +243,7 @@ impl Default for Settings {
             lol: LolSettings::default(),
             mercedes: MercedesSettings::default(),
             bar_widgets: Vec::new(),
+            last_seen_version: None,
         }
     }
 }

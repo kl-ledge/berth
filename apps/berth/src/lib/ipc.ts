@@ -266,6 +266,10 @@ export const intents = {
     invoke<void>("open_settings", options?.highlight ? { page, highlight: true } : { page }),
   /** Hides the settings window, which keeps its page. */
   closeSettings: () => invoke<void>("close_settings"),
+  /** Hides the « Quoi de neuf » window and remembers the installed version as seen. */
+  closeWhatsNew: () => invoke<void>("close_whats_new"),
+  /** Opens the « Quoi de neuf » window again, from Réglages › À propos. */
+  openWhatsNew: () => invoke<void>("open_whats_new"),
   /** Quits Berth. */
   quit: () => invoke<void>("quit"),
   /**

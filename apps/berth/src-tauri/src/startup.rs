@@ -40,13 +40,20 @@ pub fn decide(
     loaded: Result<LoadOutcome, SettingsError>,
     path: &Path,
     primary: &MonitorId,
+    version: &str,
 ) -> (Start, Option<String>) {
     let run = |settings, save| Start::Run { settings, save };
+    // A new install has nothing to catch up on: it starts as having seen this version.
+    let fresh = || {
+        let mut s = Settings::first_run(primary);
+        s.last_seen_version = Some(version.to_owned());
+        Box::new(s)
+    };
     match loaded {
         Ok(LoadOutcome::Loaded(s)) => (run(s, false), None),
-        Ok(LoadOutcome::FirstRun) => (run(Box::new(Settings::first_run(primary)), true), None),
+        Ok(LoadOutcome::FirstRun) => (run(fresh(), true), None),
         Ok(LoadOutcome::Recovered { backup }) => (
-            run(Box::new(Settings::first_run(primary)), true),
+            run(fresh(), true),
             Some(format!(
                 "settings: unreadable, moved to {}",
                 backup.display()
@@ -209,6 +216,7 @@ mod tests {
             Ok(LoadOutcome::Loaded(Box::new(s.clone()))),
             &path(),
             &primary(),
+            "0.18.0",
         );
         assert_eq!(
             start,
@@ -222,11 +230,14 @@ mod tests {
 
     #[test]
     fn first_run_gets_starter_tiles_and_saves() {
-        let (start, _) = decide(Ok(LoadOutcome::FirstRun), &path(), &primary());
+        let (start, _) = decide(Ok(LoadOutcome::FirstRun), &path(), &primary(), "0.18.0");
         assert_eq!(
             start,
             Start::Run {
-                settings: Box::new(Settings::first_run(&primary())),
+                settings: Box::new(Settings {
+                    last_seen_version: Some("0.18.0".into()),
+                    ..Settings::first_run(&primary())
+                }),
                 save: true
             }
         );
@@ -235,11 +246,19 @@ mod tests {
     #[test]
     fn recovered_file_runs_with_defaults_saves_and_logs_the_backup() {
         let backup = PathBuf::from(r"C:\b\settings.json.bad-1");
-        let (start, log) = decide(Ok(LoadOutcome::Recovered { backup }), &path(), &primary());
+        let (start, log) = decide(
+            Ok(LoadOutcome::Recovered { backup }),
+            &path(),
+            &primary(),
+            "0.18.0",
+        );
         assert_eq!(
             start,
             Start::Run {
-                settings: Box::new(Settings::first_run(&primary())),
+                settings: Box::new(Settings {
+                    last_seen_version: Some("0.18.0".into()),
+                    ..Settings::first_run(&primary())
+                }),
                 save: true
             }
         );
@@ -247,8 +266,45 @@ mod tests {
     }
 
     #[test]
+    fn a_first_run_has_seen_the_installed_version() {
+        let (start, _) = decide(Ok(LoadOutcome::FirstRun), &path(), &primary(), "0.19.0");
+        assert!(matches!(start, Start::Run { settings, .. }
+            if settings.last_seen_version.as_deref() == Some("0.19.0")));
+    }
+
+    #[test]
+    fn a_recovered_file_has_seen_the_installed_version() {
+        let backup = PathBuf::from(r"C:\b\settings.json.bad-1");
+        let (start, _) = decide(
+            Ok(LoadOutcome::Recovered { backup }),
+            &path(),
+            &primary(),
+            "0.19.0",
+        );
+        assert!(matches!(start, Start::Run { settings, .. }
+            if settings.last_seen_version.as_deref() == Some("0.19.0")));
+    }
+
+    #[test]
+    fn a_loaded_file_keeps_its_last_seen_version() {
+        let (start, _) = decide(
+            Ok(LoadOutcome::Loaded(Box::default())),
+            &path(),
+            &primary(),
+            "0.19.0",
+        );
+        assert!(matches!(start, Start::Run { settings, .. }
+            if settings.last_seen_version.is_none()));
+    }
+
+    #[test]
     fn newer_file_exits_with_its_message() {
-        let (start, log) = decide(Ok(LoadOutcome::Newer { found: 9 }), &path(), &primary());
+        let (start, log) = decide(
+            Ok(LoadOutcome::Newer { found: 9 }),
+            &path(),
+            &primary(),
+            "0.18.0",
+        );
         assert_eq!(
             start,
             Start::Exit {
@@ -261,7 +317,7 @@ mod tests {
     #[test]
     fn unreadable_file_exits_without_touching_it() {
         let error = SettingsError::Io(io::Error::from(io::ErrorKind::PermissionDenied));
-        let (start, log) = decide(Err(error), &path(), &primary());
+        let (start, log) = decide(Err(error), &path(), &primary(), "0.18.0");
         assert_eq!(
             start,
             Start::Exit {

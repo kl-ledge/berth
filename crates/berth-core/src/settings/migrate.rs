@@ -33,7 +33,8 @@ use crate::SETTINGS_VERSION;
 /// - 15 → 16: one « Transparence » slider: the stored `surface` goes, `glassPct` alone says
 ///   it ([`glass_from_surface`]); and five accent presets: Lagon, Rose and Graphite become the
 ///   free colour, holding their light shade ([`accent_from_retired`]);
-/// - 16 → 17: the Mercedes me widget (`mercedes`: no account, no car, signed out).
+/// - 16 → 17: the Mercedes me widget (`mercedes`: no account, no car, signed out);
+/// - 17 → 18: the last « Quoi de neuf » seen (`lastSeenVersion`, absent: before the window existed).
 ///
 /// # Errors
 ///
@@ -522,5 +523,21 @@ mod tests {
                 8
             )
         );
+    }
+
+    #[test]
+    fn a_v17_file_has_no_last_seen_version() {
+        let s = migrate(serde_json::json!({"version":17}), 17).unwrap();
+        assert_eq!((s.version, s.last_seen_version), (18, None));
+    }
+
+    #[test]
+    fn last_seen_version_round_trips() {
+        let s = migrate(
+            serde_json::json!({"version":18,"lastSeenVersion":"0.18.0"}),
+            18,
+        )
+        .unwrap();
+        assert_eq!(s.last_seen_version.as_deref(), Some("0.18.0"));
     }
 }

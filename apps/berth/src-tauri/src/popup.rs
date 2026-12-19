@@ -1,5 +1,6 @@
 //! The glass of the popup windows: the context menu, the dock's preview panel, the bar's
-//! panel window, the status bubble, the widget gallery, the size pill and the settings window (spec 2026-12-16 § 8, « toutes les fenêtres »).
+//! panel window, the status bubble, the widget gallery, the size pill, the settings window
+//! and the « Quoi de neuf » window (spec 2026-12-16 § 8, « toutes les fenêtres »).
 //! Each wears the Surface setting's dress ([`surface::popup_dress`]) with DWM's round
 //! corner, as the tiles do (ADR 0004), when it is created and at every sync, and tells its
 //! view each time the glass goes on or off ([`POPUP_GLASS_EVENT`]): the card is see-through
@@ -167,8 +168,8 @@ pub fn leaving(label: &str) -> bool {
 }
 
 /// The windows dressed here: the menu, the preview, the bar's panel, the status bubble,
-/// the settings, the widget gallery and the size pill.
-const LABELS: [&str; 7] = [
+/// the settings, the « Quoi de neuf » window, the widget gallery and the size pill.
+const LABELS: [&str; 8] = [
     crate::menu::LABEL,
     crate::gallery::LABEL,
     crate::pill::LABEL,
@@ -176,10 +177,12 @@ const LABELS: [&str; 7] = [
     crate::panel::LABEL,
     crate::status_tip::LABEL,
     crate::windows::SETTINGS_LABEL,
+    crate::windows::WHATS_NEW_LABEL,
 ];
 
 /// Dresses the menu, the preview, the bar's panel, the status bubble, the settings, the
-/// gallery and the size pill windows, those that exist, as `surface` asks. Main thread only.
+/// « Quoi de neuf », the gallery and the size pill windows, those that exist, as `surface`
+/// asks. Main thread only.
 pub fn follow_all(app: &AppHandle, surface: Surface) {
     for label in LABELS {
         follow(app, label, surface);
@@ -210,6 +213,7 @@ mod tests {
     #[test]
     fn the_settings_window_wears_the_popups_glass() {
         assert!(LABELS.contains(&crate::windows::SETTINGS_LABEL));
+        assert!(LABELS.contains(&crate::windows::WHATS_NEW_LABEL));
         for label in [
             crate::menu::LABEL,
             crate::preview::LABEL,

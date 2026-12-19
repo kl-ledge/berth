@@ -277,6 +277,7 @@ export function isSnapshot(value: unknown): value is Snapshot {
     isRecord(value.widgets) &&
     !Array.isArray(value.widgets) &&
     typeof value.appVersion === "string" &&
-    isUpdate(value.update)
+    isUpdate(value.update) &&
+    (value.whatsNew === null || typeof value.whatsNew === "string")
   );
 }

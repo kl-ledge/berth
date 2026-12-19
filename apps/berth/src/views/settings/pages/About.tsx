@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { intents } from "../../../lib/ipc";
 import type { UpdateView } from "../../../lib/snapshot";
+import { loadNotes } from "../../whatsNew/notes";
 import { Group } from "../controls/Group";
 import { Logo } from "../Logo";
 import { Page } from "../Page";
@@ -27,9 +29,22 @@ function statusOf(update: UpdateView): string {
  * The About page, for someone who discovers Berth: logo, name and version, what Berth is,
  * then its own update (where it stands, and a button that looks for a newer version now or,
  * once one is downloaded, installs it), the links out of Berth and the folded credits.
- * @param props - `version`, the snapshot's `appVersion`, and `update`, its update state.
+ * With a `whatsNew` version, a second row names the first novelty of that release and reopens the « Quoi de neuf » window.
+ * @param props - `version`, the snapshot's `appVersion`, `update`, its update state, and `whatsNew`, the release « Voir » opens (`null` for none).
  */
-export function About({ version, update }: { version: string; update: UpdateView }) {
+export function About({ version, update, whatsNew }: { version: string; update: UpdateView; whatsNew: string | null }) {
+  const [title, setTitle] = useState<string | null>(null);
+  useEffect(() => {
+    setTitle(null);
+    if (whatsNew === null) return;
+    let live = true;
+    void loadNotes(whatsNew).then((notes) => {
+      if (live) setTitle(notes?.features[0]?.title ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [whatsNew]);
   const busy = update.state === "checking" || update.state === "downloading";
   return (
     <Page title="À propos" subtitle="">
@@ -59,6 +74,17 @@ export function About({ version, update }: { version: string; update: UpdateView
             </button>
           )}
         </div>
+        {whatsNew !== null && (
+          <div className="berth-row berth-seg-row">
+            <span>
+              <span className="berth-row-label">Quoi de neuf</span>
+              <span className="berth-row-desc">{title === null ? "" : `${title}, arrivé avec la ${whatsNew}.`}</span>
+            </span>
+            <button type="button" className="berth-small" onClick={() => send("open_whats_new", intents.openWhatsNew())}>
+              Voir
+            </button>
+          </div>
+        )}
       </Group>
       <ProjectLinks />
       <Credits />

@@ -1,5 +1,6 @@
-//! Berth's windows: one tile window per placed widget, and the settings window,
-//! created once and then hidden and shown (the tile menu's window lives in `menu`).
+//! Berth's windows: one tile window per placed widget, and the settings and « Quoi de
+//! neuf » windows, created once and then hidden and shown (the tile menu's window lives
+//! in `menu`).
 //!
 //! [`sync`] makes the tile windows match `Core::placed()`; it decides no
 //! placement itself. Window creation and `make_desktop_tile` block on the main
@@ -23,6 +24,7 @@ mod pending;
 mod settings;
 mod tiles;
 mod tween;
+mod whats_new;
 
 use birth::Born;
 pub use pending::TileMotion;
@@ -31,6 +33,7 @@ pub use settings::{
 };
 pub(crate) use settings::{settings_handle, SETTINGS_LABEL};
 pub use tiles::Tiles;
+pub(crate) use whats_new::{hide_whats_new, open_whats_new, WHATS_NEW_LABEL};
 
 const TILE_PREFIX: &str = "tile-";
 /// Label of a tile window.

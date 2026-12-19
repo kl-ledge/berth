@@ -1,0 +1,261 @@
+/* The « Quoi de neuf » window, after docs/mockups/whats-new-window/README.md: a card 640 px wide,
+   radius 16, filling the transparent window. Header 16/12/14/20, title 18 semibold; the video at
+   20 px from the edges, radius 12, dark in both themes; its controls 10 px under it; the list
+   18 px under them, 14 px between versions, and the only part that scrolls; the footer bordered on top, 14/20. */
+.berth-wn {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-xl, 16px);
+  overflow: hidden;
+  background: var(--at-pane);
+  border: 1px solid var(--at-line2);
+  color: var(--at-ink);
+  font-size: var(--text-base);
+  outline: none;
+}
+
+/* Surfaces (ADR 0004): with the « Transparence » glass on, the window is the card alone at DWM's corner, wearing the tiles' fill. */
+.berth-wn[data-glass="on"] {
+  border-radius: var(--glass-radius, 8px);
+}
+
+:root[data-surface="translucent"] .berth-wn[data-glass="on"] {
+  background: var(--translucent-fill);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-surface="translucent"] .berth-wn[data-glass="on"] {
+    background: var(--at-pane);
+  }
+}
+
+.berth-wn :where(button) {
+  font: inherit;
+  color: inherit;
+  cursor: default;
+}
+
+.berth-wn :focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: 2px;
+}
+
+.berth-wn .berth-logo {
+  flex: none;
+  fill: var(--at-coral);
+}
+
+.berth-wn-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 12px 14px 20px;
+}
+
+.berth-wn-head h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+}
+
+.berth-wn-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--at-ink2);
+  transition: background-color var(--dur-hover) var(--ease-out);
+}
+
+.berth-wn-close svg {
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.berth-wn-close:hover {
+  background: var(--at-raise);
+  color: var(--at-ink);
+}
+
+.berth-wn-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The video keeps its own colours whatever the theme: it is rendered dark. */
+.berth-wn-video {
+  position: relative;
+  flex: none;
+  margin: 0 20px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-lg, 12px);
+  overflow: hidden;
+  background: #221f1b;
+}
+
+.berth-wn-video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.berth-wn-start {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px 0 16px;
+  border: 1px solid #f3eee633;
+  border-radius: 999px;
+  background: #12100cb3;
+  color: #f3eee6;
+  font-weight: 500;
+  backdrop-filter: blur(8px);
+}
+
+.berth-wn-start svg,
+.berth-wn-toggle svg {
+  fill: currentColor;
+}
+
+.berth-wn-start:hover {
+  background: #12100ce6;
+}
+
+.berth-wn-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 20px 0;
+}
+
+.berth-wn-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--at-line2);
+  border-radius: var(--radius-sm);
+  background: var(--at-card);
+}
+
+.berth-wn-toggle:hover {
+  background: var(--at-raise);
+}
+
+.berth-wn-progress {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--at-line2);
+  overflow: hidden;
+}
+
+.berth-wn-progress span {
+  display: block;
+  height: 100%;
+  background: var(--at-coral);
+}
+
+.berth-wn-clock {
+  flex: none;
+  min-width: 72px;
+  text-align: right;
+  color: var(--at-ink2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.berth-wn-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.berth-wn-list section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.berth-wn-list section + section {
+  padding-top: 14px;
+  border-top: 1px solid var(--at-line);
+}
+
+.berth-wn-list h2 {
+  margin: 0;
+  color: var(--at-ink2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.berth-wn-list h3 {
+  margin: 0 0 4px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.berth-wn-list p {
+  margin: 0;
+  color: var(--at-ink2);
+  line-height: var(--leading-md);
+}
+
+.berth-wn-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--at-line);
+}
+
+.berth-wn-foot p {
+  flex: 1;
+  margin: 0;
+  color: var(--at-ink2);
+  font-size: var(--text-sm);
+}
+
+.berth-wn-go {
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+  font-weight: 500;
+  transition: background-color var(--dur-hover) var(--ease-out);
+}
+
+.berth-wn-go:hover {
+  background: color-mix(in oklab, var(--at-coral) 88%, var(--at-ink));
+}
