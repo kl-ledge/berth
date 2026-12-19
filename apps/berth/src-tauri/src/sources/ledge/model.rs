@@ -171,12 +171,13 @@ fn rank(status: &str) -> u8 {
     }
 }
 
-/// Reads a daemon session; `None` for one the widget leaves out (rig seats, exited, error,
-/// or without an id).
+/// Reads a daemon session; `None` for one the widget leaves out (rig seats, archived,
+/// exited, error, or without an id).
 fn read_session(raw: &Value) -> Option<Session> {
     let text = |key: &str| raw.get(key).and_then(Value::as_str);
     let id = text("id")?;
-    if raw.get("rig").is_some_and(|r| !r.is_null()) {
+    let set = |key: &str| raw.get(key).is_some_and(|v| !v.is_null());
+    if set("rig") || set("archivedAt") {
         return None;
     }
     let status = match text("state")? {
@@ -321,6 +322,17 @@ mod tests {
         let mut m = Model::new();
         m.apply(&snapshot(vec![s]), "2026-12-19T10:00:00Z");
         assert!(ids(&m).is_empty());
+    }
+
+    #[test]
+    fn archived_sessions_are_left_out() {
+        let mut archived = session("old", "idle", "2026-12-19T10:00:00Z");
+        archived["archivedAt"] = json!("2026-12-19T11:00:00.000Z");
+        let mut live = session("new", "idle", "2026-12-19T10:00:00Z");
+        live["archivedAt"] = Value::Null;
+        let mut m = Model::new();
+        m.apply(&snapshot(vec![archived, live]), "2026-12-19T12:00:00Z");
+        assert_eq!(ids(&m), ["local:new"]);
     }
 
     #[test]
