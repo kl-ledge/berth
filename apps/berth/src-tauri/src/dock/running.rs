@@ -151,6 +151,9 @@ impl Running {
                     target: g.target.clone(),
                     icon_id: known.and_then(|k| k.icon_id.clone()),
                     windows: u32::try_from(g.windows.len()).unwrap_or(u32::MAX),
+                    // Wired once the app follows attention and the prompt.
+                    attention: false,
+                    prompt: false,
                 }
             })
             .collect()

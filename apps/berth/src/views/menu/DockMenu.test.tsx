@@ -21,6 +21,8 @@ const TERMINAL: DockApp = {
   active: true,
   separatorAfter: false,
   files: false,
+  attention: false,
+  prompt: false,
 };
 const NOTEPAD: DockApp = {
   kind: "app",
@@ -32,6 +34,8 @@ const NOTEPAD: DockApp = {
   active: false,
   separatorAfter: false,
   files: false,
+  attention: false,
+  prompt: false,
 };
 const WINDOWS: AppWindowItem[] = [
   { id: 1, title: "PowerShell", current: true },

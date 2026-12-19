@@ -12,6 +12,8 @@ const pinned = (key: string): DockItemView => ({
   active: false,
   separatorAfter: false,
   files: false,
+  attention: false,
+  prompt: false,
 });
 
 const running = (key: string): DockItemView => ({
@@ -24,6 +26,8 @@ const running = (key: string): DockItemView => ({
   active: false,
   separatorAfter: false,
   files: false,
+  attention: false,
+  prompt: false,
 });
 
 const userSep: DockItemView = { kind: "separator", removable: true, after: "a" };

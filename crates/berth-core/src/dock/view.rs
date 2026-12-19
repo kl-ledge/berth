@@ -19,6 +19,10 @@ pub struct RunningApp {
     pub icon_id: Option<String>,
     /// Number of open windows.
     pub windows: u32,
+    /// Whether one of its windows asks for attention.
+    pub attention: bool,
+    /// Whether this is the pending UAC prompt, not an app.
+    pub prompt: bool,
 }
 
 /// One slot of the dock as a view draws it.
@@ -44,6 +48,10 @@ pub enum DockItemView {
         separator_after: bool,
         /// Whether it is the file manager's permanent slot.
         files: bool,
+        /// Whether a window of the app asks for attention.
+        attention: bool,
+        /// Whether this is the pending UAC prompt, not an app.
+        prompt: bool,
     },
     /// A divider.
     #[serde(rename_all = "camelCase")]
@@ -108,6 +116,8 @@ pub fn dock_view(
             active: active == Some(key),
             separator_after: entries.get(i + 1) == Some(&DockEntry::Separator),
             files: is_files,
+            attention: open.is_some_and(|r| r.attention),
+            prompt: open.is_some_and(|r| r.prompt),
         });
         last_pinned = Some(key);
     }
@@ -134,6 +144,8 @@ pub fn dock_view(
         active: active == Some(&r.key),
         separator_after: false,
         files: false,
+        attention: r.attention,
+        prompt: r.prompt,
     }));
     items
 }
@@ -161,6 +173,8 @@ mod tests {
             target: format!("C:\\{k}.exe"),
             icon_id: Some(format!("run-{k}")),
             windows: 1,
+            attention: false,
+            prompt: false,
         }
     }
 
@@ -178,6 +192,8 @@ mod tests {
             active,
             separator_after: sep,
             files: false,
+            attention: false,
+            prompt: false,
         }
     }
 
@@ -269,6 +285,8 @@ mod tests {
                 active: false,
                 separator_after: false,
                 files: false,
+                attention: false,
+                prompt: false,
             }]
         );
     }
@@ -289,6 +307,8 @@ mod tests {
                     active: false,
                     separator_after: false,
                     files: true,
+                    attention: false,
+                    prompt: false,
                 },
                 app("a", true, false, false, false),
             ]

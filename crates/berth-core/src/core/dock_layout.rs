@@ -69,13 +69,17 @@ impl Core {
     pub(super) fn dock_placement(&self, m: &MonitorInfo) -> DockPlacement {
         let pct = self.settings.dock_pct;
         let revealed = self.is_revealed(&m.id);
+        // A window asking for attention brings back a dock its mode hides; before a
+        // fullscreen window, only the pending UAC prompt does.
+        let attention = self.running.iter().any(|r| r.attention);
+        let prompt = self.running.iter().any(|r| r.prompt);
         DockPlacement {
             monitor: m.id.clone(),
             reserve: dock_reserve(m, pct),
             rect: dock_rect(m, pct),
             hover_rect: hover_rect(m, pct),
-            visible: !(self.dock_hidden_for_fullscreen(&m.id)
-                || (self.hidden_by_mode(&m.id) && !revealed)),
+            visible: !((self.dock_hidden_for_fullscreen(&m.id) && !prompt)
+                || (self.hidden_by_mode(&m.id) && !revealed && !attention)),
         }
     }
 
