@@ -70,6 +70,11 @@ const SHOTS = [
 ];
 
 const snapshotFor = (shot) => {
+  const base = snapshotWithout(shot);
+  return shot.page === "about" ? { ...base, whatsNew: "0.17.0" } : base;
+};
+
+const snapshotWithout = (shot) => {
   if (shot.mercedes)
     return {
       ...snapshot,

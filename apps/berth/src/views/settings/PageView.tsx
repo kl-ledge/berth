@@ -38,7 +38,7 @@ export function PageView({
       {page === "widgets" && <Widgets settings={settings} tiles={snapshot.tiles} widgets={snapshot.widgets} section={section} />}
       {page === "windows" && <Windows settings={settings} />}
       {page === "general" && <General settings={settings} hotkey={snapshot.search.hotkey} />}
-      {page === "about" && <About key={opening} version={snapshot.appVersion} update={snapshot.update} />}
+      {page === "about" && <About key={opening} version={snapshot.appVersion} update={snapshot.update} whatsNew={snapshot.whatsNew} />}
     </>
   );
 }
