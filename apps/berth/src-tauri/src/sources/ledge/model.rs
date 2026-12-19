@@ -1,0 +1,391 @@
+//! The pure model of the Ledge widget: daemon messages in, the published value out.
+//!
+//! It reads only the few fields it shows from the daemon's JSON, without a copy of Ledge's
+//! schema. Times stay the RFC 3339 UTC strings of the daemon, which sort as text.
+
+use std::collections::HashMap;
+
+use serde_json::{json, Value};
+
+/// Most sessions the view holds.
+const MAX_SESSIONS: usize = 20;
+/// Most characters of a question, ellipsis included.
+const MAX_QUESTION: usize = 120;
+
+/// One session as the widget shows it.
+#[derive(Debug, Clone, PartialEq)]
+struct Session {
+    id: String,
+    name: String,
+    tool: String,
+    project: String,
+    /// `waiting`, `working` or `idle`.
+    status: &'static str,
+    question: Option<String>,
+    last_activity: String,
+}
+
+/// The sessions of the daemon, by daemon id, with when each wait was first seen.
+#[derive(Debug, Default)]
+pub struct Model {
+    sessions: HashMap<String, Session>,
+    first_seen: HashMap<String, String>,
+    /// After a reset, a snapshot does not stamp its waits with `now`.
+    fresh: bool,
+}
+
+impl Model {
+    /// An empty model.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Applies one daemon message (text JSON); `now` is RFC 3339 UTC, from the caller.
+    ///
+    /// # Returns
+    ///
+    /// Whether the view changed. Unknown or malformed messages are ignored.
+    pub fn apply(&mut self, message: &str, now: &str) -> bool {
+        let Ok(value) = serde_json::from_str::<Value>(message) else {
+            return false;
+        };
+        let before = self.view();
+        match value.get("type").and_then(Value::as_str) {
+            Some("snapshot") => {
+                let stamp = !self.fresh;
+                let mut sessions = HashMap::new();
+                for raw in value
+                    .get("sessions")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                {
+                    if let Some(session) = read_session(raw) {
+                        sessions.insert(session.id.clone(), session);
+                    }
+                }
+                self.sessions = sessions;
+                self.sync_waits(now, stamp);
+            }
+            Some("session.updated") => {
+                self.fresh = false;
+                match value.get("session").and_then(read_session) {
+                    Some(session) => {
+                        self.sessions.insert(session.id.clone(), session);
+                    }
+                    // A session the widget does not show (a rig seat, an exited one) drops out.
+                    None => {
+                        if let Some(id) = value
+                            .get("session")
+                            .and_then(|s| s.get("id"))
+                            .and_then(Value::as_str)
+                        {
+                            self.sessions.remove(id);
+                        }
+                    }
+                }
+                self.sync_waits(now, true);
+            }
+            Some("session.removed") => {
+                self.fresh = false;
+                if let Some(id) = value.get("id").and_then(Value::as_str) {
+                    self.sessions.remove(id);
+                }
+                self.sync_waits(now, true);
+            }
+            _ => return false,
+        }
+        self.view() != before
+    }
+
+    /// Forgets first-seen instants (after a reconnect a wait falls back to its last activity).
+    pub fn reset(&mut self) {
+        self.first_seen.clear();
+        self.fresh = true;
+    }
+
+    /// The value to publish: `{"state":"ok","sessions":[…]}`, waits first, oldest first.
+    pub fn view(&self) -> Value {
+        let mut sessions: Vec<&Session> = self.sessions.values().collect();
+        sessions.sort_by(|a, b| {
+            (rank(a.status), self.since(a), &a.id).cmp(&(rank(b.status), self.since(b), &b.id))
+        });
+        let sessions: Vec<Value> = sessions
+            .into_iter()
+            .take(MAX_SESSIONS)
+            .map(|s| {
+                json!({
+                    "id": qualified_id(&s.id),
+                    "name": s.name,
+                    "tool": s.tool,
+                    "project": s.project,
+                    "status": s.status,
+                    "question": s.question,
+                    "since": self.since(s),
+                })
+            })
+            .collect();
+        json!({ "state": "ok", "sessions": sessions })
+    }
+
+    /// Since when a session is in its state: a wait's first-seen instant, else its last activity.
+    fn since<'a>(&'a self, session: &'a Session) -> &'a str {
+        if session.status == "waiting" {
+            if let Some(seen) = self.first_seen.get(&session.id) {
+                return seen;
+            }
+        }
+        &session.last_activity
+    }
+
+    /// Keeps `first_seen` to the sessions that wait now, stamping the new ones with `now`.
+    fn sync_waits(&mut self, now: &str, stamp: bool) {
+        let sessions = &self.sessions;
+        self.first_seen
+            .retain(|id, _| sessions.get(id).is_some_and(|s| s.status == "waiting"));
+        if stamp {
+            for s in sessions.values().filter(|s| s.status == "waiting") {
+                self.first_seen
+                    .entry(s.id.clone())
+                    .or_insert_with(|| now.to_string());
+            }
+        }
+    }
+}
+
+/// Sort rank of a status: waits first.
+fn rank(status: &str) -> u8 {
+    match status {
+        "waiting" => 0,
+        "working" => 1,
+        _ => 2,
+    }
+}
+
+/// Reads a daemon session; `None` for one the widget leaves out (rig seats, exited, error,
+/// or without an id).
+fn read_session(raw: &Value) -> Option<Session> {
+    let text = |key: &str| raw.get(key).and_then(Value::as_str);
+    let id = text("id")?;
+    if raw.get("rig").is_some_and(|r| !r.is_null()) {
+        return None;
+    }
+    let status = match text("state")? {
+        "starting" | "working" => "working",
+        "waiting_input" | "waiting_permission" => "waiting",
+        "idle" => "idle",
+        _ => return None,
+    };
+    let name = text("label")
+        .filter(|l| !l.is_empty())
+        .or_else(|| text("name"))
+        .unwrap_or(id);
+    let question = if status == "waiting" {
+        raw.get("pending")
+            .and_then(|p| p.get("text"))
+            .and_then(Value::as_str)
+            .map(truncate)
+    } else {
+        None
+    };
+    Some(Session {
+        id: id.to_string(),
+        name: name.to_string(),
+        tool: text("tool").unwrap_or_default().to_string(),
+        project: text("project").unwrap_or_default().to_string(),
+        status,
+        question,
+        last_activity: text("lastActivityAt").unwrap_or_default().to_string(),
+    })
+}
+
+/// Cuts a question to [`MAX_QUESTION`] characters, ending with `…` when cut.
+fn truncate(text: &str) -> String {
+    if text.chars().count() <= MAX_QUESTION {
+        return text.to_string();
+    }
+    let mut cut: String = text.chars().take(MAX_QUESTION - 1).collect();
+    cut.push('…');
+    cut
+}
+
+/// The id a widget sees: `local:` and the daemon id percent-encoded like `encodeURIComponent`.
+pub fn qualified_id(raw: &str) -> String {
+    let mut out = String::from("local:");
+    for byte in raw.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+/// The value published when there are no sessions to show: `state` is `offline` or `absent`.
+pub fn state_only(state: &str) -> Value {
+    json!({ "state": state, "sessions": [] })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session(id: &str, state: &str, activity: &str) -> Value {
+        json!({"id": id, "name": id, "tool": "claude", "project": "berth",
+               "state": state, "lastActivityAt": activity})
+    }
+
+    fn snapshot(sessions: Vec<Value>) -> String {
+        json!({"type": "snapshot", "sessions": sessions}).to_string()
+    }
+
+    fn ids(model: &Model) -> Vec<String> {
+        model.view()["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["id"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn snapshot_maps_states() {
+        let mut waiting = session("b", "waiting_permission", "2026-12-19T10:00:00Z");
+        waiting["pending"] = json!({"text": "Lancer pnpm test ?"});
+        let mut m = Model::new();
+        assert!(m.apply(
+            &snapshot(vec![
+                session("a", "working", "2026-12-19T10:00:00Z"),
+                waiting,
+                session("c", "idle", "2026-12-19T10:00:00Z"),
+                session("d", "exited", "2026-12-19T10:00:00Z"),
+                session("e", "error", "2026-12-19T10:00:00Z"),
+            ]),
+            "2026-12-19T10:01:00Z"
+        ));
+        let view = m.view();
+        assert_eq!(view["state"], "ok");
+        let list = view["sessions"].as_array().unwrap();
+        assert_eq!(list.len(), 3);
+        assert_eq!(list[0]["status"], "waiting");
+        assert_eq!(list[0]["question"], "Lancer pnpm test ?");
+        assert_eq!(list[1]["status"], "working");
+        assert_eq!(list[1]["question"], Value::Null);
+        assert_eq!(list[2]["status"], "idle");
+        assert_eq!(list[2]["question"], Value::Null);
+    }
+
+    #[test]
+    fn label_replaces_name() {
+        let mut s = session("a", "idle", "2026-12-19T10:00:00Z");
+        s["label"] = json!("Ma session");
+        let mut m = Model::new();
+        m.apply(&snapshot(vec![s]), "2026-12-19T10:00:00Z");
+        assert_eq!(m.view()["sessions"][0]["name"], "Ma session");
+    }
+
+    #[test]
+    fn waits_first_oldest_first() {
+        let mut m = Model::new();
+        m.apply(
+            &snapshot(vec![
+                session("w", "working", "2026-12-19T09:00:00Z"),
+                session("a", "idle", "2026-12-19T09:00:00Z"),
+            ]),
+            "2026-12-19T09:30:00Z",
+        );
+        let first = json!({"type":"session.updated",
+            "session": session("x", "waiting_input", "2026-12-19T09:00:00Z")});
+        let second = json!({"type":"session.updated",
+            "session": session("y", "waiting_input", "2026-12-19T09:00:00Z")});
+        m.apply(&second.to_string(), "2026-12-19T10:05:00Z");
+        m.apply(&first.to_string(), "2026-12-19T10:00:00Z");
+        assert_eq!(ids(&m), ["local:x", "local:y", "local:w", "local:a"]);
+        assert_eq!(m.view()["sessions"][0]["since"], "2026-12-19T10:00:00Z");
+    }
+
+    #[test]
+    fn rig_seats_are_left_out() {
+        let mut s = session("dev", "waiting_input", "2026-12-19T10:00:00Z");
+        s["rig"] = json!({"seat": "dev@r", "name": "r"});
+        let mut m = Model::new();
+        m.apply(&snapshot(vec![s]), "2026-12-19T10:00:00Z");
+        assert!(ids(&m).is_empty());
+    }
+
+    #[test]
+    fn updated_and_removed() {
+        let mut m = Model::new();
+        let up = |state: &str| {
+            json!({"type":"session.updated","session": session("a", state, "2026-12-19T10:00:00Z")})
+                .to_string()
+        };
+        assert!(m.apply(&up("working"), "t"));
+        assert!(!m.apply(&up("working"), "t"));
+        assert!(m.apply(&up("idle"), "t"));
+        assert_eq!(m.view()["sessions"][0]["status"], "idle");
+        assert!(m.apply(r#"{"type":"session.removed","id":"a"}"#, "t"));
+        assert!(ids(&m).is_empty());
+    }
+
+    #[test]
+    fn caps_at_twenty_waits_first() {
+        let mut list: Vec<Value> = (0..22)
+            .map(|i| session(&format!("s{i:02}"), "idle", "2026-12-19T10:00:00Z"))
+            .collect();
+        for i in 0..3 {
+            let mut w = session(&format!("w{i}"), "waiting_input", "2026-12-19T10:00:00Z");
+            w["pending"] = json!({"text": "x".repeat(2000)});
+            list.push(w);
+        }
+        let mut m = Model::new();
+        m.apply(&snapshot(list), "2026-12-19T10:00:00Z");
+        let view = m.view();
+        let out = view["sessions"].as_array().unwrap();
+        assert_eq!(out.len(), 20);
+        assert_eq!(out.iter().filter(|s| s["status"] == "waiting").count(), 3);
+        let question = out[0]["question"].as_str().unwrap();
+        assert!(question.chars().count() <= 120);
+        assert!(question.ends_with('…'));
+    }
+
+    #[test]
+    fn qualified_id_encodes_once() {
+        assert_eq!(qualified_id("a:b/c d"), "local:a%3Ab%2Fc%20d");
+        assert_eq!(qualified_id("nova"), "local:nova");
+    }
+
+    #[test]
+    fn reset_falls_back_to_last_activity() {
+        let mut m = Model::new();
+        m.apply(
+            &snapshot(vec![session("a", "waiting_input", "2026-12-19T09:00:00Z")]),
+            "2026-12-19T10:00:00Z",
+        );
+        assert_eq!(m.view()["sessions"][0]["since"], "2026-12-19T10:00:00Z");
+        m.reset();
+        assert_eq!(m.view()["sessions"][0]["since"], "2026-12-19T09:00:00Z");
+    }
+
+    #[test]
+    fn unknown_messages_ignored() {
+        let mut m = Model::new();
+        m.apply(
+            &snapshot(vec![session("a", "idle", "2026-12-19T10:00:00Z")]),
+            "t",
+        );
+        let before = m.view();
+        assert!(!m.apply(r#"{"type":"usage.state","x":1}"#, "t"));
+        assert!(!m.apply("not json", "t"));
+        assert_eq!(m.view(), before);
+    }
+
+    #[test]
+    fn state_only_has_no_sessions() {
+        assert_eq!(
+            state_only("offline"),
+            json!({"state":"offline","sessions":[]})
+        );
+    }
+}
