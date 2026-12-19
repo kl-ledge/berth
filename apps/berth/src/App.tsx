@@ -12,6 +12,8 @@ import { isSettingsPage } from "./views/settings/jump";
 import { SettingsWindow } from "./views/settings/SettingsWindow";
 import { StatusTipWindow } from "./views/statusTip/StatusTipWindow";
 import { bornFromParams, WidgetWindow } from "./views/widget/WidgetWindow";
+import { parseWhatsNewParams } from "./views/whatsNew/notes";
+import { WhatsNewWindow } from "./views/whatsNew/WhatsNewWindow";
 
 const params = new URLSearchParams(window.location.search);
 
@@ -55,6 +57,10 @@ export function App() {
   }
   if (params.get("view") === "search") {
     return <SearchWindow />;
+  }
+  if (params.get("view") === "whats-new") {
+    const whatsNew = parseWhatsNewParams(params);
+    return whatsNew ? <WhatsNewWindow {...whatsNew} /> : <div />;
   }
   return <div />;
 }
