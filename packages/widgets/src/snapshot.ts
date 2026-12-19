@@ -431,4 +431,6 @@ export interface Snapshot {
   widgets: Record<string, unknown>;
   appVersion: string;
   update: UpdateView;
+  /** The version « Voir » opens in the « Quoi de neuf » window, or `null` when no notes exist. */
+  whatsNew: string | null;
 }

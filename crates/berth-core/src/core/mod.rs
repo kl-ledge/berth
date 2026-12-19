@@ -32,6 +32,9 @@ mod refresh;
 mod scale_tests;
 #[cfg(test)]
 mod tests;
+mod whats_new;
+#[cfg(test)]
+mod whats_new_tests;
 mod windows;
 
 use std::collections::{BTreeMap, HashMap};
@@ -59,6 +62,7 @@ use crate::snapshot::{
 };
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
+use crate::whats_new::{Release, WhatsNewView};
 
 pub use crate::snapshot::ActiveApp;
 pub use bar::BarPlacement;
@@ -146,6 +150,10 @@ pub struct Core {
     widget_data: BTreeMap<WidgetKind, serde_json::Value>,
     app_version: String,
     update: UpdateView,
+    /// The notes files that ship with the app, as the app listed them.
+    releases: Vec<Release>,
+    /// The « Quoi de neuf » window waiting to open; cleared when it closes.
+    whats_new_pending: Option<WhatsNewView>,
 }
 
 impl Core {
@@ -195,6 +203,8 @@ impl Core {
             widget_data: BTreeMap::new(),
             app_version: app_version.to_owned(),
             update: UpdateView::Idle,
+            releases: Vec::new(),
+            whats_new_pending: None,
         };
         core.sync_brightness();
         core.set_place(core.settings.place.clone());
@@ -328,6 +338,9 @@ impl Core {
             widgets: self.widget_data.clone(),
             app_version: self.app_version.clone(),
             update: self.update.clone(),
+            whats_new: self
+                .whats_new_on_demand()
+                .and_then(|v| v.versions.into_iter().next()),
         }
     }
 

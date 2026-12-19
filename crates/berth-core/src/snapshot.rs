@@ -179,4 +179,6 @@ pub struct Snapshot {
     pub app_version: String,
     /// Where Berth's own update stands.
     pub update: UpdateView,
+    /// The version « Voir » opens in the « Quoi de neuf » window, when notes exist.
+    pub whats_new: Option<String>,
 }
