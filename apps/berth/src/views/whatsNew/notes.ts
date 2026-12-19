@@ -46,19 +46,38 @@ export function parseNotes(json: unknown): Notes | null {
 }
 
 /**
- * Loads the notes of `version` from the app's own files (`/whats-new/<version>.json`).
- * @param version - A release, `x.y.z`.
- * @returns The notes, or `null` when the file is missing, unreadable or invalid (the cause is logged).
+ * Every notes file of `apps/berth/public/whats-new/`, as text, by path. They are bundled at build time rather than
+ * fetched: the CSP's `connect-src` lets the app reach its IPC only, so a `fetch` of the app's own files is refused.
  */
-export async function loadNotes(version: string): Promise<Notes | null> {
+const FILES = import.meta.glob<string>("../../../public/whats-new/*.json", { query: "?raw", import: "default", eager: true });
+
+/**
+ * Finds the notes of `version` among the bundled files (`whats-new/<version>.json`).
+ * @param version - A release, `x.y.z`.
+ * @param files - The notes files, as text, by path; the bundled ones by default.
+ * @returns The notes, or `null` when there is no file for it or it is unreadable or invalid (the cause is logged).
+ */
+export function findNotes(version: string, files: Record<string, string> = FILES): Notes | null {
+  const text = Object.entries(files).find(([path]) => path.endsWith("/" + version + ".json"))?.[1];
+  if (text === undefined) {
+    console.error(`whats-new: no notes for ${version}`);
+    return null;
+  }
   try {
-    const response = await fetch("/whats-new/" + version + ".json");
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const notes = parseNotes(await response.json());
+    const notes = parseNotes(JSON.parse(text));
     if (!notes) console.error(`whats-new: invalid notes for ${version}`);
     return notes;
   } catch (error) {
-    console.error(`whats-new: no notes for ${version}`, error);
+    console.error(`whats-new: unreadable notes for ${version}`, error);
     return null;
   }
+}
+
+/**
+ * Loads the notes of `version` from the notes bundled with the app.
+ * @param version - A release, `x.y.z`.
+ * @returns The notes, or `null` when the file is missing, unreadable or invalid (the cause is logged).
+ */
+export function loadNotes(version: string): Promise<Notes | null> {
+  return Promise.resolve(findNotes(version));
 }

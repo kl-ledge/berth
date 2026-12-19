@@ -257,6 +257,7 @@ and in `commands/allow_list.rs` nothing new: its existing test fails until the c
   - `parseWhatsNewParams(params: URLSearchParams): { installed: string; versions: string[]; video: string | null } | null`
   - `parseNotes(json: unknown): Notes | null` — `null` on any missing or empty field; `poster` defaults to 0.
   - `loadNotes(version: string): Promise<Notes | null>` — `fetch("/whats-new/" + version + ".json")`, `null` on failure.
+    Note (final review): the notes are bundled at build time (`import.meta.glob(…, { query: "?raw", eager: true })`, looked up by `findNotes`) instead, because the CSP's `connect-src` forbids `fetch`.
   - `intents.closeWhatsNew: () => Promise<void>`, `intents.openWhatsNew: () => Promise<void>`.
 
 - [ ] **Step 1: Write the failing tests**

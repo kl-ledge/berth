@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadNotes, parseNotes, parseWhatsNewParams } from "./notes";
+import { findNotes, loadNotes, parseNotes, parseWhatsNewParams } from "./notes";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("parseWhatsNewParams", () => {
   it("reads versions newest first and the video", () => {
@@ -43,27 +46,32 @@ describe("parseNotes", () => {
 });
 
 describe("loadNotes", () => {
-  it("fetches the version's file", async () => {
-    const fetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ version: "0.17.0", features: [{ title: "T", text: "X" }] }))));
+  it("reads the shipped notes without fetching them", async () => {
+    const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    expect((await loadNotes("0.17.0"))?.version).toBe("0.17.0");
-    expect(fetch).toHaveBeenCalledWith("/whats-new/0.17.0.json");
+    const notes = await loadNotes("0.17.0");
+    expect(notes?.version).toBe("0.17.0");
+    expect(notes?.video).toBe("0.17.0.webm");
+    expect(notes?.poster).toBe(1.6);
+    expect(notes?.features[0]?.title).toBe("Le widget Mercedes");
+    expect(fetch).not.toHaveBeenCalled();
   });
-  it("is null when the file is missing or broken", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => Promise.resolve(new Response("nope", { status: 404 }))),
-    );
-    expect(await loadNotes("0.17.0")).toBeNull();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => Promise.resolve(new Response("{"))),
-    );
-    expect(await loadNotes("0.17.0")).toBeNull();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => Promise.reject(new Error("offline"))),
-    );
-    expect(await loadNotes("0.17.0")).toBeNull();
+  it("is null for a version that ships no notes", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await loadNotes("0.0.1")).toBeNull();
+  });
+});
+
+describe("findNotes", () => {
+  it("is null when the file is broken or invalid", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(findNotes("0.18.0", { "/w/0.18.0.json": "{" })).toBeNull();
+    expect(findNotes("0.18.0", { "/w/0.18.0.json": JSON.stringify({ version: "0.18.0", features: [] }) })).toBeNull();
+  });
+  it("matches the whole file name", () => {
+    const files = { "/w/10.17.0.json": JSON.stringify({ version: "10.17.0", features: [{ title: "T", text: "X" }] }) };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(findNotes("0.17.0", files)).toBeNull();
+    expect(findNotes("10.17.0", files)?.version).toBe("10.17.0");
   });
 });
