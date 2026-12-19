@@ -134,7 +134,7 @@ impl MercedesSource {
         };
         let vin = mask_id(&car.vin);
         let end = socket.command(
-            &car.fin,
+            &[&car.fin, &car.vin],
             message,
             &request_id,
             COMMAND_TIMEOUT,
@@ -161,7 +161,10 @@ impl MercedesSource {
             let Some(left) = SENDING_HOLD.checked_sub(finished.elapsed()) else {
                 break;
             };
-            if socket.read_state(&car.fin, &mut link.state, left).is_err() {
+            if socket
+                .read_state(&[&car.fin, &car.vin], &mut link.state, left)
+                .is_err()
+            {
                 break;
             }
             link.has_state = true;
