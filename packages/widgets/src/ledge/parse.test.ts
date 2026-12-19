@@ -38,10 +38,6 @@ test("sinceLabel writes a short French age", () => {
 });
 
 test("waiting keeps only the waits, in input order", () => {
-  const sessions = [
-    session({ id: "a", status: "waiting" }),
-    session({ id: "b", status: "idle" }),
-    session({ id: "c", status: "waiting" }),
-  ];
+  const sessions = [session({ id: "a", status: "waiting" }), session({ id: "b", status: "idle" }), session({ id: "c", status: "waiting" })];
   expect(waiting({ state: "ok", sessions }).map((s) => s.id)).toEqual(["a", "c"]);
 });

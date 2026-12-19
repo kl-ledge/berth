@@ -23,7 +23,13 @@ export const barCaption: CSSProperties = { color: "var(--at-ink2)" };
  * @param props - `label`, the widget's name; `title`, the tooltip; `className` and `style`, extras for the frame; `children`, the line.
  * @returns The line.
  */
-export function BarItem(props: { label: string; title?: string | undefined; children: ReactNode; className?: string | undefined; style?: CSSProperties | undefined }) {
+export function BarItem(props: {
+  label: string;
+  title?: string | undefined;
+  children: ReactNode;
+  className?: string | undefined;
+  style?: CSSProperties | undefined;
+}) {
   return (
     <div role="group" aria-label={props.label} title={props.title} className={props.className} style={{ ...item, ...props.style }}>
       {props.children}

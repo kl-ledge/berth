@@ -53,7 +53,11 @@ function Ellipsis({ children, style }: { children: ReactNode; style?: CSSPropert
 function Row({ s, tail }: { s: LedgeSession; tail: string }) {
   const { send } = useContext(WidgetActionsContext);
   return (
-    <button type="button" style={{ ...plain, display: "flex", alignItems: "center", gap: 8, minWidth: 0 }} onClick={() => void send("open", { id: s.id })}>
+    <button
+      type="button"
+      style={{ ...plain, display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}
+      onClick={() => void send("open", { id: s.id })}
+    >
       <Dot status={s.status} />
       <span style={{ fontWeight: 600 }}>{s.name}</span>
       <Ellipsis style={{ ...caption, fontSize: 13, flex: 1 }}>{s.status === "waiting" && s.question ? s.question : s.project}</Ellipsis>
@@ -106,7 +110,11 @@ function Wide({ data, now }: { data: LedgeData; now: Date }) {
         )}
       </div>
       {rows.map((s, i) => (
-        <Row key={s.id} s={s} tail={i === rows.length - 1 && more > 0 ? `+${more}` : s.status === "waiting" ? sinceLabel(s.since, now) : toolName(s.tool)} />
+        <Row
+          key={s.id}
+          s={s}
+          tail={i === rows.length - 1 && more > 0 ? `+${more}` : s.status === "waiting" ? sinceLabel(s.since, now) : toolName(s.tool)}
+        />
       ))}
     </div>
   );
@@ -119,10 +127,7 @@ function Large({ data, now }: { data: LedgeData; now: Date }) {
   const rest = data.sessions.filter((s) => !cards.includes(s)).slice(0, 3);
   const working = data.sessions.filter((s) => s.status === "working").length;
   const idle = data.sessions.filter((s) => s.status === "idle").length;
-  const summary = [
-    working > 0 ? `${working} ${plural(working, "travaille", "travaillent")}` : "",
-    idle > 0 ? `${idle} au repos` : "",
-  ]
+  const summary = [working > 0 ? `${working} ${plural(working, "travaille", "travaillent")}` : "", idle > 0 ? `${idle} au repos` : ""]
     .filter(Boolean)
     .join(" · ");
   return (
@@ -171,7 +176,9 @@ function Notice({ size, offline }: { size: WidgetSize; offline: boolean }) {
     <div className="berth-fill" style={{ ...column, gap: 6, justifyContent: "center" }}>
       <div style={caption}>Ledge</div>
       <div style={{ fontSize: size === "small" ? 13 : 15, fontWeight: 600 }}>{offline ? "Ledge ne répond pas" : "Ledge n'est pas installé"}</div>
-      {offline && size !== "small" && <div style={{ ...caption, color: "var(--at-ink2)" }}>Le daemon ne tourne pas dans WSL. La tuile réessaie toutes les 30 s.</div>}
+      {offline && size !== "small" && (
+        <div style={{ ...caption, color: "var(--at-ink2)" }}>Le daemon ne tourne pas dans WSL. La tuile réessaie toutes les 30 s.</div>
+      )}
       {offline && (
         <div>
           <button type="button" style={pill} onClick={() => void send("open-app")}>
