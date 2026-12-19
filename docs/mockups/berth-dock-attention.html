@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<!-- Dock attention badge, chosen by the owner on 2026-12-19 (option D of four: pulsing dot,
+     bounce, halo, badge). Spec: docs/superpowers/specs/2026-12-19-dock-attention-design.md.
+     The badge wears the accent (--at-coral, which follows the « Couleur d'accent » setting);
+     the accent switcher below only shows that. Static HTML, CSS animation, no script needed
+     to see the dock. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Berth · dock, demande d'attention</title>
+<style>
+  :root { --font: "Geist", "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; padding: 32px; background: #12100c; color: #f3eee6; font: 14px/1.5 var(--font); }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: #a09a93; margin: 0 0 24px; max-width: 920px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 24px; max-width: 1360px; }
+  section { border: 1px solid #f3eee617; border-radius: 12px; padding: 16px; background: #221f1b; }
+  h2 { margin: 0 0 4px; font-size: 16px; }
+  section p { margin: 0 0 14px; color: #a09a93; }
+
+  /* Theme tokens, from apps/berth/src/styles/tokens.css */
+  .dark { --at-card: #2c2924; --at-line2: #f3eee62b; --at-ink: #f3eee6; --at-coral: #f27a63; }
+  .light { --at-card: #fffefb; --at-line2: #251e1433; --at-ink: #251e14; --at-coral: #d6543d; }
+  .sage.dark { --at-coral: #8fbf8a; }
+  .sage.light { --at-coral: #4f7a4a; }
+
+  .scene { position: relative; height: 170px; overflow: hidden; border-radius: 10px; color: var(--at-ink); }
+  .dark .scene, .scene.dark { background: linear-gradient(160deg, #3a4a5a 0%, #20262e 55%, #2b2420 100%); }
+  .light .scene, .scene.light { background: linear-gradient(160deg, #cfdbe6 0%, #eef0f2 55%, #e9dfd4 100%); }
+
+  /* The shell, as dock.css draws it in opaque */
+  .shell { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 12px; height: 58px; box-sizing: border-box; padding: 0 16px 13px; border-radius: 22px; background: var(--at-card); box-shadow: 0 0 0 1px var(--at-line2), 0 14px 34px -12px rgba(0,0,0,.75); }
+  .dk { position: relative; width: 32px; height: 32px; flex: none; }
+  .g { width: 100%; height: 100%; border-radius: 24%; display: flex; align-items: center; justify-content: center; font: 600 14px var(--font); color: #fff; }
+  .dot { position: absolute; left: 50%; bottom: -9px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: var(--at-coral); }
+  .dot.on { width: 12px; height: 3px; margin-left: -6px; }
+  .sp { width: 9px; height: 30px; margin-bottom: 1px; background: linear-gradient(var(--at-line2), var(--at-line2)) center / 1px 100% no-repeat; }
+  .tip { position: absolute; left: 50%; top: -38px; transform: translateX(-50%); padding: 2px 10px; border-radius: 8px; background: var(--at-card); box-shadow: 0 0 0 1px var(--at-line2); font-size: 12px; font-weight: 500; white-space: nowrap; }
+
+  /* The attention badge: 10 px accent disc on the icon's top-right corner, a 2 px ring of
+     the shell's card to detach it from the icon, beating every 1.1 s. */
+  .badge { position: absolute; right: -4px; top: -4px; z-index: 1; width: 10px; height: 10px; border-radius: 50%; background: var(--at-coral); box-shadow: 0 0 0 2px var(--at-card); }
+  @keyframes beat { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.35) } }
+  .full .badge { animation: beat 1.1s ease-in-out infinite; }
+  /* Reduced motion: the badge stays, still. */
+</style>
+</head>
+<body>
+<h1>Dock · une fenêtre demande ton attention</h1>
+<p class="sub">Une pastille à la couleur d'accent bat au coin de l'icône tant qu'une fenêtre de l'application demande l'attention. Le dock caché réapparaît ; en plein écran, seule l'invite UAC le fait revenir. À droite, l'invite UAC en attente (bouclier), son nom affiché comme au survol. Le Z est l'application au premier plan (trait), D et le terminal sont ouvertes (point).</p>
+
+<div class="grid">
+  <section class="dark full">
+    <h2>Sombre · Corail</h2>
+    <p>Animation complète : la pastille grossit de 35 % et revient, toutes les 1,1 s.</p>
+    <div class="scene"><div class="shell">
+      <div class="dk"><div class="g" style="background:#f0c419;color:#5a3d00">▤</div></div>
+      <div class="dk"><div class="g" style="background:#2b2b2b;color:#f3eee6">&gt;_</div><span class="dot"></span></div>
+      <div class="dk"><div class="g" style="background:#ff7139">Z</div><span class="dot on"></span></div>
+      <div class="sp"></div>
+      <div class="dk"><span class="badge"></span><div class="g" style="background:#5865f2">D</div><span class="dot"></span></div>
+      <div class="dk"><span class="badge"></span><div class="g"><svg viewBox="0 0 32 32" width="32" height="32"><path d="M16 2 4 6.5v8.2C4 22.3 9.1 28.4 16 30c6.9-1.6 12-7.7 12-15.3V6.5z" fill="#1f6fd6"/><path d="M16 2l12 4.5V16H16z" fill="#f0c419"/><path d="M4 16h12v14C9.3 28.6 4.4 23.2 4 16z" fill="#f0b400"/></svg></div><span class="dot"></span><span class="tip">Interpréteur de commandes Windows demande votre autorisation</span></div>
+    </div></div>
+  </section>
+
+  <section class="light full">
+    <h2>Clair · Corail</h2>
+    <p>Même pastille, accent du thème clair, liseré à la carte claire.</p>
+    <div class="scene"><div class="shell">
+      <div class="dk"><div class="g" style="background:#f0c419;color:#5a3d00">▤</div></div>
+      <div class="dk"><div class="g" style="background:#2b2b2b;color:#f3eee6">&gt;_</div><span class="dot"></span></div>
+      <div class="dk"><div class="g" style="background:#ff7139">Z</div><span class="dot on"></span></div>
+      <div class="sp"></div>
+      <div class="dk"><span class="badge"></span><div class="g" style="background:#5865f2">D</div><span class="dot"></span></div>
+      <div class="dk"><span class="badge"></span><div class="g"><svg viewBox="0 0 32 32" width="32" height="32"><path d="M16 2 4 6.5v8.2C4 22.3 9.1 28.4 16 30c6.9-1.6 12-7.7 12-15.3V6.5z" fill="#1f6fd6"/><path d="M16 2l12 4.5V16H16z" fill="#f0c419"/><path d="M4 16h12v14C9.3 28.6 4.4 23.2 4 16z" fill="#f0b400"/></svg></div><span class="dot"></span><span class="tip">Interpréteur de commandes Windows demande votre autorisation</span></div>
+    </div></div>
+  </section>
+
+  <section class="dark sage full">
+    <h2>Sombre · accent Sauge</h2>
+    <p>La pastille suit le réglage « Couleur d'accent », comme le point des applications ouvertes.</p>
+    <div class="scene"><div class="shell">
+      <div class="dk"><div class="g" style="background:#2b2b2b;color:#f3eee6">&gt;_</div><span class="dot"></span></div>
+      <div class="dk"><div class="g" style="background:#ff7139">Z</div><span class="dot on"></span></div>
+      <div class="sp"></div>
+      <div class="dk"><span class="badge"></span><div class="g" style="background:#5865f2">D</div><span class="dot"></span></div>
+    </div></div>
+  </section>
+
+  <section class="dark">
+    <h2>Sombre · mouvement réduit</h2>
+    <p>Sous « Animations : réduites » ou le mouvement réduit de Windows, la pastille reste fixe.</p>
+    <div class="scene"><div class="shell">
+      <div class="dk"><div class="g" style="background:#2b2b2b;color:#f3eee6">&gt;_</div><span class="dot"></span></div>
+      <div class="dk"><div class="g" style="background:#ff7139">Z</div><span class="dot on"></span></div>
+      <div class="sp"></div>
+      <div class="dk"><span class="badge"></span><div class="g" style="background:#5865f2">D</div><span class="dot"></span></div>
+    </div></div>
+  </section>
+</div>
+</body>
+</html>
