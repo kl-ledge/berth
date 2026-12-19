@@ -25,6 +25,7 @@ pub mod settings;
 pub mod snapshot;
 pub mod update;
 pub mod weather;
+pub mod whats_new;
 
 /// Version of the settings file schema written by this build.
 pub const SETTINGS_VERSION: u32 = 17;
