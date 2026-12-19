@@ -70,11 +70,13 @@ impl LedgeSource {
         }
     }
 
-    /// One attempt: without Ledge Desktop or a token, publishes `absent`; when the link
-    /// cannot open, `offline`. The token is read only when none is kept (at start, after a
-    /// refusal), so an `offline` retry costs a loopback connect and no `wsl.exe`. Otherwise
-    /// reads it, publishing the view as it changes, until
-    /// the kind is no longer wanted or the link drops (then `offline`).
+    /// One attempt: without Ledge Desktop, publishes `absent`; when nothing answers on the
+    /// daemon's port (`probe` fails), `offline`, before any `wsl.exe` runs: reading the token
+    /// starts the WSL VM and, with it, the daemon, and the widget must never start Ledge.
+    /// Once the port answers, the token is read only when none is kept (at start, after a
+    /// refusal); without a token, `absent`; when the link cannot open, `offline`. Otherwise
+    /// reads it, publishing the view as it changes, until the kind is no longer wanted or
+    /// the link drops (then `offline`).
     ///
     /// # Returns
     ///
@@ -83,11 +85,15 @@ impl LedgeSource {
     fn cycle<S: Sink, F: Frames>(
         &self,
         sink: &S,
+        probe: impl FnOnce() -> Result<(), LinkError>,
         token: impl FnOnce() -> Result<String, LinkError>,
         connect: impl FnOnce(&str) -> Result<F, LinkError>,
     ) -> Duration {
         if (self.exe)().is_none() {
             return self.show(sink, "absent", "no Ledge Desktop");
+        }
+        if let Err(e) = probe() {
+            return self.show(sink, "offline", &e.to_string());
         }
         let kept = lock(&self.token).clone();
         let token = match kept.map_or_else(token, Ok) {
@@ -204,7 +210,7 @@ impl Source for LedgeSource {
     fn run(self: Arc<Self>, publisher: Publisher) {
         loop {
             publisher.wait_wanted();
-            let delay = self.cycle(&publisher, link::read_token, link::connect);
+            let delay = self.cycle(&publisher, link::probe, link::read_token, link::connect);
             let since = Instant::now();
             while publisher.wanted() && since.elapsed() < delay {
                 std::thread::sleep(READ_STEP);
@@ -280,6 +286,10 @@ mod tests {
         Some(PathBuf::from(r"C:\Ledge Desktop\ledge-desktop.exe"))
     }
 
+    fn answers() -> Result<(), LinkError> {
+        Ok(())
+    }
+
     fn token() -> Result<String, LinkError> {
         Ok("t".into())
     }
@@ -330,7 +340,7 @@ mod tests {
         let source = LedgeSource::with_exe(|| None);
         let sink = FakeSink::wanted_for(usize::MAX);
         for _ in 0..2 {
-            let delay = source.cycle(&sink, unreachable_token, |_| Ok(script(vec![])));
+            let delay = source.cycle(&sink, answers, unreachable_token, |_| Ok(script(vec![])));
             assert_eq!(delay, RETRY);
         }
         assert_eq!(
@@ -348,12 +358,14 @@ mod tests {
         let sink = FakeSink::wanted_for(usize::MAX);
         let delay = source.cycle(
             &sink,
+            answers,
             || Err(LinkError::NoWsl),
             |_| -> Result<Script, LinkError> { panic!("no link without a token") },
         );
         assert_eq!(delay, TOKEN_RETRY);
         let delay = source.cycle(
             &sink,
+            answers,
             || Err(LinkError::NoToken),
             |_| -> Result<Script, LinkError> { panic!("no link without a token") },
         );
@@ -365,7 +377,7 @@ mod tests {
     fn link_drop_publishes_offline() {
         let source = LedgeSource::with_exe(installed);
         let sink = FakeSink::wanted_for(usize::MAX);
-        let delay = source.cycle(&sink, token, |_| -> Result<Script, LinkError> {
+        let delay = source.cycle(&sink, answers, token, |_| -> Result<Script, LinkError> {
             Err(LinkError::Refused)
         });
         assert_eq!(delay, RETRY);
@@ -376,7 +388,7 @@ mod tests {
     fn a_link_publishes_its_sessions_then_offline_when_it_drops() {
         let source = LedgeSource::with_exe(installed);
         let sink = FakeSink::wanted_for(usize::MAX);
-        let delay = source.cycle(&sink, token, |t| {
+        let delay = source.cycle(&sink, answers, token, |t| {
             assert_eq!(t, "t");
             Ok(script(vec![
                 Frame::Idle,
@@ -398,7 +410,7 @@ mod tests {
         let source = LedgeSource::with_exe(installed);
         let sink = FakeSink::wanted_for(usize::MAX);
         for _ in 0..2 {
-            source.cycle(&sink, token, |_| {
+            source.cycle(&sink, answers, token, |_| {
                 Ok(script(vec![snapshot(), Frame::Closed]))
             });
         }
@@ -409,7 +421,7 @@ mod tests {
     fn reading_stops_when_the_kind_is_no_longer_wanted() {
         let source = LedgeSource::with_exe(installed);
         let sink = FakeSink::wanted_for(2);
-        let delay = source.cycle(&sink, token, |_| {
+        let delay = source.cycle(&sink, answers, token, |_| {
             Ok(script(vec![
                 snapshot(),
                 Frame::Idle,
@@ -429,6 +441,7 @@ mod tests {
         for _ in 0..2 {
             let delay = source.cycle(
                 &sink,
+                answers,
                 || {
                     reads.set(reads.get() + 1);
                     token()
@@ -453,11 +466,11 @@ mod tests {
             reads.set(reads.get() + 1);
             token()
         };
-        let delay = source.cycle(&sink, read, |_| -> Result<Script, LinkError> {
+        let delay = source.cycle(&sink, answers, read, |_| -> Result<Script, LinkError> {
             Err(LinkError::Refused)
         });
         assert_eq!(delay, RETRY);
-        source.cycle(&sink, read, |_| -> Result<Script, LinkError> {
+        source.cycle(&sink, answers, read, |_| -> Result<Script, LinkError> {
             Err(LinkError::Refused)
         });
         assert_eq!(reads.get(), 2);
@@ -469,12 +482,42 @@ mod tests {
         let sink = FakeSink::wanted_for(usize::MAX);
         let delay = source.cycle(
             &sink,
+            answers,
             || Err(LinkError::NoToken),
             |_| -> Result<Script, LinkError> { panic!("no link without a token") },
         );
         assert_eq!(delay, Duration::from_secs(300));
         assert_eq!(delay, TOKEN_RETRY);
         assert_eq!(sink.states(), ["absent"]);
+    }
+
+    #[test]
+    fn a_silent_port_is_offline_without_reading_the_token() {
+        let source = LedgeSource::with_exe(installed);
+        let sink = FakeSink::wanted_for(usize::MAX);
+        let reads = Cell::new(0);
+        let read = || {
+            reads.set(reads.get() + 1);
+            token()
+        };
+        for kind in [
+            std::io::ErrorKind::ConnectionRefused,
+            std::io::ErrorKind::ConnectionReset,
+        ] {
+            let delay = source.cycle(
+                &sink,
+                || Err(LinkError::Io(kind.into())),
+                read,
+                |_| -> Result<Script, LinkError> { panic!("no link while the port is silent") },
+            );
+            assert_eq!(delay, RETRY);
+        }
+        assert_eq!(reads.get(), 0);
+        assert_eq!(sink.states(), ["offline", "offline"]);
+        // The port answers: the token is read, once.
+        source.cycle(&sink, answers, read, |_| Ok(script(vec![snapshot()])));
+        assert_eq!(reads.get(), 1);
+        assert_eq!(sink.states(), ["offline", "offline", "ok", "offline"]);
     }
 
     #[test]

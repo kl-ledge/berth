@@ -31,6 +31,8 @@ pub const READ_STEP: Duration = Duration::from_secs(1);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// The deadline of each write once the link is open (the close frame, the pongs).
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
+/// The deadline of the probe of the daemon's port, before any `wsl.exe` runs.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(1);
 /// How long `wsl.exe` may take to print the token (a cold WSL starts in a few seconds).
 const TOKEN_TIMEOUT: Duration = Duration::from_secs(20);
 /// The largest message or frame read from the daemon.
@@ -75,6 +77,20 @@ fn desktop_path(local: OsString) -> PathBuf {
     PathBuf::from(local)
         .join("Ledge Desktop")
         .join("ledge-desktop.exe")
+}
+
+/// Whether something listens on the daemon's port: a bare TCP connect, closed at once.
+/// Runs no `wsl.exe`, so it never starts WSL or the daemon.
+///
+/// # Errors
+///
+/// [`LinkError::Io`] when the connect fails: refused, reset (WSL's mirrored networking resets
+/// a closed loopback port instead of refusing it) or past [`PROBE_TIMEOUT`].
+pub fn probe() -> Result<(), LinkError> {
+    let address = SocketAddr::from(([127, 0, 0, 1], DAEMON_PORT));
+    let tcp = TcpStream::connect_timeout(&address, PROBE_TIMEOUT).map_err(LinkError::Io)?;
+    let _ = tcp.shutdown(Shutdown::Both);
+    Ok(())
 }
 
 /// Reads the daemon's token from inside WSL, without a window, trimmed.
