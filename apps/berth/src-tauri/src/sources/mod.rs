@@ -8,6 +8,7 @@ use tauri::{AppHandle, Manager};
 
 // new-widget: modules
 mod aircraft;
+mod ledge;
 mod lol;
 mod lol_image;
 mod lol_link;
@@ -75,6 +76,7 @@ pub fn all() -> Vec<Arc<dyn Source>> {
         Arc::new(aircraft::AircraftSource),
         Arc::new(lol::LolSource::new()),
         Arc::new(mercedes::MercedesSource::new()),
+        Arc::new(ledge::LedgeSource::new()),
         // new-widget: sources
     ]
 }

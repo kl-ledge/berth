@@ -42,7 +42,14 @@ const switchOf = (name: string) => screen.getByRole("switch", { name: `${name} d
 test("one switch per widget with a bar view, the chosen ones first in bar order", () => {
   render(<TopBar settings={settingsWith({ barWidgets: ["network", "music"] })} />);
   const names = screen.getAllByRole("switch").map((s) => s.getAttribute("aria-label"));
-  expect(names).toEqual(["Réseau dans la barre", "Musique dans la barre", "Système dans la barre", "Avions dans la barre", "Mercedes dans la barre"]);
+  expect(names).toEqual([
+    "Réseau dans la barre",
+    "Musique dans la barre",
+    "Système dans la barre",
+    "Avions dans la barre",
+    "Mercedes dans la barre",
+    "Ledge dans la barre",
+  ]);
   expect(switchOf("Réseau").getAttribute("aria-checked")).toBe("true");
   expect(switchOf("Système").getAttribute("aria-checked")).toBe("false");
   expect(screen.getByText("Dans la barre, en position 1 sur 2")).toBeTruthy();

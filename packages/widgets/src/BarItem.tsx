@@ -20,12 +20,18 @@ export const barCaption: CSSProperties = { color: "var(--at-ink2)" };
 /**
  * The frame of one widget's view in the top bar: a single 24 px line that never wraps,
  * named for assistive technology by `label`.
- * @param props - `label`, the widget's name; `title`, the tooltip; `children`, the line.
+ * @param props - `label`, the widget's name; `title`, the tooltip; `className` and `style`, extras for the frame; `children`, the line.
  * @returns The line.
  */
-export function BarItem(props: { label: string; title?: string | undefined; children: ReactNode }) {
+export function BarItem(props: {
+  label: string;
+  title?: string | undefined;
+  children: ReactNode;
+  className?: string | undefined;
+  style?: CSSProperties | undefined;
+}) {
   return (
-    <div role="group" aria-label={props.label} title={props.title} style={item}>
+    <div role="group" aria-label={props.label} title={props.title} className={props.className} style={{ ...item, ...props.style }}>
       {props.children}
     </div>
   );

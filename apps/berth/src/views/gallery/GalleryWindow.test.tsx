@@ -35,10 +35,10 @@ const cards = () => screen.getAllByRole("group");
 test("lists one card per widget with its name, description and Ajouter", async () => {
   render(<GalleryWindow count={0} />);
   await waitFor(() => expect(cards()).toHaveLength(registry.length));
-  expect(registry).toHaveLength(9);
+  expect(registry).toHaveLength(10);
   expect(cards().map((card) => within(card).getByRole("heading").textContent)).toEqual(registry.map((m) => m.name));
   registry.forEach((manifest, i) => expect(within(cards()[i] as HTMLElement).getByText(manifest.description)).toBeTruthy());
-  expect(screen.getAllByRole("button", { name: "Ajouter" })).toHaveLength(9);
+  expect(screen.getAllByRole("button", { name: "Ajouter" })).toHaveLength(10);
   expect(screen.getByText("Ajouter un widget")).toBeTruthy();
   expect(screen.getByText("Il se place sur la première case libre")).toBeTruthy();
   expect(document.querySelector(".berth-panel.berth-gallery")).not.toBeNull();
@@ -61,7 +61,7 @@ test("the first Ajouter takes the focus", async () => {
 
 test("Ajouter sends gallery_add with the kind and the card's rectangle", async () => {
   render(<GalleryWindow count={0} />);
-  await waitFor(() => expect(cards()).toHaveLength(9));
+  await waitFor(() => expect(cards()).toHaveLength(10));
   const weather = screen.getByRole("group", { name: "Météo" });
   weather.getBoundingClientRect = () => ({ x: 183, y: 50, left: 183, top: 50, width: 147, height: 136, right: 330, bottom: 186, toJSON: () => ({}) });
   fireEvent.click(within(weather).getByRole("button", { name: "Ajouter" }));
@@ -74,7 +74,7 @@ test("a refusal shows « Pas de place sur cet écran » on that card and keeps t
     return name === "gallery_add" ? Promise.reject("noRoom") : Promise.resolve(undefined);
   });
   render(<GalleryWindow count={0} />);
-  await waitFor(() => expect(cards()).toHaveLength(9));
+  await waitFor(() => expect(cards()).toHaveLength(10));
   const weather = screen.getByRole("group", { name: "Météo" });
   await act(async () => fireEvent.click(within(weather).getByRole("button", { name: "Ajouter" })));
   expect(within(weather).getByRole("status").textContent).toBe("Pas de place sur cet écran");
@@ -91,7 +91,7 @@ test("Escape closes the gallery", async () => {
 
 test("a double click on Ajouter adds one tile", async () => {
   render(<GalleryWindow count={0} />);
-  await waitFor(() => expect(cards()).toHaveLength(9));
+  await waitFor(() => expect(cards()).toHaveLength(10));
   const add = within(screen.getByRole("group", { name: "Météo" })).getByRole("button", { name: "Ajouter" });
   fireEvent.click(add);
   fireEvent.click(add);
@@ -104,7 +104,7 @@ test("after a refusal for lack of room, Ajouter can be tried again", async () =>
     return name === "gallery_add" ? Promise.reject("noRoom") : Promise.resolve(undefined);
   });
   render(<GalleryWindow count={0} />);
-  await waitFor(() => expect(cards()).toHaveLength(9));
+  await waitFor(() => expect(cards()).toHaveLength(10));
   const weather = screen.getByRole("group", { name: "Météo" });
   await act(async () => fireEvent.click(within(weather).getByRole("button", { name: "Ajouter" })));
   await act(async () => fireEvent.click(within(weather).getByRole("button", { name: "Ajouter" })));
