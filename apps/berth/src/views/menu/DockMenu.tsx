@@ -83,6 +83,7 @@ function DockCard({ label, ready, onReady, children }: DockCardProps) {
  * front marked, each bringing its window forward; « Nouvelle fenêtre »; for a pinned app,
  * the separator after it, hidden when adding one would do nothing (no pinned app
  * follows); keeping it in the dock or unpinning it; « Fermer » when it has windows.
+ * The pending UAC prompt, no app, has its name and its windows only.
  * The windows are asked for each time the menu opens, since their ids last only
  * until the next list; the card is ready once they came. Remount it (new `key`) for each
  * opening.
@@ -134,7 +135,22 @@ export function DockMenu({ app, pinnedFollows, onReady }: { app: DockApp; pinned
           ))}
         </div>
       )}
-      {list.length > 0 && <div className="berth-rule" role="separator" />}
+      {!app.prompt && <AppActions app={app} pinnedFollows={pinnedFollows} hasWindows={list.length > 0} />}
+    </DockCard>
+  );
+}
+
+/**
+ * The rows of {@link DockMenu} after an app's windows: « Nouvelle fenêtre », the separator,
+ * the pin and « Fermer », each behind a rule when there are windows.
+ * @param props - `app`, `pinnedFollows` as for {@link DockMenu}; `hasWindows`, whether
+ * windows are listed above.
+ * @returns The rows.
+ */
+function AppActions({ app, pinnedFollows, hasWindows }: { app: DockApp; pinnedFollows: boolean; hasWindows: boolean }) {
+  return (
+    <>
+      {hasWindows && <div className="berth-rule" role="separator" />}
       <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={act("dock_click", () => intents.dockClick(app.key, true))}>
         Nouvelle fenêtre
       </button>
@@ -160,7 +176,7 @@ export function DockMenu({ app, pinnedFollows, onReady }: { app: DockApp; pinned
           {app.pinned ? "Désépingler du dock" : "Garder dans le dock"}
         </button>
       )}
-      {list.length > 0 && (
+      {hasWindows && (
         <>
           <div className="berth-rule" role="separator" />
           <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={act("dock_close", () => intents.dockClose(app.key))}>
@@ -168,7 +184,7 @@ export function DockMenu({ app, pinnedFollows, onReady }: { app: DockApp; pinned
           </button>
         </>
       )}
-    </DockCard>
+    </>
   );
 }
 

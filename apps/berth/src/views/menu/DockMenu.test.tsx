@@ -180,3 +180,12 @@ test("the Files slot has no pin entry", async () => {
   await renderMenu(NOTEPAD);
   expect(screen.getByRole("menuitem", { name: "Désépingler du dock" })).toBeTruthy();
 });
+
+test("the prompt's menu lists only its windows", async () => {
+  windows = [{ id: 7, title: "Programme demande votre autorisation", current: false }];
+  await renderMenu({ ...TERMINAL, name: "Programme demande votre autorisation", prompt: true, attention: true, active: false });
+  expect(rows()).toEqual(["Programme demande votre autorisation"]);
+  expect(document.querySelector('[role="separator"]')).toBeNull();
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Programme demande votre autorisation" }));
+  expect(sent()).toEqual([["dock_activate_window", { id: 7 }], ["close_menu"]]);
+});

@@ -119,7 +119,9 @@ export function useDockDrag(items: DockItemView[], rest: Rest): DockDrag {
       eat.current = false;
       if (event.button !== 0) return;
       const key = (event.target as Element).closest<HTMLElement>("button.dk")?.dataset.slot;
-      press.current = key ? { key, pointerId: event.pointerId, x: event.clientX, y: event.clientY } : null;
+      // The pending UAC prompt is no app: it takes no place in the dock's order.
+      const prompt = items.some((item) => item.kind === "app" && item.key === key && item.prompt);
+      press.current = key && !prompt ? { key, pointerId: event.pointerId, x: event.clientX, y: event.clientY } : null;
     },
     onPointerMove: (event) => {
       const start = press.current;

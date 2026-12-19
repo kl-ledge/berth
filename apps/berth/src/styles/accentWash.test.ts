@@ -44,6 +44,15 @@ test("the menu's size row is scoped to the menu, so settings pickers keep theirs
   expect(menu).not.toMatch(/\[data-glass="on"\] \.berth-seg/);
 });
 
+test("the dock's attention badge wears the accent and beats only with full motion", async () => {
+  const dock = await read("../views/dock/dock.css");
+  const badge = ruleBody(dock, ".dk .badge");
+  expect(badge).toContain("background: var(--at-coral)");
+  expect(badge).not.toContain("animation");
+  expect(ruleBody(dock, '[data-motion="full"] .dk .badge')).toContain("animation: dk-badge 1.1s ease-in-out infinite");
+  expect(dock.match(/animation:\s*dk-badge/g)).toHaveLength(1);
+});
+
 test("the dock's open dot wears the accent", async () => {
   const dock = await read("../views/dock/dock.css");
   expect(ruleBody(dock, ".dk .dot")).toContain("background: var(--at-coral)");

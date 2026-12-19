@@ -75,6 +75,20 @@ test("active app has the coral mark, running ones a dot", async () => {
   expect(explorer.hasAttribute("aria-describedby")).toBe(false);
 });
 
+test("an app asking for attention wears the badge", async () => {
+  fake.dock = {
+    ...fake.dock,
+    items: fake.dock.items.map((item) => (item.kind === "app" && item.key === NOTEPAD ? { ...item, running: true, attention: true } : item)),
+  };
+  await renderDock();
+  const notepad = screen.getByRole("button", { name: "Bloc-notes" });
+  const terminal = screen.getByRole("button", { name: "Terminal" });
+  expect(notepad.querySelector(".badge")?.getAttribute("aria-hidden")).toBe("true");
+  expect(description(notepad)).toBe("ouverte demande votre attention");
+  expect(terminal.querySelector(".badge")).toBeNull();
+  expect(description(terminal)).toBe("au premier plan");
+});
+
 test("click sends dock_click; shift-click asks a new instance", async () => {
   await renderDock();
   const notepad = screen.getByRole("button", { name: "Bloc-notes" });
