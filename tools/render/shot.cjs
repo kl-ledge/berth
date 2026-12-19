@@ -10,10 +10,13 @@
 // done (limit 80), unplugged, stale (read 3 h ago), low (15 %, unplugged), full (100 %, charging), unset, waiting,
 // unreachable (waiting after a failed reading), reauth,
 // preheat-on, preheat-sending, preheat-failed (charging, with the preheat button in that look).
+// for ledge (from ledge.cjs; fake sessions): waiting (default; Nova 4 min and Iris 12 min wait, Otto and Max work, Lu idles),
+// calm (nobody waits), offline, absent.
 const path = require("path");
 const fs = require("fs");
 const { chromium } = require("playwright");
 const { MERCEDES } = require("./mercedes.cjs");
+const { LEDGE } = require("./ledge.cjs");
 
 const http = require("http");
 const root = path.resolve(__dirname, "../..");
@@ -219,6 +222,8 @@ const LOL = {
 if (lolState && !(lolState in LOL)) throw new Error(`unknown lol state ${lolState}`);
 const mercedesState = kind === "mercedes" ? stateArg || "charging" : null;
 if (mercedesState && !(mercedesState in MERCEDES)) throw new Error(`unknown mercedes state ${mercedesState}`);
+const ledgeState = kind === "ledge" ? stateArg || "waiting" : null;
+if (ledgeState && !(ledgeState in LEDGE)) throw new Error(`unknown ledge state ${ledgeState}`);
 fs.mkdirSync(outDir, { recursive: true });
 
 const SIZES = { small: [142, 150], wide: [298, 150], large: [298, 314] };
@@ -242,6 +247,7 @@ const server = http.createServer((req, res) => {
     if (systemState) widgets.system = SYSTEM[systemState];
     if (lolState) widgets.lol = LOL[lolState];
     if (mercedesState) widgets.mercedes = MERCEDES[mercedesState];
+    if (ledgeState) widgets.ledge = LEDGE[ledgeState];
     const snapshot = {
       ...fixture,
       settings: { ...fixture.settings, widgetPct: Number(pct) },
@@ -308,7 +314,9 @@ const server = http.createServer((req, res) => {
                 ? `-${lolState}`
                 : mercedesState
                   ? `-${mercedesState}`
-                  : "";
+                  : ledgeState
+                    ? `-${ledgeState}`
+                    : "";
     const file = path.join(outDir, `${kind}${state}-${size}-${theme}-${pct}.png`);
     await page.screenshot({ path: file });
     console.log(file);
