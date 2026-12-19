@@ -91,9 +91,9 @@ pub(crate) fn open_on_demand(app: &AppHandle) {
     windows::later(app, "whats new", move |app| show(app, &view));
 }
 
-/// Hides the window and tells the core it was closed: a pending startup view counts as
-/// seen (saved when the seen version moved), whichever way it was opened. Main thread
-/// only, without the core lock.
+/// Hides the window (unloading its view, so its video stops) and tells the core it was
+/// closed: a pending startup view counts as seen (saved when the seen version moved),
+/// whichever way it was opened. Main thread only, without the core lock.
 pub(crate) fn close(app: &AppHandle) {
     windows::hide_whats_new(app);
     SHOWN.store(false, Ordering::Relaxed);

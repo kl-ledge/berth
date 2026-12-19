@@ -55,6 +55,12 @@ fn whats_new_path(view: &WhatsNewView) -> String {
     )
 }
 
+/// The window's address once closed: the view without its parameters, which renders
+/// nothing, so the page and its looping video unload while the window is hidden.
+fn whats_new_blank_path() -> String {
+    format!("index.html?view=whats-new{}", surface::theme_query(None))
+}
+
 /// Shows and focuses the window on `view`, creating it if needed; an existing window
 /// loads `view`'s address first. Returns `false` when the window could not be created
 /// (logged). Main thread only.
@@ -116,10 +122,14 @@ fn create_whats_new(app: &AppHandle, path: String) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Hides the window, if it exists. Main thread only.
+/// Hides the window, if it exists, then loads [`whats_new_blank_path`] so that nothing
+/// keeps playing in it; the next opening loads its view again. Main thread only.
 pub(crate) fn hide_whats_new(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(WHATS_NEW_LABEL) {
         let _ = window.hide();
+        if let Err(e) = navigate(&window, &whats_new_blank_path()) {
+            crate::log::line(&format!("whats new window: {e}"));
+        }
     }
 }
 
@@ -148,6 +158,15 @@ mod tests {
             video: None,
         };
         assert_eq!(whats_new_query(&v), "installed=0.18.0&versions=0.18.0");
+    }
+
+    #[test]
+    fn the_closed_window_loads_the_view_without_parameters() {
+        let path = whats_new_blank_path();
+        assert!(path.starts_with("index.html?view=whats-new"), "{path}");
+        assert!(!path.contains("installed="), "{path}");
+        assert!(!path.contains("versions="), "{path}");
+        assert!(!path.contains("video="), "{path}");
     }
 
     #[test]

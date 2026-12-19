@@ -22,6 +22,9 @@ describe("parseWhatsNewParams", () => {
     expect(parseWhatsNewParams(new URLSearchParams("installed=0.17.3"))).toBeNull();
     expect(parseWhatsNewParams(new URLSearchParams("installed=0.17.3&versions="))).toBeNull();
   });
+  it("reads nothing from the address a closed window loads", () => {
+    expect(parseWhatsNewParams(new URLSearchParams("view=whats-new&themeset=dark&accentset=ff0000"))).toBeNull();
+  });
 });
 
 describe("parseNotes", () => {
