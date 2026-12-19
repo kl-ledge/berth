@@ -27,9 +27,10 @@ pub fn is_elevation_prompt(window: WindowHandle) -> bool {
     is_elevation_prompt_class(&class_name(window.hwnd()))
 }
 
-/// Opens the pending UAC prompt `window` stands for, as Alt+Tab does.
+/// Opens the pending UAC prompt `window` stands for, as Alt+Tab does; [`crate::activate`]
+/// calls it for such a window.
 ///
-/// The window waits minimized. [`crate::activate`] restores a minimized window with
+/// The window waits minimized. Plain activation restores a minimized window with
 /// `ShowWindowAsync`, a message that UIPI drops on its way to a SYSTEM window, then gives
 /// it the foreground: Windows accepts, and the prompt stays pending. `SwitchToThisWindow`
 /// restores and activates it, and the prompt opens on the secure desktop (bench of

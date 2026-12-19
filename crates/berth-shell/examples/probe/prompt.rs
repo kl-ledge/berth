@@ -1,8 +1,7 @@
 //! `--prompt`: waits up to 60 s for a pending UAC prompt in the taskbar windows, prints
 //! it, then shows a message box; once it is clicked, brings the prompt forward with
-//! `berth_shell::open_elevation_prompt`, as a click in the dock does, or with
-//! `berth_shell::activate` under `--activate` (which leaves it pending: bench of
-//! 2026-12-19). The click on the box gives the probe the last input event, as the
+//! `berth_shell::activate`, as a click in the dock does (for this window it goes through
+//! `open_elevation_prompt`). The click on the box gives the probe the last input event, as the
 //! click on the dock gives it to Berth, which is what lets a process set the foreground.
 //! It acts on the prompt only; answer it yourself.
 
@@ -11,8 +10,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use berth_shell::{
-    activate, is_elevation_prompt, is_minimized, is_window, open_elevation_prompt, task_windows,
-    TaskWindow,
+    activate, is_elevation_prompt, is_minimized, is_window, task_windows, TaskWindow,
 };
 use windows::core::w;
 use windows::Win32::Foundation::HWND;
@@ -44,12 +42,7 @@ pub fn run() -> io::Result<()> {
         )
     };
     println!("minimized: {}", is_minimized(prompt.window));
-    if std::env::args().any(|arg| arg == "--activate") {
-        println!("activate: {}", activate(prompt.window));
-    } else {
-        open_elevation_prompt(prompt.window);
-        println!("open_elevation_prompt called");
-    }
+    println!("activate: {}", activate(prompt.window));
     sleep(Duration::from_secs(2));
     println!("prompt window still exists: {}", is_window(prompt.window));
     Ok(())

@@ -1,4 +1,4 @@
-use super::actions::{decide, Click, Front};
+use super::actions::{choose, decide, decide_prompt, Click, Front};
 use super::worker::{Job, Jobs};
 use super::*;
 
@@ -231,4 +231,57 @@ fn pairs_list_every_window_of_every_group() {
         ]
     );
     assert!(window_keys(&[]).is_empty());
+}
+
+#[test]
+fn apps_flag_attention_and_the_prompt() {
+    let consent = berth_shell::consent_path();
+    let groups = group(&[exe(1, r"C:\a.exe"), exe(2, r"C:\b.exe"), exe(3, &consent)]);
+    let mut running = Running::default();
+    running.attention.flash(2, None);
+    let flags: Vec<(bool, bool)> = running
+        .apps(&groups)
+        .iter()
+        .map(|a| (a.attention, a.prompt))
+        .collect();
+    // The prompt always asks for attention: it waits for an answer.
+    assert_eq!(flags, [(false, false), (true, false), (true, true)]);
+    assert!(is_prompt_key(&AppKey::exe(&consent)));
+    assert!(!is_prompt_key(&AppKey::exe(r"C:\a.exe")));
+}
+
+#[test]
+fn a_click_on_the_prompt_always_activates_its_top_window() {
+    let (w3, w4) = (WindowHandle(3), WindowHandle(4));
+    assert_eq!(decide_prompt(&[w3, w4]), Some(Click::Activate(w3)));
+    assert_eq!(decide_prompt(&[]), None);
+    // Whatever is in front and whatever the click asks: never a launch nor a minimize.
+    let front = Some(Front {
+        window: w3,
+        minimized: false,
+    });
+    assert_eq!(
+        choose(true, &[w3, w4], front, true),
+        Some(Click::Activate(w3))
+    );
+    assert_eq!(
+        choose(true, &[w3, w4], front, false),
+        Some(Click::Activate(w3))
+    );
+    assert_eq!(choose(true, &[], None, false), None);
+    assert_eq!(
+        choose(false, &[w3, w4], front, false),
+        Some(Click::Minimize(w3))
+    );
+    assert_eq!(choose(false, &[], None, false), Some(Click::Launch));
+}
+
+#[test]
+fn attention_ends_when_its_window_is_in_front_or_gone() {
+    let mut running = Running::default();
+    running.attention.flash(1, None);
+    running.attention.flash(2, None);
+    running.update_attention(Some(WindowHandle(1)), |w| w != WindowHandle(2));
+    let groups = group(&[exe(1, r"C:\a.exe"), exe(2, r"C:\b.exe")]);
+    assert!(running.apps(&groups).iter().all(|a| !a.attention));
 }

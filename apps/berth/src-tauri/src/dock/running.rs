@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use berth_core::dock::{AppKey, RunningApp};
+use berth_core::dock::{AppKey, Attention, RunningApp};
 use berth_shell::{AppIdentity, TaskWindow, WindowHandle, DOCK_ICON_PX};
 use tauri::{AppHandle, Manager};
 
@@ -118,6 +118,8 @@ struct Running {
     seen: Vec<WindowHandle>,
     /// The id the next listed window gets; ids are never reused.
     next_id: u32,
+    /// The windows that asked for attention and have not come to the front since.
+    attention: Attention,
 }
 
 impl Running {
@@ -139,21 +141,23 @@ impl Running {
         self.prune_images();
     }
 
-    /// The running apps for the core, in the order of `groups`.
+    /// The running apps for the core, in the order of `groups`. The pending UAC prompt
+    /// always asks for attention: it waits for an answer.
     fn apps(&self, groups: &[Group]) -> Vec<RunningApp> {
         groups
             .iter()
             .map(|g| {
                 let known = self.known.get(&g.key);
+                let prompt = is_prompt_key(&g.key);
+                let windows: Vec<isize> = g.windows.iter().map(|w| w.0).collect();
                 RunningApp {
                     key: g.key.clone(),
                     name: known.map_or_else(|| g.target.clone(), |k| k.name.clone()),
                     target: g.target.clone(),
                     icon_id: known.and_then(|k| k.icon_id.clone()),
                     windows: u32::try_from(g.windows.len()).unwrap_or(u32::MAX),
-                    // Wired once the app follows attention and the prompt.
-                    attention: false,
-                    prompt: false,
+                    attention: prompt || self.attention.any_of(&windows),
+                    prompt,
                 }
             })
             .collect()
@@ -239,6 +243,37 @@ impl Running {
     fn listed(&self, id: u32) -> Option<WindowHandle> {
         window_of(&self.listed, id)
     }
+
+    /// Ends the attention of `front`, now in front, and of the windows `exists` says are
+    /// gone.
+    fn update_attention(
+        &mut self,
+        front: Option<WindowHandle>,
+        exists: impl Fn(WindowHandle) -> bool,
+    ) {
+        self.attention.retain_alive(|w| exists(WindowHandle(w)));
+        self.attention.seen(front.map(|w| w.0));
+    }
+}
+
+/// Whether `key` is the pending UAC prompt's: `consent.exe`, which shows no window of its
+/// own in the taskbar but that one.
+fn is_prompt_key(key: &AppKey) -> bool {
+    *key == AppKey::exe(&berth_shell::consent_path())
+}
+
+/// Records that `window` asks for attention, unless it is already in front, then reads
+/// the running apps again. From the shell's event listener.
+pub fn attention(app: &AppHandle, window: WindowHandle) {
+    let front = berth_shell::foreground_window().map(|w| w.0);
+    let changed = app
+        .state::<RunningState>()
+        .running()
+        .attention
+        .flash(window.0, front);
+    if changed {
+        refresh(app);
+    }
 }
 
 /// The window `id` names in `list`.
@@ -274,7 +309,12 @@ pub(super) fn read_running(app: &AppHandle) {
         .into_iter()
         .filter_map(|g| {
             let info = g.windows.first().and_then(|&w| berth_shell::app_info(w))?;
-            let png = berth_shell::target_icon_png(&g.target, DOCK_ICON_PX).or(info.icon_png);
+            // The prompt's icon is the shield app_info gives, not consent.exe's own.
+            let png = if is_prompt_key(&g.key) {
+                info.icon_png
+            } else {
+                berth_shell::target_icon_png(&g.target, DOCK_ICON_PX).or(info.icon_png)
+            };
             Some((g.key, info.name, png))
         })
         .collect();
@@ -294,6 +334,8 @@ pub(super) fn read_running(app: &AppHandle) {
         {
             running.front = Some(window);
         }
+        let front = running.front;
+        running.update_attention(front, berth_shell::is_window);
         let given = (running.apps(&groups), active_key(&groups, running.front));
         if running.given.as_ref() == Some(&given) {
             None
