@@ -12,7 +12,7 @@ use serde::Serialize;
 /// A `major.minor.patch` version with an optional `-pre` suffix.
 ///
 /// A final version sorts above its own pre-releases; pre-releases of the same
-/// triple compare by their suffix string.
+/// triple compare as semver does ([`pre_cmp`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Version {
     major: u64,
@@ -67,8 +67,33 @@ impl Ord for Version {
                 (None, None) => Ordering::Equal,
                 (None, Some(_)) => Ordering::Greater,
                 (Some(_), None) => Ordering::Less,
-                (Some(a), Some(b)) => a.cmp(b),
+                (Some(a), Some(b)) => pre_cmp(a, b),
             })
+    }
+}
+
+/// Orders two pre-release suffixes as semver does: identifier by identifier
+/// (split on `.`), numeric ones by value, a numeric one below an alphanumeric
+/// one, others as text; when one is a prefix of the other, the shorter is
+/// lower. `rc.9` < `rc.10`, `alpha` < `alpha.1`, `1` < `alpha`.
+fn pre_cmp(a: &str, b: &str) -> Ordering {
+    let mut left = a.split('.');
+    let mut right = b.split('.');
+    loop {
+        let order = match (left.next(), right.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(x), Some(y)) => match (number(x), number(y)) {
+                (Some(m), Some(n)) => m.cmp(&n),
+                (Some(_), None) => Ordering::Less,
+                (None, Some(_)) => Ordering::Greater,
+                (None, None) => x.cmp(y),
+            },
+        };
+        if order != Ordering::Equal {
+            return order;
+        }
     }
 }
 
@@ -199,6 +224,18 @@ mod tests {
         assert!(Version::parse("0.9.9").unwrap() < Version::parse("0.10.0").unwrap());
         assert_eq!(Version::parse("0.18"), None);
         assert_eq!(Version::parse("v0.18.0"), None);
+    }
+
+    #[test]
+    fn prereleases_order_like_semver() {
+        let v = |text: &str| Version::parse(text).unwrap();
+        assert!(v("1.0.0-rc.9") < v("1.0.0-rc.10"));
+        assert!(v("1.0.0-alpha") < v("1.0.0-alpha.1"));
+        assert!(v("1.0.0-1") < v("1.0.0-alpha"));
+        assert!(v("1.0.0-alpha.beta") < v("1.0.0-beta"));
+        assert!(v("1.0.0-rc.10") < v("1.0.0"));
+        assert_eq!(v("1.0.0-rc.1").cmp(&v("1.0.0-rc.1")), Ordering::Equal);
+        assert_ne!(v("1.0.0-rc.01").cmp(&v("1.0.0-rc.1")), Ordering::Equal);
     }
 
     #[test]
