@@ -42,21 +42,21 @@ Voir depuis le bureau de Berth quelles sessions d'agents Ledge tournent et, surt
 ### Données (source Rust `sources/ledge.rs`, kind `ledge`)
 
 - Ne tourne que si une tuile ou la barre la demande (`publisher.wanted()`).
-- Lit le jeton, ouvre le WebSocket, tient la liste des sessions à jour à partir de `snapshot` / `session.updated` / `session.removed`.
+- Sonde d'abord le port (connexion TCP de 1 s à `127.0.0.1:47831`) ; ne lit le jeton que si le port répond, pour ne jamais démarrer WSL ni le daemon. Puis ouvre le WebSocket, tient la liste des sessions à jour à partir de `snapshot` / `session.updated` / `session.removed`.
 - Envoie `Authorization: Bearer <jeton>` à la poignée de main ; ignore tout message autre que `snapshot`, `session.updated`, `session.removed`.
 - Ne lit que le daemon **local** (pas les machines SSH ou pairs que Ledge Desktop agrège).
-- Garde les sessions `starting`/`working` (au travail), `waiting_input`/`waiting_permission` (attend, question = `pending.text`), `idle` (au repos). Écarte `exited`, `error` et les sièges OpenRig (champ `rig` présent) : le propriétaire répond aux rigs par l'opérateur.
+- Garde les sessions `starting`/`working` (au travail), `waiting_input`/`waiting_permission` (attend, question = `pending.text`), `idle` (au repos). Écarte `exited`, `error`, les sessions archivées (`archivedAt` présent) et les sièges OpenRig (champ `rig` présent) : le propriétaire répond aux rigs par l'opérateur.
 - « Depuis » d'une attente : l'heure où la source l'a vue pour la première fois ; après une reconnexion ou un redémarrage, `lastActivityAt` de la session. Pour les autres : `lastActivityAt`.
 - L'id publié est l'id qualifié que Ledge Desktop attend : `local:` + `encodeURIComponent(id)` (règle `qualify` de `packages/fleet/src/machines.ts` côté Ledge).
 - Publie un état d'affichage, pas un journal : `{ state: "ok" | "offline" | "absent", sessions: [{ id, name, tool, project, status: "waiting" | "working" | "idle", question, since }] }`, sessions triées attentes d'abord (la plus ancienne en premier), puis au travail, puis au repos. Bien sous 64 KiB : au plus 20 sessions, question coupée à 120 caractères.
-- `absent` : pas de `%LOCALAPPDATA%\Ledge Desktop\ledge-desktop.exe` (installation NSIS par utilisateur), pas de WSL, ou pas de jeton. `offline` : jeton présent mais daemon injoignable ; nouvel essai toutes les 30 s.
+- `absent` : pas de `%LOCALAPPDATA%\Ledge Desktop\ledge-desktop.exe` (installation NSIS par utilisateur), pas de WSL, ou pas de jeton. `offline` : Ledge Desktop installé mais rien n'écoute sur le port (aucun `wsl.exe` lancé), ou daemon injoignable ; nouvel essai toutes les 30 s.
 - Action `open` (tuile) et `bar_action` `open` (menu de barre), payload `{ id }` : lance Ledge Desktop avec `--open`. Action `open-app` sans id : lance Ledge Desktop sans cible.
 
 ### Barre (variante B)
 
 - Glyphe Ledge (corail s'il y a une attente, gris sinon), puis :
   - attente : **nom** + question (BarText, 220 px) + pastille « +N » s'il y en a d'autres ;
-  - calme : « 3 au travail » ;
+  - calme : « 2 au travail » (sessions au travail seulement), « 3 au repos » si personne ne travaille ;
   - `offline` : « Ledge ne répond pas ».
 - `barHidden` vrai seulement en `absent` (rien à montrer chez qui n'a pas Ledge).
 - `barHint` : « Sessions d'agents ».
