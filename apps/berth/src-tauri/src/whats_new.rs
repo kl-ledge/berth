@@ -109,6 +109,15 @@ mod tests {
         let versions: Vec<&str> = RELEASES.iter().map(|&(v, _)| v).collect();
         assert!(versions.contains(&"0.17.0"), "{versions:?}");
         assert!(versions.windows(2).all(|w| w[0] <= w[1]), "{versions:?}");
-        assert!(RELEASES.contains(&("0.17.0", true)));
+        // One video ships: the newest notes'. An older release keeps its notes, not its video.
+        assert_eq!(
+            RELEASES.iter().filter(|&&(_, video)| video).count(),
+            1,
+            "{RELEASES:?}"
+        );
+        assert!(
+            RELEASES.last().is_some_and(|&(_, video)| video),
+            "{RELEASES:?}"
+        );
     }
 }
