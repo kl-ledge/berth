@@ -230,6 +230,10 @@ pub fn show(app: &AppHandle, id: InstanceId, count: u32, card: CardSize) {
     match windows::native_handle(&window) {
         Ok(handle) => {
             windows::place(handle, place::pill_rect(tile, card, dpi));
+            // Above the tile at every show, like the status tip and the dock preview: tiles
+            // brought in front of the desktop are restacked topmost after the pill was made,
+            // and a show that keeps the z-order would leave it behind them.
+            berth_shell::set_layer(&[handle], true);
             berth_shell::show(handle);
         }
         Err(e) => log::line(&format!("size pill: {e}")),
