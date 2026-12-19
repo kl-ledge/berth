@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { WidgetActionsContext, type WidgetActions } from "../actions";
 import type { WidgetSize } from "../snapshot";
-import { Ledge } from "./Ledge";
+import { Ledge, largeRows } from "./Ledge";
 import type { LedgeData, LedgeSession } from "./parse";
 
 const now = new Date("2026-12-19T15:00:00Z");
@@ -63,6 +63,52 @@ test("large shows a card per wait with one Ouvrir and no answer buttons", () => 
   expect(screen.getAllByRole("button", { name: "Ouvrir" })).toHaveLength(2);
   expect(screen.queryByText("Oui")).toBeNull();
   expect(screen.queryByText("Non")).toBeNull();
+});
+
+const crowd = (n: number) => Array.from({ length: n }, (_, i) => session({ name: `S${i}`, status: i % 2 ? "idle" : "working" }));
+const lines = () => screen.getAllByRole("button").filter((b) => b.textContent !== "Ouvrir");
+
+test("the large tile fits its lines under its cards", () => {
+  expect([largeRows(0), largeRows(1), largeRows(2)]).toEqual([12, 6, 1]);
+});
+
+test("large without a wait shows 12 lines, the last with the rest", () => {
+  show(ok(crowd(15)), "large");
+  expect(lines()).toHaveLength(12);
+  expect(lines()[11]?.textContent?.endsWith("+3")).toBe(true);
+});
+
+test("large with one wait shows 6 lines, the last with the rest", () => {
+  show(ok([nova, ...crowd(10)]), "large");
+  expect(lines()).toHaveLength(6);
+  expect(lines()[5]?.textContent?.endsWith("+4")).toBe(true);
+});
+
+test("large with two waits shows 1 line with the rest", () => {
+  show(ok([nova, iris, otto, max, lu]), "large");
+  expect(lines()).toHaveLength(1);
+  expect(lines()[0]?.textContent).toContain("Otto");
+  expect(lines()[0]?.textContent?.endsWith("+2")).toBe(true);
+});
+
+test("large keeps every line when they fit, with no +N", () => {
+  show(ok([nova, otto, max, lu]), "large");
+  expect(lines().map((b) => b.textContent?.endsWith("Claude"))).toEqual([true, true, true]);
+});
+
+test("a card's question is clamped to 2 lines; a wait without one shows its project", () => {
+  const long = "Une question beaucoup trop longue ".repeat(4);
+  show(
+    ok([
+      { ...nova, question: long },
+      { ...iris, question: null, project: "Ledge" },
+    ]),
+    "large",
+  );
+  const question = screen.getByText(long.trim(), { normalizer: (t) => t.trim() });
+  expect(question.style.overflow).toBe("hidden");
+  expect(question.style.getPropertyValue("-webkit-line-clamp")).toBe("2");
+  expect(screen.getAllByText("Ledge").length).toBeGreaterThan(1);
 });
 
 test("a row and Ouvrir open the session", () => {

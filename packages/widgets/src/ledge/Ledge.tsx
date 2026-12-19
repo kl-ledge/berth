@@ -120,35 +120,82 @@ function Wide({ data, now }: { data: LedgeData; now: Date }) {
   );
 }
 
+/*
+ * The large tile's vertical budget, in px, from the fixed line heights below: the content box is
+ * 314 − 2 × 14 padding − 2 × 1 border; a card is its padding, its head, a question of at most
+ * two lines and its « Ouvrir » button, with its gaps.
+ */
+const LARGE_H = 284;
+const GAP = 6;
+const HEAD_H = 20;
+const LABEL_H = 16;
+const CARD_H = 8 + 18 + 4 + 2 * 16 + 4 + 24 + 8;
+const ROW_H = 18;
+const ROW_GAP = 2;
+
+/**
+ * How many session lines fit under `cards` wait cards in the large tile, cards at their tallest.
+ * @param cards - The number of cards (0 to 2).
+ * @returns The lines that fit: 12 with no card, 6 with one, 1 with two.
+ */
+export function largeRows(cards: number): number {
+  const top = HEAD_H + (cards > 0 ? GAP + LABEL_H + cards * (GAP + CARD_H) : 0);
+  const free = LARGE_H - top - (GAP + 1 + GAP);
+  return Math.max(0, Math.floor((free + ROW_GAP) / (ROW_H + ROW_GAP)));
+}
+
 function Large({ data, now }: { data: LedgeData; now: Date }) {
   const { send } = useContext(WidgetActionsContext);
   const waits = waiting(data);
   const cards = waits.slice(0, 2);
-  const rest = data.sessions.filter((s) => !cards.includes(s)).slice(0, 3);
+  const others = data.sessions.filter((s) => !cards.includes(s));
+  const rest = others.slice(0, largeRows(cards.length));
+  const more = others.length - rest.length;
   const working = data.sessions.filter((s) => s.status === "working").length;
   const idle = data.sessions.filter((s) => s.status === "idle").length;
   const summary = [working > 0 ? `${working} ${plural(working, "travaille", "travaillent")}` : "", idle > 0 ? `${idle} au repos` : ""]
     .filter(Boolean)
     .join(" · ");
   return (
-    <div className="berth-fill" style={{ ...column, gap: 8 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+    <div className="berth-fill" style={{ ...column, gap: GAP }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", lineHeight: `${HEAD_H}px` }}>
         <span style={{ fontSize: 15, fontWeight: 600 }}>Ledge</span>
         <span style={caption}>{summary}</span>
       </div>
-      {waits.length > 0 && <div style={{ fontSize: 12, color: "var(--at-coral)", fontWeight: 500 }}>{`À toi · ${waits.length}`}</div>}
+      {waits.length > 0 && (
+        <div style={{ fontSize: 12, lineHeight: `${LABEL_H}px`, color: "var(--at-coral)", fontWeight: 500 }}>{`À toi · ${waits.length}`}</div>
+      )}
       {cards.map((s) => (
-        <div key={s.id} style={{ ...column, gap: 6, padding: "8px 10px", borderRadius: 12, background: "var(--at-raise)" }}>
-          <div style={{ display: "flex", gap: 6, alignItems: "baseline" }}>
+        <div key={s.id} style={{ ...column, flex: "none", gap: 4, padding: "8px 10px", borderRadius: 12, background: "var(--at-raise)" }}>
+          <div style={{ display: "flex", gap: 6, alignItems: "baseline", lineHeight: "18px" }}>
             <span style={{ fontWeight: 600 }}>{s.name}</span>
             <Ellipsis style={{ ...caption, fontSize: 13, flex: 1 }}>{`${s.project} · ${toolName(s.tool)}`}</Ellipsis>
             <span style={caption}>{sinceLabel(s.since, now)}</span>
           </div>
-          <div style={{ fontSize: 12, lineHeight: "16px" }}>{s.question}</div>
-          <div>
+          <div
+            style={{
+              fontSize: 12,
+              lineHeight: "16px",
+              display: "-webkit-box",
+              WebkitBoxOrient: "vertical",
+              WebkitLineClamp: 2,
+              overflow: "hidden",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {s.question ?? s.project}
+          </div>
+          <div style={{ display: "flex" }}>
             <button
               type="button"
-              style={{ ...pill, background: "var(--at-coral)", borderColor: "var(--at-coral)", color: "var(--at-coral-ink)", fontWeight: 600 }}
+              style={{
+                ...pill,
+                padding: "3px 10px",
+                background: "var(--at-coral)",
+                borderColor: "var(--at-coral)",
+                color: "var(--at-coral-ink)",
+                fontWeight: 600,
+              }}
               onClick={() => void send("open", { id: s.id })}
             >
               Ouvrir
@@ -158,10 +205,10 @@ function Large({ data, now }: { data: LedgeData; now: Date }) {
       ))}
       {rest.length > 0 && (
         <>
-          <div style={{ height: 1, background: "var(--at-line)" }} />
-          <div style={{ ...column, gap: 2, fontSize: 12, lineHeight: "18px" }}>
-            {rest.map((s) => (
-              <Row key={s.id} s={s} tail={toolName(s.tool)} />
+          <div style={{ height: 1, flex: "none", background: "var(--at-line)" }} />
+          <div style={{ ...column, gap: ROW_GAP, fontSize: 12, lineHeight: `${ROW_H}px` }}>
+            {rest.map((s, i) => (
+              <Row key={s.id} s={s} tail={i === rest.length - 1 && more > 0 ? `+${more}` : toolName(s.tool)} />
             ))}
           </div>
         </>

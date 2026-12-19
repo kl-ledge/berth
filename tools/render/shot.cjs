@@ -11,7 +11,8 @@
 // unreachable (waiting after a failed reading), reauth,
 // preheat-on, preheat-sending, preheat-failed (charging, with the preheat button in that look).
 // for ledge (from ledge.cjs; fake sessions): waiting (default; Nova 4 min and Iris 12 min wait, Otto and Max work, Lu idles),
-// calm (nobody waits), offline, absent.
+// calm (nobody waits), long (two 120-character questions), one (one long wait, 14 others),
+// crowd (15 sessions, nobody waits), resting (one idle session), empty, offline, absent.
 const path = require("path");
 const fs = require("fs");
 const { chromium } = require("playwright");
