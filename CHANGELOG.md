@@ -2,6 +2,20 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.19.0 - 2026-12-19
+
+### Features
+
+- add the ledge widget (#131)
+
+### Fixes
+
+- let the shipped-notes test follow the one-video rule (#134)
+
+### Other
+
+- what's new for v0.19.0 (#132)
+
 ## 0.18.0 - 2026-12-19
 
 ### Features
