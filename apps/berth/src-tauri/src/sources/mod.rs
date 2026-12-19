@@ -76,6 +76,7 @@ pub fn all() -> Vec<Arc<dyn Source>> {
         Arc::new(aircraft::AircraftSource),
         Arc::new(lol::LolSource::new()),
         Arc::new(mercedes::MercedesSource::new()),
+        Arc::new(ledge::LedgeSource::new()),
         // new-widget: sources
     ]
 }
