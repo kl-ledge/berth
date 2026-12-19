@@ -17,14 +17,15 @@
 //! `mercedes: ws <step> -> <status or state>`, with vehicle ids masked, and
 //! the errors carry no detail of the request.
 
-use std::io;
+use std::io::{self, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use berth_core::mercedes::{
-    ack_assigned_vehicles, ack_capabilities, ack_command, ack_data_change, ack_status, decode_push,
-    mask_id, pending_response, CarState, CommandStatus, Push, COMMAND_FAILED, COMMAND_FINISHED,
+    ack_assigned_vehicles, ack_capabilities, ack_command, ack_data_change, ack_status,
+    connect_request, connect_status, decode_push, https_proxy, mask_id, pending_response, CarState,
+    CommandStatus, Proxy, Push, COMMAND_FAILED, COMMAND_FINISHED,
 };
 use rustls::ClientConfig;
 use tungstenite::client::IntoClientRequest;
@@ -60,6 +61,8 @@ const PENDING_GRACE: Duration = Duration::from_secs(10);
 /// The biggest message or frame read. A full status push of one car is a
 /// few KiB.
 const MAX_MESSAGE: usize = 4 * 1024 * 1024;
+/// The biggest answer head a proxy may send to `CONNECT`.
+const MAX_PROXY_HEAD: usize = 8 * 1024;
 
 /// Why the websocket failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -417,8 +420,52 @@ fn request(access: &str, version: &str, session: &str) -> Result<Request, Socket
 }
 
 /// The TCP connection to the websocket host, [`CONNECT_TIMEOUT`] per address.
+/// The TCP connection to the websocket's host, through the proxy the
+/// environment names for it, as the app's HTTPS requests go (reqwest reads
+/// the same variables): a workplace network may let nothing out directly.
 fn open() -> Result<TcpStream, SocketError> {
-    let addresses: Vec<SocketAddr> = (HOST, PORT).to_socket_addrs().map_err(io_error)?.collect();
+    let Some(proxy) = https_proxy(HOST, |name| std::env::var(name).ok()) else {
+        return dial(HOST, PORT);
+    };
+    let mut tcp = dial(&proxy.host, proxy.port)?;
+    tcp.set_read_timeout(Some(CONNECT_TIMEOUT))
+        .and_then(|()| tcp.set_write_timeout(Some(CONNECT_TIMEOUT)))
+        .map_err(io_error)?;
+    tunnel(&mut tcp, &proxy, HOST, PORT)
+        .inspect(|()| log::line("mercedes: ws proxy -> tunnel open"))?;
+    Ok(tcp)
+}
+
+/// Asks `proxy`, on `tcp`, for a tunnel to `host:port`, and reads its answer
+/// up to the end of its head, so that the stream then carries the tunnel.
+fn tunnel(tcp: &mut TcpStream, proxy: &Proxy, host: &str, port: u16) -> Result<(), SocketError> {
+    tcp.write_all(connect_request(proxy, host, port).as_bytes())
+        .map_err(io_error)?;
+    // Byte by byte: nothing past the head may be taken from the TLS to come.
+    let mut head = Vec::new();
+    let mut byte = [0u8; 1];
+    while !head.ends_with(b"\r\n\r\n") {
+        if head.len() >= MAX_PROXY_HEAD {
+            return Err(SocketError::Io("proxy answer too long".into()));
+        }
+        match tcp.read(&mut byte).map_err(io_error)? {
+            0 => return Err(SocketError::Io("proxy closed the connection".into())),
+            _ => head.push(byte[0]),
+        }
+    }
+    match connect_status(&head) {
+        Some(200) => Ok(()),
+        Some(status) => {
+            log::line(&format!("mercedes: ws proxy -> HTTP {status}"));
+            Err(SocketError::Io(format!("proxy HTTP {status}")))
+        }
+        None => Err(SocketError::Io("proxy answer unreadable".into())),
+    }
+}
+
+/// A TCP connection to `host:port`, to its first address that answers.
+fn dial(host: &str, port: u16) -> Result<TcpStream, SocketError> {
+    let addresses: Vec<SocketAddr> = (host, port).to_socket_addrs().map_err(io_error)?.collect();
     let mut last = SocketError::Io("no address".into());
     for address in addresses {
         match TcpStream::connect_timeout(&address, CONNECT_TIMEOUT) {
@@ -496,6 +543,62 @@ fn timed_out(e: &io::Error) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::net::TcpListener;
+    use std::thread;
+
+    /// A proxy on a local port that reads one request head, answers
+    /// `answer`, then sends `after`; returns its port and the request it read.
+    fn fake_proxy(answer: &'static str, after: &'static [u8]) -> (u16, thread::JoinHandle<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = thread::spawn(move || {
+            let (mut tcp, _) = listener.accept().unwrap();
+            let mut head = Vec::new();
+            let mut byte = [0u8; 1];
+            while !head.ends_with(b"\r\n\r\n") {
+                tcp.read_exact(&mut byte).unwrap();
+                head.push(byte[0]);
+            }
+            tcp.write_all(answer.as_bytes()).unwrap();
+            tcp.write_all(after).unwrap();
+            String::from_utf8(head).unwrap()
+        });
+        (port, server)
+    }
+
+    fn local(port: u16) -> (TcpStream, Proxy) {
+        let tcp = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        tcp.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let proxy = Proxy {
+            host: "127.0.0.1".into(),
+            port,
+            authorization: None,
+        };
+        (tcp, proxy)
+    }
+
+    #[test]
+    fn a_tunnel_asks_for_the_host_and_leaves_what_follows_the_head() {
+        let (port, server) = fake_proxy("HTTP/1.1 200 Connection established\r\n\r\n", b"TLS");
+        let (mut tcp, proxy) = local(port);
+        assert_eq!(tunnel(&mut tcp, &proxy, HOST, PORT), Ok(()));
+        let mut rest = [0u8; 3];
+        tcp.read_exact(&mut rest).unwrap();
+        assert_eq!(&rest, b"TLS");
+        let request = server.join().unwrap();
+        assert!(request.starts_with(&format!("CONNECT {HOST}:443 HTTP/1.1\r\n")));
+    }
+
+    #[test]
+    fn a_tunnel_refused_by_the_proxy_is_an_error() {
+        let (port, server) = fake_proxy("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n", b"");
+        let (mut tcp, proxy) = local(port);
+        assert_eq!(
+            tunnel(&mut tcp, &proxy, HOST, PORT),
+            Err(SocketError::Io("proxy HTTP 407".into()))
+        );
+        server.join().unwrap();
+    }
 
     fn hex(text: &str) -> Vec<u8> {
         let text = text.trim();
