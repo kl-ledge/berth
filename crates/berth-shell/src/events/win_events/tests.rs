@@ -58,3 +58,24 @@ fn hidden_and_cloaked_windows_release_like_destroyed_ones() {
     assert!(!releases(EVENT_OBJECT_SHOW, true));
     assert!(!releases(EVENT_OBJECT_LOCATIONCHANGE, true));
 }
+
+#[test]
+fn only_redraw_with_the_high_bit_is_a_flash() {
+    assert!(is_flash(0x8006));
+    assert!(!is_flash(6));
+    assert!(!is_flash(0x8004)); // HSHELL_RUDEAPPACTIVATED
+    assert!(!is_flash(53));
+}
+
+#[test]
+fn a_flash_is_credited_to_the_end_of_the_owner_chain() {
+    let owners = |w: isize| match w {
+        3 => Some(2),
+        2 => Some(1),
+        _ => None,
+    };
+    assert_eq!(root_owner(3, owners), 1);
+    assert_eq!(root_owner(1, owners), 1);
+    // A loop in the chain stops rather than spins.
+    assert!([4, 5].contains(&root_owner(4, |w| Some(if w == 4 { 5 } else { 4 }))));
+}

@@ -14,15 +14,15 @@ use std::io;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetAncestor, GetDesktopWindow, IsWindowVisible, CHILDID_SELF, EVENT_OBJECT_CLOAKED,
+    GetAncestor, GetDesktopWindow, GetWindow, IsWindowVisible, CHILDID_SELF, EVENT_OBJECT_CLOAKED,
     EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE,
     EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MENUPOPUPEND,
-    EVENT_SYSTEM_MINIMIZESTART, GA_PARENT, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT,
+    EVENT_SYSTEM_MINIMIZESTART, GA_PARENT, GW_OWNER, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT,
     WINEVENT_SKIPOWNPROCESS,
 };
 
 use super::{emit, windows_changed};
-use crate::focus::foreground_window;
+use crate::focus::{foreground_window, is_own_window};
 use crate::foreground::foreground_event;
 use crate::fullscreen::{covered_monitor, log_cover, Tracker};
 use crate::log::log_line;
@@ -32,6 +32,9 @@ use crate::{ShellEvent, WindowHandle};
 // Learn; the values are those ManagedShell's FullScreenHelper relies on.
 const HSHELL_FULLSCREENENTER: usize = 53;
 const HSHELL_FULLSCREENEXIT: usize = 54;
+/// The shell hook code `HSHELL_REDRAW`, sent when a window's title or icon changes; with
+/// [`HSHELL_HIGHBIT`] it is `HSHELL_FLASH`, a window asking for attention.
+const HSHELL_REDRAW: usize = 6;
 /// Shell hook codes may carry this flag, as HSHELL_RUDEAPPACTIVATED does.
 /// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-registershellhookwindow>
 pub(super) const HSHELL_HIGHBIT: usize = 0x8000;
@@ -104,6 +107,12 @@ impl Drop for Hooks {
 
 /// A shell hook message: `code` says what happened, `subject` is the window concerned.
 pub(super) fn on_shell_hook(code: usize, subject: isize) {
+    if is_flash(code) {
+        if subject != 0 {
+            attention(HWND(subject as *mut _));
+        }
+        return;
+    }
     if !matches!(
         code & !HSHELL_HIGHBIT,
         HSHELL_FULLSCREENENTER | HSHELL_FULLSCREENEXIT
@@ -118,6 +127,43 @@ pub(super) fn on_shell_hook(code: usize, subject: isize) {
     if let Some(window) = window {
         observe(window);
     }
+}
+
+/// Whether a shell hook code is `HSHELL_FLASH`: a window flashes its taskbar button
+/// (`FlashWindow`, `FlashWindowEx`). A plain `HSHELL_REDRAW` is a title or icon change.
+/// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-registershellhookwindow>
+fn is_flash(code: usize) -> bool {
+    code == HSHELL_REDRAW | HSHELL_HIGHBIT
+}
+
+/// Reports that `window` asks for attention, as the end of its owner chain: a dialog
+/// flashing stands for its application's main window. Windows of this process do not count.
+fn attention(window: HWND) {
+    let root = WindowHandle(root_owner(window.0 as isize, |w| {
+        // SAFETY: a window handle by value; GW_OWNER yields an error for no owner.
+        unsafe { GetWindow(HWND(w as *mut _), GW_OWNER) }
+            .ok()
+            .filter(|owner| !owner.is_invalid())
+            .map(|owner| owner.0 as isize)
+    }));
+    if !is_own_window(root) {
+        emit(ShellEvent::Attention { window: root });
+    }
+}
+
+/// The last window of `window`'s owner chain, walked with `owner_of`. Not `GetAncestor`'s
+/// `GA_ROOTOWNER`: it follows `GetParent`, which gives the owner of a `WS_POPUP` window
+/// only, so an owned overlapped window (a Windows Forms dialog) would stand for itself.
+/// Stops after a bound, against a chain that loops.
+fn root_owner(window: isize, owner_of: impl Fn(isize) -> Option<isize>) -> isize {
+    let mut root = window;
+    for _ in 0..32 {
+        match owner_of(root) {
+            Some(owner) => root = owner,
+            None => break,
+        }
+    }
+    root
 }
 
 /// Observes `window` again and reports what it covers, if that changed.

@@ -88,6 +88,14 @@ pub enum ShellEvent {
     /// [`crate::task_windows`] may have changed. Bursts are coalesced: one event 150 ms
     /// after the last change. Windows of this process do not count.
     WindowsChanged,
+    /// A window asks for attention: the native taskbar would flash its button
+    /// (`HSHELL_FLASH`). Sent once per flash, so often for an application that flashes
+    /// repeatedly; windows of this process do not count.
+    Attention {
+        /// The root of the flashing window's owner chain (a dialog gives its main
+        /// window); it may be gone by the time the event is handled.
+        window: WindowHandle,
+    },
     /// The Windows session is ending (log off, restart, shut down). Delivered from inside
     /// `WM_ENDSESSION`: Windows may end the process as soon as the callback returns, so
     /// the callback must finish its clean-up before returning.

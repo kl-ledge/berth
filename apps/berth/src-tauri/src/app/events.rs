@@ -74,6 +74,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
         // Read by `bar::front_rect` above, and by nothing else.
         ShellEvent::ForegroundMoved { .. } => {}
         ShellEvent::MenuEnded => hold::seen(app, Seen::MenuEnded),
+        // The dock's attention badge: not wired yet.
+        ShellEvent::Attention { .. } => {}
         // Windows may end the process as soon as this returns.
         ShellEvent::SessionEnding => taskbar::session_ending(app),
         ShellEvent::WindowObserved { window, covers } => observe(app, window, covers),
