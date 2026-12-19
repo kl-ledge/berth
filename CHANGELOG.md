@@ -2,6 +2,12 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.19.1 - 2026-12-19
+
+### Fixes
+
+- keep the size pill above its tile (#135)
+
 ## 0.19.0 - 2026-12-19
 
 ### Features
