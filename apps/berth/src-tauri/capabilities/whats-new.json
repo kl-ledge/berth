@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "whats-new",
+  "description": "The « Quoi de neuf » window alone: it closes itself and is dragged by its header (data-tauri-drag-region).",
+  "windows": ["whats-new"],
+  "permissions": [
+    "allow-close-whats-new",
+    "core:window:allow-start-dragging"
+  ]
+}

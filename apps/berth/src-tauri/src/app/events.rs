@@ -20,6 +20,7 @@ use crate::front;
 use crate::menu;
 use crate::panel;
 use crate::taskbar;
+use crate::whats_new;
 use crate::windows::Tiles;
 
 /// Reacts to a system event; runs on the listener thread.
@@ -94,7 +95,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
 /// Tells the core what `window` covers, and where the window in front is maximized
 /// (`window` is not always the one in front); syncs and publishes only when that shows or
 /// hides a bar or the dock, since a foreground change is observed too and most change
-/// nothing.
+/// nothing. Once no fullscreen window holds it back, a pending « Quoi de neuf » window
+/// opens.
 fn observe(app: &AppHandle, window: WindowHandle, covers: Option<String>) {
     let observation = Observation {
         window: WindowId(window.0),
@@ -104,13 +106,19 @@ fn observe(app: &AppHandle, window: WindowHandle, covers: Option<String>) {
         maximized_on: bar::maximized_in_front(),
     };
     let shared = app.state::<Shared>();
-    let changed = {
+    let (changed, whats_new_due) = {
         let mut core = shared.lock();
         let before = (core.bar_layout(), core.dock_layouts());
         core.observe_window(observation);
-        (core.bar_layout(), core.dock_layouts()) != before
+        (
+            (core.bar_layout(), core.dock_layouts()) != before,
+            core.whats_new_due().is_some(),
+        )
     };
     if changed {
         sync_and_publish_later(app);
+    }
+    if whats_new_due && !whats_new::shown() {
+        whats_new::try_open_later(app);
     }
 }

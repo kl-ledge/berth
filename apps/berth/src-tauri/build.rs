@@ -1,4 +1,38 @@
+use std::path::Path;
+
+/// Lists the « Quoi de neuf » notes that ship (`public/whats-new/<version>.json`, with
+/// `<version>.webm` beside it when the video is embedded) into
+/// `$OUT_DIR/whats_new.rs`, as `RELEASES`, sorted by file name.
+fn list_whats_new() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../public/whats-new");
+    println!("cargo:rerun-if-changed=../public/whats-new");
+    let mut names: Vec<String> = std::fs::read_dir(&dir)
+        .map(|entries| {
+            entries
+                .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+                .filter(|name| name.ends_with(".json"))
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    let entries: String = names
+        .iter()
+        .map(|name| {
+            let version = name.trim_end_matches(".json");
+            let video = dir.join(format!("{version}.webm")).is_file();
+            format!("    ({version:?}, {video}),\n")
+        })
+        .collect();
+    let out = Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("whats_new.rs");
+    let code = format!(
+        "/// The notes that ship: `(version, video embedded)`, sorted by file name.\n\
+         pub(crate) const RELEASES: &[(&str, bool)] = &[\n{entries}];\n"
+    );
+    std::fs::write(out, code).expect("failed to write whats_new.rs");
+}
+
 fn main() {
+    list_whats_new();
     // Only the commands listed here may be granted to windows, through capabilities.
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
@@ -19,6 +53,8 @@ fn main() {
             "bar_widget_action",
             "open_settings",
             "close_settings",
+            "open_whats_new",
+            "close_whats_new",
             "quit",
             "check_for_update",
             "install_update",

@@ -53,6 +53,7 @@ mod taskbar;
 mod tray;
 mod update;
 mod weather_http;
+mod whats_new;
 mod windows;
 
 use tauri::RunEvent;
@@ -87,6 +88,8 @@ fn main() {
             commands::quit,
             commands::check_for_update,
             commands::install_update,
+            commands::open_whats_new,
+            commands::close_whats_new,
             commands::widgets::widget_grab,
             commands::widgets::widget_remove,
             commands::widgets::widget_resize,

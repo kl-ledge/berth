@@ -6,7 +6,8 @@
 //! [`crate::brightness`].
 //!
 //! Owns the one [`Core`] behind a mutex. Every intent goes through [`intent`]:
-//! lock, call the core, save, unlock, then post [`sync_and_publish_later`].
+//! lock, call the core, save, unlock, then post [`sync_and_publish_later`]; the core's
+//! own bookkeeping, never refused, through [`change`], which saves only what changed.
 //!
 //! Lock rule: no code ever waits on the main thread while holding the core
 //! lock. The main thread may therefore take the lock; it is the one that reads
@@ -232,6 +233,8 @@ pub fn setup(app: &mut App) {
     if let Some(page) = settings_at_start(placed.len()) {
         windows::open_settings(app.handle(), Some(page.into()));
     }
+    // After the bar, the dock and the tiles: the window opens above them.
+    crate::whats_new::start(app.handle());
 }
 
 /// Runs `f` on the core; on success saves the settings. Then, success or not,
@@ -255,6 +258,20 @@ pub fn intent<T>(
     };
     sync_and_publish_later(app);
     result
+}
+
+/// Runs `f` on the core and saves the settings when it returns `true` (they changed).
+/// Then syncs the windows and publishes, as [`intent`] does. For the core's own
+/// bookkeeping, which is never refused.
+pub(crate) fn change(app: &AppHandle, f: impl FnOnce(&mut Core) -> bool) {
+    let shared = app.state::<Shared>();
+    {
+        let mut core = shared.lock();
+        if f(&mut core) {
+            shared.save(&core);
+        }
+    }
+    sync_and_publish_later(app);
 }
 
 /// Posts to the main thread: read the core's current placement, bar and dock layouts

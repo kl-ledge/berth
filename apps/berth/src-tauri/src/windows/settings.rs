@@ -136,7 +136,7 @@ fn settings_size(work_width: f64, work_height: f64) -> (f64, f64) {
 }
 
 /// The primary monitor's logical work size, or the mockup size when no monitor is primary.
-fn primary_work_size() -> (f64, f64) {
+pub(super) fn primary_work_size() -> (f64, f64) {
     berth_shell::monitors()
         .into_iter()
         .find(|m| m.primary)
