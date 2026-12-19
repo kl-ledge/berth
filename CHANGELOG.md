@@ -2,6 +2,12 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.17.1 - 2026-12-19
+
+### Fixes
+
+- read the Mercedes car through the proxy the sign-in uses (#123)
+
 ## 0.17.0 - 2026-12-18
 
 ### Features
