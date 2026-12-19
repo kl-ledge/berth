@@ -142,7 +142,7 @@ Le choix de la voiture (son FIN, pour le relevé, et son VIN, pour les commandes
 Tant qu'une tuile `mercedes` existe et qu'un jeton est gardé :
 
 1. Si le jeton d'accès expire dans moins d'une minute, le renouveler (`POST /as/token.oauth2`, `grant_type=refresh_token`, en-têtes de mbapi2020 `async_refresh_access_token`). Garder le nouveau jeton de renouvellement s'il en vient un.
-2. Ouvrir la WebSocket avec les en-têtes de mbapi2020 (`_websocket_connection_headers` et `apply_websocket_headers`).
+2. Ouvrir la WebSocket avec les en-têtes de mbapi2020 (`_websocket_connection_headers` et `apply_websocket_headers`). Elle suit le même proxy que les requêtes HTTPS de l'app : quand `HTTPS_PROXY` (ou `ALL_PROXY`) nomme un proxy `http://` et que `NO_PROXY` ne couvre pas l'hôte, la connexion passe par un tunnel `CONNECT`. Sur un réseau d'entreprise, la sortie directe est souvent fermée (constaté le 2026-12-19 : la connexion aboutissait, la WebSocket non).
 3. Lire les messages jusqu'au premier `PushMessage.vehicle_status_updates` (champ 24) qui contient la voiture choisie ; 30 s au plus. Ignorer les autres types de messages.
 4. Envoyer l'accusé de réception de ce message, comme mbapi2020 (`ClientMessage` avec `acknowledge_vehicle_status_updates.sequence_number`), puis fermer.
 5. Construire la vue, l'écrire dans le cache, la publier.

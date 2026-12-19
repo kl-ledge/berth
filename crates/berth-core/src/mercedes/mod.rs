@@ -12,6 +12,7 @@
 pub mod account;
 pub mod client;
 pub mod login;
+pub mod proxy;
 pub mod push;
 pub mod schedule;
 pub mod settings;
@@ -27,6 +28,7 @@ pub use login::{
     authorize_query, code_from_location, pass_step, resume_from_url, tokens, PassStep, Pkce,
     SignInError, Tokens,
 };
+pub use proxy::{connect_request, connect_status, https_proxy, Proxy};
 pub use push::{
     decode_push, CarUpdate, CommandStatus, Measured, Push, COMMAND_FAILED, COMMAND_FINISHED,
 };
