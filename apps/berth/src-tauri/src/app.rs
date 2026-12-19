@@ -125,7 +125,12 @@ pub fn setup(app: &mut App) {
         return;
     };
     let settings_path = berth_shell::settings_dir().join("settings.json");
-    let (start, line) = decide(settings::load(&settings_path), &settings_path, &primary);
+    let (start, line) = decide(
+        settings::load(&settings_path),
+        &settings_path,
+        &primary,
+        env!("CARGO_PKG_VERSION"),
+    );
     if let Some(line) = line {
         log::line(&line);
     }
