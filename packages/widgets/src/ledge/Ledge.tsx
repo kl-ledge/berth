@@ -127,26 +127,40 @@ function Wide({ data, now }: { data: LedgeData; now: Date }) {
 
 /*
  * The large tile's vertical budget, in px, from the fixed line heights below: the content box is
- * 314 − 2 × 14 padding − 2 × 1 border; a card is its padding, its head, a question of at most
- * two lines and its « Ouvrir » button, with its gaps.
+ * 314 − 2 × 14 padding − 2 × 1 border; a card is its padding, its head and a question of at most
+ * two lines, with its gaps. Only the oldest wait's card carries « Ouvrir », as in the mockup; the
+ * other card opens its session when clicked anywhere.
  */
 const LARGE_H = 284;
 const GAP = 6;
 const HEAD_H = 20;
 const LABEL_H = 16;
-const CARD_H = 8 + 18 + 4 + 2 * 16 + 4 + 24 + 8;
+const CARD_H = 8 + 18 + 4 + 2 * 16 + 8;
+const OPEN_H = 4 + 24;
 const ROW_H = 18;
 const ROW_GAP = 2;
 
 /**
  * How many session lines fit under `cards` wait cards in the large tile, cards at their tallest.
  * @param cards - The number of cards (0 to 2).
- * @returns The lines that fit: 12 with no card, 6 with one, 1 with two.
+ * @returns The lines that fit: 12 with no card, 6 with one, 2 with two.
  */
 export function largeRows(cards: number): number {
-  const top = HEAD_H + (cards > 0 ? GAP + LABEL_H + cards * (GAP + CARD_H) : 0);
+  const top = HEAD_H + (cards > 0 ? GAP + LABEL_H + OPEN_H + cards * (GAP + CARD_H) : 0);
   const free = LARGE_H - top - (GAP + 1 + GAP);
   return Math.max(0, Math.floor((free + ROW_GAP) / (ROW_H + ROW_GAP)));
+}
+
+/** A wait card of the large tile: a plain box with « Ouvrir », or else a button that opens it. */
+function Card({ id, withOpen, children }: { id: string; withOpen: boolean; children: ReactNode }) {
+  const { send } = useContext(WidgetActionsContext);
+  const style: CSSProperties = { ...column, flex: "none", gap: 4, padding: "8px 10px", borderRadius: 12, background: "var(--at-raise)" };
+  if (withOpen) return <div style={style}>{children}</div>;
+  return (
+    <button type="button" data-card="" style={{ ...plain, ...style, textAlign: "left", width: "100%" }} onClick={() => void send("open", { id })}>
+      {children}
+    </button>
+  );
 }
 
 function Large({ data, now }: { data: LedgeData; now: Date }) {
@@ -170,8 +184,8 @@ function Large({ data, now }: { data: LedgeData; now: Date }) {
       {waits.length > 0 && (
         <div style={{ fontSize: 12, lineHeight: `${LABEL_H}px`, color: "var(--at-coral)", fontWeight: 500 }}>{`À toi · ${waits.length}`}</div>
       )}
-      {cards.map((s) => (
-        <div key={s.id} style={{ ...column, flex: "none", gap: 4, padding: "8px 10px", borderRadius: 12, background: "var(--at-raise)" }}>
+      {cards.map((s, i) => (
+        <Card key={s.id} id={s.id} withOpen={i === 0}>
           <div style={{ display: "flex", gap: 6, alignItems: "baseline", lineHeight: "18px" }}>
             <span style={{ fontWeight: 600 }}>{s.name}</span>
             <Ellipsis style={{ ...caption, fontSize: 13, flex: 1 }}>{`${s.project} · ${toolName(s.tool)}`}</Ellipsis>
@@ -190,23 +204,25 @@ function Large({ data, now }: { data: LedgeData; now: Date }) {
           >
             {s.question ?? s.project}
           </div>
-          <div style={{ display: "flex" }}>
-            <button
-              type="button"
-              style={{
-                ...pill,
-                padding: "3px 10px",
-                background: "var(--at-coral)",
-                borderColor: "var(--at-coral)",
-                color: "var(--at-coral-ink)",
-                fontWeight: 600,
-              }}
-              onClick={() => void send("open", { id: s.id })}
-            >
-              Ouvrir
-            </button>
-          </div>
-        </div>
+          {i === 0 && (
+            <div style={{ display: "flex" }}>
+              <button
+                type="button"
+                style={{
+                  ...pill,
+                  padding: "3px 10px",
+                  background: "var(--at-coral)",
+                  borderColor: "var(--at-coral)",
+                  color: "var(--at-coral-ink)",
+                  fontWeight: 600,
+                }}
+                onClick={() => void send("open", { id: s.id })}
+              >
+                Ouvrir
+              </button>
+            </div>
+          )}
+        </Card>
       ))}
       {rest.length > 0 && (
         <>

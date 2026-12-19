@@ -65,9 +65,9 @@ Voir depuis le bureau de Berth quelles sessions d'agents Ledge tournent et, surt
 
 ### Tuile
 
-- **Petite** : nombre d'attentes en corail (ou nombre de sessions en calme), une pastille par session.
-- **Large** : trois lignes, attentes d'abord, avec depuis combien de temps ; « +N » sur la dernière s'il en reste.
-- **Grande** : section « À toi · N » en cartes (nom, projet · outil, durée, question, bouton « Ouvrir »), puis les autres sessions en lignes.
+- **Petite** : nombre d'attentes en corail ; en calme, les sessions au travail, sinon au repos ; « Aucune session » sans session ; une pastille par session.
+- **Large (2×1)** : trois lignes, attentes d'abord, avec depuis combien de temps ; « +N » sur la dernière s'il en reste.
+- **Grande** : section « À toi · N » en deux cartes au plus (nom, projet · outil, durée, question coupée à deux lignes). Comme dans la maquette, seule la plus ancienne porte « Ouvrir » ; la seconde s'ouvre d'un clic n'importe où. Puis les autres sessions en lignes, autant qu'il en tient, l'outil à droite et « +N » sur la dernière s'il en reste.
 - Chaque ligne est un `<button>` qui ouvre la session.
 - `offline` : « Ledge ne répond pas » + « Le daemon ne tourne pas dans WSL. La tuile réessaie toutes les 30 s. » Le bouton « Démarrer Ledge » de la maquette lance Ledge Desktop (qui démarre le daemon comme aujourd'hui) : c'est `open-app`, sans rien de neuf côté Ledge.
 - `absent` : « Ledge n'est pas installé » ; le widget reste proposé dans la galerie (contrat : tous les widgets enregistrés y sont), sans lien externe.

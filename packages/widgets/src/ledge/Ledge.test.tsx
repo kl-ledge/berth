@@ -67,21 +67,21 @@ test("wide lists the waits first, at most 3 rows, the last with the rest", () =>
   expect(rows[2]?.textContent?.endsWith("+2")).toBe(true);
 });
 
-test("large shows a card per wait with one Ouvrir and no answer buttons", () => {
+test("large shows a card per wait, Ouvrir on the oldest only, and no answer buttons", () => {
   show(ok([nova, iris, otto, max, lu]), "large");
   expect(screen.getByText("À toi · 2")).toBeTruthy();
   expect(screen.getByText("Fusionner feat/lot-4 ?")).toBeTruthy();
   expect(screen.getByText("Option A ou B ?")).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: "Ouvrir" })).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: "Ouvrir" })).toHaveLength(1);
   expect(screen.queryByText("Oui")).toBeNull();
   expect(screen.queryByText("Non")).toBeNull();
 });
 
 const crowd = (n: number) => Array.from({ length: n }, (_, i) => session({ name: `S${i}`, status: i % 2 ? "idle" : "working" }));
-const lines = () => screen.getAllByRole("button").filter((b) => b.textContent !== "Ouvrir");
+const lines = () => screen.getAllByRole("button").filter((b) => b.textContent !== "Ouvrir" && !("card" in b.dataset));
 
 test("the large tile fits its lines under its cards", () => {
-  expect([largeRows(0), largeRows(1), largeRows(2)]).toEqual([12, 6, 1]);
+  expect([largeRows(0), largeRows(1), largeRows(2)]).toEqual([12, 6, 2]);
 });
 
 test("large without a wait shows 12 lines, the last with the rest", () => {
@@ -96,11 +96,18 @@ test("large with one wait shows 6 lines, the last with the rest", () => {
   expect(lines()[5]?.textContent?.endsWith("+4")).toBe(true);
 });
 
-test("large with two waits shows 1 line with the rest", () => {
+test("large with two waits shows 2 lines, the last with the rest", () => {
   show(ok([nova, iris, otto, max, lu]), "large");
-  expect(lines()).toHaveLength(1);
+  expect(lines()).toHaveLength(2);
   expect(lines()[0]?.textContent).toContain("Otto");
-  expect(lines()[0]?.textContent?.endsWith("+2")).toBe(true);
+  expect(lines()[0]?.textContent?.endsWith("Claude")).toBe(true);
+  expect(lines()[1]?.textContent?.endsWith("+1")).toBe(true);
+});
+
+test("the second wait's card opens its session when clicked", () => {
+  const send = show(ok([nova, iris, otto]), "large");
+  fireEvent.click(screen.getByRole("button", { name: /Iris/ }));
+  expect(send).toHaveBeenCalledWith("open", { id: "local:iris" });
 });
 
 test("large keeps every line when they fit, with no +N", () => {
