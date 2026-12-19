@@ -21,6 +21,10 @@ use super::{Publisher, Source};
 /// The widget kind this source feeds.
 const LEDGE_KIND: &str = "ledge";
 
+/// How long the source waits before it reads the token again when WSL gave none: `wsl.exe`
+/// starts the WSL VM, so it is not run every [`RETRY`].
+const TOKEN_RETRY: Duration = Duration::from_secs(300);
+
 /// Where a cycle publishes and asks whether the kind is still wanted: the publisher, or a
 /// fake in tests.
 trait Sink {
@@ -44,6 +48,9 @@ pub struct LedgeSource {
     model: Mutex<Model>,
     /// The last state logged (`ok`, `offline`, `absent`), so a retry logs nothing new.
     state: Mutex<Option<&'static str>>,
+    /// The daemon's token once read, so an `offline` retry runs no `wsl.exe` (which would
+    /// start the WSL VM); dropped when the daemon refuses it. Never logged.
+    token: Mutex<Option<String>>,
     /// Finds Ledge Desktop's executable; [`link::desktop_exe`] outside tests.
     exe: fn() -> Option<PathBuf>,
 }
@@ -58,18 +65,21 @@ impl LedgeSource {
         Self {
             model: Mutex::new(Model::new()),
             state: Mutex::new(None),
+            token: Mutex::new(None),
             exe,
         }
     }
 
     /// One attempt: without Ledge Desktop or a token, publishes `absent`; when the link
-    /// cannot open, `offline`; otherwise reads it, publishing the view as it changes, until
+    /// cannot open, `offline`. The token is read only when none is kept (at start, after a
+    /// refusal), so an `offline` retry costs a loopback connect and no `wsl.exe`. Otherwise
+    /// reads it, publishing the view as it changes, until
     /// the kind is no longer wanted or the link drops (then `offline`).
     ///
     /// # Returns
     ///
-    /// How long to wait before the next attempt: [`RETRY`], or zero when the kind stopped
-    /// being wanted.
+    /// How long to wait before the next attempt: [`TOKEN_RETRY`] when WSL gave no token,
+    /// [`RETRY`] otherwise, or zero when the kind stopped being wanted.
     fn cycle<S: Sink, F: Frames>(
         &self,
         sink: &S,
@@ -79,15 +89,24 @@ impl LedgeSource {
         if (self.exe)().is_none() {
             return self.show(sink, "absent", "no Ledge Desktop");
         }
-        let token = match token() {
+        let kept = lock(&self.token).clone();
+        let token = match kept.map_or_else(token, Ok) {
             Ok(token) => token,
-            Err(e) => return self.show(sink, "absent", &e.to_string()),
+            Err(e) => {
+                self.show(sink, "absent", &e.to_string());
+                return TOKEN_RETRY;
+            }
         };
-        let mut frames = match connect(&token) {
+        let opened = connect(&token);
+        *lock(&self.token) = match opened {
+            // The token rotated: the next attempt reads it again.
+            Err(LinkError::Refused) => None,
+            _ => Some(token),
+        };
+        let mut frames = match opened {
             Ok(frames) => frames,
             Err(e) => return self.show(sink, "offline", &e.to_string()),
         };
-        drop(token);
         let mut model = lock(&self.model);
         model.reset();
         // An unchanged snapshot after a reconnect must still replace the `offline` shown.
@@ -332,13 +351,13 @@ mod tests {
             || Err(LinkError::NoWsl),
             |_| -> Result<Script, LinkError> { panic!("no link without a token") },
         );
-        assert_eq!(delay, RETRY);
+        assert_eq!(delay, TOKEN_RETRY);
         let delay = source.cycle(
             &sink,
             || Err(LinkError::NoToken),
             |_| -> Result<Script, LinkError> { panic!("no link without a token") },
         );
-        assert_eq!(delay, RETRY);
+        assert_eq!(delay, TOKEN_RETRY);
         assert_eq!(sink.states(), ["absent", "absent"]);
     }
 
@@ -400,6 +419,62 @@ mod tests {
         });
         assert_eq!(delay, Duration::ZERO);
         assert_eq!(sink.states(), ["ok"]);
+    }
+
+    #[test]
+    fn offline_retries_reuse_the_token_read_once() {
+        let source = LedgeSource::with_exe(installed);
+        let sink = FakeSink::wanted_for(usize::MAX);
+        let reads = Cell::new(0);
+        for _ in 0..2 {
+            let delay = source.cycle(
+                &sink,
+                || {
+                    reads.set(reads.get() + 1);
+                    token()
+                },
+                |t| -> Result<Script, LinkError> {
+                    assert_eq!(t, "t");
+                    Err(LinkError::Io(std::io::ErrorKind::ConnectionRefused.into()))
+                },
+            );
+            assert_eq!(delay, RETRY);
+        }
+        assert_eq!(reads.get(), 1);
+        assert_eq!(sink.states(), ["offline", "offline"]);
+    }
+
+    #[test]
+    fn a_refusal_reads_the_token_again() {
+        let source = LedgeSource::with_exe(installed);
+        let sink = FakeSink::wanted_for(usize::MAX);
+        let reads = Cell::new(0);
+        let read = || {
+            reads.set(reads.get() + 1);
+            token()
+        };
+        let delay = source.cycle(&sink, read, |_| -> Result<Script, LinkError> {
+            Err(LinkError::Refused)
+        });
+        assert_eq!(delay, RETRY);
+        source.cycle(&sink, read, |_| -> Result<Script, LinkError> {
+            Err(LinkError::Refused)
+        });
+        assert_eq!(reads.get(), 2);
+    }
+
+    #[test]
+    fn a_missing_token_waits_five_minutes() {
+        let source = LedgeSource::with_exe(installed);
+        let sink = FakeSink::wanted_for(usize::MAX);
+        let delay = source.cycle(
+            &sink,
+            || Err(LinkError::NoToken),
+            |_| -> Result<Script, LinkError> { panic!("no link without a token") },
+        );
+        assert_eq!(delay, Duration::from_secs(300));
+        assert_eq!(delay, TOKEN_RETRY);
+        assert_eq!(sink.states(), ["absent"]);
     }
 
     #[test]
