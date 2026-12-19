@@ -70,11 +70,12 @@ pub(crate) fn try_open(app: &AppHandle) {
     }
 }
 
-/// Shows the window on `view`. Main thread only.
+/// Shows the window on `view`; it counts as shown only once it exists, so that a failed
+/// creation is tried again at the next due event. Main thread only.
 fn show(app: &AppHandle, view: &WhatsNewView) {
     log::line(&format!("whats new: open {}", view.versions.join(",")));
-    SHOWN.store(true, Ordering::Relaxed);
-    windows::open_whats_new(app, view);
+    let opened = windows::open_whats_new(app, view);
+    SHOWN.store(opened, Ordering::Relaxed);
 }
 
 /// Posts [`try_open`] to the main thread.

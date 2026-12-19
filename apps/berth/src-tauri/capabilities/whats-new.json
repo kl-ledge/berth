@@ -1,9 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "whats-new",
-  "description": "The « Quoi de neuf » window alone: it closes itself and is dragged by its header (data-tauri-drag-region).",
+  "description": "The « Quoi de neuf » window alone: it reads the snapshot, follows its glass, closes itself and is dragged by its header (data-tauri-drag-region).",
   "windows": ["whats-new"],
   "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-snapshot",
+    "allow-popup-glass",
     "allow-close-whats-new",
     "core:window:allow-start-dragging"
   ]

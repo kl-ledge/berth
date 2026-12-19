@@ -56,8 +56,9 @@ fn whats_new_path(view: &WhatsNewView) -> String {
 }
 
 /// Shows and focuses the window on `view`, creating it if needed; an existing window
-/// loads `view`'s address first. Main thread only.
-pub(crate) fn open_whats_new(app: &AppHandle, view: &WhatsNewView) {
+/// loads `view`'s address first. Returns `false` when the window could not be created
+/// (logged). Main thread only.
+pub(crate) fn open_whats_new(app: &AppHandle, view: &WhatsNewView) -> bool {
     let path = whats_new_path(view);
     match app.get_webview_window(WHATS_NEW_LABEL) {
         Some(window) => {
@@ -67,12 +68,15 @@ pub(crate) fn open_whats_new(app: &AppHandle, view: &WhatsNewView) {
             let _ = window.unminimize();
             let _ = window.show();
             let _ = window.set_focus();
+            true
         }
-        None => {
-            if let Err(e) = create_whats_new(app, path) {
+        None => match create_whats_new(app, path) {
+            Ok(()) => true,
+            Err(e) => {
                 crate::log::line(&format!("whats new window: {e}"));
+                false
             }
-        }
+        },
     }
 }
 
