@@ -7,7 +7,8 @@
 // for lol: profile (default; Joueur1, solo Émeraude IV, client open), apex (Grand Maître, client closed
 // since the day before), unset, queue, champSelect, inGame, ended. Fake data only; `send("image")` answers null, so champions show initials.
 // for mercedes (the mockup's values, from mercedes.cjs): charging (default; 72 %, 10,4 kW, full at 10:49),
-// done (limit 80), unplugged, stale (read 3 h ago), low (15 %, unplugged), full (100 %, charging), unset, reauth,
+// done (limit 80), unplugged, stale (read 3 h ago), low (15 %, unplugged), full (100 %, charging), unset, waiting,
+// unreachable (waiting after a failed reading), reauth,
 // preheat-on, preheat-sending, preheat-failed (charging, with the preheat button in that look).
 const path = require("path");
 const fs = require("fs");

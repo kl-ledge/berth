@@ -35,7 +35,7 @@ pub use push::{
 pub use schedule::{next_delay, Outcome, MAX_BACKOFF, READ_EVERY};
 pub use settings::{CarChoice, MercedesSettings, MercedesSettingsView, Session};
 pub use view::{
-    reauth, short_name, unset_view, view, CarState, Charge, MercedesView, Preheat, Program,
-    ViewContext, ViewState,
+    reauth, short_name, unset_view, view, waiting_view, CarState, Charge, MercedesView, Preheat,
+    Program, ViewContext, ViewState,
 };
 pub use wire::WireError;

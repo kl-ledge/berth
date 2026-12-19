@@ -49,7 +49,7 @@ Chaque attribut porte son propre horodatage (secondes et nanosecondes), et un st
 
 ## Buts
 
-- Une sorte de widget `mercedes`, en petite, large et grande taille, conforme à la maquette, dans ses cinq états : en charge, charge terminée, débranchée, relevé ancien, pas connecté.
+- Une sorte de widget `mercedes`, en petite, large et grande taille, conforme à la maquette, dans ses six états : en charge, charge terminée, débranchée, relevé ancien, relevé en attente, pas connecté.
 - La connexion se fait une fois, dans une section « Mercedes » de la page Widgets des réglages : e-mail et mot de passe du compte Mercedes me.
 - Le mot de passe sert à se connecter puis est oublié. Seul le jeton de renouvellement est gardé, dans le Gestionnaire d'identifiants de Windows.
 - Toutes les 5 minutes tant qu'une tuile existe, Berth lit l'état de la voiture, puis referme la connexion.
@@ -113,7 +113,7 @@ Pour la tuile, deux dessins ont été montrés : A (jauge horizontale, retenu) e
 La section « Mercedes » de la page Widgets montre l'un de deux groupes (maquette, « Réglages, page Widgets ») :
 
 - **Pas connecté :** « Compte Mercedes me » / « Le même que dans l'app Mercedes. », un champ e-mail, un champ mot de passe, le bouton « Se connecter ». Sous le groupe : « Le mot de passe n'est pas gardé. Seule une clé de connexion reste, dans le Gestionnaire d'identifiants de Windows. Rien n'est envoyé à la voiture. »
-- **Connecté :** une ligne « Compte Mercedes me » avec l'e-mail et le nom de la voiture, et un bouton « Se déconnecter » ; une ligne « Relevé » (« Toutes les 5 minutes, tant qu'une tuile est affichée. ») avec l'âge du dernier relevé. Avec plusieurs voitures sur le compte, une ligne « Voiture » pour choisir celle de la tuile.
+- **Connecté :** une ligne « Compte Mercedes me » avec l'e-mail et le nom de la voiture, et un bouton « Se déconnecter » ; une ligne « Relevé » (« Toutes les 5 minutes, tant qu'une tuile est affichée. ») avec l'âge du dernier relevé, ou « En attente du premier relevé » (« Mercedes ne répond pas » en ambre après un relevé échoué) tant qu'aucun relevé n'a donné de valeurs. Avec plusieurs voitures sur le compte, une ligne « Voiture » pour choisir celle de la tuile.
 
 « Se connecter » appelle une commande avec l'e-mail et le mot de passe. Elle déroule le flux de la table ci-dessus, en tant qu'appareil `mercedes.deviceId` : un UUID créé à la première tentative et gardé dans les réglages (pas un secret, absent du snapshot), envoyé comme cookie `CIAM.DEVICE` de la connexion et comme en-tête `X-Device-Id` de chaque renouvellement, comme le `device_guid` que mbapi2020 garde. Puis elle :
 
@@ -176,7 +176,8 @@ Indiquer dans un commentaire que les numéros de champs viennent du schéma de m
 
 Une valeur JSON, un état d'affichage :
 
-- `state` : `unset` (pas connecté) | `ready` | `reauth` (connexion à refaire) ;
+- `state` : `unset` (pas connecté) | `waiting` (connecté, aucun relevé n'a encore donné de valeurs) | `ready` | `reauth` (connexion à refaire) ;
+- `unreachable` : en `waiting`, le dernier relevé a échoué ; absent d'une vue mise en cache avant lui (lu `false`) ;
 - `car` : le nom court ;
 - `soc` : pourcentage entier ;
 - `charge` : `charging` | `done` | `paused` | `plugged` | `unplugged` | `error` | `null` ;
@@ -217,6 +218,7 @@ Couleurs (demande du propriétaire) :
 États :
 
 - **Relevé ancien :** l'âge est calculé à partir de `measuredAt` et de `now` (« il y a 12 min », puis « il y a 3 h », puis à partir de 24 h « il y a 2 j »). Au-delà de 60 minutes, il devient « Relevé il y a … », en ambre.
+- **Relevé en attente** (`waiting`, ajouté le 2026-12-19, maquette validée) : le compte est connecté mais aucun relevé n'a encore donné de valeurs (premier relevé en cours, ou Mercedes injoignable). Le nom de la voiture en en-tête, « — % » en encre secondaire, une jauge vide, « — km » (large) ou quatre tirets (grande), pas de bouton de préchauffage. Large et grande : « Relevé en attente… » / « Premier relevé en cours » en encre secondaire, ou après un relevé échoué (`unreachable`) « Pas de réponse » en ambre / « Nouvel essai dans 5 min ». Petite : « En attente… » / « Premier relevé », ou « Pas de réponse » / « Essai dans 5 min ». Une fois des valeurs reçues, un relevé échoué ne change rien à la tuile.
 - **Pas connecté** (`unset`, ou aucune donnée) : « Mercedes », « Pas connecté », « Connecte ton compte Mercedes me. » et un bouton « Se connecter… » qui ouvre la page des réglages (`WidgetActions`, comme les autres widgets).
 - **Connexion à refaire** (`reauth`) : la tuile garde les dernières valeurs et remplace la ligne d'âge par « Reconnecte-toi », en ambre ; le bouton « Se connecter… » apparaît en petite taille à la place de la dernière ligne.
 
@@ -263,7 +265,7 @@ Le mode « départ dans 15 minutes » (repli de mbapi2020 pour certaines unités
 
 ### Dans la barre du haut
 
-Une vue `Bar` (maquette, « Dans la barre du haut ») : l'éclair corail quand la voiture est branchée, l'icône de chaleur corail pendant un préchauffage, « EQA 250+ 72 % » puis, en encre secondaire, « · pleine à 10:49 » en charge, « · charge terminée » (en vert) branchée et chargée, sinon « · 298 km ». Non connecté : « Mercedes · pas connecté ». La source continue ses relevés quand le widget n'est que dans la barre (`Core::wants` compte déjà les widgets de la barre). `barHint` : « Batterie et charge de la voiture ».
+Une vue `Bar` (maquette, « Dans la barre du haut ») : l'éclair corail quand la voiture est branchée, l'icône de chaleur corail pendant un préchauffage, « EQA 250+ 72 % » puis, en encre secondaire, « · pleine à 10:49 » en charge, « · charge terminée » (en vert) branchée et chargée, sinon « · 298 km ». Non connecté : « Mercedes · pas connecté ». En attente du premier relevé : « EQA 250+ · relevé en attente… », ou « · Mercedes ne répond pas » en ambre ; le menu n'a pas d'entrée de préchauffage. La source continue ses relevés quand le widget n'est que dans la barre (`Core::wants` compte déjà les widgets de la barre). `barHint` : « Batterie et charge de la voiture ».
 
 Un clic ouvre le menu commun des widgets de la barre (`BarWidgetMenu`) : l'en-tête (icône, « Mercedes », le `barHint`), puis une entrée de préchauffage (« Préchauffer », « Arrêter le préchauffage », « Réessayer le préchauffage », ou « Envoi à la voiture… » grisée), un trait, « Réglages du widget… », « Modifier la barre… », un trait, « Retirer de la barre ». Pas d'entrée de préchauffage quand Berth n'est pas connecté.
 

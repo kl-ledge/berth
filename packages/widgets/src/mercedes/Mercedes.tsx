@@ -140,6 +140,93 @@ function SignIn() {
   );
 }
 
+/** The texts of a waiting view: the first reading on its way, or in amber, Mercedes not answering. */
+const WAIT = {
+  pending: {
+    label: "Relevé en attente…",
+    detail: "Premier relevé en cours",
+    short: "En attente…",
+    shortDetail: "Premier relevé",
+    color: "var(--at-ink2)",
+  },
+  down: { label: "Pas de réponse", detail: "Nouvel essai dans 5 min", short: "Pas de réponse", shortDetail: "Essai dans 5 min", color: WARN },
+};
+
+/**
+ * Signed in, no reading has given values yet: the car's name, « — % » in grey, an empty gauge,
+ * dashes for the values and what the source is waiting for; no preheat button.
+ */
+function Waiting({ d, size }: { d: MercedesData; size: WidgetSize }) {
+  const w = d.unreachable ? WAIT.down : WAIT.pending;
+  const large = size === "large";
+  const figure = (
+    <div
+      style={{
+        fontSize: BIG[size],
+        fontWeight: 600,
+        letterSpacing: "-0.02em",
+        lineHeight: 1,
+        whiteSpace: "nowrap",
+        flex: "none",
+        color: "var(--at-ink2)",
+      }}
+    >
+      — %
+    </div>
+  );
+  const header = (
+    <div style={cap}>
+      <span className="berth-ellipsis">{d.car}</span>
+    </div>
+  );
+  if (size === "small") {
+    return (
+      <>
+        {header}
+        {figure}
+        <Gauge d={d} height={GAUGE.small} />
+        <div>
+          <div style={{ ...line, color: w.color }}>{w.short}</div>
+          <div style={muted}>{w.shortDetail}</div>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      {header}
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 10 }}>
+        {figure}
+        <div style={{ textAlign: "right", minWidth: 0, paddingBottom: large ? 4 : undefined }}>
+          <div
+            style={
+              large
+                ? { fontSize: 14, fontWeight: 600, lineHeight: "18px", color: w.color }
+                : { ...line, fontSize: 13, fontWeight: 600, color: w.color }
+            }
+          >
+            {w.label}
+          </div>
+          <div style={large ? { ...muted, fontSize: 13 } : muted}>{w.detail}</div>
+        </div>
+      </div>
+      <Gauge d={d} height={GAUGE[size]} />
+      {large ? (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          <Pair value="—" caption="Autonomie" muted />
+          <Pair value="—" caption="Fin de charge" right muted />
+          <Pair value="—" caption="Limite de charge" muted />
+          <Pair value="—" caption="Programme" right muted />
+        </div>
+      ) : (
+        <div style={{ ...cap, minHeight: 16 }}>
+          <span>— km</span>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** No account linked yet: « Pas connecté » and a button to the settings. */
 function Unset({ size }: { size: WidgetSize }) {
   return (
@@ -225,11 +312,11 @@ function Wide({ d, now }: { d: MercedesData; now: Date }) {
   );
 }
 
-/** One value and its caption in the large tile's two-column bottom. */
-function Pair({ value, caption, right }: { value: string; caption: string; right?: boolean }) {
+/** One value and its caption in the large tile's two-column bottom; `muted` greys the value. */
+function Pair({ value, caption, right, muted: grey }: { value: string; caption: string; right?: boolean; muted?: boolean }) {
   return (
     <div style={right ? { textAlign: "right" } : undefined}>
-      <b style={{ display: "block", fontSize: 18, lineHeight: "22px", fontWeight: 600 }}>{value}</b>
+      <b style={{ display: "block", fontSize: 18, lineHeight: "22px", fontWeight: 600, color: grey ? "var(--at-ink2)" : undefined }}>{value}</b>
       <span style={{ fontSize: 12, lineHeight: "16px", color: "var(--at-ink2)" }}>{caption}</span>
     </div>
   );
@@ -258,13 +345,23 @@ function Large({ d, now }: { d: MercedesData; now: Date }) {
  * reading, the charging power and the range under the gauge. Large: the same composition
  * with range, end of charge, charge limit and program in two columns. The preheat button
  * sits in the header while preheating can be used. Without an account, « Pas connecté » and
- * « Se connecter… »; when the account must sign in again, the last values with
+ * « Se connecter… »; signed in before any reading gave values, « Relevé en attente… » (« Pas de
+ * réponse » in amber once a reading failed); when the account must sign in again, the last values with
  * « Reconnecte-toi » (« Se connecter… » in the small tile).
  * @param props - Tile size, the source's view (`null` until it publishes) and `now`.
  * @returns The tile.
  */
 export function Mercedes({ size, data, now }: WidgetProps<MercedesData | null>) {
   if (!data || data.state === "unset") return <Unset size={size} />;
+  if (data.state === "waiting") {
+    return (
+      <Tile size={size}>
+        <div className="berth-fill" style={column}>
+          <Waiting d={data} size={size} />
+        </div>
+      </Tile>
+    );
+  }
   const Body = size === "small" ? Small : size === "wide" ? Wide : Large;
   return (
     <Tile size={size}>

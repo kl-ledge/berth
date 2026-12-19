@@ -53,6 +53,8 @@ impl CarState {
 pub enum ViewState {
     /// No account is linked yet.
     Unset,
+    /// Signed in, and no reading has given values yet.
+    Waiting,
     /// The values are up to date.
     Ready,
     /// The account must sign in again.
@@ -137,6 +139,10 @@ pub struct MercedesView {
     pub measured_at: Option<u64>,
     /// When Berth last heard from the car, in ms since the Unix epoch.
     pub fetched_at: Option<u64>,
+    /// While waiting: the last reading failed (« Pas de réponse »). Absent
+    /// from a view cached before it existed.
+    #[serde(default)]
+    pub unreachable: bool,
 }
 
 /// What `view` needs besides the car state.
@@ -228,6 +234,7 @@ pub fn view(state: &CarState, ctx: &ViewContext) -> MercedesView {
         preheat_available: ctx.preheat_available,
         measured_at: car.soc.as_ref().and_then(|m| m.at_ms),
         fetched_at: Some(ctx.fetched_at_ms),
+        unreachable: false,
     }
 }
 
@@ -248,6 +255,17 @@ pub fn unset_view() -> MercedesView {
         preheat_available: false,
         measured_at: None,
         fetched_at: None,
+        unreachable: false,
+    }
+}
+
+/// The view of a signed-in account before any reading gave values: the
+/// car's name and nothing else.
+pub fn waiting_view(car: &str) -> MercedesView {
+    MercedesView {
+        state: ViewState::Waiting,
+        car: car.to_owned(),
+        ..unset_view()
     }
 }
 
@@ -419,6 +437,26 @@ mod tests {
     }
 
     #[test]
+    fn waiting_view_names_the_car_and_has_no_values() {
+        let v = waiting_view("EQA 250+");
+        assert_eq!((v.state, v.car.as_str()), (ViewState::Waiting, "EQA 250+"));
+        assert_eq!((v.soc, v.preheat, v.unreachable), (None, None, false));
+        let json = serde_json::to_value(&v).unwrap();
+        assert_eq!(
+            (&json["state"], &json["unreachable"]),
+            (&serde_json::json!("waiting"), &serde_json::json!(false))
+        );
+    }
+
+    #[test]
+    fn a_view_cached_before_unreachable_existed_still_reads() {
+        let mut json = serde_json::to_value(view(&state(&[CHARGING]), &ctx(3))).unwrap();
+        json.as_object_mut().unwrap().remove("unreachable");
+        let back: MercedesView = serde_json::from_value(json).unwrap();
+        assert_eq!((back.soc, back.unreachable), (Some(72), false));
+    }
+
+    #[test]
     fn short_names() {
         assert_eq!(short_name(Some("EQA 250+ Luxury Line")), "EQA 250+");
         assert_eq!(short_name(Some("EQE")), "EQE");
@@ -445,6 +483,7 @@ mod tests {
             "preheatAvailable",
             "measuredAt",
             "fetchedAt",
+            "unreachable",
         ];
         expected.sort();
         assert_eq!(keys, expected);

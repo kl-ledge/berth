@@ -31,6 +31,7 @@ const charging: MercedesData = {
   preheatAvailable: true,
   measuredAt: ago(2),
   fetchedAt: ago(1),
+  unreachable: false,
 };
 const done: MercedesData = { ...charging, charge: "done", powerKw: null, endTime: null, limit: 80, measuredAt: ago(4) };
 const away: MercedesData = { ...charging, charge: "unplugged", powerKw: null, endTime: null, measuredAt: ago(3) };
@@ -51,7 +52,10 @@ const unset: MercedesData = {
   preheatAvailable: false,
   measuredAt: null,
   fetchedAt: null,
+  unreachable: false,
 };
+const waiting: MercedesData = { ...unset, state: "waiting", car: "EQA 250+" };
+const down: MercedesData = { ...waiting, unreachable: true };
 
 function actionsWith(over: Partial<WidgetActions>): WidgetActions {
   return {
@@ -193,6 +197,45 @@ describe.each(SIZES)("unset, %s", (size) => {
   });
 });
 
+describe("waiting", () => {
+  test.each<WidgetSize>(["wide", "large"])("%s names the car, shows no value and waits for the first reading", (size) => {
+    const { container } = show(waiting, size);
+    expect(screen.getByText("EQA 250+")).toBeTruthy();
+    expect(screen.getByText("— %")).toBeTruthy();
+    expect(screen.getByText("Relevé en attente…").style.color).toBe("var(--at-ink2)");
+    expect(screen.getByText("Premier relevé en cours")).toBeTruthy();
+    expect(gauge(container).style.width).toBe("0%");
+    expect(screen.queryByText("Pas connecté")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  test("small says it in short", () => {
+    show(waiting, "small");
+    expect(screen.getByText("— %")).toBeTruthy();
+    expect(screen.getByText("En attente…")).toBeTruthy();
+    expect(screen.getByText("Premier relevé")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  test("large shows dashes for the four pairs", () => {
+    show(waiting, "large");
+    expect(screen.getAllByText("—")).toHaveLength(4);
+    expect(screen.getByText("Autonomie")).toBeTruthy();
+  });
+
+  test.each<WidgetSize>(["wide", "large"])("%s says in amber that Mercedes did not answer", (size) => {
+    show(down, size);
+    expect(screen.getByText("Pas de réponse").style.color).toBe("var(--warning)");
+    expect(screen.getByText("Nouvel essai dans 5 min")).toBeTruthy();
+  });
+
+  test("small says it in short, in amber", () => {
+    show(down, "small");
+    expect(screen.getByText("Pas de réponse").style.color).toBe("var(--warning)");
+    expect(screen.getByText("Essai dans 5 min")).toBeTruthy();
+  });
+});
+
 describe("reauth", () => {
   test.each<WidgetSize>(["wide", "large"])("%s keeps the last values and asks to sign in again in amber", (size) => {
     show(reauth, size);
@@ -302,6 +345,15 @@ describe("bar view", () => {
     bar(data);
     expect(screen.getByText("Mercedes · pas connecté")).toBeTruthy();
   });
+
+  test("waiting names the car and waits, or says in amber that Mercedes does not answer", () => {
+    bar(waiting);
+    expect(screen.getByText("EQA 250+")).toBeTruthy();
+    expect(screen.getByText("· relevé en attente…")).toBeTruthy();
+    cleanup();
+    bar(down);
+    expect(screen.getByText("· Mercedes ne répond pas").style.color).toBe("var(--warning)");
+  });
 });
 
 describe("manifest", () => {
@@ -338,6 +390,8 @@ describe("manifest", () => {
 
   test("the bar menu is empty without a car to preheat", () => {
     const menu = mercedesManifest.barMenu!;
+    expect(menu(waiting)).toEqual([]);
+    expect(menu(down)).toEqual([]);
     expect(menu(null)).toEqual([]);
     expect(menu(unset)).toEqual([]);
     expect(menu(reauth)).toEqual([]);

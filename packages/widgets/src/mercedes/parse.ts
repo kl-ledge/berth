@@ -1,7 +1,7 @@
 import { isRecord } from "../guardBasics";
 
 /** Whether the tile has something to show (mirror of the Rust `ViewState`). */
-export type MercedesState = "unset" | "ready" | "reauth";
+export type MercedesState = "unset" | "waiting" | "ready" | "reauth";
 /** The charge as the tile shows it (mirror of the Rust `Charge`). */
 export type MercedesCharge = "charging" | "done" | "paused" | "plugged" | "unplugged" | "error";
 /** The selected charge program (mirror of the Rust `Program`). */
@@ -11,7 +11,7 @@ export type MercedesPreheat = "off" | "sending" | "on" | "failed";
 
 /** What the Mercedes source publishes (mirror of the Rust `MercedesView`). */
 export interface MercedesData {
-  /** Whether the values can be shown: no account yet, up to date, or the account must sign in again. */
+  /** Whether the values can be shown: no account yet, signed in with no reading yet, up to date, or the account must sign in again. */
   state: MercedesState;
   /** A short name for the car (« EQA 250+ »). */
   car: string;
@@ -39,9 +39,11 @@ export interface MercedesData {
   measuredAt: number | null;
   /** When Berth last heard from the car, in ms since the Unix epoch. */
   fetchedAt: number | null;
+  /** While waiting: the last reading failed. */
+  unreachable: boolean;
 }
 
-const STATES: readonly MercedesState[] = ["unset", "ready", "reauth"];
+const STATES: readonly MercedesState[] = ["unset", "waiting", "ready", "reauth"];
 const CHARGES: readonly MercedesCharge[] = ["charging", "done", "paused", "plugged", "unplugged", "error"];
 const PROGRAMS: readonly MercedesProgram[] = ["standard", "instant", "home", "work"];
 const PREHEATS: readonly MercedesPreheat[] = ["off", "sending", "on", "failed"];
@@ -97,6 +99,7 @@ export function parseMercedes(raw: unknown): MercedesData | null {
     preheatAvailable: flag(raw.preheatAvailable),
     measuredAt: number(raw.measuredAt),
     fetchedAt: number(raw.fetchedAt),
+    unreachable: flag(raw.unreachable),
   };
   return Object.values(view).includes(BAD) ? null : (view as MercedesData);
 }
