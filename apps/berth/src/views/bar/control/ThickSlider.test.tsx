@@ -19,19 +19,19 @@ const slider = () => screen.getByRole<HTMLInputElement>("slider", { name: "Son" 
 test("a held slider keeps its own value while a snapshot arrives", () => {
   const onInput = vi.fn();
   const { rerender } = render(<ThickSlider label="Son" value={20} disabled={false} icon={null} onInput={onInput} />);
-  fireEvent.pointerDown(slider());
+  fireEvent.pointerDown(slider(), { pointerId: 1 });
   fireEvent.change(slider(), { target: { value: "40" } });
   rerender(<ThickSlider label="Son" value={70} disabled={false} icon={null} onInput={onInput} />);
   expect(slider().value).toBe("40");
-  fireEvent.pointerUp(slider());
+  fireEvent.pointerUp(slider(), { pointerId: 1 });
   expect(onInput).toHaveBeenCalledWith(40);
 });
 
 test("after release the user's value stays until the snapshot moves", () => {
   const { rerender } = render(<ThickSlider label="Son" value={20} disabled={false} icon={null} onInput={() => undefined} />);
-  fireEvent.pointerDown(slider());
+  fireEvent.pointerDown(slider(), { pointerId: 1 });
   fireEvent.change(slider(), { target: { value: "40" } });
-  fireEvent.pointerUp(slider());
+  fireEvent.pointerUp(slider(), { pointerId: 1 });
   expect(slider().value).toBe("40");
   rerender(<ThickSlider label="Son" value={39} disabled={false} icon={null} onInput={() => undefined} />);
   expect(slider().value).toBe("39");
@@ -39,9 +39,9 @@ test("after release the user's value stays until the snapshot moves", () => {
 
 test("after release a snapshot still on its way to the user's value does not pull the thumb back", () => {
   const { rerender } = render(<ThickSlider label="Son" value={20} disabled={false} icon={null} onInput={() => undefined} />);
-  fireEvent.pointerDown(slider());
+  fireEvent.pointerDown(slider(), { pointerId: 1 });
   fireEvent.change(slider(), { target: { value: "60" } });
-  fireEvent.pointerUp(slider());
+  fireEvent.pointerUp(slider(), { pointerId: 1 });
   rerender(<ThickSlider label="Son" value={50} disabled={false} icon={null} onInput={() => undefined} />);
   expect(slider().value).toBe("60");
   rerender(<ThickSlider label="Son" value={60} disabled={false} icon={null} onInput={() => undefined} />);
@@ -52,9 +52,9 @@ test("after release a snapshot still on its way to the user's value does not pul
 
 test("after release a snapshot that never reaches the user's value wins after 1 s", () => {
   const { rerender } = render(<ThickSlider label="Son" value={20} disabled={false} icon={null} onInput={() => undefined} />);
-  fireEvent.pointerDown(slider());
+  fireEvent.pointerDown(slider(), { pointerId: 1 });
   fireEvent.change(slider(), { target: { value: "60" } });
-  fireEvent.pointerUp(slider());
+  fireEvent.pointerUp(slider(), { pointerId: 1 });
   rerender(<ThickSlider label="Son" value={50} disabled={false} icon={null} onInput={() => undefined} />);
   act(() => vi.advanceTimersByTime(999));
   expect(slider().value).toBe("60");
@@ -122,9 +122,9 @@ test("a held slider says so, so the gauge follows the pointer without delay", ()
   render(<ThickSlider label="Son" value={20} disabled={false} icon={null} onInput={() => undefined} />);
   const root = () => slider().parentElement;
   expect(root()?.getAttribute("data-held")).toBe("false");
-  fireEvent.pointerDown(slider());
+  fireEvent.pointerDown(slider(), { pointerId: 1 });
   expect(root()?.getAttribute("data-held")).toBe("true");
-  fireEvent.pointerUp(slider());
+  fireEvent.pointerUp(slider(), { pointerId: 1 });
   expect(root()?.getAttribute("data-held")).toBe("false");
 });
 
