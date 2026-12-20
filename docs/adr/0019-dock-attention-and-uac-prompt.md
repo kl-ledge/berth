@@ -1,6 +1,6 @@
 # 0019 — Attention in the dock and the pending UAC prompt
 
-Status: built on 2026-12-19; the bench cases are in `docs/recette/dock-attention.md`. Builds on ADR 0005 (the native taskbar hidden), ADR 0007 (the dock window) and ADR 0015 (a dock on every screen). Spec: `docs/superpowers/specs/2026-12-19-dock-attention-design.md`; mockup: `docs/mockups/berth-dock-attention.html`.
+Status: built on 2026-12-19, shipped in 0.20.0, bench run on 2026-12-20; the bench cases are in `docs/recette/dock-attention.md`. Builds on ADR 0005 (the native taskbar hidden), ADR 0007 (the dock window) and ADR 0015 (a dock on every screen). Spec: `docs/superpowers/specs/2026-12-19-dock-attention-design.md`; mockup: `docs/mockups/berth-dock-attention.html`.
 
 ## Context
 
@@ -22,5 +22,7 @@ With the native taskbar hidden, two of its signals had no place left:
 ## Consequences
 
 - Windows does not send `HSHELL_FLASH` for every `FlashWindowEx`: on the bench the first flash just after the window lost the foreground sent none, the next ones did. Applications flash repeatedly, so the badge still comes, a flash late at worst.
+- Windows sends no `HSHELL_FLASH` for a window without a taskbar button: an owned dialog with `ShowInTaskbar` false flashed 8 times on the bench and the shell hook received nothing, so no badge. An owned dialog with its own button is credited to its main window.
+- A fullscreen window passing behind another still counts as fullscreen until it is closed, minimized or stops covering the screen (`berth_core::bar::Fullscreen`), so a badge brings the dock back only then.
 - A badge stays until its window comes in front, even after the application stopped flashing: the taskbar's orange button does the same.
 - The interim window's class name is undocumented. If Windows changes it, the prompt drops out of the dock again, as before this ADR; the probe (`--prompt`) is the way to see it.

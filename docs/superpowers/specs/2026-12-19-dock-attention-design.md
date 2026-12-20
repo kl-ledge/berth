@@ -1,6 +1,6 @@
 # Berth — demande d'attention dans le dock, et invite UAC en attente
 
-Date : 2026-12-19 · État : **construit le 2026-12-19 (ADR 0019).** Banc dans l'app à faire : `docs/recette/dock-attention.md`.
+Date : 2026-12-19 · État : **construit le 2026-12-19 (ADR 0019).** Banc dans l'app passé le 2026-12-20 sur la 0.20.0 installée : `docs/recette/dock-attention.md`.
 
 - Maquette : [`docs/mockups/berth-dock-attention.html`](../../mockups/berth-dock-attention.html) (sombre, clair, un autre accent, mouvement réduit).
 - Spec mère : [`2026-12-06-berth-shell-design.md`](2026-12-06-berth-shell-design.md), section « Dock ».
