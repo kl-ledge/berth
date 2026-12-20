@@ -1,0 +1,11 @@
+{
+  "version": "0.20.0",
+  "video": "0.20.0.webm",
+  "poster": 18,
+  "features": [
+    {
+      "title": "Le dock te prévient",
+      "text": "Quand une application demande ton attention, une pastille bat sur son icône et le dock masqué revient. Une demande d'administrateur (UAC) restée en arrière-plan apparaît dans le dock avec un bouclier : un clic l'ouvre, pour qu'une installation n'attende plus dans le vide."
+    }
+  ]
+}
