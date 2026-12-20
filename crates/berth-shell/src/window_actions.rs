@@ -18,6 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SW_MINIMIZE, SW_RESTORE, WM_CLOSE,
 };
 
+use crate::elevation_prompt::{is_elevation_prompt, open_elevation_prompt};
 use crate::focus::{foreground_window, give_foreground, window_process};
 use crate::fullscreen::class_name;
 use crate::log::log_line;
@@ -171,8 +172,14 @@ pub fn is_maximized(window: WindowHandle) -> bool {
 /// Windows gave it the foreground.
 ///
 /// Windows grants the foreground under the conditions documented on [`give_foreground`];
-/// otherwise the window's taskbar button flashes instead.
+/// otherwise the window's taskbar button flashes instead. The pending UAC prompt's
+/// window opens the prompt through [`open_elevation_prompt`] instead, the one way that
+/// works for it; the answer is then `true`.
 pub fn activate(window: WindowHandle) -> bool {
+    if is_elevation_prompt(window) {
+        open_elevation_prompt(window);
+        return true;
+    }
     if is_minimized(window) {
         show_async(window.hwnd(), SW_RESTORE);
     }

@@ -51,6 +51,9 @@
 //!
 //! With `--dock-events <seconds>`: prints each `WindowsChanged` while it opens an Explorer
 //! window on `%TEMP%\berth-lot3-test`, checks it is listed, then closes that window only.
+//!
+//! With `--prompt`: waits up to 60 s for a pending UAC prompt in the taskbar windows, then
+//! opens it as a click in the dock does (see `prompt.rs`). Answer the prompt.
 
 #[cfg(windows)]
 mod actions;
@@ -69,6 +72,8 @@ mod hide_taskbar;
 mod media;
 #[cfg(windows)]
 mod place;
+#[cfg(windows)]
+mod prompt;
 #[cfg(windows)]
 mod search;
 #[cfg(windows)]
@@ -109,6 +114,8 @@ fn main() -> std::io::Result<()> {
         place::window()
     } else if std::env::args().any(|arg| arg == "--place") {
         place::place()
+    } else if std::env::args().any(|arg| arg == "--prompt") {
+        prompt::run()
     } else if std::env::args().any(|arg| arg == "--media") {
         media::run()
     } else {

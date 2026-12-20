@@ -50,6 +50,8 @@ mod desktop_layer;
 #[cfg(windows)]
 mod drag;
 #[cfg(windows)]
+mod elevation_prompt;
+#[cfg(windows)]
 mod events;
 #[cfg(windows)]
 mod explorer;
@@ -170,6 +172,8 @@ pub use drag::{
     cursor_position, follow_cursor, is_window, monitor_at, primary_button_down,
     secondary_button_down,
 };
+#[cfg(windows)]
+pub use elevation_prompt::{consent_path, is_elevation_prompt, open_elevation_prompt};
 #[cfg(windows)]
 pub use events::{EventListener, MinRectQuery, MinRectSource, ShellEvent};
 #[cfg(windows)]

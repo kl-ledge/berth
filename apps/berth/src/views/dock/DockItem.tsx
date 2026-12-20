@@ -10,6 +10,8 @@ export interface StateIds {
   running: string;
   /** « au premier plan »: the app is in front. */
   active: string;
+  /** « demande votre attention »: a window of the app asks for attention. */
+  attention: string;
 }
 
 /** What a {@link DockItem} needs. */
@@ -54,7 +56,9 @@ function initial(name: string): string {
  * One slot of the dock. An app is a button named after it: left click brings it forward
  * (Shift asks a new instance, like the middle button); its icon grows with `size`, its
  * name shows above it on hover (shifted inward at the window's sides), and a mark under it tells it is open (grey dot) or in
- * front (coral line), which `aria-describedby` says in words. A user separator is a
+ * front (coral line), which `aria-describedby` says in words. A badge in the accent beats
+ * on the icon's corner while a window of the app asks for attention, said in words too;
+ * it lives inside the button, so it follows the magnified size. A user separator is a
  * button that removes itself; the automatic one is decoration.
  * @param props - See {@link DockItemProps}.
  * @returns The slot's element.
@@ -90,6 +94,7 @@ function DockApp({ app: item, size, image, states, tabIndex, offset, dragged, ti
   useTipClamp(button, tip);
   const click = (newInstance: boolean) => send("dock_click", intents.dockClick(item.key, newInstance));
   const state = item.active ? states.active : item.running ? states.running : undefined;
+  const described = [state, item.attention ? states.attention : undefined].filter(Boolean).join(" ") || undefined;
   return (
     <button
       ref={button}
@@ -97,7 +102,7 @@ function DockApp({ app: item, size, image, states, tabIndex, offset, dragged, ti
       className="dk"
       tabIndex={tabIndex}
       aria-label={item.name}
-      aria-describedby={state}
+      aria-describedby={described}
       data-on={item.active}
       data-slot={slotKey(item)}
       data-dragging={dragged || undefined}
@@ -124,6 +129,7 @@ function DockApp({ app: item, size, image, states, tabIndex, offset, dragged, ti
         </span>
       )}
       {item.running || item.active ? <span className="dot" aria-hidden="true" /> : null}
+      {item.attention ? <span className="badge" aria-hidden="true" /> : null}
     </button>
   );
 }

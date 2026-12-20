@@ -51,7 +51,11 @@ impl Core {
     /// [`Refusal::UnknownApp`] when pinning an app that is neither pinned nor
     /// running: its name and target are unknown. [`Refusal::FilesSlot`] when unpinning
     /// the file manager's slot: it goes through [`Core::set_files_in_dock`].
+    /// [`Refusal::ElevationPrompt`] when pinning the pending UAC prompt.
     pub fn dock_pin(&mut self, key: &AppKey, pinned: bool) -> Result<(), Refusal> {
+        if pinned {
+            self.refuse_prompt(key)?;
+        }
         match (self.pinned_at(key), pinned) {
             (Some(_), true) | (None, false) => {}
             (None, true) => {
@@ -95,7 +99,9 @@ impl Core {
     /// # Errors
     ///
     /// [`Refusal::UnknownApp`] when the app is neither pinned nor running.
+    /// [`Refusal::ElevationPrompt`] for the pending UAC prompt.
     pub fn dock_move(&mut self, key: &AppKey, to: usize) -> Result<(), Refusal> {
+        self.refuse_prompt(key)?;
         let moved = match self.pinned_at(key) {
             Some(i) => self.take_pinned(i),
             None => vec![self.running_entry(key).ok_or(Refusal::UnknownApp)?],
@@ -109,6 +115,14 @@ impl Core {
             .map_or(dock.len(), |(i, _)| i);
         dock.splice(at..at, moved);
         self.normalize_dock();
+        Ok(())
+    }
+
+    /// Refuses `key` when it is the pending UAC prompt's entry.
+    fn refuse_prompt(&self, key: &AppKey) -> Result<(), Refusal> {
+        if self.running.iter().any(|r| &r.key == key && r.prompt) {
+            return Err(Refusal::ElevationPrompt);
+        }
         Ok(())
     }
 

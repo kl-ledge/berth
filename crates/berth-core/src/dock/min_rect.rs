@@ -147,6 +147,8 @@ mod tests {
             active: false,
             separator_after: false,
             files: false,
+            attention: false,
+            prompt: false,
         }
     }
 

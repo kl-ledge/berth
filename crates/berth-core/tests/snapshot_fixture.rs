@@ -71,6 +71,8 @@ fn snapshot_matches_fixture() {
         target: "shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App".into(),
         icon_id: Some("icon-terminal".into()),
         windows: 1,
+        attention: false,
+        prompt: false,
     }]);
     core.set_active_key(Some(terminal));
     let got = serde_json::to_string_pretty(&core.snapshot()).unwrap() + "\n";

@@ -57,3 +57,13 @@ test("the mercedes settings are required, with a known session and well-formed c
   expect(isSnapshot(withMercedes({ session: "gone" }))).toBe(false);
   expect(isSnapshot(withMercedes({ cars: [{ fin: "F1" }] }))).toBe(false);
 });
+
+test("an app slot must say whether it asks for attention and whether it is the UAC prompt", () => {
+  for (const field of ["attention", "prompt"]) {
+    const snap = structuredClone(fixture) as { dock: { items: Record<string, unknown>[] } };
+    const app = snap.dock.items.find((i) => i.kind === "app")!;
+    expect(isSnapshot(snap)).toBe(true);
+    delete app[field];
+    expect(isSnapshot(snap)).toBe(false);
+  }
+});

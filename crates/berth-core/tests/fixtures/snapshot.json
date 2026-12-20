@@ -154,7 +154,9 @@
         "running": false,
         "active": false,
         "separatorAfter": true,
-        "files": false
+        "files": false,
+        "attention": false,
+        "prompt": false
       },
       {
         "kind": "separator",
@@ -170,7 +172,9 @@
         "running": false,
         "active": false,
         "separatorAfter": false,
-        "files": false
+        "files": false,
+        "attention": false,
+        "prompt": false
       },
       {
         "kind": "separator",
@@ -186,7 +190,9 @@
         "running": true,
         "active": true,
         "separatorAfter": false,
-        "files": false
+        "files": false,
+        "attention": false,
+        "prompt": false
       }
     ],
     "pct": 100,

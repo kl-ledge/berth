@@ -6,6 +6,7 @@ use super::*;
 use crate::bar::{Observation, WindowId};
 use crate::dock::DockScreens;
 use crate::layout::MonitorId;
+use crate::settings::DockHide;
 
 /// A core on the bench's two screens, the primary at 125 % with its work area reaching
 /// the bottom (the dock no longer reserves its strip).
@@ -222,4 +223,70 @@ fn a_reveal_on_a_screen_gone_fullscreen_does_not_hide_the_maximized_screen() {
         maximized_on: Some(id("primary")),
     });
     assert_eq!(c.dock_reveal(), watched("primary", false));
+}
+
+/// An app named `k` with one window, asking for attention or not, the UAC prompt or not.
+fn app(k: &str, attention: bool, prompt: bool) -> crate::dock::RunningApp {
+    crate::dock::RunningApp {
+        key: crate::dock::AppKey(k.into()),
+        name: k.into(),
+        target: String::new(),
+        icon_id: None,
+        windows: 1,
+        attention,
+        prompt,
+    }
+}
+
+#[test]
+fn attention_shows_a_dock_hidden_by_a_maximized_window() {
+    let mut c = bench();
+    maximized(&mut c, Some("primary"));
+    assert!(!c.dock_layouts()[0].visible);
+    c.set_running(vec![app("a", true, false)]);
+    assert!(c.dock_layouts()[0].visible);
+}
+
+#[test]
+fn attention_ending_hides_the_dock_again() {
+    let mut c = bench();
+    maximized(&mut c, Some("primary"));
+    c.set_running(vec![app("a", true, false)]);
+    assert!(c.dock_layouts()[0].visible);
+    c.set_running(vec![app("a", false, false)]);
+    assert!(!c.dock_layouts()[0].visible);
+}
+
+#[test]
+fn attention_shows_a_dock_always_hidden() {
+    let mut c = bench();
+    c.set_dock_hide(DockHide::Always);
+    assert!(!c.dock_layouts()[0].visible);
+    c.set_running(vec![app("a", true, false)]);
+    assert!(c.dock_layouts()[0].visible);
+}
+
+#[test]
+fn fullscreen_shows_the_dock_only_for_the_prompt() {
+    let fullscreen = |c: &mut Core| {
+        c.observe_window(Observation {
+            window: WindowId(7),
+            covers: Some(id("primary")),
+            maximized_on: None,
+        });
+    };
+    let mut c = bench();
+    fullscreen(&mut c);
+    c.set_running(vec![app("a", true, false)]);
+    assert!(!c.dock_layouts()[0].visible);
+    c.set_running(vec![app("p", true, true)]);
+    assert!(c.dock_layouts()[0].visible);
+
+    let mut c = bench_all();
+    fullscreen(&mut c);
+    c.set_running(vec![app("a", true, false)]);
+    let visible: Vec<_> = c.dock_layouts().iter().map(|p| p.visible).collect();
+    assert_eq!(visible, [false, true]);
+    c.set_running(vec![app("p", true, true)]);
+    assert!(c.dock_layouts().iter().all(|p| p.visible));
 }

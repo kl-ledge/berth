@@ -315,6 +315,10 @@ export type DockItemView =
       separatorAfter: boolean;
       /** Whether this is the Files slot, which cannot be unpinned. */
       files: boolean;
+      /** Whether a window of the app asks for attention. */
+      attention: boolean;
+      /** Whether this is the pending UAC prompt, not an app. */
+      prompt: boolean;
     }
   | {
       kind: "separator";

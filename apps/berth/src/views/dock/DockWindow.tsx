@@ -129,7 +129,7 @@ export function DockWindow() {
   if (!snapshot) return null;
 
   const { magnify } = snapshot.dock;
-  const states = { running: `${describe}-running`, active: `${describe}-active` };
+  const states = { running: `${describe}-running`, active: `${describe}-active`, attention: `${describe}-attention` };
   const focusable = items.filter((item) => item.kind === "app" || (item.removable && item.after !== null));
   const stop = focusable.some((item) => slotKey(item) === focused) ? focused : focusable[0] && slotKey(focusable[0]);
 
@@ -227,6 +227,9 @@ export function DockWindow() {
       </div>
       <span id={states.running} hidden>
         ouverte
+      </span>
+      <span id={states.attention} hidden>
+        demande votre attention
       </span>
       <span id={states.active} hidden>
         au premier plan

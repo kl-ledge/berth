@@ -23,11 +23,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::com::Apartment;
+use crate::elevation_prompt::{is_elevation_prompt, shield_icon_png};
 use crate::image::icon_png;
 use crate::process::image_path;
 use crate::remote_app::{self, is_remote_app_host};
-use crate::WindowHandle;
+use crate::{WindowHandle, DOCK_ICON_PX};
 pub(crate) use version::executable_name;
+
+/// The name of a pending UAC prompt whose window has no title: Windows' own.
+const PROMPT_NAME: &str = "Contrôle de compte d'utilisateur";
 
 /// The application that owns a window.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,10 +42,11 @@ pub struct AppInfo {
     /// name without extension (a name that repeats the file name does not count); for a
     /// Store application hosted by `ApplicationFrameHost.exe`, the window's title; for a
     /// remote application shown by the Remote Desktop client (WSLg), the name of its Start
-    /// menu entry, else the one its window's title ends with.
+    /// menu entry, else the one its window's title ends with; for a pending UAC prompt,
+    /// its window's title (« … demande votre autorisation »).
     pub name: String,
-    /// The executable's large icon as PNG, or the remote application's; `None` when
-    /// Windows gives none.
+    /// The executable's large icon as PNG, or the remote application's, or Windows' shield
+    /// for a pending UAC prompt; `None` when Windows gives none.
     pub icon_png: Option<Vec<u8>>,
 }
 
@@ -54,6 +59,14 @@ pub fn app_info(window: WindowHandle) -> Option<AppInfo> {
     unsafe { GetWindowThreadProcessId(window.hwnd(), Some(&mut pid)) };
     if pid == 0 {
         return None;
+    }
+    // Before the executable, which Windows does not reveal for this SYSTEM window.
+    if is_elevation_prompt(window) {
+        return Some(AppInfo {
+            pid,
+            name: window_title(window).unwrap_or_else(|| PROMPT_NAME.to_owned()),
+            icon_png: shield_icon_png(DOCK_ICON_PX),
+        });
     }
     let path = image_path(pid)?;
     if is_remote_app_host(&path) {
@@ -186,6 +199,54 @@ mod tests {
         assert_eq!(info.name, executable_name(&exe));
         assert!(info.icon_png.is_some_and(|png| png.starts_with(b"\x89PNG")));
         frozen.join().unwrap();
+    }
+
+    #[test]
+    fn the_prompt_is_named_by_its_title_with_the_shield() {
+        use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{DefWindowProcW, RegisterClassW, WNDCLASSW};
+
+        extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+            // SAFETY: forwards the arguments Windows gave unchanged.
+            unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+        }
+        crate::init_dpi_awareness();
+        let class = w!("$$$Secure UAP Dummy Window Class For Interim Dialog");
+        let wc = WNDCLASSW {
+            lpfnWndProc: Some(proc),
+            lpszClassName: class,
+            ..Default::default()
+        };
+        // SAFETY: `wc` names a static class string and the default procedure; registering
+        // it again in a later test of this process fails harmlessly.
+        unsafe { RegisterClassW(&wc) };
+        // SAFETY: a never-shown popup of the class registered above, destroyed below.
+        let hwnd = unsafe {
+            CreateWindowExW(
+                Default::default(),
+                class,
+                w!("Programme demande votre autorisation"),
+                WS_POPUP,
+                0,
+                0,
+                10,
+                10,
+                None,
+                None,
+                None,
+                None,
+            )
+        }
+        .unwrap();
+        let info = app_info(WindowHandle(hwnd.0 as isize));
+        // SAFETY: created on this thread.
+        let _ = unsafe { DestroyWindow(hwnd) };
+        let info = info.expect("info");
+        assert_eq!(info.name, "Programme demande votre autorisation");
+        assert_eq!(
+            info.icon_png,
+            crate::elevation_prompt::shield_icon_png(DOCK_ICON_PX)
+        );
     }
 
     #[test]

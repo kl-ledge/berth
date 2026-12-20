@@ -199,3 +199,15 @@ test("a right click during a drag opens no menu", async () => {
   fireEvent.contextMenu(notepad);
   expect(sent()).toEqual([]);
 });
+
+test("the pending UAC prompt cannot be dragged", async () => {
+  fake.dock = {
+    ...fake.dock,
+    items: fake.dock.items.map((item) => (item.kind === "app" && item.key === TERMINAL ? { ...item, prompt: true, attention: true } : item)),
+  };
+  const { terminal } = await dock();
+  drag(terminal, 262, 200, 160);
+  expect(terminal.dataset.dragging).toBeUndefined();
+  fireEvent.pointerUp(terminal, { button: 0, pointerId: 1, clientX: 160, clientY: 30 });
+  expect(sent()).toEqual([]);
+});

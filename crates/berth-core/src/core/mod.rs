@@ -114,6 +114,9 @@ pub enum Refusal {
     /// A colour is not `#rrggbb`.
     #[error("not a #rrggbb colour")]
     BadColour,
+    /// The pending UAC prompt is listed in the dock, not an app to pin or move.
+    #[error("the elevation prompt is not an app")]
+    ElevationPrompt,
 }
 
 /// The state holder views render from and send intents to.

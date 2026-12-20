@@ -24,6 +24,8 @@ fn open(k: &str) -> RunningApp {
         target: format!("C:\\{k}.exe"),
         icon_id: None,
         windows: 1,
+        attention: false,
+        prompt: false,
     }
 }
 
@@ -386,4 +388,65 @@ fn pinned_targets_include_the_slot() {
             (key("a"), "C:\\a.exe".to_owned())
         ]
     );
+}
+
+/// The one app slot of `k`.
+fn slot(c: &Core, k: &str) -> DockItemView {
+    let mut slots = c
+        .snapshot()
+        .dock
+        .items
+        .into_iter()
+        .filter(|i| matches!(i, DockItemView::App { key: kk, .. } if kk == &key(k)));
+    let one = slots.next().expect("a slot");
+    assert!(slots.next().is_none(), "one slot only");
+    one
+}
+
+#[test]
+fn a_pinned_app_carries_the_attention_of_its_running_entry() {
+    let mut c = core(vec![entry("a")], &[]);
+    assert!(matches!(
+        slot(&c, "a"),
+        DockItemView::App {
+            attention: false,
+            prompt: false,
+            ..
+        }
+    ));
+    c.set_running(vec![RunningApp {
+        attention: true,
+        ..open("a")
+    }]);
+    assert!(matches!(
+        slot(&c, "a"),
+        DockItemView::App {
+            attention: true,
+            prompt: false,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn the_prompt_cannot_be_pinned_or_moved() {
+    let mut c = core(vec![entry("a")], &[]);
+    c.set_running(vec![RunningApp {
+        prompt: true,
+        attention: true,
+        ..open("p")
+    }]);
+    assert_eq!(c.dock_pin(&key("p"), true), Err(Refusal::ElevationPrompt));
+    assert_eq!(c.dock_move(&key("p"), 0), Err(Refusal::ElevationPrompt));
+    assert_eq!(dock(&c), [entry("a")]);
+    assert!(matches!(
+        slot(&c, "p"),
+        DockItemView::App {
+            pinned: false,
+            running: true,
+            attention: true,
+            prompt: true,
+            ..
+        }
+    ));
 }

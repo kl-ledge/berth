@@ -10,7 +10,7 @@ use berth_core::files::FileAction;
 use berth_shell::{TaskWindow, WindowAction, WindowHandle};
 use tauri::{AppHandle, Manager};
 
-use super::{app_key, Group, RunningState};
+use super::{app_key, is_prompt_key, Group, RunningState};
 use crate::app::Shared;
 use crate::files;
 use crate::foreground::{ActivateRefusal, AppWindowItem};
@@ -57,6 +57,28 @@ pub(super) fn decide(windows: &[WindowHandle], front: Option<Front>, new_instanc
     }
 }
 
+/// The click on the pending UAC prompt with `windows` (topmost first): bring the topmost
+/// forward, which opens the prompt on the secure desktop; never a launch nor a minimize.
+/// `None` without a window.
+pub(super) fn decide_prompt(windows: &[WindowHandle]) -> Option<Click> {
+    windows.first().map(|&top| Click::Activate(top))
+}
+
+/// The click on an app with `windows`: [`decide_prompt`] for the pending UAC prompt,
+/// else [`decide`]. `None` when there is nothing to do.
+pub(super) fn choose(
+    prompt: bool,
+    windows: &[WindowHandle],
+    front: Option<Front>,
+    new_instance: bool,
+) -> Option<Click> {
+    if prompt {
+        decide_prompt(windows)
+    } else {
+        Some(decide(windows, front, new_instance))
+    }
+}
+
 /// The key of the application whose window is `front`, if it has one in `groups`.
 pub(super) fn active_key(groups: &[Group], front: Option<WindowHandle>) -> Option<AppKey> {
     let front = front?;
@@ -73,7 +95,7 @@ fn windows_of(key: &AppKey) -> Vec<TaskWindow> {
     windows
 }
 
-/// Launches, brings forward or minimizes the application `key`, as [`decide`] chooses.
+/// Launches, brings forward or minimizes the application `key`, as [`choose`] decides.
 /// The Files slot launches through [`files::open`], with its Explorer fallback. A launch
 /// the shell refuses is logged.
 ///
@@ -92,7 +114,10 @@ pub fn click(app: &AppHandle, key: &AppKey, new_instance: bool) -> Result<(), Re
         window,
         minimized: berth_shell::is_minimized(window),
     });
-    match decide(&windows, front, new_instance) {
+    let Some(choice) = choose(is_prompt_key(key), &windows, front, new_instance) else {
+        return Ok(());
+    };
+    match choice {
         Click::Launch if is_files => {
             if let Err(e) = files::open(app, FileAction::Launch) {
                 log::line(&format!("dock: launch the file manager: {e}"));
@@ -122,9 +147,23 @@ pub struct ListedWindow {
     pub current: bool,
 }
 
-/// The titled windows of the application `key`, topmost first.
+/// The titled windows of the application `key`, topmost first. The pending UAC prompt's
+/// window, whose process Windows does not reveal, is titled by [`berth_shell::app_info`].
 fn titled_windows(key: &AppKey) -> Vec<ListedWindow> {
     let windows = windows_of(key);
+    if is_prompt_key(key) {
+        let front = berth_shell::foreground_window();
+        return windows
+            .iter()
+            .filter_map(|w| {
+                Some(ListedWindow {
+                    window: w.window,
+                    title: berth_shell::app_info(w.window)?.name,
+                    current: front == Some(w.window),
+                })
+            })
+            .collect();
+    }
     let mut pids: Vec<u32> = windows.iter().map(|w| w.pid).collect();
     pids.sort_unstable();
     pids.dedup();
@@ -223,8 +262,13 @@ pub fn listed_window(app: &AppHandle, id: u32) -> Result<WindowHandle, ActivateR
 }
 
 /// Asks every window of the application `key` to close (`WM_CLOSE`, posted: the
-/// application may ask to save first).
+/// application may ask to save first). Refused for the pending UAC prompt, which is
+/// answered, not closed.
 pub fn close(key: &AppKey) {
+    if is_prompt_key(key) {
+        log::line("dock: close refused for the elevation prompt");
+        return;
+    }
     for w in windows_of(key) {
         berth_shell::act(w.window, WindowAction::Close);
     }

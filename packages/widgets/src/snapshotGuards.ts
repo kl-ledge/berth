@@ -175,7 +175,9 @@ function isDockItem(value: unknown): value is DockItemView {
         typeof value.running === "boolean" &&
         typeof value.active === "boolean" &&
         typeof value.separatorAfter === "boolean" &&
-        typeof value.files === "boolean"
+        typeof value.files === "boolean" &&
+        typeof value.attention === "boolean" &&
+        typeof value.prompt === "boolean"
       );
     case "separator":
       return typeof value.removable === "boolean" && isNullableString(value.after);
