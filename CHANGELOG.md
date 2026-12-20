@@ -2,6 +2,16 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.20.0 - 2026-12-20
+
+### Features
+
+- show apps asking for attention and the pending UAC prompt in the dock (#137)
+
+### Other
+
+- what's new for v0.20.0 (#138)
+
 ## 0.19.1 - 2026-12-19
 
 ### Fixes
