@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
 import type { AppWindowItem } from "../../lib/ipc";
@@ -138,8 +138,17 @@ const READS = new Set(["get_snapshot", "bar_glass", "popup_glass", "app_maximize
 export const sentBy = (invoke: Mock) => invoke.mock.calls.filter((call) => !READS.has(call[0] as string));
 
 /**
+ * Waits one turn of the event loop inside `act`. A commit that follows an awaited reply
+ * runs its effects (listeners, requests) in a later task; a test that goes on as soon as
+ * the DOM shows can otherwise act before them.
+ */
+export async function settle(): Promise<void> {
+  await act(() => new Promise<void>((done) => setTimeout(done, 0)));
+}
+
+/**
  * Renders the bar of {@link MONITOR} (unless the address already names a monitor) and
- * waits for its first snapshot.
+ * waits for its first snapshot and the effects it starts.
  * @returns The render result.
  */
 export async function renderBar() {
@@ -148,6 +157,7 @@ export async function renderBar() {
   }
   const view = render(<BarWindow />);
   await screen.findByRole("button", { name: "Menu Berth" });
+  await settle();
   return view;
 }
 

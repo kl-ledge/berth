@@ -1,7 +1,7 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { expect } from "vitest";
 import type { PanelTarget } from "../../lib/snapshot";
-import { MONITOR } from "../bar/testing";
+import { MONITOR, settle } from "../bar/testing";
 import { PanelWindow, type PanelOpening } from "./PanelWindow";
 
 /** A payload handler of a mocked Tauri listener. */
@@ -28,7 +28,8 @@ export function openingOf(target: PanelTarget, focusFirst = false): PanelOpening
 }
 
 /**
- * Renders the panel window on its first opening, `target`, and waits for its card.
+ * Renders the panel window on its first opening, `target`, and waits for its card and
+ * the effects it starts.
  * @param target - What the first opening draws.
  * @param focusFirst - Whether the first item takes the focus.
  * @returns The render result and the opening.
@@ -37,6 +38,7 @@ export async function renderPanel(target: PanelTarget, focusFirst = false) {
   const opening = openingOf(target, focusFirst);
   const view = render(<PanelWindow opening={opening} />);
   await waitFor(() => expect(document.querySelector(".berth-panel")).not.toBeNull());
+  await settle();
   return { ...view, opening };
 }
 

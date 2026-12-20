@@ -116,7 +116,7 @@ export function ThickSlider({ label, labelId, describedBy, value, disabled, icon
   const hold = () => setHeld(true);
   const onPointerDown = (event: PointerEvent<HTMLInputElement>) => {
     // Captured, the release reaches the input even when the pointer leaves the panel
-    // mid-drag; jsdom has no pointer capture.
+    // mid-drag.
     event.currentTarget.setPointerCapture?.(event.pointerId);
     hold();
   };

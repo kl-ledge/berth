@@ -1,9 +1,10 @@
 /**
- * Vitest setup: jsdom has no `matchMedia`, which every window root now asks for to follow
- * the system theme. A dark system, never changing, stands in; a test that needs another
+ * Vitest setup: every window root asks `matchMedia` for the system theme and motion. A
+ * dark system, never changing, stands in, even where jsdom has its own (31.1 and later),
+ * so that no test depends on what jsdom's queries answer; a test that needs another
  * stubs its own.
  */
-if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
+if (typeof window !== "undefined") {
   window.matchMedia = (query: string) =>
     ({
       matches: false,
