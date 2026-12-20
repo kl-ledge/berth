@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Quoi de neuf 0.20.0 : le dock te prévient</title>
+<!-- One 1280×720 scene of the « Quoi de neuf » video for Berth 0.20.0. `render(t)` draws the frame at t seconds;
+     tools/render/whats-new.cjs steps it at 30 fps. The dock follows apps/berth/src/views/dock/dock.css and the
+     mockup docs/mockups/berth-dock-attention.html (32 px icons, 12 px gap, shell padding 0 16 13, 10 px badge
+     beating 1 → 1.35 → 1 in 1.1 s), drawn at 1.75× so it reads in the window. Fictional apps and data only.
+     The render server provides /fonts.css (Geist from the built app). -->
+<link rel="stylesheet" href="/fonts.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden}
+body{font:13px/20px Geist,system-ui,sans-serif}
+/* Berth surfaces, dark, as in the 0.19.0 scene. */
+.D{--c:#2c2924;--pane:#221f1b;--raise:#35312d;--i:#f3eee6;--i2:#a09a93;--l:#f3eee617;--l2:#f3eee62b;--coral:#f27a63;--coral-ink:#250e0a;--drop:0 20px 40px -12px rgba(0,0,0,.7);background:linear-gradient(150deg,#1d2430,#3a2a2c)}
+.screen{position:absolute;inset:0;color:var(--i)}
+.stage{position:absolute;inset:0}
+/* The top bar, as in the 0.19.0 scene. */
+.topbar{position:absolute;left:16px;right:16px;top:14px;z-index:2}
+.bar{position:relative;width:100%;height:36px;padding:0 8px;display:flex;align-items:center;justify-content:space-between;background:var(--c);color:var(--i);border:1px solid var(--l2);border-radius:12px;font:14px/20px Geist,system-ui,sans-serif;white-space:nowrap}
+.grp2{display:flex;align-items:center;gap:2px;min-width:0}
+.bb{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:8px;white-space:nowrap}
+/* A maximized window under the bar: a plain frame, fictional content. */
+.win{position:absolute;left:0;right:0;top:64px;bottom:0;background:#191714;border-top:1px solid var(--l2);display:flex;flex-direction:column}
+.wt{height:36px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 16px;background:#211e1a;color:var(--i2);font-size:13px}
+.wt b{color:var(--i);font-weight:500}
+.wc{display:flex;gap:2px}.wc span{width:40px;height:28px;display:grid;place-items:center;color:var(--i2);font-size:14px}
+.wb{flex:1;position:relative;overflow:hidden}
+.doc{padding:34px 120px;font-size:17px;line-height:30px;color:#d9d3ca}
+.doc h2{margin:0 0 14px;font-size:24px;line-height:32px;font-weight:600;color:var(--i)}
+.doc p{margin:0 0 10px}
+.chat{padding:28px 120px;display:flex;flex-direction:column;gap:12px;font-size:16px;line-height:22px}
+.msg{max-width:520px;padding:10px 14px;border-radius:14px;background:var(--raise)}
+.msg.me{align-self:flex-end;background:color-mix(in oklab,var(--coral) 22%,var(--raise))}
+.msg small{display:block;color:var(--i2);font-size:12px;line-height:16px;margin-bottom:2px}
+.term{padding:24px 28px;font:16px/26px ui-monospace,"Cascadia Mono",Consolas,monospace;color:#d7d2c9;background:#0e0d0c;height:100%}
+.term .p{color:#8fbf8a}
+.film{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 40%,#3d5a6e 0%,#1b2733 45%,#0b0f14 100%)}
+.film::after{content:"";position:absolute;left:0;right:0;bottom:0;height:160px;background:linear-gradient(transparent,rgba(0,0,0,.55))}
+/* The dock, as dock.css draws it in opaque. */
+.dockwrap{position:absolute;left:50%;bottom:18px;z-index:4;transform-origin:bottom center}
+.shell{display:flex;align-items:flex-end;gap:12px;height:58px;padding:0 16px 13px;border-radius:22px;background:var(--c);box-shadow:0 0 0 1px var(--l2),0 14px 34px -12px rgba(0,0,0,.75);color:var(--i)}
+.dk{position:relative;width:32px;height:32px;flex:none}
+.g{width:100%;height:100%;border-radius:24%;display:flex;align-items:center;justify-content:center;font:600 14px Geist,system-ui,sans-serif;color:#fff}
+.dot{position:absolute;left:50%;bottom:-9px;width:4px;height:4px;margin-left:-2px;border-radius:2px;background:var(--coral)}
+.dot.on{width:12px;height:3px;margin-left:-6px}
+.sp{width:9px;height:30px;margin-bottom:1px;background:linear-gradient(var(--l2),var(--l2)) center/1px 100% no-repeat}
+.tip{position:absolute;left:50%;top:-34px;transform:translateX(-50%);padding:2px 10px;border-radius:8px;background:var(--c);box-shadow:0 0 0 1px var(--l2);font-size:12px;line-height:18px;font-weight:500;white-space:nowrap;color:var(--i)}
+.badge{position:absolute;right:-4px;top:-4px;z-index:1;width:10px;height:10px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 2px var(--c)}
+/* The prompt, opened on the secure desktop: a plain card, not a copy of Windows' dialog. */
+.veil{position:absolute;inset:0;z-index:6;background:rgba(6,8,12,.72);display:grid;place-items:center}
+.prompt{width:470px;padding:24px 26px 20px;border-radius:16px;background:var(--pane);border:1px solid var(--l2);box-shadow:var(--drop);color:var(--i)}
+.prompt .h{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.prompt .h b{display:block;font-size:18px;line-height:24px;font-weight:600}
+.prompt .h span span{display:block;color:var(--i2);font-size:14px;line-height:20px}
+.prompt p{margin:0 0 18px;color:var(--i2);font-size:14px;line-height:20px}
+.btns{display:flex;gap:10px;justify-content:flex-end}
+.btn{min-width:96px;text-align:center;padding:7px 14px;border-radius:9px;font-weight:600;font-size:14px;line-height:20px;border:1px solid var(--l2);background:var(--raise)}
+.btn.yes{background:var(--coral);border-color:var(--coral);color:var(--coral-ink)}
+.caption{position:absolute;left:0;right:0;bottom:196px;text-align:center;font-size:26px;line-height:34px;font-weight:500;color:var(--i);z-index:7}
+.caption span{display:inline-block;padding:10px 22px;border-radius:14px;background:color-mix(in oklab,var(--c) 88%,transparent);border:1px solid var(--l2);box-shadow:var(--drop)}
+.title{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px}
+.title small{font-size:20px;color:var(--coral);font-weight:600;letter-spacing:.01em}
+.title h1{margin:0;font-size:64px;line-height:1.05;font-weight:600;letter-spacing:-.03em;color:var(--i)}
+.title p{margin:0;font-size:24px;line-height:32px;color:var(--i2)}
+.title .path{font-size:30px;color:var(--i);font-weight:600}
+.cursor{position:absolute;width:22px;height:22px;pointer-events:none;z-index:9;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.ring{position:absolute;border:3px solid var(--coral);border-radius:50%;pointer-events:none;z-index:9}
+</style></head><body class="D">
+<div class="screen" id="screen"></div>
+<script>
+const CURSOR='<svg class="cursor" viewBox="0 0 24 24" style="left:LEFTpx;top:TOPpx"><path d="M3 2l7 19 2.6-7.6L20 11z" fill="#fff" stroke="#14090C" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+// Windows' stock shield, as the dock draws it for the pending prompt (mockup berth-dock-attention.html).
+const SHIELD=(s=32)=>`<svg viewBox="0 0 32 32" width="${s}" height="${s}" aria-hidden="true" style="flex:none"><path d="M16 2 4 6.5v8.2C4 22.3 9.1 28.4 16 30c6.9-1.6 12-7.7 12-15.3V6.5z" fill="#1f6fd6"/><path d="M16 2l12 4.5V16H16z" fill="#f0c419"/><path d="M4 16h12v14C9.3 28.6 4.4 23.2 4 16z" fill="#f0b400"/></svg>`;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const span=(t,a,b)=>ease((t-a)/(b-a));
+const fade=(t,a,b,f=.45)=>Math.min(clamp((t-a)/f),clamp((b-t)/f));
+const lerp=(a,b,x)=>a+(b-a)*x;
+const path=(t,a,b,from,to)=>[lerp(from[0],to[0],span(t,a,b)),lerp(from[1],to[1],span(t,a,b))];
+
+// Timeline, in seconds.
+const T={title:[0,3.2],attn:[3.2,11.6],uac:[11.6,24.6],full:[24.6,29.4],end:[29.4,32.8]};
+const DURATION=32.8;
+const SCALE=1.75;     // The dock drawn larger than its 32 px icons, to read in a 1280×720 video.
+const SLIDE=.32;      // The dock's slide in and out.
+// Beats of the story.
+const FLASH=4.8;          // Messagerie flashes: the dock comes back, its badge beats.
+const CLICK_MSG=9.3;      // A click on Messagerie: its window in front, the badge goes, the dock hides.
+const AWAY=13.8;          // The terminal asked for elevation; the person moved to Notes.
+const PROMPT=15.2;        // The pending prompt's entry joins the dock.
+const CLICK_SHIELD=19.0;  // A click on the shield opens the prompt.
+const CLICK_YES=21.8;     // « Oui »: the prompt is answered, the entry leaves.
+const PROMPT_FULL=26.0;   // Over a fullscreen film, the pending prompt still brings the dock back.
+
+// The dock's slots: pinned apps, the separator, then running apps (fictional, drawn as initials).
+const APPS=[{id:'notes',l:'N',bg:'#e0b33a',fg:'#4a3300'},{id:'term',l:'>_',bg:'#2b2b2b',fg:'#f3eee6'},{id:'web',l:'W',bg:'#3c7dd9'}];
+const RUNNING=[{id:'msg',l:'M',bg:'#3f9b8f'},{id:'music',l:'♪',bg:'#b0567e'}];
+function beat(t,from){const k=((t-from)%1.1)/1.1;return 1+.35*(.5-.5*Math.cos(2*Math.PI*k));}
+function dock(t,{front,attn,prompt,tip,full}){
+  const slot=(a,open)=>`<div class="dk" id="dk-${a.id}">${attn===a.id?`<span class="badge" style="transform:scale(${beat(t,FLASH)})"></span>`:''}<div class="g" style="background:${a.bg};color:${a.fg||'#fff'}">${a.l}</div>${open?`<span class="dot ${front===a.id?'on':''}"></span>`:''}</div>`;
+  const shield=prompt?`<div class="dk" id="dk-prompt" style="opacity:${prompt}"><span class="badge" style="transform:scale(${beat(t,full?PROMPT_FULL:PROMPT)})"></span><div class="g">${SHIELD()}</div><span class="dot"></span>${tip?`<span class="tip" style="opacity:${tip}">Interpréteur de commandes Windows demande votre autorisation</span>`:''}</div>`:'';
+  return `<div class="shell">${slot(APPS[0],true)}${slot(APPS[1],true)}${slot(APPS[2],false)}<div class="sp"></div>${RUNNING.map(a=>slot(a,true)).join('')}${shield}</div>`;
+}
+// 0 hidden, 1 shown: the slide below the screen's edge.
+function dockAt(shown,html){const y=(1-shown)*(58*SCALE+18+40);return `<div class="dockwrap" style="transform:translateX(-50%) translateY(${y}px) scale(${SCALE})">${html}</div>`;}
+const slideIn=(t,a)=>span(t,a,a+SLIDE);
+const slideOut=(t,a)=>1-span(t,a,a+SLIDE);
+
+const BAR=`<div class="topbar"><div class="bar"><span class="grp2"><span class="bb" style="font-weight:600">Berth</span><span class="bb">Explorateur</span></span><span class="grp2"><span class="bb">Processeur 8 %</span></span><span class="grp2"><span class="bb" style="color:var(--i2)">FR</span><span class="bb">14:05</span></span></div></div>`;
+const frame=(title,app,body)=>`<div class="win"><div class="wt"><span><b>${title}</b> — ${app}</span><span class="wc"><span>–</span><span>□</span><span>✕</span></span></div><div class="wb">${body}</div></div>`;
+const NOTES=frame('Idées pour le week-end','Notes',`<div class="doc"><h2>Idées pour le week-end</h2><p>Samedi matin : marché, puis vélo le long du canal.</p><p>Réserver une table pour dimanche midi, quatre personnes.</p><p>Finir le puzzle de 1 000 pièces (il reste le ciel).</p><p>Rapporter les livres à la médiathèque avant mardi.</p></div>`);
+const CHAT=frame('Léa','Messagerie',`<div class="chat"><div class="msg"><small>Léa · 13:58</small>Tu as vu le plan pour samedi ?</div><div class="msg"><small>Léa · 14:04</small>On se retrouve au marché à 10 h ?</div><div class="msg me"><small>Moi · 14:05</small>Parfait, j'y serai !</div></div>`);
+function TERM(t){
+  const typed='wsl --update'.slice(0,Math.floor(clamp((t-11.9)/.9)*12));
+  const done=t>=22.4;
+  return frame('Terminal','Terminal',`<div class="term"><div><span class="p">PS C:\\Users\\alex&gt;</span> ${typed}${t<12.9?'<span style="opacity:.8">▌</span>':''}</div>${t>=13.1?'<div>Vérification des mises à jour…</div><div>Installation : Sous-système Windows pour Linux</div>':''}${done?'<div>La mise à jour est terminée.</div><div><span class="p">PS C:\\Users\\alex&gt;</span> ▌</div>':''}</div>`);
+}
+
+function caption(t){
+  const items=[[[T.attn[0]+.3,8.6],"Une app demande ton attention : le dock revient, une pastille bat sur son icône."],
+               [[8.6,T.attn[1]],"Un clic l'amène devant : la pastille s'en va, le dock se cache."],
+               [[11.9,AWAY],"Une installation demande les droits d'administrateur…"],
+               [[AWAY,16.4],"…mais tu es ailleurs : Windows ne montre pas l'invite."],
+               [[16.4,19.6],"Le dock la montre, avec un bouclier."],
+               [[19.6,T.uac[1]],"Un clic l'ouvre : plus d'installation qui attend dans le vide."],
+               [[T.full[0]+.2,T.full[1]],"En plein écran, seule l'invite UAC fait revenir le dock."]];
+  return items.map(([[a,b],s])=>{const o=fade(t,a+.2,b-.1);return o>0?`<div class="caption" style="opacity:${o}"><span>${s}</span></div>`:'';}).join('');
+}
+function ring(t,at,p){if(!p)return'';const k=(t-at)/.4;if(k<0||k>1)return'';const r=8+18*k;return`<span class="ring" style="left:${p[0]-r}px;top:${p[1]-r}px;width:${2*r}px;height:${2*r}px;opacity:${1-k}"></span>`;}
+function center(id,dx=0,dy=0){const e=document.getElementById(id);if(!e)return null;const r=e.getBoundingClientRect();return[r.left+r.width/2+dx,r.top+r.height/2+dy];}
+const REST=[1010,470];
+
+// What the stage shows at t: the window in front and the dock's state.
+function state(t){
+  if(t<T.attn[1]){
+    const msgFront=t>=CLICK_MSG+.1;
+    return {win:msgFront?CHAT:NOTES,front:msgFront?'msg':'notes',attn:msgFront?null:t>=FLASH?'msg':null,
+            shown:t<FLASH?0:t<CLICK_MSG+.6?slideIn(t,FLASH):slideOut(t,CLICK_MSG+.6)};
+  }
+  if(t<T.uac[1]){
+    const away=t>=AWAY&&t<22.3,answered=t>=CLICK_YES+.15;
+    const win=away?(t<AWAY+.35?(t-AWAY<.17?TERM(t):NOTES):NOTES):TERM(t);
+    return {win,front:away?'notes':'term',attn:null,prompt:t<PROMPT?0:answered?1-clamp((t-CLICK_YES-.15)/.2):clamp((t-PROMPT)/.2),
+            tip:fade(t,17.3,CLICK_SHIELD+.1,.2),
+            shown:t<PROMPT?0:t<CLICK_YES+.5?slideIn(t,PROMPT):slideOut(t,CLICK_YES+.5),
+            veil:t>=CLICK_SHIELD+.1&&t<CLICK_YES+.3?Math.min(clamp((t-CLICK_SHIELD-.1)/.3),clamp((CLICK_YES+.3-t)/.25)):0};
+  }
+  return {full:true,attn:null,front:null,prompt:t>=PROMPT_FULL?1:0,shown:t<PROMPT_FULL?0:slideIn(t,PROMPT_FULL)};
+}
+
+function render(t){
+  const s=document.getElementById('screen');
+  if(t<T.title[1]){
+    const o=fade(t,0,T.title[1],.6);
+    s.innerHTML=`<div class="title" style="opacity:${o};transform:translateY(${(1-span(t,0,.9))*12}px)"><small>Nouveau dans Berth 0.20.0</small><h1>Le dock te prévient</h1><p>Quand une app t'appelle, ou quand Windows attend ton accord.</p></div>`;
+    return;
+  }
+  if(t>=T.end[0]){
+    const o=fade(t,T.end[0],DURATION+1,.6);
+    s.innerHTML=`<div class="title" style="opacity:${o}"><p>Pour commencer</p><div class="path">Rien à régler</div><p>La pastille prend ta couleur d'accent.</p></div>`;
+    return;
+  }
+  const st=state(t);
+  const o=Math.min(clamp((t-T.title[1])/.5),clamp((T.end[0]-t)/.5));
+  // The cut to the fullscreen film: a short dip.
+  const cut=st.full?clamp((t-T.full[0])/.4):1;
+  const body=st.full
+    ?`<div class="film" style="opacity:${cut}"></div>`
+    :`${BAR}${st.win}`;
+  const veil=st.veil?`<div class="veil" style="opacity:${st.veil}"><div class="prompt" style="transform:scale(${.96+.04*st.veil})"><div class="h">${SHIELD(40)}<span><b>Interpréteur de commandes Windows</b><span>demande votre autorisation</span></span></div><p>Autoriser cette application à apporter des modifications à votre appareil ?</p><div class="btns"><span class="btn yes" id="yes">Oui</span><span class="btn">Non</span></div></div></div>`:'';
+  s.innerHTML=`<div class="stage" style="opacity:${o}">${body}${st.shown>0?dockAt(st.shown,dock(t,st)):''}${veil}${caption(t)}<div id="fx" style="position:absolute;inset:0;z-index:9"></div></div>`;
+  // Cursor and rings, placed on the rendered layout.
+  const msg=center('dk-msg',2,4),shield=center('dk-prompt',2,4),yes=center('yes',4,2);
+  let c=null;
+  if(t>=7.9&&t<8.8)c=path(t,7.9,8.8,REST,msg);
+  else if(t>=8.8&&t<9.9)c=msg;
+  else if(t>=9.9&&t<10.8)c=path(t,9.9,10.8,msg||REST,REST);
+  else if(t>=16.4&&t<17.3)c=path(t,16.4,17.3,REST,shield||REST);
+  else if(t>=17.3&&t<CLICK_SHIELD+.1)c=shield;
+  else if(t>=CLICK_SHIELD+.1&&t<20.8)c=shield&&path(t,CLICK_SHIELD+.4,20.8,shield,yes||REST);
+  else if(t>=20.8&&t<CLICK_YES+.3)c=yes;
+  else if(t>=CLICK_YES+.3&&t<23.2)c=path(t,CLICK_YES+.3,23.2,yes||REST,REST);
+  let fx=ring(t,CLICK_MSG-.05,msg)+ring(t,CLICK_SHIELD-.05,shield)+ring(t,CLICK_YES-.05,yes);
+  if(c)fx+=CURSOR.replace('LEFT',c[0]).replace('TOP',c[1]);
+  document.getElementById('fx').innerHTML=fx;
+}
+window.render=render;window.DURATION=DURATION;
+render(Number(new URLSearchParams(location.search).get('t')??6));
+</script>
+</body></html>
