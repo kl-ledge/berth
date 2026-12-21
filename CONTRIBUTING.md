@@ -47,7 +47,7 @@ Useful commands: `bt mon` (monitors), `bt wins <process>` (windows of a process)
    If it prints a line, the release presents its features with a video first: see « New features: the video and « Quoi de neuf » » below. If it prints nothing (fixes and chores only), there is no video; go to step 3.
 2. Open a pull request `chore: what's new for vX.Y.Z` with the video, its source and its French notes, and merge it. Its type is `chore`, never `feat`: a `feat:` subject would land in the Features section it presents.
 3. Run `pnpm release-version <x.y.z>` (above the current version; a `-rc.1` suffix makes a GitHub pre-release).
-4. Read the new section of `CHANGELOG.md` and fix any line that would not make sense to a reader. When it has a Features section, check that the French notes of step 2 cover every line of it, and nothing else.
+4. Read the new section of `CHANGELOG.md` and fix any line that would not make sense to a reader: this section, as merged, is the release's notes, on the GitHub release and in `latest.json` (`tools/release/release-notes.mjs`); a tag whose version has no section fails before anything is published. When it has a Features section, check that the French notes of step 2 cover every line of it, and nothing else.
 5. Commit `chore: release vX.Y.Z` and get it onto `main` through a pull request. Its body says either « Features: none, no video » or « Features: yes », with the video's path and the step 2 pull request.
 6. `git tag -a vX.Y.Z -m "Berth X.Y.Z"` on that commit, then `git push origin vX.Y.Z`. The tag runs `release.yml`, which checks that it matches `tauri.conf.json`, builds the installer on Windows and publishes the GitHub release.
 

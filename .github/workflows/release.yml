@@ -15,8 +15,9 @@
 #
 # Self-update (ADR 0014): the build merges tauri.release.conf.json, which turns on
 # the updater artifacts, and signs the installer with the TAURI_SIGNING_PRIVATE_KEY
-# secrets. For a pushed final tag (no "-"), tools/release/latest-json.mjs writes
-# the update manifest, and this repository's release gets the installer, its .sig
+# secrets. The release notes are the version's CHANGELOG.md section
+# (tools/release/release-notes.mjs). For a pushed final tag (no "-"),
+# tools/release/latest-json.mjs writes the update manifest, and this repository's release gets the installer, its .sig
 # and latest.json and becomes the latest: installed Berths read
 # releases/latest/download/latest.json here. A pushed pre-release tag publishes a
 # pre-release without latest.json. Nothing is published from workflow_dispatch,
@@ -134,6 +135,23 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm exec tauri build --config src-tauri/tauri.release.conf.json
 
+      # The notes are the version's CHANGELOG.md section, which `pnpm release-version` wrote
+      # and the release pull request reviewed: a version without one stops here, before
+      # anything is published. release-notes.md goes into latest.json; release-body.md, the
+      # same notes and a word on the installer, onto the GitHub release.
+      - name: Write the release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=target/release/bundle/nsis
+          node tools/release/release-notes.mjs "$out/release-notes.md"
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            install='Pre-release. Per-user NSIS installer for Windows x64. It installs into `%LOCALAPPDATA%\Berth`. Installed Berths are not offered it. The installer is not code-signed.'
+          else
+            install='Per-user NSIS installer for Windows x64. It installs into `%LOCALAPPDATA%\Berth`. Installed Berths from v0.3.0 on download it by themselves and offer « Mise à jour prête » in the Berth menu; an older Berth needs this installer run once by hand. The installer is signed for Berth'"'"'s updater (`.sig`), not code-signed.'
+          fi
+          { cat "$out/release-notes.md"; printf '\n---\n\n%s\n' "$install"; } > "$out/release-body.md"
+
       # The URL points at the release the last step publishes under this tag. Only for a
       # pushed final tag: a manifest exists only where installed Berths may read it.
       - name: Write the update manifest
@@ -149,6 +167,7 @@ jobs:
             target/release/bundle/nsis/*-setup.exe
             target/release/bundle/nsis/*-setup.exe.sig
             target/release/bundle/nsis/latest.json
+            target/release/bundle/nsis/release-body.md
           if-no-files-found: error
 
   # Publishing only follows a pushed tag. A manual run on an old tag also has
@@ -185,10 +204,7 @@ jobs:
             dist/*-setup.exe.sig
             dist/latest.json
           fail_on_unmatched_files: true
-          body: |
-            Per-user NSIS installer for Windows x64. It installs into `%LOCALAPPDATA%\Berth`. Installed Berths from v0.3.0 on download it by themselves and offer « Mise à jour prête » in the Berth menu; an older Berth needs this installer run once by hand.
-
-            Built on `windows-latest` after the same checks as `tools/check.sh`: cargo fmt, clippy `-D warnings`, `cargo test --workspace`, tsc, ESLint, Prettier, Vitest, and the tool tests. Ignored bench tests are not run. The installer is signed for Berth's updater (`.sig`), not code-signed.
+          body_path: dist/release-body.md
 
       # latest.json is what every installed Berth follows: its URL must answer once
       # the release is out. --retry covers the short delay before a new asset is served.
@@ -213,7 +229,4 @@ jobs:
             dist/*-setup.exe
             dist/*-setup.exe.sig
           fail_on_unmatched_files: true
-          body: |
-            Pre-release. Per-user NSIS installer for Windows x64. It installs into `%LOCALAPPDATA%\Berth`. Installed Berths are not offered it.
-
-            Built on `windows-latest` after the same checks as `tools/check.sh`. Ignored bench tests are not run. The installer is not code-signed.
+          body_path: dist/release-body.md
