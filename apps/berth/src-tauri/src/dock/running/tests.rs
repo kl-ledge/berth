@@ -1,4 +1,6 @@
-use super::actions::{active_key, choose, closable, decide, decide_prompt, Click, Front};
+use super::actions::{
+    active_key, choose, closable, decide, decide_prompt, scope_for, Click, Front,
+};
 use super::worker::{Job, Jobs};
 use super::*;
 use crate::png::{png_data_url, png_id};
@@ -277,6 +279,26 @@ fn a_click_on_the_prompt_always_activates_its_top_window() {
         Some(Click::Minimize(w3))
     );
     assert_eq!(choose(false, &[], None, false, true), Some(Click::Launch));
+}
+
+#[test]
+fn the_prompt_is_answered_from_any_dock() {
+    let own = DockScope::Screen(monitor(1).unwrap());
+    let prompt = AppKey::exe(&berth_shell::consent_path());
+    assert_eq!(scope_for(&prompt, own.clone()), DockScope::All);
+    assert_eq!(scope_for(&AppKey::exe(CHROME), own.clone()), own);
+    // On another screen than the dock's: still brought forward, whatever the click asks.
+    let w = WindowHandle(3);
+    let front = Some(Front {
+        window: w,
+        minimized: false,
+    });
+    for new_instance in [false, true] {
+        assert_eq!(
+            choose(true, &[w], front, new_instance, false),
+            Some(Click::Activate(w))
+        );
+    }
 }
 
 #[test]

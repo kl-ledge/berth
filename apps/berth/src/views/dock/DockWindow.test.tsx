@@ -235,3 +235,24 @@ test("a dock with its own list shows it, and acts for its screen", async () => {
     ["open_menu", { target: { kind: "dockApp", key: NOTEPAD, monitor: "B" } }],
   ]);
 });
+
+test("Alt+arrow on a dock with its own list ranks the app among the common pins", async () => {
+  window.history.replaceState(null, "", "/?view=dock&monitor=B");
+  const { items } = fake.dock;
+  const terminal = items.find((item) => item.kind === "app" && !item.pinned);
+  if (terminal?.kind !== "app") throw new Error("no running app in the fixture");
+  const CODE = "exe:c:\\code.exe";
+  const code = { ...terminal, key: CODE, name: "Code" };
+  // Terminal is open on another screen: Code takes its place in this dock's list.
+  const own = items.map((item) => (item === terminal ? code : item));
+  fake.dock = { ...fake.dock, items: [...items, code], screens: [{ monitor: "B", items: own }] };
+  await renderDock();
+  expect(screen.queryByRole("button", { name: "Terminal" })).toBeNull();
+  fireEvent.keyDown(screen.getByRole("button", { name: "Bloc-notes" }), { key: "ArrowLeft", altKey: true });
+  // Not pinned: pinned last, after Explorer and Notepad.
+  fireEvent.keyDown(screen.getByRole("button", { name: "Code" }), { key: "ArrowLeft", altKey: true });
+  expect(sent()).toEqual([
+    ["dock_move", { key: NOTEPAD, to: 0 }],
+    ["dock_move", { key: CODE, to: 2 }],
+  ]);
+});

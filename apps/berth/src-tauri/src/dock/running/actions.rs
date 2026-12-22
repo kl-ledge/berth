@@ -111,13 +111,21 @@ fn windows_of(key: &AppKey) -> Vec<TaskWindow> {
     windows
 }
 
-/// Which windows of `key` the dock on `monitor` acts on. All of the pending UAC prompt's:
-/// it is answered from every dock, whatever its screen (ADR 0019). Takes the core's lock.
-fn scope(app: &AppHandle, key: &AppKey, monitor: Option<&MonitorId>) -> DockScope {
+/// Which windows of `key` a dock of scope `dock` acts on. All of the pending UAC prompt's:
+/// it is answered from every dock, whatever its screen (ADR 0019).
+pub(super) fn scope_for(key: &AppKey, dock: DockScope) -> DockScope {
     if is_prompt_key(key) {
-        return DockScope::All;
+        DockScope::All
+    } else {
+        dock
     }
-    app.state::<Shared>().lock().dock_scope(monitor)
+}
+
+/// Which windows of `key` the dock on `monitor` acts on ([`scope_for`]). Takes the core's
+/// lock.
+fn scope(app: &AppHandle, key: &AppKey, monitor: Option<&MonitorId>) -> DockScope {
+    let dock = app.state::<Shared>().lock().dock_scope(monitor);
+    scope_for(key, dock)
 }
 
 /// The windows of the application `key` the dock on `monitor` acts on, topmost first, from
