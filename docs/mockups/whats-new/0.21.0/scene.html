@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Quoi de neuf 0.21.0 : à chaque écran ses applications</title>
+<!-- One 1280×720 scene of the « Quoi de neuf » video for Berth 0.21.0. `render(t)` draws the frame at t seconds;
+     tools/render/whats-new.cjs steps it at 30 fps. Three screens side by side, each with its dock, after the
+     mockup docs/mockups/berth-dock-screens.html and apps/berth/src/views/dock/dock.css (32 px icons, 12 px gap),
+     drawn at 1.2×. Fictional apps and data only. The render server provides /fonts.css (Geist from the built app). -->
+<link rel="stylesheet" href="/fonts.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden}
+body{font:13px/20px Geist,system-ui,sans-serif}
+/* Berth surfaces, dark, as in the 0.20.0 scene. */
+.D{--c:#2c2924;--pane:#221f1b;--raise:#35312d;--i:#f3eee6;--i2:#a09a93;--l:#f3eee617;--l2:#f3eee62b;--coral:#f27a63;--coral-ink:#250e0a;--drop:0 20px 40px -12px rgba(0,0,0,.7);background:#151310}
+.screen,.stage{position:absolute;inset:0;color:var(--i)}
+.mon{position:absolute;border-radius:14px;background:linear-gradient(150deg,#1d2430,#3a2a2c);box-shadow:0 0 0 5px #0b0a09,0 0 0 6px var(--l2)}
+.name{position:absolute;text-align:center;font-size:16px;line-height:22px;color:var(--i2)}
+.name b{color:var(--i);font-weight:600}
+.win{position:absolute;border-radius:10px;overflow:hidden;background:#191714;box-shadow:0 0 0 1px var(--l2),0 14px 26px -10px rgba(0,0,0,.75)}
+.wt{height:26px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:#2a2621;color:var(--i);font-size:13px;font-weight:500}
+.wt i{font-style:normal;color:var(--i2);font-size:11px;letter-spacing:4px}
+.wb{padding:10px 12px;font-size:12px;line-height:19px;color:#d9d3ca}
+.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+.line{height:7px;border-radius:4px;background:var(--l2);margin-bottom:9px}
+.dockwrap{position:absolute;z-index:4;transform-origin:bottom center}
+.shell{display:flex;align-items:flex-end;height:58px;padding:0 16px 13px;border-radius:22px;background:var(--c);box-shadow:0 0 0 1px var(--l2),0 14px 34px -12px rgba(0,0,0,.75)}
+.dk{position:relative;height:32px;flex:none}
+.g{position:absolute;left:0;bottom:0;width:32px;height:32px;border-radius:24%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;color:#fff}
+.dot{position:absolute;left:16px;bottom:-9px;height:4px;border-radius:2px;background:var(--coral)}
+.sp{flex:none;height:30px;margin-bottom:1px;background:linear-gradient(var(--l2),var(--l2)) center/1px 100% no-repeat}
+.set{position:absolute;left:50%;top:52px;width:620px;margin-left:-310px;height:68px;padding:0 20px;border-radius:16px;background:var(--pane);border:1px solid var(--l2);box-shadow:var(--drop);display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:500}
+.seg{position:relative;display:flex;padding:3px;border-radius:11px;background:var(--raise);font-size:16px}
+.seg span{position:relative;height:36px;display:grid;place-items:center;z-index:1}
+.seg .s1{width:92px}.seg .s2{width:166px}
+.thumb{position:absolute;top:3px;height:36px;border-radius:9px;background:var(--coral)}
+.caption{position:absolute;left:0;right:0;top:568px;text-align:center;font-size:26px;line-height:34px;font-weight:500;z-index:7}
+.caption span{display:inline-block;padding:10px 22px;border-radius:14px;background:var(--c);border:1px solid var(--l2)}
+.title{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px}
+.title small{font-size:20px;color:var(--coral);font-weight:600}
+.title h1{margin:0;font-size:64px;line-height:1.05;font-weight:600;letter-spacing:-.03em}
+.title p{margin:0;font-size:24px;line-height:32px;color:var(--i2)}
+.title .path{font-size:30px;line-height:42px;font-weight:600}
+.cursor{position:absolute;width:22px;height:22px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.ring{position:absolute;border:3px solid var(--coral);border-radius:50%}
+</style></head><body class="D">
+<div class="screen" id="screen"></div>
+<script>
+const CURSOR='<svg class="cursor" viewBox="0 0 24 24" style="left:LEFTpx;top:TOPpx"><path d="M3 2l7 19 2.6-7.6L20 11z" fill="#fff" stroke="#14090C" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const span=(t,a,b)=>ease((t-a)/(b-a));
+const fade=(t,a,b,f=.45)=>Math.min(clamp((t-a)/f),clamp((b-t)/f));
+const lerp=(a,b,x)=>a+(b-a)*x;
+const path=(t,a,b,from,to)=>[lerp(from[0],to[0],span(t,a,b)),lerp(from[1],to[1],span(t,a,b))];
+
+// Timeline, in seconds.
+const DURATION=30;
+const T={title:[0,3.2],end:[25.8,30]};
+const FLIP=7.4;             // « Celles de l'écran » is chosen: the secondary docks keep their own apps.
+const DRAG=[14.2,17];       // The terminal goes from screen 2 to screen 3.
+const CLICK=21.4;           // A click on Web from screen 2's dock.
+const SWAP=.32;             // An icon joining or leaving a dock.
+const SCALE=1.2;
+
+// Screen 1 is the primary one. x of each, then their shared top, width and height.
+const MX=[22,440,858],MY=182,MW=400,MH=290;
+const TW=270,TERM_FROM=[505,206],TERM_TO=[880,228];
+const termAt=t=>path(t,DRAG[0],DRAG[1],TERM_FROM,TERM_TO);
+// The moment most of the terminal is on screen 3: its icon changes dock then, during the drag.
+let CROSS=DRAG[0];while(termAt(CROSS)[0]+TW/2<(MX[1]+MW+MX[2])/2)CROSS+=1/120;
+
+const APPS={web:{l:'W',bg:'#3c7dd9'},code:{l:'{ }',bg:'#7a5cc4'},term:{l:'>_',bg:'#15181c',fg:'#f3eee6'}};
+// How present an app's window is for a dock, 0 to 1. The primary dock counts every window.
+function has(t,screen,app){
+  if(screen===0)return 1;
+  const own=app==='code'?0:app==='web'?(screen===2?1:0):screen===1?1-span(t,CROSS,CROSS+SWAP):span(t,CROSS,CROSS+SWAP);
+  return t<FLIP+SWAP?Math.max(own,1-span(t,FLIP,FLIP+SWAP)):own;
+}
+const front=t=>t>=CLICK+.1?'web':t>=DRAG[0]-.2?'term':'code';
+function dock(t,s){
+  const slot=(id,k,open)=>{const a=APPS[id],on=front(t)===id,w=on?12:4;
+    return k<=0?'':`<div class="dk" id="dk-${s}-${id}" style="width:${32*k}px;margin-left:${id==='web'?0:12*k}px;opacity:${k}"><div class="g" style="background:${a.bg};color:${a.fg||'#fff'};transform:scale(${.6+.4*k});transform-origin:left bottom">${a.l}</div>${open>0?`<span class="dot" style="width:${w}px;margin-left:${-w/2}px;height:${on?3:4}px;opacity:${open}"></span>`:''}</div>`;};
+  const code=has(t,s,'code'),term=has(t,s,'term'),sep=Math.max(code,term);
+  return `<div class="dockwrap" style="left:${MX[s]+MW/2}px;top:${MY+MH-10-58}px;transform:translateX(-50%) scale(${SCALE})"><div class="shell">${slot('web',1,has(t,s,'web'))}<div class="sp" style="width:${9*sep}px;margin-left:${12*sep}px;opacity:${sep}"></div>${slot('code',code,1)}${slot('term',term,1)}</div></div>`;
+}
+const win=(x,y,w,h,z,title,body)=>`<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:${z}"><div class="wt">${title}<i>–□✕</i></div><div class="wb">${body}</div></div>`;
+const bars=(...w)=>w.map(x=>`<div class="line" style="width:${x}%"></div>`).join('');
+function windows(t){
+  const [x,y]=termAt(t),webFront=t>=CLICK+.1;
+  return win(72,206,300,158,2,'Code',`<div class="mono"><span style="color:#c08be0">function</span> bonjour() {<br>&nbsp;&nbsp;<span style="color:#c08be0">return</span> <span style="color:#8fbf8a">"Bonjour !"</span>;<br>}</div>`)
+    +win(940,206,300,158,webFront?3:2,'Web','<b style="font-size:16px;line-height:26px;color:var(--i)">Recettes de saison</b>'+bars(92,84,60))
+    +win(x,y,TW,140,webFront?2:3,'Terminal','<div class="mono"><span style="color:#8fbf8a">~/projet $</span> test<br>12 réussis<br><span style="color:#8fbf8a">~/projet $</span> ▌</div>');
+}
+function setting(t){
+  const o=fade(t,3.7,9.4);if(o<=0)return'';
+  const k=span(t,FLIP,FLIP+.24);
+  return `<div class="set" style="opacity:${o}">Applications ouvertes<div class="seg"><div class="thumb" style="left:${lerp(3,95,k)}px;width:${lerp(92,166,k)}px"></div><span class="s1" style="color:${k<.5?'var(--coral-ink)':'var(--i)'}">Toutes</span><span class="s2" id="opt" style="color:${k<.5?'var(--i)':'var(--coral-ink)'}">Celles de l'écran</span></div></div>`;
+}
+function caption(t){
+  return [[3.5,7.2,"Jusqu'ici, tous les docks montraient les mêmes applications."],
+          [7.7,10.8,"Maintenant, chaque écran peut garder les siennes."],
+          [10.8,13.9,"Le dock de l'écran principal continue de tout montrer."],
+          [13.9,18.6,"Déplace une fenêtre : son icône change de dock avec elle."],
+          [18.6,21.6,"Tes applications épinglées restent sur tous les docks."],
+          [21.6,25.7,"Un clic amène leur fenêtre devant, même sur un autre écran."]]
+    .map(([a,b,s])=>{const o=fade(t,a+.1,b-.05,.35);return o>0?`<div class="caption" style="opacity:${o}"><span>${s}</span></div>`:'';}).join('');
+}
+function ring(t,at,p){const k=(t-at)/.4;if(!p||k<0||k>1)return'';const r=8+18*k;return`<span class="ring" style="left:${p[0]-r}px;top:${p[1]-r}px;width:${2*r}px;height:${2*r}px;opacity:${1-k}"></span>`;}
+function center(id){const e=document.getElementById(id);if(!e)return null;const r=e.getBoundingClientRect();return[r.left+r.width/2+3,r.top+r.height/2+4];}
+
+function render(t){
+  const s=document.getElementById('screen');
+  if(t<T.title[1]){
+    s.innerHTML=`<div class="title" style="opacity:${fade(t,0,T.title[1],.6)};transform:translateY(${(1-span(t,0,.9))*12}px)"><small>Nouveau dans Berth 0.21.0</small><h1>À chaque écran<br>ses applications</h1><p>Le dock de tes autres écrans ne montre que ce qui s'y trouve.</p></div>`;
+    return;
+  }
+  if(t>=T.end[0]){
+    s.innerHTML=`<div class="title" style="opacity:${fade(t,T.end[0],DURATION+1,.6)}"><p>Pour l'activer : Réglages › Dock</p><div class="path">Écrans : Tous les écrans<br>Applications ouvertes : Celles de l'écran</div></div>`;
+    return;
+  }
+  const o=Math.min(clamp((t-T.title[1])/.5),clamp((T.end[0]-t)/.5));
+  const mons=MX.map((x,i)=>`<div class="mon" style="left:${x}px;top:${MY}px;width:${MW}px;height:${MH}px"></div><div class="name" style="left:${x}px;width:${MW}px;top:${MY+MH+16}px"><b>Écran ${i+1}</b>${i?'':' · principal'}</div>`).join('');
+  s.innerHTML=`<div class="stage" style="opacity:${o}">${mons}${windows(t)}${MX.map((_,i)=>dock(t,i)).join('')}${setting(t)}${caption(t)}<div id="fx" style="position:absolute;inset:0;z-index:9"></div></div>`;
+  // Cursor and rings, placed on the rendered layout.
+  const REST=[640,530],opt=center('opt'),web=center('dk-1-web'),tw=termAt(t),grip=[tw[0]+120,tw[1]+12];
+  let c=null;
+  if(t>=5.8&&t<8.4)c=path(t,5.8,FLIP-.2,REST,opt||REST);
+  else if(t>=8.4&&t<9.2)c=path(t,8.4,9.2,opt||REST,REST);
+  else if(t>=12.9&&t<DRAG[1]+.4)c=t<DRAG[0]?path(t,12.9,DRAG[0]-.2,REST,grip):grip;
+  else if(t>=DRAG[1]+.4&&t<18.4)c=path(t,DRAG[1]+.4,18.4,grip,REST);
+  else if(t>=20.2&&t<23)c=path(t,20.2,CLICK-.2,REST,web);
+  else if(t>=23&&t<24)c=path(t,23,24,web,REST);
+  let fx=ring(t,FLIP-.05,opt)+ring(t,DRAG[0]-.1,grip)+ring(t,CLICK-.05,web);
+  if(c)fx+=CURSOR.replace('LEFT',c[0]).replace('TOP',c[1]);
+  document.getElementById('fx').innerHTML=fx;
+}
+window.render=render;window.DURATION=DURATION;
+render(Number(new URLSearchParams(location.search).get('t')??12));
+</script>
+</body></html>

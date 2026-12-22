@@ -1,0 +1,11 @@
+{
+  "version": "0.21.0",
+  "video": "0.21.0.webm",
+  "poster": 12,
+  "features": [
+    {
+      "title": "À chaque écran ses applications",
+      "text": "Le dock de tes autres écrans peut ne montrer que tes applications épinglées et celles ouvertes sur cet écran ; celui de l'écran principal continue de tout montrer. Déplace une fenêtre, son icône la suit. Pour l'activer : Réglages › Dock, « Tous les écrans », puis « Applications ouvertes : Celles de l'écran »."
+    }
+  ]
+}
