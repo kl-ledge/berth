@@ -8,7 +8,7 @@ The owner cannot size the settings window or place it like another program's win
 
 ## Goals
 
-- **Resize** by the edges and corners. Minimum about 900 × 560 logical, less on a small work area. The left column keeps its 480 px (the preview is 440 px wide); the page pane takes the rest.
+- **Resize** by the edges and corners. Minimum 940 × 560 logical (the longest choice, « Masquer le dock », fits), less on a small work area. The left column keeps its 480 px (the preview is 440 px wide); the page pane takes the rest.
 - **Maximize and restore** with a button between minimise and close, and by a double click on the title bar. The dock hides as for any maximized window.
 - **Berth's placement** applies: the Ctrl Alt chords, the Win+arrows, and the drag to an edge or corner with the preview frame and the margin.
 - Closing and reopening keeps position and size.

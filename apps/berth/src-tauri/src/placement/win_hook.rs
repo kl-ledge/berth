@@ -68,7 +68,7 @@ pub fn start(app: &AppHandle, snapping_off: bool) {
     let on_key = move |event: KeyEvent| {
         let placeable = || {
             let front = berth_shell::foreground_window();
-            front.is_some_and(berth_shell::placeable)
+            front.is_some_and(crate::windows::placeable)
         };
         let (answer, job) = keys.decide(event, placeable);
         if let Some(job) = job {

@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Minimum 900 × 560 logical, less on a small work area (same 48 px margin as the opening size). Left column stays 480 px.
+- Minimum 940 × 560 logical, less on a small work area (same 48 px margin as the opening size). Left column stays 480 px.
 - Only the settings window changes; every other Berth window stays unplaceable.
 - No settings schema change. `unsafe` only in `berth-shell`. UI strings in French, code in English.
 - Checks: `cargo xwin` clippy for `berth`, `berth-shell` tests run from WSL with a filter; CI Windows; then the owner on the release.
@@ -22,7 +22,7 @@
 - Work area smaller than the minimum: the minimum never exceeds the opening size (test in Task 1).
 - Berth's tiles, menus and panels must stay unplaceable when the settings window is named (test in Task 1).
 - Settings maximized then restored, or left for another window: the dock hides, then comes back (`own_moved`, Task 2; owner check).
-- Pages at the minimum width: nothing overflows sideways (render at 900 × 560, Task 3).
+- Pages at the minimum width: nothing overflows sideways (render at 940 × 560, Task 3).
 - The button's name follows a maximize made elsewhere (double click, Win+↑): test in Task 3.
 
 ### Task 1: placeable by name, resizable, maximizable
@@ -31,7 +31,7 @@
 
 **Produces:** `berth_shell::placeable(window: WindowHandle, own: Option<WindowHandle>) -> bool`; `crate::windows::placeable(window: WindowHandle) -> bool` (names the settings window); `settings_min_size(work_width: f64, work_height: f64) -> (f64, f64)`.
 
-- [ ] Tests: `our_own_window_is_placeable_only_when_named` (a framed test window: `None` → false, itself → true, another handle → false); `the_minimum_is_900_by_560_on_a_large_screen`; `the_minimum_never_exceeds_the_opening_size` (work 800 × 500 → both 752 × 452).
+- [ ] Tests: `our_own_window_is_placeable_only_when_named` (a framed test window: `None` → false, itself → true, another handle → false); `the_minimum_is_940_by_560_on_a_large_screen`; `the_minimum_never_exceeds_the_opening_size` (work 800 × 500 → both 752 × 452).
 - [ ] Implement; every app call goes through `windows::placeable`. The move/size start and end hook stops skipping this process, the location hook keeps skipping it.
 - [ ] Builder: `.resizable(true)`, `.maximizable(true)`, `.min_inner_size(..)`.
 - [ ] Run the `window_place::` and `move_size::` tests, clippy for both crates. Commit.
@@ -55,6 +55,6 @@
 
 - [ ] Tests: the button « Agrandir les réglages » calls `toggleMaximize`; once the window reports maximized after a resize event, it is named « Restaurer les réglages » and the card carries `data-maximized="on"`.
 - [ ] Grant `core:window:allow-toggle-maximize`, `allow-internal-toggle-maximize`, `allow-is-maximized`.
-- [ ] CSS: maximized, no radius and no border. The search shrinks with the window.
-- [ ] Render every page at 900 × 560 and look; add a minimum-size shot to the render tool.
+- [ ] CSS: maximized, no radius and no border.
+- [ ] Render every page at 940 × 560 and look; add a minimum-size shot to the render tool.
 - [ ] Docs, full Linux checks. Commit.

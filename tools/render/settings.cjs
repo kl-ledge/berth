@@ -1,12 +1,13 @@
 // Renders the built settings window with a mocked Tauri bridge and saves PNGs at device scale 2.
-// Usage: node tools/render/settings.cjs <outDir> [theme=dark|light]
+// Usage: node tools/render/settings.cjs <outDir> [theme=dark|light] [size=1200x800]
+// 940x560 is the window's minimum.
 // One image per page (a widget's page id opens Widgets scrolled to that widget's section), plus the Weather section with search
 // results, the Aircraft page with the house's position entered,
 // the Dock page with a dock on every screen, each choice of « Applications ouvertes »,
 // the General page with Alt+Space taken by another application, the Windows page with
 // two placement shortcuts taken, the Mercedes section signed out, refused at sign-in, signed in and
 // with its login key refused (mercedes.cjs), and the About page at each step of an update, then with its
-// credits unfolded. Fails if the About page scrolls while its credits are folded, or if the part list scrolls sideways.
+// credits unfolded. Fails if the About page scrolls while its credits are folded, or if the part list or the page scrolls sideways.
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -15,8 +16,9 @@ const { MERCEDES, MERCEDES_SETTINGS } = require("./mercedes.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
-const [outDir, theme = "dark"] = process.argv.slice(2);
-if (!outDir) throw new Error("usage: settings.cjs <outDir> [theme]");
+const [outDir, theme = "dark", size = "1200x800"] = process.argv.slice(2);
+const [width, height] = size.split("x").map(Number);
+if (!outDir) throw new Error("usage: settings.cjs <outDir> [theme] [size]");
 fs.mkdirSync(outDir, { recursive: true });
 
 const place = (name, region) => ({ name, region, latitude: 0, longitude: 0 });
@@ -97,7 +99,7 @@ const snapshotWithout = (shot) => {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
   for (const shot of SHOTS) {
-    const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
     await context.addInitScript(
       ({ snap, results }) => {
         let callbacks = 0;
@@ -156,13 +158,18 @@ const snapshotWithout = (shot) => {
       await page.click(".berth-fold summary");
       await page.evaluate(() => document.querySelector(".berth-set-main").scrollTo(0, 10000));
       await page.mouse.move(0, 0);
-    } else if (shot.page === "about") {
+    } else if (shot.page === "about" && height >= 800) {
       const overflow = await page.evaluate(() => {
         const body = document.querySelector(".berth-set-main");
         return body.scrollHeight - body.clientHeight;
       });
       if (overflow > 0) throw new Error(`${shot.name}: the page overflows by ${overflow} px`);
     }
+    const pane = await page.evaluate(() => {
+      const main = document.querySelector(".berth-set-main");
+      return main.scrollWidth - main.clientWidth;
+    });
+    if (pane > 0) throw new Error(`${shot.name}: the page scrolls sideways by ${pane} px`);
     const sideways = await page.evaluate(() => {
       const left = document.querySelector(".berth-set-left");
       const edge = left.getBoundingClientRect().left + left.clientWidth;

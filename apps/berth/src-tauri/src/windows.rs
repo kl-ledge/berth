@@ -31,7 +31,7 @@ pub use pending::TileMotion;
 pub use settings::{
     close_settings, open_settings, open_settings_later, SettingsJump, SettingsPage,
 };
-pub(crate) use settings::{settings_handle, SETTINGS_LABEL};
+pub(crate) use settings::{placeable, settings_handle, SETTINGS_LABEL};
 pub use tiles::Tiles;
 pub(crate) use whats_new::{hide_whats_new, open_whats_new, WHATS_NEW_LABEL};
 

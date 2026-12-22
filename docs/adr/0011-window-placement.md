@@ -29,7 +29,7 @@ Two things in place before this lot stood in the way:
 
 - **Maximized windows** (Ruling 7) are restored first (`ShowWindowAsync(SW_RESTORE)`), then placed with `SetWindowPos(SWP_ASYNCWINDOWPOS)`. Both go to the window's own thread queue, so a hung application never blocks Berth. A maximized window's invisible borders are not its restored ones (at the bench, 125 %: 9 px on every side maximized, 8/0/8/8 restored), and the restored ones cannot be read before the restore. So a shortcut or the application menu restores the window, polls every 10 ms, for 300 ms at most, until it is no longer maximized and has moved, then reads its geometry again and places it (`berth_shell::restore_and_wait`; on the hotkey thread, the Win+← → thread or a blocking task, never the main thread). A window still maximized after the bound is placed with its maximized borders, as before, with a log line. The drag, on the main thread, never waits.
 - **Never placed** (Ruling 8), by keyboard or mouse, in one predicate (`berth_shell::placeable`):
-  - Berth's own windows;
+  - Berth's own windows, except the settings window (2026-12-22, see « Settings window » below);
   - the shell's (desktop, taskbars);
   - a minimized, invisible or cloaked window;
   - a fullscreen window;
@@ -80,6 +80,15 @@ Five more places, for portrait screens above all (Rulings refer to the lot 6 bis
 - **The drop places on the pointer's screen** (`placement::place_on`). Ruling 9 would pick the screen the window mostly covers, but on a shared edge most of a dragged window hangs over the neighbour: on the owner's machine, the left edge of the primary would place the window on the portrait screen. The drop filters the screens down to the pointer's; the rest of the path is the keyboard's.
 - **Drag or resize** (Ruling 11). `berth_shell::MoveSizeHook` reports the start and end of every move or resize loop (`EVENT_SYSTEM_MOVESIZESTART`/`END`, out of context, Berth's process skipped). A `placement-drag` thread reads the cursor every 16 ms during the loop and posts it to the main thread, which feeds `DragTracker`. As soon as the frame's size changes, the loop is a resize: no preview, nothing at the drop. If the end frame equals the start frame (Escape cancelled), nothing is placed. A cursor reading with the primary button up (`berth_shell::primary_button_down`, swapped buttons honoured) ends the session and hides the preview, so a lost end event never leaves it running.
 - **Preview** (Ruling 12; its look is replaced by « Preview as an accent frame (2026-12-16) » below): a `berth_shell::Plate` (empty native window, DWM acrylic with round corners, takes no click and no focus), made at the first drag and reused. It sits just under the dragged window (`Plate::place_below`), on the visible frame of the target, so the margin shows; for a window that cannot be resized, on its own size centred in the place, as the drop puts it (`placement::place_frame`, shared with `plan_move`). It hides at the drop, at a cancel and as soon as the pointer leaves the zone. If DWM refuses the acrylic, the plate keeps DWM's fallback tint (lot 3's finding).
+
+### Settings window (2026-12-22)
+
+The owner asked that the settings window behave as another program's. It is the one Berth window that is resizable, maximizable and placed.
+
+- **One named exception.** `berth_shell::placeable(window, own)` accepts, among this process's windows, only `own`; the app names the settings window in one place (`windows::placeable`). Tiles, menus and panels stay out.
+- **Move loops.** The hook on `EVENT_SYSTEM_MOVESIZESTART`/`END` no longer skips Berth's process; the one on location changes still does, as Berth's animations would send an event at every frame. The settings window's own Tauri events stand in for it (`placement::own_moved`), so that the dock hears it maximized or restored.
+- **The dock** treats the settings window maximized in front as any other window (`bar::maximized_in_front`). Restored in front of a maximized window, it brings the dock back, as another program's window does.
+- **Minimum size** 940 × 560 logical: a place smaller than that (a third of a small screen) is overrun, as with any application that has a minimum.
 
 ### Preview as an accent frame (2026-12-16)
 

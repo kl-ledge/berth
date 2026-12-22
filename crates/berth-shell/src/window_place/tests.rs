@@ -78,18 +78,23 @@ fn a_destroyed_window_has_no_geometry() {
 }
 
 #[test]
-fn our_own_windows_are_never_placeable() {
+fn our_own_window_is_placeable_only_when_named() {
     let window = framed_window((200, 200, 400, 300));
-    let allowed = placeable(window);
+    let unnamed = placeable(window, None);
+    let another = placeable(window, Some(WindowHandle(window.0 + 1)));
+    let named = placeable(window, Some(window));
     destroy(window);
-    assert!(!allowed);
+    assert!(!unnamed);
+    assert!(!another);
+    assert!(named);
 }
 
 #[test]
 fn a_destroyed_window_is_not_placeable() {
     let window = framed_window((200, 200, 100, 100));
     destroy(window);
-    assert!(!placeable(window));
+    assert!(!placeable(window, None));
+    assert!(!placeable(window, Some(window)));
 }
 
 #[test]

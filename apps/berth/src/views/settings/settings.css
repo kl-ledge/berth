@@ -1,4 +1,5 @@
-/* The settings window, after docs/mockups/motion-menus/Reglages.dc.html: card 1200 × 800,
+/* The settings window, after docs/mockups/motion-menus/Reglages.dc.html: card 1200 × 800
+   at first (the user resizes it),
    a 48 px title bar over a 480 px left column (preview, help, part list) and the page pane;
    the pages' head and cards of rows are in page.css. */
 :root[data-theme="dark"] {
@@ -44,6 +45,12 @@
 
 :root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-set-search {
   background: color-mix(in oklab, var(--at-ink) 6%, transparent);
+}
+
+/* Maximized: the card fills the work area to its edges. */
+.berth-settings[data-maximized="on"] {
+  border: 0;
+  border-radius: 0;
 }
 
 /* Transparency effects off: DWM draws the acrylic's flat colour, the card its full base. */

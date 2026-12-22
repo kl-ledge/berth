@@ -47,13 +47,31 @@ pub(crate) fn front_changed(window: WindowHandle) {
 /// ([`crate::bar::observe_foreground`]). A window that stays restored is not observed, so
 /// a drag posts nothing for it.
 pub(crate) fn moved(app: &AppHandle, window: WindowHandle) {
-    if berth_shell::foreground_window() != Some(window) {
-        return;
-    }
-    let maximized = berth_shell::is_maximized(window);
-    if lock().moved(window.0, maximized) {
+    if to_observe(window) {
         windows::later(app, "placement", crate::bar::observe_foreground);
     }
+}
+
+/// [`moved`] for one of Berth's windows, whose moves the hook skips: called from its window
+/// event, on the main thread. Posted from another thread, as a post from the main thread
+/// runs at once and would move the dock's windows inside that event.
+pub(crate) fn own_moved(app: &AppHandle, window: WindowHandle) {
+    if to_observe(window) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            windows::later(&app, "placement", crate::bar::observe_foreground);
+        });
+    }
+}
+
+/// Whether `window`, which moved, is in front and changed as [`should_observe`] says;
+/// remembers its state.
+fn to_observe(window: WindowHandle) -> bool {
+    if berth_shell::foreground_window() != Some(window) {
+        return false;
+    }
+    let maximized = berth_shell::is_maximized(window);
+    lock().moved(window.0, maximized)
 }
 
 /// Whether a move of `window`, in front and `maximized` or not, is told to the core,

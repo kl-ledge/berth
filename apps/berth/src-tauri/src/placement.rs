@@ -1,5 +1,5 @@
-//! Window placement: the one path that moves another application's window to a place,
-//! and the keyboard shortcuts that lead to it.
+//! Window placement: the one path that moves an application's window, or Berth's
+//! settings window, to a place, and the keyboard shortcuts that lead to it.
 //!
 //! Every placement goes through one path, `place_in`: the shortcuts and the active
 //! application's menu through [`place`], which may wait for a maximized window to be
@@ -38,8 +38,8 @@ use berth_shell::{WindowGeometry, WindowHandle};
 use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
-use crate::{log, motion};
-pub(crate) use front::{front_changed, moved};
+use crate::{log, motion, windows};
+pub(crate) use front::{front_changed, moved, own_moved};
 
 /// How long a placement waits for a maximized window to be restored before placing it
 /// with its maximized geometry.
@@ -47,7 +47,7 @@ const RESTORE_WAIT: Duration = Duration::from_millis(300);
 
 /// Puts `window` in `key`'s place on the screen it mostly sits on.
 ///
-/// Gives up on a window Berth may not place (see [`berth_shell::placeable`]) or that no
+/// Gives up on a window Berth may not place (see [`windows::placeable`]) or that no
 /// longer exists. A maximized window is restored first and its restored geometry read
 /// again, which may block up to [`RESTORE_WAIT`]: call it off the main thread (the keys
 /// thread, or a blocking task for the menu). It never sends the
@@ -74,7 +74,7 @@ fn place_in(
     screen: Option<&MonitorId>,
     may_wait: bool,
 ) {
-    if !berth_shell::placeable(window) {
+    if !windows::placeable(window) {
         return;
     }
     let Some(read) = berth_shell::window_geometry(window) else {
@@ -259,7 +259,7 @@ fn step_press(app: &AppHandle, direction: Direction) {
     let Some(window) = berth_shell::foreground_window() else {
         return;
     };
-    if !berth_shell::placeable(window) {
+    if !windows::placeable(window) {
         return;
     }
     let Some(geometry) = berth_shell::window_geometry(window) else {

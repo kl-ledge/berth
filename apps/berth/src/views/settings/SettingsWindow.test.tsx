@@ -42,8 +42,23 @@ vi.mock("./jump", async (importOriginal) => {
   };
 });
 
-const { minimize } = vi.hoisted(() => ({ minimize: vi.fn(() => Promise.resolve()) }));
-vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ minimize }) }));
+/** The native window: its calls, whether it is maximized, and its resize listeners. */
+const { minimize, toggleMaximize, native } = vi.hoisted(() => ({
+  minimize: vi.fn(() => Promise.resolve()),
+  toggleMaximize: vi.fn(() => Promise.resolve()),
+  native: { maximized: false, resized: new Set<() => void>() },
+}));
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({
+    minimize,
+    toggleMaximize,
+    isMaximized: () => Promise.resolve(native.maximized),
+    onResized: (h: () => void) => {
+      native.resized.add(h);
+      return Promise.resolve(() => native.resized.delete(h));
+    },
+  }),
+}));
 
 import { SETTINGS_PAGE_EVENT, SettingsWindow } from "./SettingsWindow";
 
@@ -54,6 +69,9 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = scrollIntoView;
   scrollIntoView.mockClear();
   minimize.mockClear();
+  toggleMaximize.mockClear();
+  native.maximized = false;
+  native.resized.clear();
   handlers.clear();
   windowEvents.clear();
   delete document.documentElement.dataset.surface;
@@ -144,6 +162,7 @@ test("the search sits in the title bar, outside any drag region", async () => {
   for (const control of [
     search(),
     screen.getByRole("button", { name: "Réduire les réglages" }),
+    screen.getByRole("button", { name: "Agrandir les réglages" }),
     screen.getByRole("button", { name: "Fermer les réglages" }),
   ]) {
     expect(control.closest("[data-tauri-drag-region]")).toBeNull();
@@ -164,6 +183,30 @@ test("the minimise button minimises the window", async () => {
   await waitFor(() => expect(heading()).toBe("Apparence"));
   fireEvent.click(screen.getByRole("button", { name: "Réduire les réglages" }));
   expect(minimize).toHaveBeenCalledTimes(1);
+});
+
+test("the maximise button maximises the window", async () => {
+  render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  fireEvent.click(screen.getByRole("button", { name: "Agrandir les réglages" }));
+  expect(toggleMaximize).toHaveBeenCalledTimes(1);
+});
+
+test("a window maximised or restored elsewhere changes the button and the card", async () => {
+  const { container } = render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  const card = container.querySelector<HTMLElement>(".berth-settings");
+  expect(card?.dataset.maximized).toBeUndefined();
+  const resize = (maximized: boolean) => {
+    native.maximized = maximized;
+    native.resized.forEach((h) => h());
+  };
+  resize(true);
+  await screen.findByRole("button", { name: "Restaurer les réglages" });
+  expect(card?.dataset.maximized).toBe("on");
+  resize(false);
+  await screen.findByRole("button", { name: "Agrandir les réglages" });
+  expect(card?.dataset.maximized).toBeUndefined();
 });
 
 test("a page change remounts the pane so it enters again", async () => {

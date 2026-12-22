@@ -26,6 +26,13 @@ pub(crate) fn settings_handle() -> Option<WindowHandle> {
     (handle != 0).then_some(WindowHandle(handle))
 }
 
+/// Whether Berth may place `window`, by keyboard or by mouse: another program's window
+/// ([`berth_shell::placeable`]), or the settings window, the only one of Berth's that is
+/// placed as an application's. Any thread.
+pub(crate) fn placeable(window: WindowHandle) -> bool {
+    berth_shell::placeable(window, settings_handle())
+}
+
 /// Event that switches the open settings window to another page; its payload is a
 /// [`SettingsJump`]: `{"page":"weather","highlight":true}`.
 const SETTINGS_PAGE_EVENT: &str = "berth://settings-page";
@@ -135,6 +142,13 @@ fn settings_size(work_width: f64, work_height: f64) -> (f64, f64) {
     )
 }
 
+/// The smallest logical size the user may give the settings window: the left column's 480
+/// and a page wide enough for its longest choice (« Masquer le dock »), or the opening size on a work area smaller than that.
+fn settings_min_size(work_width: f64, work_height: f64) -> (f64, f64) {
+    let (width, height) = settings_size(work_width, work_height);
+    (940f64.min(width), 560f64.min(height))
+}
+
 /// The primary monitor's logical work size, or the mockup size when no monitor is primary.
 pub(super) fn primary_work_size() -> (f64, f64) {
     berth_shell::monitors()
@@ -175,9 +189,10 @@ pub fn open_settings(app: &AppHandle, jump: Option<SettingsJump>) {
 /// Opens the settings window, focused, on `jump`, at [`settings_size`] of the primary
 /// monitor's work area, dressed for the « Transparence » slider as the popups are
 /// (`popup::follow`, at every sync after). Closing it (Alt+F4 included) only hides it,
-/// so that it reopens where it was. The dock lists it like another program's window
-/// ([`settings_handle`]), and reads its windows again when it shows, hides or
-/// changes screen.
+/// so that it reopens where it was, at the size the user gave it. It resizes, maximizes and
+/// is placed ([`placeable`]) as another program's window. The dock lists it like another program's window
+/// ([`settings_handle`]), reads its windows again when it shows, hides or changes screen,
+/// and hides while it is maximized in front.
 fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
     let url = WebviewUrl::App(
         format!(
@@ -189,14 +204,16 @@ fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
     );
     let (work_width, work_height) = primary_work_size();
     let (width, height) = settings_size(work_width, work_height);
+    let (min_width, min_height) = settings_min_size(work_width, work_height);
     let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, url)
         .title("Réglages de Berth")
         .inner_size(width, height)
+        .min_inner_size(min_width, min_height)
         .decorations(false)
         .transparent(true)
         .shadow(false)
-        .resizable(false)
-        .maximizable(false)
+        .resizable(true)
+        .maximizable(true)
         .center()
         .focused(true)
         .build()?;
@@ -211,9 +228,10 @@ fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
             crate::dock::running::refresh(&handle);
         }
         // The shell's events skip Berth's own windows.
-        WindowEvent::Moved(_) => {
+        WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
             if let Some(window) = settings_handle() {
                 crate::dock::running::moved(&handle, window);
+                crate::placement::own_moved(&handle, window);
             }
         }
         _ => {}
@@ -332,5 +350,16 @@ mod tests {
     #[test]
     fn the_window_shrinks_to_a_small_work_area() {
         assert_eq!(settings_size(1093.0, 590.0), (1045.0, 542.0));
+    }
+
+    #[test]
+    fn the_minimum_is_940_by_560_on_a_large_screen() {
+        assert_eq!(settings_min_size(1920.0, 1032.0), (940.0, 560.0));
+    }
+
+    #[test]
+    fn the_minimum_never_exceeds_the_opening_size() {
+        assert_eq!(settings_size(800.0, 500.0), (752.0, 452.0));
+        assert_eq!(settings_min_size(800.0, 500.0), (752.0, 452.0));
     }
 }
