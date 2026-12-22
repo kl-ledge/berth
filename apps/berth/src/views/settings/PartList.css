@@ -79,3 +79,10 @@
   font-size: 13px;
   color: var(--at-ink2);
 }
+
+/* The narrow left column (settings.css) has no room for the summaries. */
+@media (max-width: 939px) {
+  .berth-part .berth-part-sum {
+    display: none;
+  }
+}

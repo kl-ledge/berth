@@ -4,13 +4,13 @@ import { Logo } from "./Logo";
 import { send } from "./pages/send";
 
 /**
- * The 48 px title bar: logo and « Réglages », the centred 380 px search, minimise and close.
+ * The 48 px title bar: logo and « Réglages », the centred 380 px search, minimise, maximise or restore, and close.
  * Only the brand and the empty middle cells drag the window: the search and the buttons are
  * siblings of the drag cells, never inside one, since every child of a drag region lets the press through.
- * @param props - `query` in the search, and `onQuery`, called with each new query (`""` on Escape).
+ * @param props - `maximized`, whether the window is; `query` in the search, and `onQuery`, called with each new query (`""` on Escape).
  * @returns The title bar.
  */
-export function TitleBar({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
+export function TitleBar({ maximized, query, onQuery }: { maximized: boolean; query: string; onQuery: (query: string) => void }) {
   return (
     <header className="berth-set-title">
       <div className="berth-set-brand" data-tauri-drag-region>
@@ -45,6 +45,16 @@ export function TitleBar({ query, onQuery }: { query: string; onQuery: (query: s
         >
           <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
             <path d="M2 6h8" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="berth-set-winbtn"
+          aria-label={maximized ? "Restaurer les réglages" : "Agrandir les réglages"}
+          onClick={() => send("toggle_maximize", getCurrentWindow().toggleMaximize())}
+        >
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+            {maximized ? <path d="M2 4.5h5.5V10H2zM4.5 4.5V2H10v5.5H7.5" /> : <path d="M2.5 2.5h7v7h-7z" />}
           </svg>
         </button>
         <button

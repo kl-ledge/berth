@@ -99,10 +99,11 @@ pub fn front_frame(window: WindowHandle) -> Option<(i32, i32, i32, i32)> {
 
 /// Whether Berth may place `window`, by keyboard or by mouse.
 ///
-/// Never placed: Berth's own windows, the shell's (desktop, taskbars), a minimized,
+/// Never placed: Berth's own windows but `own`, the one the caller names (its settings
+/// window behaves as an application's), the shell's (desktop, taskbars), a minimized,
 /// hidden or cloaked window, a fullscreen window, and a window without a title bar
 /// (`WS_CAPTION`). A window that no longer exists is not placeable either.
-pub fn placeable(window: WindowHandle) -> bool {
+pub fn placeable(window: WindowHandle, own: Option<WindowHandle>) -> bool {
     let hwnd = window.hwnd();
     // SAFETY: each call takes a window handle by value; a stale handle yields FALSE or 0.
     let (shown, style) = unsafe {
@@ -113,7 +114,7 @@ pub fn placeable(window: WindowHandle) -> bool {
     };
     shown
         && has_caption(style)
-        && !is_own_window(window)
+        && (own == Some(window) || !is_own_window(window))
         && !is_shell_class(&class_name(hwnd))
         && !is_cloaked(hwnd)
         && covered_monitor(hwnd).is_none()

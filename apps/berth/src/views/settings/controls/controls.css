@@ -166,9 +166,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  /* In a narrow window the choice goes under its text instead of squeezing it. */
+  flex-wrap: wrap;
+  gap: 8px 16px;
   min-height: 52px;
   padding-block: 8px;
+}
+
+.berth-seg-row > :first-child {
+  flex: 1 1 200px;
 }
 
 .berth-seg {

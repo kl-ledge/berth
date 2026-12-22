@@ -13,6 +13,7 @@ import { PartList } from "./PartList";
 import { searchParts } from "./parts";
 import { ScreenPreview } from "./preview/ScreenPreview";
 import { TitleBar } from "./TitleBar";
+import { useMaximized } from "./useMaximized";
 import "./settings.css";
 import "./page.css";
 import "./controls/controls.css";
@@ -23,8 +24,9 @@ import "./pages/pages.css";
 export const SETTINGS_PAGE_EVENT = "berth://settings-page";
 
 /**
- * The view of the settings window: a 1200 × 800 card with radius 14 (the window
- * around it is transparent). The title bar spans the top (brand, search, minimise and close);
+ * The view of the settings window: a card with radius 14 (the window around it is
+ * transparent), 1200 × 800 at first; the user resizes it, and maximized it fills the screen,
+ * square (`data-maximized`). The title bar spans the top (brand, search, minimise, maximise and close);
  * below it, the left column holds the screen preview, its help line and the part list, and
  * the right pane the current page, which enters again at each change. Typing in the search
  * opens its first hit at once. It wears the « Transparence » glass as the popups do: Rust dresses
@@ -40,6 +42,7 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
   useRootAccent(snapshot?.appearance.accent);
   useRootGlass(snapshot?.settings.glassPct);
   useRootMotion(snapshot?.settings.motion);
+  const maximized = useMaximized();
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   // A widget's own page id is a section of Widgets: it shows that page and scrolls to the section.
   const [place, setPlace] = useState(() => resolvePage(initial));
@@ -89,8 +92,8 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
   }, [light, clear]);
 
   return (
-    <div className="berth-settings" data-glass={glass ? "on" : undefined}>
-      <TitleBar query={query} onQuery={search} />
+    <div className="berth-settings" data-glass={glass ? "on" : undefined} data-maximized={maximized ? "on" : undefined}>
+      <TitleBar maximized={maximized} query={query} onQuery={search} />
       <div className="berth-set-left">
         {snapshot && <ScreenPreview settings={snapshot.settings} page={page} onSelect={select} />}
         <p className="berth-set-help">Cliquez une partie de l&apos;écran pour la régler. L&apos;aperçu suit chaque changement.</p>

@@ -144,7 +144,7 @@ Choix du rédacteur : noms de sorties d'exemple ; pas de choix du micro dans le 
 
 ## Réglages
 
-Une fenêtre « Réglages » de 780 × 500, ouverte depuis le menu Berth, avec une **barre latérale** : chaque partie est sa propre page (demande du propriétaire). L'entrée courante porte la teinte corail à 18 %.
+Une fenêtre « Réglages » de 1200 × 800 à l'ouverture, ouverte depuis le menu Berth, qui se redimensionne (940 × 560 au moins), s'agrandit et se place comme celle d'une autre application ([conception](2026-12-22-settings-window-design.md)), avec une **barre latérale** : chaque partie est sa propre page (demande du propriétaire). L'entrée courante porte la teinte corail à 18 %.
 
 | Page | Contenu |
 |---|---|

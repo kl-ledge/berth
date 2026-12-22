@@ -40,7 +40,7 @@ fn print_geometry(window: WindowHandle) {
             g.frame,
             g.resizable,
             g.maximized,
-            placeable(window)
+            placeable(window, None)
         ),
         None => println!("no such window"),
     }

@@ -146,7 +146,7 @@ fn open(app: &AppHandle, window: WindowHandle) {
         zones::close();
     }
     preview::drag_ended();
-    if !berth_shell::placeable(window) {
+    if !windows::placeable(window) {
         return;
     }
     let Some(geometry) = berth_shell::window_geometry(window) else {

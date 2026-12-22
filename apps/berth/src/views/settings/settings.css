@@ -1,4 +1,5 @@
-/* The settings window, after docs/mockups/motion-menus/Reglages.dc.html: card 1200 × 800,
+/* The settings window, after docs/mockups/motion-menus/Reglages.dc.html: card 1200 × 800
+   at first (the user resizes it),
    a 48 px title bar over a 480 px left column (preview, help, part list) and the page pane;
    the pages' head and cards of rows are in page.css. */
 :root[data-theme="dark"] {
@@ -44,6 +45,12 @@
 
 :root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-set-search {
   background: color-mix(in oklab, var(--at-ink) 6%, transparent);
+}
+
+/* Maximized: the card fills the work area to its edges. */
+.berth-settings[data-maximized="on"] {
+  border: 0;
+  border-radius: 0;
 }
 
 /* Transparency effects off: DWM draws the acrylic's flat colour, the card its full base. */
@@ -241,5 +248,31 @@
 @keyframes berth-pane-fade {
   from {
     opacity: 0;
+  }
+}
+
+/* Narrower than the smallest size the mouse gives (940 px, Rust's `settings_min_size`): a
+   placement (a quarter of a portrait screen) or a small work area. The left column is the
+   part list alone, so that the page keeps a readable width. */
+@media (max-width: 939px) {
+  .berth-settings {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  .berth-set-left {
+    padding: 12px;
+  }
+
+  .berth-set-left .berth-pv,
+  .berth-set-left .berth-set-help {
+    display: none;
+  }
+
+  .berth-set-title {
+    grid-template-columns: minmax(150px, 1fr) minmax(0, 380px) minmax(150px, 1fr);
+  }
+
+  .berth-set-search {
+    width: 100%;
   }
 }

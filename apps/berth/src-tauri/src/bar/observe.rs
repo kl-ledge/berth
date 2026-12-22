@@ -40,11 +40,13 @@ pub(crate) fn observe_foreground(app: &AppHandle) {
 }
 
 /// The monitor the window in front is maximized on: the one holding most of its visible
-/// frame. `None` when no window has the foreground, when it is one of Berth's or when it
-/// is not maximized.
+/// frame. `None` when no window has the foreground, when it is one of Berth's other than the
+/// settings window, or when it is not maximized.
 pub(crate) fn maximized_in_front() -> Option<MonitorId> {
     let window = berth_shell::foreground_window()?;
-    if berth_shell::is_own_window(window) || !berth_shell::is_maximized(window) {
+    let ours =
+        berth_shell::is_own_window(window) && crate::windows::settings_handle() != Some(window);
+    if ours || !berth_shell::is_maximized(window) {
         return None;
     }
     let (x, y, w, h) = berth_shell::window_geometry(window)?.frame;

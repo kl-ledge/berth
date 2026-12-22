@@ -1,4 +1,4 @@
-//! Other applications' windows being moved or sized: the start and end of each user move
+//! Windows being moved or sized: the start and end of each user move
 //! or size loop, and window location changes.
 //!
 //! One thread installs two out-of-context WinEvent hooks and pumps messages. Out-of-context
@@ -53,8 +53,9 @@ pub struct MoveSizeHook {
 
 impl MoveSizeHook {
     /// Installs the hooks on a thread of their own and calls `on_event` on that thread for
-    /// each event of another process's window. Berth's own windows are skipped
-    /// (`WINEVENT_SKIPOWNPROCESS`).
+    /// each event. The start and end of a loop are reported for every window, Berth's own
+    /// included; location changes of Berth's own windows are skipped
+    /// (`WINEVENT_SKIPOWNPROCESS`), as its animations would send one at every frame.
     ///
     /// Do not drop the value from inside `on_event`: `Drop` joins the hook thread, which
     /// would then wait for itself. Keep `on_event` short: location changes come at every
@@ -121,8 +122,8 @@ impl Drop for Hooks {
     }
 }
 
-/// Installs one out-of-context hook for events `first` to `last`, skipping this process.
-fn hook(first: u32, last: u32) -> io::Result<HWINEVENTHOOK> {
+/// Installs one out-of-context hook for events `first` to `last`, with `flags` besides.
+fn hook(first: u32, last: u32, flags: u32) -> io::Result<HWINEVENTHOOK> {
     // SAFETY: `on_event` matches WINEVENTPROC and lives for the whole program.
     let hook = unsafe {
         SetWinEventHook(
@@ -132,7 +133,7 @@ fn hook(first: u32, last: u32) -> io::Result<HWINEVENTHOOK> {
             Some(on_event),
             0,
             0,
-            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+            WINEVENT_OUTOFCONTEXT | flags,
         )
     };
     if hook.is_invalid() {
@@ -151,11 +152,15 @@ fn listen(on_event: Callback, ready: mpsc::Sender<io::Result<u32>>) {
     // SAFETY: `msg` is a valid MSG owned by this frame; nothing is removed.
     let _ = unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE) };
     let mut hooks = Hooks(Vec::new());
-    for (first, last) in [
-        (EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND),
-        (EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE),
+    for (first, last, flags) in [
+        (EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, 0),
+        (
+            EVENT_OBJECT_LOCATIONCHANGE,
+            EVENT_OBJECT_LOCATIONCHANGE,
+            WINEVENT_SKIPOWNPROCESS,
+        ),
     ] {
-        match hook(first, last) {
+        match hook(first, last, flags) {
             Ok(installed) => hooks.0.push(installed),
             Err(error) => {
                 let _ = ready.send(Err(error));

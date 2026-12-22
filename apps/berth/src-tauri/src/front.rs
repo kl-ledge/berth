@@ -47,6 +47,9 @@ fn own(app: &AppHandle, window: WindowHandle, secondary_down: bool) {
     } else if windows::settings_handle() == Some(window) {
         // The dock lists the settings window: it becomes the active application.
         crate::dock::running::refresh(app);
+        // As for another program's window in front: the dock hides when it is maximized.
+        crate::placement::front_changed(window);
+        crate::bar::observe_foreground(app);
         OwnWindow::Settings(window)
     } else {
         OwnWindow::Other
