@@ -4,7 +4,7 @@
 //! places nothing (see `place`) and opens no window.
 
 use berth_core::dock::AppKey;
-use berth_core::layout::InstanceId;
+use berth_core::layout::{InstanceId, MonitorId};
 use serde::{Deserialize, Serialize};
 
 /// What the one menu window is opened on.
@@ -20,6 +20,9 @@ pub enum MenuTarget {
     DockApp {
         /// The app.
         key: AppKey,
+        /// The monitor of the dock it was opened from, whose windows it is about; all of
+        /// the app's when absent.
+        monitor: Option<MonitorId>,
     },
     /// The dock's shell around the icons: the dock settings.
     DockBackground,
@@ -27,11 +30,17 @@ pub enum MenuTarget {
 
 impl MenuTarget {
     /// The query that names this target in the menu window's URL, its values
-    /// percent-encoded: `kind=tile&id=3`, `kind=dockApp&key=…`, `kind=dockBackground`.
+    /// percent-encoded: `kind=tile&id=3`, `kind=dockApp&key=…&monitor=…` (no
+    /// `monitor` without one), `kind=dockBackground`.
     pub fn query(&self) -> String {
         match self {
             MenuTarget::Tile { id } => format!("kind=tile&id={}", id.0),
-            MenuTarget::DockApp { key } => format!("kind=dockApp&key={}", encode(&key.0)),
+            MenuTarget::DockApp { key, monitor } => {
+                let monitor = monitor
+                    .as_ref()
+                    .map_or_else(String::new, |m| format!("&monitor={}", encode(&m.0)));
+                format!("kind=dockApp&key={}{monitor}", encode(&key.0))
+            }
             MenuTarget::DockBackground => "kind=dockBackground".into(),
         }
     }
@@ -97,8 +106,16 @@ mod tests {
             (
                 MenuTarget::DockApp {
                     key: AppKey(r"exe:c:\windows\explorer.exe".into()),
+                    monitor: Some(MonitorId(r"\\?\DISPLAY#A".into())),
                 },
-                r#"{"kind":"dockApp","key":"exe:c:\\windows\\explorer.exe"}"#,
+                r#"{"kind":"dockApp","key":"exe:c:\\windows\\explorer.exe","monitor":"\\\\?\\DISPLAY#A"}"#,
+            ),
+            (
+                MenuTarget::DockApp {
+                    key: AppKey("k".into()),
+                    monitor: None,
+                },
+                r#"{"kind":"dockApp","key":"k","monitor":null}"#,
             ),
             (MenuTarget::DockBackground, r#"{"kind":"dockBackground"}"#),
         ];
@@ -109,11 +126,31 @@ mod tests {
     }
 
     #[test]
-    fn the_query_encodes_the_app_key() {
+    fn a_dock_app_without_a_monitor_has_none() {
+        let target: MenuTarget = serde_json::from_str(r#"{"kind":"dockApp","key":"k"}"#).unwrap();
+        assert_eq!(
+            target,
+            MenuTarget::DockApp {
+                key: AppKey("k".into()),
+                monitor: None
+            }
+        );
+    }
+
+    #[test]
+    fn the_query_encodes_the_app_key_and_the_monitor() {
         let key = AppKey(r"aumid:Microsoft.WindowsTerminal_8wekyb3d8bbwe!App é".into());
         assert_eq!(
-            MenuTarget::DockApp { key }.query(),
+            MenuTarget::DockApp { key, monitor: None }.query(),
             "kind=dockApp&key=aumid%3AMicrosoft.WindowsTerminal_8wekyb3d8bbwe%21App%20%C3%A9"
+        );
+        assert_eq!(
+            MenuTarget::DockApp {
+                key: AppKey("k".into()),
+                monitor: Some(MonitorId(r"\\?\DISPLAY#A".into())),
+            }
+            .query(),
+            "kind=dockApp&key=k&monitor=%5C%5C%3F%5CDISPLAY%23A"
         );
         assert_eq!(
             MenuTarget::Tile { id: InstanceId(7) }.query(),
@@ -127,7 +164,8 @@ mod tests {
         assert!(!MenuTarget::Tile { id: InstanceId(1) }.above_cursor());
         assert!(MenuTarget::DockBackground.above_cursor());
         assert!(MenuTarget::DockApp {
-            key: AppKey("k".into())
+            key: AppKey("k".into()),
+            monitor: None,
         }
         .above_cursor());
     }

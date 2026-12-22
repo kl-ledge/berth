@@ -1,11 +1,15 @@
 //! Commands of the dock: clicks, icons, hover, pins, separators, order and an
 //! application's windows.
 //!
+//! A click, a window list and a closing carry the `monitor` of the dock they come from, whose
+//! windows they are about; without one, they are about all the app's windows.
+//!
 //! Those that reach another application (launch, activation, window lists, closing) run on
 //! a blocking task, never under the core lock.
 
 use berth_core::core::Refusal;
 use berth_core::dock::{AppKey, DockApps, DockScreens};
+use berth_core::layout::MonitorId;
 use berth_core::settings::DockHide;
 use tauri::{AppHandle, WebviewWindow};
 
@@ -20,13 +24,20 @@ use crate::log;
 ///
 /// [`Refusal::UnknownApp`] when `key` is neither pinned nor running.
 #[tauri::command]
-pub async fn dock_click(app: AppHandle, key: String, new_instance: bool) -> Result<(), Refusal> {
-    tauri::async_runtime::spawn_blocking(move || running::click(&app, &AppKey(key), new_instance))
-        .await
-        .unwrap_or_else(|e| {
-            log::line(&format!("dock click: {e}"));
-            Ok(())
-        })
+pub async fn dock_click(
+    app: AppHandle,
+    key: String,
+    new_instance: bool,
+    monitor: Option<MonitorId>,
+) -> Result<(), Refusal> {
+    tauri::async_runtime::spawn_blocking(move || {
+        running::click(&app, &AppKey(key), new_instance, monitor.as_ref())
+    })
+    .await
+    .unwrap_or_else(|e| {
+        log::line(&format!("dock click: {e}"));
+        Ok(())
+    })
 }
 
 /// Returns the dock icon whose id the snapshot carries, as a `data:` URL; `None` once no
@@ -99,15 +110,22 @@ pub async fn dock_move(app: AppHandle, key: String, to: usize) -> Result<(), Ref
     Ok(())
 }
 
-/// Lists the windows of the app `key`; the ids are valid until the next call.
+/// Lists the windows of the app `key` the dock on `monitor` acts on; the ids are valid until
+/// the next call.
 #[tauri::command]
-pub async fn dock_windows(app: AppHandle, key: String) -> Vec<AppWindowItem> {
-    tauri::async_runtime::spawn_blocking(move || running::windows(&app, &AppKey(key)))
-        .await
-        .unwrap_or_else(|e| {
-            log::line(&format!("dock windows: {e}"));
-            Vec::new()
-        })
+pub async fn dock_windows(
+    app: AppHandle,
+    key: String,
+    monitor: Option<MonitorId>,
+) -> Vec<AppWindowItem> {
+    tauri::async_runtime::spawn_blocking(move || {
+        running::windows(&app, &AppKey(key), monitor.as_ref())
+    })
+    .await
+    .unwrap_or_else(|e| {
+        log::line(&format!("dock windows: {e}"));
+        Vec::new()
+    })
 }
 
 /// Brings forward the window `id` names in the last `dock_windows` list.
@@ -122,10 +140,13 @@ pub async fn dock_activate_window(app: AppHandle, id: u32) -> Result<(), Activat
     Ok(())
 }
 
-/// Asks every window of the app `key` to close.
+/// Asks the windows of the app `key` on the screen of the dock on `monitor` to close, or all
+/// of them when that dock shows them all.
 #[tauri::command]
-pub async fn dock_close(key: String) {
-    tauri::async_runtime::spawn_blocking(move || running::close(&AppKey(key)));
+pub async fn dock_close(app: AppHandle, key: String, monitor: Option<MonitorId>) {
+    tauri::async_runtime::spawn_blocking(move || {
+        running::close(&app, &AppKey(key), monitor.as_ref());
+    });
 }
 
 /// Sets the dock scale in percent (snapped and clamped by the core); the dock follows.

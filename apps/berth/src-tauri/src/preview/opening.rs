@@ -65,7 +65,7 @@ fn change(handles: &[WindowHandle], shown: &[PreviewWindow], listed: &[ListedWin
 /// Starts an opening for the hovered app `key`. A panel already shown for another app stays
 /// as it is until the view has drawn this one.
 pub(super) fn open(app: &AppHandle, key: &AppKey) {
-    let opens = PREVIEW.with_borrow_mut(|p| {
+    let target = PREVIEW.with_borrow_mut(|p| {
         p.target = p.hovered.clone().filter(|t| &t.key == key);
         if p.target.is_some() {
             p.sessions.open(key);
@@ -75,22 +75,22 @@ pub(super) fn open(app: &AppHandle, key: &AppKey) {
         }
         p.next_opening();
         p.listings.give_up();
-        p.target.is_some()
+        p.target.clone()
     });
-    if opens {
-        list(app, key.clone());
+    if let Some(target) = target {
+        list(app, target);
     } else {
         dismiss(app);
     }
 }
 
-/// Lists the windows of `key`, the app of the current opening, on a blocking task: their
-/// titles come from other applications.
-pub(super) fn list(app: &AppHandle, key: AppKey) {
+/// Lists the windows the dock of `target`, the current opening's, acts on for its app, on a
+/// blocking task: their titles come from other applications.
+pub(super) fn list(app: &AppHandle, target: Target) {
     let number = PREVIEW.with_borrow_mut(|p| p.listings.ask());
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let windows = running::preview_windows(&app, &key);
+        let windows = running::preview_windows(&app, &target.key, Some(&target.monitor));
         later(&app, move |app| listed(app, number, windows));
     });
 }

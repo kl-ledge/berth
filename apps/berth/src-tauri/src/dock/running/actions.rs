@@ -1,16 +1,19 @@
-//! What the dock does to an application: a click (launch, bring forward or minimize, as
-//! [`decide`] chooses), its window list, closing it.
+//! What a dock does to an application: a click (launch, bring forward or minimize, as
+//! [`choose`] decides), its window list, closing it.
 //!
-//! Each action reads the taskbar windows afresh rather than the last refresh's, and may
-//! block on the shell or on another application: call them off the main thread.
+//! An action comes from one dock, named by its monitor, and is about the windows that dock
+//! aims at ([`aimed`]); without a monitor, about all of them. Each reads the taskbar windows
+//! afresh rather than the last refresh's ([`window_count`] aside), and may block on the
+//! shell or on another application: call them off the main thread.
 
 use berth_core::core::Refusal;
-use berth_core::dock::AppKey;
+use berth_core::dock::{Aimed, AppKey, DockScope};
 use berth_core::files::FileAction;
+use berth_core::layout::MonitorId;
 use berth_shell::{TaskWindow, WindowAction, WindowHandle};
 use tauri::{AppHandle, Manager};
 
-use super::{app_key, is_prompt_key, Group, RunningState};
+use super::{app_key, is_prompt_key, read_screens, Group, RunningState, Screens};
 use crate::app::Shared;
 use crate::files;
 use crate::foreground::{ActivateRefusal, AppWindowItem};
@@ -65,17 +68,30 @@ pub(super) fn decide_prompt(windows: &[WindowHandle]) -> Option<Click> {
 }
 
 /// The click on an app with `windows`: [`decide_prompt`] for the pending UAC prompt,
-/// else [`decide`]. `None` when there is nothing to do.
+/// else [`decide`], but windows that are not `local`, on the dock's own screen, are brought
+/// forward where they are, never minimized. `None` when there is nothing to do.
 pub(super) fn choose(
     prompt: bool,
     windows: &[WindowHandle],
     front: Option<Front>,
     new_instance: bool,
+    local: bool,
 ) -> Option<Click> {
     if prompt {
-        decide_prompt(windows)
+        return decide_prompt(windows);
+    }
+    Some(match decide(windows, front, new_instance) {
+        Click::Minimize(window) if !local => Click::Activate(window),
+        click => click,
+    })
+}
+
+/// The windows « Fermer » closes among those `aimed` at: the dock's own screen's only.
+pub(super) fn closable<T>(aimed: Aimed<T>) -> Vec<T> {
+    if aimed.local {
+        aimed.windows
     } else {
-        Some(decide(windows, front, new_instance))
+        Vec::new()
     }
 }
 
@@ -95,26 +111,54 @@ fn windows_of(key: &AppKey) -> Vec<TaskWindow> {
     windows
 }
 
-/// Launches, brings forward or minimizes the application `key`, as [`choose`] decides.
-/// The Files slot launches through [`files::open`], with its Explorer fallback. A launch
-/// the shell refuses is logged.
+/// Which windows of `key` the dock on `monitor` acts on. All of the pending UAC prompt's:
+/// it is answered from every dock, whatever its screen (ADR 0019). Takes the core's lock.
+fn scope(app: &AppHandle, key: &AppKey, monitor: Option<&MonitorId>) -> DockScope {
+    if is_prompt_key(key) {
+        return DockScope::All;
+    }
+    app.state::<Shared>().lock().dock_scope(monitor)
+}
+
+/// The windows of the application `key` the dock on `monitor` acts on, topmost first, from
+/// the screen each is on now.
+fn aimed(app: &AppHandle, key: &AppKey, monitor: Option<&MonitorId>) -> Aimed<TaskWindow> {
+    let scope = scope(app, key, monitor);
+    let windows = windows_of(key);
+    let screens = match scope {
+        DockScope::All => Screens::default(),
+        DockScope::Screen(_) => read_screens(windows.iter().map(|w| w.window)),
+    };
+    scope.aim(windows, |w| screens.monitor(w.window))
+}
+
+/// Launches, brings forward or minimizes the application `key` from the dock on `monitor`,
+/// as [`choose`] decides. The Files slot launches through [`files::open`], with its Explorer
+/// fallback. A launch the shell refuses is logged.
 ///
 /// # Errors
 ///
 /// [`Refusal::UnknownApp`] when `key` is neither pinned nor running.
-pub fn click(app: &AppHandle, key: &AppKey, new_instance: bool) -> Result<(), Refusal> {
+pub fn click(
+    app: &AppHandle,
+    key: &AppKey,
+    new_instance: bool,
+    monitor: Option<&MonitorId>,
+) -> Result<(), Refusal> {
     let (target, is_files) = {
         let shared = app.state::<Shared>();
         let core = shared.lock();
         let target = core.dock_target(key).ok_or(Refusal::UnknownApp)?;
         (target, core.is_files_key(key))
     };
-    let windows: Vec<WindowHandle> = windows_of(key).iter().map(|w| w.window).collect();
+    let aimed = aimed(app, key, monitor);
+    let windows: Vec<WindowHandle> = aimed.windows.iter().map(|w| w.window).collect();
     let front = berth_shell::foreground_window().map(|window| Front {
         window,
         minimized: berth_shell::is_minimized(window),
     });
-    let Some(choice) = choose(is_prompt_key(key), &windows, front, new_instance) else {
+    let prompt = is_prompt_key(key);
+    let Some(choice) = choose(prompt, &windows, front, new_instance, aimed.local) else {
         return Ok(());
     };
     match choice {
@@ -147,10 +191,10 @@ pub struct ListedWindow {
     pub current: bool,
 }
 
-/// The titled windows of the application `key`, topmost first. The pending UAC prompt's
-/// window, whose process Windows does not reveal, is titled by [`berth_shell::app_info`].
-fn titled_windows(key: &AppKey) -> Vec<ListedWindow> {
-    let windows = windows_of(key);
+/// The titled windows among `windows`, those of the application `key`, in their order. The
+/// pending UAC prompt's window, whose process Windows does not reveal, is titled by
+/// [`berth_shell::app_info`].
+fn titled_windows(key: &AppKey, windows: &[TaskWindow]) -> Vec<ListedWindow> {
     if is_prompt_key(key) {
         let front = berth_shell::foreground_window();
         return windows
@@ -185,9 +229,10 @@ fn titled_windows(key: &AppKey) -> Vec<ListedWindow> {
         .collect()
 }
 
-/// Lists the windows of the application `key`, topmost first, with fresh ids.
-pub fn windows(app: &AppHandle, key: &AppKey) -> Vec<AppWindowItem> {
-    let listed = titled_windows(key);
+/// Lists the windows of the application `key` the dock on `monitor` acts on, topmost first,
+/// with fresh ids.
+pub fn windows(app: &AppHandle, key: &AppKey, monitor: Option<&MonitorId>) -> Vec<AppWindowItem> {
+    let listed = titled_windows(key, &aimed(app, key, monitor).windows);
     let handles: Vec<WindowHandle> = listed.iter().map(|w| w.window).collect();
     let ids = app.state::<RunningState>().running().list(&handles);
     listed
@@ -201,12 +246,16 @@ pub fn windows(app: &AppHandle, key: &AppKey) -> Vec<AppWindowItem> {
         .collect()
 }
 
-/// The windows of the application `key` for the preview panel, in the order they were first
-/// seen, so that each keeps its place from one opening to the next. They get their ids from
-/// [`number_preview`] once the panel takes the list: a list read for an opening already
-/// replaced must not make the panel's ids stale.
-pub fn preview_windows(app: &AppHandle, key: &AppKey) -> Vec<ListedWindow> {
-    let mut listed = titled_windows(key);
+/// The windows of the application `key` the dock on `monitor` acts on, for the preview
+/// panel, in the order they were first seen, so that each keeps its place from one opening
+/// to the next. They get their ids from [`number_preview`] once the panel takes the list: a
+/// list read for an opening already replaced must not make the panel's ids stale.
+pub fn preview_windows(
+    app: &AppHandle,
+    key: &AppKey,
+    monitor: Option<&MonitorId>,
+) -> Vec<ListedWindow> {
+    let mut listed = titled_windows(key, &aimed(app, key, monitor).windows);
     let handles: Vec<WindowHandle> = listed.iter().map(|w| w.window).collect();
     let order = app
         .state::<RunningState>()
@@ -233,13 +282,12 @@ pub fn previewed_window(app: &AppHandle, id: u32) -> Result<WindowHandle, Activa
         .ok_or(ActivateRefusal::StaleWindow)
 }
 
-/// How many windows the application `key` had at the last refresh; 0 when it is not running.
-pub fn window_count(app: &AppHandle, key: &AppKey) -> u32 {
-    let state = app.state::<RunningState>();
-    let running = state.running();
-    let mut apps = running.given.iter().flat_map(|given| &given.apps);
-    apps.find(|a| a.key == *key)
-        .map_or(0, |a| u32::try_from(a.windows.len()).unwrap_or(u32::MAX))
+/// How many windows of the application `key` the dock on `monitor` acts on, from the last
+/// refresh; 0 when it is not running.
+pub fn window_count(app: &AppHandle, key: &AppKey, monitor: Option<&MonitorId>) -> u32 {
+    let scope = scope(app, key, monitor);
+    let count = app.state::<RunningState>().running().count(key, &scope);
+    u32::try_from(count).unwrap_or(u32::MAX)
 }
 
 /// The name and icon id of the running application `key`, once it was read.
@@ -262,15 +310,16 @@ pub fn listed_window(app: &AppHandle, id: u32) -> Result<WindowHandle, ActivateR
         .ok_or(ActivateRefusal::StaleWindow)
 }
 
-/// Asks every window of the application `key` to close (`WM_CLOSE`, posted: the
-/// application may ask to save first). Refused for the pending UAC prompt, which is
+/// Asks the windows of the application `key` on the screen of the dock on `monitor` to close
+/// (`WM_CLOSE`, posted: the application may ask to save first); none when it has none there.
+/// Every window when that dock shows them all. Refused for the pending UAC prompt, which is
 /// answered, not closed.
-pub fn close(key: &AppKey) {
+pub fn close(app: &AppHandle, key: &AppKey, monitor: Option<&MonitorId>) {
     if is_prompt_key(key) {
         log::line("dock: close refused for the elevation prompt");
         return;
     }
-    for w in windows_of(key) {
+    for w in closable(aimed(app, key, monitor)) {
         berth_shell::act(w.window, WindowAction::Close);
     }
 }

@@ -1,6 +1,7 @@
-use super::actions::{choose, decide, decide_prompt, Click, Front};
+use super::actions::{choose, closable, decide, decide_prompt, Click, Front};
 use super::worker::{Job, Jobs};
 use super::*;
+use berth_core::dock::Aimed;
 use berth_shell::Screen;
 
 const CHROME: &str = r"C:\Program Files\Google\Chrome\Application\chrome.exe";
@@ -262,19 +263,72 @@ fn a_click_on_the_prompt_always_activates_its_top_window() {
         minimized: false,
     });
     assert_eq!(
-        choose(true, &[w3, w4], front, true),
+        choose(true, &[w3, w4], front, true, true),
         Some(Click::Activate(w3))
     );
     assert_eq!(
-        choose(true, &[w3, w4], front, false),
+        choose(true, &[w3, w4], front, false, true),
         Some(Click::Activate(w3))
     );
-    assert_eq!(choose(true, &[], None, false), None);
+    assert_eq!(choose(true, &[], None, false, true), None);
     assert_eq!(
-        choose(false, &[w3, w4], front, false),
+        choose(false, &[w3, w4], front, false, true),
         Some(Click::Minimize(w3))
     );
-    assert_eq!(choose(false, &[], None, false), Some(Click::Launch));
+    assert_eq!(choose(false, &[], None, false, true), Some(Click::Launch));
+}
+
+#[test]
+fn a_dock_never_minimizes_another_screen_s_window() {
+    let (a, b) = (WindowHandle(1), WindowHandle(2));
+    let front = Some(Front {
+        window: b,
+        minimized: false,
+    });
+    assert_eq!(
+        choose(false, &[a, b], front, false, false),
+        Some(Click::Activate(b))
+    );
+    assert_eq!(
+        choose(false, &[a, b], front, false, true),
+        Some(Click::Minimize(b))
+    );
+    assert_eq!(
+        choose(false, &[a, b], front, true, false),
+        Some(Click::Launch)
+    );
+}
+
+#[test]
+fn closing_spares_the_other_screens() {
+    let windows = vec![WindowHandle(1), WindowHandle(2)];
+    let own = Aimed {
+        windows: windows.clone(),
+        local: true,
+    };
+    assert_eq!(closable(own), windows);
+    let elsewhere = Aimed {
+        windows,
+        local: false,
+    };
+    assert!(closable(elsewhere).is_empty());
+}
+
+#[test]
+fn a_dock_counts_the_windows_it_aims_at() {
+    let groups = group(&[exe(1, CHROME), exe(2, CHROME), exe(3, CHROME)]);
+    let mut running = Running::default();
+    let chrome = AppKey::exe(CHROME);
+    let own = |screen| DockScope::Screen(monitor(screen).unwrap());
+    assert_eq!(running.count(&chrome, &DockScope::All), 0);
+    place(&mut running, &[(1, 1), (2, 2), (3, 2)]);
+    running.news(&groups);
+    assert_eq!(running.count(&chrome, &DockScope::All), 3);
+    assert_eq!(running.count(&chrome, &own(1)), 1);
+    assert_eq!(running.count(&chrome, &own(2)), 2);
+    // None on its screen: all of them.
+    assert_eq!(running.count(&chrome, &own(3)), 3);
+    assert_eq!(running.count(&AppKey::aumid(CALC), &own(1)), 0);
 }
 
 #[test]

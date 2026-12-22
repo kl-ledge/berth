@@ -26,7 +26,7 @@ use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use berth_core::dock::{AppKey, Attention, RunningApp, RunningWindow};
+use berth_core::dock::{AppKey, Attention, DockScope, RunningApp, RunningWindow};
 use berth_core::layout::MonitorId;
 use berth_shell::{AppIdentity, TaskWindow, WindowHandle, DOCK_ICON_PX};
 use tauri::{AppHandle, Manager};
@@ -74,6 +74,18 @@ fn launch_target(app: &AppIdentity) -> String {
 fn task_windows() -> Vec<TaskWindow> {
     let own: Vec<WindowHandle> = crate::windows::settings_handle().into_iter().collect();
     berth_shell::task_windows_with(&own)
+}
+
+/// The screen each of `windows` is on now.
+fn read_screens(windows: impl Iterator<Item = WindowHandle>) -> Screens {
+    let mut screens = Screens::default();
+    screens.read(
+        windows
+            .filter_map(|w| Some((w, berth_shell::window_screen(w)?)))
+            .collect(),
+        |screen| berth_shell::screen_id(screen).map(MonitorId),
+    );
+    screens
 }
 
 /// Groups `windows` by application, in the order each application first appears.
@@ -197,6 +209,16 @@ impl Running {
         }
         self.given = Some(given.clone());
         Some(given)
+    }
+
+    /// How many windows of the application `key` a dock of `scope` acts on, among those the
+    /// core was last given.
+    fn count(&self, key: &AppKey, scope: &DockScope) -> usize {
+        let mut apps = self.given.iter().flat_map(|given| &given.apps);
+        apps.find(|a| a.key == *key).map_or(0, |a| {
+            let windows = a.windows.iter().collect();
+            scope.aim(windows, |w| w.monitor.clone()).windows.len()
+        })
     }
 
     /// Keeps `png` under its id, encoding it only the first time; returns the id.
@@ -373,13 +395,7 @@ pub(super) fn read_running(app: &AppHandle) {
         .collect();
     let open: Vec<WindowHandle> = groups.iter().flat_map(|g| g.windows.clone()).collect();
     // After the slow readings above, as close as possible to the moment they are recorded.
-    let mut screens = Screens::default();
-    screens.read(
-        open.iter()
-            .filter_map(|&w| Some((w, berth_shell::window_screen(w)?)))
-            .collect(),
-        |screen| berth_shell::screen_id(screen).map(MonitorId),
-    );
+    let screens = read_screens(open.iter().copied());
     let given = {
         let mut running = state.running();
         running.screens = screens;
