@@ -196,6 +196,7 @@
         "prompt": false
       }
     ],
+    "screens": [],
     "pct": 100,
     "gap": 12,
     "magnify": true

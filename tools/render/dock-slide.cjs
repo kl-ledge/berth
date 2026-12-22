@@ -67,7 +67,7 @@ const server = http.createServer((req, res) => {
   const snapshot = {
     ...fixture,
     settings: { ...fixture.settings, surface, glassPct: glass ? 100 : 0 },
-    dock: { items, pct: PCT, gap: GAP, magnify: true },
+    dock: { items, screens: [], pct: PCT, gap: GAP, magnify: true },
   };
   await context.addInitScript(
     ({ snap, icons, glassOn }) => {

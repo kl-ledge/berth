@@ -109,7 +109,7 @@ const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%,
     const height = shot.hover || shot.drag ? rest + Math.round(0.62 * icon) + 44 : rest;
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
     const settings = { ...fixture.settings, surface, glassPct: glass ? 100 : 0 };
-    const snapshot = { ...fixture, settings, dock: { items, pct: shot.pct, gap, magnify: true } };
+    const snapshot = { ...fixture, settings, dock: { items, screens: [], pct: shot.pct, gap, magnify: true } };
     await context.addInitScript(
       ({ snap, icons, glassOn }) => {
         let callbacks = 0;

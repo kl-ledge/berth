@@ -67,3 +67,13 @@ test("an app slot must say whether it asks for attention and whether it is the U
     expect(isSnapshot(snap)).toBe(false);
   }
 });
+
+test("the docks' own lists are required, each with a monitor and well-formed slots", () => {
+  const withScreens = (screens: unknown) => ({ ...fixture, dock: { ...fixture.dock, screens } });
+  const { items } = fixture.dock;
+  expect(isSnapshot(withScreens([]))).toBe(true);
+  expect(isSnapshot(withScreens([{ monitor: "two", items }]))).toBe(true);
+  expect(isSnapshot(withScreens(undefined))).toBe(false);
+  expect(isSnapshot(withScreens([{ items }]))).toBe(false);
+  expect(isSnapshot(withScreens([{ monitor: "two", items: [{ kind: "app" }] }]))).toBe(false);
+});

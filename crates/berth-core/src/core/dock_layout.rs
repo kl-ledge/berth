@@ -7,7 +7,7 @@
 //! It places no window; the app turns each placement into a dock window.
 
 use crate::dock::{
-    dock_rect, dock_reserve, dock_target, hover_rect, DockApps, DockScreens, DockTarget,
+    dock_rect, dock_reserve, dock_target, hover_rect, DockApps, DockScope, DockScreens, DockTarget,
 };
 use crate::layout::{MonitorId, MonitorInfo, Rect};
 use crate::settings::DockHide;
@@ -57,10 +57,10 @@ impl Core {
     /// One target per dock, in [`Core::dock_layouts`] order (the primary first): where a
     /// minimizing window can fly to, from the plate its view reported or the shell at rest.
     pub fn dock_targets(&self) -> Vec<DockTarget> {
-        let items = self.dock_items();
         let (pct, gap) = (self.settings.dock_pct, self.settings.dock_gap);
         self.dock_monitors()
             .map(|m| {
+                let items = self.dock_items(&self.dock_scope(Some(&m.id)));
                 let shown = self.dock_placement(m).visible;
                 dock_target(m, self.dock_plate(&m.id), shown, &items, pct, gap)
             })
@@ -71,9 +71,13 @@ impl Core {
     pub(super) fn dock_placement(&self, m: &MonitorInfo) -> DockPlacement {
         let pct = self.settings.dock_pct;
         let revealed = self.is_revealed(&m.id);
-        // A window asking for attention brings back a dock its mode hides; before a
-        // fullscreen window, only the pending UAC prompt does.
-        let attention = self.running.iter().any(|r| r.attention);
+        let scope = self.dock_scope(Some(&m.id));
+        // A window asking for attention brings back the docks that show it when their mode
+        // hides them; before a fullscreen window, only the pending UAC prompt does.
+        let attention = self
+            .running
+            .iter()
+            .any(|r| scope.windows_of(r).any(|w| w.attention));
         let prompt = self.running.iter().any(|r| r.prompt);
         DockPlacement {
             monitor: m.id.clone(),
@@ -134,13 +138,25 @@ impl Core {
     }
 
     /// The monitors that have a dock, the primary first.
-    fn dock_monitors(&self) -> impl Iterator<Item = &MonitorInfo> {
+    pub(super) fn dock_monitors(&self) -> impl Iterator<Item = &MonitorInfo> {
         let primary = self.primary();
         let others = self
             .monitors
             .iter()
             .filter(move |m| m.id != primary.id && self.settings.dock_screens == DockScreens::All);
         std::iter::once(primary).chain(others)
+    }
+
+    /// Which windows `monitor`'s dock shows and acts on: its own screen's when the
+    /// settings ask for it (`dock_apps`, with a dock on every screen) and `monitor` is a
+    /// connected secondary one; else all of them, as for `None`.
+    pub fn dock_scope(&self, monitor: Option<&MonitorId>) -> DockScope {
+        let filters = self.settings.dock_apps == DockApps::Screen
+            && self.settings.dock_screens == DockScreens::All;
+        monitor
+            .filter(|id| filters && **id != self.primary().id)
+            .filter(|id| self.monitors.iter().any(|m| m.id == **id))
+            .map_or(DockScope::All, |id| DockScope::Screen(id.clone()))
     }
 
     /// Whether `monitor` has a dock.

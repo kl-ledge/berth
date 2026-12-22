@@ -13,6 +13,7 @@ import type {
   DockView,
   Forecast,
   MediaState,
+  ScreenDock,
   SearchView,
   SettingsView,
   Snapshot,
@@ -187,11 +188,17 @@ function isDockItem(value: unknown): value is DockItemView {
   }
 }
 
+function isScreenDock(value: unknown): value is ScreenDock {
+  return isRecord(value) && typeof value.monitor === "string" && Array.isArray(value.items) && value.items.every(isDockItem);
+}
+
 function isDock(value: unknown): value is DockView {
   return (
     isRecord(value) &&
     Array.isArray(value.items) &&
     value.items.every(isDockItem) &&
+    Array.isArray(value.screens) &&
+    value.screens.every(isScreenDock) &&
     typeof value.pct === "number" &&
     typeof value.gap === "number" &&
     typeof value.magnify === "boolean"

@@ -336,10 +336,20 @@ export type DockItemView =
       after: AppKey | null;
     };
 
-/** What the dock shows and how. */
-export interface DockView {
+/** The slots of a secondary dock that shows only its own screen's open apps. */
+export interface ScreenDock {
+  /** Stable id of the dock's monitor. */
+  monitor: string;
   /** Slots from left to right. */
   items: DockItemView[];
+}
+
+/** What the docks show and how. */
+export interface DockView {
+  /** Slots from left to right, every open app included: for any dock without an entry in `screens`. */
+  items: DockItemView[];
+  /** The docks that show only their own screen's open apps; empty when every dock shows them all. */
+  screens: ScreenDock[];
   /** Dock scale in percent. */
   pct: number;
   /** Gap between icons in pixels. */

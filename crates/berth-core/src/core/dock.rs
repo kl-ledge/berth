@@ -5,8 +5,12 @@
 
 use std::collections::HashSet;
 
-use crate::dock::{dock_view, normalize, AppKey, DockEntry, DockItemView, DockView, RunningApp};
+use crate::dock::{
+    dock_view, normalize, AppKey, DockEntry, DockItemView, DockScope, DockView, RunningApp,
+    ScreenDock,
+};
 use crate::files::FileManager;
+use crate::layout::MonitorId;
 use crate::settings::{DOCK_GAP_MAX, DOCK_GAP_MIN, DOCK_PCT_MAX, DOCK_PCT_MIN};
 
 use super::{Core, Refusal};
@@ -31,6 +35,12 @@ impl Core {
     /// Stores the app in front; `None` when it is not a dock app.
     pub fn set_active_key(&mut self, key: Option<AppKey>) {
         self.active_key = key;
+    }
+
+    /// Stores the monitor of the window in front; `None` when it is unknown. A dock that
+    /// shows only its screen's apps marks the app in front only when this is its monitor.
+    pub fn set_active_monitor(&mut self, monitor: Option<MonitorId>) {
+        self.active_monitor = monitor;
     }
 
     /// Stores the icon shown for a pinned app while it is closed; `None`
@@ -227,21 +237,50 @@ impl Core {
     /// Builds the dock part of the snapshot.
     pub(super) fn dock_snapshot(&self) -> DockView {
         DockView {
-            items: self.dock_items(),
+            items: self.dock_items(&DockScope::All),
+            screens: self.screen_docks(),
             pct: self.settings.dock_pct,
             gap: self.settings.dock_gap,
             magnify: self.settings.dock_magnify,
         }
     }
 
-    /// The slots the snapshot publishes.
-    pub(super) fn dock_items(&self) -> Vec<DockItemView> {
-        let icons = |key: &AppKey| self.pinned_icons.get(key).cloned();
+    /// The docks that show only their screen's open apps, each with its slots.
+    fn screen_docks(&self) -> Vec<ScreenDock> {
+        self.dock_monitors()
+            .filter_map(|m| match self.dock_scope(Some(&m.id)) {
+                DockScope::All => None,
+                scope @ DockScope::Screen(_) => Some(ScreenDock {
+                    monitor: m.id.clone(),
+                    items: self.dock_items(&scope),
+                }),
+            })
+            .collect()
+    }
+
+    /// The slots of a dock that shows the windows of `scope`.
+    pub(super) fn dock_items(&self, scope: &DockScope) -> Vec<DockItemView> {
+        let running: Vec<RunningApp> = self
+            .running
+            .iter()
+            .filter_map(|r| scope.narrow(r))
+            .collect();
+        let active = self
+            .active_key
+            .as_ref()
+            .filter(|_| scope.shows(self.active_monitor.as_ref()));
+        // A pinned app open on another screen only is not in `running`, but keeps the icon
+        // it shows on the other docks.
+        let icons = |key: &AppKey| {
+            self.running_of(key)
+                .and_then(|r| r.icon_id.clone())
+                .or_else(|| self.pinned_icons.get(key).cloned())
+        };
         dock_view(
             &self.settings.dock,
             &self.settings.file_manager.slot(),
-            &self.running,
-            self.active_key.as_ref(),
+            &running,
+            active,
             &icons,
         )
     }

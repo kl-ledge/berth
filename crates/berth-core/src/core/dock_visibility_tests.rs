@@ -240,8 +240,10 @@ fn app(k: &str, attention: bool, prompt: bool) -> crate::dock::RunningApp {
         name: k.into(),
         target: String::new(),
         icon_id: None,
-        windows: 1,
-        attention,
+        windows: vec![crate::dock::RunningWindow {
+            monitor: None,
+            attention,
+        }],
         prompt,
     }
 }

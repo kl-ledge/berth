@@ -9,6 +9,7 @@ mod min_rect;
 mod preview;
 mod preview_place;
 mod restart;
+mod scope;
 mod slide;
 mod view;
 mod visibility;
@@ -28,15 +29,17 @@ pub use preview_place::{
     PreviewPlace,
 };
 pub use restart::{strips_clear, Reading, StripCatchUp};
+pub use scope::{Aimed, DockScope};
 pub use slide::{slide_distance, slide_held, Slide, SLIDE_MS};
-pub use view::{dock_view, DockItemView, DockView, RunningApp};
+pub use view::{dock_view, DockItemView, DockView, RunningApp, RunningWindow, ScreenDock};
 pub use visibility::reveal_step;
 
 /// Which screens show a dock.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DockScreens {
-    /// One dock on every connected screen, each with the same apps.
+    /// One dock on every connected screen, each with the same pinned apps; [`DockApps`] says
+    /// which open ones it shows.
     All,
     /// One dock, on the primary screen; also what any other value in the settings file
     /// reads as (`serde(other)` must sit on the last variant).
