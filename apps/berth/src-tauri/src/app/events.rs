@@ -32,6 +32,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
     let shared = app.state::<Shared>();
     match event {
         ShellEvent::DisplaysChanged => {
+            // Its dock may be gone, or the primary one now, whose « Fermer » closes every window.
+            menu::later(app, menu::close);
             // Places the tiles only once the strips are out of the work area.
             catchup::settle_monitors(app);
             let ids: Vec<MonitorId> = current_monitors().iter().map(|m| m.id.clone()).collect();

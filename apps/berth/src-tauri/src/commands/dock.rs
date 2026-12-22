@@ -141,7 +141,7 @@ pub async fn dock_activate_window(app: AppHandle, id: u32) -> Result<(), Activat
 }
 
 /// Asks the windows of the app `key` on the screen of the dock on `monitor` to close, or all
-/// of them when that dock shows them all.
+/// of them when that dock shows them all; none when `monitor` is no longer connected.
 #[tauri::command]
 pub async fn dock_close(app: AppHandle, key: String, monitor: Option<MonitorId>) {
     tauri::async_runtime::spawn_blocking(move || {

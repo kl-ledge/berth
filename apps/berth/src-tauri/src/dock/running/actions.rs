@@ -123,7 +123,12 @@ fn scope(app: &AppHandle, key: &AppKey, monitor: Option<&MonitorId>) -> DockScop
 /// The windows of the application `key` the dock on `monitor` acts on, topmost first, from
 /// the screen each is on now.
 fn aimed(app: &AppHandle, key: &AppKey, monitor: Option<&MonitorId>) -> Aimed<TaskWindow> {
-    let scope = scope(app, key, monitor);
+    aimed_by(&scope(app, key, monitor), key)
+}
+
+/// The windows of the application `key` a dock of `scope` acts on, topmost first, from the
+/// screen each is on now.
+fn aimed_by(scope: &DockScope, key: &AppKey) -> Aimed<TaskWindow> {
     let windows = windows_of(key);
     let screens = match scope {
         DockScope::All => Screens::default(),
@@ -312,14 +317,20 @@ pub fn listed_window(app: &AppHandle, id: u32) -> Result<WindowHandle, ActivateR
 
 /// Asks the windows of the application `key` on the screen of the dock on `monitor` to close
 /// (`WM_CLOSE`, posted: the application may ask to save first); none when it has none there.
-/// Every window when that dock shows them all. Refused for the pending UAC prompt, which is
-/// answered, not closed.
+/// Every window when that dock shows them all, but none when `monitor` is no longer connected
+/// ([`berth_core::core::Core::dock_close_scope`]). Refused for the pending UAC prompt, which
+/// is answered, not closed.
 pub fn close(app: &AppHandle, key: &AppKey, monitor: Option<&MonitorId>) {
     if is_prompt_key(key) {
         log::line("dock: close refused for the elevation prompt");
         return;
     }
-    for w in closable(aimed(app, key, monitor)) {
+    let scope = app.state::<Shared>().lock().dock_close_scope(monitor);
+    let Some(scope) = scope else {
+        log::line("dock: close ignored, its dock's screen is gone");
+        return;
+    };
+    for w in closable(aimed_by(&scope, key)) {
         berth_shell::act(w.window, WindowAction::Close);
     }
 }

@@ -164,6 +164,23 @@ fn only_a_connected_secondary_dock_has_a_scope_of_its_own() {
 }
 
 #[test]
+fn closing_from_a_gone_screen_closes_nothing() {
+    let mut c = example();
+    assert_eq!(c.dock_close_scope(Some(&id("gone"))), None);
+    c.set_dock_apps(DockApps::All);
+    assert_eq!(c.dock_close_scope(Some(&id("gone"))), None);
+}
+
+#[test]
+fn closing_from_a_connected_screen_follows_its_dock() {
+    let c = example();
+    let scope = |m: &str| c.dock_close_scope(Some(&id(m)));
+    assert_eq!(scope("two"), Some(DockScope::Screen(id("two"))));
+    assert_eq!(scope("one"), Some(DockScope::All));
+    assert_eq!(c.dock_close_scope(None), Some(DockScope::All));
+}
+
+#[test]
 fn every_dock_is_the_same_by_default() {
     let mut c = example();
     c.set_dock_apps(DockApps::All);

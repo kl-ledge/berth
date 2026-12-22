@@ -159,6 +159,14 @@ impl Core {
             .map_or(DockScope::All, |id| DockScope::Screen(id.clone()))
     }
 
+    /// Which windows « Fermer » closes from `monitor`'s dock: those of [`Core::dock_scope`],
+    /// or none (`None`) when `monitor` is no longer connected. Its menu may still be open,
+    /// and the scope is then every window: harmless to show or bring forward, not to close.
+    pub fn dock_close_scope(&self, monitor: Option<&MonitorId>) -> Option<DockScope> {
+        let gone = monitor.is_some_and(|id| self.monitors.iter().all(|m| m.id != *id));
+        (!gone).then(|| self.dock_scope(monitor))
+    }
+
     /// Whether `monitor` has a dock.
     fn has_dock(&self, monitor: &MonitorId) -> bool {
         self.dock_monitors().any(|m| &m.id == monitor)

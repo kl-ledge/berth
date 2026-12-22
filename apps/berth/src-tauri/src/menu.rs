@@ -6,7 +6,8 @@
 //! so the previous menu never flashes and the window fits the card ([`place`]). It grows
 //! from the cursor and leaves through [`crate::popup::leave`], which plays its exit.
 //! Closing after a choice gives the foreground back to the window that had it before;
-//! closing because another window took the focus leaves it there.
+//! closing because another window took the focus leaves it there. A change of screens closes
+//! it too: the dock it was opened from may be gone.
 //! The window functions run on the main thread; commands post them. The menu decides
 //! nothing about the layout or the dock: its rows send the ordinary intents.
 
@@ -170,7 +171,7 @@ pub fn on_tile(app: &AppHandle) -> bool {
 /// Closes the menu after a choice: while the menu still holds the foreground (only the
 /// foreground process may pass it on), gives it back to the window that had it before
 /// the menu opened, then has the menu leave. Without such a window, Windows picks one.
-/// Main thread only.
+/// Without a menu open, changes nothing on screen. Main thread only.
 pub fn close(app: &AppHandle) {
     let window = app.get_webview_window(MENU_LABEL);
     let in_front = window
