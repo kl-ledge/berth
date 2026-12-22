@@ -1,7 +1,9 @@
 // Renders the built menu view with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/menu.cjs <outDir> [theme=dark|light]
 // The dock menus: an app with windows (one of them in front, one with a long title), a
-// pinned app without windows, the dock's background; then the tile menu. Each image is the
+// pinned app without windows, the dock's background; on the dock of a second screen that shows
+// its own open apps, a pinned app open on another screen only (no « Fermer ») and an app open
+// on this one; then the tile menu. Each image is the
 // menu window as Rust fits it: the card the view reports in `show_menu`, plus 8 px on each
 // side and 28 px below for the shadow.
 const path = require("path");
@@ -24,6 +26,9 @@ const app = (key, name, pinned, running, active, separatorAfter = false) => ({
   running,
   active,
   separatorAfter,
+  files: false,
+  attention: false,
+  prompt: false,
 });
 const items = [
   app("exe:files", "Explorateur de fichiers", true, true, true, true),
@@ -38,7 +43,15 @@ const windows = {
     { id: 2, title: "Téléchargements", current: false },
     { id: 3, title: "Une fenêtre au titre beaucoup trop long pour tenir dans le menu", current: false },
   ],
+  "exe:chrome": [{ id: 5, title: "Agenda – Chrome", current: false }],
   "aumid:terminal": [{ id: 4, title: "PowerShell", current: false }],
+};
+/* The browser, pinned, is open on another screen than `screen-2`, the terminal on it. */
+const auto = { kind: "separator", removable: false, after: null };
+const terminal = app("aumid:terminal", "Terminal", false, true, false);
+const PER_SCREEN = {
+  items: [app("exe:chrome", "Google Chrome", true, true, false), auto, terminal],
+  screens: [{ monitor: "screen-2", items: [app("exe:chrome", "Google Chrome", true, false, false), auto, terminal] }],
 };
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff" };
@@ -55,6 +68,8 @@ const SHOTS = [
   { name: "dock-menu-app-unpinned", query: `kind=dockApp&key=${encodeURIComponent("aumid:terminal")}` },
   { name: "dock-menu-pinned-closed", query: `kind=dockApp&key=${encodeURIComponent("exe:notepad")}` },
   { name: "dock-menu-background", query: "kind=dockBackground" },
+  { name: "dock-menu-open-elsewhere", dock: PER_SCREEN, query: `kind=dockApp&key=${encodeURIComponent("exe:chrome")}&monitor=screen-2` },
+  { name: "dock-menu-open-here", dock: PER_SCREEN, query: `kind=dockApp&key=${encodeURIComponent("aumid:terminal")}&monitor=screen-2` },
   { name: "tile-menu", query: "kind=tile&id=3" },
 ];
 
@@ -64,13 +79,16 @@ const SHOTS = [
   const browser = await chromium.launch();
   for (const shot of SHOTS) {
     const context = await browser.newContext({ viewport: { width: 400, height: 500 }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
-    const snapshot = { ...fixture, dock: { ...fixture.dock, items } };
+    // Without motion the card shows at once, without waiting for `berth://popup-shown`.
+    const settings = { ...fixture.settings, motion: "none" };
+    const snapshot = { ...fixture, settings, dock: { ...fixture.dock, ...(shot.dock ?? { items }) } };
     await context.addInitScript(
       ({ snap, windows }) => {
         let callbacks = 0;
         window.__shown = null;
         window.__TAURI_INTERNALS__ = {
           transformCallback: () => ++callbacks,
+          metadata: { currentWindow: { label: "menu" }, currentWebview: { windowLabel: "menu", label: "menu" } },
           invoke: async (cmd, args) => {
             if (cmd === "get_snapshot") return snap;
             if (cmd === "dock_windows") return windows[args.key] ?? [];
