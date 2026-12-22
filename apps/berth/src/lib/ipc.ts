@@ -458,7 +458,8 @@ export const intents = {
   dockMove: (key: AppKey, to: number) => invoke<void>("dock_move", { key, to }),
   /**
    * Lists the windows of the app `key` that the dock of `monitor` aims at: those on its
-   * screen, or all of them when it has none there. The ids are valid until the next call.
+   * screen, or all of them when it has none there or when that dock shows everything. The
+   * ids are valid until the next call.
    */
   dockWindows: (key: AppKey, monitor: string | null) => invoke<AppWindowItem[]>("dock_windows", { key, monitor }),
   /** Tells which app is under the pointer on the dock, or `null` between two icons, stamped `stamp`. */
@@ -475,7 +476,11 @@ export const intents = {
   previewCloseWindow: (id: number) => invoke<void>("preview_close_window", { id }),
   /** Brings forward window `id` of the last dock list; rejects with {@link ActivateRefusal} for a stale id. */
   dockActivateWindow: (id: number) => invoke<void>("dock_activate_window", { id }),
-  /** Asks the windows of the app `key` that the dock of `monitor` shows to close: those of its screen, or all of them. */
+  /**
+   * Asks the windows of the app `key` on the screen of the dock of `monitor` to close; none
+   * when it has none there, or when that screen is gone. A dock that shows everything
+   * closes them all.
+   */
   dockClose: (key: AppKey, monitor: string | null) => invoke<void>("dock_close", { key, monitor }),
   /** Opens the search panel, or closes it when it is open. */
   openSearch: () => invoke<void>("open_search"),

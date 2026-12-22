@@ -71,8 +71,8 @@ pub fn window_screen(window: WindowHandle) -> Option<Screen> {
     if !is_window(window) {
         return None;
     }
-    // SAFETY: no pointer arguments; a window destroyed since the check above gets the
-    // nearest screen.
+    // SAFETY: no pointer arguments. For a window destroyed since the check above the result is
+    // unspecified; `screen_id` answers `None` for a handle Windows does not know.
     let monitor = unsafe { MonitorFromWindow(window.hwnd(), MONITOR_DEFAULTTONEAREST) };
     Some(Screen(monitor.0 as isize))
 }
