@@ -1,7 +1,8 @@
-use super::actions::{choose, closable, decide, decide_prompt, Click, Front};
+use super::actions::{active_key, choose, closable, decide, decide_prompt, Click, Front};
 use super::worker::{Job, Jobs};
 use super::*;
-use berth_core::dock::Aimed;
+use crate::png::{png_data_url, png_id};
+use berth_core::dock::{Aimed, DockScope, RunningWindow};
 use berth_shell::Screen;
 
 const CHROME: &str = r"C:\Program Files\Google\Chrome\Application\chrome.exe";
