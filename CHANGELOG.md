@@ -2,6 +2,22 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.21.0 - 2026-12-22
+
+### Features
+
+- an option for the docks of secondary screens to show only the pinned apps and the apps open on their screen (#146)
+
+### Other
+
+- what's new for v0.21.0 (#147)
+- take the release notes from the version's CHANGELOG.md section (#145)
+- bump vitest to 5.1.2 (#144)
+- bump the npm dev group and settle the view tests before they act (#143)
+- bump vite to 8.4.4 and @vitejs/plugin-react to 6.3.1 (#141)
+- bump the cargo group across 1 directory with 5 updates (#120)
+- record the dock-attention bench run (#140)
+
 ## 0.20.0 - 2026-12-20
 
 ### Features
