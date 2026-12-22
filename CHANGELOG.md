@@ -2,6 +2,16 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.22.0 - 2026-12-22
+
+### Features
+
+- resize, maximize and place the settings window like any window (#149)
+
+### Other
+
+- what's new for v0.22.0 (#153)
+
 ## 0.21.0 - 2026-12-22
 
 ### Features
