@@ -6,7 +6,9 @@
 //!
 //! It places no window; the app turns each placement into a dock window.
 
-use crate::dock::{dock_rect, dock_reserve, dock_target, hover_rect, DockScreens, DockTarget};
+use crate::dock::{
+    dock_rect, dock_reserve, dock_target, hover_rect, DockApps, DockScreens, DockTarget,
+};
 use crate::layout::{MonitorId, MonitorInfo, Rect};
 use crate::settings::DockHide;
 
@@ -228,6 +230,11 @@ impl Core {
     pub fn set_dock_screens(&mut self, screens: DockScreens) {
         self.settings.dock_screens = screens;
         self.forget_stale_reveal();
+    }
+
+    /// Chooses which open apps each screen's dock shows.
+    pub fn set_dock_apps(&mut self, apps: DockApps) {
+        self.settings.dock_apps = apps;
     }
 }
 

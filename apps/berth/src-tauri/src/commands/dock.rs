@@ -5,7 +5,7 @@
 //! a blocking task, never under the core lock.
 
 use berth_core::core::Refusal;
-use berth_core::dock::{AppKey, DockScreens};
+use berth_core::dock::{AppKey, DockApps, DockScreens};
 use berth_core::settings::DockHide;
 use tauri::{AppHandle, WebviewWindow};
 
@@ -151,6 +151,15 @@ pub async fn set_dock_gap(app: AppHandle, gap: u16) -> Result<(), Refusal> {
 pub async fn set_dock_screens(app: AppHandle, screens: DockScreens) -> Result<(), Refusal> {
     app::intent(&app, |core| {
         core.set_dock_screens(screens);
+        Ok(())
+    })
+}
+
+/// Chooses which open apps each screen's dock shows; the dock windows follow.
+#[tauri::command]
+pub async fn set_dock_apps(app: AppHandle, apps: DockApps) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_dock_apps(apps);
         Ok(())
     })
 }

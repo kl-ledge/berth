@@ -34,7 +34,8 @@ use crate::SETTINGS_VERSION;
 ///   it ([`glass_from_surface`]); and five accent presets: Lagon, Rose and Graphite become the
 ///   free colour, holding their light shade ([`accent_from_retired`]);
 /// - 16 → 17: the Mercedes me widget (`mercedes`: no account, no car, signed out);
-/// - 17 → 18: the last « Quoi de neuf » seen (`lastSeenVersion`, absent: before the window existed).
+/// - 17 → 18: the last « Quoi de neuf » seen (`lastSeenVersion`, absent: before the window existed);
+/// - 18 → 19: which open apps each dock shows (`dockApps`, all of them).
 ///
 /// # Errors
 ///
@@ -283,6 +284,18 @@ mod tests {
     }
 
     #[test]
+    fn v18_to_v19_shows_every_app_in_every_dock() {
+        let s = migrate(serde_json::json!({"version":18,"dockScreens":"all"}), 18).unwrap();
+        assert_eq!(
+            (s.version, s.dock_apps),
+            (SETTINGS_VERSION, crate::dock::DockApps::All)
+        );
+        assert_eq!(s.dock_screens, crate::dock::DockScreens::All);
+        let s = migrate(serde_json::json!({"version":19,"dockApps":"screen"}), 19).unwrap();
+        assert_eq!(s.dock_apps, crate::dock::DockApps::Screen);
+    }
+
+    #[test]
     fn an_unknown_queue_falls_back_to_solo() {
         let s = migrate(serde_json::json!({"version":7,"lol":{"queue":"aram"}}), 7).unwrap();
         assert_eq!(s.lol.queue, crate::lol::Queue::Solo);
@@ -528,7 +541,7 @@ mod tests {
     #[test]
     fn a_v17_file_has_no_last_seen_version() {
         let s = migrate(serde_json::json!({"version":17}), 17).unwrap();
-        assert_eq!((s.version, s.last_seen_version), (18, None));
+        assert_eq!((s.version, s.last_seen_version), (SETTINGS_VERSION, None));
     }
 
     #[test]

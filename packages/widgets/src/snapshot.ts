@@ -58,6 +58,12 @@ export interface SnapshotAppearance {
 export type DockScreens = "primary" | "all";
 
 /**
+ * Which open apps each screen's dock shows: all of them, or, on a secondary screen, those of
+ * that screen (the primary screen's dock always shows all).
+ */
+export type DockApps = "all" | "screen";
+
+/**
  * When the dock steps aside (« Masquer le dock »): before a maximized window, also before
  * the window in front when it touches the dock, or always; the pointer at the bottom of
  * the screen brings it back.
@@ -101,6 +107,8 @@ export interface SettingsView {
   dockMagnify: boolean;
   /** Which screens show a dock: the primary one, or every screen. */
   dockScreens: DockScreens;
+  /** Which open apps each screen's dock shows. */
+  dockApps: DockApps;
   /** When the dock steps aside. */
   dockHide: DockHide;
   /** Whether Berth registers its global search shortcut. */

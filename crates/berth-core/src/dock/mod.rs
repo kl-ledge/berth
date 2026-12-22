@@ -45,6 +45,20 @@ pub enum DockScreens {
     Primary,
 }
 
+/// Which open apps each screen's dock shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DockApps {
+    /// A secondary screen's dock shows the open apps of its screen; the primary screen's
+    /// dock still shows them all.
+    Screen,
+    /// Every dock shows every open app; also what any other value in the settings file
+    /// reads as (`serde(other)` must sit on the last variant).
+    #[default]
+    #[serde(other)]
+    All,
+}
+
 /// Stable identifier of a dock app, persisted in the settings file.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -140,6 +154,18 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&DockScreens::All).unwrap(),
             r#""all""#
+        );
+    }
+
+    #[test]
+    fn dock_apps_read_all_unless_screen() {
+        let read = |json: &str| serde_json::from_str::<DockApps>(json).unwrap();
+        assert_eq!(read(r#""screen""#), DockApps::Screen);
+        assert_eq!(read(r#""all""#), DockApps::All);
+        assert_eq!(read(r#""left""#), DockApps::All);
+        assert_eq!(
+            serde_json::to_string(&DockApps::Screen).unwrap(),
+            r#""screen""#
         );
     }
 

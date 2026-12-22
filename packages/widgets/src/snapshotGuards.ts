@@ -93,6 +93,7 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.dockGap === "number" &&
     typeof value.dockMagnify === "boolean" &&
     (value.dockScreens === "primary" || value.dockScreens === "all") &&
+    (value.dockApps === "all" || value.dockApps === "screen") &&
     typeof value.dockHide === "string" &&
     DOCK_HIDES.includes(value.dockHide) &&
     typeof value.searchHotkey === "boolean" &&

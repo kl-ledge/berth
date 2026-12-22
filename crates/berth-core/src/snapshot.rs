@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::appearance::accent::{AccentChoice, AccentView};
 use crate::bar::{BarPanelView, MonitorBrightness, StatusView, TrayView};
-use crate::dock::{DockScreens, DockView};
+use crate::dock::{DockApps, DockScreens, DockView};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
 use crate::settings::{DockHide, Motion, Place, Surface, ThemeChoice};
@@ -52,6 +52,8 @@ pub struct SettingsView {
     pub dock_magnify: bool,
     /// Whether the dock shows on the primary screen only or on every screen.
     pub dock_screens: DockScreens,
+    /// Which open apps each screen's dock shows.
+    pub dock_apps: DockApps,
     /// When the dock steps aside.
     pub dock_hide: DockHide,
     /// Whether Berth registers its global search shortcut.

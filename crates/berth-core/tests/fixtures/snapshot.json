@@ -16,6 +16,7 @@
     "dockGap": 12,
     "dockMagnify": true,
     "dockScreens": "primary",
+    "dockApps": "all",
     "dockHide": "maximized",
     "searchHotkey": true,
     "windowGap": 10,

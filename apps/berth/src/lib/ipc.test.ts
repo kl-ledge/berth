@@ -57,6 +57,7 @@ test("every dock command has an intent with its own argument names", async () =>
     [() => intents.setDockPct(130), "set_dock_pct", { pct: 130 }],
     [() => intents.setDockGap(20), "set_dock_gap", { gap: 20 }],
     [() => intents.setDockMagnify(false), "set_dock_magnify", { on: false }],
+    [() => intents.setDockApps("screen"), "set_dock_apps", { apps: "screen" }],
     [() => intents.setDockHide("touching"), "set_dock_hide", { mode: "touching" }],
     [() => intents.setTheme("dark"), "set_theme", { theme: "dark" }],
     [() => intents.setAccent("sage"), "set_accent", { accent: "sage" }],

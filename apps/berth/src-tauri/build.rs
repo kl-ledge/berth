@@ -86,6 +86,7 @@ fn main() {
             "set_dock_gap",
             "set_dock_magnify",
             "set_dock_screens",
+            "set_dock_apps",
             "set_dock_hide",
             "set_file_manager",
             "set_files_in_dock",

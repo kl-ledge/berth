@@ -304,6 +304,7 @@ impl Core {
                 dock_gap: s.dock_gap,
                 dock_magnify: s.dock_magnify,
                 dock_screens: s.dock_screens,
+                dock_apps: s.dock_apps,
                 dock_hide: s.dock_hide,
                 search_hotkey: s.search_hotkey,
                 window_gap: s.window_gap,
