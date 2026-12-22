@@ -37,6 +37,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
             let ids: Vec<MonitorId> = current_monitors().iter().map(|m| m.id.clone()).collect();
             // A screen that came back, or changed mode, may answer DDC/CI differently.
             brightness::read(app, ids);
+            // Windows may have moved the windows of a screen that went away.
+            dock::running::refresh(app);
         }
         ShellEvent::ForegroundChanged {
             window, own: true, ..
@@ -71,8 +73,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
             // Last: it reads the application's executable.
             foreground::foreign(app, window, desktop);
         }
-        // Read by `bar::front_rect` above, and by nothing else.
-        ShellEvent::ForegroundMoved { .. } => {}
+        // At every step of a drag; `bar::front_rect`, above, reads it too.
+        ShellEvent::ForegroundMoved { window } => dock::running::moved(app, window),
         ShellEvent::MenuEnded => hold::seen(app, Seen::MenuEnded),
         ShellEvent::Attention { window } => dock::running::attention(app, window),
         // Windows may end the process as soon as this returns.

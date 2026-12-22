@@ -2,11 +2,12 @@
 //! and the icons the dock view fetches.
 //!
 //! [`refresh`] groups the taskbar windows by [`AppKey`], reads the name and icon of a key it
-//! has not seen yet, and gives the core the running apps and the key in front. [`Running`]
-//! keeps what was read, each icon as a `data:` URL handed out by [`icon`] like the tray's,
-//! and the icons of the pinned apps, read at start and when an app is pinned. The window
-//! ids of the dock's window list come from the last [`Running::list`], those of the preview
-//! panel from the last [`Running::list_preview`], never a raw handle.
+//! has not seen yet, and gives the core the running apps, with the monitor of each window,
+//! and the key and the monitor in front. [`moved`] asks for another reading when a window
+//! changes screen. [`Running`] keeps what was read, each icon as a `data:` URL handed out by
+//! [`icon`] like the tray's, and the icons of the pinned apps, read at start and when an app
+//! is pinned. The window ids of the dock's window list come from the last [`Running::list`],
+//! those of the preview panel from the last [`Running::list_preview`], never a raw handle.
 //! It decides neither the dock's order nor what a click does: the core and
 //! [`actions`] do.
 //!
@@ -18,13 +19,15 @@
 
 mod actions;
 mod pinned;
+mod screens;
 mod worker;
 
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use berth_core::dock::{AppKey, Attention, RunningApp};
+use berth_core::dock::{AppKey, Attention, RunningApp, RunningWindow};
+use berth_core::layout::MonitorId;
 use berth_shell::{AppIdentity, TaskWindow, WindowHandle, DOCK_ICON_PX};
 use tauri::{AppHandle, Manager};
 
@@ -36,6 +39,7 @@ pub use actions::{
     click, close, identity, listed_window, number_preview, preview_windows, previewed_window,
     window_count, windows, ListedWindow,
 };
+use screens::Screens;
 use worker::Job;
 pub use worker::{refresh, refresh_pinned, start};
 
@@ -96,6 +100,16 @@ struct Known {
     icon_id: Option<String>,
 }
 
+/// What a reading gives the core.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Given {
+    apps: Vec<RunningApp>,
+    /// The application in front.
+    active_key: Option<AppKey>,
+    /// The monitor of the window in front.
+    active_monitor: Option<MonitorId>,
+}
+
 /// What the dock knows beside the core: names, icons and the window list it handed out.
 #[derive(Debug, Default)]
 struct Running {
@@ -108,7 +122,7 @@ struct Running {
     /// The foreign window last seen in front.
     front: Option<WindowHandle>,
     /// What the core was last given.
-    given: Option<(Vec<RunningApp>, Option<AppKey>)>,
+    given: Option<Given>,
     /// The last window list: ids and their windows.
     listed: Vec<(u32, WindowHandle)>,
     /// The last window list of the preview panel, apart from `listed` so that neither
@@ -120,6 +134,8 @@ struct Running {
     next_id: u32,
     /// The windows that asked for attention and have not come to the front since.
     attention: Attention,
+    /// The screen each window in the dock was last read on.
+    screens: Screens,
 }
 
 impl Running {
@@ -149,18 +165,38 @@ impl Running {
             .map(|g| {
                 let known = self.known.get(&g.key);
                 let prompt = is_prompt_key(&g.key);
-                let windows: Vec<isize> = g.windows.iter().map(|w| w.0).collect();
                 RunningApp {
                     key: g.key.clone(),
                     name: known.map_or_else(|| g.target.clone(), |k| k.name.clone()),
                     target: g.target.clone(),
                     icon_id: known.and_then(|k| k.icon_id.clone()),
-                    windows: u32::try_from(g.windows.len()).unwrap_or(u32::MAX),
-                    attention: prompt || self.attention.any_of(&windows),
+                    windows: g
+                        .windows
+                        .iter()
+                        .map(|&w| RunningWindow {
+                            monitor: self.screens.monitor(w),
+                            attention: prompt || self.attention.any_of(&[w.0]),
+                        })
+                        .collect(),
                     prompt,
                 }
             })
             .collect()
+    }
+
+    /// What the core is to be given for `groups`: the apps, and the key and the monitor of
+    /// the window in front. `None` when it already has it.
+    fn news(&mut self, groups: &[Group]) -> Option<Given> {
+        let given = Given {
+            apps: self.apps(groups),
+            active_key: active_key(groups, self.front),
+            active_monitor: self.front.and_then(|w| self.screens.monitor(w)),
+        };
+        if self.given.as_ref() == Some(&given) {
+            return None;
+        }
+        self.given = Some(given.clone());
+        Some(given)
     }
 
     /// Keeps `png` under its id, encoding it only the first time; returns the id.
@@ -276,6 +312,23 @@ pub fn attention(app: &AppHandle, window: WindowHandle) {
     }
 }
 
+/// Reads the running apps again when `window`, listed in the dock, is on another screen
+/// than at the last reading. Called at every step of a move, from the shell's event
+/// listener, or from the main thread for Berth's own window: it only compares, and asks
+/// for one reading per change of screen.
+pub fn moved(app: &AppHandle, window: WindowHandle) {
+    let Some(state) = app.try_state::<RunningState>() else {
+        return;
+    };
+    let Some(now) = berth_shell::window_screen(window) else {
+        return;
+    };
+    let changed = state.running().screens.moved(window, now);
+    if changed {
+        refresh(app);
+    }
+}
+
 /// The window `id` names in `list`.
 fn window_of(list: &[(u32, WindowHandle)], id: u32) -> Option<WindowHandle> {
     list.iter().find(|&&(i, _)| i == id).map(|&(_, w)| w)
@@ -294,8 +347,8 @@ impl RunningState {
 }
 
 /// Reads the taskbar windows, and the name and icon of each application not seen yet,
-/// then gives the core the running apps and the key in front; publishes when they changed.
-/// An open preview panel reads its windows again each time.
+/// then gives the core the running apps, and the key and the monitor in front; publishes when
+/// they changed. An open preview panel reads its windows again each time.
 /// Worker only. An application whose name cannot be read is not remembered, so that the
 /// next reading tries again.
 pub(super) fn read_running(app: &AppHandle) {
@@ -319,8 +372,17 @@ pub(super) fn read_running(app: &AppHandle) {
         })
         .collect();
     let open: Vec<WindowHandle> = groups.iter().flat_map(|g| g.windows.clone()).collect();
+    // After the slow readings above, as close as possible to the moment they are recorded.
+    let mut screens = Screens::default();
+    screens.read(
+        open.iter()
+            .filter_map(|&w| Some((w, berth_shell::window_screen(w)?)))
+            .collect(),
+        |screen| berth_shell::screen_id(screen).map(MonitorId),
+    );
     let given = {
         let mut running = state.running();
+        running.screens = screens;
         running.see(&open, berth_shell::is_window);
         for (key, name, png) in read {
             running.learn(key, name, png.as_deref());
@@ -336,14 +398,13 @@ pub(super) fn read_running(app: &AppHandle) {
         }
         let front = running.front;
         running.update_attention(front, berth_shell::is_window);
-        let given = (running.apps(&groups), active_key(&groups, running.front));
-        if running.given.as_ref() == Some(&given) {
-            None
-        } else {
-            running.given = Some(given.clone());
-            Some(given)
-        }
+        running.news(&groups)
     };
+    // `moved` ignores a window not recorded yet: one that changed screen since it was read
+    // above would keep the old one.
+    for &window in &open {
+        moved(app, window);
+    }
     // Even when the core learns nothing: a window may have replaced another, or only a
     // title have changed.
     preview::relist_later(app);
@@ -353,8 +414,9 @@ pub(super) fn read_running(app: &AppHandle) {
     {
         let shared = app.state::<Shared>();
         let mut core = shared.lock();
-        core.set_running(given.0);
-        core.set_active_key(given.1);
+        core.set_running(given.apps);
+        core.set_active_key(given.active_key);
+        core.set_active_monitor(given.active_monitor);
     }
     sync_and_publish_later(app);
 }

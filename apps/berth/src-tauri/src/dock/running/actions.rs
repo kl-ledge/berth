@@ -237,8 +237,9 @@ pub fn previewed_window(app: &AppHandle, id: u32) -> Result<WindowHandle, Activa
 pub fn window_count(app: &AppHandle, key: &AppKey) -> u32 {
     let state = app.state::<RunningState>();
     let running = state.running();
-    let mut apps = running.given.iter().flat_map(|(apps, _)| apps);
-    apps.find(|a| a.key == *key).map_or(0, |a| a.windows)
+    let mut apps = running.given.iter().flat_map(|given| &given.apps);
+    apps.find(|a| a.key == *key)
+        .map_or(0, |a| u32::try_from(a.windows.len()).unwrap_or(u32::MAX))
 }
 
 /// The name and icon id of the running application `key`, once it was read.
