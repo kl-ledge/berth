@@ -176,7 +176,8 @@ pub fn open_settings(app: &AppHandle, jump: Option<SettingsJump>) {
 /// monitor's work area, dressed for the « Transparence » slider as the popups are
 /// (`popup::follow`, at every sync after). Closing it (Alt+F4 included) only hides it,
 /// so that it reopens where it was. The dock lists it like another program's window
-/// ([`settings_handle`]), and reads its windows again when it shows or hides.
+/// ([`settings_handle`]), and reads its windows again when it shows, hides or
+/// changes screen.
 fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
     let url = WebviewUrl::App(
         format!(
@@ -203,12 +204,19 @@ fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
     crate::popup::follow(app, SETTINGS_LABEL, crate::popup::current_surface(app));
     let hidden = window.clone();
     let handle = app.clone();
-    window.on_window_event(move |event| {
-        if let WindowEvent::CloseRequested { api, .. } = event {
+    window.on_window_event(move |event| match event {
+        WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
             let _ = hidden.hide();
             crate::dock::running::refresh(&handle);
         }
+        // The shell's events skip Berth's own windows.
+        WindowEvent::Moved(_) => {
+            if let Some(window) = settings_handle() {
+                crate::dock::running::moved(&handle, window);
+            }
+        }
+        _ => {}
     });
     crate::dock::running::refresh(app);
     Ok(())

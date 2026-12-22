@@ -160,7 +160,7 @@ test("isSnapshot rejects a battery without its charge state or with a malformed 
 
 test("the fixture carries a dock of two pinned apps, a separator and a running app in front", () => {
   const { items, ...look } = fixture.dock;
-  expect(look).toEqual({ pct: 100, gap: 12, magnify: true });
+  expect(look).toEqual({ screens: [], pct: 100, gap: 12, magnify: true });
   expect(items.map((i) => (i.kind === "app" ? [i.name, i.pinned, i.running, i.active] : [i.kind, i.removable]))).toEqual([
     ["Explorateur de fichiers", true, false, false],
     ["separator", true],
@@ -168,7 +168,7 @@ test("the fixture carries a dock of two pinned apps, a separator and a running a
     ["separator", false],
     ["Terminal", false, true, true],
   ]);
-  expect(fixture.settings).toMatchObject({ dockPct: 100, dockGap: 12, dockMagnify: true, dockScreens: "primary", theme: "auto" });
+  expect(fixture.settings).toMatchObject({ dockPct: 100, dockGap: 12, dockMagnify: true, dockScreens: "primary", dockApps: "all", theme: "auto" });
 });
 
 test("isSnapshot rejects a malformed dock", () => {

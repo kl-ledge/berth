@@ -16,6 +16,8 @@ mod dock;
 mod dock_hide_tests;
 mod dock_layout;
 #[cfg(test)]
+mod dock_scope_tests;
+#[cfg(test)]
 mod dock_target_tests;
 #[cfg(test)]
 mod dock_tests;
@@ -147,6 +149,8 @@ pub struct Core {
     system_accent: Option<[Rgb; 8]>,
     running: Vec<RunningApp>,
     active_key: Option<AppKey>,
+    /// The monitor of the window in front, `None` when unknown.
+    active_monitor: Option<MonitorId>,
     pinned_icons: HashMap<AppKey, String>,
     brightness: Vec<MonitorBrightness>,
     hotkey: HotkeyState,
@@ -200,6 +204,7 @@ impl Core {
             system_accent: None,
             running: Vec::new(),
             active_key: None,
+            active_monitor: None,
             pinned_icons: HashMap::new(),
             brightness: Vec::new(),
             hotkey: HotkeyState::Off,
@@ -304,6 +309,7 @@ impl Core {
                 dock_gap: s.dock_gap,
                 dock_magnify: s.dock_magnify,
                 dock_screens: s.dock_screens,
+                dock_apps: s.dock_apps,
                 dock_hide: s.dock_hide,
                 search_hotkey: s.search_hotkey,
                 window_gap: s.window_gap,

@@ -4,7 +4,7 @@
 use super::tests::core_with;
 use super::*;
 use crate::bar::{Observation, WindowId};
-use crate::dock::DockScreens;
+use crate::dock::{DockApps, DockScreens};
 use crate::layout::MonitorId;
 use crate::settings::DockHide;
 
@@ -225,6 +225,14 @@ fn a_reveal_on_a_screen_gone_fullscreen_does_not_hide_the_maximized_screen() {
     assert_eq!(c.dock_reveal(), watched("primary", false));
 }
 
+#[test]
+fn the_apps_choice_survives_a_return_to_the_primary_screen() {
+    let mut c = bench_all();
+    c.set_dock_apps(DockApps::Screen);
+    c.set_dock_screens(DockScreens::Primary);
+    assert_eq!(c.settings().dock_apps, DockApps::Screen);
+}
+
 /// An app named `k` with one window, asking for attention or not, the UAC prompt or not.
 fn app(k: &str, attention: bool, prompt: bool) -> crate::dock::RunningApp {
     crate::dock::RunningApp {
@@ -232,8 +240,10 @@ fn app(k: &str, attention: bool, prompt: bool) -> crate::dock::RunningApp {
         name: k.into(),
         target: String::new(),
         icon_id: None,
-        windows: 1,
-        attention,
+        windows: vec![crate::dock::RunningWindow {
+            monitor: None,
+            attention,
+        }],
         prompt,
     }
 }

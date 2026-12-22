@@ -22,7 +22,7 @@ pub async fn open_menu(app: AppHandle, target: MenuTarget) -> Result<(), Refusal
                 .handle(*id)
                 .ok_or(Refusal::UnknownInstance)?;
         }
-        MenuTarget::DockApp { key } => {
+        MenuTarget::DockApp { key, .. } => {
             app.state::<Shared>()
                 .lock()
                 .dock_target(key)

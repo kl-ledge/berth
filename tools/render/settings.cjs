@@ -2,6 +2,7 @@
 // Usage: node tools/render/settings.cjs <outDir> [theme=dark|light]
 // One image per page (a widget's page id opens Widgets scrolled to that widget's section), plus the Weather section with search
 // results, the Aircraft page with the house's position entered,
+// the Dock page with a dock on every screen, each choice of « Applications ouvertes »,
 // the General page with Alt+Space taken by another application, the Windows page with
 // two placement shortcuts taken, the Mercedes section signed out, refused at sign-in, signed in and
 // with its login key refused (mercedes.cjs), and the About page at each step of an update, then with its
@@ -41,6 +42,8 @@ const SHOTS = [
   { name: "appearance", page: "appearance" },
   { name: "topbar", page: "topbar" },
   { name: "dock", page: "dock" },
+  { name: "dock-apps-all", page: "dock", dock: { dockScreens: "all", dockApps: "all" } },
+  { name: "dock-apps-screen", page: "dock", dock: { dockScreens: "all", dockApps: "screen" } },
   { name: "widgets", page: "widgets" },
   { name: "windows", page: "windows" },
   { name: "windows-taken", page: "windows", taken: ["leftHalf", "rightHalf"] },
@@ -82,6 +85,7 @@ const snapshotWithout = (shot) => {
       widgets: { ...snapshot.widgets, mercedes: MERCEDES.charging },
     };
   if (shot.aircraft) return { ...snapshot, settings: { ...snapshot.settings, aircraft: shot.aircraft } };
+  if (shot.dock) return { ...snapshot, settings: { ...snapshot.settings, ...shot.dock } };
   if (shot.hotkey) return { ...snapshot, search: { ...snapshot.search, hotkey: shot.hotkey } };
   if (shot.update) return { ...snapshot, update: shot.update };
   if (shot.taken) return { ...snapshot, windows: { taken: shot.taken } };

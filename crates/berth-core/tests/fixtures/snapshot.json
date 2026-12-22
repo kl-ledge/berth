@@ -16,6 +16,7 @@
     "dockGap": 12,
     "dockMagnify": true,
     "dockScreens": "primary",
+    "dockApps": "all",
     "dockHide": "maximized",
     "searchHotkey": true,
     "windowGap": 10,
@@ -195,6 +196,7 @@
         "prompt": false
       }
     ],
+    "screens": [],
     "pct": 100,
     "gap": 12,
     "magnify": true

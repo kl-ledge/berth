@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use berth_core::core::Core;
-use berth_core::dock::{AppKey, DockEntry, RunningApp};
+use berth_core::dock::{AppKey, DockEntry, RunningApp, RunningWindow};
 use berth_core::layout::{MonitorId, MonitorInfo, Rect, WidgetKind};
 use berth_core::settings::Settings;
 
@@ -70,8 +70,10 @@ fn snapshot_matches_fixture() {
         name: "Terminal".into(),
         target: "shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App".into(),
         icon_id: Some("icon-terminal".into()),
-        windows: 1,
-        attention: false,
+        windows: vec![RunningWindow {
+            monitor: None,
+            attention: false,
+        }],
         prompt: false,
     }]);
     core.set_active_key(Some(terminal));

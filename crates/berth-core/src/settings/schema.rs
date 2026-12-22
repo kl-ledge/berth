@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::aircraft::AircraftSettings;
 use crate::appearance::accent::{parse_hex, AccentChoice};
 use crate::bar::TrayKey;
-use crate::dock::{default_dock, DockEntry, DockScreens};
+use crate::dock::{default_dock, DockApps, DockEntry, DockScreens};
 use crate::files::FileManager;
 use crate::layout::{Cell, Instance, InstanceId, MonitorId, Size, WidgetKind};
 use crate::lol::LolSettings;
@@ -192,6 +192,8 @@ pub struct Settings {
     pub dock: Vec<DockEntry>,
     /// Whether the dock shows on the primary screen only or on every screen.
     pub dock_screens: DockScreens,
+    /// Which open apps each screen's dock shows.
+    pub dock_apps: DockApps,
     /// When the dock steps aside.
     pub dock_hide: DockHide,
     /// The file manager behind the dock's Files slot and "show in folder".
@@ -235,6 +237,7 @@ impl Default for Settings {
             dock_magnify: true,
             dock: default_dock(),
             dock_screens: DockScreens::Primary,
+            dock_apps: DockApps::All,
             dock_hide: DockHide::Maximized,
             file_manager: FileManager::default(),
             search_hotkey: true,

@@ -55,10 +55,10 @@ afterEach(cleanup);
 /** The commands sent so far, with their arguments, without the window list. */
 const sent = () => invoke.mock.calls.filter((call) => call[0] !== "dock_windows");
 
-/** Renders the menu of `app` and waits until it says it is ready. */
-async function renderMenu(app: DockApp, pinnedFollows = false) {
+/** Renders the menu of `app`, open where `on` says (its own screen by default), and waits until it says it is ready. */
+async function renderMenu(app: DockApp, pinnedFollows = false, on: { monitor: string | null; open: boolean } = { monitor: null, open: app.running }) {
   const onReady = vi.fn();
-  render(<DockMenu app={app} pinnedFollows={pinnedFollows} onReady={onReady} />);
+  render(<DockMenu app={app} monitor={on.monitor} open={on.open} pinnedFollows={pinnedFollows} onReady={onReady} />);
   await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
   return onReady;
 }
@@ -68,7 +68,7 @@ const rows = () => Array.from(document.querySelectorAll('[role^="menuitem"]'), (
 
 test("dock menu lists the app's windows and its actions", async () => {
   await renderMenu(TERMINAL);
-  expect(invoke).toHaveBeenCalledWith("dock_windows", { key: TERMINAL.key });
+  expect(invoke).toHaveBeenCalledWith("dock_windows", { key: TERMINAL.key, monitor: null });
   const menu = screen.getByRole("menu", { name: "Terminal" });
   expect(menu.textContent?.startsWith("Terminal")).toBe(true);
   expect(rows()).toEqual(["PowerShell", "Ubuntu", "Nouvelle fenêtre", "Garder dans le dock", "Fermer"]);
@@ -83,9 +83,9 @@ test("dock menu lists the app's windows and its actions", async () => {
   expect(sent()).toEqual([
     ["dock_activate_window", { id: 2 }],
     ["close_menu"],
-    ["dock_click", { key: TERMINAL.key, newInstance: true }],
+    ["dock_click", { key: TERMINAL.key, newInstance: true, monitor: null }],
     ["close_menu"],
-    ["dock_close", { key: TERMINAL.key }],
+    ["dock_close", { key: TERMINAL.key, monitor: null }],
     ["close_menu"],
   ]);
 });
@@ -135,6 +135,21 @@ test("Fermer only when the app has windows", async () => {
   await renderMenu(TERMINAL);
   expect(screen.queryByRole("menuitem", { name: "Fermer" })).toBeNull();
   expect(rows()).toEqual(["Nouvelle fenêtre", "Garder dans le dock"]);
+});
+
+test("a pinned app open on another screen lists its windows without « Fermer »", async () => {
+  const on = { monitor: "B", open: true };
+  await renderMenu(NOTEPAD, false, on);
+  expect(invoke).toHaveBeenCalledWith("dock_windows", { key: NOTEPAD.key, monitor: "B" });
+  expect(rows()).toEqual(["PowerShell", "Ubuntu", "Nouvelle fenêtre", "Désépingler du dock"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Nouvelle fenêtre" }));
+  expect(sent()).toEqual([["dock_click", { key: NOTEPAD.key, newInstance: true, monitor: "B" }], ["close_menu"]]);
+  cleanup();
+  invoke.mockClear();
+
+  await renderMenu({ ...NOTEPAD, running: true }, false, on);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Fermer" }));
+  expect(sent()).toEqual([["dock_close", { key: NOTEPAD.key, monitor: "B" }], ["close_menu"]]);
 });
 
 test("a failed window list leaves the actions", async () => {

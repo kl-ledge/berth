@@ -1,6 +1,11 @@
-use super::actions::{choose, decide, decide_prompt, Click, Front};
+use super::actions::{
+    active_key, choose, closable, decide, decide_prompt, scope_for, Click, Front,
+};
 use super::worker::{Job, Jobs};
 use super::*;
+use crate::png::{png_data_url, png_id};
+use berth_core::dock::{Aimed, DockScope, RunningWindow};
+use berth_shell::Screen;
 
 const CHROME: &str = r"C:\Program Files\Google\Chrome\Application\chrome.exe";
 const CALC: &str = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App";
@@ -33,7 +38,7 @@ fn windows_group_by_app_key() {
     running.learn(AppKey::exe(CHROME), "Google Chrome".into(), None);
     let apps = running.apps(&groups);
     assert_eq!(apps[0].name, "Google Chrome");
-    assert_eq!(apps[0].windows, 2);
+    assert_eq!(apps[0].windows.len(), 2);
     assert_eq!(apps[0].target, CHROME);
 }
 
@@ -242,7 +247,7 @@ fn apps_flag_attention_and_the_prompt() {
     let flags: Vec<(bool, bool)> = running
         .apps(&groups)
         .iter()
-        .map(|a| (a.attention, a.prompt))
+        .map(|a| (a.attention(), a.prompt))
         .collect();
     // The prompt always asks for attention: it waits for an answer.
     assert_eq!(flags, [(false, false), (true, false), (true, true)]);
@@ -261,19 +266,92 @@ fn a_click_on_the_prompt_always_activates_its_top_window() {
         minimized: false,
     });
     assert_eq!(
-        choose(true, &[w3, w4], front, true),
+        choose(true, &[w3, w4], front, true, true),
         Some(Click::Activate(w3))
     );
     assert_eq!(
-        choose(true, &[w3, w4], front, false),
+        choose(true, &[w3, w4], front, false, true),
         Some(Click::Activate(w3))
     );
-    assert_eq!(choose(true, &[], None, false), None);
+    assert_eq!(choose(true, &[], None, false, true), None);
     assert_eq!(
-        choose(false, &[w3, w4], front, false),
+        choose(false, &[w3, w4], front, false, true),
         Some(Click::Minimize(w3))
     );
-    assert_eq!(choose(false, &[], None, false), Some(Click::Launch));
+    assert_eq!(choose(false, &[], None, false, true), Some(Click::Launch));
+}
+
+#[test]
+fn the_prompt_is_answered_from_any_dock() {
+    let own = DockScope::Screen(monitor(1).unwrap());
+    let prompt = AppKey::exe(&berth_shell::consent_path());
+    assert_eq!(scope_for(&prompt, own.clone()), DockScope::All);
+    assert_eq!(scope_for(&AppKey::exe(CHROME), own.clone()), own);
+    // On another screen than the dock's: still brought forward, whatever the click asks.
+    let w = WindowHandle(3);
+    let front = Some(Front {
+        window: w,
+        minimized: false,
+    });
+    for new_instance in [false, true] {
+        assert_eq!(
+            choose(true, &[w], front, new_instance, false),
+            Some(Click::Activate(w))
+        );
+    }
+}
+
+#[test]
+fn a_dock_never_minimizes_another_screen_s_window() {
+    let (a, b) = (WindowHandle(1), WindowHandle(2));
+    let front = Some(Front {
+        window: b,
+        minimized: false,
+    });
+    assert_eq!(
+        choose(false, &[a, b], front, false, false),
+        Some(Click::Activate(b))
+    );
+    assert_eq!(
+        choose(false, &[a, b], front, false, true),
+        Some(Click::Minimize(b))
+    );
+    assert_eq!(
+        choose(false, &[a, b], front, true, false),
+        Some(Click::Launch)
+    );
+}
+
+#[test]
+fn closing_spares_the_other_screens() {
+    let windows = vec![WindowHandle(1), WindowHandle(2)];
+    let own = Aimed {
+        windows: windows.clone(),
+        local: true,
+    };
+    assert_eq!(closable(own), windows);
+    let elsewhere = Aimed {
+        windows,
+        local: false,
+    };
+    assert!(closable(elsewhere).is_empty());
+}
+
+#[test]
+fn a_dock_counts_the_windows_it_aims_at() {
+    let groups = group(&[exe(1, CHROME), exe(2, CHROME), exe(3, CHROME)]);
+    let mut running = Running::default();
+    let chrome = AppKey::exe(CHROME);
+    let own = |screen| DockScope::Screen(monitor(screen).unwrap());
+    assert_eq!(running.count(&chrome, &DockScope::All), 0);
+    place(&mut running, &[(1, 1), (2, 2), (3, 2)]);
+    running.news(&groups);
+    assert_eq!(running.count(&chrome, &DockScope::All), 3);
+    assert_eq!(running.count(&chrome, &own(1)), 1);
+    assert_eq!(running.count(&chrome, &own(2)), 2);
+    // None on its screen: all of them.
+    assert_eq!(running.count(&chrome, &own(3)), 3);
+    assert_eq!(running.count(&AppKey::aumid(CALC), &own(1)), 0);
 }
 
 #[test]
@@ -283,5 +361,68 @@ fn attention_ends_when_its_window_is_in_front_or_gone() {
     running.attention.flash(2, None);
     running.update_attention(Some(WindowHandle(1)), |w| w != WindowHandle(2));
     let groups = group(&[exe(1, r"C:\a.exe"), exe(2, r"C:\b.exe")]);
-    assert!(running.apps(&groups).iter().all(|a| !a.attention));
+    assert!(running.apps(&groups).iter().all(|a| !a.attention()));
+}
+
+/// Records each of `windows` on its screen, whose identifier is `m<screen>`.
+fn place(running: &mut Running, windows: &[(isize, isize)]) {
+    let found = windows
+        .iter()
+        .map(|&(w, screen)| (WindowHandle(w), Screen(screen)))
+        .collect();
+    running.screens.read(found, |s| monitor(s.0));
+}
+
+fn monitor(screen: isize) -> Option<MonitorId> {
+    Some(MonitorId(format!("m{screen}")))
+}
+
+#[test]
+fn apps_carry_each_window_s_screen_and_attention() {
+    let consent = berth_shell::consent_path();
+    let groups = group(&[
+        exe(1, CHROME),
+        exe(2, CHROME),
+        exe(3, CHROME),
+        exe(4, &consent),
+    ]);
+    let mut running = Running::default();
+    place(&mut running, &[(1, 1), (2, 2), (4, 2)]);
+    running.attention.flash(2, None);
+    let apps = running.apps(&groups);
+    let window = |monitor, attention| RunningWindow { monitor, attention };
+    assert_eq!(
+        apps[0].windows,
+        [
+            window(monitor(1), false),
+            window(monitor(2), true),
+            // Its screen could not be read.
+            window(None, false),
+        ]
+    );
+    // The prompt's windows always ask.
+    assert_eq!(apps[1].windows, [window(monitor(2), true)]);
+}
+
+#[test]
+fn a_window_changing_screen_is_news_for_the_core() {
+    let groups = group(&[exe(1, CHROME), aumid(2, CALC)]);
+    let mut running = Running {
+        front: Some(WindowHandle(1)),
+        ..Running::default()
+    };
+    place(&mut running, &[(1, 1), (2, 1)]);
+    let given = running.news(&groups).unwrap();
+    assert_eq!(given.active_key, Some(AppKey::exe(CHROME)));
+    assert_eq!(given.active_monitor, monitor(1));
+    assert_eq!(running.news(&groups), None);
+
+    // The window behind: only its own monitor changes.
+    place(&mut running, &[(1, 1), (2, 2)]);
+    let given = running.news(&groups).unwrap();
+    assert_eq!(given.apps[1].windows[0].monitor, monitor(2));
+    assert_eq!(given.active_monitor, monitor(1));
+
+    place(&mut running, &[(1, 2), (2, 2)]);
+    assert_eq!(running.news(&groups).unwrap().active_monitor, monitor(2));
 }

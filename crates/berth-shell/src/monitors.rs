@@ -4,11 +4,13 @@
 //! Every coordinate is in physical pixels, which requires the process to be
 //! per-monitor DPI aware (see [`init_dpi_awareness`]).
 
+use crate::{is_window, WindowHandle};
 use windows::core::{BOOL, PCWSTR};
 use windows::Win32::Foundation::{LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
-    EnumDisplayDevicesW, EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint, DISPLAY_DEVICEW,
-    DISPLAY_DEVICE_ACTIVE, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
+    EnumDisplayDevicesW, EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow,
+    DISPLAY_DEVICEW, DISPLAY_DEVICE_ACTIVE, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
+    MONITOR_DEFAULTTONEAREST,
 };
 use windows::Win32::UI::HiDpi::{
     GetDpiForMonitor, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
@@ -36,6 +38,11 @@ pub struct Monitor {
     pub primary: bool,
 }
 
+/// The screen a window is on, by its raw `HMONITOR` value: cheap to read and to compare,
+/// and good only for the current layout. [`screen_id`] gives the identifier to keep.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Screen(pub isize);
+
 /// Declares the process "per monitor v2" DPI aware, so that every coordinate this crate
 /// reads or writes is in physical pixels.
 ///
@@ -53,6 +60,27 @@ pub fn init_dpi_awareness() {
 /// A display whose information cannot be read is left out.
 pub fn monitors() -> Vec<Monitor> {
     handles().into_iter().filter_map(monitor_for).collect()
+}
+
+/// The screen `window` is on, or the nearest one when it is off every screen; `None` when
+/// the window no longer exists. A minimized window answers with the screen it was on before.
+///
+/// Cheap enough for every step of a window drag: it reads no description of the screen.
+/// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-monitorfromwindow>
+pub fn window_screen(window: WindowHandle) -> Option<Screen> {
+    if !is_window(window) {
+        return None;
+    }
+    // SAFETY: no pointer arguments. For a window destroyed since the check above the result is
+    // unspecified; `screen_id` answers `None` for a handle Windows does not know.
+    let monitor = unsafe { MonitorFromWindow(window.hwnd(), MONITOR_DEFAULTTONEAREST) };
+    Some(Screen(monitor.0 as isize))
+}
+
+/// The [`Monitor::id`] of `screen`; `None` when Windows no longer knows it (the layout
+/// changed since it was read).
+pub fn screen_id(screen: Screen) -> Option<String> {
+    monitor_for(HMONITOR(screen.0 as *mut _)).map(|m| m.id)
 }
 
 /// The handle of the display whose [`Monitor::id`] is `id`; `None` when no attached display
@@ -214,5 +242,21 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), all.len());
+    }
+
+    #[test]
+    fn a_window_s_screen_is_a_listed_monitor() {
+        init_dpi_awareness();
+        let primary = monitors().into_iter().find(|m| m.primary).unwrap();
+        let (x, y, ..) = primary.bounds;
+        let window = crate::desktop_layer::tests::test_window(0, (x, y, 200, 200));
+        let id = window_screen(window).and_then(screen_id);
+        crate::desktop_layer::tests::destroy(window);
+        assert_eq!(id, Some(primary.id));
+    }
+
+    #[test]
+    fn no_window_has_no_screen() {
+        assert_eq!(window_screen(WindowHandle(0)), None);
     }
 }

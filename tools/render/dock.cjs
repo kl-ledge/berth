@@ -4,7 +4,8 @@
 // hovered on an icon (its name shows) and on the user separator; the keyboard focus; last,
 // the first and the last icon hovered, whose long names must shift inward, at 75 and 150 %;
 // then mid-drag, button held: a pinned app taken left past its neighbour, and a running app
-// taken in among the pinned ones.
+// taken in among the pinned ones; then the docks of three screens that each show their own
+// open apps, the primary's showing them all.
 // The viewport is the dock window as Rust sizes it: the shell plus round(1.1 × icon) on each
 // side; at rest 10 + icon + 26 high, hovered round(0.62 × icon) + 44 more.
 const path = require("path");
@@ -45,6 +46,9 @@ const app = (key, name, iconId, pinned, running, active, separatorAfter = false)
   running,
   active,
   separatorAfter,
+  files: false,
+  attention: false,
+  prompt: false,
 });
 const items = [
   app("exe:files", "Explorateur de fichiers", "i-files", true, true, false),
@@ -58,8 +62,24 @@ const items = [
   app("aumid:terminal", "Terminal (administrateur)", "i-terminal", false, true, true),
 ];
 
+/* Three screens, one app open on each: the editor on the primary, the terminal on the second,
+   the browser, pinned, on the third. */
+const editor = app("exe:code", "Visual Studio Code", "i-code", false, true, true);
+const terminal = app("aumid:terminal", "Terminal", "i-terminal", false, true, false);
+const chrome = (running) => app("exe:chrome", "Google Chrome", "i-chrome", true, running, false);
+const auto = { kind: "separator", removable: false, after: null };
+const PER_SCREEN = {
+  items: [chrome(true), auto, editor, terminal],
+  screens: [
+    { monitor: "screen-2", items: [chrome(false), auto, terminal] },
+    { monitor: "screen-3", items: [chrome(true)] },
+  ],
+};
+/** The slots the dock of `monitor` shows. */
+const slotsOf = ({ items, screens }, monitor) => screens.find((s) => s.monitor === monitor)?.items ?? items;
+
 /** The shell's logical width, as `berth-core::dock::geometry::shell_width` counts it. */
-const shellWidth = (pct, gap) => {
+const shellWidth = (items, pct, gap) => {
   const icon = (32 * pct) / 100;
   const content = items.reduce((sum, item) => sum + (item.kind === "app" ? icon : 9), 0);
   return 32 + content + gap * (items.length - 1);
@@ -89,6 +109,9 @@ const SHOTS = [
   { name: "dock-edge-last-150", pct: 150, hover: "last" },
   { name: "dock-drag-pinned", pct: 100, drag: { from: "Discord", to: "Ledge", by: -0.3 } },
   { name: "dock-drag-running", pct: 100, drag: { from: "Google Chrome", to: "SteelSeries GG", by: -0.3 } },
+  { name: "dock-screen-1", pct: 100, dock: PER_SCREEN, monitor: "screen-1" },
+  { name: "dock-screen-2", pct: 100, dock: PER_SCREEN, monitor: "screen-2" },
+  { name: "dock-screen-3", pct: 100, dock: PER_SCREEN, monitor: "screen-3" },
 ];
 
 /* The surface sheet: the shell at rest and with a name shown, over a sample wallpaper. The plate is a
@@ -104,12 +127,13 @@ const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%,
   for (const shot of sheet ? SHOTS.filter((s) => GLASS_SHOTS.includes(s.name)) : SHOTS) {
     const icon = (32 * shot.pct) / 100;
     const gap = 12;
-    const width = Math.round(shellWidth(shot.pct, gap) + 2 * Math.round(1.1 * icon));
+    const dock = shot.dock ?? { items, screens: [] };
+    const width = Math.round(shellWidth(slotsOf(dock, shot.monitor), shot.pct, gap) + 2 * Math.round(1.1 * icon));
     const rest = Math.round(10 + icon + 26);
     const height = shot.hover || shot.drag ? rest + Math.round(0.62 * icon) + 44 : rest;
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
     const settings = { ...fixture.settings, surface, glassPct: glass ? 100 : 0 };
-    const snapshot = { ...fixture, settings, dock: { items, pct: shot.pct, gap, magnify: true } };
+    const snapshot = { ...fixture, settings, dock: { ...dock, pct: shot.pct, gap, magnify: true } };
     await context.addInitScript(
       ({ snap, icons, glassOn }) => {
         let callbacks = 0;
@@ -129,7 +153,7 @@ const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%,
     );
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
-    await page.goto(`${base}/index.html?view=dock`);
+    await page.goto(`${base}/index.html?view=dock${shot.monitor ? `&monitor=${shot.monitor}` : ""}`);
     // The window is transparent over the desktop; a wallpaper-like ground stands in for it.
     const ground = sheet ? WALLPAPER : theme === "dark" ? "#191612" : "#e1dcd6";
     await page.addStyleTag({ content: `html{height:100%;background:${ground} !important}` });

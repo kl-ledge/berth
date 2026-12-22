@@ -4,7 +4,18 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::layout::MonitorId;
+
 use super::{AppKey, DockEntry, FilesSlot};
+
+/// One open window of a running app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunningWindow {
+    /// The monitor holding most of it; `None` when unknown.
+    pub monitor: Option<MonitorId>,
+    /// Whether it asks for attention.
+    pub attention: bool,
+}
 
 /// An app with at least one open window, as the shell reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,12 +28,17 @@ pub struct RunningApp {
     pub target: String,
     /// Identifier of the rendered icon, when one has been produced.
     pub icon_id: Option<String>,
-    /// Number of open windows.
-    pub windows: u32,
-    /// Whether one of its windows asks for attention.
-    pub attention: bool,
+    /// Its open windows.
+    pub windows: Vec<RunningWindow>,
     /// Whether this is the pending UAC prompt, not an app.
     pub prompt: bool,
+}
+
+impl RunningApp {
+    /// Whether one of its windows asks for attention.
+    pub fn attention(&self) -> bool {
+        self.windows.iter().any(|w| w.attention)
+    }
 }
 
 /// One slot of the dock as a view draws it.
@@ -63,12 +79,26 @@ pub enum DockItemView {
     },
 }
 
-/// Everything the dock renders.
+/// The slots of a secondary dock that filters.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenDock {
+    /// The monitor the dock belongs to.
+    pub monitor: MonitorId,
+    /// Its slots from left to right.
+    pub items: Vec<DockItemView>,
+}
+
+/// Everything the docks render.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DockView {
-    /// Slots from left to right.
+    /// Slots from left to right with every open app: the primary dock's, and those of any
+    /// dock without an entry in `screens`.
     pub items: Vec<DockItemView>,
+    /// The docks that show only their own screen's open apps, in dock order; empty when
+    /// every dock shows them all.
+    pub screens: Vec<ScreenDock>,
     /// Dock scale in percent.
     pub pct: u16,
     /// Gap between icons in pixels.
@@ -116,7 +146,7 @@ pub fn dock_view(
             active: active == Some(key),
             separator_after: entries.get(i + 1) == Some(&DockEntry::Separator),
             files: is_files,
-            attention: open.is_some_and(|r| r.attention),
+            attention: open.is_some_and(RunningApp::attention),
             prompt: open.is_some_and(|r| r.prompt),
         });
         last_pinned = Some(key);
@@ -144,7 +174,7 @@ pub fn dock_view(
         active: active == Some(&r.key),
         separator_after: false,
         files: false,
-        attention: r.attention,
+        attention: r.attention(),
         prompt: r.prompt,
     }));
     items
@@ -172,8 +202,10 @@ mod tests {
             name: k.to_uppercase(),
             target: format!("C:\\{k}.exe"),
             icon_id: Some(format!("run-{k}")),
-            windows: 1,
-            attention: false,
+            windows: vec![RunningWindow {
+                monitor: None,
+                attention: false,
+            }],
             prompt: false,
         }
     }

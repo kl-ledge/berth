@@ -9,6 +9,7 @@ mod min_rect;
 mod preview;
 mod preview_place;
 mod restart;
+mod scope;
 mod slide;
 mod view;
 mod visibility;
@@ -28,21 +29,37 @@ pub use preview_place::{
     PreviewPlace,
 };
 pub use restart::{strips_clear, Reading, StripCatchUp};
+pub use scope::{Aimed, DockScope};
 pub use slide::{slide_distance, slide_held, Slide, SLIDE_MS};
-pub use view::{dock_view, DockItemView, DockView, RunningApp};
+pub use view::{dock_view, DockItemView, DockView, RunningApp, RunningWindow, ScreenDock};
 pub use visibility::reveal_step;
 
 /// Which screens show a dock.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DockScreens {
-    /// One dock on every connected screen, each with the same apps.
+    /// One dock on every connected screen, each with the same pinned apps; [`DockApps`] says
+    /// which open ones it shows.
     All,
     /// One dock, on the primary screen; also what any other value in the settings file
     /// reads as (`serde(other)` must sit on the last variant).
     #[default]
     #[serde(other)]
     Primary,
+}
+
+/// Which open apps each screen's dock shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DockApps {
+    /// A secondary screen's dock shows the open apps of its screen; the primary screen's
+    /// dock still shows them all.
+    Screen,
+    /// Every dock shows every open app; also what any other value in the settings file
+    /// reads as (`serde(other)` must sit on the last variant).
+    #[default]
+    #[serde(other)]
+    All,
 }
 
 /// Stable identifier of a dock app, persisted in the settings file.
@@ -140,6 +157,18 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&DockScreens::All).unwrap(),
             r#""all""#
+        );
+    }
+
+    #[test]
+    fn dock_apps_read_all_unless_screen() {
+        let read = |json: &str| serde_json::from_str::<DockApps>(json).unwrap();
+        assert_eq!(read(r#""screen""#), DockApps::Screen);
+        assert_eq!(read(r#""all""#), DockApps::All);
+        assert_eq!(read(r#""left""#), DockApps::All);
+        assert_eq!(
+            serde_json::to_string(&DockApps::Screen).unwrap(),
+            r#""screen""#
         );
     }
 

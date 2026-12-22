@@ -92,7 +92,7 @@ These boundaries are already how the code is split. Do not blur them.
 4. `berth-core` must stay free of Windows, Tauri, and the network. It is tested on Linux.
 5. A Tauri command validates, calls the core (usually `app::intent`), and returns. No layout or policy inside the command.
 6. One file, one job. Split around 300 lines. `crates/berth-shell/src/guard/marker.rs` (336) and `crates/berth-core/src/core/tests.rs` (395) are already over that; do not split them in an unrelated change.
-7. Settings are a versioned schema (`SETTINGS_VERSION`, currently 18) with `settings::migrate`. A newer file is left untouched. A corrupt file is renamed aside, not overwritten in place.
+7. Settings are a versioned schema (`SETTINGS_VERSION`, currently 19) with `settings::migrate`. A newer file is left untouched. A corrupt file is renamed aside, not overwritten in place.
 8. Windows must not be left without a taskbar. Lot 1 does not hide the native taskbar: `RestoreAction` is empty on purpose (`guard/marker.rs` says lot 2 adds it). Do not hide or cover it unless the guard restores it on clean exit, on crash, and at the next start. That behavior is not a setting.
 9. No `SetWindowRgn` on a Berth window. A tile is an ordinary top-level window held at the bottom of the z-order, never a child of the desktop. It has to survive Win+D. See ADR 0001 and 0002.
 10. `berth-trial` and `quai-spike` are not in this repo. Do not copy prototype code in. Read what the spec and ADRs already recorded.
@@ -108,7 +108,7 @@ Match the surrounding file. Observed, and already enforced where noted:
 - Rust: `//!` on every module (what it is for, and what it refuses to do). `///` on every public item. `# Errors`, `# Panics`, and `# Safety` when they apply. `#![warn(missing_docs)]` in each crate. `thiserror` for error enums. `serde(rename_all = "camelCase")` on the wire; Rust stays snake_case. Size and surface enums use lowercase serde names (`"small"`, `"opaque"`).
 - TypeScript: Prettier decides the layout (run `pnpm format`), ES modules, `type: "module"`. TSDoc on exports (typedoc fails the build on an undocumented export). `@param` / `@returns` where there are parameters. `@example` is required by the project rule for a widget-facing API; the only one today is `packages/widgets/src/actions.ts`. ESLint checks TSDoc syntax, not the presence of `@example`.
 - A comment says why. A Windows constraint cites the measurement or the docs (the existing style is a Learn URL or an ADR). No paraphrasing comments, no commented-out code, no banner comments, no `TODO` without a ticket.
-- An architecture decision goes to `docs/adr/NNNN-english-title.md` (context, decision, consequences). The next number is 0019. Keep ADRs in English, like the ones already there.
+- An architecture decision goes to `docs/adr/NNNN-english-title.md` (context, decision, consequences). The next number is 0021. Keep ADRs in English, like the ones already there.
 - Each crate and package already has a short `README.md`. Update it when the public interface changes.
 - User-visible French is inline. There is no i18n catalog. `index.html` is `lang="fr"`. Weather labels also live in Rust: `berth-core::weather::sky_label`. `crates/berth-core/tests/fixtures/sky-labels.json` holds them, written by a Rust test and compared with `SKY_LABEL` by Vitest.
 

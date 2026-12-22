@@ -214,7 +214,7 @@ pub use meters::{
     connection_name, cpu_times, disk_space, if_counters, memory, system_drive, GpuMeter,
 };
 #[cfg(windows)]
-pub use monitors::{init_dpi_awareness, monitors, Monitor};
+pub use monitors::{init_dpi_awareness, monitors, screen_id, window_screen, Monitor, Screen};
 #[cfg(windows)]
 pub use motion::{animations_enabled, wait_for_frame};
 #[cfg(windows)]

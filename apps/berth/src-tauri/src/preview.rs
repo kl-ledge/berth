@@ -139,9 +139,10 @@ pub fn hover(app: &AppHandle, from: &MonitorId, target: Option<Target>) {
     if elsewhere {
         dismiss(app);
     }
-    let counted = target
-        .as_ref()
-        .map(|t| (t.key.clone(), running::window_count(app, &t.key)));
+    let counted = target.as_ref().map(|t| {
+        let count = running::window_count(app, &t.key, Some(&t.monitor));
+        (t.key.clone(), count)
+    });
     let step = PREVIEW.with_borrow_mut(|p| {
         p.hovered = target;
         p.tracker.icon(p.now(), counted)
@@ -236,9 +237,9 @@ pub fn destroy(app: &AppHandle) {
 /// is closed. Called from the dock's worker.
 pub fn relist_later(app: &AppHandle) {
     later(app, |app| {
-        let open = PREVIEW.with_borrow(|p| p.target.as_ref().map(|t| t.key.clone()));
-        if let Some(key) = open {
-            list(app, key);
+        let open = PREVIEW.with_borrow(|p| p.target.clone());
+        if let Some(target) = open {
+            list(app, target);
         }
     });
 }

@@ -136,6 +136,7 @@ mod tests {
     fn a_dock_opening_after_a_tile_one_resends_the_dock_target() {
         let dock = MenuTarget::DockApp {
             key: berth_core::dock::AppKey("exe:notepad".into()),
+            monitor: None,
         };
         let mut o = Opening::default();
         o.open(tile(1), A, Some((BROWSER, false)));
@@ -146,6 +147,19 @@ mod tests {
             Show::Resend(dock.clone())
         );
         assert_eq!(o.show(&dock), Show::At(B));
+    }
+
+    #[test]
+    fn the_same_app_on_another_screen_s_dock_is_another_target() {
+        let on = |monitor: &str| MenuTarget::DockApp {
+            key: berth_core::dock::AppKey("exe:notepad".into()),
+            monitor: Some(berth_core::layout::MonitorId(monitor.into())),
+        };
+        let mut o = Opening::default();
+        o.open(on("a"), A, None);
+        o.open(on("b"), B, None);
+        assert_eq!(o.show(&on("a")), Show::Resend(on("b")));
+        assert_eq!(o.show(&on("b")), Show::At(B));
     }
 
     #[test]

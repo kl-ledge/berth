@@ -1,6 +1,6 @@
 use super::tests::{core_with, monitor};
 use super::*;
-use crate::dock::{AppKey, DockEntry, DockItemView, RunningApp};
+use crate::dock::{AppKey, DockEntry, DockItemView, RunningApp, RunningWindow};
 use crate::files::FileManager;
 
 fn key(k: &str) -> AppKey {
@@ -23,10 +23,20 @@ fn open(k: &str) -> RunningApp {
         name: k.to_uppercase(),
         target: format!("C:\\{k}.exe"),
         icon_id: None,
-        windows: 1,
-        attention: false,
+        windows: vec![RunningWindow {
+            monitor: None,
+            attention: false,
+        }],
         prompt: false,
     }
+}
+
+/// One window asking for attention.
+fn asking() -> Vec<RunningWindow> {
+    vec![RunningWindow {
+        monitor: None,
+        attention: true,
+    }]
 }
 
 /// A core whose dock holds `dock` and whose running apps are `running`.
@@ -415,7 +425,7 @@ fn a_pinned_app_carries_the_attention_of_its_running_entry() {
         }
     ));
     c.set_running(vec![RunningApp {
-        attention: true,
+        windows: asking(),
         ..open("a")
     }]);
     assert!(matches!(
@@ -433,7 +443,7 @@ fn the_prompt_cannot_be_pinned_or_moved() {
     let mut c = core(vec![entry("a")], &[]);
     c.set_running(vec![RunningApp {
         prompt: true,
-        attention: true,
+        windows: asking(),
         ..open("p")
     }]);
     assert_eq!(c.dock_pin(&key("p"), true), Err(Refusal::ElevationPrompt));

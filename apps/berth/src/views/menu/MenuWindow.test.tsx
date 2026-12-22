@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
+import type { DockItemView } from "../../lib/snapshot";
 
 type Handler = (event: { payload: unknown }) => void;
 const handlers = new Map<string, Handler>();
@@ -130,25 +131,50 @@ test("a dock app's menu is shown once its windows are listed", async () => {
     if (name === "dock_windows") return new Promise((resolve) => (list = resolve));
     return Promise.resolve(undefined);
   });
-  render(<MenuWindow target={{ kind: "dockApp", key: TERMINAL }} />);
+  render(<MenuWindow target={{ kind: "dockApp", key: TERMINAL, monitor: null }} />);
   await screen.findByRole("menu", { name: "Terminal" });
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(shows()).toBe(0);
   await act(async () => list([{ id: 5, title: "PowerShell", current: true }]));
-  await waitFor(() => expect(shownTargets()).toEqual([{ kind: "dockApp", key: TERMINAL }]));
+  await waitFor(() => expect(shownTargets()).toEqual([{ kind: "dockApp", key: TERMINAL, monitor: null }]));
   expect(screen.getByRole("menuitemradio", { name: "PowerShell" })).toBeTruthy();
 });
 
 test("an opening on another dock app redraws, then shows again", async () => {
-  render(<MenuWindow target={{ kind: "dockApp", key: TERMINAL }} />);
+  render(<MenuWindow target={{ kind: "dockApp", key: TERMINAL, monitor: null }} />);
   await waitFor(() => expect(shows()).toBe(1));
-  act(() => handlers.get("berth://menu")?.({ payload: { kind: "dockApp", key: NOTEPAD } }));
+  act(() => handlers.get("berth://menu")?.({ payload: { kind: "dockApp", key: NOTEPAD, monitor: null } }));
   await waitFor(() => expect(shows()).toBe(2));
   expect(screen.getByRole("menu", { name: "Bloc-notes" })).toBeTruthy();
   act(() => handlers.get("berth://menu")?.({ payload: { kind: "dockBackground" } }));
   await waitFor(() => expect(shows()).toBe(3));
   expect(shownTargets()[2]).toEqual({ kind: "dockBackground" });
   expect(screen.getByRole("menuitem", { name: "Réglages du dock…" })).toBeTruthy();
+});
+
+test("a secondary dock's menu follows its own list, and is shown for its screen", async () => {
+  // Terminal, unpinned, is on the primary screen; Notepad, pinned, is open there only.
+  const items = (fixture.dock.items as DockItemView[]).map((item) =>
+    item.kind === "app" && item.key === NOTEPAD ? { ...item, running: true } : item,
+  );
+  const own = (fixture.dock.items as DockItemView[]).filter((item) => item.kind !== "app" || item.key !== TERMINAL);
+  const dock = { ...fixture.dock, items, screens: [{ monitor: "B", items: own }] };
+  invoke.mockImplementation((name: string) => {
+    if (name === "get_snapshot") return Promise.resolve({ ...fixture, dock });
+    return Promise.resolve(name === "dock_windows" ? [{ id: 5, title: "notes.txt", current: false }] : undefined);
+  });
+  const target = { kind: "dockApp", key: NOTEPAD, monitor: "B" } as const;
+  render(<MenuWindow target={target} />);
+  await waitFor(() => expect(shownTargets()).toEqual([target]));
+  expect(invoke).toHaveBeenCalledWith("dock_windows", { key: NOTEPAD, monitor: "B" });
+  expect(screen.getByRole("menuitemradio", { name: "notes.txt" })).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: "Fermer" })).toBeNull();
+
+  // An app that left this screen's list draws nothing; the next opening is shown.
+  act(() => handlers.get("berth://menu")?.({ payload: { kind: "dockApp", key: TERMINAL, monitor: "B" } }));
+  expect(screen.queryByRole("menu")).toBeNull();
+  act(() => handlers.get("berth://menu")?.({ payload: target }));
+  await waitFor(() => expect(shownTargets()).toEqual([target, target]));
 });
 
 /** The element the stylesheet animates the card from: the frame around it. */
@@ -159,7 +185,7 @@ test("a tile menu pops and a dock menu rises", async () => {
   await waitFor(() => expect(shows()).toBe(1));
   expect(frameEl()?.dataset.popupFrom).toBe("pop");
   expect(frameEl()?.firstElementChild?.classList.contains("berth-menu")).toBe(true);
-  act(() => handlers.get("berth://menu")?.({ payload: { kind: "dockApp", key: TERMINAL } }));
+  act(() => handlers.get("berth://menu")?.({ payload: { kind: "dockApp", key: TERMINAL, monitor: null } }));
   await waitFor(() => expect(shows()).toBe(2));
   expect(frameEl()?.dataset.popupFrom).toBe("rise");
   act(() => handlers.get("berth://menu")?.({ payload: { kind: "dockBackground" } }));

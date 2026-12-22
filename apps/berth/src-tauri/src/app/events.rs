@@ -32,11 +32,15 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
     let shared = app.state::<Shared>();
     match event {
         ShellEvent::DisplaysChanged => {
+            // Its dock may be gone, or the primary one now, whose « Fermer » closes every window.
+            menu::later(app, menu::close);
             // Places the tiles only once the strips are out of the work area.
             catchup::settle_monitors(app);
             let ids: Vec<MonitorId> = current_monitors().iter().map(|m| m.id.clone()).collect();
             // A screen that came back, or changed mode, may answer DDC/CI differently.
             brightness::read(app, ids);
+            // Windows moves the windows of a screen that went away, some after this event.
+            dock::running::refresh_and_settle(app);
         }
         ShellEvent::ForegroundChanged {
             window, own: true, ..
@@ -71,8 +75,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
             // Last: it reads the application's executable.
             foreground::foreign(app, window, desktop);
         }
-        // Read by `bar::front_rect` above, and by nothing else.
-        ShellEvent::ForegroundMoved { .. } => {}
+        // At every step of a drag; `bar::front_rect`, above, reads it too.
+        ShellEvent::ForegroundMoved { window } => dock::running::moved(app, window),
         ShellEvent::MenuEnded => hold::seen(app, Seen::MenuEnded),
         ShellEvent::Attention { window } => dock::running::attention(app, window),
         // Windows may end the process as soon as this returns.

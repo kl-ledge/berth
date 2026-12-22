@@ -3,6 +3,7 @@ import type {
   AccentChoice,
   AppKey,
   Coords,
+  DockApps,
   DockHide,
   DockScreens,
   FileManager,
@@ -32,8 +33,11 @@ export interface SettingsOpenOptions {
 export type SettingsPage =
   "appearance" | "topbar" | "dock" | "widgets" | "weather" | "aircraft" | "lol" | "mercedes" | "windows" | "general" | "about";
 
-/** What the one menu window opens on: a desktop tile, a dock app, or the dock's background. */
-export type MenuTarget = { kind: "tile"; id: number } | { kind: "dockApp"; key: AppKey } | { kind: "dockBackground" };
+/**
+ * What the one menu window opens on: a desktop tile, a dock app with the monitor of the dock
+ * it was opened from, or the dock's background.
+ */
+export type MenuTarget = { kind: "tile"; id: number } | { kind: "dockApp"; key: AppKey; monitor: string | null } | { kind: "dockBackground" };
 
 /** The size of a menu's card, in CSS pixels, which the menu window is fitted to. */
 export interface CardSize {
@@ -362,6 +366,8 @@ export const intents = {
   setDockMagnify: (on: boolean) => invoke<void>("set_dock_magnify", { on }),
   /** Shows the dock on the primary screen only or on every screen. */
   setDockScreens: (screens: DockScreens) => invoke<void>("set_dock_screens", { screens }),
+  /** Sets which open apps each screen's dock shows: all, or those of its screen. */
+  setDockApps: (apps: DockApps) => invoke<void>("set_dock_apps", { apps }),
   /** Sets when the dock steps aside: `maximized` (as before), `touching` or `always`. */
   setDockHide: (mode: DockHide) => invoke<void>("set_dock_hide", { mode }),
   /** Sets the file manager; rejects with {@link Refusal} `"emptyProgram"` when its program is blank. */
@@ -432,11 +438,12 @@ export const intents = {
   /** Whether the Recycle Bin is empty; `true` when Windows cannot say. */
   recycleBinIsEmpty: () => invoke<boolean>("recycle_bin_is_empty"),
   /**
-   * Clicks the dock app `key`: launches it without a window, brings its topmost window
-   * forward, or minimizes it when it is in front; `newInstance` always launches. Rejects with
-   * {@link Refusal} `"unknownApp"` when the app is neither pinned nor running.
+   * Clicks the app `key` in the dock of `monitor`: launches it without a window, brings
+   * forward the topmost window that dock aims at, or minimizes it when it is in front on
+   * that dock's screen; `newInstance` always launches. Rejects with {@link Refusal}
+   * `"unknownApp"` when the app is neither pinned nor running.
    */
-  dockClick: (key: AppKey, newInstance: boolean) => invoke<void>("dock_click", { key, newInstance }),
+  dockClick: (key: AppKey, newInstance: boolean, monitor: string | null) => invoke<void>("dock_click", { key, newInstance, monitor }),
   /** The dock icon with id `id` as a data URL; `null` once no app uses it. */
   dockIcon: (id: string) => invoke<string | null>("dock_icon", { id }),
   /** Fits the glass plate behind the dock to its shell, `rect` in logical px of the dock view, stamped `stamp`. */
@@ -449,8 +456,12 @@ export const intents = {
   dockSeparator: (key: AppKey, on: boolean) => invoke<void>("dock_separator", { key, on }),
   /** Moves the app `key` to rank `to` among the pinned apps, pinning it if needed. */
   dockMove: (key: AppKey, to: number) => invoke<void>("dock_move", { key, to }),
-  /** Lists the windows of the app `key`; the ids are valid until the next call. */
-  dockWindows: (key: AppKey) => invoke<AppWindowItem[]>("dock_windows", { key }),
+  /**
+   * Lists the windows of the app `key` that the dock of `monitor` aims at: those on its
+   * screen, or all of them when it has none there or when that dock shows everything. The
+   * ids are valid until the next call.
+   */
+  dockWindows: (key: AppKey, monitor: string | null) => invoke<AppWindowItem[]>("dock_windows", { key, monitor }),
   /** Tells which app is under the pointer on the dock, or `null` between two icons, stamped `stamp`. */
   dockHover: (hover: DockHover | null, stamp: ReportStamp) => invoke<void>("dock_hover", { hover, stamp }),
   /** Closes the preview panel at once, stamped `stamp`: a hover counted before it no longer counts. */
@@ -465,8 +476,12 @@ export const intents = {
   previewCloseWindow: (id: number) => invoke<void>("preview_close_window", { id }),
   /** Brings forward window `id` of the last dock list; rejects with {@link ActivateRefusal} for a stale id. */
   dockActivateWindow: (id: number) => invoke<void>("dock_activate_window", { id }),
-  /** Asks every window of the app `key` to close. */
-  dockClose: (key: AppKey) => invoke<void>("dock_close", { key }),
+  /**
+   * Asks the windows of the app `key` on the screen of the dock of `monitor` to close; none
+   * when it has none there, or when that screen is gone. A dock that shows everything
+   * closes them all.
+   */
+  dockClose: (key: AppKey, monitor: string | null) => invoke<void>("dock_close", { key, monitor }),
   /** Opens the search panel, or closes it when it is open. */
   openSearch: () => invoke<void>("open_search"),
   /** Answers `text` without files; the results carry `queryId` back. */

@@ -1,5 +1,5 @@
 import { intents } from "../../../lib/ipc";
-import type { DockHide, DockScreens, SettingsView } from "../../../lib/snapshot";
+import type { DockApps, DockHide, DockScreens, SettingsView } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Switch } from "../controls/Switch";
@@ -12,6 +12,11 @@ const SCREENS: readonly { screens: DockScreens; label: string }[] = [
   { screens: "all", label: "Tous les écrans" },
 ];
 
+const APPS: readonly { apps: DockApps; label: string }[] = [
+  { apps: "all", label: "Toutes" },
+  { apps: "screen", label: "Celles de l’écran" },
+];
+
 const HIDES: readonly { mode: DockHide; label: string }[] = [
   { mode: "maximized", label: "Fenêtre agrandie" },
   { mode: "touching", label: "Fenêtre qui le touche" },
@@ -19,7 +24,7 @@ const HIDES: readonly { mode: DockHide; label: string }[] = [
 ];
 
 /**
- * The Dock page: the screens that show a dock, when it hides, its size, spacing, magnification and
+ * The Dock page: the screens that show a dock, the open apps each one shows, when it hides, its size, spacing, magnification and
  * file manager.
  * @param props - `settings` of the snapshot.
  */
@@ -45,6 +50,26 @@ export function Dock({ settings }: { settings: SettingsView }) {
             ))}
           </div>
         </div>
+        {settings.dockScreens === "all" && (
+          <div className="berth-row berth-seg-row">
+            <span>
+              <span className="berth-row-label">Applications ouvertes</span>
+              <span className="berth-row-desc">Le dock de l’écran principal les montre toujours toutes.</span>
+            </span>
+            <div className="berth-seg" role="group" aria-label="Applications ouvertes">
+              {APPS.map(({ apps, label }) => (
+                <button
+                  key={apps}
+                  type="button"
+                  aria-pressed={settings.dockApps === apps}
+                  onClick={() => send("set_dock_apps", intents.setDockApps(apps))}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="berth-row berth-seg-row">
           <span>
             <span className="berth-row-label">Masquer le dock</span>

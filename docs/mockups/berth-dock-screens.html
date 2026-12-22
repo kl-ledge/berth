@@ -1,0 +1,306 @@
+<!doctype html>
+<!-- The apps of each screen in its own dock. Interactive mockup, fake windows and icons.
+     Spec: docs/superpowers/specs/2026-12-22-dock-apps-per-screen-design.md. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berth, les applications de l'écran dans chaque dock (maquette)</title>
+<style>
+/* Tokens: apps/berth/src/styles/tokens.css. */
+.dark  { --pane:#221f1b; --card:#2c2924; --raise:#35312d; --ink:#f3eee6; --ink2:#a09a93; --line:#f3eee617; --line2:#f3eee62b; --coral:#f27a63; --coral-ink:#250e0a; --wall:linear-gradient(160deg,#3a4a5a,#20262e 55%,#2b2420); }
+.light { --pane:#fbf7f1; --card:#fffefb; --raise:#e9e5df; --ink:#251e14; --ink2:#70685c; --line:#251e141c; --line2:#251e1433; --coral:#d6543d; --coral-ink:#fff; --wall:linear-gradient(160deg,#cfdbe6,#eef0f2 55%,#e9dfd4); }
+* { box-sizing:border-box; }
+body { margin:0; padding:24px; background:#141210; color:#f3eee6; font:13px/20px "Geist","Segoe UI",system-ui,sans-serif; }
+main { width:1284px; }
+h1 { margin:0 0 4px; font-size:18px; line-height:26px; font-weight:600; }
+.note { margin:0 0 16px; max-width:900px; color:#a09a93; }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:default; }
+button:focus { outline:none; }
+button:focus-visible { outline:2px solid var(--coral,#f27a63); outline-offset:2px; }
+[hidden] { display:none !important; }
+
+.tools { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
+.tools button { height:28px; padding:0 12px; border-radius:8px; background:#2c2924; }
+.tools button:hover { background:#35312d; }
+.tools button[aria-pressed="true"] { background:#f27a63; color:#250e0a; font-weight:600; }
+
+/* Three screens side by side; windows are laid over all of them, so they can cross. */
+.desk { position:relative; height:336px; color:var(--ink); user-select:none; }
+.screen { position:absolute; top:24px; width:420px; height:312px; border-radius:10px; background:var(--wall); }
+.name { position:absolute; top:-24px; left:2px; color:#a09a93; white-space:nowrap; }
+.win { position:absolute; width:210px; height:120px; border-radius:8px; background:var(--card); box-shadow:0 0 0 1px var(--line2),0 12px 24px -10px rgba(0,0,0,.6); touch-action:none; }
+.bar { display:flex; align-items:center; gap:8px; height:28px; padding:0 4px 0 8px; font-size:12px; color:var(--ink2); cursor:grab; }
+.win[data-front="true"] .bar { color:var(--ink); font-weight:500; }
+.bar svg { flex:none; width:14px; height:14px; }
+.bar b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:inherit; }
+.bar button { width:22px; height:20px; border-radius:5px; }
+.bar button:hover { background:var(--raise); }
+.lines { display:grid; gap:9px; padding:10px 12px; }
+.lines i { height:5px; border-radius:3px; background:var(--line2); }
+
+/* Dock: dock.css, opaque surface. */
+.dock { position:absolute; z-index:900; display:flex; justify-content:center; width:420px; top:268px; pointer-events:none; }
+.shell { pointer-events:auto; display:flex; align-items:flex-end; gap:12px; height:58px; padding:0 16px 13px; border-radius:22px; background:var(--card); box-shadow:0 0 0 1px var(--line2),0 14px 34px -12px rgba(0,0,0,.75); }
+.dk { position:relative; flex:none; width:32px; height:32px; }
+.dk svg { display:block; width:100%; height:100%; }
+.dot { position:absolute; left:50%; bottom:-9px; width:4px; height:4px; margin-left:-2px; border-radius:2px; background:var(--coral); }
+.dk[data-on="true"] .dot { width:12px; height:3px; margin-left:-6px; }
+.badge { position:absolute; z-index:1; right:-4px; top:-4px; width:10px; height:10px; border-radius:50%; background:var(--coral); box-shadow:0 0 0 2px var(--card); animation:beat 1.1s ease-in-out infinite; }
+@keyframes beat { 50% { transform:scale(1.35); } }
+.tip { position:absolute; left:50%; top:-34px; transform:translateX(-50%); padding:2px 10px; border-radius:8px; background:var(--card); box-shadow:0 0 0 1px var(--line2); font-size:12px; white-space:nowrap; opacity:0; pointer-events:none; }
+.dk:hover .tip { opacity:1; }
+.desk[data-pop] .tip { opacity:0; }
+.sp { flex:none; width:9px; height:30px; margin-bottom:1px; background:linear-gradient(var(--line2),var(--line2)) center/1px 100% no-repeat; }
+
+/* Menu and previews. */
+.pop { position:absolute; z-index:950; padding:6px; border-radius:14px; background:var(--card); box-shadow:0 0 0 1px var(--line2),0 20px 40px -12px rgba(0,0,0,.7); }
+.menu { width:230px; }
+.mh { padding:4px 10px; color:var(--ink2); font-size:12px; }
+.mi { display:flex; align-items:center; gap:8px; width:100%; height:28px; padding:0 10px; border-radius:8px; text-align:left; }
+.mi:hover, .pv:hover { background:var(--raise); }
+.mi span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mi i, .pv i { flex:none; width:6px; height:6px; border-radius:3px; background:var(--coral); }
+.rule { height:1px; margin:5px 10px; background:var(--line2); }
+.previews { display:flex; gap:2px; }
+.pv { width:150px; padding:6px 8px 8px; border-radius:10px; text-align:left; font-size:12px; }
+.pv > span { display:flex; align-items:center; gap:6px; height:22px; white-space:nowrap; overflow:hidden; }
+.pv > div { display:grid; place-items:center; height:78px; background:color-mix(in srgb,var(--ink) 7%,transparent); }
+.pv svg { width:28px; height:28px; }
+
+.status { min-height:20px; margin:12px 0 20px; color:#f3eee6; }
+/* Settings, Dock page: page.css and controls.css. */
+.settings { width:640px; padding:20px; border-radius:12px; background:var(--pane); color:var(--ink); }
+.settings h2 { margin:0 0 12px; font-size:16px; font-weight:600; }
+.group { border:1px solid var(--line); border-radius:12px; background:var(--card); }
+.row { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:52px; padding:8px 16px; }
+.row + .row { border-top:1px solid var(--line); }
+.label { display:block; font-size:14px; }
+.desc { display:block; font-size:12px; color:var(--ink2); }
+.seg { flex:none; display:flex; gap:2px; padding:2px; border-radius:8px; background:var(--raise); }
+.seg button { height:24px; padding:0 12px; border-radius:6px; font-size:12px; line-height:24px; color:var(--ink2); }
+.seg button[aria-pressed="true"] { background:color-mix(in oklab,var(--coral) 18%,transparent); color:var(--coral); font-weight:500; }
+.legend { max-width:900px; margin:20px 0 0; padding-left:18px; color:#a09a93; }
+.legend li { margin-bottom:4px; }
+@media (prefers-reduced-motion:reduce) { .badge { animation:none; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Dock · les applications de chaque écran</h1>
+<p class="note">Glisse une fenêtre d'un écran à l'autre par sa barre de titre : son icône change de dock. Clique sur une icône, fais un clic droit, ou laisse la souris sur une application qui a deux fenêtres. Chrome est épinglé.</p>
+<div class="tools">
+  <button data-do="reset">Ton exemple</button>
+  <button data-do="second">Chrome sur deux écrans</button>
+  <button data-do="attention">Le terminal demande l'attention</button>
+  <button data-do="uac" aria-pressed="false">Invite UAC</button>
+  <button data-do="theme" aria-pressed="false">Thème clair</button>
+</div>
+<div id="theme" class="dark">
+  <div class="desk"></div>
+  <p class="status" aria-live="polite"></p>
+  <div class="settings">
+    <h2>Dock</h2>
+    <div class="group">
+      <div class="row">
+        <span><span class="label">Écrans</span><span class="desc">En bas de l’écran principal, ou de chaque écran.</span></span>
+        <div class="seg" role="group" aria-label="Écrans">
+          <button data-set="screens" data-value="primary">Écran principal</button>
+          <button data-set="screens" data-value="all">Tous les écrans</button>
+        </div>
+      </div>
+      <div class="row" id="apps-row">
+        <span><span class="label">Applications ouvertes</span><span class="desc">Le dock de l’écran principal les montre toujours toutes.</span></span>
+        <div class="seg" role="group" aria-label="Applications ouvertes">
+          <button data-set="apps" data-value="all">Toutes</button>
+          <button data-set="apps" data-value="screen">Celles de l’écran</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<ul class="legend">
+  <li>Les épinglées restent sur tous les docks. Sans point : l'application n'a pas de fenêtre sur cet écran.</li>
+  <li>Un clic vise d'abord les fenêtres de l'écran du dock. S'il n'y en a pas, il amène devant celle d'un autre écran, sans jamais la réduire.</li>
+  <li>« Fermer » ne ferme que les fenêtres de l'écran du dock. Le dock principal agit sur toutes.</li>
+  <li>Une fenêtre réduite garde sa place dans le dock de son écran.</li>
+  <li>L'invite UAC apparaît sur tous les docks.</li>
+</ul>
+</main>
+
+<script>
+const W = 420, STEP = 432, WIN_W = 210, HOVER_MS = 400, LEAVE_MS = 250;
+const svg = (fill, body) => `<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="${fill}"/><g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>`;
+const APPS = {
+  chrome: { name: "Chrome", icon: svg("#3f7fd6", '<circle cx="16" cy="16" r="9"/><circle cx="16" cy="16" r="3.5"/><path d="M16 12.5h8M13 18l-4 -7M19 18l-4 7"/>') },
+  code: { name: "VS Code", icon: svg("#6a55c9", '<path d="M12 10l-6 6 6 6M20 10l6 6-6 6"/>') },
+  term: { name: "Terminal", icon: svg("#3b3a38", '<path d="M8 11l5 5-5 5M16 22h8"/>') },
+  uac: { name: "Programme demande votre autorisation", prompt: true, icon: '<svg viewBox="0 0 32 32"><path d="M16 2 4 6.5v8.2C4 22.3 9.1 28.4 16 30c6.9-1.6 12-7.7 12-15.3V6.5z" fill="#1f6fd6"/><path d="M16 2l12 4.5V16H16zM4 16h12v14C9.3 28.6 4.4 23.2 4 16z" fill="#f0c419"/></svg>' },
+};
+const $ = (s, root = document) => root.querySelector(s);
+const desk = $(".desk"), status = $(".status");
+const settings = { screens: "all", apps: "screen" };
+let wins, pinned, front, nextId, drag = null, pop = null, timer;
+
+const say = (text) => { status.textContent = text; };
+/* The screen holding most of the window: the one under its centre. */
+const screenOf = (w) => Math.max(0, Math.min(2, Math.floor((w.x + WIN_W / 2 + (STEP - W) / 2) / STEP)));
+const add = (app, title, x, y) => { const w = { id: nextId++, app, title, x, y, min: false, ask: false }; wins.push(w); return w; };
+const raise = (w) => { w.min = false; w.ask = false; front = w.id; wins = [...wins.filter((o) => o !== w), w]; };
+const filtered = (s) => s > 0 && settings.apps === "screen";
+const all = (app) => wins.filter((w) => w.app === app);
+/* The app's windows this dock shows. */
+const here = (app, s) => all(app).filter((w) => !filtered(s) || APPS[app].prompt || screenOf(w) === s);
+/* The windows a dock acts on: its own screen's, else every one. */
+const aimed = (app, s) => (here(app, s).length ? here(app, s) : all(app));
+
+function reset() {
+  wins = []; nextId = 1; pinned = ["chrome"];
+  add("chrome", "Agenda – Chrome", 2 * STEP + 105, 60);
+  add("term", "berth – Terminal", STEP + 105, 60);
+  raise(add("code", "dock.rs – VS Code", 105, 60));
+}
+
+function click(app, s) {
+  closePop();
+  const list = aimed(app, s), top = list.at(-1), name = APPS[app].name;
+  if (!top) return launch(app, s);
+  if (APPS[app].prompt) { wins = wins.filter((w) => w !== top); say("L'invite s'ouvre sur le bureau sécurisé."); return draw(); }
+  const active = list.find((w) => w.id === front);
+  if (active && !active.min && here(app, s).includes(active)) {
+    active.min = true; front = null; say(`${name} : fenêtre réduite, l'icône reste dans ce dock.`);
+  } else {
+    const away = !here(app, s).length;
+    raise(top); say(away ? `${name} n'est pas ouvert ici : sa fenêtre passe devant sur l'écran ${screenOf(top) + 1}.` : `${name} passe devant sur l'écran ${screenOf(top) + 1}.`);
+  }
+  draw();
+}
+function launch(app, s) {
+  const n = all(app).length + 1;
+  raise(add(app, `Fenêtre ${n} – ${APPS[app].name}`, s * STEP + 60 + (n * 22) % 120, 36 + (n * 14) % 50));
+  say(`Nouvelle fenêtre de ${APPS[app].name}. Dans la vraie vie, l'application choisit son écran.`); draw();
+}
+
+function el(cls, html = "", tag = "div") { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; }
+
+function draw() {
+  desk.replaceChildren();
+  for (let s = 0; s < 3; s++) {
+    const screen = el("screen", `<span class="name">Écran ${s + 1}${s ? "" : " (principal)"}</span>`);
+    screen.style.left = `${s * STEP}px`;
+    desk.append(screen);
+  }
+  wins.forEach((w, z) => { if (!w.min && !APPS[w.app].prompt) desk.append(drawWin(w, z)); });
+  for (let s = 0; s < 3; s++) if (s === 0 || settings.screens === "all") desk.append(drawDock(s));
+  if (pop) desk.append(pop);
+  desk.toggleAttribute("data-pop", !!pop);
+  for (const b of document.querySelectorAll("[data-set]")) b.setAttribute("aria-pressed", String(settings[b.dataset.set] === b.dataset.value));
+  $("#apps-row").hidden = settings.screens !== "all";
+  $('[data-do="uac"]').setAttribute("aria-pressed", String(all("uac").length > 0));
+}
+
+function drawWin(w, z) {
+  const e = el("win", `<div class="bar">${APPS[w.app].icon}<b>${w.title}</b><button aria-label="Réduire">–</button><button aria-label="Fermer la fenêtre">×</button></div><div class="lines"><i style="width:80%"></i><i style="width:60%"></i><i style="width:72%"></i><i style="width:45%"></i></div>`);
+  e.style.cssText = `left:${w.x}px;top:${w.y + 24}px;z-index:${z + 1}`;
+  e.dataset.front = String(w.id === front);
+  const [min, close] = e.querySelectorAll("button");
+  min.onclick = () => { w.min = true; if (front === w.id) front = null; say(`${APPS[w.app].name} : fenêtre réduite, l'icône reste dans le dock de l'écran ${screenOf(w) + 1}.`); draw(); };
+  close.onclick = () => { wins = wins.filter((o) => o !== w); say(`Fermée : ${w.title}`); draw(); };
+  e.onpointerdown = (ev) => {
+    if (ev.target.closest("button")) return;
+    closePop(); raise(w);
+    if (ev.target.closest(".bar")) drag = { w, dx: ev.clientX - w.x, dy: ev.clientY - w.y, from: screenOf(w) };
+    draw();
+  };
+  return e;
+}
+addEventListener("pointermove", (ev) => {
+  if (!drag) return;
+  drag.w.x = Math.max(0, Math.min(2 * STEP + W - WIN_W, ev.clientX - drag.dx));
+  drag.w.y = Math.max(0, Math.min(180, ev.clientY - drag.dy));
+  draw();
+});
+const drop = () => {
+  if (!drag) return;
+  const to = screenOf(drag.w);
+  if (to !== drag.from) say(`${APPS[drag.w.app].name} passe de l'écran ${drag.from + 1} à l'écran ${to + 1}.`);
+  drag = null;
+};
+addEventListener("pointerup", drop);
+addEventListener("pointercancel", drop);
+
+function drawDock(s) {
+  const dock = el("dock"), shell = el("shell");
+  dock.style.left = `${s * STEP}px`;
+  shell.setAttribute("role", "toolbar"); shell.setAttribute("aria-label", `Dock de l'écran ${s + 1}`);
+  const open = Object.keys(APPS).filter((a) => !pinned.includes(a) && here(a, s).length);
+  for (const a of pinned) shell.append(drawIcon(a, s));
+  if (pinned.length && open.length) shell.append(el("sp"));
+  for (const a of open) shell.append(drawIcon(a, s));
+  if (shell.children.length) dock.append(shell);
+  return dock;
+}
+function drawIcon(app, s) {
+  const mine = here(app, s), name = APPS[app].name;
+  const b = el("dk", `${APPS[app].icon}<span class="tip">${name}</span>${mine.length ? '<span class="dot"></span>' : ""}${mine.some((w) => w.ask) ? '<span class="badge"></span>' : ""}`, "button");
+  b.dataset.on = String(mine.some((w) => w.id === front));
+  b.dataset.app = app; b.dataset.screen = s;
+  b.setAttribute("aria-label", name + (mine.length ? ", ouverte" : ""));
+  b.onclick = () => click(app, s);
+  b.oncontextmenu = (ev) => { ev.preventDefault(); menu(app, s); };
+  b.onpointerenter = () => { if (pop?.classList.contains("menu") || drag) return; clearTimeout(timer); timer = aimed(app, s).length > 1 ? setTimeout(() => previews(app, s), HOVER_MS) : setTimeout(closePop, LEAVE_MS); };
+  b.onpointerleave = leave;
+  return b;
+}
+function leave() { clearTimeout(timer); if (pop?.classList.contains("previews")) timer = setTimeout(closePop, LEAVE_MS); }
+
+function closePop() { clearTimeout(timer); if (!pop) return; pop.remove(); pop = null; desk.removeAttribute("data-pop"); }
+function place(app, s) {
+  desk.append(pop); desk.setAttribute("data-pop", "");
+  const icon = $(`.dk[data-app="${app}"][data-screen="${s}"]`).getBoundingClientRect(), box = desk.getBoundingClientRect();
+  const left = icon.left + 16 - box.left - pop.offsetWidth / 2;
+  pop.style.left = `${Math.max(s * STEP + 8, Math.min(left, s * STEP + W - 8 - pop.offsetWidth))}px`;
+  pop.style.bottom = "76px";
+}
+function previews(app, s) {
+  closePop(); pop = el("pop previews");
+  for (const w of aimed(app, s)) {
+    const b = el("pv", `<span>${w.id === front ? "<i></i>" : ""}${w.title}</span><div>${APPS[app].icon}</div>`, "button");
+    b.onclick = () => { closePop(); raise(w); say(`Au premier plan : ${w.title}, écran ${screenOf(w) + 1}.`); draw(); };
+    pop.append(b);
+  }
+  pop.onpointerenter = () => clearTimeout(timer);
+  pop.onpointerleave = leave;
+  place(app, s);
+}
+function menu(app, s) {
+  closePop(); pop = el("pop menu", `<div class="mh">${APPS[app].name}</div>`);
+  const list = aimed(app, s);
+  const item = (text, run, mark = "") => { const b = el("mi", `<span>${text}</span>${mark}`, "button"); b.onclick = () => { closePop(); run(); draw(); }; pop.append(b); };
+  for (const w of [...list].reverse()) item(w.title, () => (APPS[app].prompt ? click(app, s) : (raise(w), say(`Au premier plan : ${w.title}, écran ${screenOf(w) + 1}.`))), w.id === front ? "<i></i>" : "");
+  if (!APPS[app].prompt) {
+    if (list.length) pop.append(el("rule"));
+    item("Nouvelle fenêtre", () => launch(app, s));
+    const on = pinned.includes(app);
+    item(on ? "Désépingler du dock" : "Garder dans le dock", () => { pinned = on ? pinned.filter((p) => p !== app) : [...pinned, app]; say(on ? `${APPS[app].name} n'est plus épinglé.` : `${APPS[app].name} est épinglé sur tous les docks.`); });
+    const mine = here(app, s);
+    if (mine.length) { pop.append(el("rule")); item("Fermer", () => { wins = wins.filter((w) => !mine.includes(w)); say(`${APPS[app].name} : ${mine.length} fenêtre${mine.length > 1 ? "s fermées" : " fermée"}.`); }); }
+  }
+  place(app, s);
+}
+addEventListener("pointerdown", (ev) => { if (pop && !ev.target.closest(".pop") && !ev.target.closest(".dk")) closePop(); });
+addEventListener("keydown", (ev) => { if (ev.key === "Escape") closePop(); });
+
+const DO = {
+  reset: () => { reset(); say("Un terminal sur l'écran 2, Chrome sur l'écran 3, VS Code sur l'écran 1."); },
+  second: () => { reset(); add("chrome", "Courrier – Chrome", 150, 30); say("Chrome a une fenêtre sur l'écran 1 et une sur l'écran 3."); },
+  attention: () => { if (!all("term").length) add("term", "berth – Terminal", STEP + 105, 60); const w = all("term").at(-1); w.ask = true; if (front === w.id) front = null; say(`Pastille sur le dock principal et sur celui de l'écran ${screenOf(w) + 1}.`); },
+  uac: () => { if (all("uac").length) wins = wins.filter((w) => w.app !== "uac"); else { add("uac", APPS.uac.name, 105, 60).ask = true; say("L'invite UAC apparaît sur tous les docks."); } },
+  theme: () => { const light = $("#theme").classList.toggle("light"); $("#theme").classList.toggle("dark", !light); $('[data-do="theme"]').setAttribute("aria-pressed", String(light)); },
+};
+for (const b of document.querySelectorAll("[data-do]")) b.onclick = () => { closePop(); DO[b.dataset.do](); draw(); };
+for (const b of document.querySelectorAll("[data-set]")) b.onclick = () => { closePop(); settings[b.dataset.set] = b.dataset.value; draw(); };
+DO.reset(); draw();
+</script>
+</body>
+</html>

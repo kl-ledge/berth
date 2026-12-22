@@ -251,7 +251,7 @@ fn create(app: &AppHandle, placement: DockPlacement) {
         docks.last
     });
     let label = format!("{}{number}", window::LABEL_PREFIX);
-    let handle = match window::create(app, &label) {
+    let handle = match window::create(app, &label, &placement.monitor) {
         Ok(handle) => handle,
         Err(e) => {
             log::line(&format!("dock {label}: {e}"));

@@ -1,7 +1,7 @@
 //! `Core::dock_targets`: the docks a minimizing window can fly to.
 
 use super::tests::core_with;
-use crate::dock::{DockItemView, DockScreens};
+use crate::dock::{DockItemView, DockScope, DockScreens};
 use crate::layout::{MonitorId, Rect};
 use crate::placement::fixtures::{portrait, primary};
 
@@ -19,7 +19,7 @@ fn dock_targets_follow_the_layouts_and_the_plates() {
     c.set_dock_screens(DockScreens::All);
     c.set_dock_plate(&MonitorId("primary".into()), Some(PLATE));
     assert!(c
-        .dock_items()
+        .dock_items(&DockScope::All)
         .iter()
         .any(|i| matches!(i, DockItemView::App { .. })));
     let layouts = c.dock_layouts();

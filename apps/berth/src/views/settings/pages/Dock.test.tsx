@@ -176,6 +176,20 @@ test("a dock on every screen shows « Tous les écrans » chosen", () => {
   expect(screensChoice("Écran principal").getAttribute("aria-pressed")).toBe("false");
 });
 
+test("the open apps choice shows with a dock on every screen and sends set_dock_apps", () => {
+  render(<Dock settings={settingsWith({ dockScreens: "all", dockApps: "all" })} />);
+  expect(screen.getByRole("group", { name: "Applications ouvertes" })).toBeTruthy();
+  expect(screen.getByText("Le dock de l’écran principal les montre toujours toutes.")).toBeTruthy();
+  expect(screensChoice("Toutes").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screensChoice("Celles de l’écran"));
+  expect(callsTo("set_dock_apps")).toEqual([{ apps: "screen" }]);
+});
+
+test("the open apps choice is hidden with one dock", () => {
+  render(<Dock settings={settingsWith({ dockScreens: "primary", dockApps: "screen" })} />);
+  expect(screen.queryByRole("group", { name: "Applications ouvertes" })).toBeNull();
+});
+
 const hideChoice = (name: string) => screen.getByRole("button", { name });
 
 test("« Masquer le dock » shows the saved mode and sends set_dock_hide", () => {

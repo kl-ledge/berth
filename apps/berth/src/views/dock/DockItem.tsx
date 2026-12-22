@@ -18,6 +18,8 @@ export interface StateIds {
 export interface DockItemProps {
   /** The slot from the snapshot. */
   item: DockItemView;
+  /** The monitor of the dock the slot is in, whose windows a click aims at. */
+  monitor: string | null;
   /** The icon's size in logical px, magnified or not; unused by separators. */
   size: number;
   /** The icon's data URL; `null` or absent while there is none. */
@@ -63,7 +65,7 @@ function initial(name: string): string {
  * @param props - See {@link DockItemProps}.
  * @returns The slot's element.
  */
-export function DockItem({ item, size, image, states, tabIndex, offset, dragged, tipHidden }: DockItemProps) {
+export function DockItem({ item, monitor, size, image, states, tabIndex, offset, dragged, tipHidden }: DockItemProps) {
   if (item.kind === "separator") {
     const style = { transform: shift(offset) };
     if (!item.removable || item.after === null) return <span className="sp" aria-hidden="true" style={style} />;
@@ -81,18 +83,30 @@ export function DockItem({ item, size, image, states, tabIndex, offset, dragged,
     );
   }
 
-  return <DockApp app={item} size={size} image={image} states={states} tabIndex={tabIndex} offset={offset} dragged={dragged} tipHidden={tipHidden} />;
+  return (
+    <DockApp
+      app={item}
+      monitor={monitor}
+      size={size}
+      image={image}
+      states={states}
+      tabIndex={tabIndex}
+      offset={offset}
+      dragged={dragged}
+      tipHidden={tipHidden}
+    />
+  );
 }
 
 /** An app of the dock: {@link DockItemProps} with the slot narrowed to an app. */
 type DockAppProps = Omit<DockItemProps, "item"> & { app: Extract<DockItemView, { kind: "app" }> };
 
 /** An app's button, with its name pill kept inside the window. */
-function DockApp({ app: item, size, image, states, tabIndex, offset, dragged, tipHidden }: DockAppProps) {
+function DockApp({ app: item, monitor, size, image, states, tabIndex, offset, dragged, tipHidden }: DockAppProps) {
   const button = useRef<HTMLButtonElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
   useTipClamp(button, tip);
-  const click = (newInstance: boolean) => send("dock_click", intents.dockClick(item.key, newInstance));
+  const click = (newInstance: boolean) => send("dock_click", intents.dockClick(item.key, newInstance, monitor));
   const state = item.active ? states.active : item.running ? states.running : undefined;
   const described = [state, item.attention ? states.attention : undefined].filter(Boolean).join(" ") || undefined;
   return (
