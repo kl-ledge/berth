@@ -63,7 +63,7 @@ Le cœur calcule déjà la visibilité de chaque dock (`dock_layout.rs`, `dock_p
 - Une demande d'attention en cours, de n'importe quelle application, montre le dock caché par le mode, comme une révélation par le pointeur.
 - Une invite UAC en attente montre aussi le dock caché pour un plein écran. Une autre demande ne le fait pas : l'icône porte sa pastille, qui se verra à la sortie du plein écran.
 - Le dock reste visible tant qu'une demande qui le justifie est en cours, puis la règle habituelle reprend : il se cache à nouveau si le pointeur n'est pas dessus (même suite qu'après une révélation par le pointeur).
-- Avec un dock sur chaque écran (`dock_screens`), tous les docks montrent les mêmes applications : chacun porte la pastille et chacun réapparaît selon la règle de son écran (un écran en plein écran ne réapparaît que pour l'UAC).
+- Avec un dock sur chaque écran (`dock_screens`), tous les docks montrent les mêmes applications (sauf avec le réglage « Celles de l’écran », ajouté depuis : ADR 0020) : chacun porte la pastille et chacun réapparaît selon la règle de son écran (un écran en plein écran ne réapparaît que pour l'UAC).
 
 ### La pastille
 

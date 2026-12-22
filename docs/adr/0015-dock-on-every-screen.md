@@ -2,6 +2,8 @@
 
 Status: written. Not measured on the bench yet (see « To measure »). Extends ADR 0007, 0011, 0012 and 0013, which describe one dock on the primary screen; each of their decisions now holds for each dock.
 
+Extended by ADR 0020: a setting lets each secondary dock show, and act on, only the open apps of its screen; what follows on the shared list and the menu holds without it.
+
 ## Context
 
 The dock stood on the primary screen only (lot 3, plan option A). The owner asked for a setting: the dock on the primary screen, or on every screen. The top bar already has one window per monitor (`bar-<n>`, ADR 0005).

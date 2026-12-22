@@ -1,6 +1,6 @@
 # Berth — les applications de l'écran dans chaque dock
 
-Date : 2026-12-22 · État : **maquette validée par le propriétaire le 2026-12-22 ; à construire.**
+Date : 2026-12-22 · État : **construit le 2026-12-22 (ADR [0020](../../adr/0020-dock-apps-per-screen.md)), d'après la maquette validée le même jour ; vérification sur le Windows du propriétaire à faire ([recette](../../recette/dock-apps-per-screen.md)).**
 
 - Spec mère : [`2026-12-06-berth-shell-design.md`](2026-12-06-berth-shell-design.md), section « Dock ».
 - Prolonge l'ADR [0015](../../adr/0015-dock-on-every-screen.md) (un dock sur chaque écran), qui donne la même liste à tous les docks.
