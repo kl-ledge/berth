@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Quoi de neuf 0.22.0 : les réglages, une fenêtre comme les autres</title>
+<!-- One 1280×720 scene of the « Quoi de neuf » video for Berth 0.22.0. `render(t)` draws the frame at t seconds;
+     tools/render/whats-new.cjs steps it at 30 fps. One screen of 1536×864 logical px (1920×1080 at 125 %), drawn at
+     0.683×, with the settings window after apps/berth/src/views/settings (settings.css, PartList.css, page.css),
+     its narrow layout under 940 px included. Fictional data only. The render server provides /fonts.css (Geist). -->
+<link rel="stylesheet" href="/fonts.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden}
+body{font:13px/20px Geist,system-ui,sans-serif}
+.D{--c:#2c2924;--pane:#221f1b;--side:#1e1b17;--well:#181511;--raise:#35312d;--group:#f3eee60a;--i:#f3eee6;--i2:#a09a93;--l:#f3eee617;--l2:#f3eee62b;--coral:#f27a63;--coral-ink:#250e0a;background:#151310}
+.screen,.stage{position:absolute;inset:0;color:var(--i)}
+.mon{position:absolute;left:115px;top:18px;width:1050px;height:590px;border-radius:12px;overflow:hidden;box-shadow:0 0 0 5px #0b0a09,0 0 0 6px var(--l2)}
+.desk{position:absolute;left:0;top:0;width:1536px;height:864px;transform:scale(.6836);transform-origin:0 0;background:linear-gradient(150deg,#1d2430,#3a2a2c)}
+.bar{position:absolute;left:0;top:0;width:1536px;height:40px;z-index:1;background:var(--c);display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:14px;font-weight:500}
+.dockw{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;z-index:5}
+.shell{display:flex;gap:12px;align-items:center;height:58px;padding:0 16px;border-radius:20px;background:var(--c);box-shadow:0 0 0 1px var(--l2),0 14px 34px -12px rgba(0,0,0,.75)}
+.shell i{width:34px;height:34px;border-radius:9px}
+.set{position:absolute;z-index:4;display:grid;grid-template-rows:48px minmax(0,1fr);border-radius:14px;overflow:hidden;background:var(--pane);border:1px solid var(--l2);box-shadow:0 26px 60px -16px rgba(0,0,0,.8);transform-origin:50% 50%}
+.tb{grid-column:1/-1;display:grid;align-items:center;background:var(--side);border-bottom:1px solid var(--l)}
+.brand{display:flex;align-items:center;gap:10px;padding-left:16px;font-size:15px;font-weight:600}
+.find{height:32px;display:flex;align-items:center;padding:0 12px;border-radius:9px;background:var(--well);border:1px solid var(--l);color:var(--i2);font-size:13px;white-space:nowrap;overflow:hidden}
+.btns{display:flex;justify-content:flex-end}
+.btns span{width:46px;height:47px;display:grid;place-items:center}
+.btns span.on{background:var(--raise)}
+.btns svg{width:14px;height:14px;fill:none;stroke:var(--i);stroke-width:1.1}
+.left{background:var(--side);border-right:1px solid var(--l);overflow:hidden}
+.pv{position:relative;height:264px;border-radius:12px;border:1px solid var(--l2);background:radial-gradient(400px 260px at 80% 10%,#4a2a22 0%,transparent 70%),#1a1714;margin-bottom:18px}
+.pv b{position:absolute;border-radius:5px;background:#3b302b;border:1px solid var(--l2)}
+.part{display:flex;align-items:center;gap:12px;height:52px;padding:0 12px;border-radius:10px;margin-bottom:4px;font-size:15px;font-weight:600;white-space:nowrap}
+.part.cur{background:var(--raise)}
+.chip{width:30px;height:30px;flex:none;border-radius:8px;background:var(--raise);display:grid;place-items:center}
+.chip:after{content:"";width:13px;height:11px;border:1.8px solid var(--i);border-radius:3px}
+.cur .chip{background:var(--coral)}.cur .chip:after{border-color:var(--coral-ink)}
+.part em{margin-left:auto;font-style:normal;font-weight:400;font-size:13px;color:var(--i2)}
+.main{overflow:hidden;padding:28px 32px}
+.main h1{margin:0;font-size:27px;line-height:32px;font-weight:600}
+.main p{margin:4px 0 20px;font-size:15px;color:var(--i2)}
+.grp{border:1px solid var(--l);border-radius:12px;background:var(--group);margin-bottom:18px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:58px;padding:9px 16px;font-size:15px}
+.row+.row{border-top:1px solid var(--l)}
+.row small{display:block;font-size:13px;color:var(--i2)}
+.seg{display:flex;flex:none;padding:3px;border-radius:9px;background:var(--raise);font-size:13px;color:var(--i2)}
+.seg span{padding:3px 12px;border-radius:7px}.seg .y{background:#5a3b33;color:var(--coral)}
+.dots{display:flex;gap:9px;flex:none}.dots i{width:22px;height:22px;border-radius:50%}
+.track{height:4px;border-radius:2px;background:#6c665f;margin:6px 16px 20px;position:relative}
+.track:before{content:"";position:absolute;left:0;top:-6px;width:16px;height:16px;border-radius:50%;background:#fff}
+.frame{position:absolute;z-index:3;border:2px solid var(--coral);border-radius:14px;background:#f27a6326}
+.caption{position:absolute;left:0;right:0;top:636px;text-align:center;font-size:26px;line-height:34px;font-weight:500;z-index:7}
+.caption span{display:inline-block;padding:10px 22px;border-radius:14px;background:var(--c);border:1px solid var(--l2)}
+.keys{position:absolute;left:0;right:0;top:440px;display:flex;justify-content:center;gap:10px;z-index:8}
+.keys b{min-width:58px;height:58px;padding:0 16px;display:grid;place-items:center;border-radius:13px;background:#14110ef2;border:1px solid var(--l2);border-bottom-width:4px;font-size:23px;font-weight:600;box-shadow:0 14px 26px -8px #000}
+.keys b.k{background:var(--coral);color:var(--coral-ink)}
+.title{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px}
+.title small{font-size:20px;color:var(--coral);font-weight:600}
+.title h1{margin:0;font-size:64px;line-height:1.05;font-weight:600;letter-spacing:-.03em}
+.title p{margin:0;font-size:24px;line-height:32px;color:var(--i2)}
+.cursor{position:absolute;width:24px;height:24px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.ring{position:absolute;border:3px solid var(--coral);border-radius:50%}
+</style></head><body class="D">
+<div class="screen" id="screen"></div>
+<script>
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const out=x=>1-Math.pow(1-clamp(x),3);
+const span=(t,a,b)=>ease((t-a)/(b-a));
+const fade=(t,a,b,f=.45)=>Math.min(clamp((t-a)/f),clamp((b-t)/f));
+const lerp=(a,b,x)=>a+(b-a)*x;
+const mix=(p,q,k)=>p.map((v,i)=>lerp(v,q[i],k));
+
+// Timeline, in seconds.
+const DURATION=29,TITLE=3.2,END=28.5;
+const GROW=[6.9,8.4],SHRINK=[8.8,9.9],MAX=11.9,RESTORE=14.3,DRAG=[16,17.2],DROP=18.3;
+const KEYS=[[20.5,"→"],[22,"U"],[23.5,"↑"]];
+const CLOSE=26,OPEN=27;
+
+// Rectangles [x,y,w,h] in the screen's logical px. Free area: under the 40 px bar, above the 74 px dock band; margin 10.
+const G=10,TOP=40,W=1536,FREE=750,HW=(W-3*G)/2,FH=FREE-2*G,QH=(FREE-3*G)/2;
+const START=[260,78,960,600],BIG=[260,78,1200,690],FULL=[0,TOP,W,864-TOP];
+const LEFT=[G,TOP+G,HW,FH],RIGHT=[2*G+HW,TOP+G,HW,FH],QUARTER=[G,TOP+G,HW,QH],FILL=[G,TOP+G,W-2*G,FH];
+const GRIP=[300,24];                       // where the title bar is held, from the window's corner
+const HELD=[-GRIP[0]+3,250,960,600];       // the pointer on the left edge
+const GLIDE=.3;
+function rect(t){
+  if(t<SHRINK[0])return mix(START,BIG,span(t,...GROW));
+  if(t<MAX)return mix(BIG,START,span(t,...SHRINK));
+  if(t<RESTORE)return mix(START,FULL,out((t-MAX)/.22));
+  if(t<DRAG[0])return mix(FULL,START,out((t-RESTORE)/.22));
+  if(t<DROP)return mix(START,HELD,span(t,...DRAG));
+  if(t<KEYS[0][0])return mix(HELD,LEFT,out((t-DROP)/GLIDE));
+  if(t<KEYS[1][0])return mix(LEFT,RIGHT,out((t-KEYS[0][0])/GLIDE));
+  if(t<KEYS[2][0])return mix(RIGHT,QUARTER,out((t-KEYS[1][0])/GLIDE));
+  return mix(QUARTER,FILL,out((t-KEYS[2][0])/GLIDE));
+}
+const PARTS=[["Apparence","Auto · Opaque"],["Barre du haut","100 % · 2 widgets"],["Dock","100 %"],["Widgets","5 sur le bureau"],["Fenêtres","marge 10 px"],["Général","au démarrage"],["À propos","0.22.0"]];
+const LOGO='<svg width="18" height="18" viewBox="0 0 18 18" fill="#f27a63"><rect x="1" y="1" width="16" height="7" rx="2"/><rect x="1" y="10" width="7" height="7" rx="2"/><rect x="10" y="10" width="7" height="7" rx="2"/></svg>';
+function settings(t){
+  const shown=t<CLOSE?1:t<OPEN?1-clamp((t-CLOSE)/.15):clamp((t-OPEN)/.2);
+  if(shown<=0)return'';
+  const [x,y,w,h]=rect(t),max=t>=MAX&&t<RESTORE,narrow=w<940,col=narrow?200:480;
+  const btn=(id,on,d)=>`<span id="${id}" class="${on?'on':''}"><svg viewBox="0 0 12 12"><path d="${d}"/></svg></span>`;
+  return `<div class="set" id="set" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;grid-template-columns:${col}px minmax(0,1fr);opacity:${shown};transform:scale(${.97+.03*shown});${max?'border:0;border-radius:0':''}">
+  <div class="tb" style="grid-template-columns:minmax(150px,1fr) minmax(0,380px) minmax(150px,1fr)"><div class="brand">${LOGO}Réglages</div><div class="find">Chercher un réglage (dock, couleur, démarrage…)</div><div class="btns">${btn('min',0,'M2 6h8')}${btn('max',(t>MAX-.4&&t<MAX+.4)||(t>RESTORE-.4&&t<RESTORE+.4),max?'M2 4.5h5.5V10H2zM4.5 4.5V2H10v5.5H7.5':'M2.5 2.5h7v7h-7z')}${btn('close',t>CLOSE-.4&&t<CLOSE,'M2.5 2.5l7 7M9.5 2.5l-7 7')}</div></div>
+  <div class="left" style="padding:${narrow?12:20}px">${narrow?'':'<div class="pv"><b style="left:8px;top:8px;right:8px;height:14px"></b><b style="left:10px;top:34px;width:34px;height:34px"></b><b style="left:50px;top:34px;width:72px;height:34px"></b><b style="left:10px;top:74px;width:72px;height:72px"></b><b style="left:170px;top:54px;width:200px;height:128px"></b><b style="left:170px;bottom:8px;width:100px;height:20px"></b></div>'}${PARTS.map(([a,b],i)=>`<div class="part${i?'':' cur'}"><span class="chip"></span>${a}${narrow?'':`<em>${b}</em>`}</div>`).join('')}</div>
+  <div class="main"><h1>Apparence</h1><p>La matière des surfaces de Berth.</p>
+  <div class="grp"><div class="row"><div>Thème<small>Celui de Windows, ou toujours clair ou sombre.</small></div><div class="seg"><span class="y">Auto</span><span>Clair</span><span>Sombre</span></div></div>
+  <div class="row"><div>Couleur d'accent<small>Celle des boutons, des sélections et des widgets.</small></div><div class="dots">${['#f27a63','#f0a23b','#8cc084','#7ba4f7','#b79df2'].map(c=>`<i style="background:${c}"></i>`).join('')}</div></div></div>
+  <div class="grp"><div class="row" style="min-height:44px">Transparence<small>0 %</small></div><div class="track"></div></div>
+  <div class="grp"><div class="row"><div>Animations<small>Réduites : plus de mouvement, les fondus restent.</small></div><div class="seg"><span class="y">Comme Windows</span><span>Réduites</span><span>Aucune</span></div></div></div></div></div>`;
+}
+function caption(t){
+  return [[3.5,6.2,"Jusqu'ici, la fenêtre des réglages avait une taille fixe."],
+          [6.2,10.4,"Tire un bord ou un coin pour la redimensionner."],
+          [10.4,15.2,"Agrandis-la : le dock se cache, puis revient."],
+          [15.2,19.7,"Glisse-la vers un bord : elle s'y range, marge comprise."],
+          [19.7,25,"Tes raccourcis de placement marchent aussi."],
+          [25,28.4,"Ferme-la, rouvre-la : elle a gardé sa place."]]
+    .map(([a,b,s])=>{const o=fade(t,a+.1,b-.05,.35);return o>0?`<div class="caption" style="opacity:${o}"><span>${s}</span></div>`:'';}).join('');
+}
+function keys(t){
+  return KEYS.map(([at,k])=>{const o=fade(t,at-.3,at+1,.18);return o>0?`<div class="keys" style="opacity:${o}"><b>Ctrl</b><b>Alt</b><b class="k">${k}</b></div>`:'';}).join('');
+}
+const ring=(t,at,p)=>{const k=(t-at)/.4;if(k<0||k>1)return'';const r=8+18*k;return`<span class="ring" style="left:${p[0]-r}px;top:${p[1]-r}px;width:${2*r}px;height:${2*r}px;opacity:${1-k}"></span>`;};
+// From the screen's logical px to the video's.
+const at=(x,y)=>[115+x*.6836,18+y*.6836];
+// Centre of a title bar button (0 = close, 1 = maximize) for a window rectangle.
+const button=(r,n)=>at(r[0]+r[2]-23-46*n,r[1]+24);
+
+function render(t){
+  const s=document.getElementById('screen');
+  if(t<TITLE){
+    s.innerHTML=`<div class="title" style="opacity:${fade(t,0,TITLE,.6)};transform:translateY(${(1-span(t,0,.9))*12}px)"><small>Nouveau dans Berth 0.22.0</small><h1>Les réglages,<br>une fenêtre comme les autres</h1><p>Redimensionne-la, agrandis-la, range-la où tu veux.</p></div>`;
+    return;
+  }
+  const o=Math.min(clamp((t-TITLE)/.5),clamp((DURATION-t)/(DURATION-END)));
+  const hide=t<RESTORE?out((t-MAX)/.25):1-out((t-RESTORE)/.25);
+  const fr=fade(t,DRAG[1]-.05,DROP+.12,.12);
+  const zone=fr>0?`<div class="frame" style="left:${LEFT[0]}px;top:${LEFT[1]}px;width:${LEFT[2]}px;height:${LEFT[3]}px;opacity:${fr}"></div>`:'';
+  const icons=['#3c7dd9','#7a5cc4','#d9a13c','#4f9b6a','#f27a63'].map(c=>`<i style="background:${c}"></i>`).join('');
+  // Pointer: from rest to each target, held on it while it drags.
+  const REST=at(900,820),r=rect(t),corner=at(r[0]+r[2]-3,r[1]+r[3]-3),grip=at(r[0]+GRIP[0],r[1]+GRIP[1]);
+  const c0=at(START[0]+START[2]-3,START[1]+START[3]-3),m0=button(START,1),m1=button(FULL,1),g0=at(START[0]+GRIP[0],START[1]+GRIP[1]),g1=at(HELD[0]+GRIP[0],HELD[1]+GRIP[1]),x0=button(FILL,0);
+  let c=REST;
+  if(t<GROW[0])c=mix(REST,c0,span(t,5.6,GROW[0]-.2));
+  else if(t<SHRINK[1]+.2)c=corner;
+  else if(t<MAX+.5)c=mix(c0,m0,span(t,10.3,MAX-.3));
+  else if(t<RESTORE+.3)c=mix(m0,m1,span(t,MAX+.6,RESTORE-.4));
+  else if(t<DRAG[0])c=mix(m1,g0,span(t,RESTORE+.3,DRAG[0]-.15));
+  else if(t<DROP)c=grip;
+  else if(t<25)c=mix(g1,REST,span(t,DROP+.2,DROP+1.1));
+  else c=mix(REST,x0,span(t,25,CLOSE-.2));
+  const fx=ring(t,GROW[0]-.1,c0)+ring(t,MAX-.05,m0)+ring(t,RESTORE-.05,m1)+ring(t,DRAG[0]-.1,g0)+ring(t,CLOSE-.05,x0)
+    +`<svg class="cursor" viewBox="0 0 24 24" style="left:${c[0]-3}px;top:${c[1]-2}px"><path d="M3 2l7 19 2.6-7.6L20 11z" fill="#fff" stroke="#14090C" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+  s.innerHTML=`<div class="stage" style="opacity:${o}"><div class="mon"><div class="desk"><div class="bar"><span>Berth</span><span>14:32</span></div><div class="dockw" style="transform:translateY(${90*hide}px)"><div class="shell">${icons}</div></div>${zone}${settings(t)}</div></div>${keys(t)}${caption(t)}<div style="position:absolute;inset:0;z-index:9">${fx}</div></div>`;
+}
+window.render=render;window.DURATION=DURATION;
+render(Number(new URLSearchParams(location.search).get('t')??12));
+</script>
+</body></html>

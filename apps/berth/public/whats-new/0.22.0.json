@@ -1,0 +1,11 @@
+{
+  "version": "0.22.0",
+  "video": "0.22.0.webm",
+  "poster": 8.6,
+  "features": [
+    {
+      "title": "Les réglages, une fenêtre comme les autres",
+      "text": "Redimensionne la fenêtre des réglages par ses bords et ses coins, ou agrandis-la avec son nouveau bouton ou un double-clic sur sa barre de titre. Glisse-la vers un bord de l'écran ou place-la avec tes raccourcis, comme tes autres fenêtres. Si tu la fermes puis la rouvres, elle garde sa place et sa taille tant que Berth tourne."
+    }
+  ]
+}
