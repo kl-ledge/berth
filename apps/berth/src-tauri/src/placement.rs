@@ -39,7 +39,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
 use crate::{log, motion, windows};
-pub(crate) use front::{front_changed, moved, own_moved};
+pub(crate) use front::{front_changed, moved, own_hidden, own_moved};
 
 /// How long a placement waits for a maximized window to be restored before placing it
 /// with its maximized geometry.

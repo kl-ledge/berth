@@ -250,3 +250,29 @@
     opacity: 0;
   }
 }
+
+/* Narrower than the smallest size the mouse gives (940 px, Rust's `settings_min_size`): a
+   placement (a quarter of a portrait screen) or a small work area. The left column is the
+   part list alone, so that the page keeps a readable width. */
+@media (max-width: 939px) {
+  .berth-settings {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  .berth-set-left {
+    padding: 12px;
+  }
+
+  .berth-set-left .berth-pv,
+  .berth-set-left .berth-set-help {
+    display: none;
+  }
+
+  .berth-set-title {
+    grid-template-columns: minmax(150px, 1fr) minmax(0, 380px) minmax(150px, 1fr);
+  }
+
+  .berth-set-search {
+    width: 100%;
+  }
+}

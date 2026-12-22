@@ -57,11 +57,23 @@ pub(crate) fn moved(app: &AppHandle, window: WindowHandle) {
 /// runs at once and would move the dock's windows inside that event.
 pub(crate) fn own_moved(app: &AppHandle, window: WindowHandle) {
     if to_observe(window) {
-        let app = app.clone();
-        tauri::async_runtime::spawn(async move {
-            windows::later(&app, "placement", crate::bar::observe_foreground);
-        });
+        observe_after_event(app);
     }
+}
+
+/// One of Berth's windows was hidden, which no move tells: the core hears where the window
+/// now in front is maximized, so that the dock comes back after a maximized settings window.
+pub(crate) fn own_hidden(app: &AppHandle) {
+    observe_after_event(app);
+}
+
+/// Posts [`crate::bar::observe_foreground`] from another thread, to run after the window
+/// event being handled.
+fn observe_after_event(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        windows::later(&app, "placement", crate::bar::observe_foreground);
+    });
 }
 
 /// Whether `window`, which moved, is in front and changed as [`should_observe`] says;

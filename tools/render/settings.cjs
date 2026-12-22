@@ -1,6 +1,6 @@
 // Renders the built settings window with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/settings.cjs <outDir> [theme=dark|light] [size=1200x800]
-// 940x560 is the window's minimum.
+// 940x560 is the window's minimum by mouse, 710x900 a quarter of a portrait screen.
 // One image per page (a widget's page id opens Widgets scrolled to that widget's section), plus the Weather section with search
 // results, the Aircraft page with the house's position entered,
 // the Dock page with a dock on every screen, each choice of « Applications ouvertes »,

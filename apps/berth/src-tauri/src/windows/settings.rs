@@ -226,6 +226,7 @@ fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
             api.prevent_close();
             let _ = hidden.hide();
             crate::dock::running::refresh(&handle);
+            crate::placement::own_hidden(&handle);
         }
         // The shell's events skip Berth's own windows.
         WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
@@ -245,6 +246,7 @@ pub fn close_settings(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(SETTINGS_LABEL) {
         let _ = window.hide();
         crate::dock::running::refresh(app);
+        crate::placement::own_hidden(app);
     }
 }
 
