@@ -39,8 +39,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
             let ids: Vec<MonitorId> = current_monitors().iter().map(|m| m.id.clone()).collect();
             // A screen that came back, or changed mode, may answer DDC/CI differently.
             brightness::read(app, ids);
-            // Windows may have moved the windows of a screen that went away.
-            dock::running::refresh(app);
+            // Windows moves the windows of a screen that went away, some after this event.
+            dock::running::refresh_and_settle(app);
         }
         ShellEvent::ForegroundChanged {
             window, own: true, ..

@@ -5,11 +5,17 @@
 
 use std::sync::mpsc::{self, Receiver};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
 
 use super::{pinned, read_running, RunningState};
 use crate::log;
+
+/// How long after a change of screens the running apps are read once more. Windows moves the
+/// background windows of a screen that went away on its own time, and no event reports it.
+/// One second is a choice, not a measurement.
+const SETTLE_AFTER: Duration = Duration::from_secs(1);
 
 /// A reading the worker is asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,6 +93,18 @@ fn post(app: &AppHandle, job: Job) {
 /// it on each window or foreground change.
 pub fn refresh(app: &AppHandle) {
     post(app, Job::Running);
+}
+
+/// The screens changed: asks for the running apps to be read now, and once more
+/// [`SETTLE_AFTER`] from now; returns at once. Each change asks for its own late reading:
+/// the worker merges those that queue up.
+pub fn refresh_and_settle(app: &AppHandle) {
+    refresh(app);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(SETTLE_AFTER).await;
+        refresh(&app);
+    });
 }
 
 /// Asks for the pinned apps' icons to be read again; returns at once. Called after a pin.

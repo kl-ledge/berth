@@ -11,9 +11,9 @@
 //! It decides neither the dock's order nor what a click does: the core and
 //! [`actions`] do.
 //!
-//! Threading: [`refresh`] and [`refresh_pinned`] only post a job to one worker thread
-//! and return, so the shell's event listener, which also drives the bars, never waits on a
-//! slow icon. The worker ([`worker`]) merges the jobs queued behind the first, which also runs
+//! Threading: [`refresh`], [`refresh_and_settle`] and [`refresh_pinned`] only post jobs to
+//! one worker thread and return, so the shell's event listener, which also drives the bars,
+//! never waits on a slow icon. The worker ([`worker`]) merges the jobs queued behind the first, which also runs
 //! the pinned and running reads one at a time. The [`RunningState`] lock and the core lock
 //! are never nested, and neither is held while another application's name or icon is read.
 
@@ -40,7 +40,7 @@ pub use actions::{
 use record::Running;
 use screens::Screens;
 use worker::Job;
-pub use worker::{refresh, refresh_pinned, start};
+pub use worker::{refresh, refresh_and_settle, refresh_pinned, start};
 
 /// The taskbar windows of one application, topmost first.
 #[derive(Debug, Clone, PartialEq, Eq)]
