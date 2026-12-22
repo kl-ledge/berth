@@ -78,26 +78,40 @@ function DockCard({ label, ready, onReady, children }: DockCardProps) {
   );
 }
 
+/** What a {@link DockMenu} needs. */
+export interface DockMenuProps {
+  /** The app the menu acts on, as the dock it was opened from shows it: `running` there. */
+  app: DockApp;
+  /** The monitor of that dock, whose windows the menu is about. */
+  monitor: string | null;
+  /** Whether the app has a window on any screen. */
+  open: boolean;
+  /** Whether another pinned app comes after it. */
+  pinnedFollows: boolean;
+  /** Called once the card is final. */
+  onReady: () => void;
+}
+
 /**
  * The right-click menu of a dock app, top to bottom: its name; its windows, the one in
  * front marked, each bringing its window forward; « Nouvelle fenêtre »; for a pinned app,
  * the separator after it, hidden when adding one would do nothing (no pinned app
- * follows); keeping it in the dock or unpinning it; « Fermer » when it has windows.
+ * follows); keeping it in the dock or unpinning it; « Fermer » when it has windows on
+ * this dock's screen: those listed may all be on another one.
  * The pending UAC prompt, no app, has its name and its windows only.
  * The windows are asked for each time the menu opens, since their ids last only
  * until the next list; the card is ready once they came. Remount it (new `key`) for each
  * opening.
- * @param props - `app`, the app the menu acts on; `pinnedFollows`, whether another pinned
- * app comes after it; `onReady`, called once the card is final.
+ * @param props - See {@link DockMenuProps}.
  * @returns The menu's card.
  */
-export function DockMenu({ app, pinnedFollows, onReady }: { app: DockApp; pinnedFollows: boolean; onReady: () => void }) {
-  const [windows, setWindows] = useState<AppWindowItem[] | null>(app.running ? null : []);
+export function DockMenu({ app, monitor, open, pinnedFollows, onReady }: DockMenuProps) {
+  const [windows, setWindows] = useState<AppWindowItem[] | null>(open ? null : []);
 
   useEffect(() => {
-    if (!app.running) return;
+    if (!open) return;
     let live = true;
-    intents.dockWindows(app.key).then(
+    intents.dockWindows(app.key, monitor).then(
       (list) => {
         if (live) setWindows(list);
       },
@@ -109,7 +123,7 @@ export function DockMenu({ app, pinnedFollows, onReady }: { app: DockApp; pinned
     return () => {
       live = false;
     };
-  }, [app.key, app.running]);
+  }, [app.key, monitor, open]);
 
   const list = windows ?? [];
   return (
@@ -135,7 +149,7 @@ export function DockMenu({ app, pinnedFollows, onReady }: { app: DockApp; pinned
           ))}
         </div>
       )}
-      {!app.prompt && <AppActions app={app} pinnedFollows={pinnedFollows} hasWindows={list.length > 0} />}
+      {!app.prompt && <AppActions app={app} monitor={monitor} pinnedFollows={pinnedFollows} hasWindows={list.length > 0} />}
     </DockCard>
   );
 }
@@ -143,15 +157,21 @@ export function DockMenu({ app, pinnedFollows, onReady }: { app: DockApp; pinned
 /**
  * The rows of {@link DockMenu} after an app's windows: « Nouvelle fenêtre », the separator,
  * the pin and « Fermer », each behind a rule when there are windows.
- * @param props - `app`, `pinnedFollows` as for {@link DockMenu}; `hasWindows`, whether
- * windows are listed above.
+ * @param props - `app`, `monitor`, `pinnedFollows` as for {@link DockMenu}; `hasWindows`,
+ * whether windows are listed above.
  * @returns The rows.
  */
-function AppActions({ app, pinnedFollows, hasWindows }: { app: DockApp; pinnedFollows: boolean; hasWindows: boolean }) {
+function AppActions({ app, monitor, pinnedFollows, hasWindows }: Pick<DockMenuProps, "app" | "monitor" | "pinnedFollows"> & { hasWindows: boolean }) {
   return (
     <>
       {hasWindows && <div className="berth-rule" role="separator" />}
-      <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={act("dock_click", () => intents.dockClick(app.key, true))}>
+      <button
+        type="button"
+        className="berth-mi"
+        role="menuitem"
+        tabIndex={-1}
+        onClick={act("dock_click", () => intents.dockClick(app.key, true, monitor))}
+      >
         Nouvelle fenêtre
       </button>
       {separatorAction(app.pinned, app.separatorAfter, pinnedFollows) && (
@@ -176,10 +196,16 @@ function AppActions({ app, pinnedFollows, hasWindows }: { app: DockApp; pinnedFo
           {app.pinned ? "Désépingler du dock" : "Garder dans le dock"}
         </button>
       )}
-      {hasWindows && (
+      {app.running && hasWindows && (
         <>
           <div className="berth-rule" role="separator" />
-          <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={act("dock_close", () => intents.dockClose(app.key))}>
+          <button
+            type="button"
+            className="berth-mi"
+            role="menuitem"
+            tabIndex={-1}
+            onClick={act("dock_close", () => intents.dockClose(app.key, monitor))}
+          >
             Fermer
           </button>
         </>

@@ -21,6 +21,7 @@ import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { send } from "../bar/send";
 import { DockItem, slotKey } from "./DockItem";
+import { dockItems } from "./dockItems";
 import { magnifiedSize, pointerRank } from "./magnify";
 import { rankMove } from "./reorder";
 import { nextStamp } from "./stamp";
@@ -70,7 +71,8 @@ const MOVES: Record<string, (at: number, count: number) => number> = {
 /**
  * The view of the dock window: the pill-shaped shell, centred 10 px above the bottom
  * edge, with the pinned apps, the user's separators, then the automatic separator and the
- * running apps that are not pinned. Icons are 32 px at 100 % and scale with the dock's
+ * running apps that are not pinned, all of them or those of its screen
+ * ({@link dockItems}). Icons are 32 px at 100 % and scale with the dock's
  * percentage; under the pointer they grow (when the magnifier is on) and rise above the
  * shell, which keeps its height. The window stays the size of the magnified dock.
  * The shell reports its rectangle under every surface ({@link useShellRect}): Rust lets
@@ -92,7 +94,9 @@ export function DockWindow() {
   const [pointer, setPointer] = useState<number | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
   const describe = useId();
-  const items = snapshot?.dock.items ?? NO_ITEMS;
+  // A dock window serves one monitor for its whole life (`index.html?view=dock&monitor=<id>`).
+  const [monitor] = useState(() => new URLSearchParams(window.location.search).get("monitor"));
+  const items = snapshot ? dockItems(snapshot.dock, monitor) : NO_ITEMS;
   const images = useImages(
     items.map((item) => (item.kind === "app" ? item.iconId : null)),
     intents.dockIcon,
@@ -175,7 +179,7 @@ export function DockWindow() {
     if (drag.dragging) return;
     const target = event.target as Element;
     const key = target.closest<HTMLElement>("button.dk")?.dataset.slot;
-    if (key) send("open_menu", intents.openMenu({ kind: "dockApp", key }));
+    if (key) send("open_menu", intents.openMenu({ kind: "dockApp", key, monitor }));
     // Around the shell, the window is transparent: the desktop shows there, not the dock.
     else if (target.closest(".berth-dock-shell")) send("open_menu", intents.openMenu({ kind: "dockBackground" }));
   };
@@ -214,6 +218,7 @@ export function DockWindow() {
             <DockItem
               key={slotKey(item)}
               item={item}
+              monitor={monitor}
               size={magnifiedSize(index, drag.offsets ? null : pointer, base, magnify)}
               offset={drag.offsets?.[index] ?? 0}
               dragged={item.kind === "app" && item.key === drag.dragging}

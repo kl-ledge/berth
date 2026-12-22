@@ -9,6 +9,7 @@ import { usePopupMotion, type PopupFrom } from "../../lib/popupMotion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
+import { dockItems } from "../dock/dockItems";
 import { ContextMenu } from "./ContextMenu";
 import { DockBackgroundMenu, DockMenu } from "./DockMenu";
 import { pinnedAppFollows } from "./separator";
@@ -35,10 +36,13 @@ function menuOf(snapshot: Snapshot, { target, count }: Opening, onReady: () => v
       return { menu: <ContextMenu key={count} tile={tile} snapshot={snapshot} />, instant: true };
     }
     case "dockApp": {
-      const app = snapshot.dock.items.find((item) => item.kind === "app" && item.key === target.key);
+      const items = dockItems(snapshot.dock, target.monitor);
+      const app = items.find((item) => item.kind === "app" && item.key === target.key);
       if (app?.kind !== "app") return null;
+      const open = snapshot.dock.items.some((item) => item.kind === "app" && item.key === target.key && item.running);
+      const pinnedFollows = pinnedAppFollows(items, app.key);
       return {
-        menu: <DockMenu key={count} app={app} pinnedFollows={pinnedAppFollows(snapshot.dock.items, app.key)} onReady={onReady} />,
+        menu: <DockMenu key={count} app={app} monitor={target.monitor} open={open} pinnedFollows={pinnedFollows} onReady={onReady} />,
         instant: false,
       };
     }

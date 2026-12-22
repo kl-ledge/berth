@@ -85,7 +85,7 @@ test("a move under 4 px is a click", async () => {
   expect(notepad.dataset.dragging).toBeUndefined();
   fireEvent.pointerUp(notepad, { button: 0, pointerId: 1, clientX: 200, clientY: 30 });
   fireEvent.click(notepad);
-  expect(sent()).toEqual([["dock_click", { key: NOTEPAD, newInstance: false }]]);
+  expect(sent()).toEqual([["dock_click", { key: NOTEPAD, newInstance: false, monitor: null }]]);
 });
 
 test("dragging past a neighbour opens the slot before or after it", async () => {
@@ -176,7 +176,7 @@ test("a press whose release went elsewhere ends at the next move without the but
   expect(notepad.dataset.dragging).toBeUndefined();
   fireEvent.pointerUp(notepad, { button: 0, pointerId: 1, clientX: 120, clientY: 30 });
   fireEvent.click(notepad);
-  expect(sent()).toEqual([["dock_click", { key: NOTEPAD, newInstance: false }]]);
+  expect(sent()).toEqual([["dock_click", { key: NOTEPAD, newInstance: false, monitor: null }]]);
 });
 
 test("Alt+ArrowRight keeps the focus on the app once the dock is reordered", async () => {

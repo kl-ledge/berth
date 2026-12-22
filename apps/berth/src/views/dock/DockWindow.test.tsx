@@ -21,7 +21,10 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
 
 beforeEach(() => resetFake(invoke));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/");
+});
 
 const sent = () => sentBy(invoke);
 const EXPLORER = "exe:c:\\windows\\explorer.exe";
@@ -98,9 +101,9 @@ test("click sends dock_click; shift-click asks a new instance", async () => {
   // A right click opens the menu: no click.
   fireEvent(notepad, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
   expect(sent()).toEqual([
-    ["dock_click", { key: NOTEPAD, newInstance: false }],
-    ["dock_click", { key: NOTEPAD, newInstance: true }],
-    ["dock_click", { key: NOTEPAD, newInstance: true }],
+    ["dock_click", { key: NOTEPAD, newInstance: false, monitor: null }],
+    ["dock_click", { key: NOTEPAD, newInstance: true, monitor: null }],
+    ["dock_click", { key: NOTEPAD, newInstance: true, monitor: null }],
   ]);
 });
 
@@ -193,10 +196,10 @@ test("a right click on an app opens its menu; on the shell, the dock's", async (
   });
   fireEvent.contextMenu(image);
   expect(sent()).toEqual([
-    ["open_menu", { target: { kind: "dockApp", key: NOTEPAD } }],
+    ["open_menu", { target: { kind: "dockApp", key: NOTEPAD, monitor: null } }],
     ["open_menu", { target: { kind: "dockBackground" } }],
     ["open_menu", { target: { kind: "dockBackground" } }],
-    ["open_menu", { target: { kind: "dockApp", key: "aumid:microsoft.windowsterminal_8wekyb3d8bbwe!app" } }],
+    ["open_menu", { target: { kind: "dockApp", key: "aumid:microsoft.windowsterminal_8wekyb3d8bbwe!app", monitor: null } }],
   ]);
 });
 
@@ -216,4 +219,19 @@ test("a left press on the dock closes an open menu; a right one leaves it to the
   fireEvent.mouseDown(notepad, { button: 0 });
   fireEvent.mouseDown(notepad, { button: 2 });
   expect(sent()).toEqual([["close_menu"]]);
+});
+
+test("a dock with its own list shows it, and acts for its screen", async () => {
+  window.history.replaceState(null, "", "/?view=dock&monitor=B");
+  const own = fake.dock.items.filter((item) => item.kind === "app" && item.key === NOTEPAD);
+  fake.dock = { ...fake.dock, screens: [{ monitor: "B", items: own }] };
+  await renderDock();
+  const notepad = screen.getByRole("button", { name: "Bloc-notes" });
+  expect(screen.getAllByRole("button")).toEqual([notepad]);
+  fireEvent.click(notepad);
+  fireEvent.contextMenu(notepad);
+  expect(sent()).toEqual([
+    ["dock_click", { key: NOTEPAD, newInstance: false, monitor: "B" }],
+    ["open_menu", { target: { kind: "dockApp", key: NOTEPAD, monitor: "B" } }],
+  ]);
 });
