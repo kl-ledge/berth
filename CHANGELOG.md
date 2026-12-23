@@ -2,6 +2,16 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.23.0 - 2026-12-23
+
+### Features
+
+- show the OpenRig Missions board in a widget (#158)
+
+### Other
+
+- what's new for v0.23.0 (#159)
+
 ## 0.22.2 - 2026-12-23
 
 ### Fixes
