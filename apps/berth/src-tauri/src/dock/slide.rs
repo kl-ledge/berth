@@ -99,7 +99,7 @@ impl DockWindow {
             .clock
             .replace(now)
             .map_or(0.0, |last| (now - last).as_secs_f64() * 1000.0);
-        let on_shell = pointer::cursor_on_shell(cursor, self.shell_screen(self.scale(app)));
+        let on_shell = pointer::cursor_on_shell(cursor, self.shell_screen(app));
         let before = self.slide;
         let moving = self
             .slide

@@ -149,7 +149,7 @@ pub(super) fn apply(app: &AppHandle) {
     let (shown, watch, on_shell) = DOCKS.with_borrow(|docks| {
         let mut on_shell = false;
         for dock in &docks.windows {
-            let shell = dock.shell_screen(dock.scale(app));
+            let shell = dock.shell_screen(app);
             berth_shell::set_click_through(dock.handle, click_through(cursor, shell));
             on_shell |=
                 hovered.as_ref() == Some(&dock.placement.monitor) && cursor_on_shell(cursor, shell);

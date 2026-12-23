@@ -38,7 +38,7 @@ test("every bar command has an intent with its own argument names", async () => 
 
 test("every dock command has an intent with its own argument names", async () => {
   const key = "exe:c:\\a.exe";
-  const shell = { x: 35, y: 0, width: 173, height: 58, viewHeight: 68 };
+  const shell = { x: 35, y: 0, width: 173, height: 58, viewHeight: 68, ratio: 1 };
   const stamp = { session: "s", seq: 1 };
   const calls: [() => Promise<unknown>, string, Record<string, unknown> | undefined][] = [
     [() => intents.dockClick(key, true, "B"), "dock_click", { key, newInstance: true, monitor: "B" }],

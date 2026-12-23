@@ -183,7 +183,7 @@ pub fn hover(app: &AppHandle, label: &str, hover: Option<content::Hover>, stamp:
         let dock = docks.sender(label, stamp)?;
         let monitor = dock.placement.monitor.clone();
         let scale = dock.scale(app);
-        let shell = dock.shell_screen(scale).filter(|_| dock.placement.visible);
+        let shell = dock.shell_screen(app).filter(|_| dock.placement.visible);
         let target = content::accepted(hover, cursor, shell).map(|hover| preview::Target {
             key: hover.key,
             monitor: monitor.clone(),

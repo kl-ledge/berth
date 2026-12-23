@@ -35,7 +35,7 @@ export function shellReporter(
 }
 
 function sameRect(a: ShellRect, b: ShellRect): boolean {
-  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height && a.viewHeight === b.viewHeight;
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height && a.viewHeight === b.viewHeight && a.ratio === b.ratio;
 }
 
 /**
@@ -53,7 +53,14 @@ export function useShellRect(shell: HTMLElement | null): void {
     const schedule = shellReporter(
       () => {
         const rect = shell.getBoundingClientRect();
-        return { x: rect.left, y: rect.top, width: rect.width, height: rect.height, viewHeight: window.innerHeight };
+        return {
+          x: rect.left,
+          y: rect.top,
+          width: rect.width,
+          height: rect.height,
+          viewHeight: window.innerHeight,
+          ratio: window.devicePixelRatio || 1,
+        };
       },
       (rect, stamp) => send("dock_shell", intents.dockShell(rect, stamp)),
     );

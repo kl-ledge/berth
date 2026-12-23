@@ -5,7 +5,7 @@ import { shellReporter } from "./useShellRect";
 test("the shell reports its rect once per frame and only on change", () => {
   const frames: (() => void)[] = [];
   const nextFrame = () => frames.splice(0).forEach((run) => run());
-  let rect: ShellRect = { x: 35, y: 0, width: 173, height: 58, viewHeight: 68 };
+  let rect: ShellRect = { x: 35, y: 0, width: 173, height: 58, viewHeight: 68, ratio: 1 };
   const reported: ShellRect[] = [];
   let measures = 0;
   const schedule = shellReporter(
@@ -32,13 +32,32 @@ test("the shell reports its rect once per frame and only on change", () => {
   schedule();
   schedule();
   nextFrame();
-  expect(reported).toEqual([{ x: 35, y: 0, width: 173, height: 58, viewHeight: 68 }, rect]);
+  expect(reported).toEqual([{ x: 35, y: 0, width: 173, height: 58, viewHeight: 68, ratio: 1 }, rect]);
+});
+
+test("a change of the view's scale alone is reported: Rust maps the shell with it", () => {
+  const frames: (() => void)[] = [];
+  const nextFrame = () => frames.splice(0).forEach((run) => run());
+  let rect: ShellRect = { x: 35, y: 0, width: 173, height: 58, viewHeight: 68, ratio: 1 };
+  const reported: ShellRect[] = [];
+  const schedule = shellReporter(
+    () => rect,
+    (sent) => reported.push(sent),
+    (run) => frames.push(run),
+  );
+
+  schedule();
+  nextFrame();
+  rect = { ...rect, ratio: 1.25 };
+  schedule();
+  nextFrame();
+  expect(reported).toEqual([{ ...rect, ratio: 1 }, rect]);
 });
 
 test("each report carries its document's session and a count that only grows", () => {
   const frames: (() => void)[] = [];
   const nextFrame = () => frames.splice(0).forEach((run) => run());
-  let rect: ShellRect = { x: 35, y: 0, width: 173, height: 58, viewHeight: 68 };
+  let rect: ShellRect = { x: 35, y: 0, width: 173, height: 58, viewHeight: 68, ratio: 1 };
   const stamps: ReportStamp[] = [];
   const first = shellReporter(
     () => rect,
