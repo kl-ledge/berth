@@ -67,10 +67,35 @@ export function useShellRect(shell: HTMLElement | null): void {
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
     observer?.observe(shell);
     window.addEventListener("resize", schedule);
+    const stopRatio = watchRatio(schedule);
     schedule();
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", schedule);
+      stopRatio();
     };
   }, [shell]);
+}
+
+/**
+ * Calls `onChange` each time the view's `devicePixelRatio` changes, even when no size in
+ * logical px does: Rust maps the shell with that ratio. A media query matches one ratio
+ * only, so it is set up again for the new ratio after each change.
+ * @param onChange - Runs after each change of the ratio.
+ * @param view - The window to watch; the page's own by default.
+ * @returns Stops watching.
+ */
+export function watchRatio(onChange: () => void, view: Pick<Window, "matchMedia" | "devicePixelRatio"> = window): () => void {
+  if (typeof view.matchMedia !== "function") return () => {};
+  let query: MediaQueryList | null = null;
+  const listen = () => {
+    query = view.matchMedia(`(resolution: ${view.devicePixelRatio || 1}dppx)`);
+    query.addEventListener("change", changed, { once: true });
+  };
+  const changed = () => {
+    onChange();
+    listen();
+  };
+  listen();
+  return () => query?.removeEventListener("change", changed);
 }

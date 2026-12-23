@@ -2,6 +2,12 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.22.2 - 2026-12-23
+
+### Fixes
+
+- after a wake, the dock on a second screen comes back at its screen's scale instead of staying small until Berth restarts (#157)
+
 ## 0.22.1 - 2026-12-23
 
 ### Fixes

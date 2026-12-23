@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { ReportStamp, ShellRect } from "../../lib/ipc";
-import { shellReporter } from "./useShellRect";
+import { shellReporter, watchRatio } from "./useShellRect";
 
 test("the shell reports its rect once per frame and only on change", () => {
   const frames: (() => void)[] = [];
@@ -82,4 +82,33 @@ test("each report carries its document's session and a count that only grows", (
   expect(a?.session).toMatch(/^[0-9a-f-]{36}$/);
   expect(new Set(stamps.map((stamp) => stamp.session)).size).toBe(1);
   expect(a && b && c && a.seq < b.seq && b.seq < c.seq).toBe(true);
+});
+
+test("a change of devicePixelRatio alone asks for a report, at each new ratio", () => {
+  const queries: { media: string; fire: () => void; removed: boolean }[] = [];
+  const view = {
+    devicePixelRatio: 1,
+    matchMedia: (media: string) => {
+      const entry = { media, fire: () => {}, removed: false };
+      queries.push(entry);
+      return {
+        media,
+        addEventListener: (_: string, listener: () => void) => {
+          entry.fire = listener;
+        },
+        removeEventListener: () => {
+          entry.removed = true;
+        },
+      } as unknown as MediaQueryList;
+    },
+  };
+  let calls = 0;
+  const stop = watchRatio(() => (calls += 1), view);
+  expect(queries.map((q) => q.media)).toEqual(["(resolution: 1dppx)"]);
+  view.devicePixelRatio = 1.25;
+  queries[0]?.fire();
+  expect(calls).toBe(1);
+  expect(queries.map((q) => q.media)).toEqual(["(resolution: 1dppx)", "(resolution: 1.25dppx)"]);
+  stop();
+  expect(queries[1]?.removed).toBe(true);
 });
