@@ -1,8 +1,9 @@
 //! The links of the Ledge widget: to the local Ledge daemon (its token, read through WSL,
 //! and its websocket) and to Ledge Desktop (its executable and the `--open` argument).
 //!
-//! Nothing here changes Ledge: the daemon is only read, and Ledge Desktop is only started
-//! with an argument it already reads. The token goes into the handshake's `Authorization`
+//! Nothing here changes Ledge: the daemon is read, and asked once per link for the board it
+//! already serves (`openrig.board`); Ledge Desktop is only started with an argument it already
+//! reads. The token goes into the handshake's `Authorization`
 //! header, marked sensitive, and is never logged.
 
 use std::ffi::OsString;
@@ -170,6 +171,20 @@ pub fn open_args(id: Option<&str>) -> String {
     }
 }
 
+/// The parameters that make Ledge Desktop show the card `id` of the local daemon's Missions
+/// board, quoted for `ShellExecute`: `--open "{\"kind\":\"card\",\"machine\":\"local\",\"id\":\"…\"}"`.
+/// `local` is Ledge Desktop's own name for the local daemon (`ASKS_MACHINE`).
+///
+/// The caller passes an id with no `"`, `\` or control character ([`super::missions::safe_id`]).
+pub fn open_card_args(id: &str) -> String {
+    format!(r#"--open "{{\"kind\":\"card\",\"machine\":\"local\",\"id\":\"{id}\"}}""#)
+}
+
+/// The parameters that make Ledge Desktop show the local Missions board: `--open "{\"kind\":\"requests\"}"`.
+pub fn open_board_args() -> String {
+    r#"--open "{\"kind\":\"requests\"}""#.to_string()
+}
+
 /// Now, in UTC with milliseconds (`YYYY-MM-DDTHH:MM:SS.mmmZ`), the form of the daemon's
 /// `toISOString`, so that the model can sort times as text.
 pub fn utc_now_rfc3339() -> String {
@@ -224,6 +239,12 @@ pub enum Frame {
 pub trait Frames {
     /// Blocks at most about [`READ_STEP`] for the next frame.
     fn next(&mut self) -> Frame;
+    /// Sends the text message `text`.
+    ///
+    /// # Returns
+    ///
+    /// Whether it went out; a failure shows as [`Frame::Closed`] on the next read.
+    fn send(&mut self, text: &str) -> bool;
 }
 
 /// The open websocket to the daemon. Dropping it closes the socket.
@@ -282,6 +303,10 @@ impl Frames for Link {
             Err(_) => Frame::Closed,
         }
     }
+
+    fn send(&mut self, text: &str) -> bool {
+        self.ws.send(Message::text(text.to_owned())).is_ok()
+    }
 }
 
 impl Drop for Link {
@@ -313,6 +338,15 @@ mod tests {
             r#"--open "{\"kind\":\"session\",\"id\":\"local:a%3Ab\"}""#
         );
         assert_eq!(open_args(None), "");
+    }
+
+    #[test]
+    fn the_missions_targets_are_quoted_for_ledge_desktop() {
+        assert_eq!(
+            open_card_args("qitem-1"),
+            r#"--open "{\"kind\":\"card\",\"machine\":\"local\",\"id\":\"qitem-1\"}""#
+        );
+        assert_eq!(open_board_args(), r#"--open "{\"kind\":\"requests\"}""#);
     }
 
     #[test]
