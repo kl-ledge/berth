@@ -110,7 +110,7 @@ Avant le premier `openrig.boardChanged`, la valeur reste `null` : la tuile et la
 
 **Bornes.** Au plus 8 cartes `mine` (le menu de barre en montre 8), puis au plus 12 cartes `waiting` et `running` réunies. Avec des titres et des textes de 120 caractères, la valeur reste bien sous la limite de 64 KiB du contrat (`WIDGET_DATA_MAX`, `crates/berth-core/src/core/mod.rs:76`).
 
-**Tri.** Par colonne, `mine` puis `waiting` puis `running`. Dans chaque colonne, la plus ancienne d'abord (`since` croissant), puis l'id pour départager deux dates égales.
+**Tri.** Par colonne, `mine` puis `waiting` puis `running`. Dans chaque colonne, la plus ancienne d'abord (`since` croissant), puis l'id pour départager deux dates égales. La maquette montre l'ordre inverse : la spec prévaut (décision de l'utilisateur du 2026-12-23, 1a).
 
 **Autorisations (M6).** Pour une carte `column: "mine"` et `kind: "permission"` :
 - `text` vaut `denied.tool`, par exemple `"Bash"`, **seulement** si l'attente vient du refus lui-même : la carte porte `denied` **et** son `waitsOn` n'a pas de `qitemId` (`packages/ledge/src/daemon/openrigRowState.ts:92-93`) ;
@@ -157,7 +157,8 @@ Les kinds `delivered`, `denied` et `canceled` ne sont que dans la colonne `deliv
 - `ok` avec au moins une carte `mine` : le titre de la première carte `mine` en gras, la nature en gris, coupés ensemble à 220 px (`BarText`), puis la pastille « +N » s'il y en a d'autres (N = `counts.mine` − 1).
 - `ok` sans carte `mine` : « `counts.running` missions en cours ». S'il n'y a aucune mission en cours : « `counts.waiting` missions en attente ». S'il n'y a aucune carte ouverte : « Aucune mission ». Au singulier : « 1 mission en cours », « 1 mission en attente ».
 - Hors `ok` : le texte du tableau des états, en gris.
-- `barHidden` est vrai seulement en `absent`. `barHint` : « Missions OpenRig ».
+- `barHidden` est vrai seulement en `absent`. `barHint` : « Le tableau Missions de Ledge ». Ce texte n'est pas le nom du widget, pour que l'en-tête du menu ne dise « Missions OpenRig » qu'une fois. Décision de l'utilisateur du 2026-12-23 (2a).
+- Le menu garde la largeur commune des menus de barre, 260 px, et non les 340 px de la maquette. Un titre trop long y est coupé par « … ». Décision (2a).
 - `barMenu` :
   - en `ok` : une entrée par carte `mine` publiée (8 au plus), « `<titre>` · `<Nature>` », glyphe flèche (`ARROW` du widget Ledge), action `open` avec la charge `{ id }`. Puis « Ouvrir les missions » (action `open-board`) ;
   - en `stopped` et `unreachable` : seulement « Ouvrir les missions » ;

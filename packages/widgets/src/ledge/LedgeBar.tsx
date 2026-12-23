@@ -6,7 +6,8 @@ import { calmCount, waiting, type LedgeData } from "./parse";
 /** The bar menu's glyph: an arrow leaving the box, « open elsewhere ». */
 export const ARROW = "M7 17 17 7M9 7h8v8";
 
-const FLASH_MS = 300;
+/** How long the bar item flashes for a new wait, in ms. */
+export const FLASH_MS = 300;
 
 function Bot({ color }: { color: string }) {
   return (
@@ -22,7 +23,7 @@ function Bot({ color }: { color: string }) {
  * timer lives in a ref, cleared only by a newer flash or on unmount: a change of the ids within
  * the 300 ms (a wait answered, Ledge going offline) cannot leave the flash on.
  */
-function useFlash(ids: readonly string[]): boolean {
+export function useFlash(ids: readonly string[]): boolean {
   const [flashing, setFlashing] = useState(false);
   const seen = useRef<ReadonlySet<string> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
