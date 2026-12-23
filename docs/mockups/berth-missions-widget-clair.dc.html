@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Berth, widget Missions OpenRig (clair)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+/* theme:start */
+.page{--bg:#efebe5;--card:#fffefb;--raise:#e9e5df;--hov:#e1dcd6;--btn:#e9e5df;--ink:#251e14;--ink2:#70685c;--line:#251e141c;--line2:#251e1433;--coral:#d6543d;--coral-ink:#ffffff;--info:#2563eb;--success:#059669;--shadow:0 10px 22px -14px rgba(37,30,20,.35);--mshadow:0 14px 30px -14px rgba(37,30,20,.4)}
+/* theme:end */
+.page{width:1240px;box-sizing:border-box;padding:40px;display:flex;flex-direction:column;gap:40px;font-family:'Geist',system-ui,sans-serif;font-size:13px;line-height:20px;color:var(--ink);background:var(--bg)}
+h1{margin:0;font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.01em}
+h2{margin:0;font-size:18px;line-height:24px;font-weight:600}
+.c2{color:var(--ink2)}
+.lbl{font-size:12px;line-height:16px;color:var(--ink2)}
+.h3{font-size:15px;line-height:20px;font-weight:600}
+.note{font-size:12px;line-height:18px;color:var(--ink2);margin-top:4px}
+.el{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.grid{display:grid;grid-template-columns:200px 142px 298px 298px;gap:40px;align-items:start}
+.heads{display:grid;grid-template-columns:200px 142px 298px 298px;gap:40px;font-size:12px;color:var(--ink2)}
+/* tiles */
+.t{position:relative;box-sizing:border-box;padding:14px;border-radius:20px;background:var(--card);border:1px solid var(--line2);box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+.s{width:142px;height:150px;justify-content:space-between}
+.w{width:298px;height:150px;gap:8px}
+.l{width:298px;height:314px;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;box-sizing:border-box}
+.mine{background:var(--coral)}
+.wait{border:1.5px solid var(--ink2);background:none}
+.run{background:var(--info)}
+.row{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer}
+.ttl{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.new{flex:none;font-size:10px;line-height:14px;padding:0 5px;border-radius:999px;border:1px solid var(--coral);color:var(--coral);font-weight:500}
+.card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:12px;background:var(--raise);cursor:pointer;flex:none}
+.ch{display:flex;align-items:center;gap:6px;line-height:18px;min-width:0}
+.q{font-size:12px;line-height:16px;height:32px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.k{color:var(--coral);font-weight:500}
+.rows{display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:18px}
+.row2{all:unset;box-sizing:border-box;display:flex;flex-direction:column;min-width:0;cursor:pointer}
+.fact{padding-left:16px;font-size:12px;line-height:16px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tail{flex:none;white-space:nowrap}
+.hr{height:1px;flex:none;background:var(--line)}
+.foot{margin-top:auto;display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--ink2)}
+.b{font:inherit;font-size:12px;line-height:16px;color:var(--ink);background:var(--btn);border:1px solid var(--line2);border-radius:8px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+.big{font-size:44px;line-height:46px;font-weight:600}
+.strip{display:flex;gap:5px;flex-wrap:wrap}
+.notice{justify-content:center;gap:6px}
+/* bar */
+.bar{box-sizing:border-box;height:32px;padding:0 8px;display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line2);border-radius:10px;font-size:13px}
+.g{display:flex;align-items:center;gap:2px;min-width:0}
+.bb{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:8px;color:var(--ink);white-space:nowrap;font-size:13px}
+.on{background:var(--hov)}
+.sep{width:1px;height:14px;background:var(--line2);margin:0 4px}
+.plus{font-size:11px;line-height:16px;padding:0 6px;border-radius:999px;background:var(--coral);color:var(--coral-ink);font-weight:600}
+.menu{box-sizing:border-box;background:var(--card);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--mshadow);padding:6px;display:flex;flex-direction:column;gap:1px;font-size:13px}
+.mi{all:unset;display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:7px;color:var(--ink);cursor:pointer}
+.mi.hov{background:var(--hov)}
+.msep{height:1px;background:var(--line);margin:4px 0}
+.tag{display:inline-block;font-size:11px;line-height:16px;padding:1px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2);font-weight:400}
+.bstate{display:grid;grid-template-columns:170px 380px 170px 380px;gap:16px 20px;align-items:center}
+.legend{display:flex;gap:24px;flex-wrap:wrap;font-size:12px;line-height:16px;color:var(--ink2)}
+.legend span{display:flex;align-items:center;gap:6px}
+</style>
+</helmet>
+<div class="page">
+
+<div>
+<h1>Missions OpenRig, le widget</h1>
+<div class="c2" style="margin-top: 6px; max-width: 940px">Une fenêtre sur le tableau Missions de Ledge, à côté du widget Ledge (sessions d’agents), qui ne change pas. Ce qui t’attend passe devant tout. Un clic ouvre Ledge Desktop sur la carte ; on ne répond, n’autorise ni ne saisit rien depuis Berth. « Livré » n’est qu’un compte, dans la grande taille.</div>
+<div class="legend" style="margin-top: 14px">
+<span><span class="dot mine"></span>À toi : la mission attend ta réponse</span>
+<span><span class="dot wait"></span>En attente : elle attend un autre siège</span>
+<span><span class="dot run"></span>En cours : un siège y travaille</span>
+<span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Livré</span>
+<span><span class="new">nouveau</span>une nouvelle que tu n’as pas lue (grande taille)</span>
+</div>
+</div>
+
+<!-- ───────────── Barre ───────────── -->
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div><h2>Dans la barre du haut</h2><div class="note" style="max-width: 900px">Le glyphe drapeau (corail quand une mission t’attend, gris sinon), puis le titre de la plus ancienne mission « À toi » et sa nature, coupés à 220 px, et « +N » s’il y en a d’autres. Le widget se met dans la barre au choix, comme le widget Ledge : les deux peuvent y être côte à côte.</div></div>
+
+<div class="lbl">Contexte : la barre entière, avec les deux widgets</div>
+<div class="bar">
+<div class="g"><span class="bb" style="font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--coral)" stroke-width="2" aria-hidden="true"><path d="M4 18h16M6 14l6-8 6 8"></path></svg>Berth</span><span class="bb">Fichier</span><span class="bb">Fenêtre</span></div>
+<div class="g">
+<span class="bb"><span class="c2">CPU</span>12 %<span class="c2">RAM</span>48 %</span><span class="sep"></span>
+<button class="bb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" aria-hidden="true"><path d="M8 6h8a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4zM9 12h.01M15 12h.01"></path></svg><span>2</span><span class="c2">au travail</span></button><span class="sep"></span>
+<button class="bb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--coral)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"></path></svg><span style="font-weight: 600">Bug de veille du panneau</span><span class="c2">Autorisation</span><span class="plus">+2</span></button>
+</div>
+<div class="g"><span class="bb c2">Wi-Fi</span><span class="bb c2">87 %</span><span class="bb">mer. 23 déc. 19:12</span></div>
+</div>
+
+<div class="bstate" style="margin-top: 8px">
+<div><div class="h3">Une mission t’attend</div><div class="note">Titre en gras, nature en gris.</div></div>
+<div class="bar" style="justify-content: center"><span class="bb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--coral)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"></path></svg><span style="font-weight: 600">Bug de veille du panneau</span><span class="c2">Autorisation</span><span class="plus">+2</span></span></div>
+<div><div class="h3">Titre long</div><div class="note">Le titre est coupé, la nature et « +N » restent.</div></div>
+<div class="bar" style="justify-content: center"><span class="bb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--coral)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"></path></svg><span class="el" style="font-weight: 600; max-width: 220px">Refondre la synchronisation des réglages entre écrans</span><span class="c2">Question</span><span class="plus">+6</span></span></div>
+
+<div><div class="h3">Au calme</div><div class="note">Rien pour toi : ce qui tourne.</div></div>
+<div class="bar" style="justify-content: center"><span class="bb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"></path></svg><span>4</span><span class="c2">missions en cours</span></span></div>
+<div><div class="h3">Rien en cours</div><div class="note">Seules des missions en attente.</div></div>
+<div class="bar" style="justify-content: center"><span class="bb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"></path></svg><span>2</span><span class="c2">missions en attente</span></span></div>
+
+<div><div class="h3">Aucune mission</div></div>
+<div class="bar" style="justify-content: center"><span class="bb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"></path></svg><span class="c2">Aucune mission</span></span></div>
+<div><div class="h3">Ledge ne répond pas</div></div>
+<div class="bar" style="justify-content: center"><span class="bb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"></path></svg><span class="c2">Ledge ne répond pas</span></span></div>
+
+<div><div class="h3">OpenRig ne tourne pas</div><div class="note">Absent ou arrêté.</div></div>
+<div class="bar" style="justify-content: center"><span class="bb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"></path></svg><span class="c2">OpenRig ne tourne pas</span></span></div>
+<div><div class="h3">OpenRig injoignable</div></div>
+<div class="bar" style="justify-content: center"><span class="bb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"></path></svg><span class="c2">OpenRig injoignable</span></span></div>
+
+<div><div class="h3">Ledge trop ancien</div><div class="note">Pas de tableau dans son daemon.</div></div>
+<div class="bar" style="justify-content: center"><span class="bb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"></path></svg><span class="c2">Mettre Ledge à jour</span></span></div>
+<div><div class="h3">Ledge absent</div><div class="note">Rien à montrer chez qui n’a pas Ledge.</div></div>
+<div class="bar" style="justify-content: center"><span class="c2" style="font-size: 12px; font-style: italic">rien dans la barre</span></div>
+</div>
+
+<div style="display: grid; grid-template-columns: 420px 1fr; gap: 48px; margin-top: 8px">
+<div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start">
+<div class="h3">Au clic : le menu de barre</div>
+<div class="note" style="margin: 0 0 6px">Une entrée par mission « À toi », la plus ancienne en premier, qui ouvre Ledge Desktop sur sa carte. Puis « Ouvrir les missions », qui ouvre le tableau.</div>
+<div class="bar" style="padding: 0 4px"><span class="bb on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--coral)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"></path></svg><span style="font-weight: 600">Bug de veille du panneau</span><span class="c2">Autorisation</span><span class="plus">+2</span></span></div>
+<div class="menu" style="width: 340px">
+<div class="lbl" style="padding: 4px 8px">Missions OpenRig</div>
+<button class="mi hov"><span class="el" style="flex: 1">Bug de veille du panneau · Autorisation</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg></button>
+<button class="mi"><span class="el" style="flex: 1">Widget Missions OpenRig · Question</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg></button>
+<button class="mi"><span class="el" style="flex: 1">Release v0.23.0 · Choix d’équipe</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg></button>
+<div class="msep"></div>
+<button class="mi">Ouvrir les missions</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start">
+<div class="h3">Au calme, ou en panne</div>
+<div class="note" style="margin: 0 0 6px">Sans mission pour toi, le menu n’a que « Ouvrir les missions ». Quand Ledge ne répond pas ou est trop ancien, il n’a que « Ouvrir Ledge » (qui démarre le daemon, comme aujourd’hui).</div>
+<div style="display: flex; gap: 24px; align-items: flex-start">
+<div class="menu" style="width: 220px">
+<div class="lbl" style="padding: 4px 8px">Missions OpenRig</div>
+<button class="mi hov">Ouvrir les missions</button>
+</div>
+<div class="menu" style="width: 220px">
+<div class="lbl" style="padding: 4px 8px">Missions OpenRig</div>
+<button class="mi hov">Ouvrir Ledge</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- ───────────── Tuile ───────────── -->
+<div style="display: flex; flex-direction: column; gap: 24px">
+<div><h2>La tuile, trois tailles</h2><div class="note" style="max-width: 900px">Ordre de lecture du tableau de Ledge : À toi, puis En attente, puis En cours. Chaque ligne et chaque carte est un bouton qui ouvre la carte dans Ledge Desktop. Le siège est écrit sans le nom du rig (« dev-rust » pour dev-rust@berth-dev).</div></div>
+<div class="heads"><span></span><span>Petite · 1×1</span><span>Large · 2×1</span><span>Grande · 2×2</span></div>
+
+<!-- À toi -->
+<div class="grid">
+<div><div class="h3">Des missions t’attendent</div><div class="note">3 à toi, 2 en attente, 4 en cours, 5 livrées. Les deux plus anciennes « À toi » en cartes, avec ce qu’on attend de toi ; la suite en lignes avec son fait du moment.</div></div>
+
+<div class="t s">
+<div class="lbl" style="display: flex; justify-content: space-between"><span>Missions</span><span>9</span></div>
+<div><div class="big" style="color: var(--coral)">3</div><div style="font-size: 12px; line-height: 16px">t’attendent</div></div>
+<div class="strip" aria-hidden="true"><span class="dot mine"></span><span class="dot mine"></span><span class="dot mine"></span><span class="dot wait"></span><span class="dot wait"></span><span class="dot run"></span><span class="dot run"></span><span class="dot run"></span><span class="dot run"></span></div>
+</div>
+
+<div class="t w">
+<div class="lbl" style="display: flex; justify-content: space-between"><span>Missions · 9 ouvertes</span><span style="color: var(--coral)">3 t’attendent</span></div>
+<button class="row"><span class="dot mine"></span><span class="ttl" style="flex: 1">Bug de veille du panneau</span><span class="lbl tail">dev-rust · 6 min</span></button>
+<button class="row"><span class="dot mine"></span><span class="ttl" style="flex: 1">Widget Missions OpenRig</span><span class="lbl tail">pilot-lead · 14 min</span></button>
+<button class="row"><span class="dot mine"></span><span class="ttl" style="flex: 1">Release v0.23.0</span><span class="lbl tail">pilot-lead · +6</span></button>
+</div>
+
+<div class="t l">
+<div style="display: flex; justify-content: space-between; align-items: baseline; line-height: 20px"><span class="h3">Missions</span><span class="lbl">4 en cours · 2 en attente</span></div>
+<div style="font-size: 12px; line-height: 16px; color: var(--coral); font-weight: 500">À toi · 3</div>
+<button class="card"><div class="ch"><span class="ttl" style="flex: 1">Bug de veille du panneau</span><span class="lbl tail">6 min</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" aria-hidden="true" style="flex: none"><path d="M7 17 17 7M9 7h8v8"></path></svg></div><div class="q"><span class="k">Autorisation</span> <span class="c2">de dev-rust</span> : Bash : cargo test -p berth-shell --target x86_64-pc-windows-gnu</div></button>
+<button class="card"><div class="ch"><span class="ttl" style="flex: 1">Widget Missions OpenRig</span><span class="new">nouveau</span><span class="lbl tail">14 min</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" aria-hidden="true" style="flex: none"><path d="M7 17 17 7M9 7h8v8"></path></svg></div><div class="q"><span class="k">Question</span> <span class="c2">de pilot-lead</span> : Tu valides la maquette du widget, ou tu veux revoir la grande taille ?</div></button>
+<div class="hr"></div>
+<div class="rows">
+<button class="row2"><span class="row"><span class="dot mine"></span><span class="ttl" style="flex: 1">Release v0.23.0</span><span class="c2 tail">+6</span></span><span class="fact">Publier maintenant ou attendre le correctif ?</span></button>
+</div>
+<div class="foot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Livré · 5</div>
+</div>
+</div>
+
+<!-- Calme -->
+<div class="grid">
+<div><div class="h3">Rien ne t’attend</div><div class="note">La tuile s’efface : le chiffre passe en encre normale et montre ce qui tourne. En attente d’abord, puis en cours.</div></div>
+
+<div class="t s">
+<div class="lbl">Missions</div>
+<div><div class="big">4</div><div class="lbl">en cours · 2 en attente</div></div>
+<div class="strip" aria-hidden="true"><span class="dot wait"></span><span class="dot wait"></span><span class="dot run"></span><span class="dot run"></span><span class="dot run"></span><span class="dot run"></span></div>
+</div>
+
+<div class="t w">
+<div class="lbl" style="display: flex; justify-content: space-between"><span>Missions · 6 ouvertes</span><span>rien ne t’attend</span></div>
+<button class="row"><span class="dot wait"></span><span class="ttl" style="flex: 1">Spec du widget Missions</span><span class="lbl tail">dev-rust · 22 min</span></button>
+<button class="row"><span class="dot wait"></span><span class="ttl" style="flex: 1">Rendus Windows du dock</span><span class="lbl tail">review-qa · 2 h</span></button>
+<button class="row"><span class="dot run"></span><span class="ttl" style="flex: 1">Correctif de veille</span><span class="lbl tail">dev-rust · +3</span></button>
+</div>
+
+<div class="t l">
+<div style="display: flex; justify-content: space-between; align-items: baseline; line-height: 20px"><span class="h3">Missions</span><span class="lbl">4 en cours · 2 en attente</span></div>
+<div class="rows" style="margin-top: 2px">
+<button class="row2"><span class="row"><span class="dot wait"></span><span class="ttl" style="flex: 1">Spec du widget Missions</span><span class="c2 tail">22 min</span></span><span class="fact">dev-rust n’a pas commencé</span></button>
+<button class="row2"><span class="row"><span class="dot wait"></span><span class="ttl" style="flex: 1">Rendus Windows du dock</span><span class="c2 tail">2 h</span></span><span class="fact">review-qa ne donne plus signe d’activité</span></button>
+<button class="row2"><span class="row"><span class="dot run"></span><span class="ttl" style="flex: 1">Correctif de veille</span><span class="new">nouveau</span><span class="c2 tail">3 min</span></span><span class="fact">Test de reprise sur le banc</span></button>
+<button class="row2"><span class="row"><span class="dot run"></span><span class="ttl" style="flex: 1">Maquette Missions</span><span class="c2 tail">8 min</span></span><span class="fact">Planche des états dessinée</span></button>
+<button class="row2"><span class="row"><span class="dot run"></span><span class="ttl" style="flex: 1">Archive du tableau</span><span class="c2 tail">25 min</span></span><span class="fact">Pagination des archives</span></button>
+<button class="row2"><span class="row"><span class="dot run"></span><span class="ttl" style="flex: 1">Icônes de barre</span><span class="c2 tail">40 min</span></span><span class="fact">Contraste vérifié en clair</span></button>
+</div>
+<div class="foot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Livré · 5</div>
+</div>
+</div>
+
+<!-- Beaucoup -->
+<div class="grid">
+<div><div class="h3">Beaucoup de missions</div><div class="note">7 à toi, 3 en attente, 12 en cours, 14 livrées, un titre de 300 caractères. Rien ne déborde : titres coupés, « +N » sur la dernière ligne.</div></div>
+
+<div class="t s">
+<div class="lbl" style="display: flex; justify-content: space-between"><span>Missions</span><span>22</span></div>
+<div><div class="big" style="color: var(--coral)">7</div><div style="font-size: 12px; line-height: 16px">t’attendent</div></div>
+<div class="strip" aria-hidden="true"><span class="dot mine"></span><span class="dot mine"></span><span class="dot mine"></span><span class="dot mine"></span><span class="dot mine"></span><span class="dot mine"></span><span class="dot mine"></span><span class="dot wait"></span><span class="dot wait"></span><span class="dot wait"></span><span class="dot run"></span><span class="dot run"></span></div>
+</div>
+
+<div class="t w">
+<div class="lbl" style="display: flex; justify-content: space-between"><span>Missions · 22 ouvertes</span><span style="color: var(--coral)">7 t’attendent</span></div>
+<button class="row"><span class="dot mine"></span><span class="ttl" style="flex: 1">Refondre la synchronisation des réglages entre écrans pour que chaque écran garde sa disposition</span><span class="lbl tail">pilot-lead · 3 j</span></button>
+<button class="row"><span class="dot mine"></span><span class="ttl" style="flex: 1">Bug de veille du panneau</span><span class="lbl tail">dev-rust · 6 min</span></button>
+<button class="row"><span class="dot mine"></span><span class="ttl" style="flex: 1">Widget Missions OpenRig</span><span class="lbl tail">pilot-lead · +19</span></button>
+</div>
+
+<div class="t l">
+<div style="display: flex; justify-content: space-between; align-items: baseline; line-height: 20px"><span class="h3">Missions</span><span class="lbl">12 en cours · 3 en attente</span></div>
+<div style="font-size: 12px; line-height: 16px; color: var(--coral); font-weight: 500">À toi · 7</div>
+<button class="card"><div class="ch"><span class="ttl" style="flex: 1">Refondre la synchronisation des réglages entre écrans pour que chaque écran garde sa disposition</span><span class="lbl tail">3 j</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" aria-hidden="true" style="flex: none"><path d="M7 17 17 7M9 7h8v8"></path></svg></div><div class="q"><span class="k">Question</span> <span class="c2">de pilot-lead</span> : Garder une disposition par écran, ou une seule disposition qui se répète sur tous les écrans branchés, y compris ceux qu’on branche plus tard ?</div></button>
+<button class="card"><div class="ch"><span class="ttl" style="flex: 1">Bug de veille du panneau</span><span class="lbl tail">6 min</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" aria-hidden="true" style="flex: none"><path d="M7 17 17 7M9 7h8v8"></path></svg></div><div class="q"><span class="k">Autorisation</span> <span class="c2">de dev-rust</span> : Bash : cargo test -p berth-shell --target x86_64-pc-windows-gnu</div></button>
+<div class="hr"></div>
+<div class="rows">
+<button class="row2"><span class="row"><span class="dot mine"></span><span class="ttl" style="flex: 1">Widget Missions OpenRig</span><span class="c2 tail">+19</span></span><span class="fact">Tu valides la maquette ?</span></button>
+</div>
+<div class="foot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Livré · 14</div>
+</div>
+</div>
+
+<!-- Une seule -->
+<div class="grid">
+<div><div class="h3">Une seule t’attend</div><div class="note">Une carte, puis autant de lignes qu’il en tient. Au singulier : « t’attend ».</div></div>
+
+<div class="t s">
+<div class="lbl" style="display: flex; justify-content: space-between"><span>Missions</span><span>7</span></div>
+<div><div class="big" style="color: var(--coral)">1</div><div style="font-size: 12px; line-height: 16px">t’attend</div></div>
+<div class="strip" aria-hidden="true"><span class="dot mine"></span><span class="dot wait"></span><span class="dot wait"></span><span class="dot run"></span><span class="dot run"></span><span class="dot run"></span><span class="dot run"></span></div>
+</div>
+
+<div class="t w">
+<div class="lbl" style="display: flex; justify-content: space-between"><span>Missions · 7 ouvertes</span><span style="color: var(--coral)">1 t’attend</span></div>
+<button class="row"><span class="dot mine"></span><span class="ttl" style="flex: 1">Release v0.23.0</span><span class="lbl tail">pilot-lead · 1 h</span></button>
+<button class="row"><span class="dot wait"></span><span class="ttl" style="flex: 1">Spec du widget Missions</span><span class="lbl tail">dev-rust · 22 min</span></button>
+<button class="row"><span class="dot wait"></span><span class="ttl" style="flex: 1">Rendus Windows du dock</span><span class="lbl tail">review-qa · +4</span></button>
+</div>
+
+<div class="t l">
+<div style="display: flex; justify-content: space-between; align-items: baseline; line-height: 20px"><span class="h3">Missions</span><span class="lbl">4 en cours · 2 en attente</span></div>
+<div style="font-size: 12px; line-height: 16px; color: var(--coral); font-weight: 500">À toi · 1</div>
+<button class="card"><div class="ch"><span class="ttl" style="flex: 1">Release v0.23.0</span><span class="lbl tail">1 h</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" aria-hidden="true" style="flex: none"><path d="M7 17 17 7M9 7h8v8"></path></svg></div><div class="q"><span class="k">Choix d’équipe</span> <span class="c2">de pilot-lead</span> : Publier maintenant ou attendre le correctif de veille ?</div></button>
+<div class="hr"></div>
+<div class="rows">
+<button class="row2"><span class="row"><span class="dot wait"></span><span class="ttl" style="flex: 1">Spec du widget Missions</span><span class="c2 tail">22 min</span></span><span class="fact">dev-rust n’a pas commencé</span></button>
+<button class="row2"><span class="row"><span class="dot wait"></span><span class="ttl" style="flex: 1">Rendus Windows du dock</span><span class="c2 tail">2 h</span></span><span class="fact">review-qa ne donne plus signe d’activité</span></button>
+<button class="row2"><span class="row"><span class="dot run"></span><span class="ttl" style="flex: 1">Correctif de veille</span><span class="new">nouveau</span><span class="c2 tail">+3</span></span><span class="fact">Test de reprise sur le banc</span></button>
+</div>
+<div class="foot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Livré · 5</div>
+</div>
+</div>
+
+<!-- Aucune -->
+<div class="grid">
+<div><div class="h3">Aucune mission</div><div class="note">Rien d’ouvert. La grande taille garde le compte de « Livré » s’il y en a.</div></div>
+
+<div class="t s">
+<div class="lbl">Missions</div>
+<div style="font-size: 15px; line-height: 20px; font-weight: 600">Aucune mission</div>
+<div class="strip"></div>
+</div>
+
+<div class="t w notice">
+<div class="lbl">Missions</div>
+<div class="h3">Aucune mission</div>
+<div class="lbl">Rien d’ouvert dans OpenRig.</div>
+</div>
+
+<div class="t l">
+<div style="display: flex; justify-content: space-between; align-items: baseline; line-height: 20px"><span class="h3">Missions</span><span class="lbl"></span></div>
+<div style="margin: auto 0; text-align: center"><div class="h3">Aucune mission</div><div class="lbl">Rien d’ouvert dans OpenRig.</div><div style="margin-top: 10px"><button class="b">Ouvrir les missions</button></div></div>
+<div class="foot" style="margin-top: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Livré · 2</div>
+</div>
+</div>
+</div>
+
+<!-- ───────────── États ───────────── -->
+<div style="display: flex; flex-direction: column; gap: 24px">
+<div><h2>Quand le tableau ne se lit pas</h2><div class="note" style="max-width: 900px">Un avis à la place du contenu, avec au plus une action qui ouvre Ledge. En petite taille, le titre seul (et le bouton quand il tient). La grande taille montre le même avis que la large, centré.</div></div>
+<div class="heads"><span></span><span>Petite · 1×1</span><span>Large · 2×1</span><span>Grande · 2×2</span></div>
+
+<div class="grid">
+<div><div class="h3">Ledge ne répond pas</div><div class="note">Ledge Desktop est installé mais son daemon n’écoute pas. Même texte et même bouton que le widget Ledge.</div></div>
+<div class="t s notice"><div class="lbl">Missions</div><div style="font-weight: 600">Ledge ne répond pas</div><div><button class="b">Démarrer Ledge</button></div></div>
+<div class="t w notice"><div class="lbl">Missions</div><div class="h3">Ledge ne répond pas</div><div class="lbl">Le daemon ne tourne pas dans WSL. La tuile réessaie toutes les 30 s.</div><div><button class="b">Démarrer Ledge</button></div></div>
+<div class="t l notice"><div class="lbl">Missions</div><div class="h3">Ledge ne répond pas</div><div class="lbl">Le daemon ne tourne pas dans WSL. La tuile réessaie toutes les 30 s.</div><div><button class="b">Démarrer Ledge</button></div></div>
+</div>
+
+<div class="grid">
+<div><div class="h3">OpenRig ne tourne pas</div><div class="note">Ledge répond, mais OpenRig est absent ou arrêté (openrig : absent, stopped).</div></div>
+<div class="t s notice"><div class="lbl">Missions</div><div style="font-weight: 600">OpenRig ne tourne pas</div></div>
+<div class="t w notice"><div class="lbl">Missions</div><div class="h3">OpenRig ne tourne pas</div><div class="lbl">Le tableau revient dès qu’OpenRig redémarre.</div><div><button class="b">Ouvrir les missions</button></div></div>
+<span></span>
+</div>
+
+<div class="grid">
+<div><div class="h3">OpenRig injoignable</div><div class="note">OpenRig tourne mais Ledge n’arrive pas à le lire (openrig : unreachable).</div></div>
+<div class="t s notice"><div class="lbl">Missions</div><div style="font-weight: 600">OpenRig injoignable</div></div>
+<div class="t w notice"><div class="lbl">Missions</div><div class="h3">OpenRig injoignable</div><div class="lbl">Ledge n’arrive pas à lire OpenRig. Il réessaie de lui-même.</div><div><button class="b">Ouvrir les missions</button></div></div>
+<span></span>
+</div>
+
+<div class="grid">
+<div><div class="h3">Ledge trop ancien</div><div class="note">Le daemon n’annonce pas le tableau (pas de capacité openrigBoard) : Berth ne lui demande rien.</div></div>
+<div class="t s notice"><div class="lbl">Missions</div><div style="font-weight: 600">Mettre Ledge à jour</div><div><button class="b">Ouvrir Ledge</button></div></div>
+<div class="t w notice"><div class="lbl">Missions</div><div class="h3">Mettre Ledge à jour</div><div class="lbl">Ce Ledge ne connaît pas encore le tableau des missions.</div><div><button class="b">Ouvrir Ledge</button></div></div>
+<span></span>
+</div>
+
+<div class="grid">
+<div><div class="h3">Ledge absent</div><div class="note">Le widget reste dans la galerie, comme le widget Ledge ; il est masqué dans la barre.</div></div>
+<div class="t s notice"><div class="lbl">Missions</div><div style="font-weight: 600">Ledge n’est pas installé</div></div>
+<div class="t w notice"><div class="lbl">Missions</div><div class="h3">Ledge n’est pas installé</div><div class="lbl">Les missions OpenRig se lisent par Ledge Desktop.</div></div>
+<span></span>
+</div>
+
+<div class="grid">
+<div><div class="h3">Chargement et lecture partielle</div><div class="note">Avant la première réponse : « … ». Si Ledge n’a lu qu’une partie du tableau, la grande taille le dit dans son en-tête ; le reste est inchangé.</div></div>
+<div class="t s"><div class="lbl">Missions</div><div class="c2" style="font-size: 28px; line-height: 32px">…</div><div></div></div>
+<div class="t w"><div class="lbl">Missions</div><div class="c2" style="font-size: 28px; line-height: 32px; margin-top: auto; margin-bottom: auto">…</div></div>
+<div class="t l">
+<div style="display: flex; justify-content: space-between; align-items: baseline; line-height: 20px"><span class="h3">Missions</span><span class="lbl">lu en partie · 2 en cours</span></div>
+<div class="rows" style="margin-top: 2px">
+<button class="row2"><span class="row"><span class="dot run"></span><span class="ttl" style="flex: 1">Correctif de veille</span><span class="c2 tail">3 min</span></span><span class="fact">Test de reprise sur le banc</span></button>
+<button class="row2"><span class="row"><span class="dot run"></span><span class="ttl" style="flex: 1">Maquette Missions</span><span class="c2 tail">8 min</span></span><span class="fact">Planche des états dessinée</span></button>
+</div>
+<div class="foot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Livré · 1</div>
+</div>
+</div>
+</div>
+
+<!-- ───────────── Côte à côte ───────────── -->
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div><h2>À côté du widget Ledge</h2><div class="note" style="max-width: 900px">Même famille : même tuile, mêmes tailles de texte, « À toi » en corail, même menu. Deux questions différentes : Ledge dit quelles sessions d’agents t’attendent, Missions dit quel travail routé dans OpenRig t’attend. Les glyphes (robot, drapeau) et les points (ronds pleins pour Ledge, anneau pour « En attente ») les séparent.</div></div>
+<div style="display: flex; gap: 40px; align-items: start">
+<div class="t w">
+<div class="lbl" style="display: flex; justify-content: space-between"><span>Ledge · 5 sessions</span><span style="color: var(--coral)">2 t’attendent</span></div>
+<button class="row"><span class="dot mine"></span><span style="font-weight: 600">Nova</span><span class="el c2" style="flex: 1">Fusionner feat/lot-4 ?</span><span class="lbl tail">4 min</span></button>
+<button class="row"><span class="dot mine"></span><span style="font-weight: 600">Iris</span><span class="el c2" style="flex: 1">Option A ou B ?</span><span class="lbl tail">12 min</span></button>
+<button class="row"><span class="dot run"></span><span style="font-weight: 600">Otto</span><span class="el c2" style="flex: 1">Berth</span><span class="lbl tail">+2</span></button>
+</div>
+<div class="t w">
+<div class="lbl" style="display: flex; justify-content: space-between"><span>Missions · 9 ouvertes</span><span style="color: var(--coral)">3 t’attendent</span></div>
+<button class="row"><span class="dot mine"></span><span class="ttl" style="flex: 1">Bug de veille du panneau</span><span class="lbl tail">dev-rust · 6 min</span></button>
+<button class="row"><span class="dot mine"></span><span class="ttl" style="flex: 1">Widget Missions OpenRig</span><span class="lbl tail">pilot-lead · 14 min</span></button>
+<button class="row"><span class="dot mine"></span><span class="ttl" style="flex: 1">Release v0.23.0</span><span class="lbl tail">pilot-lead · +6</span></button>
+</div>
+<div class="t s">
+<div class="lbl" style="display: flex; justify-content: space-between"><span>Ledge</span><span>5</span></div>
+<div><div class="big" style="color: var(--coral)">2</div><div style="font-size: 12px; line-height: 16px">t’attendent</div></div>
+<div class="strip" aria-hidden="true"><span class="dot mine"></span><span class="dot mine"></span><span class="dot run"></span><span class="dot run"></span><span class="dot" style="background: var(--success)"></span></div>
+</div>
+<div class="t s">
+<div class="lbl" style="display: flex; justify-content: space-between"><span>Missions</span><span>9</span></div>
+<div><div class="big" style="color: var(--coral)">3</div><div style="font-size: 12px; line-height: 16px">t’attendent</div></div>
+<div class="strip" aria-hidden="true"><span class="dot mine"></span><span class="dot mine"></span><span class="dot mine"></span><span class="dot wait"></span><span class="dot wait"></span><span class="dot run"></span><span class="dot run"></span><span class="dot run"></span><span class="dot run"></span></div>
+</div>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1240,"height":3400}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
