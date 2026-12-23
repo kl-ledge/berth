@@ -6,7 +6,7 @@ Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventiona
 
 ### Fixes
 
-- after a wake, the dock on a second screen comes back at its screen's scale instead of staying small until Berth restarts
+- after a wake, the dock on a second screen comes back at its screen's scale instead of staying small until Berth restarts (#157)
 
 ## 0.22.1 - 2026-12-23
 
