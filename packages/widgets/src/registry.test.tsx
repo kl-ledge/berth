@@ -92,8 +92,8 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("c
   });
 });
 
-test("music, system, network, aircraft, mercedes and ledge have a bar view", () => {
-  expect(barManifests().map((manifest) => manifest.kind)).toEqual(["music", "system", "network", "aircraft", "mercedes", "ledge"]);
+test("music, system, network, aircraft, mercedes, ledge and ledge-missions have a bar view", () => {
+  expect(barManifests().map((manifest) => manifest.kind)).toEqual(["music", "system", "network", "aircraft", "mercedes", "ledge", "ledge-missions"]);
 });
 
 test("the bar lines read as in the mockup", () => {
@@ -105,6 +105,7 @@ test("the bar lines read as in the mockup", () => {
     aircraft: "Les avions qui passent au-dessus",
     mercedes: "Batterie et charge de la voiture",
     ledge: "Sessions d'agents",
+    "ledge-missions": "Le tableau Missions de Ledge",
   });
 });
 

@@ -8,7 +8,8 @@
 // pointer), then the control center: by the pointer and by the keyboard, its output list unfolded,
 // a long list that scrolls, a screen without DDC/CI, a brightness being read, no output at all, a
 // low battery, a charging one and none; then the Mercedes widget in the bar (charging, done, unplugged,
-// signed out, preheating; mercedes.cjs) and its menu with the preheat entry in its four looks; then the Ledge widget in the bar (waiting, calm) and its menu (ledge.cjs). Panels do not zoom with the bar, so they are drawn at 100 %
+// signed out, preheating; mercedes.cjs) and its menu with the preheat entry in its four looks; then the Ledge widget in the bar (waiting, calm) and its menu (ledge.cjs); then the missions widget in the bar
+// (waiting, crowd, calm, waits, none, offline, outdated, stopped, unreachable) and its menu (waiting, calm, offline; missions.cjs). Panels do not zoom with the bar, so they are drawn at 100 %
 // only; a drag between the list and the bar spans two windows and is not drawn. With a surface:
 // the closed bar and the open panels (the control center among them) at 100 %, named
 // <shot>-<surface>-<theme>.png, over a colourful ground. A browser has no Windows acrylic: the
@@ -19,6 +20,7 @@ const http = require("http");
 const { chromium } = require("playwright");
 const { MERCEDES } = require("./mercedes.cjs");
 const { LEDGE } = require("./ledge.cjs");
+const { MISSIONS } = require("./missions.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
@@ -132,6 +134,11 @@ const BAR_SHOTS = [
   { name: "bar-desktop", pct: 100, desktop: true },
   ...["charging", "done", "unplugged", "unset", "preheat-on"].map((state) => ({ name: `bar-mercedes-${state}`, pct: 100, mercedes: state })),
   ...["waiting", "calm"].map((state) => ({ name: `bar-ledge-${state}`, pct: 100, ledge: state })),
+  ...["waiting", "crowd", "calm", "waits", "none", "offline", "outdated", "stopped", "unreachable"].map((state) => ({
+    name: `bar-missions-${state}`,
+    pct: 100,
+    missions: state,
+  })),
 ];
 /** The panel window's shots: one opening of `target` each; `cc` changes the control center's readouts. */
 const PANEL_SHOTS = [
@@ -159,6 +166,11 @@ const PANEL_SHOTS = [
     mercedes: state,
   })),
   { name: "menu-ledge-waiting", target: { kind: "barWidget", widget: "ledge" }, ledge: "waiting" },
+  ...["waiting", "calm", "offline"].map((state) => ({
+    name: `menu-missions-${state}`,
+    target: { kind: "barWidget", widget: "ledge-missions" },
+    missions: state,
+  })),
 ];
 
 /** The snapshot's surface and slider for `surface`: translucent at Transparence 100, else the fixture's. */
@@ -201,9 +213,11 @@ function snapshotOf(shot) {
       ...surfaceSettings(surface),
       ...(shot.mercedes && { barWidgets: ["mercedes"] }),
       ...(shot.ledge && { barWidgets: ["ledge"] }),
+      ...(shot.missions && { barWidgets: ["ledge", "ledge-missions"] }),
     },
     ...(shot.mercedes && { widgets: { ...fixture.widgets, mercedes: MERCEDES[shot.mercedes] } }),
     ...(shot.ledge && { widgets: { ...fixture.widgets, ledge: LEDGE[shot.ledge] } }),
+    ...(shot.missions && { widgets: { ...fixture.widgets, ledge: LEDGE.calm, "ledge-missions": MISSIONS[shot.missions] } }),
   };
 }
 

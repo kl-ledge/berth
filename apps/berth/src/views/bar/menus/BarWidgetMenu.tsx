@@ -74,9 +74,10 @@ export function BarWidgetMenu({ widget, chosen, data, monitor, ...props }: BarWi
       <MenuRule />
       {own.length > 0 ? (
         <>
-          {own.map((entry) => (
+          {own.map((entry, index) => (
             <MenuItem
-              key={entry.action}
+              // Several entries can share an action (`open`, one per card): the index keeps the keys unique.
+              key={`${index}:${entry.action}`}
               label={entry.label}
               icon={entry.glyph === undefined ? undefined : <Glyph d={entry.glyph} />}
               disabled={entry.disabled === true}

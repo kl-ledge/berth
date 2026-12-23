@@ -12,12 +12,18 @@
 // preheat-on, preheat-sending, preheat-failed (charging, with the preheat button in that look).
 // for ledge (from ledge.cjs; fake sessions): waiting (default; Nova 4 min and Iris 12 min wait, Otto and Max work, Lu idles),
 // calm (nobody waits), long (two 120-character questions), one (one long wait, 14 others),
-// crowd (15 sessions, nobody waits), resting (one idle session), empty, offline, absent.
+// crowd (15 sessions, nobody waits), resting (one idle session), empty, offline, absent;
+// for ledge-missions (from missions.cjs; the mockup's missions): waiting (default; 3 à toi, 2 en attente, 4 en cours,
+// 5 livrées), calm (nobody waits for you), crowd (7 à toi, 3 en attente, 12 en cours, a 300-character title), one
+// (one waits for you), permission (an authorisation without a tool, « d’ops-lead »), long (120-character titles and texts),
+// waits (only waiting missions), empty (nothing open, 2 delivered), none (nothing at all), partial (board read in part),
+// loading (before the first value), offline, outdated, stopped, unreachable, absent.
 const path = require("path");
 const fs = require("fs");
 const { chromium } = require("playwright");
 const { MERCEDES } = require("./mercedes.cjs");
 const { LEDGE } = require("./ledge.cjs");
+const { MISSIONS } = require("./missions.cjs");
 
 const http = require("http");
 const root = path.resolve(__dirname, "../..");
@@ -225,6 +231,8 @@ const mercedesState = kind === "mercedes" ? stateArg || "charging" : null;
 if (mercedesState && !(mercedesState in MERCEDES)) throw new Error(`unknown mercedes state ${mercedesState}`);
 const ledgeState = kind === "ledge" ? stateArg || "waiting" : null;
 if (ledgeState && !(ledgeState in LEDGE)) throw new Error(`unknown ledge state ${ledgeState}`);
+const missionsState = kind === "ledge-missions" ? stateArg || "waiting" : null;
+if (missionsState && !(missionsState in MISSIONS)) throw new Error(`unknown ledge-missions state ${missionsState}`);
 fs.mkdirSync(outDir, { recursive: true });
 
 const SIZES = { small: [142, 150], wide: [298, 150], large: [298, 314] };
@@ -249,6 +257,7 @@ const server = http.createServer((req, res) => {
     if (lolState) widgets.lol = LOL[lolState];
     if (mercedesState) widgets.mercedes = MERCEDES[mercedesState];
     if (ledgeState) widgets.ledge = LEDGE[ledgeState];
+    if (missionsState) widgets["ledge-missions"] = MISSIONS[missionsState];
     const snapshot = {
       ...fixture,
       settings: { ...fixture.settings, widgetPct: Number(pct) },
@@ -317,7 +326,9 @@ const server = http.createServer((req, res) => {
                   ? `-${mercedesState}`
                   : ledgeState
                     ? `-${ledgeState}`
-                    : "";
+                    : missionsState
+                      ? `-${missionsState}`
+                      : "";
     const file = path.join(outDir, `${kind}${state}-${size}-${theme}-${pct}.png`);
     await page.screenshot({ path: file });
     console.log(file);

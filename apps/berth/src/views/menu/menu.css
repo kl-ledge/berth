@@ -45,6 +45,13 @@
   outline: none;
 }
 
+/* A long label before an end icon (a widget's own bar-menu entry) is cut, so that the icon stays in the card. */
+.berth-mi:has(> .berth-mi-icon) > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 button.berth-mi:hover,
 button.berth-mi:focus-visible {
   background: var(--at-wash);

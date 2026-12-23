@@ -49,6 +49,7 @@ test("one switch per widget with a bar view, the chosen ones first in bar order"
     "Avions dans la barre",
     "Mercedes dans la barre",
     "Ledge dans la barre",
+    "Missions OpenRig dans la barre",
   ]);
   expect(switchOf("Réseau").getAttribute("aria-checked")).toBe("true");
   expect(switchOf("Système").getAttribute("aria-checked")).toBe("false");
