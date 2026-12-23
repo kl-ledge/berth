@@ -80,13 +80,26 @@ pub fn shell_on_screen(shell: Option<ShellRect>, window_scale: f64, window: Rect
     shell.map(|shell| shell_to_physical(shell, view_scale(Some(shell), window_scale), window))
 }
 
-/// Whether the dock view, which reported `shell`, is asked to read its monitor's scale
-/// again: its ratio differs from its window's `window_scale`, and that pair was not asked
-/// about already (`asked`). After a wake, a dock view drew at 100 % on a 125 % screen until
-/// Berth restarted (2026-12-23). The ask is made once per pair: under Windows' text scaling
-/// the two differ for good, and asking again at every report would change nothing.
-pub fn rescale_wanted(shell: ShellRect, window_scale: f64, asked: Option<(f64, f64)>) -> bool {
-    (shell.ratio - window_scale).abs() > 0.01 && asked != Some((shell.ratio, window_scale))
+/// What a report of the dock view, `shell`, asks of its scale, given the window's
+/// `window_scale` and the pair already asked about (`asked`): whether to make the view read
+/// its monitor's scale again, and the pair to remember. After a wake, a dock view drew at
+/// 100 % on a 125 % screen until Berth restarted (2026-12-23). A mismatch is asked about
+/// once: under Windows' text scaling the two differ for good, and asking at every report
+/// would change nothing. A report at the window's scale forgets the pair, so that the next
+/// wake asks again; an invalid ratio changes nothing.
+pub fn rescale_step(
+    shell: ShellRect,
+    window_scale: f64,
+    asked: Option<(f64, f64)>,
+) -> (bool, Option<(f64, f64)>) {
+    if !(shell.ratio.is_finite() && shell.ratio > 0.0) {
+        return (false, asked);
+    }
+    if (shell.ratio - window_scale).abs() <= 0.01 {
+        return (false, None);
+    }
+    let pair = (shell.ratio, window_scale);
+    (asked != Some(pair), Some(pair))
 }
 
 /// Makes the view of the dock window `label` read its monitor's scale again
@@ -148,7 +161,7 @@ pub(super) struct DockGlass {
     /// The shell as the view measured it last, under any surface.
     shell: ReportedShell,
     /// The view's ratio and the window's scale that last made the view read its scale
-    /// again ([`rescale_wanted`]).
+    /// again, until a report at the window's scale ([`rescale_step`]).
     rescaled_for: Option<(f64, f64)>,
     /// Where the plate stands now; `None` while hidden.
     at: Option<Rect>,
@@ -237,8 +250,9 @@ pub fn set_shell(app: &AppHandle, label: &str, shell: ShellRect, stamp: ReportSt
         if recorded {
             dock.fit(app);
             let window_scale = dock.window_scale(app);
-            if rescale_wanted(shell, window_scale, dock.glass.rescaled_for) {
-                dock.glass.rescaled_for = Some((shell.ratio, window_scale));
+            let (ask, asked) = rescale_step(shell, window_scale, dock.glass.rescaled_for);
+            dock.glass.rescaled_for = asked;
+            if ask {
                 rescale = Some(window_scale);
             }
         }
@@ -452,24 +466,45 @@ mod tests {
     }
 
     #[test]
-    fn a_view_drawn_at_another_scale_than_its_window_reads_its_scale_again_once() {
+    fn a_view_drawn_at_another_scale_than_its_window_reads_its_scale_again_once_per_wake() {
         // Screen 2 after the wake of 2026-12-23: the view at 100 %, its window at 125 %.
         let stale = ShellRect {
             ratio: 1.0,
             ..shell(105.0, 181.0)
         };
-        assert!(rescale_wanted(stale, 1.25, None));
+        let healthy = shell(105.0, 181.0);
+        assert_eq!(rescale_step(stale, 1.25, None), (true, Some((1.0, 1.25))));
         // Asked already for that pair: not at every report.
-        assert!(!rescale_wanted(stale, 1.25, Some((1.0, 1.25))));
+        assert_eq!(
+            rescale_step(stale, 1.25, Some((1.0, 1.25))),
+            (false, Some((1.0, 1.25)))
+        );
         // A new mismatch is asked about.
-        assert!(rescale_wanted(stale, 1.5, Some((1.0, 1.25))));
-        // A view at its window's scale is left alone.
-        assert!(!rescale_wanted(shell(105.0, 181.0), 1.25, None));
+        assert_eq!(
+            rescale_step(stale, 1.5, Some((1.0, 1.25))),
+            (true, Some((1.0, 1.5)))
+        );
+        // Back at its window's scale, the view is left alone and the pair forgotten,
+        // so that the next wake asks again.
+        assert_eq!(
+            rescale_step(healthy, 1.25, Some((1.0, 1.25))),
+            (false, None)
+        );
+        assert_eq!(rescale_step(stale, 1.25, None), (true, Some((1.0, 1.25))));
         let rounded = ShellRect {
             ratio: 1.2500001,
-            ..shell(105.0, 181.0)
+            ..healthy
         };
-        assert!(!rescale_wanted(rounded, 1.25, None));
+        assert_eq!(rescale_step(rounded, 1.25, None), (false, None));
+        // An invalid ratio asks nothing and forgets nothing.
+        let broken = ShellRect {
+            ratio: 0.0,
+            ..healthy
+        };
+        assert_eq!(
+            rescale_step(broken, 1.25, Some((1.0, 1.25))),
+            (false, Some((1.0, 1.25)))
+        );
     }
 
     #[test]
