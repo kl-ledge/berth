@@ -2,6 +2,12 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.22.1 - 2026-12-23
+
+### Fixes
+
+- after a wake, no more empty panel beside the dock on a second screen, and every dock icon takes clicks again (#155)
+
 ## 0.22.0 - 2026-12-22
 
 ### Features
