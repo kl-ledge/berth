@@ -103,9 +103,10 @@ impl LedgeSource {
     /// drops (then `offline`). Each state goes to both kinds, `sink` (`ledge`) and `board`
     /// (`ledge-missions`).
     ///
-    /// The board is asked for once per link, once the snapshot says the daemon serves it and
-    /// while `board` is wanted; a snapshot that says it does not makes `board` `outdated`. A
-    /// board that comes while `board` is not wanted is not published.
+    /// The board is asked for once the snapshot says the daemon serves it and while `board` is
+    /// wanted, again each time `board` is wanted anew on the same link; a snapshot that says it
+    /// does not makes `board` `outdated`. A board that comes while `board` is not wanted is not
+    /// published.
     ///
     /// # Returns
     ///
@@ -193,6 +194,10 @@ impl LedgeSource {
                     Some(false) => self.show_board(board, missions::state_only("outdated")),
                     _ => {}
                 }
+            } else {
+                // The boards that come meanwhile are not published, and the daemon pushes only
+                // changes: the widget placed again asks again for the whole board.
+                asked = false;
             }
         }
         Duration::ZERO
@@ -846,6 +851,77 @@ mod tests {
         assert!(sent().is_empty());
         // Only the link's states reach it.
         assert_eq!(board.states(), ["offline"]);
+    }
+
+    thread_local! {
+        /// Whether the missions widget is placed, for [`Placed`] and [`Steps`].
+        static PLACED: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// The missions widget, placed or not as [`PLACED`] says.
+    struct Placed(RefCell<Vec<Value>>);
+
+    impl Sink for Placed {
+        fn publish(&self, value: Value) {
+            self.0.borrow_mut().push(value);
+        }
+        fn wanted(&self) -> bool {
+            PLACED.get()
+        }
+    }
+
+    /// Frames given in advance, each one after placing or removing the widget when it says so.
+    struct Steps(VecDeque<(Option<bool>, Frame)>);
+
+    impl Frames for Steps {
+        fn next(&mut self) -> Frame {
+            let Some((placed, frame)) = self.0.pop_front() else {
+                return Frame::Closed;
+            };
+            if let Some(placed) = placed {
+                PLACED.set(placed);
+            }
+            frame
+        }
+        fn send(&mut self, text: &str) -> bool {
+            SENT.with_borrow_mut(|sent| sent.push(text.to_owned()));
+            true
+        }
+    }
+
+    #[test]
+    fn the_board_is_asked_again_when_its_widget_is_placed_again_on_an_open_link() {
+        let source = LedgeSource::with_exe(installed);
+        sent();
+        PLACED.set(true);
+        // Ledge's own widget keeps the link open throughout.
+        let sink = FakeSink::wanted_for(usize::MAX);
+        let board = Placed(RefCell::new(Vec::new()));
+        source.cycle(&sink, &board, answers, token, |_| {
+            Ok(Steps(
+                vec![
+                    (None, board_snapshot(true)),
+                    (None, board_changed(vec![refused_card("ls")])),
+                    // Removed: the card is answered meanwhile, and that board is not published.
+                    (Some(false), Frame::Idle),
+                    (None, board_changed(vec![])),
+                    // Placed again: the board is asked for again, and its answer is published.
+                    (Some(true), Frame::Idle),
+                    (None, board_changed(vec![])),
+                    (None, Frame::Closed),
+                ]
+                .into(),
+            ))
+        });
+        let requests = sent();
+        assert_eq!(requests.len(), 2, "{requests:?}");
+        assert!(requests.iter().all(|r| r.contains("\"openrig.board\"")));
+        let published = board.0.borrow();
+        let states: Vec<_> = published.iter().map(|v| v["state"].clone()).collect();
+        assert_eq!(states, [json!("ok"), json!("ok"), json!("offline")]);
+        assert_eq!(published[0]["counts"]["mine"], 1);
+        assert_eq!(published[1]["counts"]["mine"], 0);
+        assert_eq!(published[1]["cards"], json!([]));
     }
 
     #[test]
