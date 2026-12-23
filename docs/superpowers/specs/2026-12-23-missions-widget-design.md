@@ -21,8 +21,8 @@ Voir depuis le bureau de Berth l'état des missions OpenRig de l'utilisateur, et
 
 ## Anti-objectifs
 
-- **Aucun impact sur Ledge.** Ni le daemon, ni Ledge Desktop, ni le protocole ne changent. Le widget n'utilise que ce que Ledge offre déjà.
-- **Aucune commande ne quitte la source** (décision M6 du 2026-12-23). Pour une demande d'autorisation, la source Rust ne publie jamais la commande ni l'action demandée. Elle ne publie que le nom de l'outil, quand il est connu (voir « Autorisations »). Il ne suffit pas de masquer la commande à l'affichage : elle ne doit pas entrer dans la valeur publiée. Une tuile reste visible, y compris pendant un partage d'écran, et une commande peut porter un secret.
+- **Aucun impact sur Ledge.** Ni le daemon, ni Ledge Desktop, ni le protocole ne changent. Le widget n'utilise que ce que Ledge offre déjà. Un coût est connu et accepté : la première requête `openrig.board` lance dans le daemon le relevé du tableau toutes les 15 s (`startBoard`, `server.ts:552-557`), et ce relevé ne s'arrête qu'avec le daemon (`boardPoll` n'est nettoyé qu'à sa fermeture, :2962), même après que Berth a cessé de demander. Ledge Desktop fait déjà de même dès qu'on ouvre ses Missions.
+- **Aucune commande ne quitte la source** (décision M6 du 2026-12-23). Pour une demande d'autorisation, la source Rust ne publie jamais la commande ni l'action demandée. Elle ne publie que le nom de l'outil, quand il est connu (voir « Autorisations »). Il ne suffit pas de masquer la commande à l'affichage : elle ne doit entrer ni dans la valeur publiée, ni dans le journal de Berth (voir « Journal »). Une tuile reste visible, y compris pendant un partage d'écran, et une commande peut porter un secret.
 - Rien ne casse chez qui n'a pas Ledge, ou a un Ledge trop ancien.
 - Pas de deuxième notifieur : pas de notification Windows ni de son.
 
@@ -113,12 +113,16 @@ Avant le premier `openrig.boardChanged`, la valeur reste `null` : la tuile et la
 **Tri.** Par colonne, `mine` puis `waiting` puis `running`. Dans chaque colonne, la plus ancienne d'abord (`since` croissant), puis l'id pour départager deux dates égales.
 
 **Autorisations (M6).** Pour une carte `column: "mine"` et `kind: "permission"` :
-- `text` vaut `denied.tool` si la carte porte `denied`, par exemple `"Bash"` ;
+- `text` vaut `denied.tool`, par exemple `"Bash"`, **seulement** si l'attente vient du refus lui-même : la carte porte `denied` **et** son `waitsOn` n'a pas de `qitemId` (`packages/ledge/src/daemon/openrigRowState.ts:92-93`) ;
 - sinon `text` vaut `null`.
 
-`waitsOn.text` d'une autorisation n'est **jamais** lu dans la valeur publiée. Il contient la commande (`<outil> : <action>`, `packages/ledge/src/daemon/openrigRowState.ts:92-93`), ou la raison brute d'une saisie en attente (:101). Une autorisation venue d'une question d'un siège (:88) n'a pas d'outil connu : `text` est `null`. Un test vérifie que la commande d'une carte `permission` ne se retrouve nulle part dans la valeur publiée, y compris dans `title`.
+Pourquoi les deux conditions : une carte qui attend une autorisation demandée par le siège (:88, `waitsOn.qitemId` présent) peut porter en plus un ancien refus du mode auto, sur un autre outil (commentaire de `denied` dans `openrig.ts` : la demande passe devant). Afficher `denied.tool` dans ce cas montrerait le mauvais outil.
 
-**Le titre.** `title` est repris tel quel (coupé à 120 caractères). C'est le titre de la mission, choisi par celui qui l'a créée, pas la commande.
+`waitsOn.text` d'une autorisation n'est **jamais** lu dans la valeur publiée. Il contient la commande (`<outil> : <action>`, :92-93), le texte de la demande (:88) ou la raison brute d'une saisie en attente (:101). Une autorisation venue d'une demande du siège ou d'une saisie en attente n'a pas d'outil connu : `text` est `null`.
+
+**Le titre.** `title` est repris tel quel (coupé à 120 caractères) et n'est pas filtré. C'est le titre de la mission, choisi par celui qui l'a créée, pas la commande.
+
+**Journal.** La source ne journalise jamais le contenu d'un message ni d'une carte : ni `waitsOn`, ni `denied`, ni `title`, ni `fact`, ni un message entier qui ne se lit pas. Elle ne journalise que des types de message, des comptes et des raisons de rejet (par exemple « 2 cartes ignorées : kind inconnu »).
 
 ### Les mots
 
@@ -142,8 +146,8 @@ Tous viennent du tableau de Ledge Desktop, `apps/desktop/src/i18n/fr.ts` : ligne
 Les kinds `delivered`, `denied` et `canceled` ne sont que dans la colonne `delivered`, qui n'est que comptée.
 
 **Phrases composées :**
-- **Carte « À toi »** : « `<Nature>` de `<siège>` : `<text>` ». On écrit « d’ » devant une voyelle ou un h muet (« Question d’ops-lead »). Sans `text` : « `<Nature>` de `<siège>` ». Sans siège : « `<Nature>` : `<text>` », ou « `<Nature>` » seul.
-- **Ligne « En attente »** : « `<Nature>` · `<siège>` » (« À prendre · dev-rust »).
+- **Carte « À toi »** : « `<Nature>` de `<siège>` : `<text>` ». On écrit « d’ » (apostrophe typographique) quand le siège commence par a, e, i, o, u ou y, accentuée ou non, en majuscule ou non (« Question d’ops-lead ») ; jamais devant h ni une autre lettre. Sans `text` : « `<Nature>` de `<siège>` ». Sans siège : « `<Nature>` : `<text>` », ou « `<Nature>` » seul.
+- **Ligne « En attente »** : « `<Nature>` · `<siège>` » (« À prendre · dev-rust ») ; sans siège, « `<Nature>` » seul (« À prendre »).
 - **Ligne « En cours »** : `text` (le fait) ; rien s'il est `null`.
 - **Durée** (« 6 min », « 1 h », « 3 j ») : la même fonction que le widget Ledge (`sinceLabel`), calculée à partir de `since`.
 
@@ -151,7 +155,7 @@ Les kinds `delivered`, `denied` et `canceled` ne sont que dans la colonne `deliv
 
 - Glyphe drapeau (tracé `M5 21V4M5 4h12l-2.5 4L17 12H5`, trait 2, jointure arrondie), corail s'il y a au moins une carte `mine`, gris (`--at-ink2`) sinon.
 - `ok` avec au moins une carte `mine` : le titre de la première carte `mine` en gras, la nature en gris, coupés ensemble à 220 px (`BarText`), puis la pastille « +N » s'il y en a d'autres (N = `counts.mine` − 1).
-- `ok` sans carte `mine` : « `counts.running` missions en cours ». S'il n'y a aucune mission en cours : « `counts.waiting` missions en attente ». S'il n'y a aucune carte ouverte : « Aucune mission ». Au singulier : « 1 mission en cours ».
+- `ok` sans carte `mine` : « `counts.running` missions en cours ». S'il n'y a aucune mission en cours : « `counts.waiting` missions en attente ». S'il n'y a aucune carte ouverte : « Aucune mission ». Au singulier : « 1 mission en cours », « 1 mission en attente ».
 - Hors `ok` : le texte du tableau des états, en gris.
 - `barHidden` est vrai seulement en `absent`. `barHint` : « Missions OpenRig ».
 - `barMenu` :
@@ -171,16 +175,16 @@ En-tête : « Missions ». Chaque ligne et chaque carte est un `<button>` qui en
 - Sinon, avec des missions en cours : leur nombre à l'encre normale, puis « en cours · N en attente » (sans « · N en attente » si N = 0).
 - Sinon, avec des missions en attente : leur nombre, puis « en attente ».
 - Sans aucune carte ouverte : « Aucune mission ».
-- Au pied, au plus 12 points, dans l'ordre `mine` (corail plein), `waiting` (anneau gris) puis `running` (bleu `--info`). Les suivants ne sont pas montrés.
+- Au pied, au plus 12 points, calculés sur `counts` (pas sur `cards`) : d'abord `counts.mine` points corail pleins, puis `counts.waiting` anneaux gris, puis `counts.running` points bleus (`--info`), et on s'arrête à 12. Avec `counts.mine = 20`, la rangée fait 12 points corail.
 
 **Large (2×1) :**
-- En-tête : « Missions · N ouvertes » à gauche. À droite, « N t'attend(ent) » en corail, ou « rien ne t'attend ». Si `partial` : « Missions · lu en partie ».
-- Trois lignes dans l'ordre du tri : point, titre en gras coupé, puis « siège · durée » à droite.
-- La dernière ligne montre « siège · +N » au lieu de la durée s'il reste des cartes ouvertes. N = ouvertes − 3, calculé sur `counts`.
+- En-tête : « Missions · N ouvertes » à gauche (« 1 ouverte » au singulier). À droite, « N t'attend(ent) » en corail, ou « rien ne t'attend ». Si `partial` : « Missions · lu en partie ».
+- Trois lignes dans l'ordre du tri : point, titre en gras coupé, puis « siège · durée » à droite ; sans siège, la durée seule.
+- La dernière ligne montre « siège · +N » au lieu de la durée s'il reste des cartes ouvertes (sans siège, « +N » seul). N = ouvertes − 3, calculé sur `counts`.
 - Pas de marque « nouveau ». Sans carte ouverte : « Aucune mission » + « Rien d'ouvert dans OpenRig. ».
 
 **Grande (2×2)** : hauteur utile 284 px, comme le widget Ledge (`LARGE_H`).
-- En-tête (20 px) : « Missions » et, à droite, « N en cours · N en attente », précédé de « lu en partie · » si `partial`.
+- En-tête (20 px) : « Missions » et, à droite, « N en cours · N en attente », précédé de « lu en partie · » si `partial`. Une partie à zéro est omise avec son « · » (« lu en partie · 2 en cours », comme dans la maquette) ; si les deux sont à zéro, il ne reste que « lu en partie » ou rien.
 - **Section « À toi · N »** (N = `counts.mine`), puis au plus 2 cartes (70 px chacune, fond `--at-raise`, rayon 12) :
   - première ligne : le titre en gras coupé, la marque « nouveau » si `news`, la durée, la flèche ↗ ;
   - puis la phrase de la carte sur 2 lignes au plus, la nature en gras à l'encre (pas en corail : contraste en clair), le siège en gris.
@@ -226,7 +230,8 @@ Couleurs : les jetons de `apps/berth/src/styles/tokens.css` qu'utilise déjà le
 - **Le `machine` d'une carte locale.** La spec écrit `"local"`, la valeur qu'utilise Ledge Desktop pour sa machine locale (`asks/model.ts:4`). Avant de coder, vérifier dans `apps/desktop/src/open/target.ts` et dans le dispatch `openrig` que `"local"` ouvre bien la carte du daemon local.
 - Les rendus `tools/render` pour chaque taille et chaque état, sur le modèle de `tools/render/ledge.cjs`, avec les données de la maquette.
 - Les tests :
-  - la commande d'une autorisation n'est jamais publiée ;
+  - la commande d'une autorisation n'est jamais publiée ni journalisée. Le test prend un titre de mission distinct de la commande et vérifie que la commande n'apparaît nulle part dans la valeur publiée ni dans le journal. Le titre, lui, n'est pas filtré ;
+  - une carte qui attend une demande du siège et porte aussi un ancien `denied` publie `text: null`, pas l'outil du refus ;
   - l'état `outdated` quand la capacité manque ;
   - les bornes 8 / 12 et les comptes ;
   - le tri ;
@@ -235,4 +240,6 @@ Couleurs : les jetons de `apps/berth/src/styles/tokens.css` qu'utilise déjà le
 
 ## Questions ouvertes
 
-Aucune pour l'utilisateur. Un seul point a été tranché dans cette spec et n'était pas dans la maquette : une autorisation sans outil connu s'affiche « Autorisation de dev-rust », sans rien après. Elle vient d'une question d'un siège ou d'une saisie en attente, et Ledge ne donne alors pas d'outil séparé de la commande. C'est la seule lecture compatible avec M6.
+Aucune pour l'utilisateur. Un seul point a été tranché dans cette spec et n'était pas dans la maquette : une autorisation sans outil connu s'affiche « Autorisation de dev-rust », sans rien après. Elle vient d'une demande d'un siège ou d'une saisie en attente, et Ledge ne donne alors pas d'outil séparé de la commande. C'est la seule lecture compatible avec M6.
+
+Relecture : review-qa, ligne qitem-20261223190935-c313f9a9 (C1, C2, m1 à m6 appliqués).
