@@ -37,6 +37,34 @@ fn the_window_lets_clicks_through_only_off_a_reported_shell() {
 }
 
 #[test]
+fn the_icons_a_view_draws_at_another_scale_than_its_window_take_the_clicks() {
+    use crate::dock::glass::{shell_on_screen, ShellRect};
+    // Owner's screen 2 after a wake (2026-12-23): the dock window is on a 125 % screen,
+    // its view still draws at 100 %. The shell is drawn on x -2122..-1717, y 2084..2150.
+    let window = Rect {
+        x: -3840,
+        y: 1979,
+        w: 3840,
+        h: 181,
+    };
+    let shell = ShellRect {
+        x: 1717.5,
+        y: 105.0,
+        width: 405.0,
+        height: 66.0,
+        view_height: 181.0,
+        ratio: 1.0,
+    };
+    let taken = shell_on_screen(Some(shell), 1.25, window);
+    // On the first icon and on the last one, as drawn: the dock takes the click. Mapped at
+    // the window's 125 %, the click zone started at x -1693 and both passed through.
+    assert!(!click_through((-2100, 2117), taken));
+    assert!(!click_through((-1730, 2117), taken));
+    // Right of the drawn shell, where the empty panel stood: the desktop gets the click.
+    assert!(click_through((-1500, 2117), taken));
+}
+
+#[test]
 fn the_watch_checks_only_a_shown_dock_under_a_moved_cursor() {
     assert!(worth_a_check(true, None, (10, 10)));
     assert!(worth_a_check(true, Some((10, 10)), (11, 10)));

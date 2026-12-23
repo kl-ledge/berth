@@ -211,6 +211,11 @@ export interface ShellRect {
   height: number;
   /** Height of the whole dock view. */
   viewHeight: number;
+  /**
+   * The view's `devicePixelRatio` at the measure: Rust maps the rectangle to the screen
+   * with the scale the view really draws at, which can lag behind its window's after a wake.
+   */
+  ratio: number;
 }
 
 /**

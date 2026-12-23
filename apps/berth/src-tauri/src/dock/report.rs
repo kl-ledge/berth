@@ -96,6 +96,7 @@ mod tests {
             width,
             height: 58.0,
             view_height: 68.0,
+            ratio: 1.0,
         }
     }
 
