@@ -1,0 +1,11 @@
+{
+  "version": "0.23.0",
+  "video": "0.23.0.webm",
+  "poster": 9,
+  "features": [
+    {
+      "title": "Tes missions OpenRig sur le bureau",
+      "text": "Le nouveau widget Missions montre, dans la barre du haut ou dans une tuile, les missions OpenRig que lit Ledge, et d'abord celles qui t'attendent. Un clic sur une carte l'ouvre dans Ledge Desktop. Pour une autorisation, il n'affiche que l'outil demandé, jamais la commande."
+    }
+  ]
+}

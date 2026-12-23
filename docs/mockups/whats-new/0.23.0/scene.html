@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Quoi de neuf 0.23.0 : tes missions OpenRig sur le bureau</title>
+<!-- One 1280×720 scene of the « Quoi de neuf » video for Berth 0.23.0. `render(t)` draws the frame at t seconds;
+     tools/render/whats-new.cjs steps it at 30 fps. One screen of 1536×864 logical px seen through a camera that
+     zooms on the tile, then on the top bar. The widget follows the validated mockup
+     docs/mockups/berth-missions-widget.dc.html (dark tokens of apps/berth/src/styles/tokens.css); durations and
+     curves follow docs/mockups/motion-menus/Spec.dc.html. Ledge Desktop is drawn as a plain board, not its real UI.
+     Fictional data only; a permission card shows only the tool (decision M6). The render server provides /fonts.css. -->
+<link rel="stylesheet" href="/fonts.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden}
+body{font:13px/20px Geist,system-ui,sans-serif}
+.D{--bg:#191612;--card:#2c2924;--raise:#35312d;--hov:#3a3631;--btn:#3f3a35;--ink:#f3eee6;--ink2:#a09a93;--line:#f3eee617;--line2:#f3eee62b;--coral:#f27a63;--coral-ink:#250e0a;--info:#60a5fa;--success:#34d399;background:#151310}
+.screen,.stage{position:absolute;inset:0;color:var(--ink)}
+.desk{position:absolute;left:0;top:0;width:1536px;height:864px;transform-origin:0 0;background:linear-gradient(150deg,#1d2430,#3a2a2c);overflow:hidden}
+/* top bar, after the mockup's bar */
+.bar{position:absolute;left:0;top:0;width:1536px;height:40px;z-index:3;background:var(--card);border-bottom:1px solid var(--line2);font-size:14px}
+.bb{position:absolute;top:6px;height:28px;display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:8px;white-space:nowrap}
+.bb.on{background:var(--hov)}
+.c2{color:var(--ink2)}
+.plus{font-size:11px;line-height:16px;padding:0 6px;border-radius:999px;background:var(--coral);color:var(--coral-ink);font-weight:600}
+.sep{position:absolute;top:13px;width:1px;height:14px;background:var(--line2)}
+.menu{position:absolute;z-index:4;width:340px;background:var(--card);border:1px solid var(--line2);border-radius:12px;box-shadow:0 14px 30px -12px rgba(0,0,0,.75);padding:6px;display:flex;flex-direction:column;gap:1px;font-size:13px;transform-origin:50% 0}
+.lbl{font-size:12px;line-height:16px;color:var(--ink2)}
+.mi{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:7px}
+.mi.hov{background:var(--hov)}
+.msep{height:1px;background:var(--line);margin:4px 0}
+.el{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* tiles, after the mockup */
+.t{position:absolute;padding:14px;border-radius:20px;background:var(--card);border:1px solid var(--line2);box-shadow:0 10px 22px -12px rgba(0,0,0,.7);display:flex;flex-direction:column;overflow:hidden;font-size:13px;line-height:20px}
+.s{width:142px;height:150px;justify-content:space-between}
+.w{width:298px;height:150px;gap:8px}
+.l{width:298px;height:314px;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.mine{background:var(--coral)}.wait{border:1.5px solid var(--ink2)}.run{background:var(--info)}
+.row{display:flex;align-items:center;gap:8px;min-width:0}
+.ttl{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.card{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:12px;background:var(--raise);flex:none}
+.card.hov{background:var(--hov)}
+.ch{display:flex;align-items:center;gap:6px;line-height:18px;min-width:0}
+.q{font-size:12px;line-height:16px;height:32px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.k{font-weight:600}
+.rows{display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:18px}
+.fact{padding-left:16px;font-size:12px;line-height:16px;color:var(--ink2);white-space:nowrap}
+.tail{flex:none;white-space:nowrap}
+.hr{height:1px;flex:none;background:var(--line)}
+.foot{margin-top:auto;display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--ink2)}
+.big{font-size:44px;line-height:46px;font-weight:600}
+.strip{display:flex;gap:5px;flex-wrap:wrap}
+.halo{position:absolute;border-radius:24px;border:2px solid var(--coral)}
+/* dock */
+.dockw{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center}
+.shell{display:flex;gap:12px;align-items:center;height:58px;padding:0 16px;border-radius:20px;background:var(--card);box-shadow:0 0 0 1px var(--line2),0 14px 34px -12px rgba(0,0,0,.75)}
+.shell i{width:34px;height:34px;border-radius:9px}
+/* Ledge Desktop, drawn plainly: a window with its Missions board */
+.lw{position:absolute;z-index:5;display:grid;grid-template-rows:40px minmax(0,1fr);grid-template-columns:150px minmax(0,1fr);border-radius:12px;overflow:hidden;background:#201d19;border:1px solid var(--line2);box-shadow:0 26px 60px -16px rgba(0,0,0,.8);transform-origin:50% 50%}
+.lt{grid-column:1/-1;display:flex;align-items:center;padding:0 14px;background:#1b1815;border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
+.ls{padding:12px 8px;background:#1b1815;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px;font-size:14px}
+.ls span{padding:6px 10px;border-radius:8px;color:var(--ink2)}
+.ls .cur{background:var(--raise);color:var(--ink)}
+.lm{padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.lm h1{margin:0;font-size:22px;line-height:28px;font-weight:600}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.col{display:flex;flex-direction:column;gap:8px}
+.colh{font-size:13px;font-weight:600;color:var(--ink2)}
+.colh.mine{background:none;color:var(--coral)}
+.lc{padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:13px;line-height:18px}
+.lc b{display:block;font-weight:600;margin-bottom:2px}
+.lc span{color:var(--ink2);font-size:12px}
+.lc.sel{border:2px solid var(--coral);padding:9px 11px}
+/* overlays */
+.caption{position:absolute;left:0;right:0;top:636px;text-align:center;font-size:26px;line-height:34px;font-weight:500;z-index:7}
+.caption span{display:inline-block;padding:10px 22px;border-radius:14px;background:var(--card);border:1px solid var(--line2)}
+.title{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px}
+.title small{font-size:20px;color:var(--coral);font-weight:600}
+.title h1{margin:0;font-size:64px;line-height:1.05;font-weight:600;letter-spacing:-.03em}
+.title p{margin:0;font-size:24px;line-height:32px;color:var(--ink2)}
+.cursor{position:absolute;width:24px;height:24px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.ring{position:absolute;border:3px solid var(--coral);border-radius:50%}
+</style></head><body class="D">
+<div class="screen" id="screen"></div>
+<script>
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const out=x=>1-Math.pow(1-clamp(x),3);
+// ease-pop (.34, 1.3, .64, 1) of the motion spec, as an overshooting ease-out.
+const pop=x=>{x=clamp(x);const c=1.6;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const span=(t,a,b)=>ease((t-a)/(b-a));
+const fade=(t,a,b,f=.45)=>Math.min(clamp((t-a)/f),clamp((b-t)/f));
+const lerp=(a,b,x)=>a+(b-a)*x;
+const mix=(p,q,k)=>p.map((v,i)=>lerp(v,q[i],k));
+
+// Timeline, in seconds.
+const DURATION=27,TITLE=3.2,END=26.5;
+const Z_TILE=[4.4,5.6],Z_BAR=[10.8,12],OPEN_MENU=12.8,PICK=15.6,Z_LEDGE=[15.8,16.9],LEDGE_IN=16.4,LEDGE_OUT=21.6,Z_END=[21.8,23];
+const ARRIVE=[22.7,22.95];
+
+// Cameras [scale, tx, ty]: a desk point (x,y) is drawn at (tx+scale·x, ty+scale·y) in the video.
+const OVERVIEW=[1280/1536,0,0],ON_TILE=[1.7,-1313,-583],ON_BAR=[1.6,-1168,0],ON_LEDGE=[1,-128,-72],ON_SIZES=[1.1,-371,-230];
+function camera(t){
+  if(t<Z_TILE[1])return mix(OVERVIEW,ON_TILE,span(t,...Z_TILE));
+  if(t<Z_BAR[1])return mix(ON_TILE,ON_BAR,span(t,...Z_BAR));
+  if(t<Z_LEDGE[1])return mix(ON_BAR,ON_LEDGE,span(t,...Z_LEDGE));
+  return mix(ON_LEDGE,ON_SIZES,span(t,...Z_END));
+}
+const toVideo=(c,[x,y])=>[c[1]+c[0]*x,c[2]+c[0]*y];
+
+// Places on the desk, in logical px.
+const LARGE=[1000,380],WIDE=[686,380],SMALL=[528,380];
+const MISSIONS_BTN=[960,6,330],MENU=[960,46];
+const CARD1=[LARGE[0]+150,LARGE[1]+90],BTN=[MISSIONS_BTN[0]+150,20],ITEM1=[MENU[0]+290,MENU[1]+44],REST=[1300,800];
+const LEDGE=[300,150,936,530],LEDGE_CARD=[300+150+20+200,150+40+18+28+14+26+30];
+
+// Fictional board: 2 for you, 2 waiting, 4 running, 5 delivered.
+const FLAG=c=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg>`;
+const ARROW=(s=12)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" style="flex:none"><path d="M7 17 17 7M9 7h8v8"/></svg>`;
+const CHECK='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg>';
+const BOT='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2"><path d="M8 6h8a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4zM9 12h.01M15 12h.01"/></svg>';
+
+function bar(t,menuOpen){
+  return `<div class="bar">
+  <div class="bb" style="left:8px;font-weight:600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--coral)" stroke-width="2"><path d="M4 18h16M6 14l6-8 6 8"/></svg>Berth</div>
+  <div class="bb" style="left:690px"><span class="c2">CPU</span>12 %<span class="c2">RAM</span>48 %</div><span class="sep" style="left:826px"></span>
+  <div class="bb" style="left:834px">${BOT}<span>2</span><span class="c2">au travail</span></div><span class="sep" style="left:952px"></span>
+  <div class="bb${menuOpen?' on':''}" style="left:${MISSIONS_BTN[0]}px">${FLAG('var(--coral)')}<span style="font-weight:600">Bug de veille du panneau</span><span class="c2">Autorisation</span><span class="plus">+1</span></div><span class="sep" style="left:1300px"></span>
+  <div class="bb c2" style="left:1310px">Wi-Fi</div><div class="bb" style="left:1372px">mer. 23 déc. 19:12</div></div>`;
+}
+function menu(t){
+  const k=t<PICK?pop((t-OPEN_MENU)/.2):1-clamp((t-PICK)/.12);
+  if(t<OPEN_MENU||k<=0)return'';
+  const o=t<PICK?clamp((t-OPEN_MENU)/.12):k,hov=t>14.35&&t<PICK+.05;
+  return `<div class="menu" style="left:${MENU[0]}px;top:${MENU[1]}px;opacity:${o};transform:scale(${.94+.06*k})">
+  <div class="lbl" style="padding:4px 8px">Missions OpenRig</div>
+  <div class="mi${hov?' hov':''}"><span class="el" style="flex:1">Bug de veille du panneau · Autorisation</span>${ARROW(14)}</div>
+  <div class="mi"><span class="el" style="flex:1">Thème clair des réglages · Question</span>${ARROW(14)}</div>
+  <div class="msep"></div><div class="mi">Ouvrir les missions</div></div>`;
+}
+function large(t){
+  const hov=t>8.3&&t<10.9;
+  return `<div class="t l" style="left:${LARGE[0]}px;top:${LARGE[1]}px">
+  <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:15px;font-weight:600">Missions</span><span class="lbl">4 en cours · 2 en attente</span></div>
+  <div style="font-size:12px;line-height:16px;color:var(--coral);font-weight:500">À toi · 2</div>
+  <div class="card${hov?' hov':''}"><div class="ch"><span class="ttl" style="flex:1">Bug de veille du panneau</span><span class="lbl tail">6 min</span>${ARROW(14)}</div><div class="q"><span class="k">Autorisation</span> <span class="c2">de dev-rust</span> : Bash</div></div>
+  <div class="card"><div class="ch"><span class="ttl" style="flex:1">Thème clair des réglages</span><span class="lbl tail">14 min</span>${ARROW(14)}</div><div class="q"><span class="k">Question</span> <span class="c2">de pilot-lead</span> : Contraste fort ou doux pour les boutons ?</div></div>
+  <div class="hr"></div>
+  <div class="rows"><div style="display:flex;flex-direction:column"><span class="row"><span class="dot wait"></span><span class="ttl" style="flex:1">Export des journaux</span><span class="c2 tail">+5</span></span><span class="fact">À prendre · dev-rust</span></div></div>
+  <div class="foot">${CHECK}Livré · 5</div></div>`;
+}
+const arrive=(t,at)=>{const k=(t-at)/.42;return k<0?null:{o:clamp(k*2.5),s:.9+.1*pop(k)};};
+function small(t){
+  const a=arrive(t,ARRIVE[0]);if(!a)return'';
+  const dots=['mine','mine','wait','wait','run','run','run','run'].map(c=>`<span class="dot ${c}"></span>`).join('');
+  return `<div class="t s" style="left:${SMALL[0]}px;top:${SMALL[1]}px;opacity:${a.o};transform:scale(${a.s})">
+  <div class="lbl" style="display:flex;justify-content:space-between"><span>Missions</span><span>8</span></div>
+  <div><div class="big" style="color:var(--coral)">2</div><div style="font-size:12px;line-height:16px">t’attendent</div></div>
+  <div class="strip">${dots}</div></div>`;
+}
+function wide(t){
+  const a=arrive(t,ARRIVE[1]);if(!a)return'';
+  return `<div class="t w" style="left:${WIDE[0]}px;top:${WIDE[1]}px;opacity:${a.o};transform:scale(${a.s})">
+  <div class="lbl" style="display:flex;justify-content:space-between"><span>Missions · 8 ouvertes</span><span style="color:var(--coral)">2 t’attendent</span></div>
+  <div class="row"><span class="dot mine"></span><span class="ttl" style="flex:1">Bug de veille du panneau</span><span class="lbl tail">dev-rust · 6 min</span></div>
+  <div class="row"><span class="dot mine"></span><span class="ttl" style="flex:1">Thème clair des réglages</span><span class="lbl tail">pilot-lead · 14 min</span></div>
+  <div class="row"><span class="dot wait"></span><span class="ttl" style="flex:1">Export des journaux</span><span class="lbl tail">dev-rust · +5</span></div></div>`;
+}
+function halos(t){
+  return ARRIVE.map((at,i)=>{const k=(t-at)/.7;if(k<0||k>1)return'';const [x,y]=i?WIDE:SMALL,w=i?298:142,g=4+10*k;
+    return `<span class="halo" style="left:${x-g}px;top:${y-g}px;width:${w+2*g}px;height:${150+2*g}px;opacity:${(1-k)*.8}"></span>`;}).join('');
+}
+function ledge(t){
+  const k=t<LEDGE_OUT?pop((t-LEDGE_IN)/.3):1-clamp((t-LEDGE_OUT)/.14);
+  if(t<LEDGE_IN||k<=0)return'';
+  const o=t<LEDGE_OUT?clamp((t-LEDGE_IN)/.15):k,[x,y,w,h]=LEDGE;
+  const c=(a,b,sel)=>`<div class="lc${sel?' sel':''}"><b>${a}</b><span>${b}</span></div>`;
+  return `<div class="lw" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;opacity:${o};transform:scale(${.96+.04*k})">
+  <div class="lt">Ledge Desktop</div>
+  <div class="ls"><span>Sessions</span><span class="cur">Missions</span></div>
+  <div class="lm"><h1>Missions</h1><div class="cols">
+  <div class="col"><div class="colh mine">À toi · 2</div>${c('Bug de veille du panneau','Autorisation · dev-rust',true)}${c('Thème clair des réglages','Question · pilot-lead')}</div>
+  <div class="col"><div class="colh">En attente · 2</div>${c('Export des journaux','À prendre · dev-rust')}${c('Icônes du dock en 4K','Bloquée · review-qa')}</div>
+  <div class="col"><div class="colh">En cours · 4</div>${c('Raccourcis de placement','dev-rust')}${c('Notes de version','pilot-lead')}${c('Calendrier de la barre','dev-rust')}</div>
+  </div></div></div>`;
+}
+function caption(t){
+  return [[3.5,7.6,"Le widget Missions montre d’abord ce qui t’attend."],
+          [7.6,10.8,"Une autorisation n’affiche que l’outil, jamais la commande."],
+          [10.8,15.7,"Dans la barre du haut, son menu liste ce qui t’attend."],
+          [15.7,21.6,"Un clic ouvre la carte dans Ledge Desktop."],
+          [21.8,26.4,"En trois tailles sur le bureau, et dans la barre."]]
+    .map(([a,b,s])=>{const o=fade(t,a+.1,b-.05,.35);return o>0?`<div class="caption" style="opacity:${o}"><span>${s}</span></div>`:'';}).join('');
+}
+const ring=(t,at,p)=>{const k=(t-at)/.4;if(k<0||k>1)return'';const r=8+18*k;return`<span class="ring" style="left:${p[0]-r}px;top:${p[1]-r}px;width:${2*r}px;height:${2*r}px;opacity:${1-k}"></span>`;};
+
+// The pointer, as a desk point: it rides the camera.
+function pointer(t){
+  if(t<7.6)return REST;
+  if(t<11.6)return mix(REST,CARD1,span(t,7.6,8.4));
+  if(t<13.6)return mix(CARD1,BTN,span(t,11.6,12.6));
+  if(t<17.4)return mix(BTN,ITEM1,span(t,13.6,14.4));
+  if(t<21)return mix(ITEM1,LEDGE_CARD,span(t,17.4,18.4));
+  return mix(LEDGE_CARD,REST,span(t,21,21.8));
+}
+
+function render(t){
+  const s=document.getElementById('screen');
+  if(t<TITLE){
+    s.innerHTML=`<div class="title" style="opacity:${fade(t,0,TITLE,.6)};transform:translateY(${(1-span(t,0,.9))*12}px)"><small>Nouveau dans Berth 0.23.0</small><h1>Tes missions OpenRig<br>sur le bureau</h1><p>Ce qui t’attend d’abord, et la bonne carte en un clic.</p></div>`;
+    return;
+  }
+  const o=Math.min(clamp((t-TITLE)/.5),clamp((DURATION-t)/(DURATION-END)));
+  const c=camera(t),menuOpen=t>=OPEN_MENU&&t<PICK+.12;
+  const icons=['#3c7dd9','#7a5cc4','#d9a13c','#4f9b6a','#f27a63'].map(x=>`<i style="background:${x}"></i>`).join('');
+  const p=toVideo(c,pointer(t));
+  const fx=ring(t,OPEN_MENU-.05,toVideo(c,BTN))+ring(t,PICK-.05,toVideo(c,ITEM1))
+    +`<svg class="cursor" viewBox="0 0 24 24" style="left:${p[0]-3}px;top:${p[1]-2}px"><path d="M3 2l7 19 2.6-7.6L20 11z" fill="#fff" stroke="#14090C" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+  s.innerHTML=`<div class="stage" style="opacity:${o}"><div class="desk" style="transform:translate(${c[1]}px,${c[2]}px) scale(${c[0]})">${bar(t,menuOpen)}${menu(t)}${small(t)}${wide(t)}${halos(t)}${large(t)}<div class="dockw"><div class="shell">${icons}</div></div>${ledge(t)}</div>${caption(t)}<div style="position:absolute;inset:0;z-index:9">${fx}</div></div>`;
+}
+window.render=render;window.DURATION=DURATION;
+render(Number(new URLSearchParams(location.search).get('t')??14.8));
+</script>
+</body></html>
