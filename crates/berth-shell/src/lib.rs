@@ -129,6 +129,8 @@ mod tray;
 #[cfg(windows)]
 mod web_link;
 #[cfg(windows)]
+mod webview_scale;
+#[cfg(windows)]
 mod window_actions;
 #[cfg(windows)]
 mod window_place;
@@ -250,6 +252,8 @@ pub use total_commander::total_commander_exe;
 pub use tray::{TrayClick, TrayEvent, TrayHost, TrayIconId, TrayIconInfo};
 #[cfg(windows)]
 pub use web_link::{open_web_link, WebLink};
+#[cfg(windows)]
+pub use webview_scale::redetect_scale;
 #[cfg(windows)]
 pub use window_actions::{
     act, activate, app_windows, is_maximized, is_minimized, is_shell_helper, sibling_windows,

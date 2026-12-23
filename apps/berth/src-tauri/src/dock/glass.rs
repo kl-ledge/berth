@@ -80,6 +80,35 @@ pub fn shell_on_screen(shell: Option<ShellRect>, window_scale: f64, window: Rect
     shell.map(|shell| shell_to_physical(shell, view_scale(Some(shell), window_scale), window))
 }
 
+/// Whether the dock view, which reported `shell`, is asked to read its monitor's scale
+/// again: its ratio differs from its window's `window_scale`, and that pair was not asked
+/// about already (`asked`). After a wake, a dock view drew at 100 % on a 125 % screen until
+/// Berth restarted (2026-12-23). The ask is made once per pair: under Windows' text scaling
+/// the two differ for good, and asking again at every report would change nothing.
+pub fn rescale_wanted(shell: ShellRect, window_scale: f64, asked: Option<(f64, f64)>) -> bool {
+    (shell.ratio - window_scale).abs() > 0.01 && asked != Some((shell.ratio, window_scale))
+}
+
+/// Makes the view of the dock window `label` read its monitor's scale again
+/// ([`berth_shell::redetect_scale`]), with a line in the log. Not under the docks' borrow.
+fn read_scale_again(app: &AppHandle, label: &str, ratio: f64, window_scale: f64) {
+    let Some(window) = app.get_webview_window(label) else {
+        return;
+    };
+    log::line(&format!(
+        "dock {label}: view at {ratio}, window at {window_scale}, scale read again"
+    ));
+    let label = label.to_owned();
+    let asked = window.with_webview(move |view| {
+        if let Err(e) = berth_shell::redetect_scale(&view.controller()) {
+            log::line(&format!("dock {label}: scale not read again: {e}"));
+        }
+    });
+    if let Err(e) = asked {
+        log::line(&format!("dock: {e}"));
+    }
+}
+
 /// Whether the dock has a plate under `surface`: `None` when it has none (opaque),
 /// `Some(shown)` when it has one, shown with the dock (`dock_visible`).
 pub fn plate_wanted(surface: Surface, dock_visible: bool) -> Option<bool> {
@@ -118,6 +147,9 @@ pub(super) struct DockGlass {
     plate: Option<Plate>,
     /// The shell as the view measured it last, under any surface.
     shell: ReportedShell,
+    /// The view's ratio and the window's scale that last made the view read its scale
+    /// again ([`rescale_wanted`]).
+    rescaled_for: Option<(f64, f64)>,
     /// Where the plate stands now; `None` while hidden.
     at: Option<Rect>,
 }
@@ -198,16 +230,25 @@ impl DockWindow {
 /// it ([`super::pointer`]). A report that comes before the one held is dropped
 /// (`report::ReportedShell`). Main thread only.
 pub fn set_shell(app: &AppHandle, label: &str, shell: ShellRect, stamp: ReportStamp) {
+    let mut rescale = None;
     let recorded = DOCKS.with_borrow_mut(|docks| {
         let dock = docks.by_label(label)?;
         let recorded = dock.glass.shell.record(shell, stamp);
         if recorded {
             dock.fit(app);
+            let window_scale = dock.window_scale(app);
+            if rescale_wanted(shell, window_scale, dock.glass.rescaled_for) {
+                dock.glass.rescaled_for = Some((shell.ratio, window_scale));
+                rescale = Some(window_scale);
+            }
         }
         Some(recorded)
     });
     if recorded == Some(true) {
         report_plates(app);
+    }
+    if let Some(window_scale) = rescale {
+        read_scale_again(app, label, shell.ratio, window_scale);
     }
     super::pointer::apply(app);
 }
@@ -408,6 +449,27 @@ mod tests {
             ..shell
         };
         assert_eq!(view_scale(Some(broken), 1.25), 1.25);
+    }
+
+    #[test]
+    fn a_view_drawn_at_another_scale_than_its_window_reads_its_scale_again_once() {
+        // Screen 2 after the wake of 2026-12-23: the view at 100 %, its window at 125 %.
+        let stale = ShellRect {
+            ratio: 1.0,
+            ..shell(105.0, 181.0)
+        };
+        assert!(rescale_wanted(stale, 1.25, None));
+        // Asked already for that pair: not at every report.
+        assert!(!rescale_wanted(stale, 1.25, Some((1.0, 1.25))));
+        // A new mismatch is asked about.
+        assert!(rescale_wanted(stale, 1.5, Some((1.0, 1.25))));
+        // A view at its window's scale is left alone.
+        assert!(!rescale_wanted(shell(105.0, 181.0), 1.25, None));
+        let rounded = ShellRect {
+            ratio: 1.2500001,
+            ..shell(105.0, 181.0)
+        };
+        assert!(!rescale_wanted(rounded, 1.25, None));
     }
 
     #[test]
