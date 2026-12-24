@@ -1,13 +1,12 @@
 //! Finding Hold: the folder its installer records for the current user, else its default one.
 
-use windows::core::{w, PCWSTR};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 
 use crate::registry;
 
 /// Written by Hold's installer (Tauri's NSIS one, for the current user).
-const KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Hold");
-const INSTALL_DIR: PCWSTR = w!("InstallLocation");
+const KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Hold";
+const INSTALL_DIR: &str = "InstallLocation";
 
 /// The path of Hold's executable: in the install folder its setup records, else in
 /// `%LOCALAPPDATA%\Hold`; `None` when neither holds it.

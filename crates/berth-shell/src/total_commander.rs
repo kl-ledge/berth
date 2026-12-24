@@ -1,12 +1,11 @@
 //! Finding Total Commander: its install folder from the registry, else under Program Files.
 
-use windows::core::{w, PCWSTR};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 
 use crate::registry;
 
-const KEY: PCWSTR = w!("Software\\Ghisler\\Total Commander");
-const INSTALL_DIR: PCWSTR = w!("InstallDir");
+const KEY: &str = "Software\\Ghisler\\Total Commander";
+const INSTALL_DIR: &str = "InstallDir";
 
 /// The path of Total Commander's executable: the install folder its setup records (current
 /// user, then machine), else `%ProgramFiles%\totalcmd`; `None` when none holds an executable.
