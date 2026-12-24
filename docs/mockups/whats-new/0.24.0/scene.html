@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Quoi de neuf 0.24.0 : Hold, ton gestionnaire de fichiers</title>
+<!-- One 1280×720 scene of the « Quoi de neuf » video for Berth 0.24.0. `render(t)` draws the frame at t seconds;
+     tools/render/whats-new.cjs steps it at 30 fps. One screen of 1536×864 logical px seen through a camera that
+     zooms on the settings' « Gestionnaire de fichiers », then follows Hold's window. The settings, the search and
+     Hold are drawn after their built views (dark tokens of apps/berth/src/styles/tokens.css, which Hold shares);
+     durations and curves follow docs/mockups/motion-menus/Spec.dc.html. Fictional data only.
+     The render server provides /fonts.css. -->
+<link rel="stylesheet" href="/fonts.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden}
+body{font:13px/20px Geist,system-ui,sans-serif}
+.D{--pane:#221f1b;--side:#1e1b17;--well:#191612;--card:#2c2924;--raise:#35312d;--hov:#3a3631;--ink:#f3eee6;--ink2:#a09a93;--line:#f3eee617;--line2:#f3eee62b;--coral:#f27a63;--sel:#4a342c;background:#151310}
+.screen,.stage{position:absolute;inset:0;color:var(--ink)}
+.desk{position:absolute;left:0;top:0;width:1536px;height:864px;transform-origin:0 0;background:linear-gradient(150deg,#1d2430,#3a2a2c);overflow:hidden}
+.bar{position:absolute;left:0;top:0;width:1536px;height:40px;background:var(--card);border-bottom:1px solid var(--line2);font-size:14px}
+.bb{position:absolute;top:6px;height:28px;display:flex;align-items:center;gap:6px;padding:0 10px;white-space:nowrap}
+.c2{color:var(--ink2)}
+.win{position:absolute;border-radius:12px;overflow:hidden;background:var(--pane);border:1px solid var(--line2);box-shadow:0 26px 60px -16px rgba(0,0,0,.8);transform-origin:50% 50%}
+.wt{height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--side);border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
+.wt .x{margin-left:auto;display:flex;gap:26px;color:var(--ink2);font-weight:400}
+/* settings, Dock page */
+.sm{padding:22px 32px}
+.sm h1{margin:0;font-size:24px;line-height:30px;font-weight:600}
+.sm p{margin:2px 0 16px;font-size:13px;color:var(--ink2)}
+.grp{border:1px solid var(--line2);border-radius:12px;background:var(--card);margin-bottom:16px}
+.r{padding:11px 16px;font-size:13px}
+.r+.r{border-top:1px solid var(--line2)}
+.sw{display:flex;align-items:center;justify-content:space-between}
+.tg{width:34px;height:19px;border-radius:999px;background:var(--coral);position:relative}
+.tg::after{content:"";position:absolute;right:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff}
+.rng{height:4px;border-radius:2px;background:#6b665f;margin:12px 0 6px;position:relative}
+.rng i{position:absolute;left:0;top:0;height:4px;width:34%;border-radius:2px;background:var(--coral)}
+.rng::after{content:"";position:absolute;left:33%;top:-6px;width:16px;height:16px;border-radius:50%;background:#fff}
+.fld{margin-top:6px;height:32px;border-radius:8px;border:1px solid var(--line2);background:var(--well);display:flex;align-items:center;justify-content:space-between;padding:0 12px;white-space:nowrap;overflow:hidden}
+.fld.on{border-color:var(--coral)}
+.drop{position:absolute;z-index:3;border:1px solid var(--line2);border-radius:8px;background:var(--well);box-shadow:0 14px 30px -12px rgba(0,0,0,.75);padding:4px;font-size:13px}
+.drop div{height:28px;display:flex;align-items:center;padding:0 9px;border-radius:6px}
+.drop .hov{background:var(--sel)}
+/* Hold */
+.ht{height:38px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--side);font-size:13px}
+.hs{height:26px;width:252px;border:1px solid var(--line2);border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--ink2);margin-left:6px}
+.tabs{height:40px;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid var(--line);font-size:13px}
+.tab{height:28px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:8px;color:var(--ink2);white-space:nowrap;overflow:hidden}
+.tab.cur{background:var(--raise);color:var(--ink)}
+.pl{height:36px;display:flex;align-items:center;gap:16px;padding:0 14px;border-bottom:1px solid var(--line);color:var(--ink2);font-size:13px}
+.pl b{color:var(--ink);font-weight:500}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) 70px 96px 150px;align-items:center;height:28px;padding:0 12px;margin:0 8px;border-radius:6px;border:1px solid transparent;font-size:13px}
+.hrow.hd{height:30px;margin:0 8px;color:var(--ink2);border-radius:0}
+.hrow.cur{background:var(--sel);border-color:var(--coral)}
+.hrow span:nth-child(3){text-align:right;padding-right:10px}
+.nm{display:flex;align-items:center;gap:10px}
+.st{position:absolute;left:0;right:0;bottom:0;height:32px;padding:6px 20px;border-top:1px solid var(--line);color:var(--ink2);font-size:12px}
+/* search */
+.sc{position:absolute;z-index:6;left:448px;top:200px;width:640px;border-radius:18px;background:var(--card);border:1px solid var(--line2);box-shadow:0 26px 60px -12px rgba(0,0,0,.85);overflow:hidden;transform-origin:50% 0}
+.sq{height:56px;display:flex;align-items:center;gap:14px;padding:0 18px;font-size:16px}
+.sr{border-top:1px solid var(--line2);padding:8px 6px}
+.sr .h{padding:4px 10px;font-size:12px;color:var(--ink2)}
+.si{height:40px;display:flex;align-items:center;gap:14px;padding:0 12px;border-radius:8px}
+.si.cur{background:var(--sel)}
+.si .p{margin-left:auto;font-size:12px;color:var(--ink2)}
+/* dock */
+.dockw{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;z-index:5}
+.shell{display:flex;gap:14px;align-items:center;height:64px;padding:0 16px;border-radius:20px;background:var(--card);box-shadow:0 0 0 1px var(--line2),0 14px 34px -12px rgba(0,0,0,.75)}
+.shell>i,.fs{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;position:relative}
+.fs u{position:absolute;left:18px;bottom:-9px;width:5px;height:5px;border-radius:50%;background:var(--coral)}
+.vsep{width:1px;height:30px;background:var(--line2)}
+/* overlays */
+.caption{position:absolute;left:0;right:0;top:588px;text-align:center;font-size:25px;line-height:34px;font-weight:500;z-index:7}
+.caption span{display:inline-block;padding:10px 22px;border-radius:14px;background:var(--card);border:1px solid var(--line2);box-shadow:0 10px 26px -10px rgba(0,0,0,.7)}
+.title{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px}
+.title small{font-size:20px;color:var(--coral);font-weight:600}
+.title h1{margin:0;font-size:64px;line-height:1.05;font-weight:600;letter-spacing:-.03em}
+.title p{margin:0;font-size:24px;line-height:32px;color:var(--ink2)}
+.keys{position:absolute;z-index:8;left:0;right:0;top:496px;display:flex;justify-content:center;gap:12px}
+.keys kbd{font:600 24px/30px Geist,sans-serif;padding:12px 22px;border-radius:12px;background:var(--raise);border:1px solid var(--line2);border-bottom-width:4px}
+.keys.dn kbd{border-bottom-width:1px;transform:translateY(3px);border-color:var(--coral);color:var(--coral)}
+.cursor{position:absolute;width:24px;height:24px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.ring{position:absolute;border:3px solid var(--coral);border-radius:50%}
+</style></head><body class="D">
+<div class="screen" id="screen"></div>
+<script>
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+// ease-pop (.34, 1.3, .64, 1) of the motion spec, as an overshooting ease-out.
+const pop=x=>{x=clamp(x);const c=1.6;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const span=(t,a,b)=>ease((t-a)/(b-a));
+const fade=(t,a,b,f=.45)=>Math.min(clamp((t-a)/f),clamp((b-t)/f));
+const lerp=(a,b,x)=>a+(b-a)*x;
+const mix=(p,q,k)=>p.map((v,i)=>lerp(v,q[i],k));
+
+// Timeline, in seconds.
+const DURATION=25.5,TITLE=3.2,END=25;
+const Z_SET=[4.2,5.3],OPEN=6,PICK=7.4,FOUND=7.7,Z_OUT=[10,11.1],SET_OUT=10,DOCK=12,HOLD_IN=12.1;
+const ASK=15,Z_FIND=[14.8,15.8],TYPE=[15.35,16.15],LIST=16.2,PRESS=18.6,SHOWN=18.85,Z_HOLD=[19.1,20.2];
+
+// Cameras [scale, tx, ty]: a desk point (x,y) is drawn at (tx+scale·x, ty+scale·y) in the video.
+const OVERVIEW=[1280/1536,0,0],ON_SET=[1.5,-512,-463],ON_FIND=[1.4,-435,-150],ON_HOLD=[1.18,-266,-88];
+function camera(t){
+  if(t<Z_OUT[0])return mix(OVERVIEW,ON_SET,span(t,...Z_SET));
+  if(t<Z_FIND[0])return mix(ON_SET,OVERVIEW,span(t,...Z_OUT));
+  if(t<Z_HOLD[0])return mix(OVERVIEW,ON_FIND,span(t,...Z_FIND));
+  return mix(ON_FIND,ON_HOLD,span(t,...Z_HOLD));
+}
+const toVideo=(c,[x,y])=>[c[1]+c[0]*x,c[2]+c[0]*y];
+
+// Places on the desk, in logical px.
+const SET=[408,110,720,640],HOLD=[248,92,1040,640];
+const SELECT=[768,424],ITEM=[560,488],SLOT=[665,822],REST=[1240,640];
+
+const LOGO=(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="color:${c};flex:none"><rect x="4" y="3" width="7.5" height="3.2" rx="1.4" fill="currentColor"/><rect x="12.5" y="3.6" width="7.5" height="2.6" rx="1.2" fill="currentColor" opacity=".55"/><path d="M2 10.2A2.2 2.2 0 0 1 4.2 8H6.8A1.2 1.2 0 0 1 8 9.2V9.5A4 4 0 0 0 16 9.5V9.2A1.2 1.2 0 0 1 17.2 8H19.8A2.2 2.2 0 0 1 22 10.2V18.3A2.2 2.2 0 0 1 19.8 20.5H4.2A2.2 2.2 0 0 1 2 18.3Z" fill="currentColor"/></svg>`;
+const FOLDER=(s=16,c='#c79a55')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="flex:none"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="${c}"/></svg>`;
+const FILE=(s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linejoin="round" style="flex:none"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg>`;
+const GLASS=(s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round" style="flex:none"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>`;
+const DOWN='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 9 7 7 7-7"/></svg>';
+const BTNS='<span class="x"><span>–</span><span>□</span><span>×</span></span>';
+
+const bar=()=>`<div class="bar"><div class="bb" style="left:8px;font-weight:600"><svg width="16" height="16" viewBox="0 0 24 24" fill="var(--coral)"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg>Berth</div><div class="bb c2" style="left:1300px">Wi-Fi</div><div class="bb" style="left:1372px">jeu. 24 déc. 14:05</div></div>`;
+
+function settings(t){
+  const k=1-clamp((t-SET_OUT)/.16);
+  if(k<=0)return'';
+  const [x,y,w,h]=SET,hold=t>=PICK,found=t>=FOUND,open=t>=OPEN&&t<PICK;
+  const o=open?pop((t-OPEN)/.2):0,hov=t>6.95;
+  const drop=open?`<div class="drop" style="left:49px;top:332px;width:620px;opacity:${clamp((t-OPEN)/.12)};transform:scaleY(${.94+.06*o});transform-origin:50% 0">${['Explorateur de fichiers','Hold','Total Commander','Personnalisé'].map((n,i)=>`<div class="${(hov?i===1:i===0)?'hov':''}">${n}</div>`).join('')}</div>`:'';
+  return `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;opacity:${k};transform:scale(${.96+.04*k})">
+  <div class="wt">Réglages${BTNS}</div><div class="sm"><h1>Dock</h1><p>Écrans, taille, espacement, loupe et gestionnaire de fichiers.</p>
+  <div class="grp"><div class="r"><div class="sw"><span>Taille</span><span class="c2">100 %</span></div><div class="rng"><i></i></div></div>
+  <div class="r sw"><span>Loupe au survol</span><span class="tg"></span></div></div>
+  <div class="grp"><div class="r">Gestionnaire de fichiers<div class="fld${open?' on':''}">${hold?'Hold':'Explorateur de fichiers'}${DOWN}</div></div>
+  <div class="r sw"><span>Afficher dans le dock</span><span class="tg"></span></div>
+  ${hold?`<div class="r" style="opacity:${clamp((t-PICK)/.2)}">Programme<div class="fld${found&&t<FOUND+1.2?' on':''}"><span style="opacity:${clamp((t-FOUND)/.25)}">C:\\Users\\lea\\AppData\\Local\\Hold\\hold.exe</span></div></div>`:''}</div></div>${drop}</div>`;
+}
+
+const DOCS=[['..',0,'<HAUT>',''],['Comptabilité',0,'<DOSSIER>','22/12/2026 09:12'],['Factures',0,'<DOSSIER>','18/12/2026 16:40'],['Voyages',0,'<DOSSIER>','02/11/2026 20:05'],['Budget 2027','xlsx','48,2 Ko','21/12/2026 11:30'],['Lettre','docx','19,4 Ko','14/12/2026 08:51'],['Rapport de stage','docx','312,0 Ko','30/06/2026 17:22']];
+const COMPTA=[['..',0,'<HAUT>',''],['Archives',0,'<DOSSIER>','04/01/2026 10:00'],['bilan-2025','xlsx','86,1 Ko','12/02/2026 14:18'],['budget-prévisionnel','xlsx','54,7 Ko','09/12/2026 09:47'],['notes-de-frais','ods','23,5 Ko','20/12/2026 18:03'],['rapport-annuel-2026','pdf','1,8 Mo','22/12/2026 09:12'],['relevés-novembre','csv','9,3 Ko','01/12/2026 07:30']];
+function hold(t){
+  if(t<HOLD_IN)return'';
+  const k=pop((t-HOLD_IN)/.3),o=clamp((t-HOLD_IN)/.15),[x,y,w,h]=HOLD,two=t>=SHOWN;
+  const rows=two?COMPTA:DOCS,cur=two?5:0,tk=ease((t-SHOWN)/.25);
+  const tab=(n,on,st='')=>`<span class="tab${on?' cur':''}" style="${st}">${n}${on?'<span class="c2">×</span>':''}</span>`;
+  return `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;opacity:${o};transform:scale(${.96+.04*k})">
+  <div class="ht">${LOGO(18,'var(--coral)')}<b style="font-weight:600">Fichiers</b><span class="hs">${GLASS(14)}Rechercher dans ce dossier</span><span class="wt" style="all:unset;margin-left:auto;display:flex;gap:26px;color:var(--ink2)"><span>–</span><span>□</span><span>×</span></span></div>
+  <div class="tabs">${tab('Documents',!two)}${two?tab('Comptabilité',true,`max-width:${lerp(20,170,tk)}px;opacity:${tk}`):''}<span class="c2" style="padding:0 8px">+</span></div>
+  <div class="pl"><span>‹</span><span>›</span><span>↑</span><span><b>C:</b> \\Users\\lea\\${two?'Documents\\<b>Comptabilité</b>':'<b>Documents</b>'}\\*.*</span><span style="margin-left:auto">214,6 Go libres sur 476,0 Go</span></div>
+  <div class="hrow hd"><span style="color:var(--ink)">Nom ↑</span><span>Ext.</span><span>Taille</span><span>Modifié</span></div>
+  ${rows.map(([n,e,s,d],i)=>`<div class="hrow${i===cur?' cur':''}"><span class="nm">${e?FILE():FOLDER()}${n}</span><span class="c2">${e||''}</span><span>${s.replace('<','&lt;').replace('>','&gt;')}</span><span class="c2">${d}</span></div>`).join('')}
+  <div class="st">${two?'1 dossier · 5 fichiers, 2,0 Mo':'3 dossiers · 3 fichiers, 379,6 Ko'}</div></div>`;
+}
+
+function search(t){
+  if(t<ASK||t>=PRESS+.3)return'';
+  const k=t<PRESS+.12?pop((t-ASK)/.2):1-clamp((t-PRESS-.12)/.14),o=t<PRESS+.12?clamp((t-ASK)/.12):k;
+  const word='rapport',n=Math.round(clamp((t-TYPE[0])/(TYPE[1]-TYPE[0]))*word.length);
+  const it=(a,p,c)=>`<div class="si${c?' cur':''}">${FILE(18)}<span>${a}</span><span class="p">${p}</span></div>`;
+  const list=t>=LIST?`<div class="sr" style="opacity:${clamp((t-LIST)/.15)}"><div class="h">Fichiers</div>${it('rapport-annuel-2026.pdf','C:\\Users\\lea\\Documents\\Comptabilité',true)}${it('Rapport de stage.docx','C:\\Users\\lea\\Documents')}${it('rapport-réunion-novembre.md','C:\\Users\\lea\\Desktop')}</div>`:'';
+  const caret=t>TYPE[1]&&(t*1.6%1)>.5?'transparent':'var(--coral)';
+  return `<div class="sc" style="opacity:${o};transform:scale(${.96+.04*k})"><div class="sq">${GLASS(20)}<span>${n?word.slice(0,n):''}<span style="border-left:2px solid ${caret};margin-left:1px"></span>${n?'':'<span class="c2"> Rechercher</span>'}</span></div>${list}</div>`;
+}
+
+function dock(t){
+  const isHold=t>=PICK,k=isHold?pop((t-PICK)/.42):1,press=t>DOCK-.08&&t<DOCK+.12?.92:1;
+  const icons=['#3c7dd9','#7a5cc4','#4f9b6a','#d9a13c'].map(x=>`<i style="background:${x}"></i>`).join('');
+  return `<div class="dockw"><div class="shell"><span class="fs" style="background:${isHold?'#191612':'#2f4a6b'};transform:scale(${(.8+.2*k)*press})">${isHold?LOGO(28,'var(--coral)'):FOLDER(28,'#e9c46a')}${t>HOLD_IN?'<u></u>':''}</span><span class="vsep"></span>${icons}</div></div>`;
+}
+
+function caption(t){
+  return [[3.5,7.4,"Dans les réglages du dock, choisis Hold."],
+          [7.4,10.6,"Berth trouve le programme tout seul."],
+          [10.6,14.9,"La case Fichiers du dock ouvre Hold."],
+          [15,18.7,"Dans la recherche, choisis un fichier…"],
+          [18.9,24.9,"Un nouvel onglet, le curseur sur le fichier."]]
+    .map(([a,b,s])=>{const o=fade(t,a+.1,b-.05,.35);return o>0?`<div class="caption" style="opacity:${o}"><span>${s}</span></div>`:'';}).join('');
+}
+function keys(t){
+  const o=fade(t,17,PRESS+.45,.3);
+  return o>0?`<div class="keys${t>PRESS-.12&&t<PRESS+.18?' dn':''}" style="opacity:${o}"><kbd>Ctrl</kbd><kbd>Entrée</kbd></div>`:'';
+}
+const ring=(t,at,p)=>{const k=(t-at)/.4;if(k<0||k>1)return'';const r=8+18*k;return`<span class="ring" style="left:${p[0]-r}px;top:${p[1]-r}px;width:${2*r}px;height:${2*r}px;opacity:${1-k}"></span>`;};
+
+// The pointer, as a desk point: it rides the camera.
+function pointer(t){
+  if(t<6.6)return mix(REST,SELECT,span(t,5,5.85));
+  if(t<10.4)return mix(SELECT,ITEM,span(t,6.6,7.1));
+  if(t<12.8)return mix(ITEM,SLOT,span(t,10.9,11.8));
+  return mix(SLOT,[1400,790],span(t,12.8,13.8));
+}
+
+function render(t){
+  const s=document.getElementById('screen');
+  if(t<TITLE){
+    s.innerHTML=`<div class="title" style="opacity:${fade(t,0,TITLE,.6)};transform:translateY(${(1-span(t,0,.9))*12}px)">${LOGO(72,'var(--coral)')}<small>Nouveau dans Berth 0.24.0</small><h1>Hold, ton gestionnaire<br>de fichiers</h1><p>Depuis le dock et depuis la recherche.</p></div>`;
+    return;
+  }
+  const o=Math.min(clamp((t-TITLE)/.5),clamp((DURATION-t)/(DURATION-END)));
+  const c=camera(t),p=toVideo(c,pointer(t));
+  const fx=ring(t,OPEN-.05,toVideo(c,SELECT))+ring(t,PICK-.05,toVideo(c,ITEM))+ring(t,DOCK-.05,toVideo(c,SLOT))
+    +`<svg class="cursor" viewBox="0 0 24 24" style="left:${p[0]-3}px;top:${p[1]-2}px"><path d="M3 2l7 19 2.6-7.6L20 11z" fill="#fff" stroke="#14090C" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+  s.innerHTML=`<div class="stage" style="opacity:${o}"><div class="desk" style="transform:translate(${c[1]}px,${c[2]}px) scale(${c[0]})">${bar()}${settings(t)}${hold(t)}${search(t)}${dock(t)}</div>${keys(t)}${caption(t)}<div style="position:absolute;inset:0;z-index:9">${fx}</div></div>`;
+}
+window.render=render;window.DURATION=DURATION;
+render(Number(new URLSearchParams(location.search).get('t')??21));
+</script>
+</body></html>
