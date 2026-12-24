@@ -69,7 +69,7 @@ Le cœur calcule déjà la visibilité de chaque dock (`dock_layout.rs`, `dock_p
 
 Maquette `docs/mockups/berth-dock-attention.html`, option D choisie par le propriétaire parmi quatre (point qui pulse, rebond, halo, pastille).
 
-- Disque de 10 px au coin haut droit de l'icône (décalé de 4 px vers l'extérieur), au-dessus de l'icône, liseré de 2 px à la couleur de la carte du dock pour la détacher de l'icône.
+- Disque de 10 px au coin haut droit de l'icône (décalé de 4 px vers l'extérieur), au-dessus de l'icône, sans liseré (retiré le 2026-12-24 à la demande du propriétaire).
 - Couleur : l'accent, `var(--at-coral)`, qui suit le réglage « Couleur d'accent » (Corail par défaut ; décision du propriétaire : « la couleur primaire de Berth », pas un corail fixe).
 - Mouvement `full` : elle grossit de 35 % et revient, toutes les 1,1 s, en boucle. `reduced` et `none` : fixe (c'est un mouvement, pas un fondu ; règle de `lib/motion.ts`).
 - Elle suit la loupe : elle reste au coin de l'icône agrandie.

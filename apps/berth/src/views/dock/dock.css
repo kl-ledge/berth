@@ -66,7 +66,7 @@
 }
 
 /* A window of the app asks for attention: a disc in the accent on the icon's top-right
-   corner, 4 px outward, ringed with the card so it reads on any icon. It beats only under
+   corner, 4 px outward, with no ring around it. It beats only under
    data-motion="full"; it stays still otherwise. */
 .dk .badge {
   position: absolute;
@@ -76,7 +76,6 @@
   height: 10px;
   border-radius: 50%;
   background: var(--at-coral);
-  box-shadow: 0 0 0 2px var(--at-card);
   pointer-events: none;
 }
 
