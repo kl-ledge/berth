@@ -49,6 +49,7 @@ test("the dock's attention badge wears the accent and beats only with full motio
   const badge = ruleBody(dock, ".dk .badge");
   expect(badge).toContain("background: var(--at-coral)");
   expect(badge).not.toContain("animation");
+  expect(badge).not.toContain("box-shadow");
   expect(ruleBody(dock, '[data-motion="full"] .dk .badge')).toContain("animation: dk-badge 1.1s ease-in-out infinite");
   expect(dock.match(/animation:\s*dk-badge/g)).toHaveLength(1);
 });
