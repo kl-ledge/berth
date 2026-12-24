@@ -2,6 +2,16 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.24.0 - 2026-12-24
+
+### Features
+
+- Hold as a file manager: the dock's Files slot opens it, and the search shows a file in its folder there; needs Hold 0.7.0 or later (#163)
+
+### Other
+
+- what's new for v0.24.0 (#164)
+
 ## 0.23.1 - 2026-12-24
 
 ### Fixes
