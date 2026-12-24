@@ -92,7 +92,7 @@ These boundaries are already how the code is split. Do not blur them.
 4. `berth-core` must stay free of Windows, Tauri, and the network. It is tested on Linux.
 5. A Tauri command validates, calls the core (usually `app::intent`), and returns. No layout or policy inside the command.
 6. One file, one job. Split around 300 lines. `crates/berth-shell/src/guard/marker.rs` (336) and `crates/berth-core/src/core/tests.rs` (395) are already over that; do not split them in an unrelated change.
-7. Settings are a versioned schema (`SETTINGS_VERSION`, currently 19) with `settings::migrate`. A newer file is left untouched. A corrupt file is renamed aside, not overwritten in place.
+7. Settings are a versioned schema (`SETTINGS_VERSION`, currently 20) with `settings::migrate`. A newer file is left untouched. A corrupt file is renamed aside, not overwritten in place.
 8. Windows must not be left without a taskbar. Lot 1 does not hide the native taskbar: `RestoreAction` is empty on purpose (`guard/marker.rs` says lot 2 adds it). Do not hide or cover it unless the guard restores it on clean exit, on crash, and at the next start. That behavior is not a setting.
 9. No `SetWindowRgn` on a Berth window. A tile is an ordinary top-level window held at the bottom of the z-order, never a child of the desktop. It has to survive Win+D. See ADR 0001 and 0002.
 10. `berth-trial` and `quai-spike` are not in this repo. Do not copy prototype code in. Read what the spec and ADRs already recorded.

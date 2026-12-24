@@ -193,10 +193,10 @@ test("the fixture carries the file manager and the Files slot", () => {
 
 test("isSnapshot accepts every file manager and rejects an incomplete one", () => {
   const custom = { kind: "custom", name: "FM", exe: "x", openArgs: "{path}", revealArgs: "{path}" };
-  for (const fileManager of [{ kind: "explorer" }, { kind: "totalCommander", exe: "tc.exe" }, custom]) {
+  for (const fileManager of [{ kind: "explorer" }, { kind: "totalCommander", exe: "tc.exe" }, { kind: "hold", exe: "hold.exe" }, custom]) {
     expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, fileManager } })).toBe(true);
   }
-  for (const fileManager of [{ kind: "custom", exe: "x" }, { kind: "totalCommander" }, { kind: "other" }, null]) {
+  for (const fileManager of [{ kind: "custom", exe: "x" }, { kind: "totalCommander" }, { kind: "hold" }, { kind: "other" }, null]) {
     expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, fileManager } })).toBe(false);
   }
   expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, filesInDock: "yes" } })).toBe(false);

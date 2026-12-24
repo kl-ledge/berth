@@ -285,6 +285,11 @@ fn set_file_manager_cleans_the_program_path() {
     })
     .unwrap();
     assert_eq!(c.file_manager(), &tc());
+    c.set_file_manager(FileManager::Hold {
+        exe: padded.clone(),
+    })
+    .unwrap();
+    assert_eq!(c.file_manager(), &FileManager::Hold { exe: TC.into() });
     let custom = FileManager::Custom {
         name: "X".into(),
         exe: padded,
@@ -302,6 +307,8 @@ fn set_file_manager_refuses_an_empty_program() {
     c.set_file_manager(tc()).unwrap();
     let empty_tc = FileManager::TotalCommander { exe: " ".into() };
     assert_eq!(c.set_file_manager(empty_tc), Err(Refusal::EmptyProgram));
+    let empty_hold = FileManager::Hold { exe: "\"\"".into() };
+    assert_eq!(c.set_file_manager(empty_hold), Err(Refusal::EmptyProgram));
     let empty_custom = FileManager::Custom {
         name: String::new(),
         exe: String::new(),

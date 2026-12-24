@@ -133,6 +133,7 @@ export interface SettingsView {
 export type FileManager =
   | { kind: "explorer" }
   | { kind: "totalCommander"; exe: string }
+  | { kind: "hold"; exe: string }
   | { kind: "custom"; name: string; exe: string; openArgs: string; revealArgs: string };
 
 /** A point on the Earth, in degrees. */

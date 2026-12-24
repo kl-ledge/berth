@@ -173,6 +173,7 @@ fn main() {
             commands::files::set_files_in_dock,
             commands::files::file_program_exists,
             commands::files::detect_total_commander,
+            commands::files::detect_hold,
             commands::links::open_web_link,
             commands::placement::set_window_gap,
             commands::aircraft::set_aircraft,

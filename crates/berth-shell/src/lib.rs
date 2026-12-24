@@ -72,6 +72,8 @@ mod held;
 #[cfg(windows)]
 mod hidden_window;
 #[cfg(windows)]
+mod hold;
+#[cfg(windows)]
 mod hotkey;
 #[cfg(windows)]
 mod image;
@@ -105,6 +107,8 @@ mod paths;
 mod plate;
 #[cfg(windows)]
 mod process;
+#[cfg(windows)]
+mod registry;
 #[cfg(windows)]
 mod remote_app;
 #[cfg(windows)]
@@ -195,6 +199,8 @@ pub use guard::marker::{
 pub use guard::{restore, run_guard, spawn_guard, GUARD_ARG};
 #[cfg(windows)]
 pub use held::{in_move_size, under_pointer};
+#[cfg(windows)]
+pub use hold::hold_exe;
 #[cfg(windows)]
 pub use hotkey::{Hotkey, HotkeyError};
 #[cfg(windows)]
