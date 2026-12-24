@@ -2,6 +2,12 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.23.1 - 2026-12-24
+
+### Fixes
+
+- remove the ring around the dock's attention badge (#161)
+
 ## 0.23.0 - 2026-12-23
 
 ### Features
