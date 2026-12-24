@@ -8,6 +8,9 @@ import { send } from "./send";
 
 type Choice = FileManager["kind"];
 
+/** How to find the program of the managers Berth knows. */
+const DETECT = { hold: () => intents.detectHold(), totalCommander: () => intents.detectTotalCommander() };
+
 const DEFAULT_OPEN_ARGS = '"{chemin}"';
 
 interface Drafts {
@@ -19,7 +22,7 @@ interface Drafts {
 
 function draftsOf(manager: FileManager): Drafts {
   if (manager.kind === "custom") return manager;
-  return { name: "", exe: manager.kind === "totalCommander" ? manager.exe : "", openArgs: DEFAULT_OPEN_ARGS, revealArgs: "" };
+  return { name: "", exe: manager.kind === "explorer" ? "" : manager.exe, openArgs: DEFAULT_OPEN_ARGS, revealArgs: "" };
 }
 
 function Field(props: {
@@ -100,7 +103,7 @@ export function FileManagerGroup({ settings }: { settings: SettingsView }) {
   const submit = (kind: Choice, next: Drafts) => {
     if (kind === "explorer") return send("set_file_manager", intents.setFileManager({ kind }));
     if (!next.exe.trim()) return;
-    const manager: FileManager = kind === "totalCommander" ? { kind, exe: next.exe } : { kind, ...next };
+    const manager: FileManager = kind === "custom" ? { kind, ...next } : { kind, exe: next.exe };
     send("set_file_manager", intents.setFileManager(manager));
     check(next.exe, kind);
   };
@@ -109,8 +112,7 @@ export function FileManagerGroup({ settings }: { settings: SettingsView }) {
     setChoice(kind);
     if (kind === "explorer") return submit(kind, drafts);
     if (kind === "custom") return;
-    intents
-      .detectTotalCommander()
+    DETECT[kind]()
       .then((exe) => {
         if (turn !== detections.current) return;
         if (exe === null) {
@@ -120,7 +122,7 @@ export function FileManagerGroup({ settings }: { settings: SettingsView }) {
         setDrafts((current) => ({ ...current, exe }));
         submit(kind, { ...drafts, exe });
       })
-      .catch((error: unknown) => console.error("detect_total_commander failed", error));
+      .catch((error: unknown) => console.error(`detecting ${kind} failed`, error));
   };
   const edit = (change: Partial<Drafts>) => setDrafts({ ...drafts, ...change });
   const commit = () => submit(choice, drafts);
@@ -131,6 +133,7 @@ export function FileManagerGroup({ settings }: { settings: SettingsView }) {
         <label htmlFor={selectId}>Gestionnaire de fichiers</label>
         <select id={selectId} className="berth-field berth-field-gap" value={choice} onChange={(event) => choose(event.target.value as Choice)}>
           <option value="explorer">Explorateur de fichiers</option>
+          <option value="hold">Hold</option>
           <option value="totalCommander">Total Commander</option>
           <option value="custom">Personnalisé</option>
         </select>

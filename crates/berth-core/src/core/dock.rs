@@ -167,7 +167,9 @@ impl Core {
     pub fn set_file_manager(&mut self, mut manager: FileManager) -> Result<(), Refusal> {
         match &mut manager {
             FileManager::Explorer => {}
-            FileManager::TotalCommander { exe } | FileManager::Custom { exe, .. } => {
+            FileManager::TotalCommander { exe }
+            | FileManager::Hold { exe }
+            | FileManager::Custom { exe, .. } => {
                 *exe = clean_program(exe);
                 if exe.is_empty() {
                     return Err(Refusal::EmptyProgram);

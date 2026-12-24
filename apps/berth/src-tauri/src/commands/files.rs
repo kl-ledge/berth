@@ -60,6 +60,17 @@ pub async fn detect_total_commander() -> Option<String> {
         })
 }
 
+/// Hold's executable when it is installed.
+#[tauri::command]
+pub async fn detect_hold() -> Option<String> {
+    tauri::async_runtime::spawn_blocking(berth_shell::hold_exe)
+        .await
+        .unwrap_or_else(|e| {
+            log::line(&format!("hold: {e}"));
+            None
+        })
+}
+
 /// Whether `path`, cleaned as the core stores a program path, names a file.
 fn program_exists(path: &str) -> bool {
     Path::new(path.trim().trim_matches('"').trim()).is_file()

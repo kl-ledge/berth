@@ -31,6 +31,12 @@ pub enum FileManager {
         /// Path of its executable.
         exe: String,
     },
+    /// Hold.
+    #[serde(rename_all = "camelCase")]
+    Hold {
+        /// Path of its executable.
+        exe: String,
+    },
     /// Any other program, with its own arguments.
     #[serde(rename_all = "camelCase")]
     Custom {
@@ -81,7 +87,9 @@ impl FileManager {
     pub fn exe(&self) -> &str {
         match self {
             FileManager::Explorer => EXPLORER_EXE,
-            FileManager::TotalCommander { exe } | FileManager::Custom { exe, .. } => exe,
+            FileManager::TotalCommander { exe }
+            | FileManager::Hold { exe }
+            | FileManager::Custom { exe, .. } => exe,
         }
     }
 
@@ -95,6 +103,7 @@ impl FileManager {
         match self {
             FileManager::Explorer => "Explorateur de fichiers".into(),
             FileManager::TotalCommander { .. } => "Total Commander".into(),
+            FileManager::Hold { .. } => "Hold".into(),
             FileManager::Custom { name, exe, .. } => {
                 let name = name.trim();
                 if name.is_empty() {
@@ -127,7 +136,7 @@ impl FileManager {
     pub fn command(&self, action: FileAction<'_>) -> Result<Command, CommandError> {
         let exe = match self {
             FileManager::Explorer => EXPLORER_COMMAND,
-            FileManager::TotalCommander { exe } | FileManager::Custom { exe, .. } => exe,
+            _ => self.exe(),
         }
         .to_owned();
         let parameters = match action {
@@ -135,7 +144,8 @@ impl FileManager {
             FileAction::OpenFolder(path) => {
                 let path = clean(path)?;
                 Some(match self {
-                    FileManager::Explorer => format!(r#""{path}""#),
+                    // Hold takes a folder alone as a tab of its window, `D:` as `D:\`.
+                    FileManager::Explorer | FileManager::Hold { .. } => format!(r#""{path}""#),
                     FileManager::TotalCommander { .. } => total_commander(path),
                     FileManager::Custom { open_args, .. } => template(open_args, path),
                 })
@@ -150,6 +160,7 @@ impl FileManager {
                     FileManager::Explorer => format!(r#"/select,"{path}""#),
                     // /L= puts the path in the left panel; given a file, the cursor lands on it.
                     FileManager::TotalCommander { .. } => total_commander(path),
+                    FileManager::Hold { .. } => format!(r#"--select "{path}""#),
                     FileManager::Custom {
                         open_args,
                         reveal_args,
@@ -291,6 +302,28 @@ mod tests {
             params(&m, FileAction::Reveal(r"C:\d\f.txt")),
             r#"/O /T /L="C:\d\f.txt""#
         );
+    }
+
+    #[test]
+    fn hold_commands() {
+        let m = FileManager::Hold {
+            exe: r"C:\h\hold.exe".into(),
+        };
+        assert_eq!(m.name(), "Hold");
+        assert_eq!(
+            m.command(FileAction::Launch).unwrap(),
+            Command {
+                exe: r"C:\h\hold.exe".into(),
+                parameters: None
+            }
+        );
+        assert_eq!(params(&m, FileAction::OpenFolder(r"C:\a b")), r#""C:\a b""#);
+        assert_eq!(
+            params(&m, FileAction::Reveal(r"C:\a b\f,1.txt")),
+            r#"--select "C:\a b\f,1.txt""#
+        );
+        // Hold reads a drive alone as its root.
+        assert_eq!(params(&m, FileAction::OpenFolder(r"D:\")), r#""D:""#);
     }
 
     #[test]

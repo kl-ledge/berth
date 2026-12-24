@@ -35,7 +35,9 @@ use crate::SETTINGS_VERSION;
 ///   free colour, holding their light shade ([`accent_from_retired`]);
 /// - 16 → 17: the Mercedes me widget (`mercedes`: no account, no car, signed out);
 /// - 17 → 18: the last « Quoi de neuf » seen (`lastSeenVersion`, absent: before the window existed);
-/// - 18 → 19: which open apps each dock shows (`dockApps`, all of them).
+/// - 18 → 19: which open apps each dock shows (`dockApps`, all of them);
+/// - 19 → 20: Hold among the file managers (`fileManager`, kind `hold`: a Berth that does not
+///   know it leaves the file alone).
 ///
 /// # Errors
 ///
@@ -373,6 +375,42 @@ mod tests {
         .unwrap();
         assert_eq!(s.dock, vec![DockEntry::Files]);
         assert_eq!(s.dock_screens, crate::dock::DockScreens::All);
+    }
+
+    #[test]
+    fn v19_document_is_left_as_is() {
+        let tc = serde_json::json!({"kind":"totalCommander","exe":"C:\\tc\\TOTALCMD64.EXE"});
+        let s = migrate(serde_json::json!({"version":19,"fileManager":tc}), 19).unwrap();
+        assert_eq!(s.version, SETTINGS_VERSION);
+        assert_eq!(
+            s.file_manager,
+            FileManager::TotalCommander {
+                exe: "C:\\tc\\TOTALCMD64.EXE".into()
+            }
+        );
+    }
+
+    #[test]
+    fn v20_reads_hold() {
+        let s = migrate(
+            serde_json::json!({"version":20,"fileManager":hold_json()}),
+            20,
+        )
+        .unwrap();
+        assert_eq!(
+            s.file_manager,
+            FileManager::Hold {
+                exe: "C:\\h\\hold.exe".into()
+            }
+        );
+        assert_eq!(
+            serde_json::to_value(&s).unwrap()["fileManager"],
+            hold_json()
+        );
+    }
+
+    fn hold_json() -> serde_json::Value {
+        serde_json::json!({"kind":"hold","exe":"C:\\h\\hold.exe"})
     }
 
     #[test]

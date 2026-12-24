@@ -383,6 +383,8 @@ export const intents = {
   fileProgramExists: (path: string) => invoke<boolean>("file_program_exists", { path }),
   /** The path of Total Commander when it is installed, else `null`. */
   detectTotalCommander: () => invoke<string | null>("detect_total_commander"),
+  /** The path of Hold when it is installed, else `null`. */
+  detectHold: () => invoke<string | null>("detect_hold"),
   /** Sets the margin around windows placed by Berth in pixels; the core clamps it to 0..24. */
   setWindowGap: (gap: number) => invoke<void>("set_window_gap", { gap }),
   /** Sets whether the aircraft widget follows the weather place, the house's position and the radius in km. */

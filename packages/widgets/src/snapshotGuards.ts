@@ -115,6 +115,7 @@ function isFileManager(value: unknown): boolean {
     case "explorer":
       return true;
     case "totalCommander":
+    case "hold":
       return typeof value.exe === "string";
     case "custom":
       return (

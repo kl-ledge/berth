@@ -30,6 +30,7 @@
     "allow-set-files-in-dock",
     "allow-file-program-exists",
     "allow-detect-total-commander",
+    "allow-detect-hold",
     "allow-open-web-link"
   ]
 }

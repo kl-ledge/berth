@@ -80,6 +80,49 @@ test("Total Commander not found leaves the program empty and Explorer stored", a
   expect(program().value).toBe("");
 });
 
+const HOLD = "C:\\h\\hold.exe";
+
+test("choosing Hold fills the detected program", async () => {
+  answer({ detect_hold: HOLD, file_program_exists: true });
+  render(<Dock settings={settingsWith({ fileManager: { kind: "explorer" } })} />);
+  fireEvent.change(manager(), { target: { value: "hold" } });
+  await flush();
+  expect(callsTo("set_file_manager")).toEqual([{ manager: { kind: "hold", exe: HOLD } }]);
+  expect(callsTo("detect_total_commander")).toEqual([]);
+});
+
+test("Hold not found leaves the program empty and Explorer stored", async () => {
+  answer({ detect_hold: null });
+  render(<Dock settings={settingsWith({ fileManager: { kind: "explorer" } })} />);
+  fireEvent.change(manager(), { target: { value: "hold" } });
+  await flush();
+  expect(callsTo("set_file_manager")).toEqual([]);
+  expect(program().value).toBe("");
+});
+
+test("a stored Hold shows its program", async () => {
+  answer({ file_program_exists: true });
+  render(<Dock settings={settingsWith({ fileManager: { kind: "hold", exe: HOLD } })} />);
+  await flush();
+  expect(program().value).toBe(HOLD);
+});
+
+test("a late Hold detection is ignored once Total Commander is chosen", async () => {
+  let resolveHold: (exe: string) => void = () => undefined;
+  invoke.mockImplementation((name: string) => {
+    if (name === "detect_hold") return new Promise((resolve) => (resolveHold = resolve));
+    return Promise.resolve(name === "detect_total_commander" ? TC : undefined);
+  });
+  render(<Dock settings={settingsWith({ fileManager: { kind: "explorer" } })} />);
+  fireEvent.change(manager(), { target: { value: "hold" } });
+  fireEvent.change(manager(), { target: { value: "totalCommander" } });
+  await flush();
+  resolveHold(HOLD);
+  await flush();
+  expect(callsTo("set_file_manager")).toEqual([{ manager: { kind: "totalCommander", exe: TC } }]);
+  expect(program().value).toBe(TC);
+});
+
 test("a custom manager is sent once its program is filled", async () => {
   answer({ file_program_exists: true });
   render(<Dock settings={settingsWith({ fileManager: { kind: "explorer" } })} />);

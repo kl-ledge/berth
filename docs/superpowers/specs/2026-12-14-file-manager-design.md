@@ -58,9 +58,12 @@ Nouveau champ de `Settings`, version 10 (la 9 a été prise par `dockScreens`, #
 ```json
 "fileManager": { "kind": "explorer" }
 "fileManager": { "kind": "totalCommander", "exe": "C:\\Program Files\\totalcmd\\TOTALCMD64.EXE" }
+"fileManager": { "kind": "hold", "exe": "C:\\Users\\moi\\AppData\\Local\\Hold\\hold.exe" }
 "fileManager": { "kind": "custom", "name": "Directory Opus", "exe": "C:\\…\\dopus.exe",
                  "openArgs": "\"{chemin}\"", "revealArgs": "/select \"{chemin}\"" }
 ```
+
+**Hold, ajouté le 2026-12-24** (réglages version 20 ; spec dans le dépôt de Hold, `docs/specs/2026-12-24-hold-lot-7-design.md`) : ouvrir un dossier passe `"<dossier>"`, le montrer passe `--select "<chemin>"`. Son programme se trouve par `InstallLocation` sous `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hold`, puis dans `%LOCALAPPDATA%\Hold`.
 
 Par défaut `explorer`. Le jeton `{chemin}` est en français parce que l'utilisateur l'écrit lui-même.
 
