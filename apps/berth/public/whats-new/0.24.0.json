@@ -1,0 +1,11 @@
+{
+  "version": "0.24.0",
+  "video": "0.24.0.webm",
+  "poster": 21.5,
+  "features": [
+    {
+      "title": "Hold, ton gestionnaire de fichiers",
+      "text": "Dans Réglages › Dock, choisis Hold comme gestionnaire de fichiers : Berth trouve le programme tout seul. La case Fichiers du dock l'ouvre, et Ctrl Entrée sur un fichier de la recherche le montre dans son dossier. Il faut Hold 0.7.0 ou plus récent."
+    }
+  ]
+}
