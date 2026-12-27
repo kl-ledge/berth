@@ -113,7 +113,7 @@ Pour la tuile, deux dessins ont été montrés : A (jauge horizontale, retenu) e
 La section « Mercedes » de la page Widgets montre l'un de deux groupes (maquette, « Réglages, page Widgets ») :
 
 - **Pas connecté :** « Compte Mercedes me » / « Le même que dans l'app Mercedes. », un champ e-mail, un champ mot de passe, le bouton « Se connecter ». Sous le groupe : « Le mot de passe n'est pas gardé. Seule une clé de connexion reste, dans le Gestionnaire d'identifiants de Windows. Rien n'est envoyé à la voiture. »
-- **Connecté :** une ligne « Compte Mercedes me » avec l'e-mail et le nom de la voiture, et un bouton « Se déconnecter » ; une ligne « Relevé » (« Toutes les 5 minutes, tant qu'une tuile est affichée. ») avec l'âge du dernier relevé, ou « En attente du premier relevé » (« Mercedes ne répond pas » en ambre après un relevé échoué) tant qu'aucun relevé n'a donné de valeurs. Avec plusieurs voitures sur le compte, une ligne « Voiture » pour choisir celle de la tuile.
+- **Connecté :** une ligne « Compte Mercedes me » avec l'e-mail et le nom de la voiture, et un bouton « Se déconnecter » ; une ligne « Relevé » (« Toutes les 5 minutes, tant qu'une tuile est affichée. Pause de 0 h à 6 h 05. ») avec l'âge du dernier relevé, ou « En attente du premier relevé » (« Mercedes ne répond pas » en ambre après un relevé échoué) tant qu'aucun relevé n'a donné de valeurs. Avec plusieurs voitures sur le compte, une ligne « Voiture » pour choisir celle de la tuile.
 
 « Se connecter » appelle une commande avec l'e-mail et le mot de passe. Elle déroule le flux de la table ci-dessus, en tant qu'appareil `mercedes.deviceId` : un UUID créé à la première tentative et gardé dans les réglages (pas un secret, absent du snapshot), envoyé comme cookie `CIAM.DEVICE` de la connexion et comme en-tête `X-Device-Id` de chaque renouvellement, comme le `device_guid` que mbapi2020 garde. Puis elle :
 
@@ -150,11 +150,14 @@ Tant qu'une tuile `mercedes` existe et qu'un jeton est gardé :
 
 Un relevé est aussi lancé dès qu'une tuile apparaît, si le dernier date de plus de 5 minutes.
 
+Pause de nuit : aucun relevé de 0 h à 6 h 05, heure locale, pour que Mercedes remette son compte d'heures à zéro chaque jour (voir « Échecs », 429). La tuile garde le dernier relevé et son âge. Seuls passent le premier relevé après une nouvelle connexion au compte et un clic sur le préchauffage.
+
 Échecs :
 
 - renouvellement refusé (401, 403, ou 400 dont l'erreur OAuth `error` vaut `invalid_grant`) : effacer le secret, publier l'état `reauth` et l'écrire dans le cache avec les dernières valeurs, pour qu'après un redémarrage la tuile montre toujours « Reconnecte-toi » et non « Pas connecté » ; plus de relevé jusqu'à une nouvelle connexion. La page des réglages montre alors le formulaire de connexion, l'e-mail déjà rempli, avec au-dessus, en ambre : « Mercedes a refusé la connexion enregistrée. Reconnecte-toi. » (choix du rédacteur) ;
 - autre 400 du renouvellement (`invalid_request`, `invalid_client`, corps illisible) : ce n'est pas le jeton qui est refusé ; garder le secret et traiter comme une panne passagère (ci-dessous). Pour toute réponse 4xx du renouvellement, le journal note le code `error`, filtré (lettres minuscules et `_` seulement, 40 caractères au plus, sinon « unreadable »), jamais `error_description` ;
-- 429 : doubler l'attente, jusqu'à 60 minutes, puis revenir à 5 minutes après un succès ;
+- 429 sur la WebSocket : aucun relevé pendant 6 h 05. Mercedes refuse une connexion de compte qui a ouvert la WebSocket pendant 18 heures d'horloge différentes, et n'oublie qu'après 6 h sans connexion (README de mbapi2020 ; constaté deux fois dans le journal du propriétaire, du 19 au 27 décembre 2026). Réessayer plus tôt entretient le refus. Un clic sur le préchauffage passe quand même ; refusé, il relance les 6 h 05. Une nouvelle connexion au compte lève l'attente ;
+- 429 sur une autre requête (renouvellement du jeton) : doubler l'attente, jusqu'à 60 minutes, puis revenir à 5 minutes après un succès ;
 - réseau (le journal dit `timeout`, `connect` ou `network`), délai dépassé, message illisible : garder le dernier relevé, réessayer au tour suivant sans changer l'attente en cours (5 minutes, ou celle qu'un 429 a doublée : seul un succès la ramène à 5 minutes) ; journal masqué.
 
 La version de l'app envoyée dans les en-têtes est 1.73.0 par défaut. Au premier relevé de chaque démarrage, lire `/v1/config` : si `forceUpdate.status` vaut `FORCE` ou `INFORM_ALWAYS`, prendre la version publiée sur l'App Store comme le fait mbapi2020 (`AppVersionManager`). Sans cela, Mercedes peut refuser une version trop ancienne. Seule une réponse fixe la version pour le reste du démarrage : tant que `/v1/config` (ou l'App Store, quand il le faut) ne répond pas, Berth envoie 1.73.0 et redemande au relevé suivant, une fois par minute au plus.

@@ -81,7 +81,7 @@ test("shows_refused_warning", () => {
 test("shows_account_when_active", () => {
   const { container } = show(active, { state: "ready", car: "EQA 250+", measuredAt: Date.now() - 2 * 60_000 });
   expect(screen.getByText("prenom@exemple.be · EQA 250+")).toBeTruthy();
-  expect(screen.getByText("Toutes les 5 minutes, tant qu'une tuile est affichée.")).toBeTruthy();
+  expect(screen.getByText("Toutes les 5 minutes, tant qu'une tuile est affichée. Pause de 0 h à 6 h 05.")).toBeTruthy();
   expect(screen.getByText("il y a 2 min")).toBeTruthy();
   expect(screen.queryByLabelText("Mot de passe")).toBeNull();
   expect(container.querySelectorAll(".berth-group")).toHaveLength(1);
