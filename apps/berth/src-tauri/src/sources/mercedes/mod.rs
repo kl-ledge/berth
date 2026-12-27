@@ -3,8 +3,9 @@
 //! preheat command on a click.
 //!
 //! The pace is `berth_core::mercedes::schedule` (5 minutes, doubled on 429 up
-//! to an hour). The last view is cached on disk (`cache.rs`) and shown at
-//! start; a refused login turns it into « Reconnecte-toi », cached as well,
+//! to an hour; nothing from midnight to 06:05, nor for 6 h 05 after the
+//! websocket answered 429, but for the first reading of a new sign-in). The
+//! last view is cached on disk (`cache.rs`) and shown at start; a refused login turns it into « Reconnecte-toi », cached as well,
 //! and reading stops until [`signed_in`] hands over a new sign-in's access
 //! token. A sign-out ([`wake`]) deletes the cache. The HTTP client is the
 //! app's one [`MercedesHttp`] (Tauri state), shared with the sign-in, and the
@@ -177,6 +178,15 @@ impl MercedesSource {
         self.link().forget_all();
     }
 
+    /// How long a reading due now must still wait, logged when it must.
+    fn held(&self) -> Option<Duration> {
+        let since_midnight = berth_shell::local_time_of_day();
+        let held = self.link().held(Instant::now(), since_midnight)?;
+        let minutes = held.as_secs().div_ceil(60);
+        log::line(&format!("mercedes: reading held -> {minutes} min"));
+        Some(held)
+    }
+
     /// Waits until `until` (forever with `None`), the end of the wait being
     /// what the loop does next. Publishes meanwhile when the preheat state
     /// shown expires.
@@ -262,6 +272,8 @@ impl Source for MercedesSource {
                 loaded = true;
                 self.shown().load(cache::load(&cache::path()));
             }
+            // A new login's first reading goes at once, whatever the hour.
+            let mut first = renewed;
             let mut due = renewed || next.is_none_or(|next| Instant::now() >= next);
             loop {
                 let used = settings(&publisher);
@@ -281,8 +293,13 @@ impl Source for MercedesSource {
                             shown.publish(&publisher, Instant::now());
                         }
                         if due {
-                            delay = next_delay(self.reading(&publisher, car), delay);
-                            next = Some(Instant::now() + delay);
+                            let held = if first { None } else { self.held() };
+                            first = false;
+                            let pause = held.unwrap_or_else(|| {
+                                delay = next_delay(self.reading(&publisher, car), delay);
+                                delay
+                            });
+                            next = Some(Instant::now() + pause);
                         }
                         next
                     }
@@ -292,6 +309,7 @@ impl Source for MercedesSource {
                     Woke::Renew(handed) => {
                         self.link().renew(handed);
                         due = true;
+                        first = true;
                     }
                     Woke::Due => due = true,
                 }

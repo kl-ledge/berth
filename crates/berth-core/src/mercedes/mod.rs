@@ -32,7 +32,7 @@ pub use proxy::{connect_request, connect_status, https_proxy, Proxy};
 pub use push::{
     decode_push, CarUpdate, CommandStatus, Measured, Push, COMMAND_FAILED, COMMAND_FINISHED,
 };
-pub use schedule::{next_delay, Outcome, MAX_BACKOFF, READ_EVERY};
+pub use schedule::{hold, next_delay, night_left, Outcome, MAX_BACKOFF, QUIET, READ_EVERY};
 pub use settings::{CarChoice, MercedesSettings, MercedesSettingsView, Session};
 pub use view::{
     reauth, short_name, unset_view, view, waiting_view, CarState, Charge, MercedesView, Preheat,

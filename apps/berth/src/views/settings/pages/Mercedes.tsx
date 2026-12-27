@@ -121,7 +121,7 @@ function Account({
       <div className="berth-row berth-seg-row">
         <span>
           <span className="berth-row-label">Relevé</span>
-          <span className="berth-row-desc">Toutes les 5 minutes, tant qu'une tuile est affichée.</span>
+          <span className="berth-row-desc">Toutes les 5 minutes, tant qu'une tuile est affichée. Pause de 0 h à 6 h 05.</span>
         </span>
         {data?.state === "waiting" ? (
           <span className="berth-row-desc" style={data.unreachable ? { color: "var(--warning)" } : undefined}>

@@ -9,8 +9,8 @@
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use berth_core::mercedes::{
-    mask_id, reauth, unset_view, view, CarState, MercedesCar, MercedesView, Outcome, Session,
-    ViewContext,
+    hold, mask_id, reauth, unset_view, view, CarState, MercedesCar, MercedesView, Outcome, Session,
+    ViewContext, QUIET,
 };
 use berth_shell::credentials;
 
@@ -61,6 +61,8 @@ pub(super) struct Link {
     /// Whether the car offers preheating, kept once a 2xx said so, per
     /// process and car.
     preheat: Option<(String, bool)>,
+    /// Until when no reading connects, after the websocket answered 429.
+    quiet_until: Option<Instant>,
 }
 
 impl Link {
@@ -72,13 +74,24 @@ impl Link {
 
     /// After a sign-in or a sign-out: the sign-in's access token, used until
     /// it needs renewing, or none (renewed from the refresh token stored now).
+    /// Mercedes counts per login: a new one starts without the silence.
     pub fn renew(&mut self, handed: Option<Access>) {
         self.access = handed;
+        self.quiet_until = None;
     }
 
     /// Forgets everything of the account: after a sign-out.
     pub fn forget_all(&mut self) {
         *self = Link::default();
+    }
+
+    /// How long a reading due at `now`, `since_midnight` on the local clock,
+    /// must still wait: the silence after a 429, or the night's pause.
+    pub fn held(&self, now: Instant, since_midnight: Duration) -> Option<Duration> {
+        let quiet = self
+            .quiet_until
+            .map(|until| until.saturating_duration_since(now));
+        hold(quiet, since_midnight)
     }
 
     /// Whether the preheat capability of the car `fin` is known.
@@ -149,14 +162,18 @@ fn refresh_failure(error: RefreshError) -> Failure {
 }
 
 /// The failure of a websocket error; a refused handshake drops the access
-/// token, renewed at the next try.
+/// token, renewed at the next try, and a 429, to a reading or to a click,
+/// starts the silence again.
 pub(super) fn socket_failure(link: &mut Link, error: &SocketError) -> Failure {
     match error {
         SocketError::Unauthorized => {
             link.access = None;
             Failure::Unavailable
         }
-        SocketError::Throttled => Failure::Throttled,
+        SocketError::Throttled => {
+            link.quiet_until = Some(Instant::now() + QUIET);
+            Failure::Throttled
+        }
         SocketError::Io(_) | SocketError::Timeout => Failure::Unavailable,
     }
 }
@@ -360,6 +377,21 @@ mod tests {
             socket_failure(&mut link, &SocketError::Throttled),
             Failure::Throttled
         );
+    }
+
+    #[test]
+    fn a_throttled_socket_is_left_alone_until_a_new_login() {
+        let noon = Duration::from_secs(12 * 3600);
+        let mut link = Link::default();
+        assert_eq!(link.held(Instant::now(), noon), None);
+        socket_failure(&mut link, &SocketError::Timeout);
+        assert_eq!(link.held(Instant::now(), noon), None);
+        socket_failure(&mut link, &SocketError::Throttled);
+        let now = Instant::now();
+        assert!(link.held(now, noon).is_some());
+        assert_eq!(link.held(now + QUIET, noon), None);
+        link.renew(None);
+        assert_eq!(link.held(now, noon), None);
     }
 
     #[test]
