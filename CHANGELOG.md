@@ -2,6 +2,12 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.24.1 - 2026-12-27
+
+### Fixes
+
+- keep the Mercedes reading up to date on a PC left on: Berth no longer connects from midnight to 06:05, nor for 6 hours after Mercedes refuses it for connecting too often (#166)
+
 ## 0.24.0 - 2026-12-24
 
 ### Features
