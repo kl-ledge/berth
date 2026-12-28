@@ -41,6 +41,7 @@ function Row(props: { label: string; pct: number | null; hot?: boolean }) {
         <span style={{ ...ink, fontVariantNumeric: "tabular-nums" }}>{pct === null ? LOADING : `${pct} %`}</span>
       </div>
       <div
+        className="berth-track"
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}

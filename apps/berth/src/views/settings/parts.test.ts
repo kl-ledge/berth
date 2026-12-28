@@ -16,6 +16,7 @@ describe("parts", () => {
   it.each([
     ["dock", ["dock"]],
     ["couleur", ["appearance"]],
+    ["sans fond", ["appearance"]],
     ["démarrage", ["general"]],
     ["demarrage", ["general"]],
     ["meteo", ["weather"]],

@@ -56,7 +56,8 @@ use crate::layout::{
 use crate::media::MediaState;
 use crate::meters::NETWORK_KIND;
 use crate::settings::{
-    Motion, Settings, ThemeChoice, GLASS_PCT_MAX, GLASS_PCT_MIN, WIDGET_PCT_MAX, WIDGET_PCT_MIN,
+    Motion, Settings, SurfacePart, ThemeChoice, GLASS_PCT_MAX, GLASS_PCT_MIN, WIDGET_PCT_MAX,
+    WIDGET_PCT_MIN,
 };
 use crate::snapshot::{
     BarView, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance, SystemAccent,
@@ -235,7 +236,7 @@ impl Core {
             &self.settings.instances,
             &self.monitors,
             self.settings.widget_pct,
-            self.settings.surface(),
+            self.settings.surface_of(SurfacePart::Widgets),
             &self.dock_strips(),
         )
     }
@@ -298,6 +299,7 @@ impl Core {
                 accent: s.accent,
                 accent_custom: s.accent_custom.clone(),
                 glass_pct: s.glass_pct,
+                bare: s.bare,
                 motion: s.motion,
                 widget_pct: s.widget_pct,
                 locked: s.locked,
@@ -401,6 +403,11 @@ impl Core {
     /// above it glass ([`Settings::surface`]).
     pub fn set_glass_pct(&mut self, pct: u16) {
         self.settings.glass_pct = pct.clamp(GLASS_PCT_MIN, GLASS_PCT_MAX);
+    }
+
+    /// Draws `part` without a background, or gives it back the slider's surface.
+    pub fn set_bare(&mut self, part: SurfacePart, on: bool) {
+        self.settings.bare.set(part, on);
     }
 
     /// Sets how much Berth's windows move.

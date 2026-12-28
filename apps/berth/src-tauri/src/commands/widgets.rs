@@ -4,7 +4,7 @@
 use berth_core::appearance::accent::AccentChoice;
 use berth_core::core::Refusal;
 use berth_core::layout::{InstanceId, Size};
-use berth_core::settings::{Motion, Place, ThemeChoice};
+use berth_core::settings::{Motion, Place, SurfacePart, ThemeChoice};
 use berth_shell::MediaWatcher;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -120,6 +120,16 @@ pub async fn set_accent_custom(app: AppHandle, hex: String) -> Result<(), Refusa
 pub async fn set_glass_pct(app: AppHandle, pct: u16) -> Result<(), Refusal> {
     app::intent(&app, |core| {
         core.set_glass_pct(pct);
+        Ok(())
+    })
+}
+
+/// Draws the top bar, the widgets or the dock without a background, or gives it back the
+/// slider's surface. The sync after the intent re-dresses its windows.
+#[tauri::command]
+pub async fn set_bare(app: AppHandle, part: SurfacePart, on: bool) -> Result<(), Refusal> {
+    app::intent(&app, |core| {
+        core.set_bare(part, on);
         Ok(())
     })
 }

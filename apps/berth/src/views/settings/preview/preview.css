@@ -63,6 +63,19 @@
   border-radius: 6px;
 }
 
+/* « Sans fond » (ADR 0021): no ground for the bar and the dock, a dashed outline for the tiles.
+   The leading `.berth-pv` ties these with the glass rule above, so the later one wins. */
+.berth-pv .berth-pv-bar[data-bare],
+.berth-pv .berth-pv-dock[data-bare] {
+  background: none;
+  border-color: transparent;
+}
+
+.berth-pv .berth-pv-tile[data-bare] {
+  background: none;
+  border: 1px dashed var(--at-line3);
+}
+
 .berth-pv-win {
   position: absolute;
   box-sizing: border-box;

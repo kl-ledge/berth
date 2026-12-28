@@ -98,3 +98,8 @@ test("nothing flashes under reduced motion", () => {
   rerender(<LedgeBar data={ok([nova, iris])} now={now} />);
   expect(frame().classList.contains("ledge-flash")).toBe(false);
 });
+
+test("the count of other waits is marked as filled with the accent", () => {
+  render(<LedgeBar data={ok([nova, iris])} now={now} />);
+  expect(screen.getByText("+1").className).toBe("berth-filled");
+});

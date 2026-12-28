@@ -102,3 +102,8 @@ test("wide turns the free space amber from 90 % used", () => {
   const line = screen.getByText("C: 5,0 Go libres");
   expect(line.getAttribute("style")).toContain("var(--warning)");
 });
+
+test("each usage bar is marked as a track, for its edge without a background", () => {
+  show(data());
+  for (const bar of screen.getAllByRole("progressbar")) expect(bar.classList.contains("berth-track")).toBe(true);
+});

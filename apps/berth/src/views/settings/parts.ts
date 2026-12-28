@@ -15,7 +15,7 @@ export const PARTS: readonly Part[] = [
     page: "appearance",
     label: "Apparence",
     icon: "M12 3a9 9 0 100 18 2 2 0 001.6-3.2 2 2 0 011.6-3.3H17a4 4 0 004-4c0-4.1-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01",
-    keywords: "thème couleur accent principale transparence verre opaque translucide animations mouvement clair sombre",
+    keywords: "thème couleur accent principale transparence verre opaque translucide sans fond animations mouvement clair sombre",
   },
   { page: "topbar", label: "Barre du haut", icon: "M3 5h18v14H3zM3 9h18", keywords: "barre haut hauteur taille centre" },
   {

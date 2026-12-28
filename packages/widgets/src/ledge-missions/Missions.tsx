@@ -88,7 +88,13 @@ export function dots(counts: MissionCounts): MissionColumn[] {
 function Open({ id, style, children, card }: { id: string; style: CSSProperties; children: ReactNode; card?: boolean }) {
   const { send } = useContext(WidgetActionsContext);
   return (
-    <button type="button" data-card={card ? "" : undefined} style={{ ...plain, ...style }} onClick={() => void send("open", { id })}>
+    <button
+      type="button"
+      className={card ? "berth-inset" : undefined}
+      data-card={card ? "" : undefined}
+      style={{ ...plain, ...style }}
+      onClick={() => void send("open", { id })}
+    >
       {children}
     </button>
   );

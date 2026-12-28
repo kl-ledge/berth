@@ -42,6 +42,8 @@ const server = http.createServer((req, res) => {
 
 const SHOTS = [
   { name: "appearance", page: "appearance" },
+  { name: "appearance-bare-some", page: "appearance", bare: { topbar: false, widgets: true, dock: true } },
+  { name: "appearance-bare-all", page: "appearance", bare: { topbar: true, widgets: true, dock: true } },
   { name: "topbar", page: "topbar" },
   { name: "dock", page: "dock" },
   { name: "dock-apps-all", page: "dock", dock: { dockScreens: "all", dockApps: "all" } },
@@ -87,6 +89,7 @@ const snapshotWithout = (shot) => {
       widgets: { ...snapshot.widgets, mercedes: MERCEDES.charging },
     };
   if (shot.aircraft) return { ...snapshot, settings: { ...snapshot.settings, aircraft: shot.aircraft } };
+  if (shot.bare) return { ...snapshot, settings: { ...snapshot.settings, bare: shot.bare } };
   if (shot.dock) return { ...snapshot, settings: { ...snapshot.settings, ...shot.dock } };
   if (shot.hotkey) return { ...snapshot, search: { ...snapshot.search, hotkey: shot.hotkey } };
   if (shot.update) return { ...snapshot, update: shot.update };

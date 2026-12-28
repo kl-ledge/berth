@@ -83,7 +83,11 @@ export function Bolt({ done }: { done: boolean }) {
 function Gauge({ d, height }: { d: MercedesData; height: number }) {
   const soc = Math.min(100, Math.max(0, d.soc ?? 0));
   return (
-    <div aria-hidden="true" style={{ position: "relative", height, borderRadius: 99, background: "var(--at-raise)", overflow: "hidden" }}>
+    <div
+      aria-hidden="true"
+      className="berth-track"
+      style={{ position: "relative", height, borderRadius: 99, background: "var(--at-raise)", overflow: "hidden" }}
+    >
       <div data-gauge="" style={{ height: "100%", borderRadius: 99, width: `${soc}%`, background: fill(d, soc) }} />
       {d.limit !== null && d.limit < 100 && (
         <span

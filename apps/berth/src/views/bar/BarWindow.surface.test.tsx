@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fake, renderBar, resetFake, snapshotOf, withPanel } from "./testing";
+import { BarWindow } from "./BarWindow";
 
 type Handler = (event: { payload: unknown }) => void;
 let pushSnapshot: Handler | undefined;
@@ -28,7 +29,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
 beforeEach(() => {
   resetFake(invoke);
   windowEvents.clear();
-  delete document.documentElement.dataset.surface;
+  for (const name of ["surface", "theme", "bare"]) delete document.documentElement.dataset[name];
 });
 afterEach(cleanup);
 
@@ -89,4 +90,50 @@ test("the strip goes to its full base whenever Rust takes its acrylic off", asyn
   expect(stripOf(container).dataset.glass).toBeUndefined();
   reportGlass(true);
   expect(stripOf(container).dataset.glass).toBe("on");
+});
+
+/** Publishes the fake bar in the light theme at Transparence 100, with the parts of `bare` bare. */
+const publishBare = (bare: Partial<Record<"topbar" | "widgets" | "dock", boolean>>) =>
+  act(() => {
+    const snapshot = snapshotOf(fake.bar);
+    const settings = {
+      ...snapshot.settings,
+      theme: "light",
+      surface: "translucent",
+      glassPct: 100,
+      bare: { topbar: false, widgets: false, dock: false, ...bare },
+    };
+    pushSnapshot?.({ payload: { ...snapshot, settings } });
+  });
+
+test("a bare bar is dark and opaque whatever the theme and the slider, and goes back to them", async () => {
+  await renderBar();
+  const root = document.documentElement;
+  publishBare({ topbar: true });
+  expect(root.hasAttribute("data-bare")).toBe(true);
+  expect([root.dataset.theme, root.dataset.surface]).toEqual(["dark", "opaque"]);
+  publishBare({});
+  expect(root.hasAttribute("data-bare")).toBe(false);
+  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
+});
+
+test("bare widgets and a bare dock leave the bar as it is", async () => {
+  await renderBar();
+  const root = document.documentElement;
+  publishBare({ widgets: true, dock: true });
+  expect(root.hasAttribute("data-bare")).toBe(false);
+  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
+});
+
+test("no strip is painted before the first snapshot: a bare bar would flash a solid one", async () => {
+  let answer: (() => void) | undefined;
+  const routed = invoke.getMockImplementation()!;
+  invoke.mockImplementation((cmd: string, args?: unknown) =>
+    cmd === "get_snapshot" ? new Promise((resolve) => (answer = () => resolve(routed(cmd, args)))) : routed(cmd, args),
+  );
+  const { container } = render(<BarWindow />);
+  await waitFor(() => expect(answer).toBeDefined());
+  expect(container.querySelector(".berth-bar")).toBeNull();
+  await act(async () => answer!());
+  await waitFor(() => expect(container.querySelector(".berth-bar")).not.toBeNull());
 });

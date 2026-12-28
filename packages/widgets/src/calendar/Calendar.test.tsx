@@ -45,3 +45,8 @@ test("weekday initials are shown in French", () => {
   expect(screen.getAllByText("M")).toHaveLength(2);
   expect(screen.getByText("L")).toBeTruthy();
 });
+
+test("only today is marked as filled with the accent", () => {
+  render(<Calendar size="large" data={null} now={now} />);
+  expect(Array.from(document.querySelectorAll(".berth-filled"), (day) => day.textContent)).toEqual(["6"]);
+});

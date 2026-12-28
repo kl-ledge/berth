@@ -89,7 +89,7 @@ function Bar({ day, left, width }: { day: Day; left: number; width: number }) {
   return (
     <>
       <span style={ink2}>{WEEKDAYS[day.weekday]}</span>
-      <span aria-hidden="true" style={track}>
+      <span aria-hidden="true" className="berth-track" style={track}>
         <span style={fill} />
       </span>
       <span style={{ ...ink2, textAlign: "right" }}>{deg(day.min)}</span>

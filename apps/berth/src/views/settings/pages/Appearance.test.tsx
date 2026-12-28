@@ -125,3 +125,48 @@ test("the animations segments send set_motion, and the current one is pressed", 
   fireEvent.click(screen.getByRole("button", { name: "Aucune" }));
   expect(callsTo("set_motion")).toEqual([{ motion: "none" }]);
 });
+
+const PARTS = [
+  ["topbar", "Barre du haut"],
+  ["widgets", "Widgets"],
+  ["dock", "Dock"],
+] as const;
+
+test("the « Sans fond » group sits between the slider's caption and « Animations »", () => {
+  render(<Appearance settings={settingsWith()} />);
+  const description = screen.getByText("Posé directement sur le fond d'écran. Même apparence en clair et en sombre.");
+  const group = description.closest(".berth-group")!;
+  expect(within(group as HTMLElement).getByText("Sans fond")).toBeTruthy();
+  expect(group.previousElementSibling?.textContent).toMatch(/^0 : opaque/);
+  expect(group.nextElementSibling?.querySelector('[aria-label="Animations"]')).not.toBeNull();
+  const switches = within(group as HTMLElement).getAllByRole("switch");
+  expect(switches.map((s) => s.getAttribute("aria-label"))).toEqual(["Barre du haut sans fond", "Widgets sans fond", "Dock sans fond"]);
+  expect(Array.from(group.querySelectorAll(".berth-switch-row .berth-row-label")).map((e) => e.textContent)).toEqual(PARTS.map(([, label]) => label));
+});
+
+test.each(PARTS)("the %s switch shows the snapshot and sends the opposite value", (part, label) => {
+  for (const on of [false, true]) {
+    invoke.mockClear();
+    const bare = { topbar: false, widgets: false, dock: false, [part]: on };
+    const { unmount } = render(<Appearance settings={settingsWith({ bare })} />);
+    const control = screen.getByRole("switch", { name: `${label} sans fond` });
+    expect(control.getAttribute("aria-checked")).toBe(String(on));
+    fireEvent.click(control);
+    expect(callsTo("set_bare")).toEqual([{ part, on: !on }]);
+    unmount();
+  }
+});
+
+test("the slider's caption follows the bare parts", () => {
+  render(<Appearance settings={settingsWith({ bare: { topbar: false, widgets: false, dock: true } })} />);
+  expect(screen.getByText("0 : opaque. 100 : translucide. Règle la barre du haut, les widgets, les menus et les fenêtres de Berth.")).toBeTruthy();
+});
+
+test("the line under « Sans fond » describes each of the three switches", () => {
+  render(<Appearance settings={settingsWith()} />);
+  const line = screen.getByText("Posé directement sur le fond d'écran. Même apparence en clair et en sombre.");
+  expect(line.id).not.toBe("");
+  for (const [, label] of PARTS) {
+    expect(screen.getByRole("switch", { name: `${label} sans fond` }).getAttribute("aria-describedby")).toBe(line.id);
+  }
+});

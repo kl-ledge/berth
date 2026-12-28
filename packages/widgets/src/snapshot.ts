@@ -14,6 +14,12 @@ export type WidgetSize = "small" | "wide" | "large";
 /** How Berth's windows are painted, derived by Rust from `glassPct`: opaque at 0, translucent above. */
 export type Surface = "opaque" | "translucent";
 
+/** A part of the shell that can be drawn bare, straight on the wallpaper. */
+export type SurfacePart = "topbar" | "widgets" | "dock";
+
+/** Which parts have no background, whatever the slider says. */
+export type BareParts = Record<SurfacePart, boolean>;
+
 /** The theme of Berth's windows: the system's, or always light or dark. */
 export type ThemeChoice = "auto" | "light" | "dark";
 
@@ -88,6 +94,8 @@ export interface SettingsView {
   accentCustom: string;
   /** The « Transparence » slider, within 0..100: 0 opaque, 100 the full translucent glass. */
   glassPct: number;
+  /** The parts drawn without a background. */
+  bare: BareParts;
   /** How much Berth moves. */
   motion: Motion;
   /** Widget scale in percent, within 75..150. */

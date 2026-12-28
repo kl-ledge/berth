@@ -37,7 +37,8 @@ use crate::SETTINGS_VERSION;
 /// - 17 → 18: the last « Quoi de neuf » seen (`lastSeenVersion`, absent: before the window existed);
 /// - 18 → 19: which open apps each dock shows (`dockApps`, all of them);
 /// - 19 → 20: Hold among the file managers (`fileManager`, kind `hold`: a Berth that does not
-///   know it leaves the file alone).
+///   know it leaves the file alone);
+/// - 20 → 21: the parts drawn without a background (`bare`, none).
 ///
 /// # Errors
 ///
@@ -580,6 +581,16 @@ mod tests {
     fn a_v17_file_has_no_last_seen_version() {
         let s = migrate(serde_json::json!({"version":17}), 17).unwrap();
         assert_eq!((s.version, s.last_seen_version), (SETTINGS_VERSION, None));
+    }
+
+    #[test]
+    fn v20_document_has_nothing_bare() {
+        let s = migrate(serde_json::json!({"version":20,"glassPct":60}), 20).unwrap();
+        assert_eq!(
+            (s.version, s.glass_pct, s.bare),
+            (SETTINGS_VERSION, 60, crate::settings::BareParts::default())
+        );
+        assert!(!s.bare.topbar && !s.bare.widgets && !s.bare.dock);
     }
 
     #[test]

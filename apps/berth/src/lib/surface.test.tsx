@@ -13,7 +13,9 @@ import trayCss from "../views/bar/tray/tray.css?inline";
 import settingsCss from "../views/settings/settings.css?inline";
 import settingsPageCss from "../views/settings/page.css?inline";
 import { expect, test } from "vitest";
-import { applyBenchTheme, glassRadius, shellShape, useRootGlass, useRootSurface, windowMargin } from "./surface";
+import fixture from "../../../../crates/berth-core/tests/fixtures/snapshot.json";
+import { applyBenchTheme, glassRadius, partSurface, shellShape, useRootBare, useRootGlass, useRootSurface, windowMargin } from "./surface";
+import type { SettingsView, SurfacePart } from "./snapshot";
 
 test("useRootSurface marks the root before the paint, so the first frame is never solid", () => {
   delete document.documentElement.dataset.surface;
@@ -36,6 +38,33 @@ test("useRootSurface marks the root before the paint, so the first frame is neve
     </>,
   );
   expect(seen).toBe("translucent");
+});
+
+/** The fixture's settings at Transparence 100, with `bare` alone drawn without a background. */
+const settingsWith = (bare?: SurfacePart): SettingsView => ({
+  ...(fixture.settings as SettingsView),
+  surface: "translucent",
+  glassPct: 100,
+  bare: { topbar: bare === "topbar", widgets: bare === "widgets", dock: bare === "dock" },
+});
+
+test("a bare part is opaque whatever the slider; the others keep the snapshot's surface", () => {
+  const parts = ["topbar", "widgets", "dock"] as const;
+  for (const bare of parts) {
+    for (const part of parts) expect(partSurface(settingsWith(bare), part)).toBe(part === bare ? "opaque" : "translucent");
+  }
+  expect(partSurface({ ...settingsWith(), surface: "opaque" }, "dock")).toBe("opaque");
+  expect(partSurface(undefined, "widgets")).toBeUndefined();
+});
+
+test("useRootBare marks the root before the paint, and unmarks it", () => {
+  const root = document.documentElement;
+  const { rerender } = renderHook(({ bare }) => useRootBare(bare), { initialProps: { bare: undefined as boolean | undefined } });
+  expect(root.hasAttribute("data-bare")).toBe(false);
+  rerender({ bare: true });
+  expect(root.hasAttribute("data-bare")).toBe(true);
+  rerender({ bare: false });
+  expect(root.hasAttribute("data-bare")).toBe(false);
 });
 
 test("useRootGlass puts the density on the root as --glass-k", () => {

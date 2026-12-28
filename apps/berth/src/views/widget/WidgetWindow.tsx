@@ -10,7 +10,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
 import { listenHere } from "../../lib/listenHere";
-import { glassRadius, useRootGlass, useRootSurface, windowMargin } from "../../lib/surface";
+import { glassRadius, partSurface, useRootBare, useRootGlass, useRootSurface, windowMargin } from "../../lib/surface";
 import { useNow } from "../../lib/useNow";
 import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
@@ -143,8 +143,11 @@ function Widget({ manifest, snapshot, size, now }: { manifest: WidgetManifest<un
 export function WidgetWindow({ id, born }: { id: number; born?: Born | null | undefined }) {
   const snapshot = useSnapshot();
   const now = useNow();
-  useRootSurface(snapshot?.settings.surface);
-  useRootTheme(snapshot?.settings.theme);
+  const surface = partSurface(snapshot?.settings, "widgets");
+  const bare = snapshot?.settings.bare.widgets;
+  useRootBare(bare);
+  useRootSurface(surface);
+  useRootTheme(bare ? "dark" : snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
   useRootGlass(snapshot?.settings.glassPct);
   useRootMotion(snapshot?.settings.motion);
@@ -153,7 +156,7 @@ export function WidgetWindow({ id, born }: { id: number; born?: Born | null | un
   const actions = useMemo(() => actionsFor(kind, id), [kind, id]);
   const manifest = tile && manifestFor(tile.kind);
   const birth = useBirth(id, born, tile !== undefined);
-  if (!snapshot || !tile) return null;
+  if (!snapshot || !surface || !tile) return null;
   // Zoom scales the margins with the tile, as the window itself is sized; the glass
   // radius undoes it, since DWM's corner does not follow the widget scale.
   const pct = snapshot.settings.widgetPct;
@@ -164,7 +167,7 @@ export function WidgetWindow({ id, born }: { id: number; born?: Born | null | un
     zoom: pct / 100,
     "--glass-radius": glassRadius(pct),
   } as CSSProperties;
-  const margin = windowMargin(snapshot.settings.surface);
+  const margin = windowMargin(surface);
   const place: CSSProperties = { position: "absolute", left: margin.left, top: margin.top };
   return (
     <div

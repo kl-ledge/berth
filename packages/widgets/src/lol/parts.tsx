@@ -28,11 +28,12 @@ const DEFAULT_PALETTE: SurfacePalette = {
   overSplash: false,
 };
 
+/** The variables are set only on a tile without a background, which hides the splash and gives its own inks back. */
 const SPLASH_PALETTE: SurfacePalette = {
   ink: "#f3eee6",
-  ink2: "rgba(243, 238, 230, 0.78)",
-  line: "rgba(243, 238, 230, 0.22)",
-  raise: "rgba(243, 238, 230, 0.14)",
+  ink2: "var(--splash-ink2, rgba(243, 238, 230, 0.78))",
+  line: "var(--splash-line, rgba(243, 238, 230, 0.22))",
+  raise: "var(--splash-raise, rgba(243, 238, 230, 0.14))",
   overSplash: true,
 };
 
@@ -119,7 +120,12 @@ export function SplashBackdrop({
   return (
     <>
       {url !== null && (
-        <div aria-hidden="true" data-testid="lol-splash" style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>
+        <div
+          aria-hidden="true"
+          className="berth-backdrop"
+          data-testid="lol-splash"
+          style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}
+        >
           <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 20%", display: "block" }} />
           <div
             style={{

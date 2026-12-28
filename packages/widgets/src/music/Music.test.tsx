@@ -171,3 +171,10 @@ test("a new snapshot position restarts the progress from it", () => {
   update(track({ playing: true, positionMs: 50_000, durationMs: 100_000 }));
   expect(progressWidth()).toBe("50%");
 });
+
+test("the progress is marked as a track and play as filled with the accent, the skips are not", () => {
+  show(track());
+  expect(screen.getByRole("progressbar").classList.contains("berth-track")).toBe(true);
+  expect(screen.getByRole("button", { name: "Lecture" }).className).toBe("berth-round berth-filled");
+  expect(screen.getByRole("button", { name: "Piste suivante" }).className).toBe("berth-round");
+});

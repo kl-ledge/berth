@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
-import type { DockView, Surface } from "../../lib/snapshot";
+import type { BareParts, DockView, Surface, ThemeChoice } from "../../lib/snapshot";
 import { DockWindow } from "./DockWindow";
 
 /** The icon the mocked `dock_icon` answers. */
@@ -13,9 +13,21 @@ export const fake = {
   dock: fixture.dock as DockView,
   /** The surface the snapshot carries. */
   surface: "opaque" as Surface,
+  /** The theme the snapshot carries. */
+  theme: "auto" as ThemeChoice,
+  /** Which parts the snapshot says are bare. */
+  bare: fixture.settings.bare as BareParts,
   /** What `dock_glass` answers: whether Rust put the acrylic on the plate. */
   glass: false,
 };
+
+/**
+ * The fixture's snapshot as {@link fake} says it is now.
+ * @returns The snapshot, as Rust would send it.
+ */
+export function snapshotNow() {
+  return { ...fixture, dock: fake.dock, settings: { ...fixture.settings, surface: fake.surface, theme: fake.theme, bare: fake.bare } };
+}
 
 /**
  * Restores the defaults of {@link fake} and makes `invoke` answer from it.
@@ -24,12 +36,14 @@ export const fake = {
 export function resetFake(invoke: Mock): void {
   fake.dock = fixture.dock as DockView;
   fake.surface = "opaque";
+  fake.theme = "auto";
+  fake.bare = fixture.settings.bare;
   fake.glass = false;
   invoke.mockReset();
   invoke.mockImplementation((name: string) => {
     switch (name) {
       case "get_snapshot":
-        return Promise.resolve({ ...fixture, dock: fake.dock, settings: { ...fixture.settings, surface: fake.surface } });
+        return Promise.resolve(snapshotNow());
       case "dock_icon":
         return Promise.resolve(ICON);
       case "dock_glass":

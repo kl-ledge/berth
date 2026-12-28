@@ -100,3 +100,8 @@ test("a very long city name does not overflow", () => {
   expect(city.classList.contains("berth-ellipsis")).toBe(true);
   expect(city.getAttribute("title")).toBe(place);
 });
+
+test("each min–max bar is marked as a track, for its edge without a background", () => {
+  show(ready(), "large");
+  expect(document.querySelectorAll(".berth-track")).toHaveLength(5);
+});

@@ -113,6 +113,45 @@ test("a glass card fills its window and marks the root with its surface", async 
   expect(document.documentElement.dataset.surface).toBe("translucent");
 });
 
+/** The fixture in the light theme at Transparence 100, with the parts of `bare` bare. */
+const bareSnapshot = (bare: Partial<Record<"topbar" | "widgets" | "dock", boolean>>) => ({
+  ...fixture,
+  settings: {
+    ...fixture.settings,
+    theme: "light",
+    surface: "translucent",
+    glassPct: 100,
+    bare: { topbar: false, widgets: false, dock: false, ...bare },
+  },
+});
+
+test("a bare tile is dark, opaque and inside its margin whatever the theme and the slider, and goes back to them", async () => {
+  snapshot = bareSnapshot({ widgets: true });
+  const { container } = render(<WidgetWindow id={1} />);
+  await waitFor(() => expect(container.firstElementChild).not.toBeNull());
+  const root = document.documentElement;
+  const place = () => {
+    const card = container.firstElementChild?.firstElementChild as HTMLElement;
+    return [card.style.left, card.style.top];
+  };
+  expect(root.hasAttribute("data-bare")).toBe(true);
+  expect([root.dataset.theme, root.dataset.surface]).toEqual(["dark", "opaque"]);
+  expect(place()).toEqual(["6px", "2px"]);
+  act(() => handlers.get("berth://snapshot")?.({ payload: bareSnapshot({}) }));
+  expect(root.hasAttribute("data-bare")).toBe(false);
+  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
+  expect(place()).toEqual(["0px", "0px"]);
+});
+
+test("a bare bar leaves the tiles as they are", async () => {
+  snapshot = bareSnapshot({ topbar: true });
+  const { container } = render(<WidgetWindow id={1} />);
+  await waitFor(() => expect(container.firstElementChild).not.toBeNull());
+  const root = document.documentElement;
+  expect(root.hasAttribute("data-bare")).toBe(false);
+  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
+});
+
 test("the frame carries the glass radius for the widget scale", async () => {
   snapshot = { ...fixture, settings: { ...fixture.settings, surface: "translucent", widgetPct: 150 } };
   const { container } = render(<WidgetWindow id={1} />);

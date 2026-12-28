@@ -1,15 +1,21 @@
 // @vitest-environment jsdom
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { fake, renderDock, resetFake } from "./testing";
+import { fake, renderDock, resetFake, snapshotNow } from "./testing";
 
 type Handler = (event: { payload: unknown }) => void;
 /** The dock window's own event listeners, by event name. */
 const windowEvents = new Map<string, Handler>();
 const invoke = vi.fn();
+let pushSnapshot: Handler | undefined;
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (_name: string, handler: Handler) => {
+    pushSnapshot = handler;
+    return Promise.resolve(() => undefined);
+  },
+}));
 vi.mock("@tauri-apps/api/webviewWindow", () => ({
   getCurrentWebviewWindow: () => ({
     listen: (name: string, handler: Handler) => {
@@ -22,7 +28,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
 beforeEach(() => {
   resetFake(invoke);
   windowEvents.clear();
-  delete document.documentElement.dataset.surface;
+  for (const name of ["surface", "theme", "bare"]) delete document.documentElement.dataset[name];
 });
 afterEach(cleanup);
 
@@ -93,4 +99,27 @@ test("after the acrylic goes off, the shell keeps reporting its changes", async 
       stamp: { session: expect.any(String), seq: expect.any(Number) },
     }),
   );
+});
+
+test("a bare dock is the pill, dark and opaque whatever the theme and the slider, and goes back to them", async () => {
+  Object.assign(fake, { surface: "translucent", theme: "light", bare: { topbar: false, widgets: false, dock: true } });
+  const { container } = await renderDock();
+  const root = document.documentElement;
+  expect(root.hasAttribute("data-bare")).toBe(true);
+  expect([root.dataset.theme, root.dataset.surface]).toEqual(["dark", "opaque"]);
+  expect(shellOf(container).dataset.shape).toBe("pill");
+  fake.bare = { topbar: false, widgets: false, dock: false };
+  act(() => pushSnapshot?.({ payload: snapshotNow() }));
+  expect(root.hasAttribute("data-bare")).toBe(false);
+  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
+  expect(shellOf(container).dataset.shape).toBe("glass");
+});
+
+test("a bare bar leaves the dock as it is", async () => {
+  Object.assign(fake, { surface: "translucent", theme: "light", bare: { topbar: true, widgets: false, dock: false } });
+  const { container } = await renderDock();
+  const root = document.documentElement;
+  expect(root.hasAttribute("data-bare")).toBe(false);
+  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
+  expect(shellOf(container).dataset.shape).toBe("glass");
 });

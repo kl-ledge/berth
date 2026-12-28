@@ -262,3 +262,10 @@ test("null renders a placeholder in every size", () => {
     cleanup();
   }
 });
+
+test("the « À toi » cards are marked as cards inside a widget, the rows are not", () => {
+  show(ok([bug, widget, spec]), "large");
+  const cards = document.querySelectorAll(".berth-inset");
+  expect(cards).toHaveLength(2);
+  for (const each of cards) expect(each.hasAttribute("data-card")).toBe(true);
+});
