@@ -50,3 +50,15 @@ test("the preview is out of the tab order and hidden from assistive tech", () =>
   for (const z of c.querySelectorAll<HTMLElement>(".berth-pv-zone")) expect(z.tabIndex).toBe(-1);
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
+
+test.each([
+  [{ topbar: false, widgets: false, dock: false }, 0, 0, 0],
+  [{ topbar: true, widgets: false, dock: false }, 1, 0, 0],
+  [{ topbar: false, widgets: true, dock: false }, 0, 4, 0],
+  [{ topbar: true, widgets: true, dock: true }, 1, 4, 1],
+])("the drawing marks the bare parts: %o", (bare, bars, tiles, docks) => {
+  const c = draw({ bare });
+  expect(c.querySelectorAll(".berth-pv-bar[data-bare]")).toHaveLength(bars);
+  expect(c.querySelectorAll(".berth-pv-tile[data-bare]")).toHaveLength(tiles);
+  expect(c.querySelectorAll(".berth-pv-dock[data-bare]")).toHaveLength(docks);
+});

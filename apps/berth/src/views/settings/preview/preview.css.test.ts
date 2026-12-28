@@ -30,3 +30,15 @@ test("the glass surfaces wear the tiles' fill and a light rim", () => {
   expect(all).toContain("var(--translucent-fill)");
   expect(all).toContain("rgb(255 255 255 / 25%)");
 });
+
+test("bare parts lose their ground, the tiles keep a dashed outline, under glass too", () => {
+  const bodyOf = (selector: string) => rules.find((r) => r.selector.endsWith(selector))?.body ?? "";
+  const ground = bodyOf(".berth-pv .berth-pv-bar[data-bare],\n.berth-pv .berth-pv-dock[data-bare]");
+  expect(ground).toContain("background: none;");
+  expect(ground).toContain("border-color: transparent;");
+  const tile = bodyOf(".berth-pv .berth-pv-tile[data-bare]");
+  expect(tile).toContain("background: none;");
+  expect(tile).toContain("border: 1px dashed var(--at-line3);");
+  // As specific as the glass rule, so they have to come after it.
+  expect(css.indexOf("[data-bare]")).toBeGreaterThan(css.lastIndexOf('[data-glass="on"]'));
+});

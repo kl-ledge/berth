@@ -2,8 +2,10 @@ import { useId } from "react";
 
 /** What a {@link Switch} row shows and does. */
 export interface SwitchProps {
-  /** The row's text, also the switch's accessible name. */
+  /** The row's text, also the switch's accessible name unless `name` is given. */
   label: string;
+  /** The switch's accessible name, when the row's text alone would not say what it does. */
+  name?: string;
   /** A line under the label, if any. */
   description?: string;
   /** The id of a line elsewhere on the page that also describes the switch, if any. */
@@ -18,7 +20,7 @@ export interface SwitchProps {
  * A settings row with a 36 × 20 switch (`role="switch"`), as in the mockup.
  * @param props - See {@link SwitchProps}.
  */
-export function Switch({ label, description, describedBy, checked, onChange }: SwitchProps) {
+export function Switch({ label, name = label, description, describedBy, checked, onChange }: SwitchProps) {
   const descriptionId = useId();
   const describers = [description ? descriptionId : undefined, describedBy].filter(Boolean).join(" ");
   return (
@@ -31,7 +33,7 @@ export function Switch({ label, description, describedBy, checked, onChange }: S
           </span>
         )}
       </span>
-      <SwitchButton label={label} describedBy={describers || undefined} checked={checked} onChange={onChange} />
+      <SwitchButton label={name} describedBy={describers || undefined} checked={checked} onChange={onChange} />
     </div>
   );
 }

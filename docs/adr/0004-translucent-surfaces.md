@@ -4,6 +4,8 @@ Status: accepted. The owner saw the trial sheet (`docs/screens/surfaces/planche-
 
 > Amended on 2026-12-16 (« Revision: one Transparence slider, no liquid glass » at the end): liquid glass is gone, and the surface derives from one slider. The sections before it are the record of what was decided then.
 
+> Amended on 2026-12-28: the bar, the widgets and the dock can each be drawn with no surface at all, see [0021](0021-bare-surfaces.md).
+
 > Captures cited here (`docs/screens/`, `docs/recette/captures/`) stay on the owner's machine, out of git.
 
 ## Context

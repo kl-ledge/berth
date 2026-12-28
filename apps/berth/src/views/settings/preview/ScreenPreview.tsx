@@ -29,7 +29,7 @@ export function ScreenPreview(props: { settings: SettingsView; page: SettingsPag
       data-glass={settings.glassPct > 0 ? "on" : undefined}
       style={{ width: PREVIEW.width, height: PREVIEW.height }}
     >
-      <div className="berth-pv-bar" style={box(g.zones.topbar)}>
+      <div className="berth-pv-bar" data-bare={settings.bare.topbar ? "" : undefined} style={box(g.zones.topbar)}>
         <i className="berth-pv-mark" />
         <i className="berth-pv-line" style={{ width: 26 }} />
         {g.chips.map((chip) => (
@@ -38,13 +38,14 @@ export function ScreenPreview(props: { settings: SettingsView; page: SettingsPag
         <i className="berth-pv-line" style={{ width: 30, marginLeft: "auto" }} />
       </div>
       {g.tiles.map((t, i) => (
-        <div key={i} className="berth-pv-tile" style={box(t)} />
+        <div key={i} className="berth-pv-tile" data-bare={settings.bare.widgets ? "" : undefined} style={box(t)} />
       ))}
       <div className="berth-pv-win" style={box(g.win)}>
         <i className="berth-pv-title" />
       </div>
       <div
         className="berth-pv-dock"
+        data-bare={settings.bare.dock ? "" : undefined}
         data-hidden={g.dock.hidden ? "true" : undefined}
         style={{ bottom: g.dock.bottom, height: g.dock.h, gap: g.dock.gap }}
       >
