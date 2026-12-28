@@ -1,6 +1,6 @@
 use super::*;
 use crate::layout::{Rect, WidgetKind};
-use crate::settings::Surface;
+use crate::settings::{BareParts, Surface, SurfacePart};
 
 pub(super) fn mid(s: &str) -> MonitorId {
     MonitorId(s.into())
@@ -234,6 +234,25 @@ fn glass_pct_crossing_zero_changes_the_windows_not_the_cells() {
 }
 
 #[test]
+fn a_bare_tile_keeps_the_opaque_margin() {
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    let a = c
+        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .unwrap();
+    let opaque = c.placed();
+    c.set_glass_pct(60);
+    c.set_bare(SurfacePart::Widgets, true);
+    assert_eq!(c.placed(), opaque);
+    // As at slider 0: the opaque window starts left of and above its card.
+    let windows = [(315, 7), (322, 55)];
+    let bare = windows.map(|at| c.drop_window_at(a, &mid("a"), at).unwrap());
+    c.set_bare(SurfacePart::Widgets, false);
+    c.set_glass_pct(0);
+    let at_zero = windows.map(|at| c.drop_window_at(a, &mid("a"), at).unwrap());
+    assert_eq!(bare, at_zero);
+}
+
+#[test]
 fn drop_window_at_unknown_monitor_uses_the_primary_margin() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
     let a = c
@@ -427,6 +446,17 @@ fn set_glass_pct_is_clamped_and_reaches_the_snapshot() {
     assert_eq!(c.snapshot().settings.surface, Surface::Translucent);
     c.set_glass_pct(500);
     assert_eq!(c.snapshot().settings.glass_pct, 100);
+}
+
+#[test]
+fn set_bare_reaches_the_snapshot() {
+    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
+    assert_eq!(c.snapshot().settings.bare, BareParts::default());
+    c.set_bare(SurfacePart::Dock, true);
+    let bare = c.snapshot().settings.bare;
+    assert!(bare.dock && !bare.topbar && !bare.widgets);
+    c.set_bare(SurfacePart::Dock, false);
+    assert_eq!(c.snapshot().settings.bare, BareParts::default());
 }
 
 #[test]

@@ -12,6 +12,7 @@ import type {
   PanelTarget,
   Place,
   Snapshot,
+  SurfacePart,
   Motion,
   ThemeChoice,
   WidgetKind,
@@ -361,6 +362,8 @@ export const intents = {
   setAccentCustom: (hex: string) => invoke<void>("set_accent_custom", { hex }),
   /** Sets the « Transparence » slider, 0 to 100: 0 opaque, 100 the full translucent glass. */
   setGlassPct: (pct: number) => invoke<void>("set_glass_pct", { pct }),
+  /** Draws the top bar, the widgets or the dock without a background, or gives it back the slider's surface. */
+  setBare: (part: SurfacePart, on: boolean) => invoke<void>("set_bare", { part, on }),
   /** Sets how much Berth moves: `system` (as Windows says), `reduced` or `none`. */
   setMotion: (motion: Motion) => invoke<void>("set_motion", { motion }),
   /** Sets the dock scale in percent; the core snaps it to steps of 5 within 75..150. */

@@ -71,6 +71,10 @@ function isTile(value: unknown): value is TileView {
   );
 }
 
+function isBareParts(value: unknown): boolean {
+  return isRecord(value) && typeof value.topbar === "boolean" && typeof value.widgets === "boolean" && typeof value.dock === "boolean";
+}
+
 function isSettings(value: unknown): value is SettingsView {
   return (
     isRecord(value) &&
@@ -82,6 +86,7 @@ function isSettings(value: unknown): value is SettingsView {
     typeof value.accentCustom === "string" &&
     HEX.test(value.accentCustom) &&
     typeof value.glassPct === "number" &&
+    isBareParts(value.bare) &&
     typeof value.motion === "string" &&
     MOTIONS.includes(value.motion) &&
     typeof value.widgetPct === "number" &&

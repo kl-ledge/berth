@@ -21,7 +21,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use berth_core::core::{Core, Refusal};
 use berth_core::dock::StripCatchUp;
 use berth_core::layout::{primary_of, MonitorId, MonitorInfo, Rect};
-use berth_core::settings;
+use berth_core::settings::{self, Settings, Surface, SurfacePart};
 use berth_core::snapshot::Snapshot;
 use berth_shell::EventListener;
 use tauri::{App, AppHandle, Manager};
@@ -154,13 +154,14 @@ pub fn setup(app: &mut App) {
         settings_path,
         strip_catch_up: Mutex::new(StripCatchUp::default()),
     };
-    let (surface, theme, motion, bars, docks) = {
+    let (surface, part_surfaces, theme, motion, bars, docks) = {
         let core = shared.lock();
         if save_now {
             shared.save(&core);
         }
         (
             core.settings().surface(),
+            PartSurfaces::of(core.settings()),
             core.settings().theme,
             core.settings().motion,
             core.bar_layout(),
@@ -217,8 +218,8 @@ pub fn setup(app: &mut App) {
         }
         Err(e) => log::line(&format!("event listener: {e}")),
     }
-    bar::sync_bars(app.handle(), &bars, surface);
-    dock::sync_docks(app.handle(), &docks, surface, motion);
+    bar::sync_bars(app.handle(), &bars, part_surfaces.topbar);
+    dock::sync_docks(app.handle(), &docks, part_surfaces.dock, motion);
     // Posted, not run here: Tauri queues the script that gives the search page its event
     // handler until setup returns, while the page may already have asked for the glass
     // during the WebView2 creations above; an event sent now would find no handler.
@@ -229,12 +230,31 @@ pub fn setup(app: &mut App) {
     catchup::strips_reserving(app.handle());
     settle_monitors(app.handle());
     let placed = app.state::<Shared>().lock().placed();
-    windows::sync(app.handle(), &placed, surface, false);
+    windows::sync(app.handle(), &placed, part_surfaces.widgets, false);
     if let Some(page) = settings_at_start(placed.len()) {
         windows::open_settings(app.handle(), Some(page.into()));
     }
     // After the bar, the dock and the tiles: the window opens above them.
     crate::whats_new::start(app.handle());
+}
+
+/// The surface of each part's own windows ([`Settings::surface_of`]). The search and the
+/// popups are never bare: they take [`Settings::surface`].
+#[derive(Clone, Copy)]
+struct PartSurfaces {
+    topbar: Surface,
+    widgets: Surface,
+    dock: Surface,
+}
+
+impl PartSurfaces {
+    fn of(settings: &Settings) -> PartSurfaces {
+        PartSurfaces {
+            topbar: settings.surface_of(SurfacePart::Topbar),
+            widgets: settings.surface_of(SurfacePart::Widgets),
+            dock: settings.surface_of(SurfacePart::Dock),
+        }
+    }
 }
 
 /// Runs `f` on the core; on success saves the settings. Then, success or not,
@@ -280,12 +300,13 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
     let handle = app.clone();
     let posted = app.run_on_main_thread(move || {
         let shared = handle.state::<Shared>();
-        let (placed, bars, docks, snapshot) = {
+        let (placed, bars, docks, part_surfaces, snapshot) = {
             let core = shared.lock();
             (
                 core.placed(),
                 core.bar_layout(),
                 core.dock_layouts(),
+                PartSurfaces::of(core.settings()),
                 core.snapshot(),
             )
         };
@@ -297,11 +318,21 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
             dock::retheme(&handle);
             surface::redress_glass(&handle);
         }
-        bar::sync_bars(&handle, &bars, surface);
-        dock::sync_docks(&handle, &docks, surface, snapshot.settings.motion);
+        bar::sync_bars(&handle, &bars, part_surfaces.topbar);
+        dock::sync_docks(
+            &handle,
+            &docks,
+            part_surfaces.dock,
+            snapshot.settings.motion,
+        );
         search::window::follow(&handle, surface);
         popup::follow_all(&handle, surface);
-        windows::sync(&handle, &placed, surface, shared.desktop_in_front());
+        windows::sync(
+            &handle,
+            &placed,
+            part_surfaces.widgets,
+            shared.desktop_in_front(),
+        );
         publish(&handle, &snapshot);
     });
     if let Err(e) = posted {

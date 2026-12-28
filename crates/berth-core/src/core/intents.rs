@@ -3,6 +3,7 @@
 use crate::layout::{
     first_free, nearest_free, Cell, Instance, InstanceId, MonitorId, Size, WidgetKind,
 };
+use crate::settings::SurfacePart;
 
 use super::{Core, Refusal};
 
@@ -155,7 +156,7 @@ impl Core {
 
     /// Drops a tile whose window's top-left corner is at `window_top_left`
     /// (physical pixels): like [`Core::drop_at`], after adding the window margin of
-    /// the current surface as scaled on the target monitor.
+    /// the tiles' surface as scaled on the target monitor.
     ///
     /// # Errors
     ///
@@ -169,7 +170,8 @@ impl Core {
         let grid = self.grid(self.monitor_or_primary(monitor));
         let origin = Cell { col: 0, row: 0 };
         let tile = grid.tile_rect(origin, Size::Small);
-        let window = grid.window_rect(origin, Size::Small, self.settings.surface());
+        let surface = self.settings.surface_of(SurfacePart::Widgets);
+        let window = grid.window_rect(origin, Size::Small, surface);
         let tile_top_left = (
             window_top_left.0 + tile.x - window.x,
             window_top_left.1 + tile.y - window.y,

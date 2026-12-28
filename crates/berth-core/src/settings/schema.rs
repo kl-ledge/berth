@@ -132,6 +132,50 @@ impl Surface {
     }
 }
 
+/// A part of the shell that can be drawn bare, straight on the wallpaper (ADR 0021).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SurfacePart {
+    /// The top bar.
+    Topbar,
+    /// The desktop widgets.
+    Widgets,
+    /// The dock.
+    Dock,
+}
+
+/// Which parts have no background (« Sans fond »).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BareParts {
+    /// The top bar is bare.
+    pub topbar: bool,
+    /// The widgets are bare.
+    pub widgets: bool,
+    /// The dock is bare.
+    pub dock: bool,
+}
+
+impl BareParts {
+    /// Whether `part` is bare.
+    pub fn has(self, part: SurfacePart) -> bool {
+        match part {
+            SurfacePart::Topbar => self.topbar,
+            SurfacePart::Widgets => self.widgets,
+            SurfacePart::Dock => self.dock,
+        }
+    }
+
+    /// Makes `part` bare, or gives it its background back.
+    pub fn set(&mut self, part: SurfacePart, on: bool) {
+        match part {
+            SurfacePart::Topbar => self.topbar = on,
+            SurfacePart::Widgets => self.widgets = on,
+            SurfacePart::Dock => self.dock = on,
+        }
+    }
+}
+
 /// The place weather is looked up for.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -162,6 +206,8 @@ pub struct Settings {
     /// translucent glass as it was before the slider, in between denser; never more
     /// transparent. The only surface control: [`Settings::surface`] derives from it.
     pub glass_pct: u16,
+    /// The parts drawn without a background, whatever the slider says.
+    pub bare: BareParts,
     /// How much Berth's windows move.
     pub motion: Motion,
     /// Widget scale in percent, within `75..=150`.
@@ -222,6 +268,7 @@ impl Default for Settings {
             accent: AccentChoice::Coral,
             accent_custom: DEFAULT_ACCENT_CUSTOM.to_owned(),
             glass_pct: GLASS_PCT_MIN,
+            bare: BareParts::default(),
             motion: Motion::System,
             widget_pct: 100,
             locked: false,
@@ -256,6 +303,16 @@ impl Settings {
     /// glass otherwise.
     pub fn surface(&self) -> Surface {
         Surface::of_glass_pct(self.glass_pct)
+    }
+
+    /// The surface the windows of `part` are dressed in: opaque when it is bare, since
+    /// Windows then has nothing to blur, else [`Settings::surface`].
+    pub fn surface_of(&self, part: SurfacePart) -> Surface {
+        if self.bare.has(part) {
+            Surface::Opaque
+        } else {
+            self.surface()
+        }
     }
 
     /// Default settings with the five starter tiles on the `primary` monitor.
@@ -390,6 +447,28 @@ mod tests {
         assert_eq!(at(0).surface(), Surface::Opaque);
         assert_eq!(at(1).surface(), Surface::Translucent);
         assert_eq!(at(100).surface(), Surface::Translucent);
+    }
+
+    #[test]
+    fn surface_of_a_bare_part_is_opaque_at_any_slider() {
+        use SurfacePart::{Dock, Topbar, Widgets};
+        for bare_part in [Topbar, Widgets, Dock] {
+            for glass_pct in [0, 1, 100] {
+                let mut s = Settings {
+                    glass_pct,
+                    ..Settings::default()
+                };
+                s.bare.set(bare_part, true);
+                for part in [Topbar, Widgets, Dock] {
+                    let want = if part == bare_part {
+                        Surface::Opaque
+                    } else {
+                        s.surface()
+                    };
+                    assert_eq!(s.surface_of(part), want, "{bare_part:?} {glass_pct}");
+                }
+            }
+        }
     }
 
     #[test]

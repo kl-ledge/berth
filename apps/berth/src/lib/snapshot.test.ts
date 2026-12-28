@@ -238,6 +238,12 @@ test("the fixture is opaque at Transparence 0, and isSnapshot rejects the liquid
   expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, surface: "liquid" } })).toBe(false);
 });
 
+test("isSnapshot rejects a snapshot that does not say which parts are bare", () => {
+  for (const bare of [undefined, null, { topbar: false, widgets: false }, { topbar: false, widgets: false, dock: "no" }]) {
+    expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, bare } })).toBe(false);
+  }
+});
+
 test("isSnapshot rejects a glass that is not a number", () => {
   expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, glassPct: "100" } })).toBe(false);
 });

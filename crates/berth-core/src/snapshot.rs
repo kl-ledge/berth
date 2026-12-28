@@ -12,7 +12,7 @@ use crate::bar::{BarPanelView, MonitorBrightness, StatusView, TrayView};
 use crate::dock::{DockApps, DockScreens, DockView};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
-use crate::settings::{DockHide, Motion, Place, Surface, ThemeChoice};
+use crate::settings::{BareParts, DockHide, Motion, Place, Surface, ThemeChoice};
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
 
@@ -30,6 +30,8 @@ pub struct SettingsView {
     pub accent_custom: String,
     /// The « Transparence » slider, `0..=100`: 0 opaque, 100 the full translucent glass.
     pub glass_pct: u16,
+    /// The parts drawn without a background.
+    pub bare: BareParts,
     /// How much Berth's windows move.
     pub motion: Motion,
     /// Widget scale in percent.
