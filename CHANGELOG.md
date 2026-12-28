@@ -2,6 +2,16 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.25.0 - 2026-12-28
+
+### Features
+
+- « Sans fond »: the top bar, the widgets and the dock can each be drawn straight on the wallpaper, with no card and no blur; three switches in Réglages › Apparence, off by default (#168)
+
+### Other
+
+- what's new for v0.25.0 (#169)
+
 ## 0.24.1 - 2026-12-27
 
 ### Fixes
