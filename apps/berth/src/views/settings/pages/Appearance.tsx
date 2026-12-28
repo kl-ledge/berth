@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useWornTheme } from "../../../lib/accent";
 import { intents } from "../../../lib/ipc";
 import type { AccentView, Motion, SettingsView, SurfacePart, SystemAccent, ThemeChoice } from "../../../lib/snapshot";
@@ -39,6 +40,7 @@ const BARE_PARTS: readonly { part: SurfacePart; label: string }[] = [
 export function Appearance({ settings, accent, systemAccent }: { settings: SettingsView; accent?: AccentView; systemAccent?: SystemAccent | null }) {
   const worn = useWornTheme();
   const adjusted = accent?.[worn].adjusted === true;
+  const bareLine = useId();
   return (
     <Page title="Apparence" subtitle="La matière des surfaces de Berth.">
       <Group>
@@ -87,13 +89,16 @@ export function Appearance({ settings, accent, systemAccent }: { settings: Setti
       <Group>
         <div className="berth-row">
           <span className="berth-row-label">Sans fond</span>
-          <span className="berth-row-desc">Posé directement sur le fond d'écran. Même apparence en clair et en sombre.</span>
+          <span id={bareLine} className="berth-row-desc">
+            Posé directement sur le fond d'écran. Même apparence en clair et en sombre.
+          </span>
         </div>
         {BARE_PARTS.map(({ part, label }) => (
           <Switch
             key={part}
             label={label}
             name={`${label} sans fond`}
+            describedBy={bareLine}
             checked={settings.bare[part]}
             onChange={(on) => send("set_bare", intents.setBare(part, on))}
           />

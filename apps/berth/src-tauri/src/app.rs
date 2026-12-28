@@ -21,7 +21,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use berth_core::core::{Core, Refusal};
 use berth_core::dock::StripCatchUp;
 use berth_core::layout::{primary_of, MonitorId, MonitorInfo, Rect};
-use berth_core::settings::{self, Settings, Surface, SurfacePart};
+use berth_core::settings::{self, BareParts, Settings, Surface, SurfacePart};
 use berth_core::snapshot::Snapshot;
 use berth_shell::EventListener;
 use tauri::{App, AppHandle, Manager};
@@ -56,6 +56,8 @@ pub struct Shared {
     /// At the start and after Explorer restarts, tile placement waits until the bar and
     /// dock strips are reserved.
     strip_catch_up: Mutex<StripCatchUp>,
+    /// The bare parts the windows were last synced with; main thread only.
+    synced_bare: Mutex<BareParts>,
 }
 
 impl Shared {
@@ -78,6 +80,16 @@ impl Shared {
         self.strip_catch_up
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether `bare` turns a part bare that the last sync left with its background.
+    /// `bare` then counts as synced.
+    fn turns_bare(&self, bare: BareParts) -> bool {
+        let mut synced = self
+            .synced_bare
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        bare.newly_bare(std::mem::replace(&mut *synced, bare))
     }
 
     /// Writes the settings; a failure (such as a sharing violation on the
@@ -148,7 +160,9 @@ pub fn setup(app: &mut App) {
     let snapping_off = placement::arranging::take_over(guarded);
     lifecycle::align_autostart(settings.autostart);
     let monitor_ids: Vec<MonitorId> = monitors.iter().map(|m| m.id.clone()).collect();
+    let synced_bare = Mutex::new(settings.bare);
     let shared = Shared {
+        synced_bare,
         core: Mutex::new(Core::new(settings, monitors, env!("CARGO_PKG_VERSION"))),
         desktop_in_front: AtomicBool::new(false),
         settings_path,
@@ -296,6 +310,10 @@ pub(crate) fn change(app: &AppHandle, f: impl FnOnce(&mut Core) -> bool) {
 
 /// Posts to the main thread: read the core's current placement, bar and dock layouts
 /// and snapshot, then sync the bar, dock and tile windows and publish. Nothing is saved.
+///
+/// When a part turns bare, the snapshot is also published first: its view must drop the card
+/// before the glass goes, or it paints a solid one for a moment. The other way round, the
+/// glass comes first.
 pub(crate) fn sync_and_publish_later(app: &AppHandle) {
     let handle = app.clone();
     let posted = app.run_on_main_thread(move || {
@@ -311,6 +329,9 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
             )
         };
         let surface = snapshot.settings.surface;
+        if shared.turns_bare(snapshot.settings.bare) {
+            publish(&handle, &snapshot);
+        }
         bar::front_rect::follow_mode(snapshot.settings.dock_hide);
         if surface::follow_setting(snapshot.settings.theme) {
             // The windows dressed so far keep their frame, and the plates their acrylic's.

@@ -52,6 +52,7 @@ test("the inks and lines follow the text's ink", () => {
     ["--at-ink2", 88],
     ["--at-line", 26],
     ["--at-line2", 42],
+    ["--at-line3", 60],
     ["--at-raise", 22],
     ["--at-well", 14],
   ] as const) {

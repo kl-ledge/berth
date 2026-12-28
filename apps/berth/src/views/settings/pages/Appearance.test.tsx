@@ -161,3 +161,12 @@ test("the slider's caption follows the bare parts", () => {
   render(<Appearance settings={settingsWith({ bare: { topbar: false, widgets: false, dock: true } })} />);
   expect(screen.getByText("0 : opaque. 100 : translucide. Règle la barre du haut, les widgets, les menus et les fenêtres de Berth.")).toBeTruthy();
 });
+
+test("the line under « Sans fond » describes each of the three switches", () => {
+  render(<Appearance settings={settingsWith()} />);
+  const line = screen.getByText("Posé directement sur le fond d'écran. Même apparence en clair et en sombre.");
+  expect(line.id).not.toBe("");
+  for (const [, label] of PARTS) {
+    expect(screen.getByRole("switch", { name: `${label} sans fond` }).getAttribute("aria-describedby")).toBe(line.id);
+  }
+});

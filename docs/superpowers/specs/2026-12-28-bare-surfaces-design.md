@@ -18,7 +18,7 @@ The « Transparence » slider goes from opaque to translucent, never to nothing.
 
 ## Values (from the mockup)
 
-- Tokens on a bare root, over the dark theme: `--at-ink2` ink at 88 %, `--at-line` 26 %, `--at-line2` 42 %, `--at-raise` 22 %, `--at-well` 14 %, each `color-mix(in srgb, var(--at-ink) N%, transparent)`.
+- Tokens on a bare root, over the dark theme: `--at-ink2` ink at 88 %, `--at-line` 26 %, `--at-line2` 42 %, `--at-line3` 60 %, `--at-raise` 22 %, `--at-well` 14 %, each `color-mix(in srgb, var(--at-ink) N%, transparent)`.
 - Text: `text-shadow: 0 0 1px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.35)`; none on accent-filled pills and buttons.
 - Icons (svg): `drop-shadow(0 .5px 1px rgba(0,0,0,.45))`; none inside accent-filled controls. Tracks and gauges: `box-shadow: 0 0 1px rgba(0,0,0,.45)`.
 - Dock icons: `drop-shadow(0 3px 5px rgba(0,0,0,.45))`; the open-app dot `0 0 0 1px rgba(0,0,0,.8)`. The name pill keeps its card.

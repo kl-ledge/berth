@@ -166,6 +166,13 @@ impl BareParts {
         }
     }
 
+    /// Whether some part is bare here that was not in `before`.
+    pub fn newly_bare(self, before: BareParts) -> bool {
+        [SurfacePart::Topbar, SurfacePart::Widgets, SurfacePart::Dock]
+            .into_iter()
+            .any(|part| self.has(part) && !before.has(part))
+    }
+
     /// Makes `part` bare, or gives it its background back.
     pub fn set(&mut self, part: SurfacePart, on: bool) {
         match part {
@@ -447,6 +454,25 @@ mod tests {
         assert_eq!(at(0).surface(), Surface::Opaque);
         assert_eq!(at(1).surface(), Surface::Translucent);
         assert_eq!(at(100).surface(), Surface::Translucent);
+    }
+
+    #[test]
+    fn only_a_part_that_gains_bareness_counts_as_newly_bare() {
+        let none = BareParts::default();
+        for part in [SurfacePart::Topbar, SurfacePart::Widgets, SurfacePart::Dock] {
+            let mut one = none;
+            one.set(part, true);
+            assert!(one.newly_bare(none));
+            assert!(!none.newly_bare(one));
+            assert!(!one.newly_bare(one));
+        }
+        // One part gains it while another loses it.
+        let bar = BareParts {
+            topbar: true,
+            ..none
+        };
+        let dock = BareParts { dock: true, ..none };
+        assert!(dock.newly_bare(bar));
     }
 
     #[test]
