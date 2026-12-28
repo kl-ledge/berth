@@ -31,19 +31,19 @@ test("the bar, the tiles and the dock's shell lose their fill, border colour and
 
 test("the text and the icons wear the thin dark shadow of the mockup, buttons included", () => {
   expect(bodyOf(PARTS)).toContain("text-shadow: 0 0 1px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);");
-  expect(bodyOf(`${PARTS} button`)).toContain("text-shadow: inherit;");
+  // Not the dock's buttons: they hold no text but the initial (shaded by its filter) and the name pill.
+  expect(bodyOf(":root[data-bare] :is(.berth-bar, .berth-tile) button")).toContain("text-shadow: inherit;");
   const icon = bodyOf(":root[data-bare] :is(.berth-bar, .berth-tile) svg");
   expect(icon).toContain("filter: drop-shadow(0 0.5px 1px rgba(0, 0, 0, 0.45));");
   // One shadow, not two, on the text drawn inside a picture.
   expect(icon).toContain("text-shadow: none;");
 });
 
-test("accent-filled controls and the dock's name pill have no shadow, the pill keeps its card", () => {
+test("accent-filled controls have no shadow, and the dock's name pill keeps its own look", () => {
   expect(bodyOf(`${PARTS} .berth-filled`)).toContain("text-shadow: none;");
   expect(bodyOf(":root[data-bare] :is(.berth-bar, .berth-tile) .berth-filled svg")).toContain("filter: none;");
-  const tip = bodyOf(":root[data-bare] .dk .tip");
-  expect(tip).toContain("text-shadow: none;");
-  expect(tip).not.toContain("background");
+  // The pill sits in a button, which Chromium's sheet leaves unshaded: nothing to undo.
+  for (const { selector } of RULES) expect(selector).not.toContain(".tip");
 });
 
 test("the inks and lines follow the text's ink", () => {

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fake, renderBar, resetFake, snapshotOf, withPanel } from "./testing";
+import { BarWindow } from "./BarWindow";
 
 type Handler = (event: { payload: unknown }) => void;
 let pushSnapshot: Handler | undefined;
@@ -122,4 +123,17 @@ test("bare widgets and a bare dock leave the bar as it is", async () => {
   publishBare({ widgets: true, dock: true });
   expect(root.hasAttribute("data-bare")).toBe(false);
   expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
+});
+
+test("no strip is painted before the first snapshot: a bare bar would flash a solid one", async () => {
+  let answer: (() => void) | undefined;
+  const routed = invoke.getMockImplementation()!;
+  invoke.mockImplementation((cmd: string, args?: unknown) =>
+    cmd === "get_snapshot" ? new Promise((resolve) => (answer = () => resolve(routed(cmd, args)))) : routed(cmd, args),
+  );
+  const { container } = render(<BarWindow />);
+  await waitFor(() => expect(answer).toBeDefined());
+  expect(container.querySelector(".berth-bar")).toBeNull();
+  await act(async () => answer!());
+  await waitFor(() => expect(container.querySelector(".berth-bar")).not.toBeNull());
 });
