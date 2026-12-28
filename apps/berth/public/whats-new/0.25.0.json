@@ -1,0 +1,11 @@
+{
+  "version": "0.25.0",
+  "video": "0.25.0.webm",
+  "poster": 18,
+  "features": [
+    {
+      "title": "Sans fond : ton bureau, posé sur ton fond d'écran",
+      "text": "Dans Réglages › Apparence, sous « Transparence », trois interrupteurs retirent le fond de la barre du haut, des widgets et du dock, chacun séparément. Leur contenu se pose alors directement sur ton fond d'écran, avec le même texte clair en thème clair ou sombre. Les menus et les fenêtres de Berth gardent leur fond."
+    }
+  ]
+}
