@@ -96,6 +96,7 @@ export function LedgeBar({ data }: BarWidgetProps<LedgeData | null>) {
       <BarText text={first.question ?? first.project} maxWidth={220} style={barCaption} />
       {waits.length > 1 && (
         <span
+          className="berth-filled"
           style={{
             fontSize: 11,
             lineHeight: "16px",

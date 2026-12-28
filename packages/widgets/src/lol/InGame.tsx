@@ -122,7 +122,11 @@ function InGameLarge({ g, palette, retry }: { g: LolInGame; palette: SurfacePale
           <span style={{ color: "var(--info)", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{`Alliés ${g.allyKills}`}</span>
           <span style={{ color: "var(--at-coral)", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{`${g.enemyKills} Ennemis`}</span>
         </div>
-        <div aria-hidden="true" style={{ display: "flex", height: 4, borderRadius: 999, overflow: "hidden", background: palette.raise, gap: 2 }}>
+        <div
+          aria-hidden="true"
+          className="berth-track"
+          style={{ display: "flex", height: 4, borderRadius: 999, overflow: "hidden", background: palette.raise, gap: 2 }}
+        >
           <div style={{ width: `${allyPct}%`, background: "var(--info)" }} />
           <div style={{ flex: 1, background: "var(--at-coral)" }} />
         </div>

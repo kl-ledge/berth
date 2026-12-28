@@ -419,3 +419,8 @@ describe("manifest", () => {
     expect(menu({ ...charging, preheatAvailable: false })).toEqual([]);
   });
 });
+
+test.each(SIZES)("the gauge is marked as a track in the %s size", (size) => {
+  show(charging, size);
+  expect(document.querySelector("[data-gauge]")?.parentElement?.className).toBe("berth-track");
+});

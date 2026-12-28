@@ -123,6 +123,7 @@ A widget in the top bar has no tile, so `send` is refused there. Its entries in 
 
 ## Rules
 
+- A tile may be drawn without its card, straight on the wallpaper (« Sans fond », ADR 0021). Take every colour from the `--at-*` tokens, and give these elements their class, which only that look reads (`apps/berth/src/styles/bare.css`): `berth-inset` on a filled card inside the tile, `berth-track` on a gauge's track, `berth-filled` on a control filled with the accent, `berth-backdrop` on a picture under the whole tile.
 - No network and no Tauri in the widgets package: nothing under `packages/widgets/src` imports `@tauri-apps/*` or calls `fetch`. Anything that talks to the system or the network lives in a Rust source.
 - Time comes from `now`, not from `Date.now()` on a timer of your own.
 - Every clickable element is a real `<button>`: Berth never turns those into a tile drag.

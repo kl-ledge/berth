@@ -155,9 +155,21 @@ export function largeRows(cards: number): number {
 function Card({ id, withOpen, children }: { id: string; withOpen: boolean; children: ReactNode }) {
   const { send } = useContext(WidgetActionsContext);
   const style: CSSProperties = { ...column, flex: "none", gap: 4, padding: "8px 10px", borderRadius: 12, background: "var(--at-raise)" };
-  if (withOpen) return <div style={style}>{children}</div>;
+  if (withOpen) {
+    return (
+      <div className="berth-inset" style={style}>
+        {children}
+      </div>
+    );
+  }
   return (
-    <button type="button" data-card="" style={{ ...plain, ...style, textAlign: "left", width: "100%" }} onClick={() => void send("open", { id })}>
+    <button
+      type="button"
+      className="berth-inset"
+      data-card=""
+      style={{ ...plain, ...style, textAlign: "left", width: "100%" }}
+      onClick={() => void send("open", { id })}
+    >
       {children}
     </button>
   );
@@ -208,6 +220,7 @@ function Large({ data, now }: { data: LedgeData; now: Date }) {
             <div style={{ display: "flex" }}>
               <button
                 type="button"
+                className="berth-filled"
                 style={{
                   ...pill,
                   padding: "3px 10px",

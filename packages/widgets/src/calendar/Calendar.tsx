@@ -33,6 +33,7 @@ function MonthGrid({ now, cell, fontSize }: { now: Date; cell: number; fontSize:
         ) : (
           <span
             key={index}
+            className={day === today ? "berth-filled" : undefined}
             aria-current={day === today ? "date" : undefined}
             style={{
               height: cell,

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useRootGlass, useRootSurface } from "../../lib/surface";
+import { partSurface, useRootBare, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
@@ -24,13 +24,15 @@ const DEFAULT_BAR_PCT = 100;
  * reads which one is open from the snapshot, to press its button. The strip is 32 px at
  * 100 % and scales with `barPct`, like the height Rust reserves for it. It wears the
  * snapshot's surface, and is see-through only while Rust reports the acrylic behind it,
- * which an open panel no longer takes off.
+ * which an open panel no longer takes off. A bare bar has no ground and is always dark.
  * @returns The bar window's content.
  */
 export function BarWindow() {
   const snapshot = useSnapshot();
-  useRootSurface(snapshot?.settings.surface);
-  useRootTheme(snapshot?.settings.theme);
+  const bare = snapshot?.settings.bare.topbar;
+  useRootBare(bare);
+  useRootSurface(partSurface(snapshot?.settings, "topbar"));
+  useRootTheme(bare ? "dark" : snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
   useRootGlass(snapshot?.settings.glassPct);
   useRootMotion(snapshot?.settings.motion);

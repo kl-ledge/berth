@@ -15,7 +15,7 @@ function RoundButton(props: { label: string; path: string; px: number; icon: num
   return (
     <button
       type="button"
-      className="berth-round"
+      className={props.coral ? "berth-round berth-filled" : "berth-round"}
       aria-label={props.label}
       title={props.label}
       disabled={props.disabled}

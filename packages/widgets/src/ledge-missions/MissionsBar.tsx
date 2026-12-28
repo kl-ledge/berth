@@ -67,6 +67,7 @@ export function MissionsBar({ data }: BarWidgetProps<MissionsData | null>) {
       <span style={barCaption}>{KIND_WORD[first.kind]}</span>
       {more > 0 && (
         <span
+          className="berth-filled"
           style={{
             fontSize: 11,
             lineHeight: "16px",

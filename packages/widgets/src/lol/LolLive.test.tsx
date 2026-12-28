@@ -140,3 +140,17 @@ test("promotion shows the new rank without LP delta", () => {
   expect(screen.getByText("Platine I · 12 LP")).toBeTruthy();
   expect(screen.queryByText(/\+\d+ LP/)).toBeNull();
 });
+
+test("the roles are marked as cards inside a widget, the teams' score as a track", () => {
+  show(baseView({ state: "queue", queue: queueState() }), "large");
+  expect(document.querySelectorAll(".berth-inset")).toHaveLength(2);
+  cleanup();
+  show(baseView({ state: "inGame", inGame: inGameState() }), "large");
+  expect(document.querySelectorAll(".berth-track")).toHaveLength(1);
+});
+
+test("the splash is marked as a backdrop, which a tile without a background leaves out", async () => {
+  show(baseView({ state: "inGame", inGame: inGameState() }), "wide", IMG);
+  await act(async () => undefined);
+  expect(screen.getByTestId("lol-splash").className).toBe("berth-backdrop");
+});

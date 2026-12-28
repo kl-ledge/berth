@@ -17,6 +17,7 @@ function Bar(props: { positionMs: number; durationMs: number; playing: boolean }
   const percent = Math.round(ratio * 1000) / 10;
   return (
     <div
+      className="berth-track"
       role="progressbar"
       aria-label="Progression"
       aria-valuemin={0}

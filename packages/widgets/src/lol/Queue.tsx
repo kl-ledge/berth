@@ -152,6 +152,7 @@ function QueueLarge({ q, view, preferredQueue }: { q: LolQueueState; view: LolVi
             {q.roles.map((r) => (
               <span
                 key={r}
+                className="berth-inset"
                 style={{
                   fontSize: 12,
                   lineHeight: "16px",

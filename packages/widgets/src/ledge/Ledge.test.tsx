@@ -161,3 +161,9 @@ test("null renders a placeholder", () => {
   show(null, "small");
   expect(screen.getByText("…")).toBeTruthy();
 });
+
+test("both kinds of card are marked as cards inside a widget, Ouvrir as filled with the accent", () => {
+  show(ok([nova, iris, otto]), "large");
+  expect(document.querySelectorAll(".berth-inset")).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "Ouvrir" }).className).toBe("berth-filled");
+});

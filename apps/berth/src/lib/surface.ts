@@ -1,5 +1,5 @@
 import { useLayoutEffect } from "react";
-import type { Surface } from "./snapshot";
+import type { SettingsView, Surface, SurfacePart } from "./snapshot";
 
 /** Event Rust sends a popup window (the menu, the dock's preview) each time its glass goes on or off; the payload is a boolean. */
 export const POPUP_GLASS_EVENT = "popup-glass";
@@ -14,6 +14,28 @@ export function useRootSurface(surface: Surface | undefined): void {
   useLayoutEffect(() => {
     if (surface) document.documentElement.dataset.surface = surface;
   }, [surface]);
+}
+
+/**
+ * The surface one part of the shell wears: a bare part is opaque to Windows whatever the slider,
+ * so that nothing is blurred behind it (ADR 0021). Mirrors `Settings::surface_of` in `berth-core`.
+ * @param settings - The settings from the snapshot, or `undefined` until the first one.
+ * @param part - The part the window draws.
+ * @returns Its surface, or `undefined` without settings.
+ */
+export function partSurface(settings: SettingsView | undefined, part: SurfacePart): Surface | undefined {
+  return settings?.bare[part] ? "opaque" : settings?.surface;
+}
+
+/**
+ * Puts `data-bare` on the root of a window drawn without a background, which `bare.css` keys
+ * off, and takes it off again. Runs before the paint, with the theme and the surface.
+ * @param bare - Whether the window's part is bare, or `undefined` until the first snapshot.
+ */
+export function useRootBare(bare: boolean | undefined): void {
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-bare", bare === true);
+  }, [bare]);
 }
 
 /**

@@ -147,3 +147,8 @@ test("the manifest", () => {
   expect(missionsManifest.sizes).toEqual(["small", "wide", "large"]);
   expect(missionsManifest.source({} as never)).toBe("Daemon Ledge (WSL)");
 });
+
+test("the count of other cards is marked as filled with the accent", () => {
+  render(<MissionsBar data={ok([bug, widget, release])} now={now} />);
+  expect(screen.getByText("+2").className).toBe("berth-filled");
+});
