@@ -1,6 +1,6 @@
 # Berth — « Démarrer » dans la barre et icône Netflix
 
-Date : 2026-12-29 · État : proposition, à valider par le propriétaire.
+Date : 2026-12-29 · État : validée par le propriétaire le 2026-12-29 (barre : approche A).
 
 Maquette : [`docs/mockups/berth-start-netflix.html`](../../mockups/berth-start-netflix.html) (aujourd'hui et proposition, clair et sombre).
 
@@ -43,7 +43,7 @@ Demandes du propriétaire, le 2026-12-29 :
 
 ### Barre
 
-- **A. « Démarrer » avec le logo Windows (recommandée).** Dit ce qui est devant, comme « Bureau ». Il faut un état de plus dans l'instantané.
+- **A. « Démarrer » avec le logo Windows (retenue par le propriétaire).** Dit ce qui est devant, comme « Bureau ». Il faut un état de plus dans l'instantané.
 - **B. Garder l'application précédente**, comme pour Alt+Tab (`is_shell_helper`). Presque rien à écrire, mais la barre nomme une application qui n'a plus le clavier.
 - Écartée : changer seulement le nom dans `display_name`. « Quitter l'application » viserait toujours un processus de Windows.
 
