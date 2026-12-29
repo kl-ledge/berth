@@ -2,6 +2,17 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.26.0 - 2026-12-29
+
+### Features
+
+- the top bar reads « Démarrer », with Windows' logo, while the Start menu or Windows' search is open, instead of « Microsoft® Windows® Operating System » (#173)
+- the music widget shows the Netflix icon, in every size and in the bar, when Netflix plays in a browser (#173)
+
+### Other
+
+- what's new for v0.26.0 (#174)
+
 ## 0.25.0 - 2026-12-28
 
 ### Features
