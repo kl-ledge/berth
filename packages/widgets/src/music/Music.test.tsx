@@ -178,3 +178,32 @@ test("the progress is marked as a track and play as filled with the accent, the 
   expect(screen.getByRole("button", { name: "Lecture" }).className).toBe("berth-round berth-filled");
   expect(screen.getByRole("button", { name: "Piste suivante" }).className).toBe("berth-round");
 });
+
+/** What Chrome tells Windows while Netflix plays. */
+const netflix = (over: Partial<MediaState> = {}) => track({ title: "Netflix", artist: "", artId: null, ...over });
+
+test("Netflix without a cover shows its icon in every size", () => {
+  for (const size of ["small", "wide", "large"] as const) {
+    show(netflix(), size);
+    expect(screen.getByTestId("netflix-icon")).toBeTruthy();
+    expect(screen.queryByTestId("art-placeholder")).toBeNull();
+    cleanup();
+  }
+});
+
+test("a track that is not Netflix keeps the placeholder", () => {
+  for (const data of [null, netflix({ artist: "Quelqu'un" }), netflix({ title: "Netflix et moi" }), track({ artist: "Netflix", artId: null })]) {
+    show(data);
+    expect(screen.getByTestId("art-placeholder")).toBeTruthy();
+    expect(screen.queryByTestId("netflix-icon")).toBeNull();
+    cleanup();
+  }
+});
+
+test("a cover wins over the Netflix icon, even while it is fetched", async () => {
+  const { container } = show(netflix({ artId: "a1" }));
+  expect(screen.queryByTestId("netflix-icon")).toBeNull();
+  await act(async () => undefined);
+  expect(container.querySelector("img")?.getAttribute("src")).toBe(ART);
+  expect(screen.queryByTestId("netflix-icon")).toBeNull();
+});

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PanelTarget } from "../../lib/snapshot";
 import { PANEL_WIDTH } from "./control/ControlCenter";
 import { CLOCK_PANEL_WIDTH } from "./clock/ClockPanel";
-import { fake, ICON, MONITOR, panelCalls, renderBar, resetFake, snapshotOf, withPanel } from "./testing";
+import { fake, ICON, MONITOR, panelCalls, renderBar, resetFake, snapshotOf, START_MENU, withPanel } from "./testing";
 
 type Handler = (event: { payload: unknown }) => void;
 let pushSnapshot: Handler | undefined;
@@ -58,6 +58,15 @@ test("shows the active app name and icon, « Bureau » without app", async () =>
   expect(screen.getByText("Bureau")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Bureau" })).toBeNull();
   expect(desktop.container.querySelector(".berth-bar img")).toBeNull();
+});
+
+test("names the Start menu, with nothing to open and no application menus", async () => {
+  fake.bar = { ...fake.bar, app: START_MENU };
+  const { container } = await renderBar();
+  expect(screen.getByText("Démarrer")).toBeTruthy();
+  for (const name of ["Démarrer", "Fenêtre", "Aide"]) expect(screen.queryByRole("button", { name })).toBeNull();
+  expect(container.querySelector(".berth-bar-app svg")).not.toBeNull();
+  expect(invoke).not.toHaveBeenCalledWith("app_icon", expect.anything());
 });
 
 test("a menu button opens its panel under itself, the Berth menu 8 px from the bar's edge", async () => {

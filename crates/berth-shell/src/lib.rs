@@ -187,7 +187,7 @@ pub use files::{find_files, FoundFile};
 #[cfg(windows)]
 pub use focus::{foreground_window, give_foreground, is_own_window, window_process};
 #[cfg(windows)]
-pub use fullscreen::{fullscreen_monitor, is_desktop};
+pub use fullscreen::{fullscreen_monitor, is_desktop, is_start_menu};
 #[cfg(windows)]
 pub use glass::{set_dark_frame, set_glass, Corners};
 #[cfg(windows)]

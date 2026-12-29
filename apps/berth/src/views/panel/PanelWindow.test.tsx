@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AppWindowItem } from "../../lib/ipc";
 import { glassRadius } from "../../lib/surface";
-import { CONTROL_BRIGHTNESS, CONTROL_STATUS, fake, MONITOR, resetFake, sentBy, snapshotOf, TRAY } from "../bar/testing";
+import { CONTROL_BRIGHTNESS, CONTROL_STATUS, fake, MONITOR, resetFake, sentBy, snapshotOf, START_MENU, TRAY } from "../bar/testing";
 import { animationEnd, listeners, openingOf, publish, renderPanel, reopen, stubCardSize, type Handler } from "./testing";
 
 /** The panel window's own listeners (its glass), by event name. */
@@ -95,9 +95,14 @@ test("the control center drives the brightness of the panel's own monitor", asyn
   expect(screen.getByText("Lecture…")).toBeTruthy();
 });
 
-test("an application menu left without an application closes the panel, its own opening only", async () => {
-  const { opening } = await renderPanel({ kind: "appMenu", index: 0 });
-  publish(snapshotOf({ ...fake.bar, app: null }));
+test.each([
+  ["appMenu", "without an application", { kind: "appMenu", index: 0 }, null],
+  ["appMenu", "on the Start menu", { kind: "appMenu", index: 0 }, START_MENU],
+  ["windowMenu", "on the Start menu", { kind: "windowMenu" }, START_MENU],
+  ["help", "on the Start menu", { kind: "help" }, START_MENU],
+] as const)("%s left %s closes the panel, its own opening only", async (_menu, _front, target, app) => {
+  const { opening } = await renderPanel(target);
+  publish(snapshotOf({ ...fake.bar, app }));
   await waitFor(() => expect(sentBy(invoke)).toContainEqual(["close_panel", { choice: "dismiss", count: opening.count }]));
   expect(screen.queryByRole("menu")).toBeNull();
 });

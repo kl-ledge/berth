@@ -1,6 +1,6 @@
 // Renders the built top bar and its panels with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/bar.cjs <outDir> [theme=dark|light] [surface=opaque|translucent]
-// The bar window is the strip alone: one image of it at 75, 100 and 150 % and one on the desktop.
+// The bar window is the strip alone: one image of it at 75, 100 and 150 %, one on the desktop and one on the Start menu.
 // Its menus, the notification area's list and the control center are drawn by the panel window
 // (`index.html?view=panel&opening=…`), one opening each, cropped to the card plus 8 px on each side
 // and 28 px below for the shadow: the Berth menu (by the pointer and by the keyboard), the
@@ -93,7 +93,7 @@ const longOutputs = [
 ];
 const LEVEL = { kind: "level", percent: 80 };
 const bar = {
-  app: { name: "Terminal", iconId: "icon-1" },
+  app: { name: "Terminal", iconId: "icon-1", startMenu: false },
   tray,
   status: {
     volume: { percent: 65, muted: false },
@@ -132,6 +132,7 @@ const BAR_SHOTS = [
   { name: "bar-100", pct: 100 },
   { name: "bar-150", pct: 150 },
   { name: "bar-desktop", pct: 100, desktop: true },
+  { name: "bar-start", pct: 100, start: true },
   ...["charging", "done", "unplugged", "unset", "preheat-on"].map((state) => ({ name: `bar-mercedes-${state}`, pct: 100, mercedes: state })),
   ...["waiting", "calm"].map((state) => ({ name: `bar-ledge-${state}`, pct: 100, ledge: state })),
   ...["waiting", "crowd", "calm", "waits", "none", "offline", "outdated", "stopped", "unreachable"].map((state) => ({
@@ -201,6 +202,7 @@ function snapshotOf(shot) {
     bar: {
       ...bar,
       ...(shot.desktop && { app: null }),
+      ...(shot.start && { app: { name: "Démarrer", iconId: null, startMenu: true } }),
       ...(shot.long && { tray: longTray }),
       status,
       brightness: [{ monitor: "primary", brightness: cc.brightness ?? LEVEL }],

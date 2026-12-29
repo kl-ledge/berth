@@ -3,6 +3,8 @@ import type { MediaState, WidgetSize } from "../snapshot";
 import { Tile } from "../Tile";
 import type { WidgetProps } from "../types";
 import { PlayButton, Transport } from "./controls";
+import { isNetflix } from "./isNetflix";
+import { NetflixIcon } from "./NetflixIcon";
 import { Progress } from "./Progress";
 import { useArt } from "./useArt";
 
@@ -13,11 +15,12 @@ const column: CSSProperties = { display: "flex", flexDirection: "column", justif
 /** Cover side and corner radius by tile size. */
 const ART: Record<WidgetSize, [number, number]> = { small: [64, 10], wide: [120, 12], large: [176, 14] };
 
-/** The cover, or a relief square with a hairline when the player gives none. */
-function Art({ size, url }: { size: WidgetSize; url: string | null }) {
+/** The cover; without one, Netflix's icon when it plays, else a relief square with a hairline. */
+function Art({ size, url, netflix }: { size: WidgetSize; url: string | null; netflix: boolean }) {
   const [side, radius] = ART[size];
   const box: CSSProperties = { flex: "none", display: "block", width: side, height: side, borderRadius: radius };
   if (url) return <img src={url} alt="" draggable={false} style={{ ...box, objectFit: "cover" }} />;
+  if (netflix) return <NetflixIcon size={side} radius={radius} />;
   return (
     <span
       aria-hidden="true"
@@ -64,7 +67,7 @@ function Names({ media, size, center }: { media: MediaState | null; size: Widget
 export function Music({ size, data }: WidgetProps<MediaState | null>) {
   const playing = data?.playing ?? false;
   const enabled = data !== null;
-  const art = <Art size={size} url={useArt(data?.artId ?? null)} />;
+  const art = <Art size={size} url={useArt(data?.artId ?? null)} netflix={isNetflix(data)} />;
   if (size === "small") {
     return (
       <Tile size={size}>

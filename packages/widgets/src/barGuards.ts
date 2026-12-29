@@ -5,6 +5,7 @@
 
 import { isNullableBoolean, isNullableString, isRecord } from "./guardBasics";
 import type {
+  ActiveApp,
   BarPanelView,
   BarView,
   BatteryView,
@@ -93,6 +94,10 @@ function isBarPanel(value: unknown): value is BarPanelView {
   return isRecord(value) && typeof value.monitor === "string" && isPanelTarget(value.target);
 }
 
+function isActiveApp(value: unknown): value is ActiveApp {
+  return isRecord(value) && typeof value.name === "string" && isNullableString(value.iconId) && typeof value.startMenu === "boolean";
+}
+
 /**
  * Whether `value` has the shape of a {@link BarView}.
  * @param value - Anything received over IPC.
@@ -101,7 +106,7 @@ function isBarPanel(value: unknown): value is BarPanelView {
 export function isBar(value: unknown): value is BarView {
   return (
     isRecord(value) &&
-    (value.app === null || (isRecord(value.app) && typeof value.app.name === "string" && isNullableString(value.app.iconId))) &&
+    (value.app === null || isActiveApp(value.app)) &&
     isRecord(value.tray) &&
     Array.isArray(value.tray.pinned) &&
     value.tray.pinned.every(isTrayIcon) &&

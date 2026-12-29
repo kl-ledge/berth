@@ -33,6 +33,12 @@ test("music without a cover shows a placeholder square", () => {
   expect(screen.getByTestId("bar-art-placeholder")).toBeTruthy();
 });
 
+test("music shows the Netflix icon in place of the missing cover", () => {
+  render(<MusicBar data={{ title: "Netflix", artist: "", playing: true, positionMs: 0, durationMs: 1, artId: null }} now={NOW} />);
+  expect(screen.getByTestId("netflix-icon")).toBeTruthy();
+  expect(screen.queryByTestId("bar-art-placeholder")).toBeNull();
+});
+
 test("music without a session draws nothing, and the manifest hides it from the bar", () => {
   const { container } = render(<MusicBar data={null} now={NOW} />);
   expect(container.firstChild).toBeNull();

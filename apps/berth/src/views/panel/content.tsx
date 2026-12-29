@@ -92,7 +92,8 @@ function HiddenTray({ icons, focusFirst, onClose }: HiddenTrayProps) {
 export function panelOf(snapshot: Snapshot, opening: PanelOpening, actions: PanelActions): Drawn {
   const { target, count: key, focusFirst, monitor } = opening;
   const frame = { focusFirst, onClose: actions.dismiss, onSwitch: actions.walk };
-  const app = snapshot.bar.app;
+  // The Start menu has a name but no menus: no application to act on.
+  const app = snapshot.bar.app?.startMenu ? null : snapshot.bar.app;
   switch (target.kind) {
     case "berthMenu":
       return { node: <BerthMenu key={key} update={snapshot.update} monitor={monitor} {...frame} />, instant: true };

@@ -199,6 +199,8 @@ export interface ActiveApp {
   name: string;
   /** Identifier of the rendered icon, `null` until one exists. */
   iconId: string | null;
+  /** Whether it is Windows' Start menu, or its search: a name only, no application to act on. */
+  startMenu: boolean;
 }
 
 /** One icon of the notification area. */
