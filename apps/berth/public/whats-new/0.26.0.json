@@ -1,0 +1,15 @@
+{
+  "version": "0.26.0",
+  "video": "0.26.0.webm",
+  "poster": 7,
+  "features": [
+    {
+      "title": "La barre dit « Démarrer »",
+      "text": "Quand tu ouvres le menu Démarrer ou la recherche de Windows, la barre du haut affiche « Démarrer » à la place de « Microsoft® Windows® Operating System ». Elle reprend le nom de ton application dès que tu y reviens."
+    },
+    {
+      "title": "L'icône Netflix dans le widget Musique",
+      "text": "Quand tu regardes Netflix dans ton navigateur, le widget Musique montre son icône à la place du carré vide, dans toutes ses tailles et dans la barre."
+    }
+  ]
+}
