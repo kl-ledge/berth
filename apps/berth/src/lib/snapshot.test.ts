@@ -136,7 +136,7 @@ test("isSnapshot rejects an unknown network kind", () => {
 test("isSnapshot accepts a bar with an app and tray icons", () => {
   const icon = { key: "guid:{a}", tip: "A", name: "A", imageId: null };
   const bar = {
-    app: { name: "Code", iconId: "i1" },
+    app: { name: "Code", iconId: "i1", startMenu: false },
     tray: { pinned: [icon], hidden: [icon] },
     status: {
       volume: { percent: 3, muted: true },
@@ -148,6 +148,7 @@ test("isSnapshot accepts a bar with an app and tray icons", () => {
     panel: null,
   };
   expect(isSnapshot({ ...fixture, bar })).toBe(true);
+  expect(isSnapshot({ ...fixture, bar: { ...bar, app: { name: "Code", iconId: "i1" } } })).toBe(false);
   expect(isSnapshot({ ...fixture, bar: { ...bar, tray: { pinned: [{ key: 1 }], hidden: [] } } })).toBe(false);
 });
 

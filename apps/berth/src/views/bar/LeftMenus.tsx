@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
 import type { ActiveApp, PanelTarget } from "../../lib/snapshot";
-import { BerthLogo } from "./icons";
+import { BerthLogo, WindowsLogo } from "./icons";
 import { PixelImage } from "./PixelImage";
 import { sameTarget, usePanelWalk, type BarPanelState } from "./useBarPanel";
 
@@ -44,7 +44,7 @@ function useAppIcon(iconId: string | null): string | null {
 
 /** What {@link LeftMenus} needs. */
 export interface LeftMenusProps {
-  /** The application in front; `null` on the desktop. */
+  /** The application in front, or the Start menu; `null` on the desktop. */
   app: ActiveApp | null;
   /** The bar scale in percent, for the application icon's pixels. */
   pct: number;
@@ -56,9 +56,9 @@ export interface LeftMenusProps {
  * The left of the bar: Berth's logo, the active application's icon and name, « Fenêtre »
  * and « Aide », each opening its menu in the panel window, under the button. On the
  * desktop the name reads « Bureau » and opens nothing, and the application menus are
- * gone. While a menu is open, hovering another menu button opens its menu instead, as
- * on macOS; ← and → in the menu (relayed by Rust, {@link usePanelWalk}) open the
- * neighbouring one, wrapping. The panel's anchor is the button's left edge as the
+ * gone; the same goes for the Start menu, « Démarrer » beside Windows' logo. While a menu
+ * is open, hovering another menu button opens its menu instead, as on macOS; ← and → in
+ * the menu (relayed by Rust, {@link usePanelWalk}) open the neighbouring one, wrapping. The panel's anchor is the button's left edge as the
  * browser measures it, through the strip's zoom: logical pixels from the bar's left
  * edge, which Rust only scales by the screen's DPI. The Berth menu stays 8 px in.
  * @param props - See {@link LeftMenusProps}.
@@ -68,7 +68,8 @@ export function LeftMenus({ app, pct, panel }: LeftMenusProps) {
   const { open, show, toggle } = panel;
   const icon = useAppIcon(app?.iconId ?? null);
   const buttons = useRef<Partial<Record<LeftMenu, HTMLButtonElement | null>>>({});
-  const order: LeftMenu[] = app ? ["berth", "app", "window", "help"] : ["berth"];
+  const menus = app !== null && !app.startMenu;
+  const order: LeftMenu[] = menus ? ["berth", "app", "window", "help"] : ["berth"];
 
   const anchorOf = (menu: LeftMenu) => (menu === "berth" ? BERTH_LEFT : (buttons.current[menu]?.getBoundingClientRect().left ?? BERTH_LEFT));
 
@@ -104,7 +105,7 @@ export function LeftMenus({ app, pct, panel }: LeftMenusProps) {
       <button {...trigger("berth")} aria-label="Menu Berth">
         <BerthLogo />
       </button>
-      {app ? (
+      {menus ? (
         <>
           <button {...trigger("app")} className="bb berth-bar-app">
             {icon ? <PixelImage src={icon} zoom={pct / 100} /> : null}
@@ -114,7 +115,10 @@ export function LeftMenus({ app, pct, panel }: LeftMenusProps) {
           <button {...trigger("help")}>Aide</button>
         </>
       ) : (
-        <span className="bb berth-bar-app">Bureau</span>
+        <span className="bb berth-bar-app">
+          {app ? <WindowsLogo /> : null}
+          <span>{app ? app.name : "Bureau"}</span>
+        </span>
       )}
     </div>
   );

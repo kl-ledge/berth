@@ -171,6 +171,13 @@ pub(crate) fn is_shell_host(path: &str) -> bool {
         .any(|host| name.eq_ignore_ascii_case(host))
 }
 
+/// Whether `window` belongs to the Start menu or to Windows' search. The two cannot be told
+/// apart: the Start menu's search field is a window of the search's process, and has the
+/// foreground when the Start menu opens. Reads the owner's executable path only.
+pub fn is_start_menu(window: WindowHandle) -> bool {
+    window_image_path(window.0).is_some_and(|path| is_shell_host(&path))
+}
+
 /// Whether `window` covers all of `bounds`, within 1 px on each edge; both are
 /// (x, y, width, height). The slack is for Chromium and Electron, whose fullscreen frame
 /// can fall one pixel short of the monitor.

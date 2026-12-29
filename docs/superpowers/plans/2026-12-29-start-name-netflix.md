@@ -31,11 +31,11 @@
 
 **Interfaces:** `berth_shell::is_start_menu(window: WindowHandle) -> bool`; `ActiveApp.start_menu: bool` (JSON `startMenu`); `Active::record_start_menu(&mut self, initial: bool) -> Option<Option<ActiveApp>>`; `WindowsLogo()` in `icons.tsx`.
 
-- [ ] Tests first. Rust: after an editor, `record_start_menu(false)` gives `ActiveApp { name: "Démarrer", icon_id: None, start_menu: true }`, `window`, `pid` and `icon` are `None`, the old window list is stale, a second call gives `None`, and the editor recorded again is given back with its icon. View: « Démarrer » is text, not a button; no « Fenêtre » nor « Aide »; `app_icon` is not called; the Berth menu has no neighbour. `isSnapshot` refuses a missing `startMenu`. `panelOf` draws none of the three application panels.
-- [ ] Run Vitest: the new tests fail.
-- [ ] Implement; `foreign` and `start` share one classification.
-- [ ] Vitest, `tsc`, then `cargo test` and `clippy` on Windows: pass.
-- [ ] Commit `feat: name the Start menu « Démarrer » in the top bar`.
+- [x] Tests first. Rust: after an editor, `record_start_menu(false)` gives `ActiveApp { name: "Démarrer", icon_id: None, start_menu: true }`, `window`, `pid` and `icon` are `None`, the old window list is stale, a second call gives `None`, and the editor recorded again is given back with its icon. View: « Démarrer » is text, not a button; no « Fenêtre » nor « Aide »; `app_icon` is not called; the Berth menu has no neighbour. `isSnapshot` refuses a missing `startMenu`. `panelOf` draws none of the three application panels.
+- [x] Run Vitest: the new tests fail.
+- [x] Implement; `foreign` and `start` share one classification.
+- [x] Vitest, `tsc`, then `cargo test` and `clippy` on Windows: pass.
+- [x] Commit `feat: name the Start menu « Démarrer » in the top bar`.
 
 ### Task 2: the Netflix icon
 
@@ -43,13 +43,13 @@
 
 **Interfaces:** `isNetflix(media: MediaState | null): boolean`; `NetflixIcon({ size, radius }: { size: number; radius: number })`, `aria-hidden`, `data-testid="netflix-icon"`.
 
-- [ ] Tests first: the icon and no placeholder in the three sizes and the bar for `{ title: "Netflix", artist: "", artId: null }`; the placeholder and no icon with an artist, with another title, or with an `artId` still being fetched; the `<img>` once fetched.
-- [ ] Run Vitest: the new tests fail.
-- [ ] Implement, with the mockup's drawing.
-- [ ] Vitest, `tsc`, ESLint, Prettier: pass.
-- [ ] Commit `feat: show the Netflix icon in the music widget when Netflix plays`.
+- [x] Tests first: the icon and no placeholder in the three sizes and the bar for `{ title: "Netflix", artist: "", artId: null }`; the placeholder and no icon with an artist, with another title, or with an `artId` still being fetched; the `<img>` once fetched.
+- [x] Run Vitest: the new tests fail.
+- [x] Implement, with the mockup's drawing.
+- [x] Vitest, `tsc`, ESLint, Prettier: pass.
+- [x] Commit `feat: show the Netflix icon in the music widget when Netflix plays`.
 
 ### Task 3: whole check
 
-- [ ] `tools/check.sh`'s steps, all green; render the bar on « Démarrer » and look at it.
-- [ ] One fresh reviewer on the whole branch; fix what is real.
+- [x] `tools/check.sh`'s steps, all green; render the bar on « Démarrer » and look at it.
+- [x] One fresh reviewer on the whole branch; fix what is real.

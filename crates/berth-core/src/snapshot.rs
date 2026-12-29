@@ -104,6 +104,9 @@ pub struct ActiveApp {
     pub name: String,
     /// Identifier of the rendered icon, when one has been produced.
     pub icon_id: Option<String>,
+    /// Whether it is Windows' Start menu, or its search: a name only, no application to
+    /// act on.
+    pub start_menu: bool,
 }
 
 /// What the top bar shows.

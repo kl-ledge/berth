@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PanelTarget } from "../../lib/snapshot";
-import { fake, MONITOR, panelCalls, renderBar, resetFake, snapshotOf, TRAY, withPanel } from "./testing";
+import { fake, MONITOR, panelCalls, renderBar, resetFake, snapshotOf, START_MENU, TRAY, withPanel } from "./testing";
 import { PANEL_WALK_EVENT } from "./useBarPanel";
 
 type Handler = (event: { payload: unknown }) => void;
@@ -83,8 +83,11 @@ test("← and → from the panel open the neighbouring menu at its button, wrapp
   expect(panelCalls(invoke).every((call) => (call[1] as { focusFirst: boolean }).focusFirst)).toBe(true);
 });
 
-test("on the desktop the Berth menu has no neighbour, and the right side's panels walk nowhere", async () => {
-  fake.bar = { ...fake.bar, app: null };
+test.each([
+  ["the desktop", null],
+  ["the Start menu", START_MENU],
+])("on %s the Berth menu has no neighbour, and the right side's panels walk nowhere", async (_front, app) => {
+  fake.bar = { ...fake.bar, app };
   await renderBar();
   walk({ kind: "berthMenu" }, 1);
   walk({ kind: "clock" }, -1);

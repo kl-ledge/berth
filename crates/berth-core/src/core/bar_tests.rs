@@ -142,6 +142,7 @@ fn snapshot_carries_active_app_tray_and_status() {
     let app = ActiveApp {
         name: "Code".into(),
         icon_id: Some("i1".into()),
+        start_menu: false,
     };
     let status = StatusView {
         volume: None,
@@ -156,6 +157,11 @@ fn snapshot_carries_active_app_tray_and_status() {
     c.set_tray(vec![icon("a")]);
     c.set_status(status.clone());
     let bar = c.snapshot().bar;
+    // The views' guard refuses a snapshot whose key is spelled otherwise.
+    assert_eq!(
+        serde_json::to_string(&app).unwrap(),
+        r#"{"name":"Code","iconId":"i1","startMenu":false}"#
+    );
     assert_eq!(bar.app, Some(app));
     assert_eq!(bar.tray.hidden, [icon("a")]);
     assert_eq!(bar.status, status);

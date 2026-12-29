@@ -1,3 +1,5 @@
+use berth_core::snapshot::ActiveApp;
+
 use super::*;
 
 const EDITOR: WindowHandle = WindowHandle(0x100);
@@ -90,4 +92,47 @@ fn a_berth_window_or_none_in_front_is_no_missed_change() {
     a.record(Some(EDITOR), info(7, "Editor", None), false);
     assert!(!a.missed(Some((BROWSER, true))));
     assert!(!a.missed(None));
+}
+
+#[test]
+fn the_start_menu_is_named_and_is_never_a_target() {
+    let mut a = Active::default();
+    let editor = a.record(Some(EDITOR), info(7, "Editor", Some(b"png")), false);
+    let ids = a.list(&[EDITOR]);
+    let start = ActiveApp {
+        name: "Démarrer".into(),
+        icon_id: None,
+        start_menu: true,
+    };
+    assert_eq!(a.record_start_menu(false), Some(Some(start)));
+    assert_eq!((a.window, a.pid, a.icon.clone()), (None, None, None));
+    assert_eq!(a.listed(ids[0]), None);
+    assert_eq!(a.record_start_menu(false), None);
+    // The application comes back with its icon.
+    let back = a.record(Some(EDITOR), info(7, "Editor", Some(b"png")), false);
+    assert_eq!(back, editor);
+    assert!(a.icon.is_some());
+}
+
+#[test]
+fn the_start_menu_read_at_start_never_overtakes() {
+    let mut a = Active::default();
+    a.record(Some(EDITOR), info(7, "Editor", None), false);
+    assert_eq!(a.record_start_menu(true), None);
+    assert_eq!(a.window, Some(EDITOR));
+}
+
+#[test]
+fn leaving_the_start_menu_for_a_berth_window_names_what_was_before_it() {
+    let mut a = Active::default();
+    a.record(Some(EDITOR), info(7, "Editor", None), false);
+    assert_eq!(a.left_start_menu(), None);
+    a.record_start_menu(false);
+    // Read again while it is open: the window before it is still known.
+    a.record_start_menu(false);
+    assert_eq!(a.left_start_menu(), Some(Some(EDITOR)));
+    a.record(None, None, false);
+    assert_eq!(a.left_start_menu(), None);
+    a.record_start_menu(false);
+    assert_eq!(a.left_start_menu(), Some(None));
 }

@@ -3,17 +3,18 @@
 //!
 //! Only windows of other programs count: when one of Berth's windows takes the foreground
 //! (a bar panel, the tile menu), the application before it stays the active one. The
-//! desktop means no application, and the shell's helper windows (the switch of virtual
-//! desktop, Alt+Tab) leave the application before them the active one. The [`AppInfo`] is
-//! read by the caller's thread (the event listener's) without any lock, then stored under
-//! the [`ActiveState`] lock, inside which the core lock is taken for `set_active_app`.
+//! desktop means no application. The Start menu is a name without an application to act on;
+//! when it closes onto one of Berth's windows, the application before it is active again.
+//! The shell's helper windows (the switch of virtual desktop, Alt+Tab) leave the application
+//! before them the active one. The [`AppInfo`] is read by the caller's thread (the event
+//! listener's) without any lock, then stored under the [`ActiveState`] lock, inside which
+//! the core lock is taken for `set_active_app`.
 //!
 //! Window ids handed to the view come from the last [`windows`] list, never a raw handle:
 //! the view cannot name a window it was not offered.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use berth_core::snapshot::ActiveApp;
 use berth_shell::{AppInfo, WindowHandle};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -21,11 +22,12 @@ use tauri::{AppHandle, Manager};
 use crate::app::{sync_and_publish_later, Shared};
 use crate::bar::Choice;
 use crate::placement;
-use crate::png::{png_data_url, png_id};
 
 mod action;
+mod active;
 pub use action::AppAction;
 use action::Route;
+use active::Active;
 
 /// A window of the active application, as its menu lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -47,92 +49,6 @@ pub enum ActivateRefusal {
     StaleWindow,
 }
 
-/// What is known of the application in front.
-#[derive(Debug, Default)]
-struct Active {
-    /// The foreign window in front; `None` on the desktop.
-    window: Option<WindowHandle>,
-    /// Its process, when Windows revealed it.
-    pid: Option<u32>,
-    /// What the core was last given.
-    app: Option<ActiveApp>,
-    /// The icon's id and `data:` URL.
-    icon: Option<(String, String)>,
-    /// The last window list: ids and their windows.
-    listed: Vec<(u32, WindowHandle)>,
-    /// The id the next listed window gets; ids are never reused.
-    next_id: u32,
-    /// Whether a foreground change was recorded; the reading at start then counts no more.
-    seen: bool,
-}
-
-impl Active {
-    /// Records `window` in front (`None`: the desktop) and what owns it. Returns the app to
-    /// give the core when it changed. `initial` marks the reading at start, which a later
-    /// foreground change may overtake.
-    fn record(
-        &mut self,
-        window: Option<WindowHandle>,
-        info: Option<AppInfo>,
-        initial: bool,
-    ) -> Option<Option<ActiveApp>> {
-        if initial && self.seen {
-            return None;
-        }
-        self.seen = true;
-        let pid = info.as_ref().map(|i| i.pid);
-        if pid != self.pid {
-            self.listed.clear();
-        }
-        // A window whose application is unknown is not shown, so no action may target it.
-        self.window = window.filter(|_| info.is_some());
-        self.pid = pid;
-        let app = info.map(|info| ActiveApp {
-            icon_id: info.icon_png.as_deref().map(|png| self.keep_icon(png)),
-            name: info.name,
-        });
-        if app.as_ref().is_none_or(|a| a.icon_id.is_none()) {
-            self.icon = None;
-        }
-        (app != self.app).then(|| {
-            self.app.clone_from(&app);
-            app
-        })
-    }
-
-    /// Whether `front`, the window in front now (and whether it is Berth's), is another
-    /// window than the one recorded.
-    fn missed(&self, front: Option<(WindowHandle, bool)>) -> bool {
-        front.is_some_and(|(window, own)| !own && self.window != Some(window))
-    }
-
-    /// Makes `png` the icon, encoding it only when its bytes changed; returns its id.
-    fn keep_icon(&mut self, png: &[u8]) -> String {
-        let id = png_id(png);
-        if self.icon.as_ref().is_none_or(|(known, _)| *known != id) {
-            self.icon = Some((id.clone(), png_data_url(png)));
-        }
-        id
-    }
-
-    /// Replaces the window list with `windows`, giving each a new id.
-    fn list(&mut self, windows: &[WindowHandle]) -> Vec<u32> {
-        self.listed = windows
-            .iter()
-            .map(|&window| {
-                self.next_id = self.next_id.wrapping_add(1);
-                (self.next_id, window)
-            })
-            .collect();
-        self.listed.iter().map(|&(id, _)| id).collect()
-    }
-
-    /// The window `id` names in the last list.
-    fn listed(&self, id: u32) -> Option<WindowHandle> {
-        self.listed.iter().find(|&&(i, _)| i == id).map(|&(_, w)| w)
-    }
-}
-
 /// The [`Active`] record, as managed state.
 #[derive(Default)]
 pub struct ActiveState(Mutex<Active>);
@@ -149,15 +65,47 @@ impl ActiveState {
 /// A helper window of the shell, or a window already gone, changes nothing: the window that
 /// follows it is named by its own event, or by [`recheck`].
 pub fn foreign(app: &AppHandle, window: WindowHandle, desktop: bool) {
-    if !desktop && !counts(window) {
-        return;
+    if let Some(front) = front_of(window, desktop) {
+        store(app, front, false);
     }
-    let info = if desktop {
-        None
-    } else {
-        berth_shell::app_info(window)
+}
+
+/// One of Berth's windows came to the foreground. The application before it stays the active
+/// one; after the Start menu, that is the one the Start menu opened over. Same thread as
+/// [`foreign`].
+pub fn own(app: &AppHandle) {
+    let left = app.state::<ActiveState>().record().left_start_menu();
+    let Some(before) = left else {
+        return;
     };
-    store(app, (!desktop).then_some(window), info, false);
+    // A window closed since leaves the desktop, not a stale « Démarrer ».
+    let front = before.and_then(|window| front_of(window, false));
+    store(app, front.unwrap_or(Front::Desktop), false);
+}
+
+/// What stands in front.
+enum Front {
+    /// The desktop: no application.
+    Desktop,
+    /// The Start menu, or Windows' search.
+    StartMenu,
+    /// A window of an application, and what owns it when Windows reveals it.
+    App(WindowHandle, Option<AppInfo>),
+}
+
+/// What `window` stands for; `None` for one that changes nothing. Reads the owning
+/// application: call without any lock.
+fn front_of(window: WindowHandle, desktop: bool) -> Option<Front> {
+    if desktop {
+        return Some(Front::Desktop);
+    }
+    if !counts(window) {
+        return None;
+    }
+    if berth_shell::is_start_menu(window) {
+        return Some(Front::StartMenu);
+    }
+    Some(Front::App(window, berth_shell::app_info(window)))
 }
 
 /// Whether `window`, not the desktop, can stand for an application.
@@ -183,21 +131,24 @@ pub fn start(app: &AppHandle, window: WindowHandle) {
     let handle = app.clone();
     std::thread::spawn(move || {
         let desktop = berth_shell::is_desktop(window);
-        if !desktop && !counts(window) {
-            return;
+        if let Some(front) = front_of(window, desktop) {
+            store(&handle, front, true);
         }
-        let info = (!desktop).then(|| berth_shell::app_info(window)).flatten();
-        store(&handle, (!desktop).then_some(window), info, true);
     });
 }
 
 /// Records the change and gives it to the core under the [`ActiveState`] lock, so that two
 /// threads store in the order they recorded (lock order: `ActiveState`, then the core; no
 /// code takes them the other way).
-fn store(app: &AppHandle, window: Option<WindowHandle>, info: Option<AppInfo>, initial: bool) {
+fn store(app: &AppHandle, front: Front, initial: bool) {
     let state = app.state::<ActiveState>();
     let mut active = state.record();
-    if let Some(changed) = active.record(window, info, initial) {
+    let changed = match front {
+        Front::Desktop => active.record(None, None, initial),
+        Front::StartMenu => active.record_start_menu(initial),
+        Front::App(window, info) => active.record(Some(window), info, initial),
+    };
+    if let Some(changed) = changed {
         app.state::<Shared>().lock().set_active_app(changed);
         drop(active);
         sync_and_publish_later(app);

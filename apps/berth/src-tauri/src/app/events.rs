@@ -55,6 +55,8 @@ pub(super) fn on_event(app: &AppHandle, event: ShellEvent) {
             // After the hold: a tray menu that ended may give the panel the foreground back.
             panel::later(app, panel::foreground_changed);
             front::own_later(app, window, berth_shell::secondary_button_down());
+            // Last: it may read an application's executable.
+            foreground::own(app);
         }
         ShellEvent::ForegroundChanged {
             window,

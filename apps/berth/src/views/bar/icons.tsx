@@ -102,6 +102,18 @@ export function BerthLogo() {
 }
 
 /**
+ * Windows' logo in its blue, before « Démarrer ».
+ * @returns The decorative logo.
+ */
+export function WindowsLogo() {
+  return (
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="#0a84e0" style={{ flex: "none" }}>
+      <path d="M1 1h6.6v6.6H1zM8.4 1H15v6.6H8.4zM1 8.4h6.6V15H1zM8.4 8.4H15V15H8.4z" />
+    </svg>
+  );
+}
+
+/**
  * The speaker, with one to three waves by level, none at 0, crossed out when muted.
  * @param props - `level`: from `volumeLevel`; `zoom`: see {@link ScaleProps}.
  * @returns The decorative pictogram.

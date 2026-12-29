@@ -9,7 +9,10 @@ import { BarWindow } from "./BarWindow";
 export const MONITOR = "\\\\.\\DISPLAY1";
 
 /** The active application of the bar tests. */
-export const NOTEPAD: BarView["app"] = { name: "Bloc-notes", iconId: "icon-1" };
+export const NOTEPAD: BarView["app"] = { name: "Bloc-notes", iconId: "icon-1", startMenu: false };
+
+/** The Start menu in front, as Rust publishes it. */
+export const START_MENU: BarView["app"] = { name: "Démarrer", iconId: null, startMenu: true };
 
 /** The icon the mocked `app_icon` answers. */
 export const ICON = "data:image/png;base64,AAAA";
