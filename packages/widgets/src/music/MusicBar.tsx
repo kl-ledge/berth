@@ -2,14 +2,18 @@ import type { CSSProperties } from "react";
 import { BarItem, BarText } from "../BarItem";
 import type { MediaState } from "../snapshot";
 import type { BarWidgetProps } from "../types";
+import { isNetflix } from "./isNetflix";
+import { NetflixIcon } from "./NetflixIcon";
 import { useArt } from "./useArt";
 
 /** How wide « Titre · Artiste » may grow before it is cut, in pixels: room for most
  * titles with their artist on a landscape screen; a shorter bar cuts it earlier anyway. */
 const TEXT_MAX = 400;
 
-/** The cover in the bar: 18 px, the bar's small radius. */
-const COVER: CSSProperties = { flex: "none", display: "block", width: 18, height: 18, borderRadius: 4 };
+/** The cover's side in the bar, and the bar's small radius, in pixels. */
+const SIDE = 18;
+const RADIUS = 4;
+const COVER: CSSProperties = { flex: "none", display: "block", width: SIDE, height: SIDE, borderRadius: RADIUS };
 
 /**
  * The music widget in the top bar: the cover, then « Titre · Artiste » cut at 400 px. It
@@ -26,6 +30,8 @@ export function MusicBar({ data }: BarWidgetProps<MediaState | null>) {
     <BarItem label="Musique" title={line}>
       {url ? (
         <img src={url} alt="" draggable={false} style={{ ...COVER, objectFit: "cover" }} />
+      ) : isNetflix(data) ? (
+        <NetflixIcon size={SIDE} radius={RADIUS} />
       ) : (
         <span
           aria-hidden="true"
