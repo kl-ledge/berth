@@ -50,7 +50,7 @@ test("a render reaches the view with the state, the tokens and the bare mark", a
   const [tile, props] = render.mock.calls[0];
   expect(tile).toBe(document.getElementById("tile"));
   expect(props).toEqual({ size: "wide", now, settings: { titre: "Ski" }, data: null, send: expect.any(Function) });
-  await expect(props.send("x")).rejects.toThrow("Ce widget n'a pas de programme.");
+  await expect(props.send("x")).rejects.toThrow("Ce widget n’a pas de programme.");
   expect(document.documentElement.style.getPropertyValue("--at-ink")).toBe("#fff");
   expect(document.documentElement.hasAttribute("data-bare")).toBe(true);
   receive({ ...state, bare: false });

@@ -6,7 +6,7 @@
 const root = document.documentElement;
 const tile = document.getElementById("tile");
 const post = (message) => parent.postMessage(message, "*");
-const send = () => Promise.reject(new Error("Ce widget n'a pas de programme."));
+const send = () => Promise.reject(new Error("Ce widget n’a pas de programme."));
 
 /** Draws the view with the tile's last state; a view that throws or rejects has failed. */
 async function draw({ size, now, settings, data, tokens, bare }) {
