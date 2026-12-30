@@ -59,3 +59,25 @@ fn every_registered_command_is_allowed_and_granted() {
         );
     }
 }
+
+/// The capability files that grant `permission`.
+fn granting(permission: &str) -> Vec<String> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities");
+    std::fs::read_dir(dir)
+        .expect("capabilities directory")
+        .map(|entry| entry.expect("entry").path())
+        .filter(|path| {
+            let file = std::fs::read_to_string(path).expect("capability");
+            file.contains(&format!("\"{permission}\""))
+        })
+        .map(|path| path.file_name().expect("name").to_string_lossy().into())
+        .collect()
+}
+
+#[test]
+fn a_view_s_gestures_go_to_the_tiles_alone_and_its_settings_to_the_menu() {
+    for name in ["press", "menu", "hover", "stop"] {
+        assert_eq!(granting(&format!("allow-external-{name}")), ["tile.json"]);
+    }
+    assert_eq!(granting("allow-external-set"), ["tile-menu.json"]);
+}

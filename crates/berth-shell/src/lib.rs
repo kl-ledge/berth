@@ -10,7 +10,8 @@
 //! animation setting, DWM's frame pace, and moving the plate with its window in one batch. For
 //! the dock's previews: a live DWM thumbnail of another window. For the About page: its web
 //! links, opened in the default browser. For the Mercedes widget: its secret in the Credential
-//! Manager and today's local weekday.
+//! Manager and today's local weekday. For the external widgets: the mouse as Windows sees it, and
+//! ending the process of a stuck view.
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -106,6 +107,8 @@ mod paths;
 #[cfg(windows)]
 mod plate;
 #[cfg(windows)]
+mod pointer;
+#[cfg(windows)]
 mod process;
 #[cfg(windows)]
 mod registry;
@@ -132,6 +135,8 @@ mod total_commander;
 mod tray;
 #[cfg(windows)]
 mod web_link;
+#[cfg(windows)]
+mod webview_process;
 #[cfg(windows)]
 mod webview_scale;
 #[cfg(windows)]
@@ -232,6 +237,8 @@ pub use paths::{cache_dir, run_dir, settings_dir, widgets_dir};
 #[cfg(windows)]
 pub use plate::{Plate, TITLE as PLATE_TITLE};
 #[cfg(windows)]
+pub use pointer::{button_down, pointer_over, Button};
+#[cfg(windows)]
 pub use process::{process_dir, ProcessStamp};
 #[cfg(windows)]
 pub use running::running_window_for;
@@ -258,6 +265,8 @@ pub use total_commander::total_commander_exe;
 pub use tray::{TrayClick, TrayEvent, TrayHost, TrayIconId, TrayIconInfo};
 #[cfg(windows)]
 pub use web_link::{open_web_link, WebLink};
+#[cfg(windows)]
+pub use webview_process::stop_frame_process;
 #[cfg(windows)]
 pub use webview_scale::redetect_scale;
 #[cfg(windows)]

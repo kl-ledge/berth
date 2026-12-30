@@ -36,9 +36,14 @@ const JS: &str = "text/javascript; charset=utf-8";
 const CSS: &str = "text/css; charset=utf-8";
 const WOFF2: &str = "font/woff2";
 
+/// The address widget `id`'s files are served at, without a final slash.
+pub fn origin(id: &str) -> String {
+    format!("http://{SCHEME}.{id}-widget.localhost")
+}
+
 /// The policy of widget `id`'s files: its own address and nothing else.
 fn policy(id: &str) -> String {
-    let own = format!("http://{SCHEME}.{id}-widget.localhost");
+    let own = origin(id);
     format!(
         "default-src 'none'; script-src {own}; style-src 'unsafe-inline' {own}; \
          img-src {own} data:; font-src {own} data:; connect-src 'none'; frame-src 'none'; \

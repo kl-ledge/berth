@@ -11,7 +11,8 @@
 //! [`control`], the status bubble in [`status_tip`], the dock in [`dock`], its window previews
 //! in [`preview`], the file manager
 //! in [`files`], the notification area and the active application in [`tray`], the session
-//! in [`session`], the search panel in [`search`], the window placement in [`placement`], the aircraft settings in
+//! in [`session`], the search panel in [`search`], the window placement in [`placement`], the external widgets in
+//! [`external`], the aircraft settings in
 //! [`aircraft`], the League of Legends settings in [`lol`], the Mercedes sign-in in [`mercedes`], the About page's web links in
 //! [`links`].
 //!
@@ -21,6 +22,7 @@ pub mod aircraft;
 pub mod bar;
 pub mod control;
 pub mod dock;
+pub mod external;
 pub mod files;
 pub mod gallery;
 pub mod links;

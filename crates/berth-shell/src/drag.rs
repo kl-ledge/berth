@@ -10,14 +10,14 @@ use std::time::Duration;
 
 use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTONULL};
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetSystemMetrics, GetWindowRect, IsWindow, HWND_TOPMOST, SM_SWAPBUTTON,
-    SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+    GetCursorPos, GetWindowRect, IsWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
+    SWP_NOSIZE,
 };
 
 use crate::desktop_layer::{restack, set_window_pos, WindowHandle};
 use crate::monitors::monitor_for;
+use crate::pointer::{button_down, Button};
 
 const POLL: Duration = Duration::from_millis(8);
 
@@ -128,32 +128,12 @@ pub fn monitor_at(point: (i32, i32)) -> Option<String> {
 /// Whether the primary mouse button is held now, swapped buttons honoured: the left one,
 /// or the right one when the user swapped them.
 pub fn primary_button_down() -> bool {
-    button_down(false)
+    button_down(Button::Primary)
 }
 
 /// Whether the secondary mouse button (the one that opens context menus) is held now.
 pub fn secondary_button_down() -> bool {
-    button_down(true)
-}
-
-/// Whether the primary (`secondary` false) or secondary mouse button is held now.
-///
-/// GetAsyncKeyState reads the physical buttons: with the buttons swapped, the primary one
-/// is `VK_RBUTTON`. The most significant bit means "down".
-/// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getasynckeystate>
-/// `SM_SWAPBUTTON` is nonzero when the meanings of the left and right buttons are swapped.
-/// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getsystemmetrics>
-fn button_down(secondary: bool) -> bool {
-    // SAFETY: both calls take integers only.
-    unsafe {
-        let swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
-        let key = if swapped != secondary {
-            VK_RBUTTON
-        } else {
-            VK_LBUTTON
-        };
-        GetAsyncKeyState(i32::from(key.0)) < 0
-    }
+    button_down(Button::Secondary)
 }
 
 fn window_origin(window: WindowHandle) -> Option<(i32, i32)> {

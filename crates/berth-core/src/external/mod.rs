@@ -1,8 +1,10 @@
-//! Widgets people install themselves: their manifest, their setting values and the names
-//! of their files.
+//! Widgets people install themselves: their manifest, their setting values, the names of
+//! their files, and what their views may do to the tile around them.
 //!
 //! No disk here: the app reads `widget.json` and passes its bytes.
 
+pub mod frames;
+pub mod gesture;
 mod manifest;
 mod path;
 mod values;
