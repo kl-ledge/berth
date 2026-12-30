@@ -1,5 +1,6 @@
 //! The dock's window previews: one reusable `preview` window, opened above the icon of an
-//! app with at least two windows, with a live picture of each (ADR 0016).
+//! app with a window, with a live picture of each (ADR 0016), and the window of the card
+//! under the pointer at its real size ([`peek`]).
 //!
 //! `berth_core::dock::PreviewTracker` decides when the panel opens and closes; this module
 //! feeds it the dock's hovers ([`hover`]), the cursor watch ([`cursor`]) and the time
@@ -19,6 +20,7 @@ pub mod content;
 mod listings;
 mod motion;
 mod opening;
+pub mod peek;
 mod session;
 mod window;
 
@@ -182,13 +184,17 @@ pub fn cursor(app: &AppHandle, at: (i32, i32), on_shell: bool) {
             on_panel
         });
         let step = p.tracker.cursor(p.now(), on_shell, on_panel);
-        Some((step, p.window.zip(p.shown.as_ref().map(|s| s.card))))
+        let shown = p.window.zip(p.shown.as_ref().map(|s| s.card));
+        Some((step, shown, on_panel))
     });
-    let Some((step, shown)) = read else {
+    let Some((step, shown, on_panel)) = read else {
         return;
     };
     if let Some((window, card)) = shown {
         berth_shell::set_click_through(window, !cursor_on_shell(at, Some(card)));
+    }
+    if !on_panel {
+        peek::hover(app, None);
     }
     run(app, step);
 }

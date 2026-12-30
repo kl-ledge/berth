@@ -67,10 +67,31 @@ pub async fn preview_ready(app: AppHandle, opening: u32, card: PanelSize, shots:
 pub async fn preview_activate(app: AppHandle, id: u32) -> Result<(), ActivateRefusal> {
     let window = running::previewed_window(&app, id)?;
     preview::later(&app, move |app| {
+        let kept = preview::peek::commit(window);
         preview::dismiss(app);
-        tauri::async_runtime::spawn_blocking(move || berth_shell::activate(window));
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let minimized = berth_shell::is_minimized(window);
+            berth_shell::activate(window);
+            if let Some(number) = kept {
+                preview::peek::settle(&app, window, number, minimized);
+            }
+        });
     });
     Ok(())
+}
+
+/// The card under the pointer, by its window's `id`, or `None` off every card: the window
+/// is shown at its real size meanwhile. An id of an older content is ignored: the card went,
+/// and the new one reports itself. Synchronous, so that Tauri runs it on the main thread in
+/// the order the view sent it.
+#[tauri::command]
+pub fn preview_peek(app: AppHandle, id: Option<u32>) {
+    match id.map(|id| running::previewed_window(&app, id)) {
+        None => preview::peek::hover(&app, None),
+        Some(Ok(window)) => preview::peek::hover(&app, Some(window)),
+        Some(Err(_)) => {}
+    }
 }
 
 /// Asks the window `id` names in the panel's content, and no other, to close; the panel

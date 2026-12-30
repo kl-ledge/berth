@@ -85,7 +85,8 @@ function Shot({ window, icon }: { window: WindowItem; icon: string | null | unde
  * boxes; once shown the card fades in, its window cards rising one after the other, and
  * it sinks back toward the dock when it leaves ({@link usePopupMotion}). A content of the
  * same hover (`session`) with other windows is measured as it stands and does not enter
- * again: no blink, no cascade (`data-refreshed`).
+ * again: no blink, no cascade (`data-refreshed`). The card under the pointer is told to
+ * Rust, which shows that window at its real size meanwhile (ADR 0022).
  * @returns The panel of the latest content.
  */
 export function PreviewWindow() {
@@ -177,6 +178,8 @@ export function PreviewWindow() {
             key={window.id}
             className="berth-preview-card"
             style={{ ...(content.layout.kind === "cards" ? { width: `${content.layout.width}px` } : {}), "--i": index } as CSSProperties}
+            onPointerEnter={() => send("preview_peek", intents.previewPeek(window.id))}
+            onPointerLeave={() => send("preview_peek", intents.previewPeek(null))}
           >
             <button
               type="button"

@@ -148,3 +148,27 @@ fn the_desktop_has_no_frame_in_front() {
         assert_eq!(front_frame(WindowHandle(shell.0 as isize)), None);
     }
 }
+
+#[test]
+fn a_minimized_window_rests_where_it_reopens() {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWMINNOACTIVE};
+    let window = crate::desktop_layer::tests::test_window(0, (120, 140, 284, 150));
+    crate::show(window);
+    let open = resting_place(window).expect("open");
+    // SAFETY: a live window of this thread.
+    let _ = unsafe { ShowWindow(window.hwnd(), SW_SHOWMINNOACTIVE) };
+    let minimized = (crate::is_minimized(window), resting_place(window));
+    crate::desktop_layer::tests::destroy(window);
+    assert_eq!(open.rect, (120, 140, 284, 150));
+    assert_eq!(minimized, (true, Some(open)));
+}
+
+#[test]
+fn workspace_coordinates_count_from_the_work_area() {
+    // A bar reserves the top 40 px of a screen on the right of the primary.
+    let (bounds, work) = ((1920, 0, 1920, 1080), (1920, 40, 1920, 1040));
+    assert_eq!(
+        from_workspace((2000, 60, 800, 600), bounds, work),
+        (2000, 100, 800, 600)
+    );
+}

@@ -296,10 +296,19 @@ pub fn previewed_window(app: &AppHandle, id: u32) -> Result<WindowHandle, Activa
 }
 
 /// How many windows of the application `key` the dock on `monitor` acts on, from the last
-/// refresh; 0 when it is not running.
+/// refresh; 0 when it is not running. The preview panel opens from one.
 pub fn window_count(app: &AppHandle, key: &AppKey, monitor: Option<&MonitorId>) -> u32 {
     let scope = scope(app, key, monitor);
     let count = app.state::<RunningState>().running().count(key, &scope);
+    previewable(key, count)
+}
+
+/// How many of the `count` windows of the application `key` a preview panel may show: none
+/// of the pending UAC prompt's, which has no picture and is answered, not closed.
+pub(super) fn previewable(key: &AppKey, count: usize) -> u32 {
+    if is_prompt_key(key) {
+        return 0;
+    }
     u32::try_from(count).unwrap_or(u32::MAX)
 }
 

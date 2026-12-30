@@ -18,7 +18,7 @@ use super::content::{
 };
 use super::motion::{card_picture_delay, draw, draw_later};
 use super::session::enters;
-use super::{dismiss, later, window, Shown, Target, PREVIEW};
+use super::{dismiss, later, peek, window, Shown, Target, PREVIEW};
 use crate::app::{monitor_info, Shared};
 use crate::dock;
 use crate::dock::running::{self, ListedWindow};
@@ -96,8 +96,8 @@ pub(super) fn list(app: &AppHandle, target: Target) {
 }
 
 /// Takes the `windows` of listing `number`: drops them when the panel closed or moved to
-/// another app since, or when a listing asked later was already taken; closes under two
-/// windows, and else sends the view a content, under a new opening number when the current
+/// another app since, or when a listing asked later was already taken; closes without a
+/// window, and else sends the view a content, under a new opening number when the current
 /// one already has a content and the windows changed since. When only the window in
 /// front changed, the same content goes again with its mark moved: same number, ids and
 /// pictures, so nothing flickers and the panel is not placed again.
@@ -131,6 +131,8 @@ fn listed(app: &AppHandle, number: u64, windows: Vec<ListedWindow>) {
     let Some((target, opening)) = current else {
         return;
     };
+    let handles: Vec<WindowHandle> = windows.iter().map(|w| w.window).collect();
+    peek::listed(app, &handles);
     if !keeps_open(windows.len()) || !send(app, &target, opening, windows) {
         dismiss(app);
     }
@@ -282,6 +284,7 @@ pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
 /// Has the panel leave ([`popup::leave`]), its pictures dropped at once, and forgets what
 /// it showed.
 pub(super) fn close(app: &AppHandle) {
+    peek::close(app);
     let (window, panel) = PREVIEW.with_borrow_mut(|p| {
         p.target = None;
         p.next_opening();

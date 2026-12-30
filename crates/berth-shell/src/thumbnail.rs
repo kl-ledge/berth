@@ -9,8 +9,8 @@ use std::io;
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Dwm::{
     DwmQueryThumbnailSourceSize, DwmRegisterThumbnail, DwmUnregisterThumbnail,
-    DwmUpdateThumbnailProperties, DWM_THUMBNAIL_PROPERTIES, DWM_TNP_RECTDESTINATION,
-    DWM_TNP_SOURCECLIENTAREAONLY, DWM_TNP_VISIBLE,
+    DwmUpdateThumbnailProperties, DWM_THUMBNAIL_PROPERTIES, DWM_TNP_OPACITY,
+    DWM_TNP_RECTDESTINATION, DWM_TNP_SOURCECLIENTAREAONLY, DWM_TNP_VISIBLE,
 };
 
 use crate::WindowHandle;
@@ -69,9 +69,22 @@ impl Thumbnail {
     ///
     /// When the destination or the source is gone.
     pub fn show(&self, rect: (i32, i32, i32, i32)) -> io::Result<()> {
+        self.show_at(rect, 255)
+    }
+
+    /// Draws it as [`Thumbnail::show`] does, at `opacity`: 0 is see-through, 255 opaque.
+    ///
+    /// # Errors
+    ///
+    /// When the destination or the source is gone.
+    pub fn show_at(&self, rect: (i32, i32, i32, i32), opacity: u8) -> io::Result<()> {
         let (x, y, width, height) = rect;
         let properties = DWM_THUMBNAIL_PROPERTIES {
-            dwFlags: DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_SOURCECLIENTAREAONLY,
+            dwFlags: DWM_TNP_RECTDESTINATION
+                | DWM_TNP_OPACITY
+                | DWM_TNP_VISIBLE
+                | DWM_TNP_SOURCECLIENTAREAONLY,
+            opacity,
             rcDestination: RECT {
                 left: x,
                 top: y,
