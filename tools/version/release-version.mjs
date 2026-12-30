@@ -101,10 +101,10 @@ export function run(root, args, { log = console.log, error = console.error, date
   log("Next:");
   log(`  git add ${paths}`);
   log(`  git commit -m "chore: release v${next}"`);
-  log("Once that commit is on main:");
+  log(`Open its pull request from a branch chore/release-v${next}, then \`pnpm release-merge <number>\` once every check passed. On main:`);
   log(`  git tag -a v${next} -m "Berth ${next}"`);
   log(`  git push origin v${next}`);
-  log("The tag runs .github/workflows/release.yml, which publishes the installer.");
+  log("The tag runs .github/workflows/release.yml, which signs and publishes the installer the pull request built.");
   return 0;
 }
 

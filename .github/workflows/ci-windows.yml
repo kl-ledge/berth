@@ -1,11 +1,13 @@
 # Windows checks for the Rust that Linux CI cannot build: berth (Tauri) and berth-shell.
 #
 # #15 merged berth-shell code that did not compile on Windows; ci.yml only builds
-# berth-core. Windows minutes cost more on a private repository, so this runs only
-# when Rust or this file changes. The cargo commands are those of release.yml.
+# berth-core. This runs when Rust changes, and on every release pull request, whose
+# version is in Cargo.toml: release.yml publishes nothing without it. The JavaScript
+# tests run here too, beside the Rust ones, because Berth only ever runs on Windows.
 name: CI Windows
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "crates/**"
@@ -13,7 +15,11 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "rust-toolchain.toml"
-      - ".github/workflows/ci-windows.yml"
+      # a fix to the release's own tools may be all a release pull request changes
+      - "CHANGELOG.md"
+      - "tools/release/**"
+      - ".github/actions/**"
+      - ".github/workflows/**"
   push:
     branches:
       - main
@@ -23,18 +29,58 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "rust-toolchain.toml"
-      - ".github/workflows/ci-windows.yml"
+      # a fix to the release's own tools may be all a release pull request changes
+      - "CHANGELOG.md"
+      - "tools/release/**"
+      - ".github/actions/**"
+      - ".github/workflows/**"
+  # Main, once a week, whatever was merged: a new stable Rust makes the cache stale, and
+  # advisories come out, without any commit.
+  schedule:
+    - cron: "17 4 * * 1"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-windows-${{ github.ref }}
+  # On main each commit has its own run, which the next merge does not cancel: release.yml may
+  # wait for the one of the commit tagged.
+  group: ci-windows-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # On main, a tree its pull request already tested is not tested again (tools/release/main-tested.mjs).
+  # Only a push asks: a pull request, the weekly run and a run by hand always test. If this job
+  # fails, the others run.
+  tested:
+    name: already tested
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      skip: ${{ steps.tested.outputs.skip }}
+    steps:
+      # (the commit and its first parent: what the pull request changed)
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Look for the pull request's run on the same tree
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/main-tested.mjs ci-windows.yml "$GITHUB_SHA"
+
   windows:
     name: windows
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -43,36 +89,71 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Install Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Set up the tools
+        uses: ./.github/actions/setup
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-12
-        with:
-          toolchain: stable
-          components: rustfmt, clippy
-
-      - name: Cache Rust builds
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-
-      - name: Install JavaScript dependencies
-        run: pnpm install --frozen-lockfile
+          components: clippy
 
       # tauri::generate_context! needs frontendDist (apps/berth/dist) to exist.
       - name: Build the views
         run: pnpm --filter @berth/app build
-
-      - name: Check formatting
-        run: cargo fmt --all -- --check
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Test
         run: cargo test --workspace --locked
+
+  javascript:
+    name: javascript
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the tools
+        uses: ./.github/actions/setup
+        with:
+          rust: "false"
+
+      - name: JavaScript tests
+        run: pnpm -r test
+
+  # Only once both passed: this run then stands for the tree it tested.
+  proof:
+    name: proof
+    needs: [windows, javascript]
+    # (`tested` is skipped on a pull request: without a status check here, this job would be too)
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.windows.result == 'success' && needs.javascript.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # main and release.yml take this run for theirs when the commit on main has the very tree
+      # tested here (tools/release/pr-proof.mjs): the artifact's name says which tree.
+      - name: Name the tree tested
+        if: github.event_name == 'pull_request'
+        id: tree
+        run: |
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          echo "$tree" > tested-tree.txt
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the tree tested
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-tree-${{ steps.tree.outputs.tree }}
+          path: tested-tree.txt
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
