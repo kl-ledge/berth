@@ -112,7 +112,7 @@ function Pill {
     }
     $c = Card $view[1] 1; $shown = 0; $left = 0
     # Once in and out before counting: a page whose tile menu came up under the pointer sometimes
-    # misses that the pointer left (2 times in 47), and then says nothing of its next coming.
+    # misses that the pointer left, and then says nothing of its next coming.
     MoveTo ($c.X + 150) ($c.Y + 120); Start-Sleep 1; Away
     foreach ($way in 'jump', 'jump', 'jump', 'walk', 'walk', 'walk') {
       Away; Start-Sleep 1
