@@ -142,6 +142,17 @@ Fill `.github/pull_request_template.md`. Linux CI (`.github/workflows/ci.yml`) r
 
 One concern per PR. Do not mix a drive-by reformat or a refactor into a behavior change.
 
+## Releasing
+
+The steps are in [CONTRIBUTING.md](CONTRIBUTING.md#releasing): follow them in order. In short: a branch `chore/release-vX.Y.Z` with `pnpm release-version X.Y.Z` and, if there are features, the « Quoi de neuf »; one pull request; `pnpm release-merge <number>` once every check passed; then the tag. A pushed final tag is the deployment: `release.yml` signs the installer that the release pull request built and publishes it, and every installed Berth is offered it.
+
+- One pull request per release, never a separate one for the « Quoi de neuf ».
+- Keep the branch name's prefix `chore/release-v`: without it the installer is not built, and nothing can be published.
+- Merge the release pull request with `pnpm release-merge <number>`, never with GitHub's button or `gh pr merge`. If it refuses, do what it says: do not go around it.
+- Merge nothing else into `main` from the moment the release pull request's checks start until it is merged: they would have to run again.
+- Rehearse `release.yml` before the tag when it or `tools/release/` changed since the last release (`gh workflow run release.yml --ref main`: it signs and publishes nothing).
+- Never move or delete a tag already pushed. A release that failed for good is replaced by the next version.
+
 ## Do
 
 - Read the spec, the nearest mockup, and the nested `AGENTS.md` before editing.
