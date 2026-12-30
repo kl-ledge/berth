@@ -38,7 +38,7 @@ Le nom du dossier est l’`id` du widget. Un dossier sans `widget.json` est igno
 | `sizes` | obligatoire | Une à trois tailles, sans répétition : `small`, `wide`, `large`. |
 | `settings` | facultatif | La liste des réglages, voir plus bas. |
 | `version`, `author` | facultatifs | Du texte. |
-| `icon` | facultatif | Un tracé SVG dans un carré de 24 × 24, dessiné en trait. Il commence par `M` majuscule et ne contient que les lettres de tracé `MmLlHhVvCcSsQqTtAaZz`, des chiffres, des espaces, `.`, `,` et `-`. Sinon Berth met une icône neutre. |
+| `icon` | facultatif | Un tracé SVG dans un carré de 24 × 24, dessiné en trait de 1,8 aux bouts et angles ronds, sans remplissage (`h.01` dessine un point). Il commence par `M` majuscule et ne contient que les lettres de tracé `MmLlHhVvCcSsQqTtAaZz`, des chiffres, des espaces, `.`, `,` et `-`. Sinon Berth met une icône neutre. |
 | `format` | facultatif | La version de ce format : `1`. |
 
 Un champ inconnu est ignoré. Le fichier est en UTF-8, 64 Kio au plus, en JSON strict (ni commentaire, ni virgule en trop).
@@ -64,7 +64,7 @@ Berth les affiche dans ses réglages (page Widgets, une section au nom du widget
 | `number` | nombre | `min` et `max`, facultatifs |
 | `date` | texte `AAAA-MM-JJ`, une date qui existe (jamais vide) | |
 | `toggle` | `true` ou `false` | |
-| `choice` | le `value` d’une des options | `options` : au moins une, chacune avec `value` et `label` non vides, `value` sans doublon |
+| `choice` | le `value` d’une des options | `options` : au moins une, chacune avec `value` et `label`, des textes non vides (`"5"`, pas `5`), `value` sans doublon |
 
 Chaque réglage a un `id` (commence par une minuscule ; puis lettres sans accent, chiffres, `_`, `-` ; 32 caractères au plus ; unique), un `label`, un `type` et un `default` valable. `"menu": true`, permis pour `toggle` et `choice` seulement, ajoute le réglage au clic droit de la tuile.
 
@@ -80,6 +80,8 @@ export function render(tile, { size, now, settings, data, send }) {
 
 Le module exporte `render`. Berth l’appelle à l’ouverture de la tuile, **à chaque minute**, et quand la taille, un réglage ou le thème change. `render` peut être `async`.
 
+Chaque tuile charge sa propre copie de `view.js` : deux tuiles du même widget ne partagent aucune variable. Redimensionner ou déplacer une tuile, changer un réglage ou le thème rappelle seulement `render`. La vue est **rechargée**, et ses variables perdues, quand un fichier du dossier change (ou que le widget est remplacé), au bouton « Recharger » et au redémarrage de Berth.
+
 - `tile` : l’élément à remplir. Vide au premier appel, il **garde son contenu** ensuite : redessinez tout (`tile.innerHTML = …`) ou mettez à jour, mais n’ajoutez pas à chaque appel.
 - `size` : `"small"`, `"wide"` ou `"large"`, toujours une des tailles déclarées.
 - `now` : un objet `Date`, l’heure actuelle. Servez-vous en pour l’heure et le jour, sans minuterie.
@@ -90,11 +92,11 @@ Le module exporte `render`. Berth l’appelle à l’ouverture de la tuile, **à
 
 | `size` | Tuile (à 100 %) | Place pour le contenu |
 | --- | --- | --- |
-| `small` | 142 × 150 | environ 112 × 120 |
-| `wide` | 298 × 150 | environ 268 × 120 |
-| `large` | 298 × 314 | environ 268 × 284 |
+| `small` | 142 × 150 | 112 × 120 |
+| `wide` | 298 × 150 | 268 × 120 |
+| `large` | 298 × 314 | 268 × 284 |
 
-`tile` couvre toute la carte, avec une marge intérieure de 14 px. Pour aller jusqu’aux bords (une image de fond), placez un élément en `position: absolute; inset: 0`. Rien ne défile : ce qui dépasse est coupé. Coupez les textes longs :
+La place est la tuile moins son bord de 1 px et la marge intérieure de 14 px de `tile` ; un élément en `height: 100%` la remplit. Pour aller jusqu’aux bords (une image de fond), placez un élément en `position: absolute; inset: 0`. Rien ne défile : ce qui dépasse est coupé. Coupez les textes longs :
 
 ```css
 overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
@@ -104,7 +106,7 @@ L’utilisateur choisit la taille de tuile et une échelle de 75 à 150 % ; vous
 
 ### L’apparence
 
-Berth dessine la carte (fond, bord, coins). La page de la vue est transparente : **ne donnez pas de fond à `html`, `body` ou `tile`**, et n’écrivez pas `color-scheme`. La police est Geist (400, 500, 600), 13 px, ligne de 20 px, couleur `--at-ink`.
+Berth dessine la carte (fond, bord, coins). La page de la vue est transparente : **ne donnez pas de fond à `html`, `body` ou `tile`**, et n’écrivez pas `color-scheme`. La police est Geist (400, 500, 600), 13 px, ligne de 20 px, couleur `--at-ink`. Les `<style>` et les attributs `style="…"` sont permis.
 
 Prenez **toutes les couleurs** dans ces variables CSS : elles suivent le thème clair ou sombre, l’accent choisi et le mode « Sans fond ». `prefers-color-scheme` ne dit rien du thème de Berth.
 
@@ -118,7 +120,12 @@ Prenez **toutes les couleurs** dans ces variables CSS : elles suivent le thème 
 | `--at-card`, `--at-field`, `--at-pane`, `--at-side`, `--at-bench` | les autres fonds de Berth |
 | `--at-warning-ink` | texte posé sur un fond d’avertissement |
 
-En mode « Sans fond », la tuile est posée directement sur le fond d’écran. Berth adapte les éléments qui portent ces classes : `berth-inset` (un encart à fond plein), `berth-track` (la piste d’une jauge), `berth-filled` (un élément rempli de l’accent), `berth-backdrop` (une image sous toute la tuile, alors masquée).
+En mode « Sans fond », la tuile est posée directement sur le fond d’écran et Berth ombre les textes et les SVG. Donnez ces classes aux éléments concernés :
+
+- `berth-inset`, un encart à fond plein : le fond est remplacé par un contour ;
+- `berth-track`, la piste d’une jauge : elle reçoit une ombre fine ;
+- `berth-filled`, un élément rempli de l’accent : il garde son fond, sans ombre sur le texte ;
+- `berth-backdrop`, une image sous toute la tuile : elle est masquée.
 
 Il n’y a aucun style tout fait : un `<button>` est celui du navigateur tant que vous ne le stylez pas.
 
@@ -128,7 +135,7 @@ button { font: inherit; color: inherit; background: var(--at-raise); border: 0; 
 
 ### Les clics
 
-**Seuls les `<button>` reçoivent les clics.** Partout ailleurs, appuyer déplace la tuile et le clic droit ouvre le menu de Berth. Un `div` cliquable, un lien, un `<input>` ou un `<select>` ne fonctionnent pas : pour saisir quelque chose, déclarez un réglage.
+**Mettez vos clics sur des `<button>`** (un clic sur un élément à l’intérieur compte). Partout ailleurs, appuyer déplace la tuile : évitez un `div` cliquable, un lien, un `<input>` ou un `<select>`, et pour saisir quelque chose, déclarez un réglage. Le clic droit ouvre le menu de Berth, sur un bouton aussi. Un bouton `disabled` ne déplace pas la tuile, mais le clic droit n’y ouvre pas le menu.
 
 Branchez l’action en JavaScript (`addEventListener` ou `.onclick = …`). Un attribut `onclick="…"` écrit dans le HTML est bloqué.
 
@@ -168,8 +175,14 @@ La vue est enfermée, pour qu’un widget ne puisse rien contre le PC ni contre 
 
 - **aucun accès au réseau** : ni `fetch` (même vers son propre dossier), ni `XMLHttpRequest`, ni `WebSocket`, ni image, police ou script venus d’Internet ; WebRTC est retiré ;
 - ni `eval`, ni `new Function`, ni WebAssembly, ni script écrit dans le HTML ;
-- ni son, ni vidéo, ni cadre (`iframe`), ni nouvelle fenêtre, ni `alert`, ni envoi de formulaire ;
+- ni fichier son ou vidéo (même en `data:`), ni nouvelle fenêtre, ni `alert`, ni envoi de formulaire ;
+- aucune page, web ou de votre dossier, dans un `iframe` ;
+- ni presse-papiers, ni position, ni notifications ;
 - rien à enregistrer, et aucune commande de Berth ou de Windows.
+
+Le reste du JavaScript et du DOM est là : `Date`, `Intl`, `crypto.getRandomValues`, `crypto.randomUUID`, canvas, SVG… Web Audio (`AudioContext`) n’est pas bloqué, mais le son n’a pas été essayé dans Berth.
+
+Les minuteries, `requestAnimationFrame` et les animations CSS marchent. N’en lancez pas une nouvelle à chaque `render`. Berth ne les met pas en pause quand d’autres fenêtres couvrent la tuile, mais leur rythme n’y a pas été essayé : mesurez une durée avec `Date.now()`, pas en comptant les appels.
 
 Lancer un programme, appeler une adresse web et garder une clé secrète ne sont pas encore possibles. Un `widget.json` qui contient `program`, `web` ou un réglage de type `secret` est refusé : « « program » demande une version plus récente de Berth. »
 
@@ -184,16 +197,16 @@ Autres limites : 10 Mio par fichier ; pas plus de 256 fichiers en cours de charg
 Berth n’a pas d’outils de développement. Pour lire une erreur de votre code, affichez-la dans la tuile le temps de la mise au point :
 
 ```js
-export function render(tile, context) {
+export async function render(tile, context) {
   try {
-    draw(tile, context); // votre code
+    await draw(tile, context); // votre code
   } catch (error) {
     tile.textContent = String(error);
   }
 }
 ```
 
-Si la tuile montre quand même « Ce widget a rencontré une erreur. », `view.js` ne se charge pas : erreur de syntaxe, pas de `export function render`, ou `import` d’un fichier absent.
+Si la tuile montre quand même « Ce widget a rencontré une erreur. », `view.js` ne se charge pas (erreur de syntaxe, pas de `render` exporté, `import` d’un fichier absent) ou la vue s’est figée 5 secondes. Une erreur dans un clic ou une minuterie ne passe pas par ce `try` et n’affiche rien : l’action s’arrête là. Entourez-la de son propre `try`.
 
 ## Partager : un .zip
 
@@ -232,7 +245,19 @@ Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si l
 | Ce widget a rencontré une erreur. (« Recharger ») | `view.js` ne se charge pas, `render` a levé une erreur, la vue s’est figée, ou le dossier a une des erreurs ci-dessus. Enregistrer un fichier recharge aussi. |
 | Widget indisponible (« Retirer ») | le widget n’est plus dans le dossier (désinstallé, renommé) |
 
-**À l’installation d’un .zip :** « … n’est pas une archive lisible », « … ne contient pas de widget.json », « widget.json doit être à la racine de … ou dans son unique dossier », « … contient un nom de fichier que Berth refuse » (nom interdit par Windows, ou chemin trop long), « … contient un lien », « … contient deux fois le même fichier » (deux noms qui ne diffèrent que par les majuscules), « … contient plus de 2 000 fichiers et dossiers », « … dépasse 100 Mio une fois décompressé », ou un des messages du premier tableau. « Un fichier de ce widget est utilisé par un autre programme. » : fermez l’éditeur ou le programme qui le tient, puis recommencez.
+**À l’installation d’un .zip :** « … n’est pas une archive lisible », « … ne contient pas de widget.json », « widget.json doit être à la racine de … ou dans son unique dossier », « … contient un nom de fichier que Berth refuse » (nom interdit par Windows, ou chemin trop long), « … contient un lien », « … contient deux fois le même fichier » (deux noms qui ne diffèrent que par les majuscules), « … contient plus de 2 000 fichiers et dossiers », « … dépasse 100 Mio une fois décompressé », ou un des messages du premier tableau. 
+
+**À l’installation ou à la désinstallation :**
+
+| Message | Que faire |
+| --- | --- |
+| Un fichier de ce widget est utilisé par un autre programme. | fermez l’éditeur ou le programme qui le tient, puis recommencez |
+| « … » n’a pas pu être copié dans le dossier des widgets. | vérifiez la place sur le disque |
+| Windows a refusé de modifier le dossier du widget. | vérifiez vos droits sur le dossier |
+| Un dossier « x » est déjà dans le dossier des widgets. | un dossier de ce nom n’est pas un widget : renommez-le ou supprimez-le |
+| Ce fichier n’est plus disponible. Choisissez-le à nouveau. | relancez « Installer un widget… » |
+| Berth lit encore vos widgets. Réessayez dans un instant. | attendez un moment |
+| Ce widget n’est plus installé. | il a déjà été retiré |
 
 ## Un exemple complet : le compte à rebours
 

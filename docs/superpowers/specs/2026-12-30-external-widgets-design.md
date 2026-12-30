@@ -84,7 +84,7 @@ export function render(tile, { size, now, settings, data, send }) { … }
 
 - Berth appelle `render` au départ, à chaque minute, et quand la taille, un réglage ou les données changent. `tile` est un élément vide au premier appel, qui couvre toute la carte avec une marge intérieure de 14 px ; un élément en `position: absolute; inset: 0` va donc jusqu'aux bords, comme l'illustration de League of Legends en partie. La vue peut le redessiner en entier ou le mettre à jour.
 - `size` vaut `small`, `wide` ou `large`. La vue choisit sa présentation pour chaque taille déclarée.
-- `data` vaut `null` tant que rien n'est arrivé.
+- `data` vaut `{}` sans programme ni web, et tant que rien n'est arrivé.
 - `send(nom, contenu)` interroge le programme et rend une promesse. Sans programme, elle est rejetée.
 - Berth dessine la carte et fournit la police, les couleurs du thème (`--at-*`), le clair et le sombre, et les classes du mode « Sans fond ».
 - Un auteur peut utiliser React ou TypeScript s'il compile lui-même vers un seul `view.js`.
