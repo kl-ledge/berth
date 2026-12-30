@@ -1,0 +1,232 @@
+//! Moves and deletes the folders of the widgets, with nothing of the app around.
+//!
+//! A widget's folder is only ever moved whole, by a rename, and deleted once it has left its
+//! name: a widget is there or it is not. A link is removed, never followed. The folders in
+//! transit start with a dot, which the scan ignores, and carry a token of Berth's own, so
+//! that nothing else is ever taken for one.
+
+use std::fmt;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
+
+use berth_core::layout::WidgetKind;
+use uuid::Uuid;
+
+/// Starts the name of what is unpacked and not installed yet.
+const STAGING: &str = ".staging-";
+/// Starts the name of a widget being replaced; its id ends it.
+const PREVIOUS: &str = ".previous-";
+/// Starts the name of a widget uninstalled and not deleted yet.
+const REMOVED: &str = ".removed-";
+
+/// Times a rename refused for a file in use is tried, and the pause between two: an
+/// antivirus reads new files for a moment, and Berth itself serves them.
+const TRIES: u32 = 10;
+const PAUSE: Duration = Duration::from_millis(100);
+
+/// Why a widget's folder was not changed. `Display` is the French line shown.
+#[derive(Debug)]
+pub enum Problem {
+    /// A file of the widget is open in another program.
+    Busy,
+    /// Something that nobody agreed to replace has the widget's name.
+    Taken(String),
+    /// Windows refused for another reason.
+    Failed(io::Error),
+}
+
+impl Problem {
+    /// What the log adds to the line.
+    pub fn detail(&self) -> String {
+        match self {
+            Problem::Failed(e) => e.to_string(),
+            _ => String::new(),
+        }
+    }
+}
+
+impl fmt::Display for Problem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Problem::Busy => {
+                f.write_str("Un fichier de ce widget est utilisé par un autre programme.")
+            }
+            Problem::Taken(id) => {
+                write!(
+                    f,
+                    "Un dossier « {id} » est déjà dans le dossier des widgets."
+                )
+            }
+            Problem::Failed(_) => f.write_str("Windows a refusé de modifier le dossier du widget."),
+        }
+    }
+}
+
+impl From<io::Error> for Problem {
+    fn from(e: io::Error) -> Problem {
+        if is_busy(&e) {
+            Problem::Busy
+        } else {
+            Problem::Failed(e)
+        }
+    }
+}
+
+/// Whether `e` says that a file is in use: `ERROR_ACCESS_DENIED`, which Windows gives for a
+/// folder that holds an open file, `ERROR_SHARING_VIOLATION` or `ERROR_LOCK_VIOLATION`.
+/// Source: <https://learn.microsoft.com/windows/win32/debug/system-error-codes--0-499->
+fn is_busy(e: &io::Error) -> bool {
+    e.kind() == io::ErrorKind::PermissionDenied || matches!(e.raw_os_error(), Some(32 | 33))
+}
+
+/// A token for a folder in transit, used once.
+pub fn new_token() -> String {
+    Uuid::new_v4().to_string()
+}
+
+/// Where the archive that waits under `token` is unpacked.
+pub fn staging(root: &Path, token: &str) -> PathBuf {
+    root.join(format!("{STAGING}{token}"))
+}
+
+/// Gives `staged` the name of widget `id` under `root`. A folder already there is replaced
+/// only if `agreed`, and is back in place when the new one cannot take over. Returns the
+/// replaced folder, to [`delete`].
+///
+/// # Errors
+///
+/// Why nothing changed; `staged` is left to the caller.
+pub fn install(
+    root: &Path,
+    id: &WidgetKind,
+    staged: &Path,
+    agreed: bool,
+) -> Result<Option<PathBuf>, Problem> {
+    let folder = root.join(id.as_str());
+    if !is_there(&folder)? {
+        rename(staged, &folder)?;
+        return Ok(None);
+    }
+    if !agreed {
+        return Err(Problem::Taken(id.as_str().to_owned()));
+    }
+    let previous = root.join(format!("{PREVIOUS}{}-{}", new_token(), id.as_str()));
+    rename(&folder, &previous)?;
+    if let Err(e) = rename(staged, &folder) {
+        if let Err(back) = rename(&previous, &folder) {
+            // The next start tries again (`recover`).
+            crate::log::line(&format!("external widgets: {id:?} not put back: {back}"));
+        }
+        return Err(e.into());
+    }
+    Ok(Some(previous))
+}
+
+/// Takes the folder of widget `id` out of its name and returns it, to [`delete`]; `None`
+/// when it was already gone.
+///
+/// # Errors
+///
+/// Why nothing changed.
+pub fn uninstall(root: &Path, id: &WidgetKind) -> Result<Option<PathBuf>, Problem> {
+    let folder = root.join(id.as_str());
+    if !is_there(&folder)? {
+        return Ok(None);
+    }
+    let removed = root.join(format!("{REMOVED}{}", new_token()));
+    rename(&folder, &removed)?;
+    Ok(Some(removed))
+}
+
+/// Deletes `path` and what it holds. A link is removed and its target left alone, whether
+/// `path` is one or holds one.
+///
+/// # Errors
+///
+/// What could not be deleted; the rest may be gone.
+pub fn delete(path: &Path) -> io::Result<()> {
+    let kind = match fs::symlink_metadata(path) {
+        Ok(meta) => meta.file_type(),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e),
+    };
+    if kind.is_symlink() {
+        // Windows removes a link to a folder, junctions included, as an empty folder.
+        fs::remove_dir(path).or_else(|_| fs::remove_file(path))
+    } else if kind.is_dir() {
+        // Does not follow the links it finds.
+        // Source: <https://doc.rust-lang.org/std/fs/fn.remove_dir_all.html>
+        fs::remove_dir_all(path)
+    } else {
+        fs::remove_file(path)
+    }
+}
+
+/// Looks at what a Berth that stopped half-way left under `root`: puts back a widget whose
+/// replacement did not take its place, and returns the rest, to [`delete`].
+pub fn recover(root: &Path) -> Vec<PathBuf> {
+    let mut left = Vec::new();
+    for entry in fs::read_dir(root).into_iter().flatten().flatten() {
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        if let Some(id) = replaced(&name) {
+            let folder = root.join(id.as_str());
+            match is_there(&folder) {
+                Ok(true) => left.push(entry.path()),
+                Ok(false) => {
+                    if let Err(e) = rename(&entry.path(), &folder) {
+                        crate::log::line(&format!("external widgets: {id:?} not put back: {e}"));
+                    }
+                }
+                // Not known to be replaced: it may be the only copy.
+                Err(_) => {}
+            }
+        } else if [STAGING, REMOVED]
+            .iter()
+            .any(|prefix| name.strip_prefix(prefix).is_some_and(is_token))
+        {
+            left.push(entry.path());
+        }
+    }
+    left
+}
+
+/// The widget that the folder `name` held before its replacement, if it is such a folder.
+fn replaced(name: &str) -> Option<WidgetKind> {
+    let (token, id) = name.strip_prefix(PREVIOUS)?.split_at_checked(36)?;
+    is_token(token)
+        .then(|| id.strip_prefix('-').and_then(WidgetKind::parse))
+        .flatten()
+}
+
+/// Whether `text` is a token as [`new_token`] writes them.
+fn is_token(text: &str) -> bool {
+    text.len() == 36 && Uuid::parse_str(text).is_ok()
+}
+
+/// Whether something has the name `path`, a link that leads nowhere included.
+fn is_there(path: &Path) -> io::Result<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// Renames a folder, trying again for a second while a file in it is in use.
+fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    for _ in 1..TRIES {
+        match fs::rename(from, to) {
+            Err(e) if is_busy(&e) => thread::sleep(PAUSE),
+            result => return result,
+        }
+    }
+    fs::rename(from, to)
+}
+
+#[cfg(test)]
+mod tests;

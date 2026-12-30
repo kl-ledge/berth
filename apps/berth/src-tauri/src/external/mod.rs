@@ -1,12 +1,13 @@
 //! Widgets people install themselves: finding their folders ([`scan`]) and serving their
 //! files to the sandboxed frame that runs their view ([`serve`]), checking the gestures that
-//! view announces ([`gesture`]) and ending it when it is stuck ([`stop`]). See ADR 0022.
+//! view announces ([`gesture`]) and ending it when it is stuck ([`stop`]), installing and
+//! removing them ([`install`]). See ADR 0022.
 //!
 //! The disk is never read under the core lock nor on the main thread, and nothing is
 //! published without a change. A folder may be on a drive that does not answer: [`watch`]
 //! bounds the wait at the start, [`limit`] what one widget can hold.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::{mpsc, Mutex, PoisonError};
 use std::time::Duration;
 
 use tauri::http::Request;
@@ -14,7 +15,10 @@ use tauri::{AppHandle, Manager, UriSchemeResponder};
 
 use crate::app::{publish_snapshot_later, Shared};
 
+mod archive;
+mod folders;
 pub mod gesture;
+pub mod install;
 mod limit;
 pub mod scan;
 pub mod serve;
@@ -38,7 +42,29 @@ pub fn start(app: &AppHandle) {
     app.manage(limit::Limits::default());
     app.manage(gesture::RightPress::default());
     let (first, app) = (app.clone(), app.clone());
-    let look_again = move || loop {
+    let (tell, leftovers) = mpsc::channel();
+    let first_look = move || {
+        // Before the scan: a widget whose replacement was interrupted is put back.
+        let _ = tell.send(folders::recover(&berth_shell::widgets_dir()));
+        rescan(&first);
+    };
+    let look_again = move || {
+        // Listed before anyone could install, so nothing of this run is among them.
+        for folder in leftovers.iter().flatten() {
+            install::delete(&folder);
+        }
+        watch_folders(&app);
+    };
+    match watch::spawn(FIRST_LOOK, first_look, look_again) {
+        Ok(true) => {}
+        Ok(false) => crate::log::line("external widgets: slow disk, started without them"),
+        Err(e) => crate::log::line(&format!("external widgets: {e}")),
+    }
+}
+
+/// Scans the widgets folder again each time its files change, for ever.
+fn watch_folders(app: &AppHandle) {
+    loop {
         std::thread::sleep(PERIOD);
         let seen = scan::revisions(&berth_shell::widgets_dir());
         let stale = LAST
@@ -46,13 +72,8 @@ pub fn start(app: &AppHandle) {
             .unwrap_or_else(PoisonError::into_inner)
             .is_stale(&seen);
         if stale {
-            rescan(&app);
+            rescan(app);
         }
-    };
-    match watch::spawn(FIRST_LOOK, move || rescan(&first), look_again) {
-        Ok(true) => {}
-        Ok(false) => crate::log::line("external widgets: slow disk, started without them"),
-        Err(e) => crate::log::line(&format!("external widgets: {e}")),
     }
 }
 

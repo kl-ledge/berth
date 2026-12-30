@@ -11,7 +11,7 @@
 //! the dock's previews: a live DWM thumbnail of another window. For the About page: its web
 //! links, opened in the default browser. For the Mercedes widget: its secret in the Credential
 //! Manager and today's local weekday. For the external widgets: the mouse as Windows sees it, and
-//! ending the process of a stuck view.
+//! ending the process of a stuck view, and Windows' own dialog to choose their archive.
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -56,6 +56,8 @@ mod elevation_prompt;
 mod events;
 #[cfg(windows)]
 mod explorer;
+#[cfg(windows)]
+mod file_dialog;
 #[cfg(windows)]
 mod files;
 #[cfg(windows)]
@@ -187,6 +189,8 @@ pub use drag::{
 pub use elevation_prompt::{consent_path, is_elevation_prompt, open_elevation_prompt};
 #[cfg(windows)]
 pub use events::{EventListener, MinRectQuery, MinRectSource, ShellEvent};
+#[cfg(windows)]
+pub use file_dialog::pick_file;
 #[cfg(windows)]
 pub use files::{find_files, FoundFile};
 #[cfg(windows)]

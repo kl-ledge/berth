@@ -73,6 +73,11 @@ impl Core {
             .unwrap_or(Size::Small)
     }
 
+    /// The folder of widget `kind` as last read, good or in error; `None` when there is none.
+    pub fn installed(&self, kind: &WidgetKind) -> Option<&Found> {
+        self.external.iter().find(|f| f.folder == kind.as_str())
+    }
+
     /// The installed widgets as the snapshot lists them.
     pub(super) fn external_views(&self) -> Vec<ExternalView> {
         self.external
@@ -82,8 +87,7 @@ impl Core {
     }
 
     fn manifest(&self, kind: &WidgetKind) -> Option<&Manifest> {
-        let found = self.external.iter().find(|f| f.folder == kind.as_str())?;
-        found.manifest.as_ref().ok()
+        self.installed(kind)?.manifest.as_ref().ok()
     }
 
     fn external_view(&self, found: &Found) -> ExternalView {

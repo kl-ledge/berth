@@ -304,3 +304,25 @@ fn a_toggle_and_a_choice_may_be_offered_in_the_menu() {
     let manifest = with("settings", settings).unwrap();
     assert!(manifest.settings.iter().all(|s| s.menu));
 }
+
+#[test]
+fn an_archive_s_manifest_names_its_own_folder() {
+    let bytes = countdown().to_string().into_bytes();
+    assert_eq!(parse_packed(&bytes), parse(&countdown()));
+    let mut taken = countdown();
+    taken["id"] = json!("clock");
+    assert_eq!(
+        line(parse_packed(taken.to_string().as_bytes())),
+        "« clock » est un widget de Berth."
+    );
+}
+
+#[test]
+fn an_id_windows_cannot_name_a_folder_after_is_refused() {
+    let mut device = countdown();
+    device["id"] = json!("com1");
+    assert_eq!(
+        line(parse_packed(device.to_string().as_bytes())),
+        "widget.json : « id » n'est pas valide."
+    );
+}

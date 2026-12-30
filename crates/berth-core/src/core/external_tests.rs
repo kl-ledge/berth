@@ -153,3 +153,12 @@ fn the_smallest_size_comes_from_the_manifest() {
     assert_eq!(core.smallest_size(&kind("beta")), Size::Small);
     assert_eq!(core.smallest_size(&kind("alpha")), Size::Large);
 }
+
+#[test]
+fn an_installed_widget_is_looked_up_by_its_folder_good_or_in_error() {
+    let mut core = core();
+    core.set_external(vec![found("alpha", "A"), broken("beta"), broken("Mon Jeu")]);
+    assert_eq!(core.installed(&kind("alpha")), Some(&found("alpha", "A")));
+    assert_eq!(core.installed(&kind("beta")), Some(&broken("beta")));
+    assert_eq!(core.installed(&kind("mon-jeu")), None);
+}

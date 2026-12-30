@@ -65,7 +65,7 @@ pub async fn close_gallery(app: AppHandle) {
     gallery::later(&app, gallery::close);
 }
 
-/// Adds a widget of `kind` at 1×1 on the gallery's screen, flying from `card` (the
+/// Adds a widget of `kind`, at the smallest size it has, on the gallery's screen, flying from `card` (the
 /// widget's card in the gallery, logical pixels); the gallery then closes. Resolves to the
 /// new tile's id.
 ///

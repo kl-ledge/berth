@@ -25,6 +25,11 @@ url = "2"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-native-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
 rustls-native-certs = "0.8"
+# The archives of external widgets, read entry by entry (`zip::unstable`), which asks for an
+# exact version. Deflate only: what every tool writes.
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
+# Not used by Berth: it chooses the pure Rust deflate that zip's feature leaves open.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # Not used by Berth, whose log is `crate::log`: it turns off the `log` macros of
 # every dependency at compile time. tungstenite's `trace!` prints the websocket
 # handshake request, Authorization header included.

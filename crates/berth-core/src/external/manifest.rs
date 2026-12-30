@@ -2,6 +2,7 @@
 
 use serde_json::{Map, Value};
 
+use super::path::is_plain_name;
 use super::values::{parse_settings, SettingSpec};
 use super::BUILT_IN_KINDS;
 use crate::layout::{Size, WidgetKind};
@@ -68,6 +69,19 @@ pub enum ManifestError {
 /// The first problem found: unreadable, newer format, unsupported feature, then
 /// `id`, `name`, `description`, `sizes` and `settings`.
 pub fn parse_manifest(folder: &str, bytes: &[u8]) -> Result<Manifest, ManifestError> {
+    parse(Some(folder), bytes)
+}
+
+/// Reads the `widget.json` of an archive, whose own folder may have any name: the widget
+/// is then installed in the folder its `id` names.
+///
+/// # Errors
+/// As [`parse_manifest`], without [`ManifestError::NotTheFolder`].
+pub fn parse_packed(bytes: &[u8]) -> Result<Manifest, ManifestError> {
+    parse(None, bytes)
+}
+
+fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> {
     let fields = read_object(bytes)?;
     check_format(&fields)?;
     check_supported(&fields)?;
@@ -139,13 +153,19 @@ fn required_string(
         .ok_or(ManifestError::Invalid(field))
 }
 
-fn parse_id(folder: &str, fields: &Map<String, Value>) -> Result<WidgetKind, ManifestError> {
+fn parse_id(
+    folder: Option<&str>,
+    fields: &Map<String, Value>,
+) -> Result<WidgetKind, ManifestError> {
     let id = required_string(fields, "id")?;
-    let kind = WidgetKind::parse(&id).ok_or(ManifestError::Invalid("id"))?;
+    // `com1` has the shape of an id, but Windows makes no folder of that name.
+    let kind = WidgetKind::parse(&id)
+        .filter(|kind| is_plain_name(kind.as_str()))
+        .ok_or(ManifestError::Invalid("id"))?;
     if BUILT_IN_KINDS.contains(&kind.as_str()) {
         return Err(ManifestError::BuiltIn(id));
     }
-    if id != folder {
+    if folder.is_some_and(|folder| folder != id) {
         return Err(ManifestError::NotTheFolder);
     }
     Ok(kind)

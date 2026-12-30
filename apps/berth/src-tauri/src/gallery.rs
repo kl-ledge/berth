@@ -1,5 +1,5 @@
 //! The widget gallery: one reusable `gallery` window that rises from the dock of a screen
-//! and lists every widget; « Ajouter » places one at 1×1 on the first free cell of that
+//! and lists every widget; « Ajouter » places one at its smallest size on the first free cell of that
 //! screen, flying from its card (spec lot C, « La galerie »).
 //!
 //! Rust records the opening (its screen, a counter) and tells the view ([`GALLERY_EVENT`]);
@@ -16,7 +16,7 @@ mod window;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use berth_core::core::Refusal;
-use berth_core::layout::{InstanceId, MonitorId, Size, WidgetKind};
+use berth_core::layout::{InstanceId, MonitorId, WidgetKind};
 use berth_shell::WindowHandle;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
@@ -160,7 +160,7 @@ fn lost_focus(app: &AppHandle, own: bool) {
     crate::popup::leave(app, LABEL);
 }
 
-/// Adds a widget of `kind` at 1×1 on the gallery's screen; it flies from `card`, the
+/// Adds a widget of `kind`, at the smallest size it has, on the gallery's screen; it flies from `card`, the
 /// widget's card in the gallery view. Resolves to the new tile's id and posts [`close`].
 ///
 /// # Errors
@@ -181,7 +181,8 @@ pub fn add(app: &AppHandle, kind: WidgetKind, card: CardRect) -> Result<Instance
     let motion = app.state::<TileMotion>();
     let id = app::intent(app, |core| {
         let dpi = core.gallery_anchor(&monitor).dpi_scale;
-        let id = core.add_on(kind, Size::Small, &monitor)?;
+        let size = core.smallest_size(&kind);
+        let id = core.add_on(kind, size, &monitor)?;
         if let Some(origin) = origin {
             motion.expect_birth(id, card_center(origin, card, dpi));
         }

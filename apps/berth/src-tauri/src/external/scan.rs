@@ -11,7 +11,7 @@ use std::io::{self, Read};
 use std::path::Path;
 
 use berth_core::core::Found;
-use berth_core::external::{parse_manifest, Manifest, MANIFEST_MAX_BYTES};
+use berth_core::external::{parse_manifest, Manifest, ManifestError, MANIFEST_MAX_BYTES};
 
 /// The file that makes a folder a widget.
 pub const MANIFEST: &str = "widget.json";
@@ -38,7 +38,8 @@ pub fn scan(root: &Path) -> Scan {
             let path = entry.path();
             // Before the files are read: a change in between shows at the next look.
             let revision = revision(&path);
-            let manifest = read(&folder, &path).unwrap_or_else(|(file, e)| {
+            let parse = |bytes: &[u8]| parse_manifest(&folder, bytes);
+            let manifest = read_with(&path, parse).unwrap_or_else(|(file, e)| {
                 unread.insert(folder.clone(), format!("{file}: {e}"));
                 Err(format!("{file} n'est pas lisible."))
             });
@@ -74,14 +75,18 @@ fn entries(folder: &Path) -> impl Iterator<Item = (String, DirEntry)> {
         .filter(|(name, _)| !name.starts_with('.'))
 }
 
-/// The manifest of the widget at `path`, or the French line saying why it cannot be used.
+/// The manifest of the widget at `path`, as `parse` reads it, or the French line saying why
+/// it cannot be used.
 ///
 /// # Errors
 ///
 /// The file that could not be read, and why; it may be good.
-fn read(folder: &str, path: &Path) -> Result<Result<Manifest, String>, (&'static str, io::Error)> {
+pub(super) fn read_with(
+    path: &Path,
+    parse: impl FnOnce(&[u8]) -> Result<Manifest, ManifestError>,
+) -> Result<Result<Manifest, String>, (&'static str, io::Error)> {
     let bytes = read_manifest(path).map_err(|e| (MANIFEST, e))?;
-    let manifest = match parse_manifest(folder, &bytes) {
+    let manifest = match parse(&bytes) {
         Ok(manifest) => manifest,
         Err(e) => return Ok(Err(e.to_string())),
     };

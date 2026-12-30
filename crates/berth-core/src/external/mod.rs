@@ -9,7 +9,7 @@ mod manifest;
 mod path;
 mod values;
 
-pub use manifest::{parse_manifest, Manifest, ManifestError, MANIFEST_MAX_BYTES};
+pub use manifest::{parse_manifest, parse_packed, Manifest, ManifestError, MANIFEST_MAX_BYTES};
 pub use path::{is_plain_name, plain_names};
 pub use values::{accept, effective, ChoiceOption, SettingKind, SettingSpec, Values};
 
