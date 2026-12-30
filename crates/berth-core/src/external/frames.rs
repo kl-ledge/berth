@@ -15,6 +15,14 @@ pub fn only_of(origin: &str, frames: &[Vec<String>]) -> bool {
     !frames.is_empty() && frames.iter().all(is_widget_s)
 }
 
+/// Whether one of `frames`, given as to [`only_of`], is in the page at `page`. The tiles of a
+/// widget share its process while it lives, not after one of them had it ended: the view another
+/// tile loaded again since is not this page's to end.
+pub fn some_in(page: &str, frames: &[Vec<String>]) -> bool {
+    let top = |frame: &Vec<String>| frame.last().is_some_and(|source| source == page);
+    frames.iter().any(top)
+}
+
 /// Whether the address `source` is at `origin` (scheme and host, without a final slash).
 fn is_at(origin: &str, source: &str) -> bool {
     source
@@ -60,6 +68,15 @@ mod tests {
         assert!(!only_of(ORIGIN, &[frame(&[TILE])]));
         assert!(!only_of(ORIGIN, &[frame(&[VIEW, TILE]), frame(&[TILE])]));
         assert!(!only_of(ORIGIN, &[frame(&["about:blank"])]));
+    }
+
+    #[test]
+    fn a_process_is_a_tile_s_only_while_it_runs_its_view() {
+        const OTHER: &str = "http://tauri.localhost/index.html?view=widget&id=4";
+        let nested = frame(&["about:srcdoc", VIEW, TILE]);
+        assert!(some_in(TILE, &[frame(&[VIEW, OTHER]), nested]));
+        assert!(!some_in(TILE, &[frame(&[VIEW, OTHER])]));
+        assert!(!some_in(TILE, &[]));
     }
 
     #[test]

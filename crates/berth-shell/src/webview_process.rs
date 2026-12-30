@@ -4,8 +4,9 @@
 //! (trial of 2026-12-30, `docs/recette/`). WebView2 lists the processes of an environment
 //! with the frames each one runs; only a renderer that runs nothing but the widget's frames
 //! is ended ([`berth_core::external::frames::only_of`]), never one that hosts a page of
-//! Berth. An id may have passed to another process since the list: the process is checked again
-//! once open ([`berth_core::external::frames::is_the_one_listed`]).
+//! Berth, nor one that runs them for other tiles alone
+//! ([`berth_core::external::frames::some_in`]). An id may have passed to another process since
+//! the list: the process is checked again once open ([`berth_core::external::frames::is_the_one_listed`]).
 //! Source: <https://learn.microsoft.com/microsoft-edge/webview2/reference/win32/icorewebview2environment13>,
 //! <https://learn.microsoft.com/microsoft-edge/webview2/reference/win32/icorewebview2processextendedinfo>
 
@@ -13,7 +14,7 @@ use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::thread;
 
-use berth_core::external::frames::{is_the_one_listed, only_of};
+use berth_core::external::frames::{is_the_one_listed, only_of, some_in};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2Controller, ICoreWebView2Environment13, ICoreWebView2FrameInfo,
     ICoreWebView2FrameInfo2, ICoreWebView2ProcessExtendedInfo,
@@ -48,8 +49,9 @@ pub struct Stopped {
 }
 
 /// Ends the renderer processes whose frames all belong to the widget served at `origin`
-/// (scheme and host, without a final slash), then calls `done` with what became of them, on a
-/// thread of its own or on the caller's. One that resists does not keep the others.
+/// (scheme and host, without a final slash), one of them at least in the page of `controller`,
+/// then calls `done` with what became of them, on a thread of its own or on the caller's. One
+/// that resists does not keep the others.
 ///
 /// Call it on the thread that owns the view of `controller`, while the widget's frame is
 /// still in its page: a process without a frame cannot be told from another, and is left
@@ -66,11 +68,19 @@ pub fn stop_frame_process(
     done: impl FnOnce(io::Result<Stopped>) + Send + 'static,
 ) -> io::Result<()> {
     let origin = origin.to_owned();
+    // SAFETY: COM calls on a live controller that the caller holds, on its thread.
+    let (view, page) = unsafe {
+        let view: ICoreWebView2_2 = controller.CoreWebView2()?.cast()?;
+        let mut page = PWSTR::null();
+        view.Source(&mut page)?;
+        (view, take_pwstr(page))
+    };
     let asked_at = now();
     let answered = GetProcessExtendedInfosCompletedHandler::create(Box::new(
         move |asked: windows::core::Result<()>, processes| {
-            let chosen = asked
-                .and_then(|()| processes.map_or(Ok(Vec::new()), |all| renderers_of(&all, &origin)));
+            let chosen = asked.and_then(|()| {
+                processes.map_or(Ok(Vec::new()), |all| renderers_of(&all, &origin, &page))
+            });
             match chosen {
                 Ok(pids) if !pids.is_empty() => {
                     let (ended, stopped) = end_all(&pids, IMAGE, asked_at);
@@ -89,20 +99,20 @@ pub fn stop_frame_process(
             Ok(())
         },
     ));
-    // SAFETY: COM calls on a live controller that the caller holds, on its thread; the
-    // handler is kept alive by WebView2 until it has answered.
+    // SAFETY: as above; the handler is kept alive by WebView2 until it has answered.
     unsafe {
-        let view: ICoreWebView2_2 = controller.CoreWebView2()?.cast()?;
         let environment: ICoreWebView2Environment13 = view.Environment()?.cast()?;
         environment.GetProcessExtendedInfos(&answered)?;
     }
     Ok(())
 }
 
-/// The ids of the renderers of `processes` that run frames of `origin` and nothing else.
+/// The ids of the renderers of `processes` that run frames of `origin` and nothing else, one of
+/// them at least in the page at `page`.
 fn renderers_of(
     processes: &ICoreWebView2ProcessExtendedInfoCollection,
     origin: &str,
+    page: &str,
 ) -> windows::core::Result<Vec<u32>> {
     let mut count = 0;
     // SAFETY: a COM call on a live object, with a valid out-pointer.
@@ -113,7 +123,7 @@ fn renderers_of(
         let process = unsafe { processes.GetValueAtIndex(index)? };
         // One that cannot be read may host anything: it is left alone.
         if let Ok(Some((pid, frames))) = renderer(&process) {
-            if only_of(origin, &frames) {
+            if only_of(origin, &frames) && some_in(page, &frames) {
                 found.push(pid);
             }
         }
