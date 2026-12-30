@@ -6,6 +6,7 @@ mod attention;
 mod entries;
 mod geometry;
 mod min_rect;
+mod peek;
 mod preview;
 mod preview_place;
 mod restart;
@@ -23,6 +24,7 @@ pub use geometry::{
     SEPARATOR_W, SHELL_EXTRA, SHELL_PAD_BOTTOM, SHELL_PAD_X,
 };
 pub use min_rect::{dock_target, icon_offsets, min_rect, DockTarget};
+pub use peek::{picture_rect, PeekStep, PeekTracker, PEEK_LEAVE_MS, PEEK_OPEN_MS};
 pub use preview::{PreviewStep, PreviewTracker, PREVIEW_LEAVE_MS, PREVIEW_OPEN_MS};
 pub use preview_place::{
     preview_layout, preview_max_height, preview_place, preview_window_margin, PreviewLayout,

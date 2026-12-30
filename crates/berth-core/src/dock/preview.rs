@@ -39,12 +39,12 @@ pub struct PreviewTracker {
 impl PreviewTracker {
     /// The app under the pointer and its window count; `None` between icons.
     ///
-    /// An app with fewer than two windows counts as no icon.
+    /// An app without a window counts as no icon.
     pub fn icon(&mut self, now: u64, app: Option<(AppKey, u32)>) -> PreviewStep {
         if self.blocked {
             return PreviewStep::Keep;
         }
-        self.icon = app.filter(|(_, windows)| *windows >= 2).map(|(key, _)| key);
+        self.icon = app.filter(|(_, windows)| *windows >= 1).map(|(key, _)| key);
         self.settle(now)
     }
 
@@ -208,12 +208,12 @@ mod tests {
     }
 
     #[test]
-    fn one_window_or_none_never_opens() {
+    fn one_window_is_enough_and_none_never_opens() {
         let mut t = PreviewTracker::default();
-        t.icon(0, b(1));
+        t.icon(0, b(0));
         assert_eq!(t.deadline(), None);
-        t.icon(10, b(0));
-        assert_eq!(t.deadline(), None);
+        t.icon(10, b(1));
+        assert_eq!(t.tick(410), Open(key("b")));
     }
 
     #[test]
@@ -225,9 +225,9 @@ mod tests {
     }
 
     #[test]
-    fn an_open_panel_over_a_single_window_app_closes_after_250_ms() {
+    fn an_open_panel_over_an_app_without_window_closes_after_250_ms() {
         let mut t = open_on_a();
-        assert_eq!(t.icon(500, b(1)), Keep);
+        assert_eq!(t.icon(500, b(0)), Keep);
         assert_eq!(t.tick(749), Keep);
         assert_eq!(t.tick(750), Close);
         assert_eq!(t.open_key(), None);
