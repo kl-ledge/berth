@@ -72,7 +72,7 @@ function Windows-Of($names) {
   $ids = [uint32[]]@(Get-Process -Name $names -ErrorAction SilentlyContinue | ForEach-Object Id)
   if ($ids.Count -eq 0) { return }
   [W]::List($ids) | ForEach-Object {
-    if ($_ -match '(0x[0-9a-f]+) pid \d+ \[(-?\d+),(-?\d+) (\d+)x(\d+)\].*vis=True.*classe=(\S*) titre=(.*)$') {
+    if ($_ -match '(0x[0-9a-f]+) pid \d+ \[(-?\d+),(-?\d+) (\d+)x(\d+)\].*vis=True.*classe=(.*?) titre=(.*)$') {
       [pscustomobject]@{ Handle = $matches[1]; X = [int]$matches[2]; Y = [int]$matches[3]; W = [int]$matches[4]; H = [int]$matches[5]; Class = $matches[6]; Title = $matches[7] }
     }
   }
