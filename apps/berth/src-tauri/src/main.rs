@@ -22,6 +22,7 @@ mod brightness;
 mod commands;
 mod dock;
 mod drag;
+mod external;
 mod files;
 mod foreground;
 mod frames;
@@ -80,6 +81,10 @@ fn main() {
             tauri::async_runtime::spawn(async move { windows::open_settings_later(&app, None) });
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .register_asynchronous_uri_scheme_protocol(
+            external::serve::SCHEME,
+            |_ctx, request, responder| external::answer(&request, responder),
+        )
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
             commands::set_autostart,

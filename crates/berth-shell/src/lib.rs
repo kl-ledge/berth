@@ -228,7 +228,7 @@ pub use motion::{animations_enabled, wait_for_frame};
 #[cfg(windows)]
 pub use move_size::{MoveSizeEvent, MoveSizeHook};
 #[cfg(windows)]
-pub use paths::{cache_dir, run_dir, settings_dir};
+pub use paths::{cache_dir, run_dir, settings_dir, widgets_dir};
 #[cfg(windows)]
 pub use plate::{Plate, TITLE as PLATE_TITLE};
 #[cfg(windows)]

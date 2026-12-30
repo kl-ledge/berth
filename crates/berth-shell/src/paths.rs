@@ -25,6 +25,12 @@ pub fn settings_dir() -> PathBuf {
     under("APPDATA").join(APP_NAME)
 }
 
+/// Directory of the widgets people install, one folder each: `%APPDATA%\Berth\widgets`;
+/// `%APPDATA%\Berth-dev\widgets` for a debug build.
+pub fn widgets_dir() -> PathBuf {
+    settings_dir().join("widgets")
+}
+
 /// Directory of run-time files (log, guard marker): `%LOCALAPPDATA%\Berth\run` (local to
 /// this machine); `%LOCALAPPDATA%\Berth-dev\run` for a debug build.
 pub fn run_dir() -> PathBuf {
@@ -67,6 +73,11 @@ mod tests {
         assert!(dir.is_absolute());
         assert!(dir.ends_with(APP_NAME));
         assert!(dir.starts_with(std::env::var_os("APPDATA").unwrap()));
+    }
+
+    #[test]
+    fn widgets_dir_is_beside_the_settings() {
+        assert_eq!(widgets_dir(), settings_dir().join("widgets"));
     }
 
     #[test]

@@ -126,6 +126,7 @@ fn create_tile(
     let frame = surface::forced_theme();
     let url = WebviewUrl::App(birth::tile_url(id, &born, surface::bench_theme()).into());
     let window = WebviewWindowBuilder::new(app, tile_label(id), url)
+        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
         .title("Berth")
         .transparent(true)
         .decorations(false)

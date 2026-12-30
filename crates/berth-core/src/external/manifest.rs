@@ -6,8 +6,8 @@ use super::values::{parse_settings, SettingSpec};
 use super::BUILT_IN_KINDS;
 use crate::layout::{Size, WidgetKind};
 
-/// Largest `widget.json` read.
-const MAX_BYTES: usize = 64 * 1024;
+/// Largest `widget.json` read, in bytes.
+pub const MANIFEST_MAX_BYTES: usize = 64 * 1024;
 
 /// The newest manifest format this build reads.
 const FORMAT: u64 = 1;
@@ -93,7 +93,7 @@ pub fn parse_manifest(folder: &str, bytes: &[u8]) -> Result<Manifest, ManifestEr
 }
 
 fn read_object(bytes: &[u8]) -> Result<Map<String, Value>, ManifestError> {
-    if bytes.len() > MAX_BYTES {
+    if bytes.len() > MANIFEST_MAX_BYTES {
         return Err(ManifestError::Unreadable);
     }
     let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
