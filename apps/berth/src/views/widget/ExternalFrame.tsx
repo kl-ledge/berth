@@ -1,4 +1,4 @@
-import { Tile, type ExternalWidget, type WidgetSize } from "@berth/widgets";
+import { renderSize, Tile, type ExternalWidget, type WidgetSize } from "@berth/widgets";
 import { useEffect, useReducer, useRef } from "react";
 import { intents } from "../../lib/ipc";
 import { ExternalMessage } from "./ExternalMessage";
@@ -14,7 +14,7 @@ export interface ExternalFrameProps {
   id: number;
   /** The installed widget, or its folder in error. */
   widget: ExternalWidget;
-  /** Size of the tile. */
+  /** Size of the tile: the card's, whatever the widget declares. */
   size: WidgetSize;
   /** The current time, refreshed at every exact minute. */
   now: Date;
@@ -55,13 +55,15 @@ export function ExternalFrame({ id, widget, size, now }: ExternalFrameProps) {
 
   // The card of a folder in error is right at once, before the frame knows of it.
   const shown = !broken && (life.phase === "live" || life.phase === "checking");
+  const drawn = renderSize(widget.sizes, size);
   // Berth reads a folder in error again by itself, every two seconds: the button adds nothing.
   const reload = () => {
     if (!broken) tell("reload");
   };
   return (
-    <Tile size={size}>
-      {life.phase !== "ended" && <FrameHost key={life.attempt} id={id} widget={widget} size={size} now={now} phase={life.phase} onEvent={tell} />}
+    // The window has the tile's size: a card drawn at another could have its button out of sight.
+    <Tile size={shown ? drawn : size}>
+      {life.phase !== "ended" && <FrameHost key={life.attempt} id={id} widget={widget} size={drawn} now={now} phase={life.phase} onEvent={tell} />}
       {!shown && <ExternalMessage name={widget.name} text={FAILED} action="Recharger" onAction={reload} />}
     </Tile>
   );

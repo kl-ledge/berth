@@ -180,7 +180,7 @@ export function WidgetWindow({ id, born }: { id: number; born?: Born | null | un
             <WidgetBoundary key={tile.kind} fallback={unavailable}>
               {/* The same element with its folder in error or not: it sees its frame out. */}
               {external ? (
-                <ExternalFrame id={id} widget={external} size={renderSize(external.sizes, tile.size)} now={now} />
+                <ExternalFrame id={id} widget={external} size={tile.size} now={now} />
               ) : (
                 manifest && <Widget manifest={manifest} snapshot={snapshot} size={tile.size} now={now} />
               )}

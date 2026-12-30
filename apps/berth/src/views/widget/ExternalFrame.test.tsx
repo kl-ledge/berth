@@ -527,3 +527,18 @@ test("a view that takes more than 3 s to be ready is logged once, with its widge
   expect(warn).toHaveBeenCalledTimes(1);
   warn.mockRestore();
 });
+
+test("the card is drawn at the tile's size, the view at one it declares", () => {
+  const view = open({ ...widget, sizes: ["large"] }, "small");
+  const drawn = () => {
+    const { width, height } = (view.container.querySelector(".berth-tile") as HTMLElement).style;
+    return [width, height];
+  };
+  expect(drawn()).toEqual(["298px", "314px"]);
+  const posted = listen(view);
+  say(view, { type: "ready" });
+  expect(renders(posted)[0]).toMatchObject({ size: "large" });
+  say(view, { type: "failed" });
+  expect(screen.getByRole("button", { name: "Recharger" })).toBeTruthy();
+  expect(drawn()).toEqual(["142px", "150px"]);
+});
