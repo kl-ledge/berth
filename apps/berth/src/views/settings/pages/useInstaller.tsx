@@ -1,5 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
-import { intents } from "../../../lib/ipc";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { intents, type PickedWidget } from "../../../lib/ipc";
 import type { ExternalWidget } from "../../../lib/snapshot";
 import { Dialog } from "../controls/Dialog";
 
@@ -9,14 +9,22 @@ interface Said {
   failed: boolean;
 }
 
+/** An archive whose widget would replace an installed one. */
+type Replacement = Extract<PickedWidget, { state: "ready" }> & { replaces: object };
+
 /** The dialog that is open, and what it is about. */
 type Asked =
-  | { ask: "invalid"; reason: string }
-  | { ask: "replace"; token: string; name: string; version: string | null; from: string | null }
-  | { ask: "uninstall"; widget: ExternalWidget; tiles: number };
+  { ask: "invalid"; reason: string } | { ask: "replace"; picked: Replacement } | { ask: "uninstall"; widget: ExternalWidget; tiles: number };
 
 /** « Mon jeu » 1.1.0, or the name alone without a version. */
 const labelled = (name: string, version: string | null) => (version === null ? `« ${name} »` : `« ${name} » ${version}`);
+
+/** The question before a replacement: it names both widgets when they are not the same. */
+function replaceTitle({ name, version, replaces }: Replacement): string {
+  if (name !== replaces.name) return `Remplacer ${labelled(replaces.name, replaces.version)} par ${labelled(name, version)} ?`;
+  const versions = version === null || replaces.version === null ? "" : ` ${replaces.version} par ${version}`;
+  return `Remplacer « ${name} »${versions} ?`;
+}
 
 /** What stays of an uninstalled widget with `count` tiles; none, no line. */
 function tilesLine(count: number): string | null {
@@ -52,16 +60,38 @@ export function useInstaller(): Installer {
   const running = useRef(false);
   const [said, setSaid] = useState<Said>({ text: "", failed: false });
   const [asked, setAsked] = useState<Asked | null>(null);
+  /** Counts the dialogs: one that takes the place of another is a new one, which takes the focus. */
+  const [dialogs, setDialogs] = useState(0);
   /** The archive that waits for the answer to the open dialog. */
   const waiting = useRef<string | null>(null);
   const removed = useRef(false);
   const [removals, setRemovals] = useState(0);
+  const left = useRef(false);
 
   const say = (text: string) => setSaid({ text, failed: false });
   const fail = (error: unknown) => {
     console.error("external widgets", error);
     setSaid({ text: typeof error === "string" ? error : "L’opération a échoué.", failed: true });
   };
+
+  const ask = (next: Asked) => {
+    setAsked(next);
+    setDialogs((count) => count + 1);
+  };
+
+  /** Drops the archive that waits, if any: nobody will answer for it. */
+  const dropWaiting = () => {
+    if (waiting.current !== null) intents.externalDiscard(waiting.current).catch(fail);
+    waiting.current = null;
+  };
+
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      dropWaiting();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- `dropWaiting` reads refs only
 
   /** Runs one command at a time; its failure is said, never thrown. */
   const run = async (work: () => Promise<void>) => {
@@ -77,24 +107,25 @@ export function useInstaller(): Installer {
   const pick = async () => {
     const picked = await intents.externalPick();
     if (picked.state === "cancelled") return;
-    if (picked.state === "invalid") return setAsked({ ask: "invalid", reason: picked.reason });
+    if (picked.state === "invalid") return ask({ ask: "invalid", reason: picked.reason });
     const { token, name, version, replaces } = picked;
+    // The page was left while the archive was unpacked.
+    if (left.current) return intents.externalDiscard(token);
     if (replaces === null) {
       await intents.externalInstall(token);
       say(`« ${name} » est installé.`);
-    } else if (version !== null && version === replaces.version) {
+    } else if (version !== null && version === replaces.version && name === replaces.name) {
       await intents.externalDiscard(token);
       say(`${labelled(name, version)} est déjà installé.`);
     } else {
       waiting.current = token;
-      setAsked({ ask: "replace", token, name, version, from: replaces.version });
+      ask({ ask: "replace", picked: { ...picked, replaces } });
     }
   };
 
   const close = () => {
     setAsked(null);
-    if (waiting.current !== null) intents.externalDiscard(waiting.current).catch(fail);
-    waiting.current = null;
+    dropWaiting();
     if (removed.current) setRemovals((count) => count + 1);
     removed.current = false;
   };
@@ -103,12 +134,12 @@ export function useInstaller(): Installer {
     switch (open.ask) {
       case "invalid":
         return (
-          <Dialog title="Ce fichier n’est pas un widget" actions={[{ label: "Fermer", main: true }]} onClose={close}>
+          <Dialog key={dialogs} title="Ce fichier n’est pas un widget" actions={[{ label: "Fermer", main: true }]} onClose={close}>
             <p>{open.reason}</p>
           </Dialog>
         );
       case "replace": {
-        const { token, name, version, from } = open;
+        const { token, name, version } = open.picked;
         const install = () => {
           waiting.current = null;
           return run(async () => {
@@ -116,10 +147,10 @@ export function useInstaller(): Installer {
             say(`${labelled(name, version)} est installé.`);
           });
         };
-        const versions = from === null || version === null ? "" : ` ${from} par ${version}`;
         return (
           <Dialog
-            title={`Remplacer « ${name} »${versions} ?`}
+            key={dialogs}
+            title={replaceTitle(open.picked)}
             actions={[{ label: "Annuler" }, { label: "Remplacer", main: true, onClick: install }]}
             onClose={close}
           >
@@ -138,6 +169,7 @@ export function useInstaller(): Installer {
         const stays = tilesLine(tiles);
         return (
           <Dialog
+            key={dialogs}
             title={`Désinstaller « ${widget.name} » ?`}
             actions={[{ label: "Annuler" }, { label: "Désinstaller", main: true, onClick: uninstall }]}
             onClose={close}
@@ -156,7 +188,7 @@ export function useInstaller(): Installer {
     dialog: asked && dialogOf(asked),
     pick: () => void run(pick),
     uninstall: (widget, tiles) => {
-      if (!running.current) setAsked({ ask: "uninstall", widget, tiles });
+      if (!running.current) ask({ ask: "uninstall", widget, tiles });
     },
     openFolder: () => void run(intents.externalOpenFolder),
     removals,

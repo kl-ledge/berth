@@ -179,7 +179,7 @@ fn an_archive_without_a_widget_says_so() {
 
 #[test]
 fn what_is_not_an_archive_or_is_damaged_is_refused() {
-    let line = "« photos.zip » n'est pas une archive lisible.";
+    let line = "« photos.zip » n’est pas une archive lisible.";
     assert_eq!(refused(b"hello"), line);
     assert_eq!(refused(b""), line);
     let whole = zip(&[("widget.json", GOOD), ("view.js", "1")]);
@@ -299,15 +299,38 @@ fn over_100_mib_unpacked_is_refused_whatever_the_archive_claims() {
     assert!(bytes.len() < 1024 * 1024);
     assert_eq!(refused(&bytes), line);
 
-    // The same, both files claiming to hold one byte: never more than the limit is written.
+    // The same, both files claiming to hold one byte: more than that is damage.
     let claimed = (51 * 1024 * 1024_u32).to_le_bytes();
+    let mut lies = 0;
     for at in 0..bytes.len() - 4 {
         if bytes[at..at + 4] == claimed {
             bytes[at..at + 4].copy_from_slice(&1_u32.to_le_bytes());
+            lies += 1;
         }
     }
-    let line = refused(&bytes);
-    assert!(line.starts_with("« photos.zip »"), "{line}");
+    assert!(lies >= 2, "one per central header at least");
+    let damaged = "« photos.zip » n’est pas une archive lisible.";
+    assert_eq!(refused(&bytes), damaged);
+}
+
+#[test]
+fn unpacking_stops_at_the_limit_and_writes_nothing_past_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("a.bin");
+    let mut left = 100_000;
+    // A source without an end, which announces nothing.
+    let mut file = File::create(&path).unwrap();
+    let stopped = copy(&mut io::repeat(0), &mut file, &mut left);
+    assert!(matches!(stopped, Err(Refused::TooLarge)), "{stopped:?}");
+    assert!(fs::metadata(&path).unwrap().len() <= 100_000);
+
+    // What one file took is no longer there for the next.
+    let mut left = 100_000;
+    let mut file = File::create(&path).unwrap();
+    copy(&mut io::repeat(0).take(60_000), &mut file, &mut left).unwrap();
+    assert_eq!(left, 40_000);
+    let stopped = copy(&mut io::repeat(0).take(40_001), &mut file, &mut left);
+    assert!(matches!(stopped, Err(Refused::TooLarge)), "{stopped:?}");
 }
 
 #[test]

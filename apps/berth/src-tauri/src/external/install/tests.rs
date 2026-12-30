@@ -35,7 +35,11 @@ fn a_token_is_used_once_and_only_the_last_archive_waits() {
     let held = || fs::read_dir(&widgets).unwrap().count();
     let staged = |version: Option<&str>| {
         let version = version.map(str::to_owned);
-        let picked = stage(&widgets, &path, |_| Some(Replaced { version })).unwrap();
+        let picked = stage(&widgets, &path, |_| {
+            let name = "Compte à rebours".to_owned();
+            Some(Replaced { name, version })
+        })
+        .unwrap();
         let Picked::Ready { token, .. } = &picked else {
             panic!("{picked:?}");
         };
@@ -47,14 +51,14 @@ fn a_token_is_used_once_and_only_the_last_archive_waits() {
         serde_json::to_value(&picked).unwrap(),
         json!({
             "state": "ready", "token": first, "name": "Alpha", "version": "1.1.0",
-            "replaces": { "version": "1.0.0" }
+            "replaces": { "name": "Compte à rebours", "version": "1.0.0" }
         })
     );
     let one = take(&first).expect("it waits");
     assert!(one.replaces);
     assert_eq!(one.id.as_str(), "alpha");
     assert!(take(&first).is_none(), "used");
-    delete(&one.folder);
+    folders::delete_or_log(&one.folder);
 
     let (second, _) = staged(None);
     discard("another");
@@ -80,4 +84,20 @@ fn a_file_that_is_not_a_widget_says_why() {
         serde_json::to_value(Picked::Cancelled).unwrap(),
         json!({ "state": "cancelled" })
     );
+}
+
+#[test]
+fn a_choice_that_panicked_does_not_prevent_the_next() {
+    let lock = Mutex::new(());
+    let panicked = std::thread::scope(|scope| {
+        let choice = scope.spawn(|| {
+            let _one = only_one(&lock).unwrap();
+            panic!("the dialog panics");
+        });
+        choice.join().is_err()
+    });
+    assert!(panicked && lock.is_poisoned());
+    let one = only_one(&lock);
+    assert!(one.is_some());
+    assert!(only_one(&lock).is_none(), "one at a time still");
 }

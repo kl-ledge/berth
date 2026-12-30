@@ -52,7 +52,7 @@ pub fn start(app: &AppHandle) {
     let look_again = move || {
         // Listed before anyone may install, so nothing of this run is among them.
         for folder in leftovers.iter().flatten() {
-            install::delete(&folder);
+            folders::delete_or_log(&folder);
         }
         watch_folders(&app);
     };

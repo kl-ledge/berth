@@ -67,7 +67,7 @@ const INSTALLED = [
 
 // Rust's answers to « Installer un widget… », after the mockup's archives.
 const NEW = { state: "ready", token: "t", name: "Pense-bête", version: "1.0.0", replaces: null };
-const REPLACES = { state: "ready", token: "t", name: "Compte à rebours", version: "1.1.0", replaces: { version: "1.0.0" } };
+const REPLACES = { state: "ready", token: "t", name: "Compte à rebours", version: "1.1.0", replaces: { name: "Compte à rebours", version: "1.0.0" } };
 const REFUSED = { state: "invalid", file: "photos.zip", reason: "« photos.zip » ne contient pas de widget.json." };
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff" };

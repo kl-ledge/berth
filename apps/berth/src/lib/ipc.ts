@@ -57,13 +57,13 @@ export interface CardSize {
 
 /**
  * What choosing an archive gave: nothing, a file that is no widget and why, or a widget that
- * waits under `token`, with the one it `replaces` when it is already installed (a `null`
- * version: it has none, or is in error).
+ * waits under `token`, with the one it `replaces` when its id is already installed: another widget
+ * perhaps, hence its name (a `null` version: it has none, or is in error).
  */
 export type PickedWidget =
   | { state: "cancelled" }
   | { state: "invalid"; file: string; reason: string }
-  | { state: "ready"; token: string; name: string; version: string | null; replaces: { version: string | null } | null };
+  | { state: "ready"; token: string; name: string; version: string | null; replaces: { name: string; version: string | null } | null };
 
 /** Where the widget gallery opens: the screen of a tile, or a screen by its id (a bar's). */
 export type GalleryAt = { kind: "tile"; id: number } | { kind: "monitor"; id: string };

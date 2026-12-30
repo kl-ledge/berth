@@ -55,7 +55,7 @@ impl Refused {
     /// The French line shown for the archive called `file`.
     pub fn line(&self, file: &str) -> String {
         let of_file = match self {
-            Refused::Unreadable(_) => "n'est pas une archive lisible.",
+            Refused::Unreadable(_) => "n’est pas une archive lisible.",
             Refused::NotAWidget => "ne contient pas de widget.json.",
             Refused::Misplaced => {
                 return format!(
@@ -68,7 +68,7 @@ impl Refused {
             Refused::TooMany => "contient plus de 2 000 fichiers et dossiers.",
             Refused::TooLarge => "dépasse 100 Mio une fois décompressé.",
             Refused::Widget(line) => return line.clone(),
-            Refused::Disk(_) => "n'a pas pu être copié dans le dossier des widgets.",
+            Refused::Disk(_) => "n’a pas pu être copié dans le dossier des widgets.",
         };
         format!("« {file} » {of_file}")
     }
@@ -113,9 +113,7 @@ pub fn unpack(archive: &Path, into: &Path) -> Result<Manifest, Refused> {
     fs::create_dir(into).map_err(Refused::Disk)?;
     let unpacked = write(&mut file, &items, into).and_then(|()| read(into));
     if unpacked.is_err() {
-        if let Err(e) = folders::delete(into) {
-            crate::log::line(&format!("external widgets: {}: {e}", into.display()));
-        }
+        folders::delete_or_log(into);
     }
     unpacked
 }

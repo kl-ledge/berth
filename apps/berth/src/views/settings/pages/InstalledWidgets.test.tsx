@@ -118,7 +118,7 @@ test("a file that is no widget says why in a dialog", async () => {
 });
 
 test("another version is installed once the person agrees", async () => {
-  answer("external_pick", () => Promise.resolve(ready({ replaces: { version: "1.0.0" } })));
+  answer("external_pick", () => Promise.resolve(ready({ replaces: { name: "Pense-bête", version: "1.0.0" } })));
   render(<InstalledWidgets widgets={[]} />);
   await click(PICK);
   const dialog = screen.getByRole("dialog", { name: "Remplacer « Pense-bête » 1.0.0 par 1.1.0 ?" });
@@ -131,7 +131,7 @@ test("another version is installed once the person agrees", async () => {
 });
 
 test("a widget that has no version is replaced only if asked too", async () => {
-  answer("external_pick", () => Promise.resolve(ready({ version: null, replaces: { version: null } })));
+  answer("external_pick", () => Promise.resolve(ready({ version: null, replaces: { name: "Pense-bête", version: null } })));
   render(<InstalledWidgets widgets={[]} />);
   await click(PICK);
   expect(screen.getByRole("dialog", { name: "Remplacer « Pense-bête » ?" })).toBeTruthy();
@@ -140,7 +140,7 @@ test("a widget that has no version is replaced only if asked too", async () => {
 });
 
 test("a replacement refused, by the button or by Escape, drops the archive", async () => {
-  answer("external_pick", () => Promise.resolve(ready({ replaces: { version: "1.0.0" } })));
+  answer("external_pick", () => Promise.resolve(ready({ replaces: { name: "Pense-bête", version: "1.0.0" } })));
   render(<InstalledWidgets widgets={[]} />);
   await click(PICK);
   await click("Annuler");
@@ -153,7 +153,7 @@ test("a replacement refused, by the button or by Escape, drops the archive", asy
 });
 
 test("the version already there is not installed again", async () => {
-  answer("external_pick", () => Promise.resolve(ready({ version: "1.0.0", replaces: { version: "1.0.0" } })));
+  answer("external_pick", () => Promise.resolve(ready({ version: "1.0.0", replaces: { name: "Pense-bête", version: "1.0.0" } })));
   render(<InstalledWidgets widgets={[]} />);
   await click(PICK);
   expect(status().textContent).toBe("« Pense-bête » 1.0.0 est déjà installé.");
@@ -230,4 +230,66 @@ test("asked to install, it comes into view and asks for a file, once per request
   expect(callsTo("external_pick")).toHaveLength(1);
   await act(async () => rerender(<InstalledWidgets widgets={[]} install={2} />));
   expect(callsTo("external_pick")).toHaveLength(2);
+});
+
+test("the question names the widget that goes when the new one has another name", async () => {
+  let replaces: object = { name: "Compte à rebours", version: "1.0.0" };
+  let version: string | null = "2.0.0";
+  answer("external_pick", () => Promise.resolve(ready({ name: "Minuteur", version, replaces })));
+  render(<InstalledWidgets widgets={[]} />);
+  const title = async () => {
+    await click(PICK);
+    const text = screen.getByRole("dialog").querySelector("h2")?.textContent;
+    await click("Annuler");
+    return text;
+  };
+  expect(await title()).toBe("Remplacer « Compte à rebours » 1.0.0 par « Minuteur » 2.0.0 ?");
+  version = null;
+  expect(await title()).toBe("Remplacer « Compte à rebours » 1.0.0 par « Minuteur » ?");
+  replaces = { name: "timer", version: null };
+  version = "1.0.0";
+  expect(await title()).toBe("Remplacer « timer » par « Minuteur » 1.0.0 ?");
+  // The same version of another widget is not « déjà installé ».
+  replaces = { name: "Compte à rebours", version: "1.0.0" };
+  expect(await title()).toBe("Remplacer « Compte à rebours » 1.0.0 par « Minuteur » 1.0.0 ?");
+});
+
+test("leaving the page drops the archive that waits", async () => {
+  answer("external_pick", () => Promise.resolve(ready({ replaces: { name: "Pense-bête", version: "1.0.0" } })));
+  const { unmount } = render(<InstalledWidgets widgets={[]} />);
+  await click(PICK);
+  unmount();
+  expect(callsTo("external_discard")).toEqual([{ token: "t1" }]);
+});
+
+test("an archive unpacked after the page was left is dropped, not installed", async () => {
+  let unpacked: (value: unknown) => void = () => undefined;
+  answer("external_pick", () => new Promise((resolve) => (unpacked = resolve)));
+  const { unmount } = render(<InstalledWidgets widgets={[]} />);
+  await click(PICK);
+  unmount();
+  await act(async () => unpacked(ready()));
+  expect(callsTo("external_discard")).toEqual([{ token: "t1" }]);
+  expect(callsTo("external_install")).toEqual([]);
+});
+
+test("a replacement under way is not dropped by leaving the page", async () => {
+  invoke.mockImplementation((name: string) =>
+    name === "external_pick" ? Promise.resolve(ready({ replaces: { name: "Pense-bête", version: "1.0.0" } })) : new Promise(() => undefined),
+  );
+  const { unmount } = render(<InstalledWidgets widgets={[]} />);
+  await click(PICK);
+  await click("Remplacer");
+  unmount();
+  expect(callsTo("external_discard")).toEqual([]);
+});
+
+test("a dialog that takes the place of another takes the focus too", async () => {
+  const reason = "« photos.zip » ne contient pas de widget.json.";
+  const { rerender } = render(<InstalledWidgets widgets={[countdown]} />);
+  await click("Désinstaller Compte à rebours");
+  expect(document.activeElement).toBe(button("Annuler"));
+  answer("external_pick", () => Promise.resolve({ state: "invalid", file: "photos.zip", reason }));
+  await act(async () => rerender(<InstalledWidgets widgets={[countdown]} install={1} />));
+  expect(document.activeElement).toBe(button("Fermer"));
 });

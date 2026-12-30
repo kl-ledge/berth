@@ -7,9 +7,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 
-use berth_core::external::is_plain_name;
 use berth_core::layout::WidgetKind;
 use berth_shell::{Launch, WindowHandle};
 use serde::Serialize;
@@ -50,6 +49,9 @@ pub enum Picked {
 /// The widget in the folder that an archive would replace.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Replaced {
+    /// Its name as the settings list it, which may differ from the new one's; its folder's
+    /// when its manifest is in error.
+    pub name: String,
     /// Its version label; `None` when it has none or its manifest is in error.
     pub version: Option<String>,
 }
@@ -92,7 +94,7 @@ pub fn pick(app: &AppHandle, owner: WindowHandle) -> Result<Picked, String> {
     if !ALLOWED.load(Ordering::Acquire) {
         return Err("Berth lit encore vos widgets. Réessayez dans un instant.".into());
     }
-    let Ok(_one) = PICKING.try_lock() else {
+    let Some(_one) = only_one(&PICKING) else {
         return Ok(Picked::Cancelled);
     };
     let chosen = berth_shell::pick_file(owner, "Installer un widget", "Widget (*.zip)", "*.zip");
@@ -100,7 +102,7 @@ pub fn pick(app: &AppHandle, owner: WindowHandle) -> Result<Picked, String> {
         told(
             "file dialog",
             &e,
-            "La fenêtre de choix du fichier n'a pas pu s'ouvrir.",
+            "La fenêtre de choix du fichier n’a pas pu s’ouvrir.",
         )
     })?
     else {
@@ -113,9 +115,26 @@ pub fn pick(app: &AppHandle, owner: WindowHandle) -> Result<Picked, String> {
         let shared = app.state::<Shared>();
         let core = shared.lock();
         let found = core.installed(id)?;
-        let version = found.manifest.as_ref().ok().and_then(|m| m.version.clone());
-        Some(Replaced { version })
+        Some(match &found.manifest {
+            Ok(m) => Replaced {
+                name: m.name.clone(),
+                version: m.version.clone(),
+            },
+            Err(_) => Replaced {
+                name: found.folder.clone(),
+                version: None,
+            },
+        })
     })
+}
+
+/// `lock`, unless it is held. A thread that panicked with it no longer holds it.
+fn only_one(lock: &Mutex<()>) -> Option<MutexGuard<'_, ()>> {
+    match lock.try_lock() {
+        Ok(one) => Some(one),
+        Err(TryLockError::Poisoned(one)) => Some(one.into_inner()),
+        Err(TryLockError::WouldBlock) => None,
+    }
 }
 
 /// Unpacks `path` under `root` and has it wait; `installed` tells the widget it would replace.
@@ -161,7 +180,7 @@ fn stage(
 ///
 /// The French line shown; nothing changed, and the archive has to be chosen again.
 pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
-    let one = take(token).ok_or("Ce fichier n'attend plus. Choisissez-le à nouveau.")?;
+    let one = take(token).ok_or("Ce fichier n’est plus disponible. Choisissez-le à nouveau.")?;
     let swapped = {
         // No scan may see the widget missing between the two renames: a stuck view would lose
         // its frame before its process is ended.
@@ -170,14 +189,16 @@ pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
         folders::install(&root, &one.id, &one.folder, one.replaces)
     };
     match swapped {
-        Ok(previous) => {
+        Ok(old) => {
             rescan(app);
-            previous.iter().for_each(|folder| delete(folder));
+            for folder in &old {
+                folders::delete_or_log(folder);
+            }
             Ok(())
         }
         Err(e) => {
-            delete(&one.folder);
-            Err(kept(&one.id, &e))
+            folders::delete_or_log(&one.folder);
+            Err(kept(one.id.as_str(), &e))
         }
     }
 }
@@ -193,19 +214,19 @@ pub fn discard(token: &str) {
 ///
 /// The French line shown; nothing changed.
 pub fn uninstall(app: &AppHandle, id: &str) -> Result<(), String> {
-    let known = WidgetKind::parse(id)
-        .filter(|kind| is_plain_name(kind.as_str()))
-        .filter(|kind| app.state::<Shared>().lock().installed(kind).is_some())
-        .ok_or("Ce widget n'est plus installé.")?;
-    let removed = folders::uninstall(&berth_shell::widgets_dir(), &known)
-        .map_err(|problem| kept(&known, &problem))?;
-    rescan(app);
-    removed.iter().for_each(|folder| delete(folder));
-    app::change(app, |core| {
-        core.forget_external(&known);
-        true
-    });
-    Ok(())
+    folders::remove(
+        &berth_shell::widgets_dir(),
+        id,
+        |kind| app.state::<Shared>().lock().installed(kind).is_some(),
+        || rescan(app),
+        |kind| {
+            app::change(app, |core| {
+                core.forget_external(kind);
+                true
+            });
+        },
+    )
+    .map_err(|problem| kept(id, &problem))
 }
 
 /// Opens the widgets folder in Windows' file explorer, making it if there is none yet.
@@ -220,15 +241,13 @@ pub fn open_folder() -> Result<(), String> {
         .map_err(|e| told("widgets folder", &e, NO_FOLDER))
 }
 
-const NO_FOLDER: &str = "Le dossier des widgets n'a pas pu être ouvert.";
+const NO_FOLDER: &str = "Le dossier des widgets n’a pas pu être ouvert.";
 
 /// Logs why the folder of widget `id` was left as it is, and returns the line shown.
-fn kept(id: &WidgetKind, problem: &Problem) -> String {
+fn kept(id: &str, problem: &Problem) -> String {
     let detail = problem.detail();
-    log::line(&format!(
-        "external widgets: {}: {problem} {detail}",
-        id.as_str()
-    ));
+    // `Debug` escapes an id that is not one.
+    log::line(&format!("external widgets: {id:?}: {problem} {detail}"));
     problem.to_string()
 }
 
@@ -247,15 +266,7 @@ fn take(token: &str) -> Option<Waiting> {
 fn drop_waiting(token: Option<&str>) {
     let dropped = waiting().take_if(|one| token.is_none_or(|token| one.token == token));
     if let Some(one) = dropped {
-        delete(&one.folder);
-    }
-}
-
-/// Deletes a folder that no longer has a widget's name. What stays is ignored by the scan and
-/// deleted at the next start.
-pub(super) fn delete(folder: &Path) {
-    if let Err(e) = folders::delete(folder) {
-        log::line(&format!("external widgets: {}: {e}", folder.display()));
+        folders::delete_or_log(&one.folder);
     }
 }
 

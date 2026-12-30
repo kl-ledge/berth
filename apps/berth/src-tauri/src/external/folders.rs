@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
+use berth_core::external::is_plain_name;
 use berth_core::layout::WidgetKind;
 use uuid::Uuid;
 
@@ -32,6 +33,8 @@ const PAUSE: Duration = Duration::from_millis(100);
 pub enum Problem {
     /// A file of the widget is open in another program.
     Busy,
+    /// No widget of that name is installed.
+    Unknown,
     /// Something that nobody agreed to replace has the widget's name.
     Taken(String),
     /// Windows refused for another reason.
@@ -54,6 +57,7 @@ impl fmt::Display for Problem {
             Problem::Busy => {
                 f.write_str("Un fichier de ce widget est utilisé par un autre programme.")
             }
+            Problem::Unknown => f.write_str("Ce widget n’est plus installé."),
             Problem::Taken(id) => {
                 write!(
                     f,
@@ -94,7 +98,7 @@ pub fn staging(root: &Path, token: &str) -> PathBuf {
 
 /// Gives `staged` the name of widget `id` under `root`. A folder already there is replaced
 /// only if `agreed`, and is back in place when the new one cannot take over. Returns the
-/// replaced folder, to [`delete`].
+/// folders out of use, to [`delete`].
 ///
 /// # Errors
 ///
@@ -104,41 +108,97 @@ pub fn install(
     id: &WidgetKind,
     staged: &Path,
     agreed: bool,
-) -> Result<Option<PathBuf>, Problem> {
+) -> Result<Vec<PathBuf>, Problem> {
     let folder = root.join(id.as_str());
     if !is_there(&folder)? {
         rename(staged, &folder)?;
-        return Ok(None);
-    }
-    if !agreed {
+    } else if agreed {
+        let previous = root.join(format!("{PREVIOUS}{}-{}", new_token(), id.as_str()));
+        rename(&folder, &previous)?;
+        if let Err(e) = rename(staged, &folder) {
+            if let Err(back) = rename(&previous, &folder) {
+                // The next start tries again (`recover`).
+                crate::log::line(&format!("external widgets: {id:?} not put back: {back}"));
+            }
+            return Err(e.into());
+        }
+    } else {
         return Err(Problem::Taken(id.as_str().to_owned()));
     }
-    let previous = root.join(format!("{PREVIOUS}{}-{}", new_token(), id.as_str()));
-    rename(&folder, &previous)?;
-    if let Err(e) = rename(staged, &folder) {
-        if let Err(back) = rename(&previous, &folder) {
-            // The next start tries again (`recover`).
-            crate::log::line(&format!("external widgets: {id:?} not put back: {back}"));
-        }
-        return Err(e.into());
-    }
-    Ok(Some(previous))
+    // The widget is installed whatever happens to the old folders.
+    Ok(retire(root, id).unwrap_or_else(|e| {
+        crate::log::line(&format!("external widgets: old {id:?} not retired: {e}"));
+        Vec::new()
+    }))
 }
 
-/// Takes the folder of widget `id` out of its name and returns it, to [`delete`]; `None`
-/// when it was already gone.
+/// Removes the widget named `id` under `root`: its folder leaves its name, `scan` looks at
+/// what is left, the folder is deleted, and only then does `forget` drop the widget's values.
+/// `known` tells whether the last scan found it.
 ///
 /// # Errors
 ///
-/// Why nothing changed.
-pub fn uninstall(root: &Path, id: &WidgetKind) -> Result<Option<PathBuf>, Problem> {
-    let folder = root.join(id.as_str());
-    if !is_there(&folder)? {
-        return Ok(None);
+/// Why nothing changed; neither `scan` nor `forget` ran.
+pub fn remove(
+    root: &Path,
+    id: &str,
+    known: impl FnOnce(&WidgetKind) -> bool,
+    scan: impl FnOnce(),
+    forget: impl FnOnce(&WidgetKind),
+) -> Result<(), Problem> {
+    let kind = WidgetKind::parse(id)
+        .filter(|kind| is_plain_name(kind.as_str()) && known(kind))
+        .ok_or(Problem::Unknown)?;
+    let removed = uninstall(root, &kind)?;
+    scan();
+    for folder in removed {
+        delete_or_log(&folder);
     }
+    forget(&kind);
+    Ok(())
+}
+
+/// Takes the folder of widget `id` out of its name, with any older one of it, which the next
+/// start would put back otherwise. Returns them, to [`delete`]; none when all were gone.
+///
+/// # Errors
+///
+/// Why the widget is still there.
+fn uninstall(root: &Path, id: &WidgetKind) -> Result<Vec<PathBuf>, Problem> {
+    let mut removed = retire(root, id)?;
+    let folder = root.join(id.as_str());
+    if is_there(&folder)? {
+        removed.push(discard(root, &folder)?);
+    }
+    Ok(removed)
+}
+
+/// Gives the replaced folders of widget `id` a name that [`recover`] does not put back.
+fn retire(root: &Path, id: &WidgetKind) -> io::Result<Vec<PathBuf>> {
+    let mut retired = Vec::new();
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name.to_str().and_then(replaced).as_ref() == Some(id) {
+            retired.push(discard(root, &entry.path())?);
+        }
+    }
+    Ok(retired)
+}
+
+/// Gives `folder` the name of a removed one, which it returns.
+fn discard(root: &Path, folder: &Path) -> io::Result<PathBuf> {
     let removed = root.join(format!("{REMOVED}{}", new_token()));
-    rename(&folder, &removed)?;
-    Ok(Some(removed))
+    rename(folder, &removed)?;
+    Ok(removed)
+}
+
+/// Deletes a folder that no longer has a widget's name. What stays is ignored by the scan and
+/// deleted at the next start.
+pub fn delete_or_log(folder: &Path) {
+    if let Err(e) = delete(folder) {
+        crate::log::line(&format!("external widgets: {}: {e}", folder.display()));
+    }
 }
 
 /// Deletes `path` and what it holds. A link is removed and its target left alone, whether
@@ -147,7 +207,7 @@ pub fn uninstall(root: &Path, id: &WidgetKind) -> Result<Option<PathBuf>, Proble
 /// # Errors
 ///
 /// What could not be deleted; the rest may be gone.
-pub fn delete(path: &Path) -> io::Result<()> {
+fn delete(path: &Path) -> io::Result<()> {
     let kind = match fs::symlink_metadata(path) {
         Ok(meta) => meta.file_type(),
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
@@ -166,7 +226,7 @@ pub fn delete(path: &Path) -> io::Result<()> {
 }
 
 /// Looks at what a Berth that stopped half-way left under `root`: puts back a widget whose
-/// replacement did not take its place, and returns the rest, to [`delete`].
+/// replacement did not take its place, and returns the rest, to [`delete_or_log`].
 pub fn recover(root: &Path) -> Vec<PathBuf> {
     let mut left = Vec::new();
     for entry in fs::read_dir(root).into_iter().flatten().flatten() {

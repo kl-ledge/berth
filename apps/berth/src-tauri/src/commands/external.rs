@@ -95,7 +95,7 @@ pub async fn external_open_folder() -> Result<(), String> {
     blocking(install::open_folder).await
 }
 
-const FAILED: &str = "L'opération a échoué.";
+const FAILED: &str = "L’opération a échoué.";
 
 /// Runs `work`, which waits for the disk or the person, on a blocking task.
 async fn blocking<T: Send + 'static>(
