@@ -226,17 +226,25 @@ fn delete(path: &Path) -> io::Result<()> {
 }
 
 /// Looks at what a Berth that stopped half-way left under `root`: puts back a widget whose
-/// replacement did not take its place, and returns the rest, to [`delete_or_log`].
+/// replacement did not take its place, retires the old folder of one that did, and returns
+/// what is out of use, to [`delete_or_log`].
 pub fn recover(root: &Path) -> Vec<PathBuf> {
     let mut left = Vec::new();
-    for entry in fs::read_dir(root).into_iter().flatten().flatten() {
+    // Listed whole first: the renames below add names to the folder.
+    let entries: Vec<_> = fs::read_dir(root).into_iter().flatten().flatten().collect();
+    for entry in entries {
         let Ok(name) = entry.file_name().into_string() else {
             continue;
         };
         if let Some(id) = replaced(&name) {
             let folder = root.join(id.as_str());
             match is_there(&folder) {
-                Ok(true) => left.push(entry.path()),
+                // Renamed first: deleted only in part under this name, it could be put back
+                // once the widget is gone. If it cannot be, it is left whole.
+                Ok(true) => match discard(root, &entry.path()) {
+                    Ok(removed) => left.push(removed),
+                    Err(e) => crate::log::line(&format!("external widgets: old {id:?}: {e}")),
+                },
                 Ok(false) => {
                     if let Err(e) = rename(&entry.path(), &folder) {
                         crate::log::line(&format!("external widgets: {id:?} not put back: {e}"));

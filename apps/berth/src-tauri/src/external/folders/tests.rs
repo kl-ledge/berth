@@ -338,7 +338,12 @@ fn what_an_interrupted_run_left_is_found_and_the_rest_is_not_touched() {
     }
     let mut left = recover(root.path());
     left.sort();
-    assert_eq!(left, ours.map(|name| root.path().join(name)));
+    // The old folder of `alpha`, which is there, was renamed.
+    let [previous, removed, staging] = ours;
+    assert_eq!(left.len(), 3);
+    assert!(!root.path().join(previous).exists());
+    assert!(left.contains(&root.path().join(removed)));
+    assert!(left.contains(&root.path().join(staging)));
     assert_eq!(view(&root, "alpha"), "old");
 }
 
@@ -350,4 +355,34 @@ fn a_replacement_interrupted_half_way_is_undone() {
     assert!(recover(root.path()).is_empty());
     assert_eq!(names(&root), ["alpha"]);
     assert!(recover(&root.path().join("absent")).is_empty());
+}
+
+#[test]
+fn an_old_folder_left_beside_its_widget_is_renamed_before_it_is_deleted() {
+    let root = root();
+    let name = format!(".previous-{}-alpha", new_token());
+    write(&root.path().join(name), "older");
+    let left = recover(root.path());
+    assert_eq!(left.len(), 1);
+    assert!(name_of(&left[0]).starts_with(".removed-"), "{left:?}");
+    assert_eq!(view(&root, name_of(&left[0])), "older");
+    // Deleted in part only, then the widget goes: what stays is never put back.
+    fs::remove_dir_all(root.path().join("alpha")).unwrap();
+    assert_eq!(recover(root.path()), left);
+    assert!(!root.path().join("alpha").exists());
+}
+
+#[test]
+fn a_widget_whose_id_ends_like_another_keeps_its_old_folder_to_itself() {
+    let root = root();
+    write(&root.path().join("bc"), "bc");
+    let name = format!(".previous-{}-a-bc", new_token());
+    write(&root.path().join(&name), "a-bc");
+    // `bc` is there, and goes: neither is `a-bc`'s folder.
+    delete_all(&uninstall(root.path(), &kind("bc")).unwrap());
+    assert_eq!(names(&root), [name.as_str(), "alpha"]);
+    write(&root.path().join("bc"), "bc");
+    assert!(recover(root.path()).is_empty());
+    assert_eq!(view(&root, "a-bc"), "a-bc");
+    assert_eq!(view(&root, "bc"), "bc");
 }
