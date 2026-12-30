@@ -53,7 +53,8 @@ fn describe(stopped: &Stopped) -> String {
     line
 }
 
-/// Ends the processes that run the views of `origin` alone, and waits for the answer.
+/// Ends the processes that run views of `origin` and nothing else, one of them at least in the
+/// page of `window`, and waits for the answer.
 async fn ended(window: &WebviewWindow, origin: String) -> Result<Stopped, String> {
     let (done, answer) = oneshot::channel();
     window
