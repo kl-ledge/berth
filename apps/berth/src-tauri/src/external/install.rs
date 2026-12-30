@@ -6,6 +6,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use berth_core::external::is_plain_name;
@@ -68,6 +69,15 @@ static WAITING: Mutex<Option<Waiting>> = Mutex::new(None);
 /// Held while the person chooses a file, so that there is one dialog at most.
 static PICKING: Mutex<()> = Mutex::new(());
 
+/// Whether what an earlier run left has been looked at: an archive unpacked before that, on a
+/// slow disk, would be taken for a leftover.
+static ALLOWED: AtomicBool = AtomicBool::new(false);
+
+/// Lets archives be chosen, once the leftovers of an earlier run are listed.
+pub(super) fn allow() {
+    ALLOWED.store(true, Ordering::Release);
+}
+
 fn waiting() -> MutexGuard<'static, Option<Waiting>> {
     WAITING.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -79,6 +89,9 @@ fn waiting() -> MutexGuard<'static, Option<Waiting>> {
 ///
 /// The French line shown when the dialog or the disk fails.
 pub fn pick(app: &AppHandle, owner: WindowHandle) -> Result<Picked, String> {
+    if !ALLOWED.load(Ordering::Acquire) {
+        return Err("Berth lit encore vos widgets. Réessayez dans un instant.".into());
+    }
     let Ok(_one) = PICKING.try_lock() else {
         return Ok(Picked::Cancelled);
     };

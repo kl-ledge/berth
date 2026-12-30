@@ -113,6 +113,16 @@ test("the gallery commands carry where it opens, its opening and the widget's ca
   ]);
 });
 
+test("the commands that install and remove a widget carry its token or its id", async () => {
+  await expectCalls([
+    [() => intents.externalPick(), "external_pick", undefined],
+    [() => intents.externalInstall("t1"), "external_install", { token: "t1" }],
+    [() => intents.externalDiscard("t1"), "external_discard", { token: "t1" }],
+    [() => intents.externalUninstall("countdown"), "external_uninstall", { id: "countdown" }],
+    [() => intents.externalOpenFolder(), "external_open_folder", undefined],
+  ]);
+});
+
 test("the size pill commands carry the tile, the pointer and the card", async () => {
   await expectCalls([
     [() => intents.sizePillHover(3, true), "size_pill_hover", { id: 3, over: true }],

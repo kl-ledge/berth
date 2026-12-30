@@ -24,6 +24,9 @@ import "./pages/external.css";
 /** Event by which Rust switches the open settings window to another page; its payload is `{ page, highlight, target? }` (see `parseSettingsJump`). */
 export const SETTINGS_PAGE_EVENT = "berth://settings-page";
 
+/** Where the window is: {@link resolvePage}'s answer, and how many jumps in a row asked to install a widget. */
+type Place = ReturnType<typeof resolvePage> & { install: number };
+
 /**
  * The view of the settings window: a card with radius 14 (the window around it is
  * transparent), 1200 × 800 at first; the user resizes it, and maximized it fills the screen,
@@ -54,8 +57,9 @@ export function SettingsWindow({
   const maximized = useMaximized();
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   // A widget's own page id is a section of Widgets: it shows that page and scrolls to the section.
-  const [place, setPlace] = useState(() => resolvePage(initial, target));
-  const { page, section } = place;
+  // `install` counts the jumps in a row that asked to install a widget: each asks for a file, and coming back to the page does not.
+  const [place, setPlace] = useState<Place>(() => ({ ...resolvePage(initial, target), install: target === "install" ? 1 : 0 }));
+  const { page, section, install } = place;
   // The pane is keyed by the lighting too, so that asking again for the same page replays both its entrance and the ring.
   // A plain re-open clears what an earlier lit jump left.
   const { lit, key, light, clear } = useTargetHighlight(highlight);
@@ -77,7 +81,7 @@ export function SettingsWindow({
   // A page chosen by hand (preview, part list, search) is not the one a widget menu asked for: the light goes out.
   const select = (next: SettingsPage) => {
     clear();
-    setPlace(resolvePage(next));
+    setPlace({ ...resolvePage(next), install: 0 });
   };
 
   const search = (next: string) => {
@@ -89,7 +93,7 @@ export function SettingsWindow({
     const widget = searchExternal(next, snapshot?.external ?? [])[0];
     if (widget === undefined) return;
     clear();
-    setPlace({ page: "widgets", section: externalSection(widget) });
+    setPlace({ page: "widgets", section: externalSection(widget), install: 0 });
   };
 
   useEffect(() => {
@@ -98,7 +102,7 @@ export function SettingsWindow({
       if (!jump) return;
       // A query would hide the page Rust opens from the part list.
       setQuery("");
-      setPlace(resolvePage(jump.page, jump.target));
+      setPlace((last) => ({ ...resolvePage(jump.page, jump.target), install: jump.target === "install" ? last.install + 1 : 0 }));
       setOpening((n) => n + 1);
       if (jump.highlight) light();
       else clear();
@@ -116,7 +120,7 @@ export function SettingsWindow({
       </div>
       <main className="berth-set-main" ref={main}>
         <div className="berth-set-pane" key={`${page}:${section ?? ""}:${key}`} data-highlight={lit ? "on" : undefined}>
-          <PageView page={page} section={section} snapshot={snapshot ?? undefined} opening={opening} />
+          <PageView page={page} section={section} install={install} snapshot={snapshot ?? undefined} opening={opening} />
         </div>
       </main>
     </div>

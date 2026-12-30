@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Dialog } from "./Dialog";
@@ -87,4 +87,22 @@ test("Tab does not stop on a disabled control", () => {
   expect(document.activeElement).toBe(button("Annuler"));
   tab(true);
   expect(document.activeElement).toBe(button("Installer"));
+});
+
+test("while an action runs the dialog stays, its buttons are disabled and the focus is inside", async () => {
+  let end: () => void = () => undefined;
+  const run = vi.fn(() => new Promise<void>((resolve) => (end = resolve)));
+  const onClose = vi.fn();
+  render(<Dialog title="Désinstaller ?" actions={[{ label: "Annuler" }, { label: "Désinstaller", main: true, onClick: run }]} onClose={onClose} />);
+  button("Désinstaller").focus();
+  fireEvent.click(button("Désinstaller"));
+  fireEvent.click(button("Désinstaller"));
+  fireEvent.click(button("Annuler"));
+  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(onClose).not.toHaveBeenCalled();
+  expect(button("Désinstaller").getAttribute("aria-disabled")).toBe("true");
+  expect(document.activeElement).toBe(button("Désinstaller"));
+  await act(async () => end());
+  expect(onClose).toHaveBeenCalledTimes(1);
 });

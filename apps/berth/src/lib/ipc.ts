@@ -55,6 +55,16 @@ export interface CardSize {
   height: number;
 }
 
+/**
+ * What choosing an archive gave: nothing, a file that is no widget and why, or a widget that
+ * waits under `token`, with the one it `replaces` when it is already installed (a `null`
+ * version: it has none, or is in error).
+ */
+export type PickedWidget =
+  | { state: "cancelled" }
+  | { state: "invalid"; file: string; reason: string }
+  | { state: "ready"; token: string; name: string; version: string | null; replaces: { version: string | null } | null };
+
 /** Where the widget gallery opens: the screen of a tile, or a screen by its id (a bar's). */
 export type GalleryAt = { kind: "tile"; id: number } | { kind: "monitor"; id: string };
 
@@ -265,6 +275,16 @@ export const intents = {
   externalStop: (id: number) => invoke<void>("external_stop", { id }),
   /** Sets the setting `key` of the external widget `widget`; rejects with a {@link Refusal}. */
   setExternal: (widget: WidgetKind, key: string, value: unknown) => invoke<void>("external_set", { widget, key, value }),
+  /** Has the person choose the `.zip` of a widget in Windows' dialog and unpacks it; rejects, as the four below, with the French line to show. */
+  externalPick: () => invoke<PickedWidget>("external_pick"),
+  /** Installs the archive that waits under `token`, used once. */
+  externalInstall: (token: string) => invoke<void>("external_install", { token }),
+  /** Drops the archive that waits under `token`. */
+  externalDiscard: (token: string) => invoke<void>("external_discard", { token }),
+  /** Removes the installed widget `id`, its folder and its settings; its tiles stay. */
+  externalUninstall: (id: WidgetKind) => invoke<void>("external_uninstall", { id }),
+  /** Opens the folder of the installed widgets. */
+  externalOpenFolder: () => invoke<void>("external_open_folder"),
   /** Changes the size of tile `id`. */
   resize: (id: number, size: WidgetSize) => invoke<void>("widget_resize", { id, size }),
   /** Locks or unlocks the layout. */

@@ -97,7 +97,7 @@ export function GalleryWindow({ count: initial }: { count: number }) {
   const { style, ...frameProps } = motion.frameProps;
   return (
     <div ref={frame} data-glass={glass ? "on" : undefined} {...frameProps} style={{ ...style, "--glass-radius": glassRadius(100) } as CSSProperties}>
-      {drawn ? <Gallery key={count} /> : null}
+      {snapshot ? <Gallery key={count} snapshot={snapshot} /> : null}
     </div>
   );
 }

@@ -7,7 +7,7 @@
 // the General page with Alt+Space taken by another application, the Windows page with
 // two placement shortcuts taken, the Mercedes section signed out, refused at sign-in, signed in and
 // with its login key refused (mercedes.cjs), and the About page at each step of an update, then with its
-// credits unfolded; the list of installed widgets, and an installed widget's section, reached by its
+// credits unfolded; the list of installed widgets, the dialogs that uninstall, replace and refuse one, and an installed widget's section, reached by its
 // « Réglages » as in the external widgets mockup, and by a jump with every type of setting. Fails if the About page scrolls while its credits are folded, or if the part list or the page scrolls sideways.
 const path = require("path");
 const fs = require("fs");
@@ -65,6 +65,11 @@ const INSTALLED = [
   installed("mon-essai", "mon-essai", "", { version: null, author: null, sizes: [], error: "widget.json : « sizes » est absent." }),
 ];
 
+// Rust's answers to « Installer un widget… », after the mockup's archives.
+const NEW = { state: "ready", token: "t", name: "Pense-bête", version: "1.0.0", replaces: null };
+const REPLACES = { state: "ready", token: "t", name: "Compte à rebours", version: "1.1.0", replaces: { version: "1.0.0" } };
+const REFUSED = { state: "invalid", file: "photos.zip", reason: "« photos.zip » ne contient pas de widget.json." };
+
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff" };
 const dist = path.join(root, "apps/berth/dist");
 const server = http.createServer((req, res) => {
@@ -84,6 +89,10 @@ const SHOTS = [
   { name: "dock-apps-screen", page: "dock", dock: { dockScreens: "all", dockApps: "screen" } },
   { name: "widgets", page: "widgets" },
   { name: "widgets-installed", page: "widgets", external: INSTALLED, see: "Widgets installés" },
+  { name: "widgets-uninstall", page: "widgets", external: INSTALLED, placed: "compte-a-rebours", press: "Désinstaller Compte à rebours" },
+  { name: "widgets-replace", page: "widgets", external: INSTALLED, picked: REPLACES, press: "Installer un widget…" },
+  { name: "widgets-refused", page: "widgets", external: INSTALLED, picked: REFUSED, press: "Installer un widget…" },
+  { name: "widgets-said", page: "widgets", external: [], picked: NEW, press: "Installer un widget…", see: "Widgets installés" },
   { name: "widgets-section", page: "widgets", external: INSTALLED, settingsOf: "Compte à rebours" },
   { name: "widgets-section-types", page: "widgets", jump: "countdown" },
   { name: "windows", page: "windows" },
@@ -119,7 +128,10 @@ const snapshotFor = (shot) => {
 };
 
 const snapshotWithout = (shot) => {
-  if (shot.external) return { ...snapshot, external: shot.external };
+  if (shot.external) {
+    const tiles = shot.placed ? [1, 2, 3].map((id) => ({ ...snapshot.tiles[0], id: 100 + id, kind: shot.placed })) : [];
+    return { ...snapshot, external: shot.external, tiles: [...snapshot.tiles, ...tiles] };
+  }
   if (shot.mercedes)
     return {
       ...snapshot,
@@ -142,7 +154,7 @@ const snapshotWithout = (shot) => {
   for (const shot of SHOTS) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
     await context.addInitScript(
-      ({ snap, results }) => {
+      ({ snap, results, picked }) => {
         let callbacks = 0;
         window.__TAURI_INTERNALS__ = {
           metadata: { currentWindow: { label: "settings" }, currentWebview: { windowLabel: "settings", label: "settings" } },
@@ -150,6 +162,7 @@ const snapshotWithout = (shot) => {
           invoke: async (cmd, args) => {
             if (cmd === "get_snapshot") return snap;
             if (cmd === "weather_search") return args.query.startsWith("Pa") ? results : [];
+            if (cmd === "external_pick") return picked;
             // Rust's answer to a wrong password.
             if (cmd === "mercedes_sign_in") throw "E-mail ou mot de passe refusé.";
             return null;
@@ -157,7 +170,7 @@ const snapshotWithout = (shot) => {
         };
         window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
       },
-      { snap: snapshotFor(shot), results },
+      { snap: snapshotFor(shot), results, picked: shot.picked },
     );
     // The Mercedes reading's age counts from the fixed clock of mercedes.cjs: Sunday 6 December, 14:32.
     if (shot.mercedes)
@@ -204,6 +217,10 @@ const snapshotWithout = (shot) => {
         const card = [...main.querySelectorAll(".berth-group")].find((el) => el.textContent.startsWith(text));
         main.scrollTo(0, card.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 20);
       }, shot.see);
+    if (shot.press) {
+      await page.click(`button:is([aria-label="${shot.press}"], :text-is("${shot.press}"))`);
+      await page.waitForSelector(shot.see ? ".berth-xw-said:not(:empty)" : ".berth-dlg");
+    }
     if (shot.settingsOf) await page.click(`button[aria-label="Réglages de ${shot.settingsOf}"]`);
     if (shot.credits) {
       await page.click(".berth-fold summary");

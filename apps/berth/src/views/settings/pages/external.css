@@ -41,6 +41,40 @@
   gap: 6px;
 }
 
+.berth-xw-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.berth-settings .berth-xw-foot .berth-accent-button {
+  margin-top: 0;
+}
+
+.berth-settings .berth-xw-foot .berth-button {
+  height: 34px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.berth-xw-said {
+  flex: 1 1 160px;
+  font-size: 12px;
+  color: var(--at-ink2);
+}
+
+.berth-xw-said.berth-error {
+  color: var(--danger-text);
+}
+
+.berth-xw-acts [aria-disabled="true"],
+.berth-xw-foot [aria-disabled="true"],
+.berth-dlg-btns [aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* The date picker and its glyph follow the theme. */
 :root[data-theme="dark"] .berth-settings .berth-field {
   color-scheme: dark;
@@ -103,7 +137,9 @@
   font-size: 13px;
 }
 
-/* Brought to the top (« Réglages »), an installed widget's section keeps 20 px above its name. */
+/* Brought to the top, the group (a jump to install) and an installed widget's section (« Réglages »)
+   keep 20 px above them. */
+.berth-installed,
 .berth-wsection[data-section^="external:"] {
   scroll-margin-top: 20px;
 }

@@ -46,10 +46,11 @@ pub fn start(app: &AppHandle) {
     let first_look = move || {
         // Before the scan: a widget whose replacement was interrupted is put back.
         let _ = tell.send(folders::recover(&berth_shell::widgets_dir()));
+        install::allow();
         rescan(&first);
     };
     let look_again = move || {
-        // Listed before anyone could install, so nothing of this run is among them.
+        // Listed before anyone may install, so nothing of this run is among them.
         for folder in leftovers.iter().flatten() {
             install::delete(&folder);
         }

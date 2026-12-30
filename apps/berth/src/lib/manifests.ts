@@ -4,6 +4,15 @@ import type { ExternalSetting, ExternalWidget, Snapshot, WidgetKind } from "./sn
 /** The icon of a widget that brings none: a box (docs/mockups/berth-external-widgets.html). */
 export const BOX = "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8";
 
+/**
+ * Whether `id` can be a widget's kind, as Rust checks it: a folder in error may have any name.
+ * @param id - A folder's name.
+ * @returns Whether it is one.
+ */
+export function isWidgetId(id: string): boolean {
+  return /^[a-z][a-z0-9-]{1,31}$/.test(id);
+}
+
 /** An external view is not a component: its tile hosts it in a frame (`ExternalFrame`). */
 const Nothing = () => null;
 

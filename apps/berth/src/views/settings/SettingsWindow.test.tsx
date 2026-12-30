@@ -520,3 +520,26 @@ test("the search finds an external widget's section by its name", async () => {
   expect(parts()).toEqual(["Widgets"]);
   expect(screen.queryByText("Aucun réglage ne correspond.")).toBeNull();
 });
+
+test("a jump to install asks for a file, and coming back to the page does not", async () => {
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? snapshot : { state: "cancelled" }));
+  render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  const install = { page: "widgets", highlight: false, target: "install" };
+  await act(async () => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: install }));
+  expect(heading()).toBe("Widgets");
+  expect(callsTo("external_pick")).toHaveLength(1);
+  await act(async () => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: install }));
+  expect(callsTo("external_pick")).toHaveLength(2);
+  // Another part of the page, which draws it again, then the page itself.
+  fireEvent.change(search(), { target: { value: "rebours" } });
+  jumpTo({ page: "dock", highlight: false });
+  jumpTo({ page: "widgets", highlight: false });
+  expect(callsTo("external_pick")).toHaveLength(2);
+});
+
+test("a new window asked to install does the same", async () => {
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? snapshot : { state: "cancelled" }));
+  render(<SettingsWindow page="widgets" target="install" />);
+  await waitFor(() => expect(callsTo("external_pick")).toHaveLength(1));
+});

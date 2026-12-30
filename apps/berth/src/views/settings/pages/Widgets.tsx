@@ -20,7 +20,7 @@ import { Weather } from "./Weather";
  * The Widgets page: tile scale, layout lock, the tiles on the desktop, the button that opens
  * the widget gallery, the installed widgets, then one section per widget that has options (the installed ones
  * first, then weather, aircraft, League of Legends, Mercedes).
- * @param props - `settings`, `tiles`, `widgets` (the widgets' data) and `external` (the installed widgets) of the snapshot, and `section` when a jump asked for one widget's section (its card is the one lit).
+ * @param props - `settings`, `tiles`, `widgets` (the widgets' data) and `external` (the installed widgets) of the snapshot, `section` when a jump asked for one widget's section (its card is the one lit) and `install`, which counts the jumps that asked to install a widget.
  */
 export function Widgets({
   settings,
@@ -28,12 +28,14 @@ export function Widgets({
   section,
   widgets = {},
   external = [],
+  install = 0,
 }: {
   settings: SettingsView;
   tiles: readonly TileView[];
   section?: WidgetSection | undefined;
   widgets?: Record<string, unknown>;
   external?: ExternalWidget[];
+  install?: number;
 }) {
   return (
     <Page title="Widgets" subtitle="Les tuiles posées sur le bureau.">
@@ -76,7 +78,7 @@ export function Widgets({
           </button>
         </div>
       </Group>
-      <InstalledWidgets widgets={external} />
+      <InstalledWidgets widgets={external} tiles={tiles} install={install} />
       <ExternalSettings widgets={external} section={section} />
       <Weather settings={settings} target={section === "weather"} />
       <Aircraft settings={settings} target={section === "aircraft"} />

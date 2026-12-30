@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /** One button of a {@link Dialog}. */
@@ -7,8 +7,8 @@ export interface DialogAction {
   label: string;
   /** Whether it is the accented one. */
   main?: boolean;
-  /** What it does; the dialog closes either way. */
-  onClick?: () => void;
+  /** What it does. The dialog closes after it: once the promise settles, if it returns one. */
+  onClick?: () => void | Promise<void>;
 }
 
 const FOCUSABLE = ["button", "input", "select", "textarea", "[href]", '[tabindex]:not([tabindex="-1"])']
@@ -18,6 +18,8 @@ const FOCUSABLE = ["button", "input", "select", "textarea", "[href]", '[tabindex
 /**
  * A modal dialog over the whole settings window. It takes the focus on its first button,
  * keeps Tab inside, closes on Escape and on any of its buttons, and gives the focus back.
+ * While a button's action runs it stays open, its buttons disabled but still focusable:
+ * the focus would leave the dialog otherwise, and Escape and Tab with it.
  * @param props - `title`, the body (`children`), the buttons (`actions`, left to right) and `onClose`, which must unmount it.
  */
 export function Dialog({
@@ -33,6 +35,7 @@ export function Dialog({
 }) {
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
+  const [running, setRunning] = useState(false);
 
   useLayoutEffect(() => {
     const back = document.activeElement;
@@ -45,7 +48,7 @@ export function Dialog({
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.preventDefault();
-      onClose();
+      if (!running) onClose();
       return;
     }
     if (event.key !== "Tab") return;
@@ -54,6 +57,14 @@ export function Dialog({
     const at = stops.indexOf(document.activeElement as HTMLElement);
     const from = at === -1 && event.shiftKey ? 0 : at;
     stops[(from + (event.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
+  };
+
+  const act = (action: DialogAction) => {
+    if (running) return;
+    const result = action.onClick?.();
+    if (!result) return onClose();
+    setRunning(true);
+    void result.finally(onClose);
   };
 
   return createPortal(
@@ -68,10 +79,8 @@ export function Dialog({
               key={action.label}
               type="button"
               className={action.main ? "berth-accent-button" : "berth-button"}
-              onClick={() => {
-                action.onClick?.();
-                onClose();
-              }}
+              aria-disabled={running}
+              onClick={() => act(action)}
             >
               {action.label}
             </button>
