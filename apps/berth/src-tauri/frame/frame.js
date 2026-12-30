@@ -26,10 +26,13 @@ addEventListener("message", (event) => {
   if (event.data.type === "ping") post({ type: "pong", n: event.data.n });
   if (event.data.type === "render") void draw(event.data);
 });
+const press = (event) => post({ type: "press", button: event.button });
 addEventListener("mousedown", (event) => {
-  if (!event.target.closest?.("button")) post({ type: "press", button: event.button });
+  if (event.button !== 2 && !event.target.closest?.("button")) press(event);
 });
-// Before the view's own listeners: none of them can take the tile's menu away by accident.
+// The right click, on a button too and before the view's own listeners: none of them can take
+// the tile's menu away by accident. The menu opens only if its press was announced.
+addEventListener("mousedown", (event) => event.button === 2 && press(event), { capture: true });
 addEventListener(
   "contextmenu",
   (event) => {

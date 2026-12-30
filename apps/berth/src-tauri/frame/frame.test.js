@@ -101,6 +101,9 @@ test("presses outside a button, right clicks and the pointer are handed over", (
   expect(sent("press")).toEqual([{ type: "press", button: 1 }]);
   // A view that keeps its events to itself still has the tile's menu.
   tile.addEventListener("contextmenu", (event) => event.stopPropagation());
+  tile.addEventListener("mousedown", (event) => event.stopPropagation());
+  tile.querySelector("i").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 2 }));
+  expect(sent("press").at(-1)).toEqual({ type: "press", button: 2 });
   const click = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
   tile.dispatchEvent(click);
   expect(click.defaultPrevented).toBe(true);
