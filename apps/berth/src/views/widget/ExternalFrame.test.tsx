@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
-import type { ExternalWidget } from "../../lib/snapshot";
+import type { ExternalWidget, WidgetSize } from "../../lib/snapshot";
 
 /** How `external_stop` answers; a test replaces it to hold the answer back. */
 let stopped: () => Promise<void> = () => Promise.resolve();
@@ -30,13 +30,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function show(first: ExternalWidget = widget) {
-  const element = (shown: ExternalWidget) => <ExternalFrame id={3} widget={shown} size="small" now={now} />;
+/** Shows a tile whose view is still loading, as at Windows logon: its frame has said nothing yet. */
+function open(first: ExternalWidget = widget, size: WidgetSize = "small") {
+  const element = (shown: ExternalWidget) => <ExternalFrame id={3} widget={shown} size={size} now={now} />;
   const view = render(element(first));
   return { ...view, frame: () => view.container.querySelector("iframe"), change: (next: ExternalWidget) => view.rerender(element(next)) };
 }
 
-type Shown = ReturnType<typeof show>;
+type Shown = ReturnType<typeof open>;
 const windowOf = (view: Shown) => view.frame()?.contentWindow as Window;
 
 /** Delivers `data` as posted by `source`. */
@@ -46,6 +47,12 @@ function post(source: Window | null, data: unknown) {
   });
 }
 const say = (view: Shown, data: unknown) => post(windowOf(view), data);
+/** Shows a tile whose view has loaded. */
+function show(first: ExternalWidget = widget) {
+  const view = open(first);
+  if (view.frame()) say(view, { type: "ready" });
+  return view;
+}
 /** Lets `ms` pass, promises included. */
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 /** The commands sent, with their arguments. */
@@ -129,7 +136,7 @@ test("beyond 20 gestures in a second, the rest is dropped", async () => {
 test("the view is drawn once it is ready, with its settings and the computed theme", () => {
   root.style.setProperty("--at-ink", "#123456");
   root.toggleAttribute("data-bare", true);
-  const view = show();
+  const view = open();
   const posted = listen(view);
   expect(renders(posted)).toEqual([]);
   say(view, { type: "ready" });
@@ -141,7 +148,7 @@ test("the view is drawn once it is ready, with its settings and the computed the
 });
 
 test("a new value only draws again; an unchanged state draws nothing", () => {
-  const view = show();
+  const view = open();
   const posted = listen(view);
   const frame = view.frame();
   say(view, { type: "ready" });
@@ -154,7 +161,7 @@ test("a new value only draws again; an unchanged state draws nothing", () => {
 });
 
 test("a theme that changes without a render of the tile reaches the view", async () => {
-  const view = show();
+  const view = open();
   const posted = listen(view);
   say(view, { type: "ready" });
   root.style.setProperty("--at-ink", "#abcdef");
@@ -164,7 +171,7 @@ test("a theme that changes without a render of the tile reaches the view", async
 });
 
 test("a view that loads itself again is drawn again", () => {
-  const view = show();
+  const view = open();
   const posted = listen(view);
   say(view, { type: "ready" });
   say(view, { type: "ready" });
@@ -345,6 +352,7 @@ test("a view stuck again after « Recharger » ends in the same card, without a 
   const view = show();
   await wait(6000);
   reload();
+  say(view, { type: "ready" });
   await wait(6000);
   expect(screen.getByText(FAILED)).toBeTruthy();
   await wait(60_000);
@@ -387,7 +395,7 @@ test("a stuck view, which cannot say that the pointer left, no longer holds the 
 });
 
 test("a view whose folder is in error is not drawn without its settings", () => {
-  const view = show();
+  const view = open();
   const posted = listen(view);
   say(view, { type: "ready" });
   view.change(broken);
@@ -403,4 +411,119 @@ test("a second revision during the check asks again", () => {
   expect(view.frame()).toBe(frame);
   pong(view, 2);
   expect(view.frame()).not.toBe(frame);
+});
+
+test("a view silent for 10 s, then ready, stays", async () => {
+  const view = open();
+  const frame = view.frame();
+  const posted = listen(view);
+  await wait(10_000);
+  expect(posted).not.toHaveBeenCalled();
+  say(view, { type: "ready" });
+  expect(renders(posted)).toHaveLength(1);
+  for (let n = 1; n <= 10; n++) {
+    await wait(1000);
+    pong(view, n);
+  }
+  expect(view.frame()).toBe(frame);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  expect(stops()).toEqual([]);
+});
+
+test("a view that is never ready gives way to the card after 30 s, and « Recharger » gives it 30 more", async () => {
+  open();
+  await wait(29_000);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  expect(stops()).toEqual([]);
+  await wait(1000);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  expect(stops()).toHaveLength(1);
+  reload();
+  await wait(29_000);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  await wait(1000);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  expect(stops()).toHaveLength(2);
+});
+
+test("once ready, a view that loaded slowly has five pings to answer like any other", async () => {
+  const view = open();
+  await wait(10_000);
+  say(view, { type: "ready" });
+  await wait(5000);
+  expect(stops()).toEqual([]);
+  await wait(1000);
+  expect(stops()).toHaveLength(1);
+});
+
+test("a view that says it is ready again, forged or from a page it loaded again, buys no time", async () => {
+  const view = open();
+  say(view, { type: "ready" });
+  for (let n = 0; n < 5; n++) {
+    await wait(1000);
+    say(view, { type: "ready" });
+  }
+  expect(stops()).toEqual([]);
+  await wait(1000);
+  expect(stops()).toHaveLength(1);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+});
+
+test("a new revision while the view loads waits for it to be ready and to answer", async () => {
+  const view = open();
+  const frame = view.frame();
+  await wait(8000);
+  view.change(newer);
+  await wait(8000);
+  expect(view.frame()).toBe(frame);
+  expect(stops()).toEqual([]);
+  say(view, { type: "ready" });
+  await wait(1000);
+  pong(view, 1);
+  expect(view.frame()).not.toBeNull();
+  expect(view.frame()).not.toBe(frame);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  expect(stops()).toEqual([]);
+});
+
+test("a new revision gives no more time to a view that never loads, whose process is then ended", async () => {
+  const view = open();
+  const frame = view.frame();
+  await wait(20_000);
+  view.change(newer);
+  await wait(9000);
+  expect(view.frame()).toBe(frame);
+  await wait(1000);
+  expect(stops()).toHaveLength(1);
+  expect(view.frame()).not.toBeNull();
+  expect(view.frame()).not.toBe(frame);
+});
+
+test("a folder in error while the view loads drops it once it is ready and answers", async () => {
+  const view = open();
+  view.change(broken);
+  await wait(8000);
+  expect(view.frame()).not.toBeNull();
+  expect(stops()).toEqual([]);
+  say(view, { type: "ready" });
+  await wait(1000);
+  pong(view, 1);
+  expect(view.frame()).toBeNull();
+  expect(stops()).toEqual([]);
+});
+
+test("a view that takes more than 3 s to be ready is logged once, with its widget", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const slow = open();
+  await wait(4000);
+  say(slow, { type: "ready" });
+  say(slow, { type: "ready" });
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(warn.mock.calls[0]?.[0]).toBe("external widget countdown was ready after 4.0 s");
+  cleanup();
+  const quick = open();
+  await wait(3000);
+  say(quick, { type: "ready" });
+  expect(warn).toHaveBeenCalledTimes(1);
+  warn.mockRestore();
 });

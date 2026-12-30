@@ -242,7 +242,7 @@ Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si l
 
 | Message | Pourquoi |
 | --- | --- |
-| Ce widget a rencontré une erreur. (« Recharger ») | `view.js` ne se charge pas, `render` a levé une erreur, la vue s’est figée, ou le dossier a une des erreurs ci-dessus. Enregistrer un fichier recharge aussi. |
+| Ce widget a rencontré une erreur. (« Recharger ») | `view.js` ne se charge pas, `render` a levé une erreur, la vue s’est figée ou n’a pas commencé à se charger en 30 secondes, ou le dossier a une des erreurs ci-dessus. Enregistrer un fichier recharge aussi. |
 | Widget indisponible (« Retirer ») | le widget n’est plus dans le dossier (désinstallé, renommé) |
 
 **À l’installation d’un .zip :** « … n’est pas une archive lisible », « … ne contient pas de widget.json », « widget.json doit être à la racine de … ou dans son unique dossier », « … contient un nom de fichier que Berth refuse » (nom interdit par Windows, ou chemin trop long), « … contient un lien », « … contient deux fois le même fichier » (deux noms qui ne diffèrent que par les majuscules), « … contient plus de 2 000 fichiers et dossiers », « … dépasse 100 Mio une fois décompressé », ou un des messages du premier tableau. 

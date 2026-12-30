@@ -12,7 +12,7 @@ Widgets that serve one person had to ship to everyone (ADR 0010: "Widgets ship w
 - The view runs in an iframe with `sandbox="allow-scripts"` in its tile, and talks to the tile by `postMessage`, checked by source window.
 - Each widget is served from its own address, `http://berth-widget.<id>-widget.localhost`, so that it has its own process, shared by the tiles of that widget only. The tile's page allows `http:` frames in its static policy and narrows its `frame-src` to that address before the frame exists.
 - The policy of a view allows its own scripts, styles, fonts and images, and `data:` images; `connect-src`, `frame-src`, `form-action` and `base-uri` are `'none'`. A script in all frames removes WebRTC, which no policy covers.
-- A view that misses five pings, one a second, is replaced by an error card. This catches a blocked view, not one that answers while it burns processor or memory.
+- A view that misses five pings, one a second, is replaced by an error card. Pings start when its frame first says it is ready, which it does before the view's code runs; it has 30 seconds to say so, since Berth hands over the files on its main thread, busy at logon. This catches a blocked view, not one that answers while it burns processor or memory.
 - The program runs outside any sandbox, with the person's rights, only after their consent. Until it is built, a manifest that declares `program`, `web` or a `secret` setting is refused.
 - Widgets that ship with Berth keep the contract of ADR 0010. League of Legends stays one of them for now.
 

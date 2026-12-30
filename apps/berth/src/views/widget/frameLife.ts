@@ -19,7 +19,7 @@ export interface FrameLife {
 
 /**
  * What happens to a view: it `failed`, `answered` a ping sent since its phase began, got
- * `stuck`; its process was `stopped`; the person or a new revision asks to `reload` it; its
+ * `stuck` (or never loaded); its process was `stopped`; the person or a new revision asks to `reload` it; its
  * folder is in error, so it has to `drop`.
  */
 export type FrameEvent = "failed" | "answered" | "stuck" | "stopped" | "reload" | "drop";
