@@ -128,19 +128,21 @@ fn renderer(
 ) -> windows::core::Result<Option<(u32, Vec<Vec<String>>)>> {
     let (mut kind, mut pid) = (COREWEBVIEW2_PROCESS_KIND::default(), 0);
     // SAFETY: COM calls on live objects, with valid out-pointers owned by this frame.
-    let each = unsafe {
+    let all = unsafe {
         let info = process.ProcessInfo()?;
         info.Kind(&mut kind)?;
         info.ProcessId(&mut pid)?;
         if kind != COREWEBVIEW2_PROCESS_KIND_RENDERER {
             return Ok(None);
         }
-        process.AssociatedFrameInfos()?.GetIterator()?
+        process.AssociatedFrameInfos()?
     };
     let mut frames = Vec::new();
     let mut more = BOOL::default();
-    // SAFETY: as above; the iterator is read only while it has a current item.
+    // SAFETY: as above; the iterator is read only while it has a current item. It does not keep
+    // its collection alive: `all` must outlive it, or reading it crashes Berth (WebView2 158).
     unsafe {
+        let each = all.GetIterator()?;
         each.HasCurrent(&mut more)?;
         while more.as_bool() {
             frames.push(sources(each.GetCurrent()?)?);
@@ -220,6 +222,85 @@ fn gone(ended: &[OwnedHandle]) -> u32 {
 mod tests {
     use super::*;
     use std::process::{Child, Command, Stdio};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2FrameInfoCollection, ICoreWebView2FrameInfoCollectionIterator,
+        ICoreWebView2FrameInfoCollectionIterator_Impl, ICoreWebView2FrameInfoCollection_Impl,
+        ICoreWebView2ProcessExtendedInfo_Impl, ICoreWebView2ProcessInfo,
+        ICoreWebView2ProcessInfo_Impl,
+    };
+    use windows::core::{implement, Result};
+    use windows::Win32::Foundation::E_FAIL;
+
+    /// A renderer without a frame, whose iterator fails once its collection is gone, where
+    /// WebView2's reads freed memory.
+    #[implement(ICoreWebView2ProcessExtendedInfo, ICoreWebView2ProcessInfo)]
+    struct Renderer;
+
+    impl ICoreWebView2ProcessExtendedInfo_Impl for Renderer_Impl {
+        fn ProcessInfo(&self) -> Result<ICoreWebView2ProcessInfo> {
+            Ok(Renderer.into())
+        }
+        fn AssociatedFrameInfos(&self) -> Result<ICoreWebView2FrameInfoCollection> {
+            Ok(Frames(Arc::new(AtomicBool::new(true))).into())
+        }
+    }
+
+    impl ICoreWebView2ProcessInfo_Impl for Renderer_Impl {
+        fn ProcessId(&self, value: *mut i32) -> Result<()> {
+            // SAFETY: the caller's out-pointer.
+            unsafe { *value = 7 };
+            Ok(())
+        }
+        fn Kind(&self, kind: *mut COREWEBVIEW2_PROCESS_KIND) -> Result<()> {
+            // SAFETY: the caller's out-pointer.
+            unsafe { *kind = COREWEBVIEW2_PROCESS_KIND_RENDERER };
+            Ok(())
+        }
+    }
+
+    /// The collection: holds whether it lives.
+    #[implement(ICoreWebView2FrameInfoCollection)]
+    struct Frames(Arc<AtomicBool>);
+
+    impl Drop for Frames {
+        fn drop(&mut self) {
+            self.0.store(false, Ordering::SeqCst);
+        }
+    }
+
+    impl ICoreWebView2FrameInfoCollection_Impl for Frames_Impl {
+        fn GetIterator(&self) -> Result<ICoreWebView2FrameInfoCollectionIterator> {
+            Ok(Each(self.0.clone()).into())
+        }
+    }
+
+    #[implement(ICoreWebView2FrameInfoCollectionIterator)]
+    struct Each(Arc<AtomicBool>);
+
+    impl ICoreWebView2FrameInfoCollectionIterator_Impl for Each_Impl {
+        fn HasCurrent(&self, value: *mut BOOL) -> Result<()> {
+            // SAFETY: the caller's out-pointer.
+            unsafe { *value = false.into() };
+            self.0
+                .load(Ordering::SeqCst)
+                .then_some(())
+                .ok_or(E_FAIL.into())
+        }
+        fn GetCurrent(&self) -> Result<ICoreWebView2FrameInfo> {
+            Err(E_FAIL.into())
+        }
+        fn MoveNext(&self, _: *mut BOOL) -> Result<()> {
+            Err(E_FAIL.into())
+        }
+    }
+
+    #[test]
+    fn the_frames_of_a_renderer_live_while_they_are_read() {
+        assert_eq!(renderer(&Renderer.into()).unwrap(), Some((7, Vec::new())));
+    }
 
     /// A process that waits until it is ended.
     fn waiting() -> Child {
