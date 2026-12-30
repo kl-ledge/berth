@@ -70,29 +70,38 @@ function Phase-Hang {
   Stop-Berth
 }
 
+# Two tiles of one widget share its process, and each asks for its end: the later one must not end
+# the view the other has just loaded again. A tile asks at a second of its own, counted from when its
+# view was loaded: the rounds load the two apart by more and more.
 function Phase-Two {
   Install-Widget hostile; Write-Settings $three; Start-Berth $false; Await-Tiles $three
-  $rounds = 0; $good = 0
-  foreach ($delay in 0.5, 2, 3, 4, 5, 5.5, 6, 7, 8, 10) {
-    $rounds++; $colour = $colours[$rounds % 4]; $lines = (Log-Lines 'is stuck in tile').Count
-    Push 4 1 'hang'; Start-Sleep -Milliseconds ($delay * 1000); Repair $colour
+  $rounds = 0; $good = 0; $colour = $colours[0]
+  foreach ($round in @(@(0, 0.5), @(0, 3), @(0, 5.5), @(0, 8), @(0, 2), @(150, 2), @(300, 2), @(450, 2), @(600, 2), @(750, 2), @(900, 2))) {
+    if ($berth.HasExited) { Still-Alive "round $rounds"; throw 'Berth is gone' }
+    if ($rounds -ge 4 -and -not (Both-Reload $colour $round[0])) { throw 'the two tiles do not come back' }
+    $rounds++; $colour = $colours[$rounds % 4]; $lines = @(Log-Lines 'is stuck in tile').Count
+    Push 4 1 'hang'; Start-Sleep -Milliseconds ($round[1] * 1000); Repair $colour
     [void](Wait-Until { (Shows 4 1 $colour) -and (Shows 7 1 $colour) } 25); Start-Sleep 8
     $both = (Shows 4 1 $colour) -and (Shows 7 1 $colour) -and (Answers 4 1) -and (Answers 7 1)
     if ($both) { $good++ } else { Shot "2-two-$rounds" }
-    Note "two tiles, revision $delay s into the hang: both back $both"
+    Note "two tiles loaded $($round[0]) ms apart, revision $($round[1]) s into the hang: both back $both"
     Log-Lines 'is stuck in tile' | Select-Object -Skip $lines | ForEach-Object { Note "  $_" }
     if (-not $both) {
-      if ($berth.HasExited) { Still-Alive "round $rounds"; throw 'Berth is gone' }
       foreach ($col in 4, 7) { if (-not (Shows $col 1 $colour)) { Click-Reload $col 1 } }
       if (-not (Wait-Until { (Shows 4 1 $colour) -and (Shows 7 1 $colour) } 25)) { throw 'the two tiles do not come back' }
     }
   }
-  Still-Alive 'after ten rounds of two tiles'
+  Still-Alive 'after the rounds of two tiles'
   Check 'two-revision' ($good -eq $rounds) "both tiles back by themselves in $good of $rounds rounds"
-  Push 4 1 'hang'; $colour = $colours[$rounds % 4]
-  $cards = Wait-Until { -not (Shows 4 1 $colour) -and -not (Shows 7 1 $colour) } 20; Start-Sleep 3
-  Click-Reload 4 1; $first = Wait-Until { Shows 4 1 $colour } 15
-  Click-Reload 7 1; $second = Wait-Until { Shows 7 1 $colour } 15; Start-Sleep 3
-  Check 'two-reload' ($cards -and $first -and $second -and (Answers 4 1) -and (Answers 7 1)) "cards $cards, Recharger brings back $first then $second"
+  $back = Both-Reload $colour 500; Start-Sleep 8
+  Check 'two-reload' ($back -and (Answers 4 1) -and (Answers 7 1)) "Recharger brings both back: $back"
   Shot '2-two-end'; Stop-Berth
+}
+
+# Hangs both tiles, waits for their cards, then loads them again, the second `$apart` ms later.
+function Both-Reload($colour, $apart) {
+  Push 4 1 'hang'
+  if (-not (Wait-Until { -not (Shows 4 1 $colour) -and -not (Shows 7 1 $colour) } 20)) { return $false }
+  Start-Sleep 3; Click-Reload 4 1; Start-Sleep -Milliseconds $apart; Click-Reload 7 1
+  Wait-Until { (Shows 4 1 $colour) -and (Shows 7 1 $colour) } 15
 }

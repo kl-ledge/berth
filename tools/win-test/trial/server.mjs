@@ -13,7 +13,10 @@ const BODIES = {
 };
 
 const server = createServer((request, response) => {
-  if (request.url === "/__log") return response.end(JSON.stringify(reached));
+  if (request.url === "/__log") {
+    response.setHeader("Content-Type", "application/json");
+    return response.end(JSON.stringify(reached));
+  }
   const path = new URL(request.url, "http://x").pathname;
   reached.push(path);
   const [type, body] = BODIES[path.split("/").at(-1)] ?? ["text/html", "reached"];

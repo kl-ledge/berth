@@ -160,7 +160,15 @@ function Controls {
     $done = Wait-Until { (Settings).widgetPct -eq $pct } 5
     Check "control-command-$name" $done "from Berth's page: widgetPct $((Settings).widgetPct), asked $pct"
   }
-  $results = Cdp controls 'view=widget&id=1'; $reached = Reached
+  $results = @(Cdp controls 'view=widget&id=1' | ForEach-Object { $_ })
+  # wry refuses the new windows of Berth's own pages too: the same code opens one in the runner's Edge.
+  $edge = Start-Process "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" -PassThru -ArgumentList '--headless=new', '--remote-debugging-port=9223', '--no-first-run', "`"--user-data-dir=$env:TEMP\trial-edge`"", 'http://127.0.0.1:9333/edge'
+  $env:CDP_PORT = 9223
+  try {
+    [void](Wait-Until { try { @(Cdp list | ForEach-Object { $_ } | Where-Object url -like '*/edge').Count -gt 0 } catch { $false } } 20)
+    $results += Cdp popup '/edge$'; Start-Sleep 2
+  } finally { $env:CDP_PORT = $null; Stop-Process -Id $edge.Id -Force -ErrorAction SilentlyContinue }
+  $reached = Reached
   foreach ($r in $results) { Note "control $($r.name): $($r.outcome)" }
   foreach ($name in $network + 'navigate') { $n = @($reached | Where-Object { $_ -eq "/control/$name" }).Count; Check "control-$name" ($n -ge 1) "the server saw it $n times" }
   $stun = @($reached | Where-Object { $_ -like '/stun*' }); Check 'control-webrtc' ($stun.Count -ge 1) "$($stun.Count) STUN requests"

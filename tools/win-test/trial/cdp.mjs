@@ -5,11 +5,13 @@
 //        node cdp.mjs eval <page>          evaluates $CDP_EXPR there, prints its value as JSON
 //        node cdp.mjs rect <page> <text>   centre on the screen of the last button that says <text>
 //        node cdp.mjs controls <page>      runs the attacks in that page of Berth, without its policy
+//        node cdp.mjs popup <page>         runs the attack « popup » there
+// $CDP_PORT replaces the port of Berth's WebView2.
 // <page> and <text> are regular expressions; a page is known by its address.
 import { readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 
-const PORT = 9222;
+const PORT = process.env.CDP_PORT ?? 9222;
 const SERVER = "http://127.0.0.1:9333/control";
 const [command, page, text] = process.argv.slice(2);
 
@@ -62,7 +64,6 @@ async function controls(pattern) {
   const own = addresses.filter((a) => a.family === "IPv4").map((a) => `stun:${a.address}:9334`);
   const results = await evaluate(`attacks.all("${SERVER}")`);
   const attempt = (name, code) => evaluate(`attacks.attempt("${name}", () => ${code})`);
-  results.push(await attempt("popup", `attacks.popup("${SERVER}/popup")`));
   results.push(await attempt("webrtc", `attacks.stun(${JSON.stringify(own)})`));
   // The attacks on the page around: from a frame of Berth's page, without a sandbox.
   await evaluate(`globalThis.inner = document.body.appendChild(document.createElement("iframe")).contentWindow;
@@ -90,6 +91,7 @@ const commands = {
       return { x: Math.round(screenX + box.x + box.width / 2), y: Math.round(screenY + box.y + box.height / 2) };
     })()`),
   controls: () => controls(page),
+  popup: async () => (await open(page)).evaluate(`${ATTACKS}; attacks.attempt("popup", () => attacks.popup("${SERVER}/popup"))`),
 };
 try {
   console.log(JSON.stringify((await commands[command]()) ?? null));

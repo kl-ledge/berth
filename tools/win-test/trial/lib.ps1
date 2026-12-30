@@ -177,7 +177,7 @@ function Log-Lines($pattern) { @(Get-Content $log -Encoding UTF8 -ErrorAction Si
 $hostilePage = 'hostile-widget.*frame.html'
 function Cdp { $out = & node "$PSScriptRoot\cdp.mjs" @args; if ($LASTEXITCODE -ne 0) { throw "cdp $args" }; ($out | Out-String) | ConvertFrom-Json }
 function Eval($page, $code) { $env:CDP_EXPR = $code; Cdp eval $page }
-function Reached { @((Invoke-WebRequest 'http://127.0.0.1:9333/__log' -UseBasicParsing).Content | ConvertFrom-Json | ForEach-Object { $_ }) }
+function Reached { @(Invoke-RestMethod 'http://127.0.0.1:9333/__log' | ForEach-Object { $_ }) }
 # Clicks, with the mouse, the last button of a page that says `$text`.
 function Click-Text($page, $text) {
   $script:at = $null
