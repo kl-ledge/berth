@@ -1,0 +1,181 @@
+//! `widget.json`: what a widget declares, and the French line shown when it is wrong.
+
+use serde_json::{Map, Value};
+
+use super::values::{parse_settings, SettingSpec};
+use super::BUILT_IN_KINDS;
+use crate::layout::{Size, WidgetKind};
+
+/// Largest `widget.json` read.
+const MAX_BYTES: usize = 64 * 1024;
+
+/// The newest manifest format this build reads.
+const FORMAT: u64 = 1;
+
+/// A widget's manifest, checked.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Manifest {
+    /// Kind of the widget, equal to its folder's name.
+    pub id: WidgetKind,
+    /// Name shown in the gallery and the settings.
+    pub name: String,
+    /// One-line description.
+    pub description: String,
+    /// The author's version label.
+    pub version: Option<String>,
+    /// The author's name.
+    pub author: Option<String>,
+    /// SVG path on a 24 × 24 box.
+    pub icon: Option<String>,
+    /// Sizes the view supports; never empty.
+    pub sizes: Vec<Size>,
+    /// Settings, in the order declared.
+    pub settings: Vec<SettingSpec>,
+}
+
+/// Why a manifest is refused. `Display` is the French line shown.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ManifestError {
+    /// Not a JSON object, or too large.
+    #[error("widget.json n'est pas lisible.")]
+    Unreadable,
+    /// Written for a newer manifest format.
+    #[error("Ce widget demande une version plus récente de Berth.")]
+    NewerFormat,
+    /// Asks for `program`, `web` or a `secret` setting, which this build lacks.
+    #[error("« {0} » demande une version plus récente de Berth.")]
+    Unsupported(&'static str),
+    /// A required field is missing.
+    #[error("widget.json : « {0} » est absent.")]
+    Missing(&'static str),
+    /// A field has a value that is not accepted.
+    #[error("widget.json : « {0} » n'est pas valide.")]
+    Invalid(&'static str),
+    /// The id belongs to a widget shipped with Berth.
+    #[error("« {0} » est un widget de Berth.")]
+    BuiltIn(String),
+    /// The id differs from the folder's name.
+    #[error("widget.json : « id » doit être le nom du dossier.")]
+    NotTheFolder,
+}
+
+/// Reads the `widget.json` found in the folder named `folder`.
+///
+/// Unknown fields are ignored. A `version`, `author` or `icon` that cannot be
+/// used is dropped rather than refused.
+///
+/// # Errors
+/// The first problem found: unreadable, newer format, unsupported feature, then
+/// `id`, `name`, `description`, `sizes` and `settings`.
+pub fn parse_manifest(folder: &str, bytes: &[u8]) -> Result<Manifest, ManifestError> {
+    let fields = read_object(bytes)?;
+    check_format(&fields)?;
+    check_supported(&fields)?;
+    let id = parse_id(folder, &fields)?;
+    let name = required_string(&fields, "name")?;
+    let description = required_string(&fields, "description")?;
+    let sizes = parse_sizes(&fields)?;
+    let settings = match fields.get("settings") {
+        Some(value) => parse_settings(value).ok_or(ManifestError::Invalid("settings"))?,
+        None => Vec::new(),
+    };
+    let optional = |field: &str| fields.get(field).and_then(Value::as_str).map(str::to_owned);
+    Ok(Manifest {
+        id,
+        name,
+        description,
+        version: optional("version"),
+        author: optional("author"),
+        icon: optional("icon").filter(|path| is_svg_path(path)),
+        sizes,
+        settings,
+    })
+}
+
+fn read_object(bytes: &[u8]) -> Result<Map<String, Value>, ManifestError> {
+    if bytes.len() > MAX_BYTES {
+        return Err(ManifestError::Unreadable);
+    }
+    let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    serde_json::from_slice(json).map_err(|_| ManifestError::Unreadable)
+}
+
+fn check_format(fields: &Map<String, Value>) -> Result<(), ManifestError> {
+    let Some(format) = fields.get("format") else {
+        return Ok(());
+    };
+    match format.as_u64() {
+        Some(FORMAT) => Ok(()),
+        Some(newer) if newer > FORMAT => Err(ManifestError::NewerFormat),
+        _ => Err(ManifestError::Invalid("format")),
+    }
+}
+
+fn check_supported(fields: &Map<String, Value>) -> Result<(), ManifestError> {
+    for field in ["program", "web"] {
+        if fields.contains_key(field) {
+            return Err(ManifestError::Unsupported(field));
+        }
+    }
+    let secret = fields
+        .get("settings")
+        .and_then(Value::as_array)
+        .is_some_and(|settings| settings.iter().any(|s| s["type"] == "secret"));
+    if secret {
+        return Err(ManifestError::Unsupported("secret"));
+    }
+    Ok(())
+}
+
+fn required_string(
+    fields: &Map<String, Value>,
+    field: &'static str,
+) -> Result<String, ManifestError> {
+    let value = fields.get(field).ok_or(ManifestError::Missing(field))?;
+    value
+        .as_str()
+        .filter(|text| !text.trim().is_empty())
+        .map(str::to_owned)
+        .ok_or(ManifestError::Invalid(field))
+}
+
+fn parse_id(folder: &str, fields: &Map<String, Value>) -> Result<WidgetKind, ManifestError> {
+    let id = required_string(fields, "id")?;
+    let kind = WidgetKind::parse(&id).ok_or(ManifestError::Invalid("id"))?;
+    if BUILT_IN_KINDS.contains(&kind.as_str()) {
+        return Err(ManifestError::BuiltIn(id));
+    }
+    if id != folder {
+        return Err(ManifestError::NotTheFolder);
+    }
+    Ok(kind)
+}
+
+fn parse_sizes(fields: &Map<String, Value>) -> Result<Vec<Size>, ManifestError> {
+    let value = fields.get("sizes").ok_or(ManifestError::Missing("sizes"))?;
+    let invalid = ManifestError::Invalid("sizes");
+    let Ok(sizes) = serde_json::from_value::<Vec<Size>>(value.clone()) else {
+        return Err(invalid);
+    };
+    let repeated = sizes
+        .iter()
+        .enumerate()
+        .any(|(i, size)| sizes[..i].contains(size));
+    if sizes.is_empty() || repeated {
+        return Err(invalid);
+    }
+    Ok(sizes)
+}
+
+/// `^M[MmLlHhVvCcSsQqTtAaZz0-9 .,-]+$`: path data only, so it is safe in an attribute.
+fn is_svg_path(path: &str) -> bool {
+    path.strip_prefix('M').is_some_and(|rest| {
+        !rest.is_empty()
+            && rest
+                .chars()
+                .all(|c| c.is_ascii_digit() || "MmLlHhVvCcSsQqTtAaZz .,-".contains(c))
+    })
+}
+
+#[cfg(test)]
+mod tests;

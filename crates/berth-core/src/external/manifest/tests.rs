@@ -1,0 +1,265 @@
+use serde_json::{json, Value};
+
+use super::*;
+use crate::external::SettingKind;
+use crate::layout::Size;
+
+const FOLDER: &str = "compte-a-rebours";
+
+fn countdown() -> Value {
+    json!({
+        "id": FOLDER,
+        "name": "Compte à rebours",
+        "description": "Les jours qui restent avant une date.",
+        "version": "1.0.0",
+        "author": "Camille",
+        "sizes": ["small", "wide", "large"],
+        "settings": [
+            { "id": "titre", "label": "Titre", "type": "text", "default": "Vacances" },
+            { "id": "date", "label": "Date", "type": "date", "default": "2027-02-13" }
+        ]
+    })
+}
+
+fn parse(value: &Value) -> Result<Manifest, ManifestError> {
+    parse_manifest(FOLDER, value.to_string().as_bytes())
+}
+
+fn with(field: &str, value: Value) -> Result<Manifest, ManifestError> {
+    let mut manifest = countdown();
+    manifest[field] = value;
+    parse(&manifest)
+}
+
+fn without(field: &str) -> Result<Manifest, ManifestError> {
+    let mut manifest = countdown();
+    manifest.as_object_mut().unwrap().remove(field);
+    parse(&manifest)
+}
+
+fn line(result: Result<Manifest, ManifestError>) -> String {
+    result.expect_err("an error").to_string()
+}
+
+#[test]
+fn the_countdown_manifest_parses() {
+    let manifest = parse(&countdown()).unwrap();
+    assert_eq!(manifest.id.as_str(), FOLDER);
+    assert_eq!(manifest.name, "Compte à rebours");
+    assert_eq!(
+        manifest.description,
+        "Les jours qui restent avant une date."
+    );
+    assert_eq!(manifest.version.as_deref(), Some("1.0.0"));
+    assert_eq!(manifest.author.as_deref(), Some("Camille"));
+    assert_eq!(manifest.icon, None);
+    assert_eq!(manifest.sizes, [Size::Small, Size::Wide, Size::Large]);
+    let ids: Vec<_> = manifest.settings.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["titre", "date"]);
+    assert_eq!(
+        manifest.settings[1].kind,
+        SettingKind::Date {
+            default: "2027-02-13".into()
+        }
+    );
+}
+
+#[test]
+fn a_byte_order_mark_is_skipped() {
+    let mut bytes = vec![0xEF, 0xBB, 0xBF];
+    bytes.extend(countdown().to_string().bytes());
+    assert_eq!(parse_manifest(FOLDER, &bytes), parse(&countdown()));
+}
+
+#[test]
+fn settings_may_be_absent() {
+    assert_eq!(without("settings").unwrap().settings, []);
+}
+
+#[test]
+fn a_missing_required_field_is_named() {
+    for field in ["id", "name", "description", "sizes"] {
+        assert_eq!(
+            line(without(field)),
+            format!("widget.json : « {field} » est absent.")
+        );
+    }
+}
+
+#[test]
+fn a_wrong_name_or_description_is_named() {
+    for field in ["name", "description"] {
+        for bad in [json!(""), json!(3)] {
+            assert_eq!(
+                line(with(field, bad)),
+                format!("widget.json : « {field} » n'est pas valide.")
+            );
+        }
+    }
+}
+
+#[test]
+fn an_empty_repeated_or_unknown_size_is_refused() {
+    for bad in [
+        json!([]),
+        json!(["small", "small"]),
+        json!(["huge"]),
+        json!("small"),
+    ] {
+        assert_eq!(
+            line(with("sizes", bad)),
+            "widget.json : « sizes » n'est pas valide."
+        );
+    }
+}
+
+#[test]
+fn the_id_has_the_shape_of_a_kind() {
+    assert_eq!(
+        line(with("id", json!("Mon Jeu"))),
+        "widget.json : « id » n'est pas valide."
+    );
+}
+
+#[test]
+fn the_id_is_the_folder_name() {
+    assert_eq!(
+        line(with("id", json!("autre"))),
+        "widget.json : « id » doit être le nom du dossier."
+    );
+}
+
+#[test]
+fn a_built_in_kind_is_refused() {
+    let mut manifest = countdown();
+    manifest["id"] = json!("clock");
+    let result = parse_manifest("clock", manifest.to_string().as_bytes());
+    assert_eq!(line(result), "« clock » est un widget de Berth.");
+}
+
+#[test]
+fn a_newer_format_is_refused() {
+    assert!(with("format", json!(1)).is_ok());
+    assert_eq!(
+        line(with("format", json!(2))),
+        "Ce widget demande une version plus récente de Berth."
+    );
+    assert_eq!(
+        line(with("format", json!("2"))),
+        "widget.json : « format » n'est pas valide."
+    );
+}
+
+#[test]
+fn a_program_a_web_call_and_a_secret_need_a_newer_berth() {
+    assert_eq!(
+        line(with("program", json!("jeu.exe"))),
+        "« program » demande une version plus récente de Berth."
+    );
+    assert_eq!(
+        line(with("web", json!({}))),
+        "« web » demande une version plus récente de Berth."
+    );
+    assert_eq!(
+        line(with(
+            "settings",
+            json!([{ "id": "k", "label": "Clé", "type": "secret" }])
+        )),
+        "« secret » demande une version plus récente de Berth."
+    );
+}
+
+#[test]
+fn what_is_not_a_small_json_object_is_unreadable() {
+    let mut long = countdown();
+    long["padding"] = json!("x".repeat(64 * 1024));
+    for bytes in [
+        b"{".to_vec(),
+        b"[]".to_vec(),
+        vec![0xFF],
+        long.to_string().into_bytes(),
+    ] {
+        assert_eq!(
+            line(parse_manifest(FOLDER, &bytes)),
+            "widget.json n'est pas lisible."
+        );
+    }
+}
+
+#[test]
+fn exactly_64_kib_is_read() {
+    let mut bytes = countdown().to_string().into_bytes();
+    bytes.resize(64 * 1024, b' ');
+    assert!(parse_manifest(FOLDER, &bytes).is_ok());
+}
+
+#[test]
+fn errors_follow_a_fixed_precedence() {
+    let mut manifest = json!({ "format": 2, "program": "a.exe", "id": 1 });
+    assert_eq!(
+        line(parse(&manifest)),
+        "Ce widget demande une version plus récente de Berth."
+    );
+    manifest["format"] = json!(1);
+    assert_eq!(
+        line(parse(&manifest)),
+        "« program » demande une version plus récente de Berth."
+    );
+    manifest.as_object_mut().unwrap().remove("program");
+    assert_eq!(
+        line(parse(&manifest)),
+        "widget.json : « id » n'est pas valide."
+    );
+    manifest["id"] = json!(FOLDER);
+    assert_eq!(line(parse(&manifest)), "widget.json : « name » est absent.");
+}
+
+#[test]
+fn a_bad_setting_reports_the_settings_line() {
+    let text = json!({ "id": "a", "label": "A", "type": "text", "default": "" });
+    let choice = |default: &str| {
+        json!({ "id": "c", "label": "C", "type": "choice", "default": default,
+                "options": [{ "value": "solo", "label": "Solo" }] })
+    };
+    let mut menu_on_text = text.clone();
+    menu_on_text["menu"] = json!(true);
+    for bad in [
+        json!([menu_on_text]),
+        json!([text, text]),
+        json!([choice("flex")]),
+        json!({}),
+    ] {
+        assert_eq!(
+            line(with("settings", bad.clone())),
+            "widget.json : « settings » n'est pas valide.",
+            "{bad}"
+        );
+    }
+    assert!(with("settings", json!([choice("solo")])).is_ok());
+}
+
+#[test]
+fn unknown_fields_are_ignored() {
+    let mut manifest = countdown();
+    manifest["colour"] = json!("red");
+    manifest["settings"][0]["hint"] = json!("…");
+    assert_eq!(parse(&manifest), parse(&countdown()));
+}
+
+#[test]
+fn only_an_svg_path_is_kept_as_icon() {
+    let path = "M4 4h16v16H4z M8,8 l2.5-1";
+    assert_eq!(
+        with("icon", json!(path)).unwrap().icon.as_deref(),
+        Some(path)
+    );
+    for bad in [
+        json!("<svg/>"),
+        json!("M"),
+        json!("L1 1"),
+        json!("M1 1\"/>"),
+        json!(4),
+    ] {
+        assert_eq!(with("icon", bad.clone()).unwrap().icon, None, "{bad}");
+    }
+}

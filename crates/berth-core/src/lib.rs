@@ -10,6 +10,7 @@ pub mod appearance;
 pub mod bar;
 pub mod core;
 pub mod dock;
+pub mod external;
 pub mod files;
 pub mod fs;
 pub mod layout;
