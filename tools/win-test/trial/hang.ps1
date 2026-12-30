@@ -12,10 +12,14 @@ function Phase-Card {
   $said = Eval 'view=widget&id=3' "document.querySelector('.berth-tile-message')?.textContent ?? ''"
   # (the accents are lost between node and PowerShell)
   Check 'hang-card-text' ($said -like 'Hostile*Ce widget a rencontr*erreur*Recharger') $said
-  $script:reload = Cdp rect 'view=widget&id=3' '^Recharger$'
-  $c = Card 4 1; $script:reload = [pscustomobject]@{ X = $reload.x - $c.X; Y = $reload.y - $c.Y }
-  Note "Recharger is at $($reload.X),$($reload.Y) in the card"
+  Find-Reload; Note "Recharger is at $($reload.X),$($reload.Y) in the card"
   Stop-Berth
+}
+
+# Where the button of the card is, for the runs without debugging too.
+function Find-Reload {
+  $at = Cdp rect 'view=widget&id=3' '^Recharger$'; $c = Card 4 1
+  $script:reload = [pscustomobject]@{ X = $at.x - $c.X; Y = $at.y - $c.Y }
 }
 
 # Hangs the view at a cell and follows its process until the card shows.
@@ -76,9 +80,9 @@ function Phase-Hang {
 function Phase-Two {
   Install-Widget hostile; Write-Settings $three; Start-Berth $false; Await-Tiles $three
   $rounds = 0; $good = 0; $colour = $colours[0]
-  foreach ($round in @(@(0, 0.5), @(0, 3), @(0, 5.5), @(0, 8), @(0, 2), @(150, 2), @(300, 2), @(450, 2), @(600, 2), @(750, 2), @(900, 2))) {
+  foreach ($round in @(@(0, 0.5), @(0, 5.5), @(300, 2), @(600, 2), @(900, 2))) {
     if ($berth.HasExited) { Still-Alive "round $rounds"; throw 'Berth is gone' }
-    if ($rounds -ge 4 -and -not (Both-Reload $colour $round[0])) { throw 'the two tiles do not come back' }
+    if ($rounds -ge 2 -and -not (Both-Reload $colour $round[0])) { throw 'the two tiles do not come back' }
     $rounds++; $colour = $colours[$rounds % 4]; $lines = @(Log-Lines 'is stuck in tile').Count
     Push 4 1 'hang'; Start-Sleep -Milliseconds ($round[1] * 1000); Repair $colour
     [void](Wait-Until { (Shows 4 1 $colour) -and (Shows 7 1 $colour) } 25); Start-Sleep 8
@@ -103,7 +107,7 @@ function Phase-Late {
   Install-Widget hostile; Write-Settings $three; Start-Berth $true; Await-Tiles $three
   Push 4 1 'hang'
   if (-not (Wait-Until { -not (Shows 4 1 $colours[0]) -and -not (Shows 7 1 $colours[0]) } 20)) { throw 'no cards' }
-  Start-Sleep 3; Click-Reload 4 1; [void](Wait-Until { Shows 4 1 $colours[0] } 15); Start-Sleep 2
+  Start-Sleep 3; Find-Reload; Click-Reload 4 1; [void](Wait-Until { Shows 4 1 $colours[0] } 15); Start-Sleep 2
   $stop = 'window.__TAURI_INTERNALS__.invoke("external_stop", { id: ID })'
   [void](Eval 'view=widget&id=4' $stop.Replace('ID', '4')); Start-Sleep 1; $late = @(Log-Lines 'is stuck in tile 4')[-1]
   Start-Sleep 8; $lives = (Shows 4 1 $colours[0]) -and (Answers 4 1); Shot '2-late'

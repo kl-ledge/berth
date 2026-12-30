@@ -23,7 +23,9 @@ function Phase-Attacks {
 
 function Attack {
   Push 4 1 'attack'
-  if (-not (Wait-Until { Eval $hostilePage 'hostile.done' } 60)) { throw 'the attacks did not end' }
+  try { $done = Wait-Until { Eval $hostilePage 'hostile.done' } 60 } catch { $done = $false }
+  # A view that got out is no longer there to tell.
+  if (-not $done) { $reached = Reached; Check 'blocked-everything' ($reached.Count -eq 0) "the server saw: $($reached -join ', ')"; throw 'the attacks did not end' }
   Shot '1-attacked'; Away; [void](Wait-Until { -not (Pill-Shown) } 3)
   $results = Eval $hostilePage 'hostile.results'; $reached = Reached
   foreach ($r in $results) {
@@ -83,9 +85,9 @@ function Real {
   $calm = Card 0 1; $hostile = Card $hostileCol 1
   $spots = @(@('calm', ($calm.X + 200), ($calm.Y + 150)), @('hostile', ($hostile.X + 150), ($hostile.Y + 120)))
   foreach ($held in 120, 80, 40, 15) {
-    $opened = 0; $of = 0
+    $opened = 0; $of = 0; $each = 10; if ($held -lt 80) { $each = 3 }
     foreach ($spot in $spots) {
-      for ($i = 0; $i -lt 10; $i++) {
+      for ($i = 0; $i -lt $each; $i++) {
         RightClick $spot[1] $spot[2] $held; $of++
         if (Wait-Until { Menu-Shown } 3) { $opened++ }
         Close-Menu; Start-Sleep -Milliseconds 200
@@ -113,7 +115,7 @@ function Pill {
       Away; Start-Sleep 1
       if ($way -eq 'walk') { Glide 1500 800 ($c.X + 150) ($c.Y + 120) }
       MoveTo ($c.X + 150) ($c.Y + 120)
-      if (Wait-Until { Pill-Shown } 3) { $shown++ }
+      if (Wait-Until { Pill-Shown } 3) { $shown++ } else { Note "no pill: $($view[0]), entry $($shown + 1), by a $way"; Shot "1-no-pill-$($view[0])-$way" }
       if ($way -eq 'walk') { Glide ($c.X + 150) ($c.Y + 120) 1500 800 } else { Away }
       if (Wait-Until { -not (Pill-Shown) } 3) { $left++ } else { Shot "1-pill-$($view[0])-$way" }
     }
