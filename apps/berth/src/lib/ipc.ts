@@ -108,7 +108,7 @@ export type PreviewLayout = { kind: "cards"; width: number } | { kind: "list" };
 
 /** A window of the preview panel. */
 export interface PreviewWindow {
-  /** Id to pass to {@link intents.previewActivate} and {@link intents.previewCloseWindow}, valid until the next content. */
+  /** Id to pass to {@link intents.previewActivate}, {@link intents.previewCloseWindow} and {@link intents.previewPeek}, valid until the next content. */
   id: number;
   /** The window's title. */
   title: string;
@@ -484,6 +484,8 @@ export const intents = {
   previewActivate: (id: number) => invoke<void>("preview_activate", { id }),
   /** Asks window `id`, and no other, to close; rejects with {@link ActivateRefusal} for a stale id. */
   previewCloseWindow: (id: number) => invoke<void>("preview_close_window", { id }),
+  /** Tells which window's card is under the pointer, or `null` off every card; Rust shows that window at its real size. */
+  previewPeek: (id: number | null) => invoke<void>("preview_peek", { id }),
   /** Brings forward window `id` of the last dock list; rejects with {@link ActivateRefusal} for a stale id. */
   dockActivateWindow: (id: number) => invoke<void>("dock_activate_window", { id }),
   /**
