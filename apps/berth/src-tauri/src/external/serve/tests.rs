@@ -206,3 +206,13 @@ fn every_answer_carries_the_policy() {
         assert_eq!(headers[header::CACHE_CONTROL], "no-store");
     }
 }
+
+#[test]
+fn a_request_over_the_limit_is_refused_under_the_policy() {
+    let root = root();
+    let refused = refused(HOST);
+    assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(refused.body().is_empty());
+    let served = respond(root.path(), HOST, "/absent.js");
+    assert_eq!(refused.headers(), served.headers());
+}

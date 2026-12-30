@@ -218,7 +218,8 @@ pub fn setup(app: &mut App) {
     placement::start(app.handle(), snapping_off);
     bar::front_rect::start(app.handle());
     crate::sources::start(app.handle());
-    // Before the tiles open, so that a placed external widget is known at their first look.
+    // Before the tiles open, so that a placed external widget is normally known at their
+    // first look; the wait is short whatever the disk does.
     crate::external::start(app.handle());
     let handle = app.handle().clone();
     let min_handle = app.handle().clone();

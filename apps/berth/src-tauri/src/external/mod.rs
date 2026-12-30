@@ -1,7 +1,9 @@
 //! Widgets people install themselves: finding their folders ([`scan`]) and serving their
 //! files to the sandboxed frame that runs their view ([`serve`]). See ADR 0022.
 //!
-//! The disk is never read under the core lock, and nothing is published without a change.
+//! The disk is never read under the core lock nor on the main thread, and nothing is
+//! published without a change. A folder may be on a drive that does not answer: [`watch`]
+//! bounds the wait at the start, [`limit`] what one widget can hold.
 
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
@@ -11,52 +13,90 @@ use tauri::{AppHandle, Manager, UriSchemeResponder};
 
 use crate::app::{publish_snapshot_later, Shared};
 
+mod limit;
 pub mod scan;
 pub mod serve;
+mod watch;
 
 /// Time between two looks at the widgets folder.
 const PERIOD: Duration = Duration::from_secs(2);
 
-/// One scan at a time, so that an older one never replaces a newer one's result.
-static SCANNING: Mutex<()> = Mutex::new(());
+/// Longest time the start of Berth waits for the first look.
+const FIRST_LOOK: Duration = Duration::from_millis(300);
 
-/// Finds the installed widgets, before the first tile asks for them, then watches their
-/// folders on a thread that lives as long as Berth.
+/// What the last scan saw. Locked for the whole of a scan, so that an older one never
+/// replaces a newer one's result.
+static LAST: Mutex<watch::Last> = Mutex::new(watch::Last::new());
+
+/// Finds the installed widgets, then watches their folders, on a thread that lives as long as
+/// Berth. The first look normally ends before the first tile asks for its widget; when the
+/// disk is slow, the start goes on without it and [`rescan`] publishes it later.
 pub fn start(app: &AppHandle) {
-    let root = berth_shell::widgets_dir();
-    let mut known = scan::revisions(&root);
-    rescan(app);
-    let app = app.clone();
-    let spawned = std::thread::Builder::new()
-        .name("berth-external".into())
-        .spawn(move || loop {
-            std::thread::sleep(PERIOD);
-            let seen = scan::revisions(&root);
-            if seen != known {
-                known = seen;
-                rescan(&app);
-            }
-        });
-    if let Err(e) = spawned {
-        crate::log::line(&format!("external widgets: {e}"));
+    app.manage(limit::Limits::default());
+    let (first, app) = (app.clone(), app.clone());
+    let look_again = move || loop {
+        std::thread::sleep(PERIOD);
+        let seen = scan::revisions(&berth_shell::widgets_dir());
+        let stale = LAST
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_stale(&seen);
+        if stale {
+            rescan(&app);
+        }
+    };
+    match watch::spawn(FIRST_LOOK, move || rescan(&first), look_again) {
+        Ok(true) => {}
+        Ok(false) => crate::log::line("external widgets: slow disk, started without them"),
+        Err(e) => crate::log::line(&format!("external widgets: {e}")),
     }
 }
 
 /// Reads the widgets folder again and publishes the installed widgets if they changed.
+///
+/// Blocks on the disk, for as long as it takes to answer, and on a scan already running:
+/// never call it on the main thread, nor with the core lock held.
 pub fn rescan(app: &AppHandle) {
-    let _alone = SCANNING.lock().unwrap_or_else(PoisonError::into_inner);
-    let found = scan::scan(&berth_shell::widgets_dir());
-    let changed = app.state::<Shared>().lock().set_external(found);
+    let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+    let scan = scan::scan(&berth_shell::widgets_dir());
+    for line in last.follow(&scan) {
+        crate::log::line(&line);
+    }
+    let changed = app.state::<Shared>().lock().set_external(scan.found);
     if changed {
         publish_snapshot_later(app);
     }
 }
 
 /// Answers a frame's request off the main thread, where WebView2 asks: a file may be large.
-pub fn answer(request: &Request<Vec<u8>>, responder: UriSchemeResponder) {
+/// One over its widget's [`limit`] waits, then is refused when too many already do.
+pub fn answer(app: &AppHandle, request: &Request<Vec<u8>>, responder: UriSchemeResponder) {
     let host = request.uri().host().unwrap_or_default().to_owned();
     let path = request.uri().path().to_owned();
-    tauri::async_runtime::spawn_blocking(move || {
-        responder.respond(serve::respond(&berth_shell::widgets_dir(), &host, &path));
+    // Without a widget to count it for, a request is refused before any file is read.
+    let id = serve::widget_of(&host);
+    let id = id.as_ref().map_or("", |id| id.as_str());
+    let Some(accepted) = app.state::<limit::Limits>().accept(id) else {
+        responder.respond(serve::refused(&host));
+        return;
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let reading = accepted.turn().await;
+        let asked = host.clone();
+        let read = tauri::async_runtime::spawn_blocking(move || {
+            serve::respond(&berth_shell::widgets_dir(), &asked, &path)
+        });
+        // A request left without an answer would stay open for ever.
+        let response = read.await.unwrap_or_else(|_| serve::refused(&host));
+        // Handed over on the main thread, where the bytes are copied to WebView2: only then
+        // are they freed, and the next read may start.
+        let handed = app.run_on_main_thread(move || {
+            responder.respond(response);
+            drop(reading);
+        });
+        if let Err(e) = handed {
+            crate::log::line(&format!("external widgets: {e}"));
+        }
     });
 }

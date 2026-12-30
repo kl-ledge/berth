@@ -7,11 +7,11 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, DirEntry, File};
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::Path;
 
 use berth_core::core::Found;
-use berth_core::external::{parse_manifest, Manifest, ManifestError, MANIFEST_MAX_BYTES};
+use berth_core::external::{parse_manifest, Manifest, MANIFEST_MAX_BYTES};
 
 /// The file that makes a folder a widget.
 pub const MANIFEST: &str = "widget.json";
@@ -22,20 +22,34 @@ const VIEW: &str = "view.js";
 /// first, so a large folder dropped beside `view.js` does not hide it.
 const MAX_WATCHED: usize = 2_000;
 
-/// The widgets under `root`; none when it does not exist.
-pub fn scan(root: &Path) -> Vec<Found> {
-    widgets(root)
+/// What one look at the widgets folder gave.
+pub struct Scan {
+    /// The widgets, good or in error.
+    pub found: Vec<Found>,
+    /// The read errors, by folder: the file may be good, and has to be tried again.
+    pub unread: BTreeMap<String, String>,
+}
+
+/// Reads the widgets under `root`; none when it does not exist.
+pub fn scan(root: &Path) -> Scan {
+    let mut unread = BTreeMap::new();
+    let found = widgets(root)
         .map(|(folder, entry)| {
             let path = entry.path();
             // Before the files are read: a change in between shows at the next look.
             let revision = revision(&path);
+            let manifest = read(&folder, &path).unwrap_or_else(|(file, e)| {
+                unread.insert(folder.clone(), format!("{file}: {e}"));
+                Err(format!("{file} n'est pas lisible."))
+            });
             Found {
-                manifest: read(&folder, &path),
                 folder,
+                manifest,
                 revision,
             }
         })
-        .collect()
+        .collect();
+    Scan { found, unread }
 }
 
 /// The revision of each widget under `root`, by folder, without reading any file.
@@ -60,17 +74,31 @@ fn entries(folder: &Path) -> impl Iterator<Item = (String, DirEntry)> {
         .filter(|(name, _)| !name.starts_with('.'))
 }
 
-fn read(folder: &str, path: &Path) -> Result<Manifest, String> {
-    let bytes = read_manifest(path).map_err(|_| ManifestError::Unreadable.to_string())?;
-    let manifest = parse_manifest(folder, &bytes).map_err(|e| e.to_string())?;
-    if !path.join(VIEW).is_file() {
-        return Err(format!("{VIEW} est absent."));
-    }
-    Ok(manifest)
+/// The manifest of the widget at `path`, or the French line saying why it cannot be used.
+///
+/// # Errors
+///
+/// The file that could not be read, and why; it may be good.
+fn read(folder: &str, path: &Path) -> Result<Result<Manifest, String>, (&'static str, io::Error)> {
+    let bytes = read_manifest(path).map_err(|e| (MANIFEST, e))?;
+    let manifest = match parse_manifest(folder, &bytes) {
+        Ok(manifest) => manifest,
+        Err(e) => return Ok(Err(e.to_string())),
+    };
+    let has_view = match fs::metadata(path.join(VIEW)) {
+        Ok(meta) => meta.is_file(),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => false,
+        Err(e) => return Err((VIEW, e)),
+    };
+    Ok(if has_view {
+        Ok(manifest)
+    } else {
+        Err(format!("{VIEW} est absent."))
+    })
 }
 
 /// The bytes of `widget.json`, cut just past the size that `parse_manifest` refuses.
-fn read_manifest(folder: &Path) -> std::io::Result<Vec<u8>> {
+fn read_manifest(folder: &Path) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     File::open(folder.join(MANIFEST))?
         .take(MANIFEST_MAX_BYTES as u64 + 1)

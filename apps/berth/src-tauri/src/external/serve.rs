@@ -49,16 +49,33 @@ fn policy(id: &str) -> String {
 /// Answers the request for `path` at `host`, `<id>-widget.localhost`, from the widgets
 /// folder `root`. Whatever cannot be served is an empty 404.
 pub fn respond(root: &Path, host: &str, path: &str) -> Response<Vec<u8>> {
-    let id = host
-        .strip_suffix("-widget.localhost")
-        .and_then(WidgetKind::parse);
-    let found = id.as_ref().and_then(|id| find(root, id.as_str(), path));
-    let (status, (kind, body)) = match found {
-        Some(found) => (StatusCode::OK, found),
-        None => (StatusCode::NOT_FOUND, (HTML, Vec::new())),
-    };
+    let id = widget_of(host);
+    match id.as_ref().and_then(|id| find(root, id.as_str(), path)) {
+        Some((kind, body)) => answer(id.as_ref(), StatusCode::OK, kind, body),
+        None => answer(id.as_ref(), StatusCode::NOT_FOUND, HTML, Vec::new()),
+    }
+}
+
+/// The answer to a request of `host` that could not be looked at, such as one too many.
+pub fn refused(host: &str) -> Response<Vec<u8>> {
+    let status = StatusCode::SERVICE_UNAVAILABLE;
+    answer(widget_of(host).as_ref(), status, HTML, Vec::new())
+}
+
+/// The widget whose files `host` serves, installed or not.
+pub fn widget_of(host: &str) -> Option<WidgetKind> {
+    WidgetKind::parse(host.strip_suffix("-widget.localhost")?)
+}
+
+/// An answer to widget `id`, with the headers that every one carries.
+fn answer(
+    id: Option<&WidgetKind>,
+    status: StatusCode,
+    kind: &'static str,
+    body: Vec<u8>,
+) -> Response<Vec<u8>> {
     // Only a checked id is written in the policy.
-    let policy = policy(id.as_ref().map_or("none", WidgetKind::as_str));
+    let policy = policy(id.map_or("none", WidgetKind::as_str));
     let mut response = Response::new(body);
     *response.status_mut() = status;
     let headers = response.headers_mut();

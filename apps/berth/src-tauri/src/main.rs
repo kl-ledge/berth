@@ -83,7 +83,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol(
             external::serve::SCHEME,
-            |_ctx, request, responder| external::answer(&request, responder),
+            |ctx, request, responder| external::answer(ctx.app_handle(), &request, responder),
         )
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
