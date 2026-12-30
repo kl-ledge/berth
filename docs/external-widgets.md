@@ -80,7 +80,7 @@ export function render(tile, { size, now, settings, data, send }) {
 
 Le module exporte `render`. Berth l’appelle à l’ouverture de la tuile, **à chaque minute**, et quand la taille, un réglage ou le thème change. `render` peut être `async`.
 
-Chaque tuile charge sa propre copie de `view.js` : deux tuiles du même widget ne partagent aucune variable. Redimensionner ou déplacer une tuile, changer un réglage ou le thème rappelle seulement `render`. La vue est **rechargée**, et ses variables perdues, quand un fichier du dossier change (ou que le widget est remplacé), au bouton « Recharger » et au redémarrage de Berth.
+Chaque tuile charge sa propre copie de `view.js` : deux tuiles du même widget ne partagent aucune variable. Redimensionner une tuile, changer un réglage ou le thème rappelle seulement `render` ; déplacer une tuile ne l’appelle pas. La vue est **rechargée**, et ses variables perdues, quand un fichier du dossier change (ou que le widget est remplacé), au bouton « Recharger » et au redémarrage de Berth.
 
 - `tile` : l’élément à remplir. Vide au premier appel, il **garde son contenu** ensuite : redessinez tout (`tile.innerHTML = …`) ou mettez à jour, mais n’ajoutez pas à chaque appel.
 - `size` : `"small"`, `"wide"` ou `"large"`, toujours une des tailles déclarées.
@@ -177,10 +177,11 @@ La vue est enfermée, pour qu’un widget ne puisse rien contre le PC ni contre 
 - ni `eval`, ni `new Function`, ni WebAssembly, ni script écrit dans le HTML ;
 - ni fichier son ou vidéo (même en `data:`), ni nouvelle fenêtre, ni `alert`, ni envoi de formulaire ;
 - aucune page, web ou de votre dossier, dans un `iframe` ;
-- ni presse-papiers, ni position, ni notifications ;
+- ni `navigator.clipboard`, ni position, ni notifications ;
+- ni Web Worker, ni service worker ;
 - rien à enregistrer, et aucune commande de Berth ou de Windows.
 
-Le reste du JavaScript et du DOM est là : `Date`, `Intl`, `crypto.getRandomValues`, `crypto.randomUUID`, canvas, SVG… Web Audio (`AudioContext`) n’est pas bloqué, mais le son n’a pas été essayé dans Berth.
+Sont là, entre autres : `Date`, `Intl`, `crypto.getRandomValues`, `crypto.randomUUID`, canvas, SVG… Web Audio (`AudioContext`) n’est pas bloqué, mais le son n’a pas été essayé dans Berth. De même, `document.execCommand("copy")` au clic d’un bouton a marché dans Chromium, pas encore essayé dans Berth.
 
 Les minuteries, `requestAnimationFrame` et les animations CSS marchent. N’en lancez pas une nouvelle à chaque `render`. Berth ne les met pas en pause quand d’autres fenêtres couvrent la tuile, mais leur rythme n’y a pas été essayé : mesurez une durée avec `Date.now()`, pas en comptant les appels.
 
@@ -220,7 +221,7 @@ Compress-Archive -Path .\mon-widget -DestinationPath .\mon-widget-1.0.0.zip
 
 Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si le widget est déjà là, Berth demande avant de le remplacer et garde ses réglages et ses tuiles. La même `version` du même nom n’est pas réinstallée : augmentez-la à chaque envoi.
 
-« Désinstaller » supprime le dossier et les réglages.
+« Désinstaller » supprime le dossier et oublie les réglages. Supprimer le dossier à la main garde les réglages : ils reviennent si le widget est remis.
 
 ## Les messages
 

@@ -364,7 +364,7 @@ export const intents = {
   /** Fits the size pill to `card` on tile `id`'s bottom edge and shows it without activating it, once the view has drawn opening `count`. */
   showSizePill: (id: number, count: number, card: CardSize) => invoke<void>("show_size_pill", { id, count, card }),
   /**
-   * Adds a widget of `kind` at 1×1 on the gallery's screen, flying from `card` (its card in
+   * Adds a widget of `kind` at its smallest size on the gallery's screen, flying from `card` (its card in
    * the gallery); the gallery then closes. Rejects with {@link Refusal} `"noRoom"` when the
    * screen is full, and the gallery stays.
    */

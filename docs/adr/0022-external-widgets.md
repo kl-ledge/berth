@@ -28,5 +28,6 @@ Widgets that serve one person had to ship to everyone (ADR 0010: "Widgets ship w
 - wry injects Tauri's `invoke` and its key into every frame, and a view can read that key. The barrier is that WebView2 does not hand a frame's messages to the page's handler, and that the policy blocks the custom protocol. Read in the source, not tested: a sandboxed frame's `null` origin fails Tauri's parsing, and a widget's own address is not local to Tauri's access rules (plain `berth-widget.localhost` would be). It must be tested again when Tauri, wry or WebView2 change.
 - A hung view uses a processor core for the few seconds before Berth stops it. A view that answers pings while burning processor or memory is not caught.
 - A view can still announce a gesture while the person really makes it over the tile; it gains nothing it could not get from that gesture.
+- A view can probably still make Windows resolve a domain name (`dns-prefetch`, `preconnect`), which the policy does not cover; not tried. It could pass on only what it knows: its own settings and its widget's data, never a secret.
 - The sandbox is held twice, by the iframe's attribute and the policy's `sandbox`: the trial stays green when only the attribute is removed, which a unit test guards.
 - Evidence: [the trial's report](../recette/2026-12-30-external-widget-frame.md).
