@@ -158,7 +158,7 @@ fn parse_setting(entry: &Value) -> Option<SettingSpec> {
         return None;
     }
     let spec = SettingSpec {
-        id: non_empty(entry, "id")?,
+        id: non_empty(entry, "id").filter(|id| is_setting_id(id))?,
         label: non_empty(entry, "label")?,
         menu,
         kind,
@@ -169,6 +169,15 @@ fn parse_setting(entry: &Value) -> Option<SettingSpec> {
 fn non_empty(entry: &Value, field: &str) -> Option<String> {
     let text = entry.get(field)?.as_str()?;
     (!text.trim().is_empty()).then(|| text.to_owned())
+}
+
+/// `^[a-z][A-Za-z0-9_-]{0,31}$`.
+fn is_setting_id(id: &str) -> bool {
+    id.len() <= 32
+        && id.starts_with(|c: char| c.is_ascii_lowercase())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
 /// An optional bound: `Some(None)` when absent, `None` when it is not a number.
@@ -183,7 +192,9 @@ fn parse_options(value: &Value) -> Option<Vec<ChoiceOption>> {
     let options: Vec<ChoiceOption> = serde_json::from_value(value.clone()).ok()?;
     let mut seen = HashSet::new();
     let unique = options.iter().all(|o| seen.insert(o.value.as_str()));
-    (!options.is_empty() && unique).then_some(options)
+    let blank = |text: &str| text.trim().is_empty();
+    let filled = !options.iter().any(|o| blank(&o.value) || blank(&o.label));
+    (!options.is_empty() && unique && filled).then_some(options)
 }
 
 fn is_date(text: &str) -> bool {

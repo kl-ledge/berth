@@ -263,3 +263,44 @@ fn only_an_svg_path_is_kept_as_icon() {
         assert_eq!(with("icon", bad.clone()).unwrap().icon, None, "{bad}");
     }
 }
+
+#[test]
+fn a_setting_id_is_a_short_ascii_key() {
+    let toggle = |id: &str| json!([{ "id": id, "label": "A", "type": "toggle", "default": true }]);
+    let longest = "a".repeat(32);
+    for good in ["a", "showSeconds", "a_b-9", longest.as_str()] {
+        assert!(with("settings", toggle(good)).is_ok(), "{good}");
+    }
+    let too_long = "a".repeat(33);
+    for bad in ["", "A", "9a", "_a", "a b", "été", too_long.as_str()] {
+        assert_eq!(
+            line(with("settings", toggle(bad))),
+            "widget.json : « settings » n'est pas valide.",
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn a_choice_option_has_a_value_and_a_label() {
+    for (value, label) in [("", "Solo"), (" ", "Solo"), ("solo", ""), ("solo", "  ")] {
+        let choice = json!([{ "id": "c", "label": "C", "type": "choice", "default": value,
+                              "options": [{ "value": value, "label": label }] }]);
+        assert_eq!(
+            line(with("settings", choice)),
+            "widget.json : « settings » n'est pas valide.",
+            "{value:?} {label:?}"
+        );
+    }
+}
+
+#[test]
+fn a_toggle_and_a_choice_may_be_offered_in_the_menu() {
+    let settings = json!([
+        { "id": "t", "label": "T", "type": "toggle", "default": true, "menu": true },
+        { "id": "c", "label": "C", "type": "choice", "default": "solo", "menu": true,
+          "options": [{ "value": "solo", "label": "Solo" }] }
+    ]);
+    let manifest = with("settings", settings).unwrap();
+    assert!(manifest.settings.iter().all(|s| s.menu));
+}
