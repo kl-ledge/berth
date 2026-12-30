@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::external::{accept, effective, Manifest, Values};
 use crate::layout::{Size, WidgetKind};
+use crate::search::normalize;
 use crate::snapshot::ExternalView;
 
 use super::{Core, Refusal};
@@ -127,7 +128,7 @@ impl Core {
     }
 }
 
-/// Good widgets first, by name without case; folders in error after, by folder.
+/// Good widgets first, by name without case nor accents; folders in error after, by folder.
 fn order(found: &Found) -> (bool, String, String) {
     let name = found
         .manifest
@@ -135,7 +136,7 @@ fn order(found: &Found) -> (bool, String, String) {
         .map_or(&found.folder, |manifest| &manifest.name);
     (
         found.manifest.is_err(),
-        name.to_lowercase(),
+        normalize(name),
         found.folder.clone(),
     )
 }

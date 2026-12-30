@@ -53,7 +53,7 @@ fn set_external_says_whether_the_list_changed() {
 }
 
 #[test]
-fn widgets_are_listed_by_name_without_case_errors_last() {
+fn widgets_are_listed_by_name_without_case_nor_accents_errors_last() {
     let mut core = core();
     core.set_external(vec![
         broken("Zed"),
@@ -62,9 +62,15 @@ fn widgets_are_listed_by_name_without_case_errors_last() {
         found("two", "Âne"),
         found("three", "Beta"),
         found("four", "alpha"),
+        broken("Éclair"),
+        found("five", "Échecs"),
+        found("six", "œuvre"),
     ]);
     let ids: Vec<_> = core.snapshot().external.into_iter().map(|w| w.id).collect();
-    assert_eq!(ids, ["four", "three", "one", "two", "abc", "Zed"]);
+    assert_eq!(
+        ids,
+        ["four", "two", "three", "five", "six", "one", "abc", "Éclair", "Zed"]
+    );
 }
 
 #[test]
