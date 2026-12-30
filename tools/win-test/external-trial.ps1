@@ -18,11 +18,11 @@ $notes = @()
 $names = $network + 'navigate'
 $expected = @($names | ForEach-Object { "blocked-$_"; "control-$_" })
 $expected += @($policy.Keys + 'navigate' | ForEach-Object { "policy-$_" })
-$expected += 'blocked-parent', 'control-parent', 'blocked-webrtc', 'control-webrtc', 'blocked-everything', 'blocked-windows', 'blocked-commands', 'left-card'
+$expected += 'blocked-parent', 'control-parent', 'blocked-base', 'control-base', 'blocked-webrtc', 'control-webrtc', 'blocked-everything', 'blocked-windows', 'blocked-commands', 'left-card'
 $expected += 'berth-lives'
 $expected += 'invoke', 'ipc', 'webview', 'protocol' | ForEach-Object { "control-command-$_" }
 $expected += 'forged-menu', 'forged-hover', 'forged-press', 'control-forged-menu', 'control-forged-hover', 'control-forged-press'
-$expected += 'real-right-click-120', 'real-right-click-80', 'real-right-click-button', 'calm-placed', 'calm-dragged', 'calm-resized'
+$expected += 'real-right-click-120', 'real-right-click-80', 'real-right-click-button', 'calm-placed', 'calm-images', 'calm-dragged', 'calm-resized'
 $expected += 'pill-calm', 'pill-hostile', 'pill-silent', 'control-pill-silent'
 $expected += 'hang-card-text', 'hang-no-debugger', 'control-hang-burns', 'hang-card', 'hang-others-live', 'hang-process-gone', 'hang-quiet', 'hang-only-one'
 $expected += 'hang-log', 'hang-others-answer', 'hang-berth-answers', 'reload-button', 'reload-revision', 'two-revision', 'two-reload', 'two-late-stop', 'control-two-late-stop'
@@ -39,8 +39,11 @@ function Phase($name) {
 
 $server = Start-Process node -ArgumentList "`"$PSScriptRoot\trial\server.mjs`"" -WindowStyle Hidden -PassThru
 try {
-  try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Note "resolution: $_" }
+  # What it says is not text the log can show; what it did is read back.
+  try { Set-DisplayResolution -Width 1920 -Height 1080 -Force *> $null } catch { Note "resolution: $_" }
   Start-Sleep 2
+  $screen = "$([W]::GetSystemMetrics(0)) x $([W]::GetSystemMetrics(1))"; Note "screen: $screen"
+  if ($screen -ne '1920 x 1080') { throw 'the screen has not the size the trial needs' }
   # The runner's own terminal covers the tiles: put it down, never close it.
   (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
 

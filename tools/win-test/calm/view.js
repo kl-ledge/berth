@@ -1,6 +1,7 @@
 /* global document, setInterval */
 // A widget that behaves. Its colours tell a capture of the screen, without any debugger, that it
-// lives (a square that beats twice a second) and answers (a square that changes at each click).
+// lives (a square that beats twice a second), answers (a square that changes at each click) and
+// has its folder's files by relative addresses (the squares of images/, from its HTML and its CSS).
 
 const square = (left, color, tag = "div") => {
   const el = document.createElement(tag);
@@ -24,5 +25,8 @@ touch.onclick = () => {
 export function render(tile, { size }) {
   tile.dataset.size = size;
   tile.style.background = "#202020";
-  if (!beat.isConnected) tile.append(beat, touch);
+  if (beat.isConnected) return;
+  tile.innerHTML = `<style>.mark { position: absolute; left: 200px; top: 20px; width: 40px; height: 40px; background: url("images/style.svg") }</style>
+    <img src="images/html.svg" alt="" style="position:absolute;left:140px;top:20px;width:40px;height:40px"><i class="mark"></i>`;
+  tile.append(beat, touch);
 }

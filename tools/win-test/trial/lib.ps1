@@ -174,14 +174,14 @@ function Log-Lines($pattern) { @(Get-Content $log -Encoding UTF8 -ErrorAction Si
 
 # --- its pages, where debugging is on
 
-$hostilePage = 'hostile-widget.*frame.html'
+$hostilePage = 'hostile-widget\.localhost/$'
 function Cdp { $out = & node "$PSScriptRoot\cdp.mjs" @args; if ($LASTEXITCODE -ne 0) { throw "cdp $args" }; ($out | Out-String) | ConvertFrom-Json }
 function Eval($page, $code) { $env:CDP_EXPR = $code; Cdp eval $page }
 function Reached { @(Invoke-RestMethod 'http://127.0.0.1:9333/__log' | ForEach-Object { $_ }) }
 # Clicks, with the mouse, the last button of a page that says `$text`.
 function Click-Text($page, $text) {
-  $script:at = $null
-  [void](Wait-Until { try { $script:at = Cdp rect $page $text } catch { $script:at = $null }; $null -ne $script:at } 20)
+  [void](Cdp wait $page); $script:at = $null
+  [void](Wait-Until { $script:at = Cdp rect $page $text; $null -ne $script:at } 20)
   if ($null -eq $at) { throw "no button $text in $page" }
   Start-Sleep -Milliseconds 400; $script:at = Cdp rect $page $text; Click $at.x $at.y
 }

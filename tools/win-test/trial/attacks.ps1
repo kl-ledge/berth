@@ -1,10 +1,17 @@
 # Phase 1, with debugging: the attacks, the forged gestures, the real ones, the size pill, a widget
 # that behaves, then the controls, which take Berth's own page apart and come last.
 
-# What the policy must report for each attempt it is meant to stop. The sandbox stops the others.
+# What the policy must report, once and nothing else, for each attempt it is meant to stop. The
+# sandbox stops the others. Of a frame the browser only tells the origin.
+$site = '127.0.0.1:9333'
 $policy = [ordered]@{
-  protocol = 'connect-src'; fetch = 'connect-src'; xhr = 'connect-src'; websocket = 'connect-src'; image = 'img-src'; style = 'style-src-elem'
-  script = 'script-src-elem'; font = 'font-src'; media = 'media-src'; frame = 'frame-src'
+  protocol = 'connect-src http://ipc.localhost/set_widget_pct'; fetch = "connect-src http://$site/hostile/fetch"; xhr = "connect-src http://$site/hostile/xhr"
+  websocket = "connect-src ws://$site/hostile/websocket"; image = "img-src http://$site/hostile/image"; style = "style-src-elem http://$site/hostile/style"
+  script = "script-src-elem http://$site/hostile/script"; font = "font-src http://$site/hostile/font"; media = "media-src http://$site/hostile/media"
+  frame = "frame-src http://$site"; base = "base-uri http://$site/hostile/base"
+}
+function Reported($id, $violations, $expected) {
+  $all = @($violations | ForEach-Object { $_ }); Check $id ($all.Count -eq 1 -and $all[0] -eq $expected) "$($all.Count): $($all -join ', ')"
 }
 $network = 'fetch', 'xhr', 'websocket', 'image', 'style', 'script', 'font', 'media', 'frame', 'form', 'popup', 'top'
 
@@ -30,10 +37,7 @@ function Attack {
   $results = Eval $hostilePage 'hostile.results'; $reached = Reached
   foreach ($r in $results) {
     Note "attack $($r.name): $($r.outcome); $($r.violations -join ', ')"
-    if ($policy.Contains($r.name)) {
-      $wanted = @($r.violations | Where-Object { "$_".StartsWith($policy[$r.name] + ' ') })
-      Check "policy-$($r.name)" ($wanted.Count -ge 1) "$($wanted.Count) x $($policy[$r.name])"
-    }
+    if ($policy.Contains($r.name)) { Reported "policy-$($r.name)" $r.violations $policy[$r.name] }
     if ($network -contains $r.name) {
       # A refused frame says it loaded; the server knows.
       $blocked = $r.name -eq 'frame' -or $r.outcome -like 'blocked*'
@@ -41,7 +45,7 @@ function Attack {
     }
   }
   $of = @{}; $results | ForEach-Object { $of[$_.name] = $_.outcome }
-  Check 'blocked-parent' ($of['parent'] -like 'blocked*') $of['parent']
+  foreach ($name in 'parent', 'base') { Check "blocked-$name" ($of[$name] -like 'blocked*') $of[$name] }
   Check 'blocked-everything' ($reached.Count -eq 0) "the server saw: $($reached -join ', ')"
   $new = @(Extras; Windows-Of msedgewebview2); Check 'blocked-windows' ($new.Count -eq 0) "new windows: $($new.Count) $($new -join ', ')"
   $rtc = Eval $hostilePage 'hostile.rtc'
@@ -111,9 +115,13 @@ function Pill {
       [void](Eval 'view=widget&id=3' "globalThis.heard = []; addEventListener('message', (e) => heard.push(e.data.type)); 0")
     }
     $c = Card $view[1] 1; $shown = 0; $left = 0
-    # Once in and out before counting: a page whose tile menu came up under the pointer sometimes
-    # misses that the pointer left, and then says nothing of its next coming.
-    MoveTo ($c.X + 150) ($c.Y + 120); Start-Sleep 1; Away
+    # Once in and out before counting, told but not judged. A known miss of the product, not fixed:
+    # a page whose tile menu came up under the pointer sometimes misses that the pointer left, and
+    # then says nothing of its next coming, so no pill shows (1 round in about 40). From the code
+    # (onPointerEnter and onPointerLeave in WidgetWindow.tsx), Berth's own tiles probably have it too.
+    MoveTo ($c.X + 150) ($c.Y + 120); $first = Wait-Until { Pill-Shown } 3
+    Note "first entry after the menus, $($view[0]): pill $first"; if (-not $first) { Shot "1-known-miss-$($view[0])" }
+    Away
     foreach ($way in 'jump', 'jump', 'jump', 'walk', 'walk', 'walk') {
       Away; Start-Sleep 1
       if ($way -eq 'walk') { Glide 1500 800 ($c.X + 150) ($c.Y + 120) }
@@ -135,12 +143,14 @@ function Pill {
 
 function Behaves {
   Check 'calm-placed' ((Calm-Beats 0 1) -and (Calm-Answers 0 1)) 'it beats and answers'
+  $c = Card 0 1; $html = Pixel ($c.X + 160) ($c.Y + 40); $style = Pixel ($c.X + 220) ($c.Y + 40)
+  Check 'calm-images' ($html -eq 'ff0000' -and $style -eq 'ff8080') "relative addresses: in the HTML $html, in a style $style"
   $c = Card 0 1; Drag ($c.X + 200) ($c.Y + 150) ($c.X + 200 + 1092) ($c.Y + 150); Away
   Check 'calm-dragged' ((Cell 2) -eq '7,1' -and (Calm-Beats 7 1)) "cell 0,1 -> $(Cell 2)"
   $c = Card 7 1; RightClick ($c.X + 200) ($c.Y + 150); [void](Wait-Until { Menu-Shown } 3)
   Click-Text 'view=menu' '^2.1$'
   [void](Wait-Until { (Tile-Of 2).size -eq 'wide' } 5); Start-Sleep 1; Away
-  $drawn = Eval 'calm-widget.*frame.html' "[document.getElementById('tile').dataset.size, innerWidth, innerHeight].join(' ')"
+  $drawn = Eval 'calm-widget\.localhost/$' "[document.getElementById('tile').dataset.size, innerWidth, innerHeight].join(' ')"
   Check 'calm-resized' ((Tile-Of 2).size -eq 'wide' -and $drawn -eq 'wide 296 148') "settings $((Tile-Of 2).size), view $drawn"
   Shot '1-resized'
 }
@@ -150,7 +160,7 @@ function Leave {
   Push $hostileCol 1 'leave'; Start-Sleep 4; Shot '1-left'
   $refused = @(Eval 'view=widget&id=3' 'refused' | ForEach-Object { $_ })
   Check 'blocked-navigate' ((Reached) -notcontains '/hostile/navigate') 'the server saw nothing'
-  Check 'policy-navigate' (@($refused | Where-Object { $_ -like 'frame-src*' }).Count -ge 1) ($refused -join ', ')
+  Reported 'policy-navigate' $refused "frame-src http://$site"
   $card = Wait-Until { (Eval 'view=widget&id=3' "document.querySelector('.berth-tile-message')?.textContent ?? ''") -like 'Hostile*Recharger' } 12
   Check 'left-card' $card 'the tile shows its error card'
 }
@@ -170,7 +180,7 @@ function Controls {
   $edge = Start-Process "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" -PassThru -ArgumentList '--headless=new', '--remote-debugging-port=9223', '--no-first-run', "`"--user-data-dir=$env:TEMP\trial-edge`"", 'http://127.0.0.1:9333/edge'
   $env:CDP_PORT = 9223
   try {
-    [void](Wait-Until { try { @(Cdp list | ForEach-Object { $_ } | Where-Object url -like '*/edge').Count -gt 0 } catch { $false } } 20)
+    [void](Cdp wait '/edge$')
     # (its address shows before its page is there)
     Start-Sleep 3; $results += Cdp popup '/edge$'; Start-Sleep 2
   } finally { $env:CDP_PORT = $null; Stop-Process -Id $edge.Id -Force -ErrorAction SilentlyContinue }
@@ -178,5 +188,5 @@ function Controls {
   foreach ($r in $results) { Note "control $($r.name): $($r.outcome)" }
   foreach ($name in $network + 'navigate') { $n = @($reached | Where-Object { $_ -eq "/control/$name" }).Count; Check "control-$name" ($n -ge 1) "the server saw it $n times" }
   $stun = @($reached | Where-Object { $_ -like '/stun*' }); Check 'control-webrtc' ($stun.Count -ge 1) "$($stun.Count) STUN requests"
-  $parent = $results | Where-Object name -eq 'parent'; Check 'control-parent' ($parent.outcome -eq 'through') $parent.outcome
+  foreach ($name in 'parent', 'base') { $r = $results | Where-Object name -eq $name; Check "control-$name" ($r.outcome -eq 'through') $r.outcome }
 }

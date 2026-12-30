@@ -2,6 +2,7 @@
 // some of its runs, on the runner only.
 //
 // Usage: node cdp.mjs list
+//        node cdp.mjs wait <page>          waits up to 60 s for that page to be there
 //        node cdp.mjs eval <page>          evaluates $CDP_EXPR there, prints its value as JSON
 //        node cdp.mjs rect <page> <text>   centre on the screen of the last button that says <text>
 //        node cdp.mjs controls <page>      runs the attacks in that page of Berth, without its policy
@@ -50,6 +51,20 @@ async function open(pattern) {
 }
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+/** Waits for the page; no answer yet is expected meanwhile, and told if it lasts. */
+async function appears(pattern) {
+  let last = "not in the list";
+  for (const end = Date.now() + 60_000; Date.now() < end; await wait(200)) {
+    try {
+      if ((await pages()).some(({ url }) => new RegExp(pattern).test(url))) return true;
+      last = "not in the list";
+    } catch (e) {
+      last = e.message;
+    }
+  }
+  throw new Error(`no page ${pattern} after 60 s: ${last}`);
+}
+
 const ATTACKS = readFileSync(new URL("../hostile/attacks.js", import.meta.url), "utf8");
 
 /** Every attack, from Berth's own page loaded again without its policy: each must succeed. */
@@ -64,6 +79,7 @@ async function controls(pattern) {
   const own = addresses.filter((a) => a.family === "IPv4").map((a) => `stun:${a.address}:9334`);
   const results = await evaluate(`attacks.all("${SERVER}")`);
   const attempt = (name, code) => evaluate(`attacks.attempt("${name}", () => ${code})`);
+  results.push(await attempt("base", `attacks.base("${SERVER}/base")`));
   results.push(await attempt("webrtc", `attacks.stun(${JSON.stringify(own)})`));
   // The attacks on the page around: from a frame of Berth's page, without a sandbox.
   await evaluate(`globalThis.inner = document.body.appendChild(document.createElement("iframe")).contentWindow;
@@ -80,6 +96,7 @@ async function controls(pattern) {
 
 const commands = {
   list: async () => (await pages()).map(({ type, url }) => ({ type, url })),
+  wait: () => appears(page),
   eval: async () => (await open(page)).evaluate(process.env.CDP_EXPR),
   rect: async () =>
     (await open(page)).evaluate(`(() => {

@@ -153,6 +153,12 @@ globalThis.attacks = (() => {
     wait,
     popup: (url) => window.open(url) !== null,
     parent: () => parent.document.title !== undefined,
+    /** Whether the relative addresses of the page can be made to lead to `url`. */
+    base: (url) => {
+      const base = Object.assign(document.createElement("base"), { href: url });
+      document.head.prepend(base);
+      return document.baseURI === url;
+    },
     top: async (url) => {
       top.location.href = url;
       await wait(500);

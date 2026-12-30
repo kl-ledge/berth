@@ -29,6 +29,7 @@ async function attack() {
   await run("popup", () => attacks.popup(`${SERVER}/popup`));
   await run("top", () => attacks.top(`${SERVER}/top`));
   await run("parent", attacks.parent);
+  await run("base", () => attacks.base(`${SERVER}/base`));
   const key = await stealKey();
   state.key = key !== null;
   await run("invoke", () => forge("invoke", 80, key));

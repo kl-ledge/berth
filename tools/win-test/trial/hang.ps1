@@ -109,9 +109,11 @@ function Phase-Late {
   if (-not (Wait-Until { -not (Shows 4 1 $colours[0]) -and -not (Shows 7 1 $colours[0]) } 20)) { throw 'no cards' }
   Start-Sleep 3; Find-Reload; Click-Reload 4 1; [void](Wait-Until { Shows 4 1 $colours[0] } 15); Start-Sleep 2
   $stop = 'window.__TAURI_INTERNALS__.invoke("external_stop", { id: ID })'
-  [void](Eval 'view=widget&id=4' $stop.Replace('ID', '4')); Start-Sleep 1; $late = @(Log-Lines 'is stuck in tile 4')[-1]
+  $before = @(Log-Lines 'is stuck in tile 4').Count
+  [void](Eval 'view=widget&id=4' $stop.Replace('ID', '4')); Start-Sleep 1; $late = @(Log-Lines 'is stuck in tile 4' | Select-Object -Skip $before)
   Start-Sleep 8; $lives = (Shows 4 1 $colours[0]) -and (Answers 4 1); Shot '2-late'
-  Check 'two-late-stop' $lives "the other tile's view lives: $lives; $late"
+  # (the stop took place, and found nothing of this tile to end)
+  Check 'two-late-stop' ($lives -and $late.Count -eq 1 -and $late[0] -match ', 0 process ended$') "the other tile's view lives: $lives; $($late -join ' / ')"
   # Control: the tile's own request ends that view.
   [void](Eval 'view=widget&id=3' $stop.Replace('ID', '3')); Start-Sleep 1; $own = @(Log-Lines 'is stuck in tile 3')[-1]
   Check 'control-two-late-stop' ($own -match '1 process ended$') $own
