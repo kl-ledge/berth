@@ -11,7 +11,9 @@ export interface DialogAction {
   onClick?: () => void;
 }
 
-const FOCUSABLE = 'button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = ["button", "input", "select", "textarea", "[href]", '[tabindex]:not([tabindex="-1"])']
+  .map((selector) => `${selector}:not(:disabled)`)
+  .join(", ");
 
 /**
  * A modal dialog over the whole settings window. It takes the focus on its first button,

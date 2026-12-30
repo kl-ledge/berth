@@ -70,3 +70,21 @@ test("a button acts, then closes", () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.activeElement).toBe(button("Ouvrir"));
 });
+
+test("Tab does not stop on a disabled control", () => {
+  render(
+    <Dialog title="Installer" actions={[{ label: "Annuler" }, { label: "Installer" }]} onClose={() => undefined}>
+      <button type="button" disabled>
+        Parcourir
+      </button>
+      <input aria-label="Nom" disabled />
+    </Dialog>,
+  );
+  const tab = (shiftKey: boolean) => fireEvent.keyDown(document.activeElement as Element, { key: "Tab", shiftKey });
+  tab(false);
+  expect(document.activeElement).toBe(button("Installer"));
+  tab(false);
+  expect(document.activeElement).toBe(button("Annuler"));
+  tab(true);
+  expect(document.activeElement).toBe(button("Installer"));
+});

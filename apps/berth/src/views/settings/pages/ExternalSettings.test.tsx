@@ -125,3 +125,14 @@ test("a refused value stays while typed, then gives way to the last good one", a
   expect(error).toHaveBeenCalled();
   error.mockRestore();
 });
+
+test("a text never holds more than the 500 characters the core takes, counted as it counts them", async () => {
+  draw();
+  type("Titre", "a".repeat(600));
+  expect(field("Titre").value).toBe("a".repeat(500));
+  // Two UTF-16 units each, one character for the core.
+  type("Titre", "🎿".repeat(501));
+  expect(field("Titre").value).toBe("🎿".repeat(500));
+  await wait(400);
+  expect(callsTo("external_set")).toEqual([sent("title", "🎿".repeat(500))]);
+});

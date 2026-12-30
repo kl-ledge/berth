@@ -75,9 +75,12 @@ fn granting(permission: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_view_s_gestures_go_to_the_tiles_alone_and_its_settings_to_the_menu() {
+fn a_view_s_gestures_go_to_the_tiles_alone_and_its_settings_to_the_menu_and_the_settings() {
     for name in ["press", "menu", "hover", "stop"] {
         assert_eq!(granting(&format!("allow-external-{name}")), ["tile.json"]);
     }
-    assert_eq!(granting("allow-external-set"), ["tile-menu.json"]);
+    // `read_dir` gives no order.
+    let mut settings = granting("allow-external-set");
+    settings.sort();
+    assert_eq!(settings, ["settings.json", "tile-menu.json"]);
 }

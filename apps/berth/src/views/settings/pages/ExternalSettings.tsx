@@ -9,6 +9,8 @@ import { WidgetSection } from "./WidgetSection";
 
 /** Typing pause after which a text, a number or a date is sent. */
 const TYPING_MS = 400;
+/** The most characters the core takes in a text, counted as code points (`maxLength` would count UTF-16 units). */
+const MAX_TEXT = 500;
 
 type Typed = Extract<ExternalSetting, { type: "text" | "number" | "date" }>;
 
@@ -87,7 +89,10 @@ function TypedRow({ widget, setting, value }: { widget: string; setting: Typed; 
         {...bounds}
         value={draft ?? saved}
         onFocus={() => (focused.current = true)}
-        onChange={(event) => type(event.target.value)}
+        onChange={(event) => {
+          const text = event.target.value;
+          type(setting.type === "text" ? [...text].slice(0, MAX_TEXT).join("") : text);
+        }}
         onBlur={leave}
         onKeyDown={(event) => event.key === "Enter" && flush()}
       />
