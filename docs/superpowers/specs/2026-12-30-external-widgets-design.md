@@ -191,7 +191,12 @@ L'accord vaut pour ce programme et ces hôtes ; si `widget.json` les change, le 
 | 1 | Dossier, vue, réglages, galerie, installation, documentation | le compte à rebours s'installe, se règle et s'affiche en trois tailles |
 | 2 | Programme, web, accord | l'exemple PowerShell marche ; aucun programme ne reste après l'arrêt ou un plantage de Berth |
 
-Le lot 0 a été essayé sur une machine Windows de GitHub, à la demande du propriétaire, qui ne voulait pas d'essai sur son laptop ; le lot 1 ne commence qu'après. Les lots 1 et 2 sont chacun une livraison. Les écrans nouveaux (« Widgets installés », accord, erreurs dans la tuile) ont une maquette validée avant le code.
+Le lot 0 a été essayé sur une machine Windows de GitHub, à la demande du propriétaire, qui ne voulait pas d'essai sur son laptop ; le lot 1 ne commence qu'après. Les lots 1 et 2 sont chacun une livraison.
+
+**Maquette :** `docs/mockups/berth-external-widgets.html`, validée par le propriétaire le 2026-12-30. Elle fait foi pour la disposition et les textes. Elle précise trois points :
+- l'accord se donne toujours dans la fenêtre de réglages : « Autoriser… » sur une tuile et « Ajouter » dans la galerie y mènent ;
+- la galerie finit par une carte « Un autre widget », qui ouvre l'installation ;
+- une tuile en erreur a un bouton « Recharger ».
 
 ## Laissé au constructeur
 
