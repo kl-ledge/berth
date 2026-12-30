@@ -2,6 +2,17 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.28.0 - 2026-12-30
+
+### Features
+
+- install widgets made by others, from a `.zip` in the settings or a folder: they join the gallery, with their sizes and settings, and run isolated from Berth and the PC (#178)
+- make a widget with two text files, `widget.json` and `view.js`, without compiling anything; its tile reloads on every save. See [docs/external-widgets.md](https://github.com/kl-ledge/berth/blob/main/docs/external-widgets.md) (#178)
+
+### Other
+
+- the settings file moves to version 22: an older Berth does not read it
+
 ## 0.27.0 - 2026-12-30
 
 ### Features

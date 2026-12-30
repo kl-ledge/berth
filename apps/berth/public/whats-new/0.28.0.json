@@ -1,0 +1,15 @@
+{
+  "version": "0.28.0",
+  "video": "0.28.0.webm",
+  "poster": 14.6,
+  "features": [
+    {
+      "title": "Installe les widgets des autres",
+      "text": "Quelqu'un t'envoie un widget ? Dans les réglages, page Widgets, choisis son fichier .zip. Il rejoint ta galerie, avec ses tailles et ses réglages, et rien que chez toi. Il reste enfermé dans sa tuile : ni Internet, ni accès à tes fichiers."
+    },
+    {
+      "title": "Fais ton propre widget",
+      "text": "Deux fichiers texte dans un dossier suffisent, sans rien compiler. À chaque enregistrement, la tuile se met à jour. La page docs/external-widgets.md, sur le GitHub de Berth, explique tout : donne-la à une IA et demande-lui ton widget."
+    }
+  ]
+}
