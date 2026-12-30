@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Quoi de neuf 0.28.0 : tes propres widgets</title>
+<!-- One 1280×720 scene of the « Quoi de neuf » video for Berth 0.28.0. `render(t)` draws the frame at t seconds;
+     tools/render/whats-new.cjs steps it at 30 fps. The settings page and the tiles after the approved mockup
+     docs/mockups/berth-external-widgets.html, the countdown after examples/widgets/compte-a-rebours. Fictional data only.
+     The render server provides /fonts.css (Geist from the built app). -->
+<link rel="stylesheet" href="/fonts.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden}
+/* Berth surfaces, dark, as in the 0.27.0 scene. */
+body{font:13px/20px Geist,system-ui,sans-serif;background:#151310;color:var(--i);--c:#2c2924;--raise:#35312d;--i:#f3eee6;--i2:#a09a93;--l:#f3eee617;--l2:#f3eee62b;--coral:#f27a63;--on:#1d1712}
+svg{display:block}
+.stage{position:absolute;inset:0;background:linear-gradient(#0b1330,#3b3a75 60%,#b0627a 88%,#e79a72)}
+.zoom{position:absolute;transform-origin:0 0}
+.win{position:absolute;border-radius:12px;overflow:hidden;background:#1f1c18;box-shadow:0 0 0 1px var(--l2),0 20px 40px -12px #000c}
+.win>header{height:38px;padding:0 16px;display:flex;align-items:center;background:#191714;font-weight:600}
+.group{margin:18px;border:1px solid var(--l2);border-radius:14px;background:var(--c);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--l);overflow:hidden}
+.row:first-child{border-top:0}
+.soft{color:var(--i2);font-size:12px;line-height:16px}
+.chip{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--raise)}
+.chip svg,.ico{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.grow{flex:1}
+.btn{padding:4px 11px;border-radius:8px;background:var(--raise);border:1px solid var(--l2);font-size:12px}
+.btn.main{padding:7px 14px;background:var(--coral);border-color:transparent;color:var(--on);font-weight:600;font-size:13px}
+.tile{position:absolute;padding:14px;border-radius:20px;background:var(--c);box-shadow:0 0 0 1px var(--l2),0 14px 34px -12px #000000bf;overflow:hidden}
+.cd{height:100%;display:flex;flex-direction:column;justify-content:space-between}
+.days{font-size:46px;font-weight:600;line-height:1}
+.weeks{font-size:18px;font-weight:600}
+.ends{display:flex;justify-content:space-between;align-items:flex-end}.ends>:last-child{text-align:right}
+.dots{display:grid;grid-template-columns:repeat(14,1fr);gap:7px;overflow:hidden}
+.dots i{aspect-ratio:1;border-radius:50%;background:var(--coral)}
+.die{width:88px;height:88px;margin:0 auto 6px;padding:12px;border-radius:18px;background:var(--raise);border:1px solid var(--l2);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);place-items:center}
+.die i{width:14px;height:14px;border-radius:50%;background:var(--i)}
+pre{margin:0;padding:16px 20px;font:16px/28px ui-monospace,"Cascadia Mono",Consolas,monospace;color:#d9d3ca}
+pre b{font-weight:400;color:#e8b53a}pre u{text-decoration:none;color:var(--coral)}
+.cursor{position:absolute;width:26px;height:26px;z-index:9}
+.ring{position:absolute;width:56px;height:56px;margin:-28px;border-radius:50%;border:3px solid var(--coral);z-index:8}
+.caption{position:absolute;left:0;right:0;top:20px;text-align:center;font-size:26px;line-height:34px;font-weight:500;z-index:7}
+.caption span{display:inline-block;padding:8px 22px;border-radius:14px;background:var(--c);border:1px solid var(--l2)}
+.title{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px}
+.title small{font-size:20px;line-height:26px;color:var(--coral);font-weight:600}
+.title h1{margin:0;font-size:62px;line-height:1.08;font-weight:600;letter-spacing:-.03em}
+.title p{margin:0;font-size:24px;line-height:32px;color:var(--i2)}
+</style></head><body>
+<div id="screen"></div>
+<script>
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const span=(t,a,b)=>ease((t-a)/(b-a));
+const fade=(t,a,b,f=.45)=>Math.min(clamp((t-a)/f),clamp((b-t)/f));
+
+// Timeline, in seconds.
+const DURATION=24;
+const INSTALL=[2.8,9.4],DESK=[9.4,15.6],WRITE=[15.6,21.4];
+const PICK=4.6,OPEN=6.4,ROLL=11.2,GROW=13.2,SAVE=19.2;
+// Where the pointer goes: [time it leaves, time it arrives, x, y].
+const PATH=[[0,0,1080,620],[3.4,4.4,404,382],[5.3,6.2,848,476],[7,7.8,1090,600],[10,10.9,396,262],[12.2,13,1010,600]];
+const CLICKS=[PICK,OPEN,ROLL];
+
+const CLOCK='<svg width="18" height="18" viewBox="0 0 24 24" class="ico"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2"/></svg>';
+const DIE='<svg width="18" height="18" viewBox="0 0 24 24" class="ico"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/></svg>';
+const CELLS={1:['22'],2:['13','31'],3:['13','22','31'],4:['11','13','31','33'],5:['11','13','22','31','33'],6:['11','13','21','23','31','33']};
+const row=(icon,name,sub,k=1)=>`<div class="row" style="height:${61*k}px;opacity:${k};padding-block:${12*k}px"><span class="chip">${icon}</span><div class="grow">${name}<div class="soft">${sub}</div></div><span class="btn">Réglages</span><span class="btn">Désinstaller</span></div>`;
+
+function pointer(t){
+  let [,,x,y]=PATH[0];
+  for(const [a,b,tx,ty] of PATH.slice(1)){const k=span(t,a,b);x+=(tx-x)*k;y+=(ty-y)*k;}
+  return [x,y];
+}
+function hand(t){
+  const [x,y]=pointer(t),at=CLICKS.find(c=>t>=c&&t<c+.4),ring=at===undefined?0:(t-at)/.4;
+  return `${ring>0?`<div class="ring" style="left:${x}px;top:${y}px;opacity:${1-ring};transform:scale(${.4+ring*.8})"></div>`:''}
+    <svg class="cursor" style="left:${x}px;top:${y}px" viewBox="0 0 24 24"><path d="M2 1l17 12-8 1.200-4 7.300z" fill="#fff" stroke="#151310" stroke-width="1.500"/></svg>`;
+}
+function countdown(size,word='jours restants'){
+  const count=`<div><div class="days">45</div><div class="soft">${word}</div></div>`;
+  const detail='<div><div class="weeks">6 sem. 3 j</div><div class="soft">samedi 13 février</div></div>';
+  return `<div class="cd"><div>Vacances</div>${size==='large'?`<div class="dots">${'<i></i>'.repeat(45)}</div>`:''}${size==='small'?count:`<div class="ends">${count}${detail}</div>`}</div>`;
+}
+// The settings page: a .zip is chosen in Windows' dialog, and its widget joins the list.
+function install(t){
+  const o=fade(t,...INSTALL);if(o<=0)return'';
+  const added=span(t,OPEN+.3,OPEN+.8),ask=Math.min(span(t,PICK+.15,PICK+.4),1-span(t,OPEN+.1,OPEN+.3));
+  return `<div class="stage" style="opacity:${o}"><div class="zoom" style="left:240px;top:100px;transform:scale(1.35)">
+      <div class="win" style="left:0;top:0;width:592px;height:400px"><header>Réglages</header>
+        <div class="group"><div class="row"><div>Widgets installés<div class="soft">Faits par d’autres que Berth. Un dossier par widget.</div></div></div>
+          ${row(CLOCK,'Compte à rebours','1.0.0 · Camille')}${added>0?row(DIE,'Dé à lancer','1.0.0 · Sacha',added):''}
+          <div class="row"><span class="btn main">Installer un widget…</span><span class="btn" style="padding:6px 14px;font-size:13px">Ouvrir le dossier</span></div></div>
+        ${added>.5?'<div class="soft" style="margin:-6px 22px">« Dé à lancer » est installé.</div>':''}</div>
+      ${ask>0?`<div class="win" style="left:150px;top:130px;width:360px;height:180px;background:#f6f6f7;color:#222;opacity:${ask};transform:translateY(${(1-ask)*10}px)"><header style="background:#fff">Installer un widget</header>
+        <div style="margin:16px;padding:10px 12px;border-radius:6px;background:#cfe4fb;display:flex;gap:10px;align-items:center"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M2 5h8l2 3h10v12H2z" fill="#e8b53a"/><path d="M14 8h3v12h-3z" fill="#8a6a1c"/></svg>de-a-lancer.zip</div>
+        <span style="position:absolute;right:16px;bottom:16px;padding:6px 26px;border-radius:5px;background:#0f6cbd;color:#fff">Ouvrir</span></div>`:''}
+    </div>${hand(t)}</div>`;
+}
+// The desktop: the die is thrown, the countdown takes the large size.
+function desktop(t){
+  const o=fade(t,...DESK);if(o<=0)return'';
+  const rolling=t>=ROLL&&t<ROLL+.75,value=t<ROLL?6:rolling?[2,5,1,4,3,6,2][Math.floor((t-ROLL)*9)%7]:5;
+  const turn=rolling?Math.sin((t-ROLL)*26)*9:0,grow=span(t,GROW,GROW+.4);
+  return `<div class="stage" style="opacity:${o}"><div class="zoom" style="left:290px;top:170px;transform:scale(1.4)">
+      <div class="tile" style="left:0;top:0;width:142px;height:150px;text-align:center"><div class="die" style="transform:rotate(${turn}deg)">${CELLS[value].map(c=>`<i style="grid-area:${c[0]}/${c[1]}"></i>`).join('')}</div><div class="soft">D6 · clique le dé</div></div>
+      <div class="tile" style="left:156px;top:0;width:298px;height:${150+164*grow}px">${countdown(grow>.5?'large':'wide')}</div></div>${hand(t)}</div>`;
+}
+// The author's two files: a word changes, the file is saved, the tile follows.
+function write(t){
+  const o=fade(t,...WRITE);if(o<=0)return'';
+  const from='jours restants',to='dodos restants',cut=Math.round(clamp((t-17.4)/.35)*5),put=Math.round(clamp((t-17.9)/.6)*5);
+  const word=(put?to.slice(0,put):from.slice(0,5-cut))+' restants',saved=t>=SAVE,flash=saved?1-clamp((t-SAVE)/.6):0;
+  return `<div class="stage" style="opacity:${o}"><div class="win" style="left:80px;top:130px;width:650px;height:470px"><header>view.js${t>17.4&&!saved?' ●':''}</header>
+<pre><b>export function</b> render(tile, { now, settings }) {
+  <b>const</b> days = daysUntil(settings.date, now);
+
+  tile.innerHTML = \`
+    &lt;div class="title"&gt;Vacances&lt;/div&gt;
+    &lt;div class="days"&gt;\${days}&lt;/div&gt;
+    &lt;div class="soft"&gt;<u>${word}</u>${t>17.2&&!saved?'▌':''}&lt;/div&gt;
+  \`;
+}</pre></div>
+    <div class="zoom" style="left:860px;top:250px;transform:scale(1.75)"><div class="tile" style="width:142px;height:150px;box-shadow:0 0 0 ${1+flash*2}px ${flash>0?'var(--coral)':'var(--l2)'},0 14px 34px -12px #000000bf">${countdown('small',saved?to:from)}</div></div></div>`;
+}
+const caption=t=>[[3.1,6.2,"Quelqu'un t'envoie un widget ? Choisis son fichier."],
+    [6.9,9.1,"Il est installé, rien que chez toi."],
+    [9.8,12.6,"Pose-le comme les autres."],
+    [13,15.3,"Il a ses tailles et ses réglages."],
+    [16,18.9,"Pour faire le tien : deux fichiers texte."],
+    [19.3,21.1,"Tu enregistres, la tuile suit."]]
+  .map(([a,b,s])=>{const o=fade(t,a,b,.3);return o>0?`<div class="caption" style="opacity:${o}"><span>${s}</span></div>`:'';}).join('');
+
+function render(t){
+  let h=install(t)+desktop(t)+write(t)+caption(t);
+  if(t<2.9)h+=`<div class="title" style="opacity:${fade(t,-.2,2.9,.5)};transform:translateY(${(1-span(t,0,.9))*12}px)"><small>Nouveau dans Berth 0.28.0</small><h1>Tes propres<br>widgets</h1><p>Installe ceux des autres, ou fais les tiens.</p></div>`;
+  if(t>=WRITE[1])h+=`<div class="title" style="opacity:${fade(t,WRITE[1],DURATION+1,.5)}"><small>Berth 0.28.0</small><h1>À toi de jouer</h1><p>Réglages, page Widgets, « Installer un widget… ».</p></div>`;
+  document.getElementById('screen').innerHTML=h;
+}
+window.render=render;window.DURATION=DURATION;
+render(Number(new URLSearchParams(location.search).get('t')??11.6));
+</script>
+</body></html>
