@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from
 import { useRootAccent } from "../../lib/accent";
 import { intents } from "../../lib/ipc";
 import { useRootMotion } from "../../lib/motion";
-import type { TileView, WidgetSize } from "../../lib/snapshot";
+import type { Snapshot, TileView, WidgetSize } from "../../lib/snapshot";
 import { glassRadius, POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useRootTheme } from "../../lib/theme";
 import { useGlass } from "../../lib/useGlass";
@@ -43,14 +43,14 @@ function keepFocus(event: MouseEvent) {
  * without a free cell disabled with {@link NO_ROOM}. A click on another size resizes the
  * tile; the pill stays.
  */
-function SizePill({ tile }: { tile: TileView }) {
+function SizePill({ tile, snapshot }: { tile: TileView; snapshot: Snapshot }) {
   const choose = (size: WidgetSize) => {
     if (size === tile.size || !tile.canGrow.includes(size)) return;
     void intents.resize(tile.id, size).catch((error: unknown) => console.error("widget_resize failed", error));
   };
   return (
     <div className="berth-pill" onPointerEnter={() => report(true)} onPointerLeave={() => report(false)}>
-      {offeredSizes(tile.kind, tile.size).map((size) => {
+      {offeredSizes(snapshot, tile).map((size) => {
         const room = tile.canGrow.includes(size);
         return (
           <button
@@ -119,7 +119,7 @@ export function SizePillWindow({ id, count }: { id: number; count: number }) {
 
   return (
     <div ref={frame} data-glass={glass ? "on" : undefined} style={{ "--glass-radius": glassRadius(100) } as CSSProperties}>
-      {tile ? <SizePill key={opening.count} tile={tile} /> : null}
+      {snapshot && tile ? <SizePill key={opening.count} tile={tile} snapshot={snapshot} /> : null}
     </div>
   );
 }

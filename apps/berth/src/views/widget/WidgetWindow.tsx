@@ -1,21 +1,15 @@
-import {
-  manifestFor,
-  renderSize,
-  WidgetActionsContext,
-  type Snapshot,
-  type WidgetActions,
-  type WidgetManifest,
-  type WidgetSize,
-} from "@berth/widgets";
+import { renderSize, WidgetActionsContext, type Snapshot, type WidgetActions, type WidgetManifest, type WidgetSize } from "@berth/widgets";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
 import { listenHere } from "../../lib/listenHere";
+import { externalIn, manifestIn } from "../../lib/manifests";
 import { glassRadius, partSurface, useRootBare, useRootGlass, useRootSurface, windowMargin } from "../../lib/surface";
 import { useNow } from "../../lib/useNow";
 import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
+import { BrokenTile, ExternalFrame } from "./ExternalFrame";
 import { UnavailableTile } from "./Unavailable";
 import { WidgetBoundary } from "./WidgetBoundary";
 import "./widget.css";
@@ -130,14 +124,28 @@ function openMenu(id: number) {
   };
 }
 
-/** Runs the manifest's `select` and renders its component, so that both fall under the boundary above. */
-function Widget({ manifest, snapshot, size, now }: { manifest: WidgetManifest<unknown>; snapshot: Snapshot; size: WidgetSize; now: Date }) {
+/** What {@link Widget} draws. */
+interface WidgetInTile {
+  id: number;
+  manifest: WidgetManifest<unknown>;
+  snapshot: Snapshot;
+  size: WidgetSize;
+  now: Date;
+}
+
+/**
+ * Hosts an external view in its frame; else runs the manifest's `select` and renders its
+ * component, so that both fall under the boundary above.
+ */
+function Widget({ id, manifest, snapshot, size, now }: WidgetInTile) {
+  const external = externalIn(snapshot, manifest.kind);
+  if (external) return <ExternalFrame id={id} widget={external} size={renderSize(manifest.sizes, size)} now={now} />;
   return <manifest.Component size={renderSize(manifest.sizes, size)} data={manifest.select(snapshot)} now={now} />;
 }
 
 /**
  * The view of one tile window: finds the tile in the snapshot, scales it by
- * the widget scale and renders its widget from the registry.
+ * the widget scale and renders its widget, one of Berth's or an installed one.
  * @param props - `id` of the tile this window shows; `born`, how it enters ({@link bornFromParams}).
  */
 export function WidgetWindow({ id, born }: { id: number; born?: Born | null | undefined }) {
@@ -154,9 +162,10 @@ export function WidgetWindow({ id, born }: { id: number; born?: Born | null | un
   const tile = useKept(snapshot?.tiles.find((candidate) => candidate.id === id));
   const kind = tile?.kind;
   const actions = useMemo(() => actionsFor(kind, id), [kind, id]);
-  const manifest = tile && manifestFor(tile.kind);
   const birth = useBirth(id, born, tile !== undefined);
   if (!snapshot || !surface || !tile) return null;
+  const manifest = manifestIn(snapshot, tile.kind);
+  const broken = manifest ? undefined : externalIn(snapshot, tile.kind);
   // Zoom scales the margins with the tile, as the window itself is sized; the glass
   // radius undoes it, since DWM's corner does not follow the widget scale.
   const pct = snapshot.settings.widgetPct;
@@ -185,8 +194,10 @@ export function WidgetWindow({ id, born }: { id: number; born?: Born | null | un
               key={tile.kind}
               fallback={<UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />}
             >
-              <Widget manifest={manifest} snapshot={snapshot} size={tile.size} now={now} />
+              <Widget id={id} manifest={manifest} snapshot={snapshot} size={tile.size} now={now} />
             </WidgetBoundary>
+          ) : broken ? (
+            <BrokenTile widget={broken} size={tile.size} />
           ) : (
             <UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />
           )}

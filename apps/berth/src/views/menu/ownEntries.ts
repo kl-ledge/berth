@@ -8,6 +8,7 @@ export const MENU_COMMANDS: Readonly<Record<MenuIntent["intent"], string>> = {
   setLolQueue: "set_lol_queue",
   openSettings: "open_settings",
   setBarWidgets: "set_bar_widgets",
+  setExternal: "external_set",
 };
 
 /**
@@ -44,5 +45,7 @@ export function runMenuIntent(run: MenuIntent): Promise<unknown> {
       return intents.openSettings(run.page, { highlight: true });
     case "setBarWidgets":
       return intents.setBarWidgets(run.kinds);
+    case "setExternal":
+      return intents.setExternal(run.widget, run.key, run.value);
   }
 }

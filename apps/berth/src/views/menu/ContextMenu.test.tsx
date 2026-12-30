@@ -313,3 +313,33 @@ test("the card, the own section and the danger row wear the mockup's styles", ()
   // Lot D draws the header in the bar's panel: it is never scoped to the tile menu.
   expect(menuCss).not.toMatch(/\.berth-tile-menu[^{]*\.berth-menu-head/);
 });
+
+/** The fixture whose countdown offers its unit in the menu, set to weeks. */
+function withUnitInMenu(): Snapshot {
+  const base = snapshotWith();
+  const external = base.external.map((widget) => ({
+    ...widget,
+    settings: widget.settings.map((setting) => (setting.id === "unit" ? { ...setting, menu: true } : setting)),
+    values: { ...widget.values, unit: "weeks" },
+  }));
+  return { ...base, external };
+}
+
+test("an external widget's choice is in its menu, checked on its value, and sets it", () => {
+  draw(tileOf("countdown"), withUnitInMenu());
+  expect(screen.getByText("Compte à rebours")).toBeTruthy();
+  const units = within(screen.getByRole("group", { name: "Unité" })).getAllByRole("menuitemradio");
+  expect(units.map((unit) => [unit.textContent, unit.getAttribute("aria-checked")])).toEqual([
+    ["Jours", "false"],
+    ["Semaines", "true"],
+  ]);
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Jours" }));
+  expect(invoke.mock.calls).toEqual([["external_set", { widget: "countdown", key: "unit", value: "days" }]]);
+});
+
+test("an external widget offers the sizes it declares, and no settings page yet", () => {
+  draw(tileOf("countdown", { canGrow: ["small", "wide", "large"] }));
+  const sizes = within(screen.getByRole("group", { name: "Taille" })).getAllByRole("menuitemradio");
+  expect(sizes.map((size) => size.textContent)).toEqual(["1×1", "2×1"]);
+  expect(screen.queryByRole("menuitem", { name: /Réglages de/ })).toBeNull();
+});

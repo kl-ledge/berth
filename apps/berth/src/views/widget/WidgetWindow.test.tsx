@@ -343,3 +343,33 @@ test("a removed tile keeps its card for its exit when the snapshot no longer has
   expect(screen.getByText("Widget indisponible")).toBeTruthy();
   expect((container.firstElementChild as HTMLElement).hasAttribute("data-leaving")).toBe(true);
 });
+
+test("an installed widget is drawn in its frame, at a size it declares", async () => {
+  snapshot = withTile({ kind: "countdown", size: "large" });
+  const { container } = render(<WidgetWindow id={1} />);
+  await waitFor(() => expect(container.querySelector("iframe")).not.toBeNull());
+  expect(container.querySelector("iframe")?.getAttribute("src")).toBe("http://berth-widget.countdown-widget.localhost/__berth/frame.html");
+  const tile = container.querySelector(".berth-tile") as HTMLElement;
+  expect([tile.style.width, tile.style.height]).toEqual(["298px", "150px"]);
+});
+
+test("a widget whose folder is in error shows the error card with its folder's name", async () => {
+  const broken = { ...fixture.external[1], id: "mon-essai", name: "mon-essai" };
+  snapshot = { ...withTile({ kind: "mon-essai" }), external: [broken] };
+  const { container } = render(<WidgetWindow id={1} />);
+  await screen.findByText("Ce widget a rencontré une erreur.");
+  expect(screen.getByText("mon-essai")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Recharger" })).toBeTruthy();
+  expect(container.querySelector("iframe")).toBeNull();
+});
+
+test("an uninstalled widget becomes « Widget indisponible »", async () => {
+  snapshot = withTile({ kind: "countdown" });
+  const { container } = render(<WidgetWindow id={1} />);
+  await waitFor(() => expect(container.querySelector("iframe")).not.toBeNull());
+  await waitFor(() => expect(handlers.has("berth://snapshot")).toBe(true));
+  act(() => handlers.get("berth://snapshot")?.({ payload: { ...withTile({ kind: "countdown" }), external: [] } }));
+  expect(screen.getByText("Widget indisponible")).toBeTruthy();
+  expect(screen.getByText("countdown")).toBeTruthy();
+  expect(container.querySelector("iframe")).toBeNull();
+});

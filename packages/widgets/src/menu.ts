@@ -9,7 +9,9 @@ export type MenuIntent =
   | { intent: "mediaCommand"; action: MediaCommand }
   | { intent: "setLolQueue"; queue: LolQueue }
   | { intent: "openSettings"; page: WidgetSettingsPage }
-  | { intent: "setBarWidgets"; kinds: WidgetKind[] };
+  | { intent: "setBarWidgets"; kinds: WidgetKind[] }
+  /** Sets the setting `key` of the external widget `widget`. */
+  | { intent: "setExternal"; widget: WidgetKind; key: string; value: unknown };
 
 /** A row that acts once, then closes the menu. */
 export interface MenuAction {

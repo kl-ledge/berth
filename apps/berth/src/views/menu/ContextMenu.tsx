@@ -1,6 +1,6 @@
-import { manifestFor } from "@berth/widgets";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { intents, type Refusal } from "../../lib/ipc";
+import { manifestIn } from "../../lib/manifests";
 import type { Snapshot, TileView } from "../../lib/snapshot";
 import "./menu.css";
 import { MenuHeader } from "./MenuHeader";
@@ -43,7 +43,7 @@ export function ContextMenu({ tile, snapshot }: { tile: TileView; snapshot: Snap
   const [noRoom, setNoRoom] = useState(false);
   // A second click while the first copy is asked would make a second copy.
   const duplicating = useRef(false);
-  const manifest = manifestFor(tile.kind);
+  const manifest = manifestIn(snapshot, tile.kind);
   const { locked } = snapshot.settings;
   const settingsPage = manifest?.settingsPage;
 
@@ -104,7 +104,7 @@ export function ContextMenu({ tile, snapshot }: { tile: TileView; snapshot: Snap
   return (
     <div ref={menu} className="berth-menu berth-tile-menu" role="menu" aria-label="Menu du widget" onKeyDown={onKeyDown}>
       <MenuHeader glyph={manifest?.glyph} name={manifest?.name ?? tile.kind} line={manifest?.source(snapshot) ?? "Widget indisponible"} />
-      <SizeSegment tile={tile} />
+      <SizeSegment tile={tile} snapshot={snapshot} />
       {manifest && <OwnSection entries={ownEntries(manifest, snapshot)} />}
       {manifest && settingsPage && (
         <button

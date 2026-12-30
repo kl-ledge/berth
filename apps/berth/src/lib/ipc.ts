@@ -248,6 +248,16 @@ export const intents = {
   duplicate: (id: number) => invoke<number>("widget_duplicate", { id }),
   /** Says tile `id`'s view is drawn and listens: Rust shows a flying tile and lets it take off. */
   tileDrawn: (id: number) => invoke<void>("tile_drawn", { id }),
+  /** Passes on a press the external view of tile `id` announces; Rust checks the mouse, then acts as for any tile. */
+  externalPress: (id: number, button: number) => invoke<void>("external_press", { id, button }),
+  /** Passes on a right click the external view of tile `id` announces; Rust opens the menu if one was really made there. */
+  externalMenu: (id: number) => invoke<void>("external_menu", { id }),
+  /** Passes on the pointer entering (`over`) or leaving the external view of tile `id`; Rust checks an entry. */
+  externalHover: (id: number, over: boolean) => invoke<void>("external_hover", { id, over }),
+  /** Ends the process of the stuck view of tile `id`, whose frame must still be in the page; resolves once it is gone, or could not be ended. */
+  externalStop: (id: number) => invoke<void>("external_stop", { id }),
+  /** Sets the setting `key` of the external widget `widget`; rejects with a {@link Refusal}. */
+  setExternal: (widget: WidgetKind, key: string, value: unknown) => invoke<void>("external_set", { widget, key, value }),
   /** Changes the size of tile `id`. */
   resize: (id: number, size: WidgetSize) => invoke<void>("widget_resize", { id, size }),
   /** Locks or unlocks the layout. */
