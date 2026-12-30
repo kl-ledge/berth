@@ -1,0 +1,44 @@
+# What the jobs need before their own work: Rust and its cache, pnpm, Node and the JavaScript
+# dependencies. `rust: "false"` leaves Rust out. The checkout stays in each job: this file is read
+# from it. From Hold's .github/actions/setup.
+name: Set up Berth's tools
+description: Rust, its build cache, pnpm, Node and the JavaScript dependencies
+
+inputs:
+  components:
+    description: Rust components to add (rustfmt, clippy)
+    default: ""
+  rust:
+    description: '"false" for a job that runs JavaScript alone'
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Install pnpm
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+    - name: Install Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+
+    - name: Install Rust
+      if: inputs.rust == 'true'
+      uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-12
+      with:
+        toolchain: stable
+        components: ${{ inputs.components }}
+
+    # Main's cache alone is written: every pull request reads it, while a pull request's own
+    # serves nobody else and takes room from main's in the repository's 10 GB.
+    - name: Cache Rust builds
+      if: inputs.rust == 'true'
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+
+    - name: Install JavaScript dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile

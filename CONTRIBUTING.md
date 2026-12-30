@@ -21,7 +21,7 @@ The scripts in `.githooks/` run `lefthook.yml` with the worktree's own `node_mod
 
 ## What runs where
 
-- Linux, or any OS: `berth-core` (fmt, clippy, tests, docs) and all the TypeScript (tsc, ESLint, Prettier, Vitest, TypeDoc). The CI runs these on every pull request, with `cargo-deny` and `pnpm audit`. A pull request that changes Rust also runs fmt, clippy and the tests of the whole workspace on Windows (`ci-windows.yml`).
+- Linux, or any OS: `berth-core` (fmt, clippy, tests, docs) and all the TypeScript (tsc, ESLint, Prettier, Vitest, TypeDoc). The CI runs these on every pull request, with `cargo-deny` and `pnpm audit`. A pull request that changes Rust also runs clippy, the tests of the whole workspace and Vitest on Windows (`ci-windows.yml`).
 - Windows only: the app crate `berth` and the real `berth-shell`. From WSL, `tools/win/berth-win` mirrors the tree to Windows and runs cargo, pnpm or tauri there. `tools/check.sh` is the full gate and needs it.
 
 ## Bench
@@ -44,12 +44,20 @@ Useful commands: `bt mon` (monitors), `bt wins <process>` (windows of a process)
    git log "$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude 'v*-*')"..HEAD --format=%s | grep '^feat'
    ```
 
-   If it prints a line, the release presents its features with a video first: see « New features: the video and « Quoi de neuf » » below. If it prints nothing (fixes and chores only), there is no video; go to step 3.
-2. Open a pull request `chore: what's new for vX.Y.Z` with the video, its source and its French notes, and merge it. Its type is `chore`, never `feat`: a `feat:` subject would land in the Features section it presents.
-3. Run `pnpm release-version <x.y.z>` (above the current version; a `-rc.1` suffix makes a GitHub pre-release).
-4. Read the new section of `CHANGELOG.md` and fix any line that would not make sense to a reader: this section, as merged, is the release's notes, on the GitHub release and in `latest.json` (`tools/release/release-notes.mjs`); a tag whose version has no section fails before anything is published. When it has a Features section, check that the French notes of step 2 cover every line of it, and nothing else.
-5. Commit `chore: release vX.Y.Z` and get it onto `main` through a pull request. Its body says either « Features: none, no video » or « Features: yes », with the video's path and the step 2 pull request.
-6. `git tag -a vX.Y.Z -m "Berth X.Y.Z"` on that commit, then `git push origin vX.Y.Z`. The tag runs `release.yml`, which checks that it matches `tauri.conf.json`, builds the installer on Windows and publishes the GitHub release.
+   If it prints a line, the release presents its features with a video first: see « New features: the video and « Quoi de neuf » » below. If it prints nothing (fixes and chores only), there is no video.
+2. On a branch `chore/release-vX.Y.Z` from `main`, run `pnpm release-version <x.y.z>` (above the current version; a `-rc.1` suffix makes a GitHub pre-release), then add the video, its source and its French notes if step 1 asks for them. The branch's name matters: it is what builds the installer.
+3. Read the new section of `CHANGELOG.md` and fix any line that would not make sense to a reader: this section, as merged, is the release's notes, on the GitHub release and in `latest.json` (`tools/release/release-notes.mjs`). When it has a Features section, check that the French notes cover every line of it, and nothing else.
+4. Open one pull request, `chore: release vX.Y.Z`. Its body says either « Features: none, no video » or « Features: yes », with the video's path. CI, CI Windows and Build Windows (the installer, unsigned) run side by side on it.
+5. Once they all pass, merge it with `pnpm release-merge <number>`, not with GitHub's button: it squashes only if the three ran on the very tree `main` will hold, without which nothing can be published. If it refuses because `main` moved, merge `main` into the branch and wait for the checks again.
+6. Only if this prints something, the release's own tools changed since the last version and are tried before the tag:
+
+   ```sh
+   git switch main && git pull
+   git diff --stat "$(git describe --tags --abbrev=0)" -- .github/workflows/release.yml tools/release
+   ```
+
+   Run `gh workflow run release.yml --ref main` and wait for it to pass: it signs the installer with the real key and publishes nothing. If it fails, do not tag: fix it in a pull request from a branch `chore/release-vX.Y.Z-fix`, merged like step 5, and rehearse again.
+7. Tag that commit, without waiting for `main`'s checks: `git tag -a vX.Y.Z -m "Berth X.Y.Z"`, then `git push origin vX.Y.Z`. [`release.yml`](.github/workflows/release.yml) checks that the tag matches `tauri.conf.json` and that the three workflows passed on this tree, then signs and publishes the installer the pull request built. Nothing is built or tested again. Never move a tag already pushed: fix, and release the next version.
 
 Never edit a version by hand: `pnpm release-version --check` (in CI) fails when the files disagree.
 
@@ -59,7 +67,7 @@ A final release with at least one `feat:` commit since the previous final `v*` t
 
 The window is built: `build.rs` lists `apps/berth/public/whats-new/*.json` as the releases it knows, and it can be reopened from the About page (« Quoi de neuf »). Its behaviour is in [`docs/superpowers/specs/2026-12-18-whats-new-design.md`](docs/superpowers/specs/2026-12-18-whats-new-design.md). `publicNotes.test.ts` fails a notes file that is invalid, not named `<x.y.z>.json` after its `version`, or whose newest `video` is missing.
 
-- **Which releases.** Final releases with features. Fix-only and chore-only releases have none. A `-rc` pre-release does not need one: it is not on the update feed (no `latest.json`, ADR 0014) and is installed by hand. The final release that follows needs it, covering everything since the previous final tag, as its CHANGELOG section does. A `chore: what's new` pull request may land before the `-rc`, so the candidate carries it.
+- **Which releases.** Final releases with features. Fix-only and chore-only releases have none. A `-rc` pre-release does not need one: it is not on the update feed (no `latest.json`, ADR 0014) and is installed by hand. The final release that follows needs it, covering everything since the previous final tag, as its CHANGELOG section does. It may already come with the `-rc`, so the candidate carries it.
 - **Length and content.** 15 to 45 seconds, one scene per feature, in the order of the Features section. No narration and no audio track. On-screen text in French, like every string a person sees. It shows the real UI: the built views (`pnpm --filter @berth/app build`) or a motion mockup in the style of `docs/mockups/motion-menus/` (same tokens, same durations and curves as `Spec.dc.html`). Fictional data only: no capture of a real desktop, wallpaper, window title or account (see the captures rule in `AGENTS.md`).
 - **Format and budget.** WebM, VP9, 1280×720, 30 fps, no audio, **3 MB at most**. The file is embedded in `berth.exe` with the rest of the views, so it weighs on the installer and on every update download. WebM/VP9 plays in WebView2 without the Windows media codecs, which N editions lack.
 - **How it is made.** The scene is a page under `docs/mockups/whats-new/<x.y.z>/scene.html` that exposes `render(t)` (the frame at `t` seconds) and `DURATION`. `node tools/render/whats-new.cjs <x.y.z>` steps it frame by frame at 30 fps in Playwright's Chromium (already a dev dependency; Node 22, `pnpm exec playwright install chromium` once), so no frame drops on a loaded machine, then encodes WebM VP9 with `ffmpeg` and fails above the budget; `frame=<seconds>` writes one frame as a PNG to look at a moment. Fonts come from the built app, offline, as `tools/render/mockup.cjs` does. `ffmpeg` must be on the machine that renders; it is not a repository dependency.

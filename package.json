@@ -9,6 +9,7 @@
   "scripts": {
     "new-widget": "node tools/new-widget/new-widget.mjs",
     "release-version": "node tools/version/release-version.mjs",
+    "release-merge": "node tools/release/merge-release.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
