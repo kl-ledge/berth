@@ -67,6 +67,11 @@ impl State {
     }
 }
 
+/// The panel is shown: its cards count until [`close`]. Main thread only.
+pub fn open() {
+    PEEK.with_borrow_mut(|p| p.tracker.open());
+}
+
 /// The window of the card under the pointer, `None` off every card. Main thread only.
 pub fn hover(app: &AppHandle, window: Option<WindowHandle>) {
     let step = PEEK.with_borrow_mut(|p| p.tracker.hover(p.now(), window.map(|w| w.0)));
@@ -78,8 +83,15 @@ pub fn hover(app: &AppHandle, window: Option<WindowHandle>) {
 pub fn listed(app: &AppHandle, windows: &[WindowHandle]) {
     let shown = PEEK.with_borrow(|p| p.tracker.shown());
     if shown.is_some_and(|shown| !windows.contains(&WindowHandle(shown))) {
-        close(app);
+        hide(app);
     }
+}
+
+/// Shows no window until the pointer enters a card again, the panel still open: its cross
+/// was pressed, and the application may ask to save under the picture. Main thread only.
+pub fn hide(app: &AppHandle) {
+    let step = PEEK.with_borrow_mut(|p| p.tracker.hide());
+    run(app, step);
 }
 
 /// Shows no window any more: the panel closes. Main thread only.

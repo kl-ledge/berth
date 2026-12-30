@@ -160,7 +160,11 @@ fn a_minimized_window_rests_where_it_reopens() {
     let minimized = (crate::is_minimized(window), resting_place(window));
     crate::desktop_layer::tests::destroy(window);
     assert_eq!(open.rect, (120, 140, 284, 150));
-    assert_eq!(minimized, (true, Some(open)));
+    let reopens = RestingPlace {
+        minimized: true,
+        ..open
+    };
+    assert_eq!(minimized, (true, Some(reopens)));
 }
 
 #[test]

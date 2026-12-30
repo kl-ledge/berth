@@ -17,6 +17,8 @@ The owner wants what Windows' taskbar does: while the pointer rests on a preview
 
 ## Consequences
 
+- A window minimized while snapped by Windows itself is shown at its size but not at its exact place: Windows remembers only the place from before the snap.
+- Pressing a card's cross hides the picture, which could cover the question the application asks before it closes.
 - The other windows are covered, not made see-through as by Windows.
 - A window that is always on top stays above a peek.
 - A window DWM gives no picture of (one run as administrator, possibly) shows nothing at full size.

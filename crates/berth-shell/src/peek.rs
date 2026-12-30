@@ -6,7 +6,7 @@
 
 use std::io;
 
-use berth_core::dock::picture_rect;
+use berth_core::dock::{picture_rect, reopened_rect};
 use berth_core::layout::Rect;
 
 use crate::window_place::{resting_place, RestingPlace};
@@ -38,6 +38,7 @@ impl Peek {
         let place = resting_place(source).ok_or_else(|| io::Error::other("no place"))?;
         // No owner: a window that leaves the topmost band takes its owner along.
         let plate = Plate::open(WindowHandle(0))?;
+        plate.appear_at_once();
         let picture = Thumbnail::register(plate.handle(), source)?;
         let size = picture
             .source_size()
@@ -68,8 +69,12 @@ impl Peek {
 /// maximized window spills over the edges of its screen: its plate stops at the work area,
 /// and never reaches the next screen. `None` when nothing is left to show.
 fn layout(place: &RestingPlace, source: (i32, i32)) -> Option<(Px, Px)> {
-    let (x, y, w, h) = place.rect;
-    let picture = picture_rect(Rect { x, y, w, h }, source, place.maximized);
+    let rect = |(x, y, w, h): Px| Rect { x, y, w, h };
+    let picture = if place.minimized && !place.maximized {
+        reopened_rect(rect(place.rect), source, rect(place.work))
+    } else {
+        picture_rect(rect(place.rect), source, place.maximized)
+    };
     let (mut left, mut top) = (picture.x, picture.y);
     let (mut right, mut bottom) = (picture.x + picture.w, picture.y + picture.h);
     if place.maximized {
@@ -127,6 +132,7 @@ mod tests {
         RestingPlace {
             rect,
             maximized,
+            minimized: false,
             work: (0, 40, 1920, 1040),
         }
     }

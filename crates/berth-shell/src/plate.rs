@@ -20,9 +20,13 @@ use std::collections::HashMap;
 use std::io;
 use std::marker::PhantomData;
 
-use windows::core::w;
+use windows::core::{w, BOOL};
 use windows::Win32::Foundation::{
     ERROR_CLASS_ALREADY_EXISTS, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM,
+};
+use windows::Win32::Graphics::Dwm::{
+    DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED, DWMWA_WINDOW_CORNER_PREFERENCE,
+    DWMWCP_DONOTROUND,
 };
 use windows::Win32::Graphics::Gdi::{GetStockObject, BLACK_BRUSH, HBRUSH};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -163,6 +167,30 @@ impl Plate {
 }
 
 impl Plate {
+    /// Has DWM show and hide the plate without its opening and closing animations, which a
+    /// captioned window gets, and with square corners: the picture has its own.
+    /// Source: <https://learn.microsoft.com/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute>
+    pub(crate) fn appear_at_once(&self) {
+        let still = BOOL::from(true);
+        let corners = DWMWCP_DONOTROUND;
+        // SAFETY: the plate's own window; each value lives for its call, with its own size.
+        // A refusal leaves Windows' look, which harms nothing.
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                self.handle.hwnd(),
+                DWMWA_TRANSITIONS_FORCEDISABLED,
+                (&raw const still).cast(),
+                std::mem::size_of_val(&still) as u32,
+            );
+            let _ = DwmSetWindowAttribute(
+                self.handle.hwnd(),
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                (&raw const corners).cast(),
+                std::mem::size_of_val(&corners) as u32,
+            );
+        }
+    }
+
     /// Shows the plate on `rect` (x, y, width, height in physical pixels) over every window
     /// that is not topmost, and under those that are, without activating it. For a plate
     /// without an owner only: leaving the topmost band takes the owner out of it too.

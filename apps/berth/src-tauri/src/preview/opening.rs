@@ -269,6 +269,7 @@ pub fn ready(app: &AppHandle, opening: u32, card: PanelSize, shots: &[Shot]) {
         });
         opens
     });
+    peek::open();
     if opens {
         berth_shell::set_layer(&[window], true);
         berth_shell::show(window);

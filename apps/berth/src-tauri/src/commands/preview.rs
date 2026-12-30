@@ -103,6 +103,7 @@ pub fn preview_peek(app: AppHandle, id: Option<u32>) {
 #[tauri::command]
 pub async fn preview_close_window(app: AppHandle, id: u32) -> Result<(), ActivateRefusal> {
     let window = running::previewed_window(&app, id)?;
+    preview::later(&app, preview::peek::hide);
     tauri::async_runtime::spawn_blocking(move || berth_shell::act(window, WindowAction::Close));
     Ok(())
 }

@@ -185,15 +185,17 @@ pub fn cursor(app: &AppHandle, at: (i32, i32), on_shell: bool) {
         });
         let step = p.tracker.cursor(p.now(), on_shell, on_panel);
         let shown = p.window.zip(p.shown.as_ref().map(|s| s.card));
-        Some((step, shown, on_panel))
+        // Narrower than `on_panel`: a card gone from under the pointer shows nothing.
+        let on_card = shown.is_some_and(|(_, card)| cursor_on_shell(at, Some(card)));
+        Some((step, shown, on_card))
     });
-    let Some((step, shown, on_panel)) = read else {
+    let Some((step, shown, on_card)) = read else {
         return;
     };
     if let Some((window, card)) = shown {
         berth_shell::set_click_through(window, !cursor_on_shell(at, Some(card)));
     }
-    if !on_panel {
+    if !on_card {
         peek::hover(app, None);
     }
     run(app, step);

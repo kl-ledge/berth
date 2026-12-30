@@ -110,6 +110,8 @@ pub struct RestingPlace {
     pub rect: (i32, i32, i32, i32),
     /// Whether it is, or would reopen, maximized.
     pub maximized: bool,
+    /// Whether it is minimized: `rect` is then what Windows remembers.
+    pub minimized: bool,
     /// The work area of its screen.
     pub work: (i32, i32, i32, i32),
 }
@@ -125,6 +127,7 @@ pub fn resting_place(window: WindowHandle) -> Option<RestingPlace> {
         return Some(RestingPlace {
             rect: geometry.window,
             maximized: geometry.maximized,
+            minimized,
             work,
         });
     }
@@ -148,6 +151,7 @@ pub fn resting_place(window: WindowHandle) -> Option<RestingPlace> {
     Some(RestingPlace {
         rect,
         maximized,
+        minimized,
         work,
     })
 }
