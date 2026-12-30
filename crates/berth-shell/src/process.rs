@@ -73,6 +73,14 @@ pub(crate) fn image_path(pid: u32) -> Option<String> {
     // Query rights only: SYNCHRONIZE, which `Opened` asks for, is refused for more processes.
     // SAFETY: plain call; the handle is closed below.
     let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
+    let path = opened_image_path(process);
+    // SAFETY: opened above, closed once.
+    let _ = unsafe { CloseHandle(process) };
+    path
+}
+
+/// Full path of the executable of `process`, a live handle opened with the right to query.
+pub(crate) fn opened_image_path(process: HANDLE) -> Option<String> {
     let mut path = [0u16; 1024];
     let mut len = path.len() as u32;
     // SAFETY: `path` is writable for `len` units; the call sets `len` to the units written.
@@ -84,8 +92,6 @@ pub(crate) fn image_path(pid: u32) -> Option<String> {
             &mut len,
         )
     };
-    // SAFETY: opened above, closed once.
-    let _ = unsafe { CloseHandle(process) };
     read.ok()?;
     Some(String::from_utf16_lossy(&path[..len as usize]))
 }
@@ -224,7 +230,8 @@ impl Drop for Opened {
     }
 }
 
-fn creation_time(process: HANDLE) -> io::Result<u64> {
+/// When `process`, a live handle opened with the right to query, was created (`FILETIME`).
+pub(crate) fn creation_time(process: HANDLE) -> io::Result<u64> {
     let (mut created, mut exited, mut kernel, mut user) = Default::default();
     // SAFETY: `process` is valid with query rights; the four FILETIMEs live on this frame.
     unsafe { GetProcessTimes(process, &mut created, &mut exited, &mut kernel, &mut user)? };

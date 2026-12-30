@@ -23,7 +23,7 @@ async function draw({ size, now, settings, data, tokens, bare }) {
 
 addEventListener("message", (event) => {
   if (event.source !== parent) return;
-  if (event.data.type === "ping") post({ type: "pong" });
+  if (event.data.type === "ping") post({ type: "pong", n: event.data.n });
   if (event.data.type === "render") void draw(event.data);
 });
 addEventListener("mousedown", (event) => {

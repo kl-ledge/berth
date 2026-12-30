@@ -1,7 +1,7 @@
 import type { ExternalWidget, WidgetSize } from "@berth/widgets";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { intents } from "../../lib/ipc";
-import type { FrameEvent } from "./frameLife";
+import type { FrameEvent, FrameLife } from "./frameLife";
 
 /** Unanswered pings, one a second, after which the view is taken for stuck. */
 const MISSED_MAX = 5;
@@ -85,9 +85,9 @@ export interface FrameHostProps {
   size: WidgetSize;
   /** The current time, refreshed at every exact minute. */
   now: Date;
-  /** Whether the view is shown; hidden, it is only watched. */
-  live: boolean;
-  /** Told that the view failed, answered a ping, or is stuck. The same function at every render. */
+  /** Where the view is in its life; hidden, it is only watched. */
+  phase: FrameLife["phase"];
+  /** Told that the view failed, answered a ping sent in this phase, or is stuck. The same function at every render. */
   onEvent: (event: FrameEvent) => void;
 }
 
@@ -99,12 +99,16 @@ export interface FrameHostProps {
  * @param props - The tile, its widget, and whom to tell of the view's life.
  * @returns The frame, over the whole tile.
  */
-export function FrameHost({ id, widget, size, now, live, onEvent }: FrameHostProps) {
+export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostProps) {
   // During the first render: React has made no element of it yet.
   useState(() => allowOnly(widget.id));
   const [mayAct] = useState(budget);
   const frame = useRef<HTMLIFrameElement>(null);
-  const missed = useRef(0);
+  /** The pings sent, each with its number, and the last one answered. */
+  const asked = useRef(0);
+  const answered = useRef(0);
+  /** The first ping of the phase or revision: an answer to an older one says nothing of the view since. */
+  const since = useRef(0);
   const ready = useRef(false);
   /** The last state sent, to send only what changed. */
   const drawn = useRef("");
@@ -112,10 +116,17 @@ export function FrameHost({ id, widget, size, now, live, onEvent }: FrameHostPro
 
   const post = useCallback((message: object) => frame.current?.contentWindow?.postMessage(message, "*"), []);
 
+  const ping = useCallback(() => {
+    asked.current += 1;
+    post({ type: "ping", n: asked.current });
+  }, [post]);
+  const shown = phase === "live" || phase === "checking";
+
   // After every render, and when the theme changes the root without one.
   useEffect(() => {
     draw.current = () => {
-      if (!ready.current) return;
+      // A folder in error has no settings to give.
+      if (!ready.current || !shown || widget.error !== null) return;
       const bare = document.documentElement.hasAttribute("data-bare");
       const message = { type: "render", size, now, settings: widget.values, data: {}, tokens: tokens(), bare };
       const state = JSON.stringify(message);
@@ -137,13 +148,14 @@ export function FrameHost({ id, widget, size, now, live, onEvent }: FrameHostPro
       if (!source || event.source !== source || typeof event.data !== "object" || event.data === null) return;
       const message = event.data as Record<string, unknown>;
       if (message["type"] === "pong") {
-        missed.current = 0;
-        onEvent("answered");
+        const n = message["n"];
+        // A number never sent is forged.
+        if (typeof n !== "number" || !Number.isInteger(n) || n <= answered.current || n > asked.current) return;
+        answered.current = n;
+        if (n >= since.current) onEvent("answered");
       } else if (message["type"] === "failed") {
         onEvent("failed");
-        // It may be stuck as well: its answer decides whether its process has to be ended.
-        if (live) post({ type: "ping" });
-      } else if (live && mayAct()) {
+      } else if (shown && mayAct()) {
         if (message["type"] === "ready") {
           // A page that loaded itself again has nothing drawn.
           ready.current = true;
@@ -154,17 +166,24 @@ export function FrameHost({ id, widget, size, now, live, onEvent }: FrameHostPro
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [id, live, mayAct, onEvent, post]);
+  }, [id, shown, mayAct, onEvent]);
+
+  // Before the answer to an older ping can come in, and again for each new revision.
+  useLayoutEffect(() => {
+    // Asked at once: its answer decides whether its process has to be ended.
+    if (phase !== "checking" && phase !== "failed") return;
+    since.current = asked.current + 1;
+    ping();
+  }, [phase, widget.revision, ping]);
 
   useEffect(() => {
     // Counts pings, not time: a PC that slept comes back with one ping missed, not hundreds.
     const timer = setInterval(() => {
-      missed.current += 1;
-      if (missed.current > MISSED_MAX) onEvent("stuck");
-      else post({ type: "ping" });
+      if (asked.current - answered.current >= MISSED_MAX) onEvent("stuck");
+      else ping();
     }, 1000);
     return () => clearInterval(timer);
-  }, [onEvent, post]);
+  }, [onEvent, ping]);
 
   return (
     <iframe
@@ -173,7 +192,7 @@ export function FrameHost({ id, widget, size, now, live, onEvent }: FrameHostPro
       title={widget.name}
       sandbox="allow-scripts"
       src={`${originOf(widget.id)}/__berth/frame.html`}
-      style={{ visibility: live ? "visible" : "hidden" }}
+      style={{ visibility: shown ? "visible" : "hidden" }}
     />
   );
 }

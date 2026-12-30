@@ -373,3 +373,15 @@ test("an uninstalled widget becomes « Widget indisponible »", async () => {
   expect(screen.getByText("countdown")).toBeTruthy();
   expect(container.querySelector("iframe")).toBeNull();
 });
+
+test("a folder that goes into error keeps the frame, hidden, until its view is known to answer", async () => {
+  snapshot = withTile({ kind: "countdown" });
+  const { container } = render(<WidgetWindow id={1} />);
+  await waitFor(() => expect(container.querySelector("iframe")).not.toBeNull());
+  await waitFor(() => expect(handlers.has("berth://snapshot")).toBe(true));
+  const frame = container.querySelector("iframe");
+  const external = [{ ...fixture.external[1], id: "countdown", name: "countdown" }];
+  act(() => handlers.get("berth://snapshot")?.({ payload: { ...withTile({ kind: "countdown" }), external } }));
+  expect(screen.getByText("Ce widget a rencontré une erreur.")).toBeTruthy();
+  expect(container.querySelector("iframe")).toBe(frame);
+});

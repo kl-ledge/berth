@@ -1,4 +1,7 @@
 //! Which renderer processes hold nothing but one widget's view, and may be ended.
+//!
+//! WebView2 names processes by their id, which Windows may give to another one meanwhile:
+//! [`is_the_one_listed`] tells them apart, on the process once open.
 
 /// Whether every frame of a process belongs to the widget served at `origin`; `false` for a
 /// process without a frame, of which nothing is known.
@@ -17,6 +20,17 @@ fn is_at(origin: &str, source: &str) -> bool {
     source
         .strip_prefix(origin)
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// Whether a process just opened by its id is the one a list named: its executable `path`
+/// ends with the file name `image`, and it was `created` before the list was `asked` for
+/// (both in one unit, on one clock).
+///
+/// A process that took over the id of a listed one was created after the list. One created in
+/// the very instant of the question is refused too.
+pub fn is_the_one_listed(image: &str, path: &str, created: u64, asked: u64) -> bool {
+    let name = path.rsplit('\\').next().unwrap_or_default();
+    name.eq_ignore_ascii_case(image) && created < asked
 }
 
 #[cfg(test)]
@@ -70,6 +84,23 @@ mod tests {
             "",
         ] {
             assert!(!only_of(ORIGIN, &[frame(&[other, TILE])]), "{other}");
+        }
+    }
+
+    #[test]
+    fn a_process_that_took_over_an_id_is_not_the_one_listed() {
+        const VIEW2: &str = "msedgewebview2.exe";
+        let path = r"C:\Program Files (x86)\Microsoft\EdgeWebView\MSEdgeWebView2.exe";
+        assert!(is_the_one_listed(VIEW2, path, 99, 100));
+        assert!(!is_the_one_listed(VIEW2, path, 100, 100));
+        assert!(!is_the_one_listed(VIEW2, path, 101, 100));
+        for other in [
+            r"C:\Windows\notepad.exe",
+            r"C:\msedgewebview2.exe\notepad.exe",
+            r"C:\not-msedgewebview2.exe",
+            "",
+        ] {
+            assert!(!is_the_one_listed(VIEW2, other, 99, 100), "{other}");
         }
     }
 }

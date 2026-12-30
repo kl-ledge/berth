@@ -9,7 +9,7 @@ import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
-import { BrokenTile, ExternalFrame } from "./ExternalFrame";
+import { ExternalFrame } from "./ExternalFrame";
 import { UnavailableTile } from "./Unavailable";
 import { WidgetBoundary } from "./WidgetBoundary";
 import "./widget.css";
@@ -124,22 +124,8 @@ function openMenu(id: number) {
   };
 }
 
-/** What {@link Widget} draws. */
-interface WidgetInTile {
-  id: number;
-  manifest: WidgetManifest<unknown>;
-  snapshot: Snapshot;
-  size: WidgetSize;
-  now: Date;
-}
-
-/**
- * Hosts an external view in its frame; else runs the manifest's `select` and renders its
- * component, so that both fall under the boundary above.
- */
-function Widget({ id, manifest, snapshot, size, now }: WidgetInTile) {
-  const external = externalIn(snapshot, manifest.kind);
-  if (external) return <ExternalFrame id={id} widget={external} size={renderSize(manifest.sizes, size)} now={now} />;
+/** Runs the manifest's `select` and renders its component, so that both fall under the boundary above. */
+function Widget({ manifest, snapshot, size, now }: { manifest: WidgetManifest<unknown>; snapshot: Snapshot; size: WidgetSize; now: Date }) {
   return <manifest.Component size={renderSize(manifest.sizes, size)} data={manifest.select(snapshot)} now={now} />;
 }
 
@@ -165,7 +151,8 @@ export function WidgetWindow({ id, born }: { id: number; born?: Born | null | un
   const birth = useBirth(id, born, tile !== undefined);
   if (!snapshot || !surface || !tile) return null;
   const manifest = manifestIn(snapshot, tile.kind);
-  const broken = manifest ? undefined : externalIn(snapshot, tile.kind);
+  const external = externalIn(snapshot, tile.kind);
+  const unavailable = <UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />;
   // Zoom scales the margins with the tile, as the window itself is sized; the glass
   // radius undoes it, since DWM's corner does not follow the widget scale.
   const pct = snapshot.settings.widgetPct;
@@ -189,17 +176,17 @@ export function WidgetWindow({ id, born }: { id: number; born?: Born | null | un
     >
       <div className="berth-tile-place" style={place}>
         <WidgetActionsContext.Provider value={actions}>
-          {manifest ? (
-            <WidgetBoundary
-              key={tile.kind}
-              fallback={<UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />}
-            >
-              <Widget id={id} manifest={manifest} snapshot={snapshot} size={tile.size} now={now} />
+          {external || manifest ? (
+            <WidgetBoundary key={tile.kind} fallback={unavailable}>
+              {/* The same element with its folder in error or not: it sees its frame out. */}
+              {external ? (
+                <ExternalFrame id={id} widget={external} size={renderSize(external.sizes, tile.size)} now={now} />
+              ) : (
+                manifest && <Widget manifest={manifest} snapshot={snapshot} size={tile.size} now={now} />
+              )}
             </WidgetBoundary>
-          ) : broken ? (
-            <BrokenTile widget={broken} size={tile.size} />
           ) : (
-            <UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />
+            unavailable
           )}
         </WidgetActionsContext.Provider>
       </div>

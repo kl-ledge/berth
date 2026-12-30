@@ -4,7 +4,8 @@
 //! (trial of 2026-12-30, `docs/recette/`). WebView2 lists the processes of an environment
 //! with the frames each one runs; only a renderer that runs nothing but the widget's frames
 //! is ended ([`berth_core::external::frames::only_of`]), never one that hosts a page of
-//! Berth.
+//! Berth. An id may have passed to another process since the list: the process is checked again
+//! once open ([`berth_core::external::frames::is_the_one_listed`]).
 //! Source: <https://learn.microsoft.com/microsoft-edge/webview2/reference/win32/icorewebview2environment13>,
 //! <https://learn.microsoft.com/microsoft-edge/webview2/reference/win32/icorewebview2processextendedinfo>
 
@@ -12,7 +13,7 @@ use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::thread;
 
-use berth_core::external::frames::only_of;
+use berth_core::external::frames::{is_the_one_listed, only_of};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2Controller, ICoreWebView2Environment13, ICoreWebView2FrameInfo,
     ICoreWebView2FrameInfo2, ICoreWebView2ProcessExtendedInfo,
@@ -22,16 +23,33 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
 use webview2_com::{take_pwstr, GetProcessExtendedInfosCompletedHandler};
 use windows::core::{Interface, BOOL, PWSTR};
 use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0};
+use windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
 use windows::Win32::System::Threading::{
-    OpenProcess, TerminateProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+    OpenProcess, TerminateProcess, WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION,
+    PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
 };
+
+use crate::process::{creation_time, opened_image_path};
 
 /// Longest wait for an ended process to be gone, in milliseconds.
 const GONE_WITHIN_MS: u32 = 2_000;
+/// The executable of every process of WebView2.
+const IMAGE: &str = "msedgewebview2.exe";
+
+/// What became of the processes chosen to be ended.
+#[derive(Debug, Default)]
+pub struct Stopped {
+    /// How many are gone.
+    pub gone: u32,
+    /// How many were left alone: their id had passed to another process.
+    pub spared: u32,
+    /// Why the others were not ended.
+    pub failures: Vec<io::Error>,
+}
 
 /// Ends the renderer processes whose frames all belong to the widget served at `origin`
-/// (scheme and host, without a final slash), then calls `done` with how many are gone, on a
-/// thread of its own or on the caller's.
+/// (scheme and host, without a final slash), then calls `done` with what became of them, on a
+/// thread of its own or on the caller's. One that resists does not keep the others.
 ///
 /// Call it on the thread that owns the view of `controller`, while the widget's frame is
 /// still in its page: a process without a frame cannot be told from another, and is left
@@ -45,23 +63,28 @@ const GONE_WITHIN_MS: u32 = 2_000;
 pub fn stop_frame_process(
     controller: &ICoreWebView2Controller,
     origin: &str,
-    done: impl FnOnce(io::Result<u32>) + Send + 'static,
+    done: impl FnOnce(io::Result<Stopped>) + Send + 'static,
 ) -> io::Result<()> {
     let origin = origin.to_owned();
+    let asked_at = now();
     let answered = GetProcessExtendedInfosCompletedHandler::create(Box::new(
         move |asked: windows::core::Result<()>, processes| {
-            let ended = asked
-                .and_then(|()| processes.map_or(Ok(Vec::new()), |all| renderers_of(&all, &origin)))
-                .map_err(io::Error::from)
-                .and_then(|pids| pids.into_iter().map(end).collect::<io::Result<Vec<_>>>());
-            match ended {
-                Ok(ended) if !ended.is_empty() => {
+            let chosen = asked
+                .and_then(|()| processes.map_or(Ok(Vec::new()), |all| renderers_of(&all, &origin)));
+            match chosen {
+                Ok(pids) if !pids.is_empty() => {
+                    let (ended, stopped) = end_all(&pids, IMAGE, asked_at);
                     // Off this thread, which is the main one. Without a thread, `done` is dropped.
                     let _ = thread::Builder::new()
                         .name("berth-shell-view-end".into())
-                        .spawn(move || done(Ok(gone(&ended))));
+                        .spawn(move || {
+                            done(Ok(Stopped {
+                                gone: gone(&ended),
+                                ..stopped
+                            }))
+                        });
                 }
-                ended => done(ended.map(|_| 0)),
+                chosen => done(chosen.map(|_| Stopped::default()).map_err(io::Error::from)),
             }
             Ok(())
         },
@@ -144,16 +167,42 @@ fn sources(frame: ICoreWebView2FrameInfo) -> windows::core::Result<Vec<String>> 
     Ok(sources)
 }
 
-/// Asks Windows to end process `pid`, and keeps it open to see it go.
-fn end(pid: u32) -> io::Result<OwnedHandle> {
-    // SAFETY: plain calls; the handle is owned by `process` and closed once. The id is the
-    // one WebView2 just gave, whose browser process still holds the process open.
-    unsafe {
-        let handle = OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, false, pid)?;
-        let process = OwnedHandle::from_raw_handle(handle.0);
-        TerminateProcess(handle, 1)?;
-        Ok(process)
+/// Asks Windows to end each of `pids`, listed after `asked_at` as processes of the executable
+/// `image`. Returns those ended, still open to see them go, and what became of the others.
+fn end_all(pids: &[u32], image: &str, asked_at: u64) -> (Vec<OwnedHandle>, Stopped) {
+    let (mut ended, mut stopped) = (Vec::new(), Stopped::default());
+    for &pid in pids {
+        match end(pid, image, asked_at) {
+            Ok(Some(process)) => ended.push(process),
+            Ok(None) => stopped.spared += 1,
+            Err(e) => stopped.failures.push(e),
+        }
     }
+    (ended, stopped)
+}
+
+/// Asks Windows to end process `pid` if it still is the one listed; `None` when it is not.
+fn end(pid: u32, image: &str, asked_at: u64) -> io::Result<Option<OwnedHandle>> {
+    let rights = PROCESS_TERMINATE | PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION;
+    // SAFETY: a plain call; the handle is owned by `process` alone, which closes it once.
+    let process = unsafe { OwnedHandle::from_raw_handle(OpenProcess(rights, false, pid)?.0) };
+    let handle = HANDLE(process.as_raw_handle());
+    // The id may have passed to another process since the list. From here on the handle names
+    // one process whatever happens to its id, so what is checked is what is ended.
+    let path = opened_image_path(handle).ok_or_else(|| io::Error::other("no image path"))?;
+    if !is_the_one_listed(image, &path, creation_time(handle)?, asked_at) {
+        return Ok(None);
+    }
+    // SAFETY: a live handle opened with the right to terminate.
+    unsafe { TerminateProcess(handle, 1)? };
+    Ok(Some(process))
+}
+
+/// The time now, on the clock and in the unit of [`creation_time`].
+fn now() -> u64 {
+    // SAFETY: a call without arguments.
+    let now = unsafe { GetSystemTimeAsFileTime() };
+    (u64::from(now.dwHighDateTime) << 32) | u64::from(now.dwLowDateTime)
 }
 
 /// How many of `ended` are gone, after waiting for each.
@@ -170,17 +219,39 @@ fn gone(ended: &[OwnedHandle]) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process::{Child, Command, Stdio};
+
+    /// A process that waits until it is ended.
+    fn waiting() -> Child {
+        Command::new("cmd")
+            .args(["/C", "pause"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap()
+    }
+
+    /// The idle process, which `OpenProcess` refuses.
+    const NOBODY: u32 = 0;
 
     #[test]
-    fn an_ended_process_is_gone() {
-        let mut child = std::process::Command::new("cmd")
-            .args(["/C", "pause"])
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::null())
-            .spawn()
-            .unwrap();
-        let ended = end(child.id()).unwrap();
-        assert_eq!(gone(&[ended]), 1);
+    fn a_process_that_cannot_be_opened_does_not_keep_the_next_one() {
+        let mut child = waiting();
+        let (ended, stopped) = end_all(&[NOBODY, child.id()], "cmd.exe", u64::MAX);
+        assert_eq!((gone(&ended), stopped.failures.len()), (1, 1));
         assert!(!child.wait().unwrap().success());
+    }
+
+    #[test]
+    fn a_process_that_is_not_the_one_listed_is_spared() {
+        let mut child = waiting();
+        let started = creation_time(HANDLE(child.as_raw_handle())).unwrap();
+        for (image, asked_at) in [(IMAGE, u64::MAX), ("cmd.exe", started)] {
+            let (ended, stopped) = end_all(&[child.id()], image, asked_at);
+            assert_eq!((ended.len(), stopped.spared), (0, 1));
+            assert!(child.try_wait().unwrap().is_none());
+        }
+        child.kill().unwrap();
+        child.wait().unwrap();
     }
 }

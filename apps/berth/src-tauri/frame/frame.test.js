@@ -60,10 +60,10 @@ test("a render reaches the view with the state, the tokens and the bare mark", a
 
 test("a message from another window is ignored", () => {
   start();
-  receive({ type: "ping" }, null);
+  receive({ type: "ping", n: 7 }, null);
   expect(sent("pong")).toEqual([]);
-  receive({ type: "ping" });
-  expect(sent("pong")).toHaveLength(1);
+  receive({ type: "ping", n: 7 });
+  expect(sent("pong")).toEqual([{ type: "pong", n: 7 }]);
 });
 
 test.each([

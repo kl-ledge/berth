@@ -7,22 +7,31 @@ export interface FrameLife {
   /** Counts the frames mounted so far; each is a new one. */
   attempt: number;
   /**
-   * `live`: the view is shown. `failed`: it said so, and is asked whether it still answers.
-   * `stopping`: it is stuck, its process is being ended. `ended`: its frame is gone.
+   * `live`: the view is shown. `checking`: shown too, while it is asked whether it answers,
+   * before a new one replaces it. `failed`: it said so, or its folder is in error; the card
+   * hides it while it is asked the same. `stopping`: it is stuck, its process is being ended.
+   * `ended`: its frame is gone.
    */
-  phase: "live" | "failed" | "stopping" | "ended";
+  phase: "live" | "checking" | "failed" | "stopping" | "ended";
   /** Whether a new frame was asked for while the old one had yet to end. */
   again: boolean;
 }
 
 /**
- * What happens to a view: it `failed`, `answered` a ping, got `stuck`; its process was
- * `stopped`; the person or a new revision asks to `reload` it.
+ * What happens to a view: it `failed`, `answered` a ping sent since its phase began, got
+ * `stuck`; its process was `stopped`; the person or a new revision asks to `reload` it; its
+ * folder is in error, so it has to `drop`.
  */
-export type FrameEvent = "failed" | "answered" | "stuck" | "stopped" | "reload";
+export type FrameEvent = "failed" | "answered" | "stuck" | "stopped" | "reload" | "drop";
 
-/** A first frame. */
-export const FIRST_LIFE: FrameLife = { attempt: 0, phase: "live", again: false };
+/**
+ * The life of a tile that opens.
+ * @param broken - Whether the widget's folder is in error: there is no frame then.
+ * @returns The first life.
+ */
+export function firstLife(broken: boolean): FrameLife {
+  return { attempt: 0, phase: broken ? "ended" : "live", again: false };
+}
 
 const fresh = (life: FrameLife): FrameLife => ({ attempt: life.attempt + 1, phase: "live", again: false });
 
@@ -40,12 +49,15 @@ export function nextLife(life: FrameLife, event: FrameEvent): FrameLife {
     case "failed":
       return life.phase === "live" ? { ...life, phase: "failed" } : life;
     case "answered":
-      return life.phase === "failed" ? end(life) : life;
+      return life.phase === "failed" || life.phase === "checking" ? end(life) : life;
     case "stuck":
-      return life.phase === "live" || life.phase === "failed" ? { ...life, phase: "stopping" } : life;
+      return life.phase === "stopping" || life.phase === "ended" ? life : { ...life, phase: "stopping" };
     case "stopped":
       return life.phase === "stopping" ? end(life) : life;
     case "reload":
-      return life.phase === "live" || life.phase === "ended" ? fresh(life) : { ...life, again: true };
+      if (life.phase === "ended") return fresh(life);
+      return { ...life, phase: life.phase === "live" ? "checking" : life.phase, again: true };
+    case "drop":
+      return { ...life, phase: life.phase === "live" || life.phase === "checking" ? "failed" : life.phase, again: false };
   }
 }

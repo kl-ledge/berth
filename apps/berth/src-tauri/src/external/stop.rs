@@ -6,6 +6,7 @@
 use std::time::Duration;
 
 use berth_core::layout::InstanceId;
+use berth_shell::Stopped;
 use tauri::{AppHandle, Manager, WebviewWindow};
 use tokio::sync::oneshot;
 
@@ -23,7 +24,7 @@ pub async fn stop(app: &AppHandle, window: &WebviewWindow, id: InstanceId) {
         return;
     };
     let outcome = match ended(window, serve::origin(&kind)).await {
-        Ok(count) => format!("{count} process ended"),
+        Ok(stopped) => describe(&stopped),
         Err(e) => format!("process not ended: {e}"),
     };
     log::line(&format!(
@@ -40,12 +41,24 @@ fn kind_of(app: &AppHandle, id: InstanceId) -> Option<String> {
     Some(tile.kind.as_str().to_owned())
 }
 
-/// How many processes that run the views of `origin` alone were ended.
-async fn ended(window: &WebviewWindow, origin: String) -> Result<u32, String> {
+/// `stopped` as a line of the log.
+fn describe(stopped: &Stopped) -> String {
+    let mut line = format!("{} process ended", stopped.gone);
+    if stopped.spared > 0 {
+        line += &format!(", {} spared (id reused)", stopped.spared);
+    }
+    for failure in &stopped.failures {
+        line += &format!(", one not ended: {failure}");
+    }
+    line
+}
+
+/// Ends the processes that run the views of `origin` alone, and waits for the answer.
+async fn ended(window: &WebviewWindow, origin: String) -> Result<Stopped, String> {
     let (done, answer) = oneshot::channel();
     window
         .with_webview(move |view| {
-            let tell = move |ended: std::io::Result<u32>| {
+            let tell = move |ended: std::io::Result<Stopped>| {
                 // The tile no longer waits.
                 let _ = done.send(ended);
             };
@@ -58,5 +71,25 @@ async fn ended(window: &WebviewWindow, origin: String) -> Result<u32, String> {
         Ok(Ok(ended)) => ended.map_err(|e| e.to_string()),
         Ok(Err(_)) => Err("WebView2 gave no answer".into()),
         Err(_) => Err("WebView2 took too long".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_log_tells_what_was_ended_and_what_was_not() {
+        let mut stopped = Stopped {
+            gone: 1,
+            ..Stopped::default()
+        };
+        assert_eq!(describe(&stopped), "1 process ended");
+        stopped.spared = 1;
+        stopped.failures.push(std::io::Error::other("refused"));
+        assert_eq!(
+            describe(&stopped),
+            "1 process ended, 1 spared (id reused), one not ended: refused"
+        );
     }
 }
