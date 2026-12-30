@@ -1,6 +1,6 @@
 # 0016 — Dock window previews
 
-Status: written. Measured on one screen only (see « To measure »). The two-window threshold is replaced by ADR 0022, which also shows the hovered window at its real size. Builds on ADR 0013 (the dock window spans its strip) and ADR 0015 (a dock on every screen).
+Status: written. Measured on one screen only (see « To measure »). The two-window threshold is replaced by ADR 0023, which also shows the hovered window at its real size. Builds on ADR 0013 (the dock window spans its strip) and ADR 0015 (a dock on every screen).
 
 ## Context
 

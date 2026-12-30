@@ -86,7 +86,7 @@ function Shot({ window, icon }: { window: WindowItem; icon: string | null | unde
  * it sinks back toward the dock when it leaves ({@link usePopupMotion}). A content of the
  * same hover (`session`) with other windows is measured as it stands and does not enter
  * again: no blink, no cascade (`data-refreshed`). The card under the pointer is told to
- * Rust, which shows that window at its real size meanwhile (ADR 0022).
+ * Rust, which shows that window at its real size meanwhile (ADR 0023).
  * @returns The panel of the latest content.
  */
 export function PreviewWindow() {

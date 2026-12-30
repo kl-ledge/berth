@@ -2,7 +2,7 @@
 //! ([`Thumbnail`]), drawn in an empty native window ([`Plate`]) laid over the others.
 //!
 //! The source is never moved, restored, raised or activated, and its pixels are never read.
-//! When a peek opens and goes is its caller's business (ADR 0022).
+//! When a peek opens and goes is its caller's business (ADR 0023).
 
 use std::io;
 

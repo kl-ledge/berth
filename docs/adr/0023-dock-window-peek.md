@@ -1,4 +1,4 @@
-# 0022: a window at its real size from its dock preview
+# 0023: a window at its real size from its dock preview
 
 Status: accepted (2026-12-30). Extends ADR 0016.
 

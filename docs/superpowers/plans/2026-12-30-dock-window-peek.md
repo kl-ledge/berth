@@ -60,4 +60,4 @@
 
 ### Task 4: documentation
 
-- [ ] ADR 0022, `AGENTS.md` next ADR number, the three READMEs, « Dock » of the desktop spec, a note in ADR 0016. Then `tools/check.sh`. Commit.
+- [ ] ADR 0023, `AGENTS.md` next ADR number, the three READMEs, « Dock » of the desktop spec, a note in ADR 0016. Then `tools/check.sh`. Commit.

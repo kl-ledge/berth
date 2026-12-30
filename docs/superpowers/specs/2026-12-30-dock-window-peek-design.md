@@ -40,7 +40,7 @@ Dans la barre des tâches de Windows, passer sur une petite preview affiche la f
 3. **Ordre des fenêtres** : l'image se place sous les docks, leurs plaques de verre et les barres. La glisser juste sous le panneau pourrait couvrir le dock ; juste sous le dock, cacher son verre.
 4. **Vue** : elle signale la carte survolée par son id. Rust tient l'état ; un id périmé est refusé.
 5. **Fin** : l'image disparaît avec le panneau (menu, glisser, dock caché, fenêtre source fermée). Après un clic, elle reste jusqu'à ce que la fenêtre soit devant, avec une durée maximale.
-6. **Documentation** : ADR 0022, et la section « Dock » de la spec du bureau.
+6. **Documentation** : ADR 0023, et la section « Dock » de la spec du bureau.
 
 Choix proposés : 250 ms sur la première carte avant l'affichage, pour ne rien déclencher en allant vers la croix ou en traversant le panneau ; ensuite, changement immédiat d'une carte à l'autre ; fondu court à l'apparition, absent si les animations sont coupées. Si Windows refuse l'image d'une fenêtre (application lancée en administrateur, par exemple), rien ne s'affiche en grand.
 

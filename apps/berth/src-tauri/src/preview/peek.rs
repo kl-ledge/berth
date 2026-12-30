@@ -1,4 +1,4 @@
-//! The window of the card under the pointer, shown at its real size and place (ADR 0022).
+//! The window of the card under the pointer, shown at its real size and place (ADR 0023).
 //!
 //! `berth_core::dock::PeekTracker` decides when; this module feeds it the card the view
 //! reports ([`hover`]) and the time, and holds the [`Peek`] on the screen. The panel's
