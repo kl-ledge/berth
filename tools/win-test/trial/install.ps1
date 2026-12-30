@@ -21,7 +21,7 @@ function Phase-Install {
   $from = "$Dest\cadeau"; Copy-Item "$PSScriptRoot\..\calm" $from -Recurse
   $manifest = [IO.File]::ReadAllText("$from\widget.json") -replace '"calm"', '"cadeau"' -replace '"Calme"', '"Cadeau"'
   [IO.File]::WriteAllText("$from\widget.json", $manifest); Compress-Archive "$from\*" "$Dest\cadeau.zip" -Force
-  Write-Settings $tiles; Start-Berth $true
+  Remove-Item $widgets -Recurse -Force; Write-Settings $tiles; Start-Berth $true
   if (-not (Wait-Until { try { @(Cdp list | ForEach-Object { $_ } | Where-Object url -match 'view=widget').Count -gt 0 } catch { $false } } 60)) { throw 'no tile' }
   Start-Sleep 6; Await-Tiles @()
 

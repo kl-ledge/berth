@@ -166,7 +166,8 @@ function Controls {
   $env:CDP_PORT = 9223
   try {
     [void](Wait-Until { try { @(Cdp list | ForEach-Object { $_ } | Where-Object url -like '*/edge').Count -gt 0 } catch { $false } } 20)
-    $results += Cdp popup '/edge$'; Start-Sleep 2
+    # (its address shows before its page is there)
+    Start-Sleep 3; $results += Cdp popup '/edge$'; Start-Sleep 2
   } finally { $env:CDP_PORT = $null; Stop-Process -Id $edge.Id -Force -ErrorAction SilentlyContinue }
   $reached = Reached
   foreach ($r in $results) { Note "control $($r.name): $($r.outcome)" }

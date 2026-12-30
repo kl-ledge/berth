@@ -25,7 +25,7 @@ $expected += 'forged-menu', 'forged-hover', 'forged-press', 'control-forged-menu
 $expected += 'real-right-click-120', 'real-right-click-80', 'real-right-click-button', 'calm-placed', 'calm-dragged', 'calm-resized'
 $expected += 'pill-calm', 'pill-hostile', 'pill-silent', 'control-pill-silent'
 $expected += 'hang-card-text', 'hang-no-debugger', 'control-hang-burns', 'hang-card', 'hang-others-live', 'hang-process-gone', 'hang-quiet', 'hang-only-one'
-$expected += 'hang-log', 'hang-others-answer', 'hang-berth-answers', 'reload-button', 'reload-revision', 'two-revision', 'two-reload'
+$expected += 'hang-log', 'hang-others-answer', 'hang-berth-answers', 'reload-button', 'reload-revision', 'two-revision', 'two-reload', 'two-late-stop', 'control-two-late-stop'
 $expected += 'install-settings-new', 'install-dialog-new', 'install-installed', 'install-dialog-again', 'install-cancelled', 'install-uninstalled'
 
 $failures = @()
@@ -61,6 +61,7 @@ try {
   Phase Phase-Card
   Phase Phase-Hang
   Phase Phase-Two
+  Phase Phase-Late
   Phase Phase-Install
 } catch {
   Note "stopped: $_ $($_.InvocationInfo.PositionMessage)"; $failures += "stopped: $_"
