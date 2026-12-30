@@ -450,6 +450,53 @@ export type UpdateView =
   | { state: "ready"; version: string }
   | { state: "failed" };
 
+/** One entry of a choice setting. */
+export interface ChoiceOption {
+  value: string;
+  /** French label shown. */
+  label: string;
+}
+
+/** One setting an installed widget declares: its type and default. */
+export type ExternalSetting = {
+  /** Key of the value. */
+  id: string;
+  /** French label shown in the settings. */
+  label: string;
+  /** Whether the tile's right click offers it too. */
+  menu: boolean;
+} & (
+  | { type: "text"; default: string }
+  | { type: "number"; default: number; min?: number; max?: number }
+  /** A day, as `YYYY-MM-DD`. */
+  | { type: "date"; default: string }
+  | { type: "toggle"; default: boolean }
+  | { type: "choice"; default: string; options: ChoiceOption[] }
+);
+
+/** An installed widget, or a folder that could not be read as one (mirror of the Rust `ExternalView`). */
+export interface ExternalWidget {
+  /** The folder's name, the widget's kind when `error` is `null`. */
+  id: string;
+  /** Name shown; the folder's name in error. */
+  name: string;
+  /** Empty in error. */
+  description: string;
+  version: string | null;
+  author: string | null;
+  /** SVG path on a 24 × 24 box. */
+  icon: string | null;
+  /** Empty in error. */
+  sizes: WidgetSize[];
+  settings: ExternalSetting[];
+  /** The value of every setting by its id, defaults filled in. */
+  values: Record<string, unknown>;
+  /** The French line saying why the folder is not a widget. */
+  error: string | null;
+  /** Changes when the folder's files do. */
+  revision: number;
+}
+
 /** Everything a view renders from. */
 export interface Snapshot {
   settings: SettingsView;
@@ -462,6 +509,8 @@ export interface Snapshot {
   search: SearchView;
   /** Per-widget data by kind; each widget owns the shape of its entry. */
   widgets: Record<string, unknown>;
+  /** Installed widgets, by name; folders in error last. */
+  external: ExternalWidget[];
   appVersion: string;
   update: UpdateView;
   /** The version « Voir » opens in the « Quoi de neuf » window, or `null` when no notes exist. */

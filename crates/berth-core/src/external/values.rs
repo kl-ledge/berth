@@ -12,7 +12,7 @@ const MAX_TEXT: usize = 500;
 pub type Values = BTreeMap<String, Value>;
 
 /// One setting a widget declares.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SettingSpec {
     /// Key of the value.
     pub id: String,
@@ -26,7 +26,7 @@ pub struct SettingSpec {
 }
 
 /// The type of a setting, with its default.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum SettingKind {
     /// Free text.

@@ -4,6 +4,7 @@
  */
 
 import { isBar } from "./barGuards";
+import { isExternalWidget } from "./externalGuards";
 import { isNullableString, isRecord } from "./guardBasics";
 import type {
   AccentPair,
@@ -292,6 +293,8 @@ export function isSnapshot(value: unknown): value is Snapshot {
     isSearch(value.search) &&
     isRecord(value.widgets) &&
     !Array.isArray(value.widgets) &&
+    Array.isArray(value.external) &&
+    value.external.every(isExternalWidget) &&
     typeof value.appVersion === "string" &&
     isUpdate(value.update) &&
     (value.whatsNew === null || typeof value.whatsNew === "string")

@@ -1,0 +1,155 @@
+use serde_json::{json, Value};
+
+use super::tests::{core_with, monitor};
+use super::*;
+use crate::external::{parse_manifest, Values};
+
+fn core() -> Core {
+    core_with(vec![monitor("a", 1920, 1080, 1.0, true)])
+}
+
+fn kind(id: &str) -> WidgetKind {
+    WidgetKind::parse(id).unwrap()
+}
+
+/// A good widget called `name`, with a toggle and a text setting.
+fn found(folder: &str, name: &str) -> Found {
+    let manifest = json!({
+        "id": folder, "name": name, "description": "D.", "sizes": ["large"],
+        "settings": [
+            { "id": "on", "label": "Actif", "type": "toggle", "default": false },
+            { "id": "title", "label": "Titre", "type": "text", "default": "Vacances" }
+        ]
+    });
+    Found {
+        folder: folder.into(),
+        manifest: parse_manifest(folder, manifest.to_string().as_bytes())
+            .map_err(|e| e.to_string()),
+        revision: 1,
+    }
+}
+
+fn broken(folder: &str) -> Found {
+    Found {
+        folder: folder.into(),
+        manifest: Err("widget.json n'est pas lisible.".into()),
+        revision: 2,
+    }
+}
+
+fn values(value: Value) -> Values {
+    serde_json::from_value(value).unwrap()
+}
+
+#[test]
+fn set_external_says_whether_the_list_changed() {
+    let mut core = core();
+    assert!(!core.set_external(Vec::new()));
+    assert!(core.set_external(vec![found("alpha", "A"), found("beta", "B")]));
+    assert!(!core.set_external(vec![found("beta", "B"), found("alpha", "A")]));
+    let mut touched = found("alpha", "A");
+    touched.revision = 3;
+    assert!(core.set_external(vec![touched, found("beta", "B")]));
+}
+
+#[test]
+fn widgets_are_listed_by_name_without_case_errors_last() {
+    let mut core = core();
+    core.set_external(vec![
+        broken("Zed"),
+        found("one", "zèbre"),
+        broken("abc"),
+        found("two", "Âne"),
+        found("three", "Beta"),
+        found("four", "alpha"),
+    ]);
+    let ids: Vec<_> = core.snapshot().external.into_iter().map(|w| w.id).collect();
+    assert_eq!(ids, ["four", "three", "one", "two", "abc", "Zed"]);
+}
+
+#[test]
+fn a_folder_in_error_is_listed_under_its_name() {
+    let mut core = core();
+    core.set_external(vec![broken("Mon Jeu")]);
+    let view = core.snapshot().external.remove(0);
+    assert_eq!(
+        (view.id.as_str(), view.name.as_str()),
+        ("Mon Jeu", "Mon Jeu")
+    );
+    assert_eq!(
+        view.error.as_deref(),
+        Some("widget.json n'est pas lisible.")
+    );
+    assert_eq!(view.revision, 2);
+    assert!(view.sizes.is_empty() && view.settings.is_empty() && view.values.is_empty());
+}
+
+#[test]
+fn an_error_keeps_the_tiles_and_the_stored_values() {
+    let mut core = core();
+    core.set_external(vec![found("alpha", "A")]);
+    core.add(kind("alpha"), Size::Large, None).unwrap();
+    core.set_external_value(&kind("alpha"), "on", json!(true))
+        .unwrap();
+    let before = core.settings().clone();
+
+    core.set_external(vec![broken("alpha")]);
+    assert_eq!(core.settings(), &before);
+    assert_eq!(core.snapshot().tiles.len(), 1);
+    assert!(core.snapshot().external[0].values.is_empty());
+
+    core.set_external(vec![found("alpha", "A")]);
+    assert_eq!(
+        core.snapshot().external[0].values,
+        values(json!({ "on": true, "title": "Vacances" }))
+    );
+}
+
+#[test]
+fn a_value_is_refused_or_stored() {
+    let mut core = core();
+    core.set_external(vec![found("alpha", "A"), broken("beta")]);
+    let before = core.settings().clone();
+    for (id, key, value, refusal) in [
+        ("gamma", "on", json!(true), Refusal::BadKind),
+        ("beta", "on", json!(true), Refusal::BadKind),
+        ("alpha", "off", json!(true), Refusal::BadValue),
+        ("alpha", "on", json!("yes"), Refusal::BadValue),
+    ] {
+        assert_eq!(
+            core.set_external_value(&kind(id), key, value),
+            Err(refusal),
+            "{id} {key}"
+        );
+    }
+    assert_eq!(core.settings(), &before);
+    assert_eq!(
+        core.set_external_value(&kind("alpha"), "title", json!("Ski")),
+        Ok(())
+    );
+    assert_eq!(
+        core.settings().external["alpha"],
+        values(json!({ "title": "Ski" }))
+    );
+}
+
+#[test]
+fn forgetting_drops_the_values_and_leaves_the_tiles() {
+    let mut core = core();
+    core.set_external(vec![found("alpha", "A")]);
+    core.add(kind("alpha"), Size::Large, None).unwrap();
+    core.set_external_value(&kind("alpha"), "on", json!(true))
+        .unwrap();
+    core.forget_external(&kind("alpha"));
+    assert!(core.settings().external.is_empty());
+    assert_eq!(core.settings().instances.len(), 1);
+}
+
+#[test]
+fn the_smallest_size_comes_from_the_manifest() {
+    let mut core = core();
+    core.set_external(vec![found("alpha", "A"), broken("beta")]);
+    assert_eq!(core.smallest_size(&kind("clock")), Size::Small);
+    assert_eq!(core.smallest_size(&kind("beta")), Size::Small);
+    assert_eq!(core.smallest_size(&kind("alpha")), Size::Large);
+}

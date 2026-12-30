@@ -38,7 +38,8 @@ use crate::SETTINGS_VERSION;
 /// - 18 → 19: which open apps each dock shows (`dockApps`, all of them);
 /// - 19 → 20: Hold among the file managers (`fileManager`, kind `hold`: a Berth that does not
 ///   know it leaves the file alone);
-/// - 20 → 21: the parts drawn without a background (`bare`, none).
+/// - 20 → 21: the parts drawn without a background (`bare`, none);
+/// - 21 → 22: the values of installed widgets' settings (`external`, none).
 ///
 /// # Errors
 ///
@@ -601,5 +602,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(s.last_seen_version.as_deref(), Some("0.18.0"));
+    }
+
+    #[test]
+    fn v21_document_has_no_external_values_and_keeps_the_rest() {
+        let v21 = serde_json::json!({"version":21,"glassPct":60,"widgetPct":120,"locked":true});
+        let s = migrate(v21.clone(), 21).unwrap();
+        assert_eq!(SETTINGS_VERSION, 22);
+        assert!(s.external.is_empty());
+        let mut expected = serde_json::from_value::<Settings>(v21).unwrap();
+        expected.version = 22;
+        assert_eq!(s, expected);
     }
 }

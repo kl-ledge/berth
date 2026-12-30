@@ -6,8 +6,9 @@
 
 use std::path::PathBuf;
 
-use berth_core::core::Core;
+use berth_core::core::{Core, Found};
 use berth_core::dock::{AppKey, DockEntry, RunningApp, RunningWindow};
+use berth_core::external::parse_manifest;
 use berth_core::layout::{MonitorId, MonitorInfo, Rect, WidgetKind};
 use berth_core::settings::Settings;
 
@@ -21,6 +22,30 @@ fn pinned(key: &str, name: &str, target: &str) -> DockEntry {
         name: name.into(),
         target: target.into(),
     }
+}
+
+/// An installed widget with one setting of each type, and a folder that could not be read.
+fn installed() -> Vec<Found> {
+    let manifest = br#"{
+        "id": "countdown", "name": "Compte \u00e0 rebours",
+        "description": "Les jours qui restent avant une date.",
+        "version": "1.0.0", "author": "Camille", "icon": "M4 4h16v16H4z",
+        "sizes": ["small", "wide"],
+        "settings": [
+            { "id": "title", "label": "Titre", "type": "text", "default": "Vacances" },
+            { "id": "day", "label": "Date", "type": "date", "default": "2027-02-13" },
+            { "id": "warn", "label": "Alerte", "type": "number", "default": 7, "min": 0 },
+            { "id": "weekends", "label": "Week-ends", "type": "toggle", "default": true, "menu": true },
+            { "id": "unit", "label": "Unit\u00e9", "type": "choice", "default": "days",
+              "options": [{ "value": "days", "label": "Jours" }, { "value": "weeks", "label": "Semaines" }] }
+        ]
+    }"#;
+    let found = |folder: &str, bytes: &[u8], revision| Found {
+        folder: folder.into(),
+        manifest: parse_manifest(folder, bytes).map_err(|error| error.to_string()),
+        revision,
+    };
+    vec![found("Brouillon", b"{", 1), found("countdown", manifest, 2)]
 }
 
 /// First-run settings, plus a dock of two pinned apps split by a separator and
@@ -77,6 +102,7 @@ fn snapshot_matches_fixture() {
         prompt: false,
     }]);
     core.set_active_key(Some(terminal));
+    core.set_external(installed());
     let got = serde_json::to_string_pretty(&core.snapshot()).unwrap() + "\n";
     let path = fixture_path();
 

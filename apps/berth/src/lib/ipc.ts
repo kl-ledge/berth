@@ -20,7 +20,7 @@ import type {
 } from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
-export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind" | "emptyProgram" | "filesSlot" | "badColour";
+export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind" | "emptyProgram" | "filesSlot" | "badColour" | "badValue";
 
 /** Why a place search failed: the request or its answer did not go through. */
 export type SearchError = "offline";

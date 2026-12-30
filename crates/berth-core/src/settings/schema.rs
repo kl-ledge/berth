@@ -2,12 +2,15 @@
 //!
 //! Disk access lives in `store`; this module is pure data.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::aircraft::AircraftSettings;
 use crate::appearance::accent::{parse_hex, AccentChoice};
 use crate::bar::TrayKey;
 use crate::dock::{default_dock, DockApps, DockEntry, DockScreens};
+use crate::external::Values;
 use crate::files::FileManager;
 use crate::layout::{Cell, Instance, InstanceId, MonitorId, Size, WidgetKind};
 use crate::lol::LolSettings;
@@ -265,6 +268,8 @@ pub struct Settings {
     pub bar_widgets: Vec<WidgetKind>,
     /// The newest version whose « Quoi de neuf » was shown or skipped; `None` for a file written before schema 18.
     pub last_seen_version: Option<String>,
+    /// Setting values of installed widgets, by widget id; kept while a widget is in error.
+    pub external: BTreeMap<String, Values>,
 }
 
 impl Default for Settings {
@@ -301,6 +306,7 @@ impl Default for Settings {
             mercedes: MercedesSettings::default(),
             bar_widgets: Vec::new(),
             last_seen_version: None,
+            external: BTreeMap::new(),
         }
     }
 }

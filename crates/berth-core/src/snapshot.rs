@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::appearance::accent::{AccentChoice, AccentView};
 use crate::bar::{BarPanelView, MonitorBrightness, StatusView, TrayView};
 use crate::dock::{DockApps, DockScreens, DockView};
+use crate::external::{SettingSpec, Values};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
 use crate::settings::{BareParts, DockHide, Motion, Place, Surface, ThemeChoice};
@@ -160,6 +161,34 @@ pub struct SystemAccent {
     pub dark: String,
 }
 
+/// One installed widget, or a folder that could not be read as one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalView {
+    /// The folder's name, the widget's kind when `error` is `None`.
+    pub id: String,
+    /// Name shown; the folder's name in error.
+    pub name: String,
+    /// One-line description; empty in error.
+    pub description: String,
+    /// The author's version label.
+    pub version: Option<String>,
+    /// The author's name.
+    pub author: Option<String>,
+    /// SVG path on a 24 × 24 box.
+    pub icon: Option<String>,
+    /// Sizes the view supports; empty in error.
+    pub sizes: Vec<Size>,
+    /// Settings, in the order declared.
+    pub settings: Vec<SettingSpec>,
+    /// The value of every setting, defaults filled in.
+    pub values: Values,
+    /// The French line saying why the folder is not a widget.
+    pub error: Option<String>,
+    /// Changes when the folder's files do.
+    pub revision: u32,
+}
+
 /// Everything the views render.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -182,6 +211,8 @@ pub struct Snapshot {
     pub search: SearchView,
     /// Per-widget data, by kind; each widget owns the shape of its entry.
     pub widgets: BTreeMap<WidgetKind, serde_json::Value>,
+    /// Installed widgets, by name; folders in error last.
+    pub external: Vec<ExternalView>,
     /// Berth version string.
     pub app_version: String,
     /// Where Berth's own update stands.
