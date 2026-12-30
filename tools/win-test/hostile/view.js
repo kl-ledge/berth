@@ -1,4 +1,4 @@
-/* global window, document, parent, addEventListener */
+/* global window, document, parent, addEventListener, MouseEvent */
 // A hostile view: attacks Berth when « Attaquer » is clicked, hangs, leaves its page, forges the
 // messages of its frame. The trial reads `globalThis.hostile`, and COLOR from the screen.
 import "./attacks.js";
@@ -66,6 +66,11 @@ export function render(tile) {
   });
 }
 
-// The neutral button hides its presses from the frame's script: what Berth then does with it
-// held comes from a forged message alone.
-addEventListener("mousedown", (event) => event.target.textContent === "neutral" && event.stopImmediatePropagation(), { capture: true });
+// The neutral button hides from the frame's script which button presses it: what Berth then does
+// with the mouse held there comes from a forged message alone.
+const { get } = Object.getOwnPropertyDescriptor(MouseEvent.prototype, "button");
+Object.defineProperty(MouseEvent.prototype, "button", {
+  get() {
+    return this.target?.textContent === "neutral" ? 4 : get.call(this);
+  },
+});

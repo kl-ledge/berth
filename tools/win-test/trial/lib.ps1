@@ -161,9 +161,13 @@ function Await-Tiles($tiles) {
   $script:rested = @(Windows-Of berth | ForEach-Object Handle)
   if (-not $shown) { throw 'the tiles did not show' }
 }
+# The dialogs of the runner's Windows lie over the tiles, come late, and one opens another.
 function Close-Dialogs {
-  Windows-Of @(Get-Process | Where-Object Name -ne 'berth' | ForEach-Object Name) | Where-Object Class -eq '#32770' | ForEach-Object {
-    Note "dialog closed: $($_.Title)"; [void][W]::PostMessageW((Handle-Of $_), 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+  for ($i = 0; $i -lt 5; $i++) {
+    $dialogs = @(Windows-Of @(Get-Process | Where-Object Name -ne 'berth' | ForEach-Object Name) | Where-Object Class -eq '#32770')
+    if ($dialogs.Count -eq 0) { return }
+    foreach ($d in $dialogs) { Note "dialog closed: $($d.Title)"; [void][W]::PostMessageW((Handle-Of $d), 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
+    Start-Sleep 2
   }
 }
 function Log-Lines($pattern) { @(Get-Content $log -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match $pattern }) }

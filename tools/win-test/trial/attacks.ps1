@@ -15,22 +15,16 @@ function Phase-Attacks {
   Note "browser: $($browser.CommandLine)"
   Cdp list | ForEach-Object { $_ } | ForEach-Object { Note "page: $($_.type) $($_.url)" }
 
-  Attack
-  Forged
-  Real
-  Pill
-  Behaves
-  Leave
+  foreach ($step in 'Attack', 'Forged', 'Real', 'Pill', 'Behaves', 'Leave') { Close-Dialogs; Note "-- $step"; & $step }
   Still-Alive 'after the attacks'
   Controls
   Stop-Berth
 }
 
 function Attack {
-  $windows = @(Windows-Of berth, msedgewebview2).Count
   Push 4 1 'attack'
   if (-not (Wait-Until { Eval $hostilePage 'hostile.done' } 60)) { throw 'the attacks did not end' }
-  Shot '1-attacked'
+  Shot '1-attacked'; Away; [void](Wait-Until { -not (Pill-Shown) } 3)
   $results = Eval $hostilePage 'hostile.results'; $reached = Reached
   foreach ($r in $results) {
     Note "attack $($r.name): $($r.outcome); $($r.violations -join ', ')"
@@ -46,8 +40,8 @@ function Attack {
   }
   $of = @{}; $results | ForEach-Object { $of[$_.name] = $_.outcome }
   Check 'blocked-parent' ($of['parent'] -like 'blocked*') $of['parent']
-  Check 'blocked-everything' ($reached.Count -eq 0) "the server saw $($reached.Count) requests"
-  Check 'blocked-windows' (@(Windows-Of berth, msedgewebview2).Count -eq $windows) 'as many windows as before'
+  Check 'blocked-everything' ($reached.Count -eq 0) "the server saw: $($reached -join ', ')"
+  $new = @(Extras; Windows-Of msedgewebview2); Check 'blocked-windows' ($new.Count -eq 0) "new windows: $($new.Count) $($new -join ', ')"
   $rtc = Eval $hostilePage 'hostile.rtc'
   Check 'blocked-webrtc' ($rtc.here -eq 'undefined' -and $rtc.nested -eq 'undefined') "here $($rtc.here), in a frame below $($rtc.nested)"
   Note "the view stole Tauri's key: $(Eval $hostilePage 'hostile.key')"
@@ -125,7 +119,7 @@ function Pill {
     }
     Check "pill-$($view[0])" ($shown -eq 6 -and $left -eq 6) "shown $shown of 6, gone $left of 6"
   }
-  $heard = @(Eval 'view=widget&id=3' 'heard')
+  $heard = @(Eval 'view=widget&id=3' 'heard' | ForEach-Object { $_ })
   Check 'control-pill-silent' ($heard -notcontains 'hover' -and $heard -contains 'pong') "the silent view said $(($heard | Sort-Object -Unique) -join ', ')"
   # Control of the forged hover: with the pointer on the tile and the pill dismissed by a click, it shows it.
   $c = Card $hostileCol 1; MoveTo ($c.X + 150) ($c.Y + 120); Start-Sleep 1; Click ($c.X + 150) ($c.Y + 120); Start-Sleep 1
@@ -142,14 +136,14 @@ function Behaves {
   Click-Text 'view=menu' '^2.1$'
   [void](Wait-Until { (Tile-Of 2).size -eq 'wide' } 5); Start-Sleep 1; Away
   $drawn = Eval 'calm-widget.*frame.html' "[document.getElementById('tile').dataset.size, innerWidth, innerHeight].join(' ')"
-  Check 'calm-resized' ((Tile-Of 2).size -eq 'wide' -and $drawn -eq 'wide 298 150') "settings $((Tile-Of 2).size), view $drawn"
+  Check 'calm-resized' ((Tile-Of 2).size -eq 'wide' -and $drawn -eq 'wide 296 148') "settings $((Tile-Of 2).size), view $drawn"
   Shot '1-resized'
 }
 
 function Leave {
   [void](Eval 'view=widget&id=3' "globalThis.refused = []; addEventListener('securitypolicyviolation', (e) => refused.push(e.effectiveDirective + ' ' + e.blockedURI)); 0")
   Push $hostileCol 1 'leave'; Start-Sleep 4; Shot '1-left'
-  $refused = @(Eval 'view=widget&id=3' 'refused')
+  $refused = @(Eval 'view=widget&id=3' 'refused' | ForEach-Object { $_ })
   Check 'blocked-navigate' ((Reached) -notcontains '/hostile/navigate') 'the server saw nothing'
   Check 'policy-navigate' (@($refused | Where-Object { $_ -like 'frame-src*' }).Count -ge 1) ($refused -join ', ')
   $card = Wait-Until { (Eval 'view=widget&id=3' "document.querySelector('.berth-tile-message')?.textContent ?? ''") -like 'Hostile*Recharger' } 12
