@@ -18,7 +18,8 @@ Un projet personnel, pour le plaisir de le construire : remplacer la barre des t
 
 - Les vrais menus de l'application active dans la barre (Fichier, Édition…).
 - Tuiles de fenêtres, bureaux virtuels maison.
-- Moteur de thèmes, widgets installés sans recompiler Berth.
+- Moteur de thèmes.
+- (Les widgets installés sans recompiler Berth, hors périmètre jusqu’au 2026-12-30, sont spécifiés dans [`2026-12-30-external-widgets-design.md`](2026-12-30-external-widgets-design.md) et l’ADR 0022.)
 - Remplacer explorer.exe : on masque seulement sa barre.
 - Tout lien avec Ledge : pas de widget Ledge, pas d'île, pas d'affichage propre à Ledge, pas de logos ni de bots Ledge (décision du propriétaire). Ledge Desktop n'y apparaît que comme n'importe quelle application installée.
 

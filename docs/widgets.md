@@ -2,7 +2,12 @@
 
 A widget is a folder of TypeScript in `packages/widgets/src/<id>/` and one line in the registry. A widget that needs live data also has a small Rust source in `apps/berth/src-tauri/src/sources/`. You never touch `berth-core`, the snapshot, or the settings code.
 
-Widgets ship with Berth's source: fork the repository or open a pull request, then rebuild. Installing a widget into an already compiled Berth is not supported.
+This guide is about the widgets that ship with Berth: fork the repository or open a pull request, then rebuild.
+
+## Built in or external?
+
+- **Built in** (this guide) if it serves most people: everybody gets it with Berth, it can read the system or the network through a Rust source, and its code is reviewed.
+- **External** otherwise: a folder of two text files that anyone installs into an already compiled Berth, without a pull request. See [external-widgets.md](external-widgets.md) (in French, written for the people who make them), [ADR 0022](adr/0022-external-widgets.md), and the example in [`examples/widgets/`](../examples/widgets). For now it has no data source: no program, no web call, no secret.
 
 ## Quick start
 

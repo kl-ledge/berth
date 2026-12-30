@@ -1,6 +1,6 @@
 # 0022: external widgets
 
-Status: accepted (2026-12-30). Nothing is built yet beyond the lot 0 trial.
+Status: accepted (2026-12-30). Lot 1 (folder, view, settings, gallery, installation) is built; programs, web calls, secrets and consent are not.
 
 ## Context
 
@@ -13,12 +13,20 @@ Widgets that serve one person had to ship to everyone (ADR 0010: "Widgets ship w
 - Each widget is served from its own address, `http://berth-widget.<id>-widget.localhost`, so that it has its own process, shared by the tiles of that widget only. The tile's page allows `http:` frames in its static policy and narrows its `frame-src` to that address before the frame exists.
 - The policy of a view allows its own scripts, styles, fonts and images, and `data:` images; `connect-src`, `frame-src`, `form-action` and `base-uri` are `'none'`. A script in all frames removes WebRTC, which no policy covers.
 - A view that misses five pings, one a second, is replaced by an error card. This catches a blocked view, not one that answers while it burns processor or memory.
-- The program runs outside any sandbox, with the person's rights, only after their consent.
+- The program runs outside any sandbox, with the person's rights, only after their consent. Until it is built, a manifest that declares `program`, `web` or a `secret` setting is refused.
 - Widgets that ship with Berth keep the contract of ADR 0010. League of Legends stays one of them for now.
+
+## Decisions made while building (lot 1)
+
+- **One address per widget**, as above: it is what lets a stuck view's process be told apart from Berth's and from other widgets'.
+- **A stuck view's process is ended.** Removing the frame leaves it on the processor. WebView2 lists its processes with their frames (`ICoreWebView2Environment13`, runtime 120 or later); only a renderer whose frames all belong to that widget, one of them in the asking tile's page, is ended, after checking that its id has not passed to another process. The tile keeps its frame until the view answers or the process is gone, since the process is found by its frame. Only « Recharger » or a change of the widget's files loads the view again.
+- **Gestures are checked against the real mouse.** The tile acts on an announced press only if Windows sees that button down and the pointer over the tile; on a right click only if such a press was accepted less than two seconds earlier; on the pointer entering only if it is over the tile. Leaving is believed.
+- **A CI trial on a real Berth** (job `external-frame` in `ci-windows.yml`, `tools/win-test/external-trial.ps1`): a hostile widget attacks a debug build on a GitHub runner, each check with its control. It takes the mouse, replaces the debug settings and kills Berth, so it never runs on somebody's PC. What it cannot show is left to the owner's release: real glass, screens at 125 and 150 %, several screens.
 
 ## Consequences
 
 - wry injects Tauri's `invoke` and its key into every frame, and a view can read that key. The barrier is that WebView2 does not hand a frame's messages to the page's handler, and that the policy blocks the custom protocol. Read in the source, not tested: a sandboxed frame's `null` origin fails Tauri's parsing, and a widget's own address is not local to Tauri's access rules (plain `berth-widget.localhost` would be). It must be tested again when Tauri, wry or WebView2 change.
-- A hung view keeps using a processor core until its process is stopped; lot 1 must stop it.
-- A view can forge the presses and right clicks its frame relays; lot 1 must check them against the real pointer.
+- A hung view uses a processor core for the few seconds before Berth stops it. A view that answers pings while burning processor or memory is not caught.
+- A view can still announce a gesture while the person really makes it over the tile; it gains nothing it could not get from that gesture.
+- The sandbox is held twice, by the iframe's attribute and the policy's `sandbox`: the trial stays green when only the attribute is removed, which a unit test guards.
 - Evidence: [the trial's report](../recette/2026-12-30-external-widget-frame.md).

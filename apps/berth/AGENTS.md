@@ -23,6 +23,8 @@ Network stays in `weather_http.rs`, `aircraft_http.rs`, `mercedes_http.rs`, `mer
 
 A debug build's identifier is `dev.berth.app.dev` (`startup::identifier`). Do not point a debug run at the installed app's settings, WebView2 profile, or Run value.
 
+External widgets (ADR 0022) are in `src-tauri/src/external/`: `scan` (the widgets folder), `serve` (the `berth-widget` protocol, its policy on every answer), `limit`, `watch`, `gesture`, `stop` (a stuck view's process), `archive`, `folders`, `install`. `src-tauri/frame/` is the page a view runs in (`frame.html`, `frame.js`, its styles and fonts; tested by Vitest), compiled into the binary; `src/views/widget/FrameHost.tsx` is the other half of its protocol. The widgets are strangers' code: change none of this without the CI job `external-frame` (`tools/win-test/external-trial.ps1`), which is never run on a developer's own PC. A change to the message protocol or to what a view may do also changes `docs/external-widgets.md`.
+
 ## React (`src`)
 
 The view renders the snapshot from `useSnapshot` and sends intents. It does not keep a copy of layout, settings, or playback as the source of truth. Local UI that Rust does not own is fine: the music bar advancing between snapshots, a search box before the debounced intent.

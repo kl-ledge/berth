@@ -6,7 +6,7 @@ A widget asks the host through `WidgetActionsContext` (`actions.ts`): open the W
 
 ## Add a widget
 
-The contributor guide is `docs/widgets.md`; `pnpm new-widget <id> [--source]` creates the skeleton.
+This is for widgets that ship with Berth; external ones (`docs/external-widgets.md`) are not in this package. The contributor guide is `docs/widgets.md`; `pnpm new-widget <id> [--source]` creates the skeleton.
 
 1. Create `src/<id>/` with `manifest.ts`, the component, and tests. Follow `clock/` (no data) or `system/` (data from a Rust source).
 2. Add one `entry(...)` line (and its import) in `src/registry.ts`. Registration is that line.

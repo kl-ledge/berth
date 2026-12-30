@@ -1,0 +1,295 @@
+# Faire un widget pour Berth
+
+Un widget est un dossier qui contient deux fichiers texte : `widget.json`, qui le décrit, et `view.js`, qui le dessine. Aucun outil, aucune compilation, rien à changer dans Berth. Cette page suffit pour en écrire un, seul ou avec une IA à qui vous la donnez (« fais-moi un widget qui… »).
+
+## Le dossier
+
+```
+%APPDATA%\Berth\widgets\<id>\
+  widget.json     obligatoire
+  view.js         obligatoire, un module JavaScript (ES)
+  …               facultatifs : d’autres modules .js, des feuilles .css, des images, des polices
+```
+
+`%APPDATA%\Berth\widgets` se colle dans la barre d’adresse de l’Explorateur. Dans Berth : Réglages, page Widgets, « Ouvrir le dossier ».
+
+Le nom du dossier est l’`id` du widget. Un dossier sans `widget.json` est ignoré, sans message. Berth ne surveille pas les fichiers dont le nom commence par un point (`.git`, fichiers temporaires d’un éditeur) : les modifier ne recharge rien.
+
+## widget.json
+
+```json
+{
+  "id": "mon-widget",
+  "name": "Mon widget",
+  "description": "Ce qu’il montre, en une ligne.",
+  "version": "1.0.0",
+  "author": "Votre nom",
+  "icon": "M4 4h16v16H4z",
+  "sizes": ["small", "wide", "large"],
+  "settings": []
+}
+```
+
+| Champ | | Règle |
+| --- | --- | --- |
+| `id` | obligatoire | 2 à 32 caractères : minuscules sans accent, chiffres, tirets ; commence par une lettre. Le même que le nom du dossier. Ni un widget de Berth (`aircraft`, `calendar`, `clock`, `ledge`, `ledge-missions`, `lol`, `mercedes`, `music`, `network`, `system`, `weather`), ni un nom réservé de Windows (`con`, `nul`, `com1`…). Ne le changez plus ensuite : les tuiles posées et les réglages le retiennent. |
+| `name` | obligatoire | Le nom affiché. |
+| `description` | obligatoire | Une ligne, affichée dans la galerie et les réglages. |
+| `sizes` | obligatoire | Une à trois tailles, sans répétition : `small`, `wide`, `large`. |
+| `settings` | facultatif | La liste des réglages, voir plus bas. |
+| `version`, `author` | facultatifs | Du texte. |
+| `icon` | facultatif | Un tracé SVG dans un carré de 24 × 24, dessiné en trait. Il commence par `M` majuscule et ne contient que les lettres de tracé `MmLlHhVvCcSsQqTtAaZz`, des chiffres, des espaces, `.`, `,` et `-`. Sinon Berth met une icône neutre. |
+| `format` | facultatif | La version de ce format : `1`. |
+
+Un champ inconnu est ignoré. Le fichier est en UTF-8, 64 Kio au plus, en JSON strict (ni commentaire, ni virgule en trop).
+
+## Les réglages
+
+Berth les affiche dans ses réglages (page Widgets, une section au nom du widget) et garde leurs valeurs. Vous n’écrivez aucun formulaire. Une valeur vaut pour toutes les tuiles du widget.
+
+```json
+"settings": [
+  { "id": "titre",  "label": "Titre",   "type": "text",   "default": "Vacances" },
+  { "id": "seuil",  "label": "Seuil",   "type": "number", "default": 10, "min": 0, "max": 100 },
+  { "id": "date",   "label": "Date",    "type": "date",   "default": "2027-02-13" },
+  { "id": "points", "label": "Points",  "type": "toggle", "default": true, "menu": true },
+  { "id": "unite",  "label": "Unité",   "type": "choice", "default": "j", "menu": true,
+    "options": [{ "value": "j", "label": "Jours" }, { "value": "s", "label": "Semaines" }] }
+]
+```
+
+| `type` | `default`, et valeur reçue par la vue | En plus |
+| --- | --- | --- |
+| `text` | texte, 500 caractères au plus (peut être vide) | |
+| `number` | nombre | `min` et `max`, facultatifs |
+| `date` | texte `AAAA-MM-JJ`, une date qui existe (jamais vide) | |
+| `toggle` | `true` ou `false` | |
+| `choice` | le `value` d’une des options | `options` : au moins une, chacune avec `value` et `label` non vides, `value` sans doublon |
+
+Chaque réglage a un `id` (commence par une minuscule ; puis lettres sans accent, chiffres, `_`, `-` ; 32 caractères au plus ; unique), un `label`, un `type` et un `default` valable. `"menu": true`, permis pour `toggle` et `choice` seulement, ajoute le réglage au clic droit de la tuile.
+
+Une seule entrée fausse et le widget est refusé.
+
+## view.js
+
+```js
+export function render(tile, { size, now, settings, data, send }) {
+  tile.textContent = settings.titre;
+}
+```
+
+Le module exporte `render`. Berth l’appelle à l’ouverture de la tuile, **à chaque minute**, et quand la taille, un réglage ou le thème change. `render` peut être `async`.
+
+- `tile` : l’élément à remplir. Vide au premier appel, il **garde son contenu** ensuite : redessinez tout (`tile.innerHTML = …`) ou mettez à jour, mais n’ajoutez pas à chaque appel.
+- `size` : `"small"`, `"wide"` ou `"large"`, toujours une des tailles déclarées.
+- `now` : un objet `Date`, l’heure actuelle. Servez-vous en pour l’heure et le jour, sans minuterie.
+- `settings` : un objet avec une valeur par réglage, `{ titre: "Vacances", points: true }`.
+- `data` et `send` : réservés aux widgets avec un programme, que cette version ne gère pas. `data` est un objet vide et `send` échoue toujours.
+
+### Les tailles
+
+| `size` | Tuile (à 100 %) | Place pour le contenu |
+| --- | --- | --- |
+| `small` | 142 × 150 | environ 112 × 120 |
+| `wide` | 298 × 150 | environ 268 × 120 |
+| `large` | 298 × 314 | environ 268 × 284 |
+
+`tile` couvre toute la carte, avec une marge intérieure de 14 px. Pour aller jusqu’aux bords (une image de fond), placez un élément en `position: absolute; inset: 0`. Rien ne défile : ce qui dépasse est coupé. Coupez les textes longs :
+
+```css
+overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+```
+
+L’utilisateur choisit la taille de tuile et une échelle de 75 à 150 % ; vous dessinez en pixels, Berth met à l’échelle.
+
+### L’apparence
+
+Berth dessine la carte (fond, bord, coins). La page de la vue est transparente : **ne donnez pas de fond à `html`, `body` ou `tile`**, et n’écrivez pas `color-scheme`. La police est Geist (400, 500, 600), 13 px, ligne de 20 px, couleur `--at-ink`.
+
+Prenez **toutes les couleurs** dans ces variables CSS : elles suivent le thème clair ou sombre, l’accent choisi et le mode « Sans fond ». `prefers-color-scheme` ne dit rien du thème de Berth.
+
+| Variable | Usage |
+| --- | --- |
+| `--at-ink`, `--at-ink2` | texte ; texte secondaire |
+| `--at-coral`, `--at-coral-ink` | l’accent ; le texte posé sur l’accent |
+| `--at-wash` | l’accent en voile, pour un survol ou une sélection |
+| `--at-line`, `--at-line2`, `--at-line3` | traits, du plus discret au plus marqué |
+| `--at-raise`, `--at-well` | un fond en relief (bouton) ; un fond en creux |
+| `--at-card`, `--at-field`, `--at-pane`, `--at-side`, `--at-bench` | les autres fonds de Berth |
+| `--at-warning-ink` | texte posé sur un fond d’avertissement |
+
+En mode « Sans fond », la tuile est posée directement sur le fond d’écran. Berth adapte les éléments qui portent ces classes : `berth-inset` (un encart à fond plein), `berth-track` (la piste d’une jauge), `berth-filled` (un élément rempli de l’accent), `berth-backdrop` (une image sous toute la tuile, alors masquée).
+
+Il n’y a aucun style tout fait : un `<button>` est celui du navigateur tant que vous ne le stylez pas.
+
+```css
+button { font: inherit; color: inherit; background: var(--at-raise); border: 0; border-radius: 8px; padding: 4px 10px; }
+```
+
+### Les clics
+
+**Seuls les `<button>` reçoivent les clics.** Partout ailleurs, appuyer déplace la tuile et le clic droit ouvre le menu de Berth. Un `div` cliquable, un lien, un `<input>` ou un `<select>` ne fonctionnent pas : pour saisir quelque chose, déclarez un réglage.
+
+Branchez l’action en JavaScript (`addEventListener` ou `.onclick = …`). Un attribut `onclick="…"` écrit dans le HTML est bloqué.
+
+Ce qui change au clic se garde **hors de `render`**, qui est rappelé chaque minute :
+
+```js
+let count = 0;
+
+export function render(tile) {
+  tile.innerHTML = `<button type="button"></button>`;
+  const button = tile.querySelector("button");
+  button.textContent = count;
+  button.addEventListener("click", () => (button.textContent = ++count));
+}
+```
+
+Cet état est propre à chaque tuile et disparaît quand la vue est rechargée ou que Berth redémarre : **rien ne peut être enregistré** par la vue (`localStorage`, `sessionStorage`, `indexedDB` et les cookies lèvent une erreur).
+
+### Les fichiers du dossier
+
+- Un autre module : `import { x } from "./outils.js";`. Des données : mettez-les dans un module `.js` (un `.json` ne se lit pas).
+- Une image, une feuille de style, une police : construisez l’adresse depuis `view.js`, car un chemin relatif écrit dans le HTML ou le CSS ne mène pas à votre dossier.
+
+```js
+const logo = new URL("images/logo.png", import.meta.url);
+tile.innerHTML = `<img src="${logo}" alt="">`;
+```
+
+Si vous préférez React ou TypeScript, compilez vous-même vers un seul `view.js`.
+
+## Ce qu’une vue ne peut pas faire
+
+La vue est enfermée, pour qu’un widget ne puisse rien contre le PC ni contre Berth :
+
+- **aucun accès au réseau** : ni `fetch` (même vers son propre dossier), ni `XMLHttpRequest`, ni `WebSocket`, ni image, police ou script venus d’Internet ; WebRTC est retiré ;
+- ni `eval`, ni `new Function`, ni WebAssembly, ni script écrit dans le HTML ;
+- ni son, ni vidéo, ni cadre (`iframe`), ni nouvelle fenêtre, ni `alert`, ni envoi de formulaire ;
+- rien à enregistrer, et aucune commande de Berth ou de Windows.
+
+Lancer un programme, appeler une adresse web et garder une clé secrète ne sont pas encore possibles. Un `widget.json` qui contient `program`, `web` ou un réglage de type `secret` est refusé : « « program » demande une version plus récente de Berth. »
+
+Autres limites : 10 Mio par fichier ; pas plus de 256 fichiers en cours de chargement à la fois (les suivants sont refusés). Une vue qui ne rend pas la main pendant 5 secondes (boucle sans fin) est arrêtée.
+
+## Essayer
+
+1. Créez le dossier `%APPDATA%\Berth\widgets\<id>\` avec les deux fichiers.
+2. En quelques secondes, le widget est dans Réglages, page Widgets, « Widgets installés », et dans la galerie (clic droit sur une tuile, « Ajouter un widget… »). « Ajouter » le pose sur le bureau.
+3. Modifiez et enregistrez : la tuile se recharge d’elle-même en moins de 3 secondes. Changez sa taille par le clic droit et essayez les trois, en clair et en sombre.
+
+Berth n’a pas d’outils de développement. Pour lire une erreur de votre code, affichez-la dans la tuile le temps de la mise au point :
+
+```js
+export function render(tile, context) {
+  try {
+    draw(tile, context); // votre code
+  } catch (error) {
+    tile.textContent = String(error);
+  }
+}
+```
+
+Si la tuile montre quand même « Ce widget a rencontré une erreur. », `view.js` ne se charge pas : erreur de syntaxe, pas de `export function render`, ou `import` d’un fichier absent.
+
+## Partager : un .zip
+
+Compressez le dossier en ZIP (ni 7z, ni RAR) : clic droit sur le dossier dans l’Explorateur, puis la commande de compression en fichier ZIP ; ou, dans PowerShell :
+
+```powershell
+Compress-Archive -Path .\mon-widget -DestinationPath .\mon-widget-1.0.0.zip
+```
+
+`widget.json` doit être à la racine de l’archive ou dans son unique dossier. Au plus 100 Mio une fois décompressé, 2 000 fichiers et dossiers, 255 caractères par chemin, aucun lien.
+
+Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si le widget est déjà là, Berth demande avant de le remplacer et garde ses réglages et ses tuiles. La même `version` du même nom n’est pas réinstallée : augmentez-la à chaque envoi.
+
+« Désinstaller » supprime le dossier et les réglages.
+
+## Les messages
+
+**Sous le nom du widget, dans « Widgets installés »** (le widget n’est alors pas dans la galerie) :
+
+| Message | À corriger |
+| --- | --- |
+| widget.json n’est pas lisible. | pas un objet JSON valide, ou plus de 64 Kio |
+| widget.json : « x » est absent. | le champ `x` manque |
+| widget.json : « x » n’est pas valide. | la valeur de `x` ne suit pas sa règle ; `settings` désigne n’importe quel réglage de la liste |
+| widget.json : « id » doit être le nom du dossier. | renommez le dossier ou l’`id` |
+| « x » est un widget de Berth. | choisissez un autre `id` |
+| « x » demande une version plus récente de Berth. | `program`, `web` ou `secret` : retirez-le |
+| Ce widget demande une version plus récente de Berth. | `format` supérieur à 1 |
+| view.js est absent. | ajoutez `view.js` |
+| view.js n’est pas lisible. | le fichier n’a pas pu être lu ; Berth réessaie |
+
+**Sur la tuile :**
+
+| Message | Pourquoi |
+| --- | --- |
+| Ce widget a rencontré une erreur. (« Recharger ») | `view.js` ne se charge pas, `render` a levé une erreur, la vue s’est figée, ou le dossier a une des erreurs ci-dessus. Enregistrer un fichier recharge aussi. |
+| Widget indisponible (« Retirer ») | le widget n’est plus dans le dossier (désinstallé, renommé) |
+
+**À l’installation d’un .zip :** « … n’est pas une archive lisible », « … ne contient pas de widget.json », « widget.json doit être à la racine de … ou dans son unique dossier », « … contient un nom de fichier que Berth refuse » (nom interdit par Windows, ou chemin trop long), « … contient un lien », « … contient deux fois le même fichier » (deux noms qui ne diffèrent que par les majuscules), « … contient plus de 2 000 fichiers et dossiers », « … dépasse 100 Mio une fois décompressé », ou un des messages du premier tableau. « Un fichier de ce widget est utilisé par un autre programme. » : fermez l’éditeur ou le programme qui le tient, puis recommencez.
+
+## Un exemple complet : le compte à rebours
+
+Les deux fichiers sont aussi dans [`examples/widgets/compte-a-rebours/`](../examples/widgets/compte-a-rebours).
+
+`widget.json` :
+
+```json
+{
+  "id": "compte-a-rebours",
+  "name": "Compte à rebours",
+  "description": "Les jours qui restent avant une date.",
+  "version": "1.0.0",
+  "author": "Camille",
+  "icon": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
+  "sizes": ["small", "wide", "large"],
+  "settings": [
+    { "id": "titre", "label": "Titre", "type": "text", "default": "Vacances" },
+    { "id": "date", "label": "Date", "type": "date", "default": "2027-02-13" }
+  ]
+}
+```
+
+`view.js` :
+
+```js
+// Berth calls render() when the tile opens, at every minute, and when its size, a setting or the
+// theme changes. Drawing the whole tile again each time is the simplest way.
+
+const STYLE = `<style>
+  .cd { height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+  .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .days { font-size: 46px; font-weight: 600; line-height: 1; }
+  .weeks { font-size: 18px; font-weight: 600; }
+  .soft { color: var(--at-ink2); font-size: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: flex-end; }
+  .row > :last-child { text-align: right; }
+  .dots { display: grid; grid-template-columns: repeat(14, 1fr); gap: 7px; }
+  .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--at-coral); }
+</style>`;
+
+export function render(tile, { size, now, settings }) {
+  const [year, month, day] = settings.date.split("-").map(Number);
+  const target = new Date(year, month - 1, day);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  // Rounded: a day of a clock change lasts 23 or 25 hours.
+  const days = Math.max(0, Math.round((target - today) / 86_400_000));
+  const date = target.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+
+  const count = `<div><div class="days">${days}</div><div class="soft">${days > 1 ? "jours restants" : "jour restant"}</div></div>`;
+  const detail = `<div><div class="weeks">${Math.floor(days / 7)} sem. ${days % 7} j</div><div class="soft">${date}</div></div>`;
+  // One dot per day, up to seven rows.
+  const dots = `<div class="dots">${"<i></i>".repeat(Math.min(days, 98))}</div>`;
+
+  tile.innerHTML = `${STYLE}<div class="cd">
+    <div class="title"></div>
+    ${size === "large" ? dots : ""}
+    ${size === "small" ? count : `<div class="row">${count}${detail}</div>`}
+  </div>`;
+  // What a person typed goes in as text, never as HTML.
+  tile.querySelector(".title").textContent = settings.titre;
+}
+```

@@ -24,3 +24,7 @@ Berth is meant to be shared, and a contributor should add a widget without readi
 ## Amendment 2026-12-16
 
 The manifest also declares `glyph` (the widget's icon), `source` (where its data comes from, shown in the tile menu), and optionally `settingsPage` and `menu`. Menu entries name existing intents only (`mediaCommand`, `setLolQueue`, `openSettings`, `setBarWidgets`); a widget adds no command. The app adds « Afficher dans la barre » itself.
+
+## Amendment 2026-12-30
+
+Widgets can now be installed into a compiled Berth, as external widgets ([0022](0022-external-widgets.md)). This is not option B above: an external view does not use this contract (no manifest of the registry, no React component, no source) but a `widget.json` and a `render` function in a sandboxed frame. This contract still holds for every widget that ships with Berth.
