@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "id": "calm",
+  "name": "Calme",
+  "description": "Bat et répond",
+  "version": "1.0.0",
+  "author": "Essai",
+  "sizes": ["small", "wide", "large"]
+}

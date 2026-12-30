@@ -1,11 +1,23 @@
-import { registry, type WidgetManifest } from "@berth/widgets";
+import type { WidgetManifest } from "@berth/widgets";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { intents, type Refusal } from "../../lib/ipc";
+import { externalIn, manifestsOf } from "../../lib/manifests";
+import type { Snapshot } from "../../lib/snapshot";
 import { NO_ROOM } from "../menu/sizes";
 import "./gallery.css";
 
-/** One widget of the gallery: its name, its description and « Ajouter »; `adding` is shared by every card of the opening. */
-function GalleryCard({ manifest, first, adding }: { manifest: WidgetManifest; first: boolean; adding: RefObject<boolean> }) {
+/** One widget of the gallery: its name, its description, its `author` if it is an installed one, and « Ajouter »; `adding` is shared by every card of the opening. */
+function GalleryCard({
+  manifest,
+  author,
+  first,
+  adding,
+}: {
+  manifest: WidgetManifest;
+  author: string | null;
+  first: boolean;
+  adding: RefObject<boolean>;
+}) {
   const nameId = useId();
   const card = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -39,7 +51,15 @@ function GalleryCard({ manifest, first, adding }: { manifest: WidgetManifest; fi
         {manifest.name}
       </h3>
       <div className="berth-gallery-text">
-        <p className="berth-gallery-desc">{manifest.description}</p>
+        <p className="berth-gallery-desc">
+          {manifest.description}
+          {author && (
+            <>
+              <br />
+              Par {author}
+            </>
+          )}
+        </p>
         <span className="berth-gallery-no-room" role="status">
           {noRoom ? NO_ROOM : ""}
         </span>
@@ -51,14 +71,45 @@ function GalleryCard({ manifest, first, adding }: { manifest: WidgetManifest; fi
   );
 }
 
+/** What the grid leaves of the screen's work area, in CSS px: the card's header and padding (66), the window's shadow margin (28) and the gap above the dock (16), rounded up. */
+const AROUND_GRID = 120;
+
+/** The last card: installing a widget made by others, which the settings do. */
+function InstallCard() {
+  const nameId = useId();
+  const install = () => {
+    const log = (name: string) => (error: unknown) => console.error(`${name} failed`, error);
+    void intents
+      .openSettings("widgets", { target: "install" })
+      .catch(log("open_settings"))
+      .then(() => intents.closeGallery())
+      .catch(log("close_gallery"));
+  };
+  return (
+    <div className="berth-gallery-card berth-gallery-more" role="group" aria-labelledby={nameId}>
+      <h3 id={nameId} className="berth-gallery-name">
+        Un autre widget
+      </h3>
+      <div className="berth-gallery-text">
+        <p className="berth-gallery-desc">Depuis un fichier .zip</p>
+      </div>
+      <button type="button" className="berth-gallery-add" onClick={install}>
+        Installer…
+      </button>
+    </div>
+  );
+}
+
 /**
- * The widget gallery's card: a header, then one card per widget of the registry; « Ajouter »
- * places it at 1×1 on the first free cell of the gallery's screen. A refusal for lack of
+ * The widget gallery's card: a header, one card per widget, Berth's then the installed ones
+ * without error, and the card that installs another; « Ajouter » places a widget at its
+ * smallest size on the first free cell of the gallery's screen. A refusal for lack of
  * room is said on that card and the gallery stays. One add is asked per opening, until a
  * refusal. The first « Ajouter » takes the focus when the card mounts: key it by the opening.
+ * @param props - The `snapshot`, which lists the installed widgets.
  * @returns The gallery card.
  */
-export function Gallery() {
+export function Gallery({ snapshot }: { snapshot: Snapshot }) {
   const titleId = useId();
   const adding = useRef(false);
   return (
@@ -67,10 +118,17 @@ export function Gallery() {
         <h2 id={titleId}>Ajouter un widget</h2>
         <span>Il se place sur la première case libre</span>
       </header>
-      <div className="berth-gallery-grid">
-        {registry.map((manifest, i) => (
-          <GalleryCard key={manifest.kind} manifest={manifest} first={i === 0} adding={adding} />
+      <div className="berth-gallery-grid" style={{ maxHeight: window.screen.availHeight - AROUND_GRID }}>
+        {manifestsOf(snapshot).map((manifest, i) => (
+          <GalleryCard
+            key={manifest.kind}
+            manifest={manifest}
+            author={externalIn(snapshot, manifest.kind)?.author ?? null}
+            first={i === 0}
+            adding={adding}
+          />
         ))}
+        <InstallCard />
       </div>
     </section>
   );

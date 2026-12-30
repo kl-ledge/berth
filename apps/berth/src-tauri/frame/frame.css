@@ -1,0 +1,43 @@
+/* The page an external widget's view is drawn in. The tile around the frame draws the card;
+   the colours (--at-*) come with each render, and « Sans fond » from bare.css. */
+@font-face {
+  font-family: "Geist";
+  font-weight: 400;
+  src: url("geist-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Geist";
+  font-weight: 500;
+  src: url("geist-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Geist";
+  font-weight: 600;
+  src: url("geist-latin-600-normal.woff2") format("woff2");
+}
+
+/* No color-scheme here: one that differs from the tile's makes the frame opaque. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+/* As berth.css sets a tile's text. */
+body {
+  font-family: "Geist", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--at-ink);
+  user-select: none;
+  cursor: default;
+}
+
+#tile {
+  box-sizing: border-box;
+  position: relative;
+  height: 100%;
+  padding: 14px;
+}

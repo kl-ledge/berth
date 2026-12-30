@@ -1,21 +1,15 @@
-import {
-  manifestFor,
-  renderSize,
-  WidgetActionsContext,
-  type Snapshot,
-  type WidgetActions,
-  type WidgetManifest,
-  type WidgetSize,
-} from "@berth/widgets";
+import { renderSize, WidgetActionsContext, type Snapshot, type WidgetActions, type WidgetManifest, type WidgetSize } from "@berth/widgets";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
 import { listenHere } from "../../lib/listenHere";
+import { externalIn, manifestIn } from "../../lib/manifests";
 import { glassRadius, partSurface, useRootBare, useRootGlass, useRootSurface, windowMargin } from "../../lib/surface";
 import { useNow } from "../../lib/useNow";
 import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
 import { useSnapshot } from "../../lib/useSnapshot";
+import { ExternalFrame } from "./ExternalFrame";
 import { UnavailableTile } from "./Unavailable";
 import { WidgetBoundary } from "./WidgetBoundary";
 import "./widget.css";
@@ -137,7 +131,7 @@ function Widget({ manifest, snapshot, size, now }: { manifest: WidgetManifest<un
 
 /**
  * The view of one tile window: finds the tile in the snapshot, scales it by
- * the widget scale and renders its widget from the registry.
+ * the widget scale and renders its widget, one of Berth's or an installed one.
  * @param props - `id` of the tile this window shows; `born`, how it enters ({@link bornFromParams}).
  */
 export function WidgetWindow({ id, born }: { id: number; born?: Born | null | undefined }) {
@@ -154,9 +148,11 @@ export function WidgetWindow({ id, born }: { id: number; born?: Born | null | un
   const tile = useKept(snapshot?.tiles.find((candidate) => candidate.id === id));
   const kind = tile?.kind;
   const actions = useMemo(() => actionsFor(kind, id), [kind, id]);
-  const manifest = tile && manifestFor(tile.kind);
   const birth = useBirth(id, born, tile !== undefined);
   if (!snapshot || !surface || !tile) return null;
+  const manifest = manifestIn(snapshot, tile.kind);
+  const external = externalIn(snapshot, tile.kind);
+  const unavailable = <UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />;
   // Zoom scales the margins with the tile, as the window itself is sized; the glass
   // radius undoes it, since DWM's corner does not follow the widget scale.
   const pct = snapshot.settings.widgetPct;
@@ -180,15 +176,17 @@ export function WidgetWindow({ id, born }: { id: number; born?: Born | null | un
     >
       <div className="berth-tile-place" style={place}>
         <WidgetActionsContext.Provider value={actions}>
-          {manifest ? (
-            <WidgetBoundary
-              key={tile.kind}
-              fallback={<UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />}
-            >
-              <Widget manifest={manifest} snapshot={snapshot} size={tile.size} now={now} />
+          {external || manifest ? (
+            <WidgetBoundary key={tile.kind} fallback={unavailable}>
+              {/* The same element with its folder in error or not: it sees its frame out. */}
+              {external ? (
+                <ExternalFrame id={id} widget={external} size={tile.size} now={now} />
+              ) : (
+                manifest && <Widget manifest={manifest} snapshot={snapshot} size={tile.size} now={now} />
+              )}
             </WidgetBoundary>
           ) : (
-            <UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />
+            unavailable
           )}
         </WidgetActionsContext.Provider>
       </div>

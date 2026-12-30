@@ -48,6 +48,8 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+  /* Any number of widgets may be installed: past the screen's height (Gallery.tsx) it scrolls. */
+  overflow-y: auto;
 }
 
 .berth-gallery-card {
@@ -73,6 +75,11 @@
   font-size: 12px;
 }
 
+.berth-gallery-name,
+.berth-gallery-desc {
+  overflow-wrap: anywhere;
+}
+
 .berth-gallery-desc {
   margin: 0;
   color: var(--at-ink2);
@@ -92,6 +99,17 @@
   font: inherit;
   font-size: 12px;
   font-weight: 600;
+}
+
+/* « Un autre widget »: not one of the widgets. */
+.berth-gallery-more {
+  border-style: dashed;
+  background: none;
+}
+
+.berth-gallery-more .berth-gallery-add {
+  background: var(--at-raise);
+  color: var(--at-ink);
 }
 
 .berth-gallery-add:focus-visible {

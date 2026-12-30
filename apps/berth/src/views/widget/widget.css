@@ -56,3 +56,45 @@
 :root[data-motion="none"] [data-leaving] .berth-tile-place {
   animation: none;
 }
+
+/* What a tile says in place of its widget (mockup berth-external-widgets.html, `.xw-tile`). */
+.berth-tile-message {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 4px;
+}
+/* Two lines at most: a stranger's name must not push the button out of a small tile. */
+.berth-tile-message strong {
+  flex: none;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+}
+.berth-tile-message p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--at-ink2);
+  overflow-wrap: anywhere;
+}
+.berth-tile-message .berth-button {
+  margin-top: auto;
+  align-self: flex-start;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+/* The frame of an external view: the whole card, which shows through it. */
+.berth-tile-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}

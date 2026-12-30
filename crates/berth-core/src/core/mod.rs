@@ -3,7 +3,7 @@
 //! `Core` is pure: it never touches disk, Windows or Tauri. The app wraps it,
 //! saves `settings()` after an intent and publishes `snapshot()`. Intents that
 //! move or add tiles live in `intents`, the weather refresh cycle in `refresh`,
-//! the top bar in `bar` and the dock in `dock`.
+//! the top bar in `bar`, the dock in `dock` and installed widgets in `external`.
 
 #[cfg(test)]
 mod add_tests;
@@ -23,6 +23,9 @@ mod dock_target_tests;
 mod dock_tests;
 #[cfg(test)]
 mod dock_visibility_tests;
+mod external;
+#[cfg(test)]
+mod external_tests;
 mod frames;
 #[cfg(test)]
 mod frames_tests;
@@ -70,6 +73,7 @@ use crate::whats_new::{Release, WhatsNewView};
 pub use crate::snapshot::ActiveApp;
 pub use bar::BarPlacement;
 pub use dock_layout::{DockPlacement, DockReveal};
+pub use external::Found;
 pub use frames::{GalleryAnchor, TileFrame};
 pub use refresh::WeatherRequest;
 
@@ -120,6 +124,9 @@ pub enum Refusal {
     /// The pending UAC prompt is listed in the dock, not an app to pin or move.
     #[error("the elevation prompt is not an app")]
     ElevationPrompt,
+    /// No such setting on the installed widget, or a value it does not accept.
+    #[error("not a value of this setting")]
+    BadValue,
 }
 
 /// The state holder views render from and send intents to.
@@ -158,6 +165,8 @@ pub struct Core {
     widget_data: BTreeMap<WidgetKind, serde_json::Value>,
     app_version: String,
     update: UpdateView,
+    /// The installed widgets, in the order the snapshot lists them.
+    external: Vec<Found>,
     /// The notes files that ship with the app, as the app listed them.
     releases: Vec<Release>,
     /// The « Quoi de neuf » window waiting to open; cleared when it closes.
@@ -212,6 +221,7 @@ impl Core {
             widget_data: BTreeMap::new(),
             app_version: app_version.to_owned(),
             update: UpdateView::Idle,
+            external: Vec::new(),
             releases: Vec::new(),
             whats_new_pending: None,
         };
@@ -347,6 +357,7 @@ impl Core {
                 hotkey: self.hotkey,
             },
             widgets: self.widget_data.clone(),
+            external: self.external_views(),
             app_version: self.app_version.clone(),
             update: self.update.clone(),
             whats_new: self

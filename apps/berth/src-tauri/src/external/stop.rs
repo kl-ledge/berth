@@ -1,0 +1,96 @@
+//! Ends the process of an external widget's view that no longer answers.
+//!
+//! The tiles of one widget share it, so they stop together. A failure is logged and changes
+//! nothing: the tile shows its error card either way.
+
+use std::time::Duration;
+
+use berth_core::layout::InstanceId;
+use berth_shell::Stopped;
+use tauri::{AppHandle, Manager, WebviewWindow};
+use tokio::sync::oneshot;
+
+use super::serve;
+use crate::app::Shared;
+use crate::log;
+
+/// Longest wait for the process to be gone. The tile shows the widget again only after it.
+const DEADLINE: Duration = Duration::from_secs(5);
+
+/// Ends the process that runs the view of tile `id`, shown by `window`, and waits until it is
+/// gone. The view's frame must still be in its page.
+pub async fn stop(app: &AppHandle, window: &WebviewWindow, id: InstanceId) {
+    let Some(kind) = kind_of(app, id) else {
+        return;
+    };
+    let outcome = match ended(window, serve::origin(&kind)).await {
+        Ok(stopped) => describe(&stopped),
+        Err(e) => format!("process not ended: {e}"),
+    };
+    log::line(&format!(
+        "external widgets: {kind} is stuck in tile {}, {outcome}",
+        id.0
+    ));
+}
+
+/// The widget shown by tile `id`.
+fn kind_of(app: &AppHandle, id: InstanceId) -> Option<String> {
+    let shared = app.state::<Shared>();
+    let core = shared.lock();
+    let tile = core.settings().instances.iter().find(|i| i.id == id)?;
+    Some(tile.kind.as_str().to_owned())
+}
+
+/// `stopped` as a line of the log.
+fn describe(stopped: &Stopped) -> String {
+    let mut line = format!("{} process ended", stopped.gone);
+    if stopped.spared > 0 {
+        line += &format!(", {} spared (id reused)", stopped.spared);
+    }
+    for failure in &stopped.failures {
+        line += &format!(", one not ended: {failure}");
+    }
+    line
+}
+
+/// Ends the processes that run views of `origin` and nothing else, one of them at least in the
+/// page of `window`, and waits for the answer.
+async fn ended(window: &WebviewWindow, origin: String) -> Result<Stopped, String> {
+    let (done, answer) = oneshot::channel();
+    window
+        .with_webview(move |view| {
+            let tell = move |ended: std::io::Result<Stopped>| {
+                // The tile no longer waits.
+                let _ = done.send(ended);
+            };
+            if let Err(e) = berth_shell::stop_frame_process(&view.controller(), &origin, tell) {
+                log::line(&format!("external widgets: no list of processes: {e}"));
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    match tokio::time::timeout(DEADLINE, answer).await {
+        Ok(Ok(ended)) => ended.map_err(|e| e.to_string()),
+        Ok(Err(_)) => Err("WebView2 gave no answer".into()),
+        Err(_) => Err("WebView2 took too long".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_log_tells_what_was_ended_and_what_was_not() {
+        let mut stopped = Stopped {
+            gone: 1,
+            ..Stopped::default()
+        };
+        assert_eq!(describe(&stopped), "1 process ended");
+        stopped.spared = 1;
+        stopped.failures.push(std::io::Error::other("refused"));
+        assert_eq!(
+            describe(&stopped),
+            "1 process ended, 1 spared (id reused), one not ended: refused"
+        );
+    }
+}

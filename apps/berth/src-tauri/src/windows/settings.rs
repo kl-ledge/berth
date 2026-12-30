@@ -4,6 +4,7 @@
 
 use std::sync::atomic::{AtomicIsize, Ordering};
 
+use berth_core::layout::WidgetKind;
 use berth_shell::WindowHandle;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -84,15 +85,38 @@ impl SettingsPage {
     }
 }
 
-/// Where the settings window goes, and whether the page's target card is lit (a widget
-/// menu's « Réglages de X… »). The open window's view receives it whole.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+/// What is meant on the page the settings window goes to; both are on Widgets.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SettingsTarget {
+    /// The section of this installed widget's settings.
+    External(WidgetKind),
+    /// Installing a widget.
+    Install,
+}
+
+impl SettingsTarget {
+    /// Whether the target may be passed on: a widget's id has the shape of a kind.
+    pub fn is_valid(&self) -> bool {
+        match self {
+            SettingsTarget::External(kind) => WidgetKind::parse(kind.as_str()).is_some(),
+            SettingsTarget::Install => true,
+        }
+    }
+}
+
+/// Where the settings window goes, whether the page's target card is lit (a widget
+/// menu's « Réglages de X… ») and what is meant on it. The open window's view receives it whole.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsJump {
     /// The page to show.
     pub page: SettingsPage,
     /// Whether the page's target card is lit.
     pub highlight: bool,
+    /// What is meant on the page, if anything in particular.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<SettingsTarget>,
 }
 
 impl From<SettingsPage> for SettingsJump {
@@ -100,6 +124,7 @@ impl From<SettingsPage> for SettingsJump {
         SettingsJump {
             page,
             highlight: false,
+            target: None,
         }
     }
 }
@@ -124,10 +149,16 @@ fn settings_opening(exists: bool, jump: Option<SettingsJump>) -> SettingsOpening
 }
 
 /// The query of a new window's address after `view=settings&`: `page=<page>`, plus
-/// `&highlight=1` when the target card is lit.
-fn settings_query(jump: SettingsJump) -> String {
+/// `&highlight=1` when the target card is lit, then `&external=<id>` or `&install=1`
+/// for a [`SettingsTarget`].
+fn settings_query(jump: &SettingsJump) -> String {
     let highlight = if jump.highlight { "&highlight=1" } else { "" };
-    format!("page={}{highlight}", jump.page.as_str())
+    let target = match &jump.target {
+        Some(SettingsTarget::External(kind)) => format!("&external={}", kind.as_str()),
+        Some(SettingsTarget::Install) => "&install=1".into(),
+        None => String::new(),
+    };
+    format!("page={}{highlight}{target}", jump.page.as_str())
 }
 
 /// Margin kept free around the settings window, each way, on a small work area.
@@ -197,7 +228,7 @@ fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
     let url = WebviewUrl::App(
         format!(
             "index.html?view=settings&{}{}",
-            settings_query(jump),
+            settings_query(&jump),
             surface::theme_query(None)
         )
         .into(),
@@ -265,7 +296,8 @@ mod tests {
             settings_opening(false, Some(SettingsPage::Widgets.into())),
             SettingsOpening::Create(SettingsJump {
                 page: SettingsPage::Widgets,
-                highlight: false
+                highlight: false,
+                target: None
             })
         );
     }
@@ -284,12 +316,14 @@ mod tests {
         let jump = SettingsJump {
             page: SettingsPage::Weather,
             highlight: true,
+            target: None,
         };
         assert_eq!(
             settings_opening(true, Some(jump)),
             SettingsOpening::Show(Some(SettingsJump {
                 page: SettingsPage::Weather,
-                highlight: true
+                highlight: true,
+                target: None
             }))
         );
     }
@@ -324,6 +358,7 @@ mod tests {
         let jump = SettingsJump {
             page: SettingsPage::Weather,
             highlight: true,
+            target: None,
         };
         assert_eq!(
             serde_json::to_string(&jump).unwrap(),
@@ -336,12 +371,44 @@ mod tests {
         let lit = SettingsJump {
             page: SettingsPage::Lol,
             highlight: true,
+            target: None,
         };
-        assert_eq!(settings_query(lit), "page=lol&highlight=1");
+        assert_eq!(settings_query(&lit), "page=lol&highlight=1");
         assert_eq!(
-            settings_query(SettingsPage::Appearance.into()),
+            settings_query(&SettingsPage::Appearance.into()),
             "page=appearance"
         );
+    }
+
+    #[test]
+    fn a_target_reaches_the_view_as_the_views_write_it() {
+        let kind = WidgetKind::parse("countdown").unwrap();
+        for (target, json, query) in [
+            (
+                SettingsTarget::External(kind),
+                r#"{"external":"countdown"}"#,
+                "page=widgets&external=countdown",
+            ),
+            (
+                SettingsTarget::Install,
+                r#""install""#,
+                "page=widgets&install=1",
+            ),
+        ] {
+            let jump = SettingsJump {
+                target: Some(target.clone()),
+                ..SettingsPage::Widgets.into()
+            };
+            assert_eq!(serde_json::to_string(&target).unwrap(), json);
+            assert_eq!(
+                serde_json::from_str::<SettingsTarget>(json).unwrap(),
+                target
+            );
+            assert_eq!(settings_query(&jump), query);
+            assert!(target.is_valid());
+        }
+        let forged: SettingsTarget = serde_json::from_str(r#"{"external":"a&b"}"#).unwrap();
+        assert!(!forged.is_valid());
     }
 
     #[test]

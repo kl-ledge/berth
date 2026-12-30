@@ -76,14 +76,15 @@ export function OwnSection({ entries }: { entries: readonly MenuEntry[] }) {
   if (entries.length === 0) return null;
   return (
     <div className="berth-own" role="none">
-      {entries.map((entry) => {
+      {entries.map((entry, row) => {
+        // By place: an external widget may give two settings the same label.
         switch (entry.type) {
           case "action":
-            return <ActionRow key={entry.label} entry={entry} />;
+            return <ActionRow key={row} entry={entry} />;
           case "toggle":
-            return <ToggleRow key={entry.label} entry={entry} />;
+            return <ToggleRow key={row} entry={entry} />;
           case "choice":
-            return <ChoiceRow key={entry.label} entry={entry} />;
+            return <ChoiceRow key={row} entry={entry} />;
         }
       })}
     </div>

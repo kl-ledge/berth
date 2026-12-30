@@ -1,0 +1,544 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
+import type { ExternalWidget, WidgetSize } from "../../lib/snapshot";
+
+/** How `external_stop` answers; a test replaces it to hold the answer back. */
+let stopped: () => Promise<void> = () => Promise.resolve();
+const invoke = vi.fn((name: string) => (name === "external_stop" ? stopped() : Promise.resolve()));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: [string]) => invoke(...args) }));
+
+import { ExternalFrame } from "./ExternalFrame";
+
+const ORIGIN = "http://berth-widget.countdown-widget.localhost";
+const FAILED = "Ce widget a rencontré une erreur.";
+const now = new Date(2026, 11, 30, 10, 0);
+const widget = fixture.external[0] as ExternalWidget;
+const root = document.documentElement;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  invoke.mockClear();
+  stopped = () => Promise.resolve();
+  document.head.replaceChildren();
+});
+afterEach(() => {
+  cleanup();
+  root.removeAttribute("style");
+  root.removeAttribute("data-bare");
+  vi.useRealTimers();
+});
+
+/** Shows a tile whose view is still loading, as at Windows logon: its frame has said nothing yet. */
+function open(first: ExternalWidget = widget, size: WidgetSize = "small") {
+  const element = (shown: ExternalWidget) => <ExternalFrame id={3} widget={shown} size={size} now={now} />;
+  const view = render(element(first));
+  return { ...view, frame: () => view.container.querySelector("iframe"), change: (next: ExternalWidget) => view.rerender(element(next)) };
+}
+
+type Shown = ReturnType<typeof open>;
+const windowOf = (view: Shown) => view.frame()?.contentWindow as Window;
+
+/** Delivers `data` as posted by `source`. */
+function post(source: Window | null, data: unknown) {
+  act(() => {
+    window.dispatchEvent(new MessageEvent("message", { data, source }));
+  });
+}
+const say = (view: Shown, data: unknown) => post(windowOf(view), data);
+/** Shows a tile whose view has loaded. */
+function show(first: ExternalWidget = widget) {
+  const view = open(first);
+  if (view.frame()) say(view, { type: "ready" });
+  return view;
+}
+/** Lets `ms` pass, promises included. */
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+/** The commands sent, with their arguments. */
+const sent = () => invoke.mock.calls as unknown[][];
+/** The processes asked to end. */
+const stops = () => sent().filter(([name]) => name === "external_stop");
+/** Records what the tile posts to its frame. */
+const listen = (view: Shown) => vi.spyOn(windowOf(view), "postMessage");
+/** The `render` messages among what `spy` recorded. */
+const renders = (spy: ReturnType<typeof listen>) => spy.mock.calls.map(([data]) => data as { type: string }).filter((data) => data.type === "render");
+/** The view answers the `n`th ping of its frame. */
+const pong = (view: Shown, n: number) => say(view, { type: "pong", n });
+const reload = () => fireEvent.click(screen.getByRole("button", { name: "Recharger" }));
+
+test("the view runs in a frame of its own address that is only allowed scripts", () => {
+  const frame = show().frame();
+  expect(frame?.getAttribute("sandbox")).toBe("allow-scripts");
+  expect(frame?.getAttribute("src")).toBe(`${ORIGIN}/`);
+});
+
+test("the page may frame this widget's address only, before any frame exists", () => {
+  const policies = () =>
+    [...document.head.querySelectorAll('meta[http-equiv="Content-Security-Policy"]')].map((meta) => meta.getAttribute("content"));
+  const create = document.createElement.bind(document);
+  const atCreation: unknown[] = [];
+  const spy = vi.spyOn(document, "createElement").mockImplementation((name: string, options?: ElementCreationOptions) => {
+    if (name === "iframe") atCreation.push(policies());
+    return create(name, options);
+  });
+  const view = show();
+  say(view, { type: "failed" });
+  pong(view, 1);
+  reload();
+  spy.mockRestore();
+  // A second frame does not repeat the policy.
+  expect(atCreation).toEqual([[`frame-src ${ORIGIN}`], [`frame-src ${ORIGIN}`]]);
+});
+
+test("presses, right clicks and the pointer go to Rust", () => {
+  const view = show();
+  for (const button of [0, 1, 2]) say(view, { type: "press", button });
+  say(view, { type: "menu" });
+  say(view, { type: "hover", over: true });
+  say(view, { type: "hover", over: false });
+  expect(sent()).toEqual([
+    ["external_press", { id: 3, button: 0 }],
+    ["external_press", { id: 3, button: 1 }],
+    ["external_press", { id: 3, button: 2 }],
+    ["external_menu", { id: 3 }],
+    ["external_hover", { id: 3, over: true }],
+    ["external_hover", { id: 3, over: false }],
+  ]);
+});
+
+test("a message from any other window is ignored", () => {
+  show();
+  post(window, { type: "press", button: 0 });
+  post(null, { type: "menu" });
+  post(window, { type: "failed" });
+  expect(sent()).toEqual([]);
+  expect(screen.queryByText(FAILED)).toBeNull();
+});
+
+test("a message of another shape is ignored", () => {
+  const view = show();
+  const odd = [null, "press", 4, [], { type: "press", button: "0" }, { type: "press", button: 1.5 }, { type: "press", button: 3 }];
+  for (const data of [...odd, { type: "hover", over: 1 }, { type: "external_stop" }]) say(view, data);
+  expect(sent()).toEqual([]);
+});
+
+test("beyond 20 gestures in a second, the rest is dropped", async () => {
+  const view = show();
+  for (let n = 0; n < 50; n++) say(view, { type: "hover", over: n % 2 === 0 });
+  say(view, { type: "press", button: 0 });
+  expect(sent()).toHaveLength(20);
+  await wait(1000);
+  say(view, { type: "press", button: 0 });
+  expect(sent()).toHaveLength(21);
+});
+
+test("the view is drawn once it is ready, with its settings and the computed theme", () => {
+  root.style.setProperty("--at-ink", "#123456");
+  root.toggleAttribute("data-bare", true);
+  const view = open();
+  const posted = listen(view);
+  expect(renders(posted)).toEqual([]);
+  say(view, { type: "ready" });
+  expect(posted).toHaveBeenCalledTimes(1);
+  const [message, target] = posted.mock.calls[0] as unknown as [Record<string, unknown>, string];
+  expect(target).toBe("*");
+  expect(message).toMatchObject({ type: "render", size: "small", now, settings: widget.values, data: {}, bare: true });
+  expect(message["tokens"]).toMatchObject({ "--at-ink": "#123456" });
+});
+
+test("a new value only draws again; an unchanged state draws nothing", () => {
+  const view = open();
+  const posted = listen(view);
+  const frame = view.frame();
+  say(view, { type: "ready" });
+  view.change({ ...widget, values: { ...widget.values } });
+  expect(renders(posted)).toHaveLength(1);
+  view.change({ ...widget, values: { ...widget.values, title: "Ski" } });
+  expect(renders(posted)).toHaveLength(2);
+  expect(renders(posted)[1]).toMatchObject({ settings: { title: "Ski" } });
+  expect(view.frame()).toBe(frame);
+});
+
+test("a theme that changes without a render of the tile reaches the view", async () => {
+  const view = open();
+  const posted = listen(view);
+  say(view, { type: "ready" });
+  root.style.setProperty("--at-ink", "#abcdef");
+  await wait(0);
+  expect(renders(posted)).toHaveLength(2);
+  expect(renders(posted)[1]).toMatchObject({ tokens: { "--at-ink": "#abcdef" } });
+});
+
+test("a view that loads itself again is drawn again", () => {
+  const view = open();
+  const posted = listen(view);
+  say(view, { type: "ready" });
+  say(view, { type: "ready" });
+  expect(renders(posted)).toHaveLength(2);
+});
+
+const newer: ExternalWidget = { ...widget, revision: widget.revision + 1 };
+/** The widget as listed while its folder cannot be read. */
+const broken: ExternalWidget = { ...(fixture.external[1] as ExternalWidget), id: widget.id, name: widget.id, revision: 7 };
+
+test("a new revision loads the view again as soon as it answers, without a card nor a stop", async () => {
+  const view = show();
+  const frame = view.frame();
+  await wait(1000);
+  pong(view, 1);
+  const posted = listen(view);
+  view.change(newer);
+  // Asked at once, not at the next second.
+  expect(posted).toHaveBeenCalledWith({ type: "ping", n: 2 }, "*");
+  expect(view.frame()).toBe(frame);
+  expect(frame?.style.visibility).toBe("visible");
+  expect(screen.queryByText(FAILED)).toBeNull();
+  pong(view, 2);
+  expect(view.frame()).not.toBeNull();
+  expect(view.frame()).not.toBe(frame);
+  expect(stops()).toEqual([]);
+});
+
+test("an answer to a ping sent before the new revision proves nothing", async () => {
+  const view = show();
+  const frame = view.frame();
+  await wait(1000);
+  view.change(newer);
+  pong(view, 1);
+  expect(view.frame()).toBe(frame);
+  // Nor does a forged one.
+  for (const n of [3, 99, 1.5, "2", undefined]) say(view, { type: "pong", n });
+  expect(view.frame()).toBe(frame);
+  pong(view, 2);
+  expect(view.frame()).not.toBe(frame);
+});
+
+test.each([2, 3])("a new revision after %i missed pings waits for the hung process to be ended", async (missed) => {
+  let answer: () => void = () => undefined;
+  stopped = () => new Promise((resolve) => (answer = resolve));
+  const view = show();
+  const frame = view.frame();
+  await wait(missed * 1000);
+  view.change(newer);
+  await wait(6000 - missed * 1000);
+  expect(stops()).toHaveLength(1);
+  expect(view.frame()).toBe(frame);
+  await act(async () => answer());
+  expect(view.frame()).not.toBeNull();
+  expect(view.frame()).not.toBe(frame);
+  expect(screen.queryByText(FAILED)).toBeNull();
+});
+
+test("a folder in error during a hang, then repaired: the process is ended before the view comes back", async () => {
+  let answer: () => void = () => undefined;
+  stopped = () => new Promise((resolve) => (answer = resolve));
+  const view = show();
+  const frame = view.frame();
+  await wait(3000);
+  view.change(broken);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  expect(view.frame()).toBe(frame);
+  expect(frame?.style.visibility).toBe("hidden");
+  view.change({ ...newer, revision: 8 });
+  expect(view.frame()).toBe(frame);
+  await wait(3000);
+  expect(stops()).toHaveLength(1);
+  await act(async () => answer());
+  expect(view.frame()).not.toBeNull();
+  expect(view.frame()).not.toBe(frame);
+  expect(screen.queryByText(FAILED)).toBeNull();
+});
+
+test("a folder in error drops a view that answers, and « Recharger » mounts nothing", () => {
+  const view = show();
+  view.change(broken);
+  pong(view, 1);
+  expect(view.frame()).toBeNull();
+  reload();
+  expect(view.frame()).toBeNull();
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  view.change({ ...newer, revision: 8 });
+  expect(view.frame()).not.toBeNull();
+  expect(stops()).toEqual([]);
+});
+
+test("a folder in error again while the old view is being ended leaves the card", async () => {
+  let answer: () => void = () => undefined;
+  stopped = () => new Promise((resolve) => (answer = resolve));
+  const view = show();
+  await wait(3000);
+  view.change(newer);
+  await wait(3000);
+  view.change(broken);
+  await act(async () => answer());
+  expect(view.frame()).toBeNull();
+  expect(screen.getByText(FAILED)).toBeTruthy();
+});
+
+test("a tile that opens on a folder in error has no frame", () => {
+  const view = show(broken);
+  expect(view.frame()).toBeNull();
+  expect(screen.getByText(widget.id)).toBeTruthy();
+});
+
+test("a view that failed gives way to the error card, and « Recharger » to a new frame", () => {
+  const view = show();
+  const frame = view.frame();
+  say(view, { type: "failed" });
+  say(view, { type: "failed" });
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  expect(screen.getByText("Compte à rebours")).toBeTruthy();
+  // It still answers: its frame goes, its process stays for the widget's other tiles.
+  pong(view, 1);
+  expect(view.frame()).toBeNull();
+  expect(sent()).toEqual([]);
+  reload();
+  expect(view.frame()).not.toBeNull();
+  expect(view.frame()).not.toBe(frame);
+  expect(screen.queryByText(FAILED)).toBeNull();
+});
+
+test("the gestures of a view that failed are no longer passed on", () => {
+  const view = show();
+  say(view, { type: "failed" });
+  say(view, { type: "press", button: 0 });
+  expect(sent()).toEqual([]);
+});
+
+test("a view that failed and no longer answers is ended too", async () => {
+  const view = show();
+  say(view, { type: "failed" });
+  await wait(6000);
+  expect(stops()).toEqual([["external_stop", { id: 3 }]]);
+  expect(view.frame()).toBeNull();
+});
+
+test("a view that misses five pings is ended while its frame is there, then replaced", async () => {
+  let answer: () => void = () => undefined;
+  stopped = () => new Promise((resolve) => (answer = resolve));
+  const view = show();
+  const frame = view.frame();
+  await wait(5000);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  await wait(1000);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  expect(stops()).toEqual([["external_stop", { id: 3 }]]);
+  // WebView2 finds the process by its frame, which is hidden meanwhile.
+  expect(view.frame()).toBe(frame);
+  expect(frame?.style.visibility).toBe("hidden");
+  reload();
+  await wait(3000);
+  expect(view.frame()).toBe(frame);
+  await act(async () => answer());
+  expect(view.frame()).not.toBeNull();
+  expect(view.frame()).not.toBe(frame);
+  expect(stops()).toHaveLength(1);
+});
+
+test("a stuck view whose process could not be ended can still be loaded again", async () => {
+  stopped = () => Promise.reject(new Error("refused"));
+  const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const view = show();
+  await wait(6000);
+  expect(view.frame()).toBeNull();
+  reload();
+  expect(view.frame()).not.toBeNull();
+  expect(error).toHaveBeenCalled();
+  error.mockRestore();
+});
+
+test("a view stuck again after « Recharger » ends in the same card, without a loop", async () => {
+  const view = show();
+  await wait(6000);
+  reload();
+  say(view, { type: "ready" });
+  await wait(6000);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  await wait(60_000);
+  expect(view.frame()).toBeNull();
+  expect(stops()).toEqual([
+    ["external_stop", { id: 3 }],
+    ["external_stop", { id: 3 }],
+  ]);
+});
+
+test("a new revision takes a view out of its error, once its process is gone", async () => {
+  let answer: () => void = () => undefined;
+  stopped = () => new Promise((resolve) => (answer = resolve));
+  const view = show();
+  const frame = view.frame();
+  await wait(6000);
+  view.change(newer);
+  expect(view.frame()).toBe(frame);
+  await act(async () => answer());
+  expect(view.frame()).not.toBeNull();
+  expect(view.frame()).not.toBe(frame);
+  expect(screen.queryByText(FAILED)).toBeNull();
+});
+
+test("a view that answers stays", async () => {
+  const view = show();
+  const frame = view.frame();
+  for (let n = 0; n < 10; n++) {
+    await wait(1000);
+    pong(view, n + 1);
+  }
+  expect(view.frame()).toBe(frame);
+});
+
+test("a stuck view, which cannot say that the pointer left, no longer holds the size pill", async () => {
+  const view = show();
+  say(view, { type: "hover", over: true });
+  await wait(6000);
+  expect(sent()).toContainEqual(["external_hover", { id: 3, over: false }]);
+});
+
+test("a view whose folder is in error is not drawn without its settings", () => {
+  const view = open();
+  const posted = listen(view);
+  say(view, { type: "ready" });
+  view.change(broken);
+  expect(renders(posted)).toHaveLength(1);
+});
+
+test("a second revision during the check asks again", () => {
+  const view = show();
+  const frame = view.frame();
+  view.change(newer);
+  view.change({ ...newer, revision: 9 });
+  pong(view, 1);
+  expect(view.frame()).toBe(frame);
+  pong(view, 2);
+  expect(view.frame()).not.toBe(frame);
+});
+
+test("a view silent for 10 s, then ready, stays", async () => {
+  const view = open();
+  const frame = view.frame();
+  const posted = listen(view);
+  await wait(10_000);
+  expect(posted).not.toHaveBeenCalled();
+  say(view, { type: "ready" });
+  expect(renders(posted)).toHaveLength(1);
+  for (let n = 1; n <= 10; n++) {
+    await wait(1000);
+    pong(view, n);
+  }
+  expect(view.frame()).toBe(frame);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  expect(stops()).toEqual([]);
+});
+
+test("a view that is never ready gives way to the card after 30 s, and « Recharger » gives it 30 more", async () => {
+  open();
+  await wait(29_000);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  expect(stops()).toEqual([]);
+  await wait(1000);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  expect(stops()).toHaveLength(1);
+  reload();
+  await wait(29_000);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  await wait(1000);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  expect(stops()).toHaveLength(2);
+});
+
+test("once ready, a view that loaded slowly has five pings to answer like any other", async () => {
+  const view = open();
+  await wait(10_000);
+  say(view, { type: "ready" });
+  await wait(5000);
+  expect(stops()).toEqual([]);
+  await wait(1000);
+  expect(stops()).toHaveLength(1);
+});
+
+test("a view that says it is ready again, forged or from a page it loaded again, buys no time", async () => {
+  const view = open();
+  say(view, { type: "ready" });
+  for (let n = 0; n < 5; n++) {
+    await wait(1000);
+    say(view, { type: "ready" });
+  }
+  expect(stops()).toEqual([]);
+  await wait(1000);
+  expect(stops()).toHaveLength(1);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+});
+
+test("a new revision while the view loads waits for it to be ready and to answer", async () => {
+  const view = open();
+  const frame = view.frame();
+  await wait(8000);
+  view.change(newer);
+  await wait(8000);
+  expect(view.frame()).toBe(frame);
+  expect(stops()).toEqual([]);
+  say(view, { type: "ready" });
+  await wait(1000);
+  pong(view, 1);
+  expect(view.frame()).not.toBeNull();
+  expect(view.frame()).not.toBe(frame);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  expect(stops()).toEqual([]);
+});
+
+test("a new revision gives no more time to a view that never loads, whose process is then ended", async () => {
+  const view = open();
+  const frame = view.frame();
+  await wait(20_000);
+  view.change(newer);
+  await wait(9000);
+  expect(view.frame()).toBe(frame);
+  await wait(1000);
+  expect(stops()).toHaveLength(1);
+  expect(view.frame()).not.toBeNull();
+  expect(view.frame()).not.toBe(frame);
+});
+
+test("a folder in error while the view loads drops it once it is ready and answers", async () => {
+  const view = open();
+  view.change(broken);
+  await wait(8000);
+  expect(view.frame()).not.toBeNull();
+  expect(stops()).toEqual([]);
+  say(view, { type: "ready" });
+  await wait(1000);
+  pong(view, 1);
+  expect(view.frame()).toBeNull();
+  expect(stops()).toEqual([]);
+});
+
+test("a view that takes more than 3 s to be ready is logged once, with its widget", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const slow = open();
+  await wait(4000);
+  say(slow, { type: "ready" });
+  say(slow, { type: "ready" });
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(warn.mock.calls[0]?.[0]).toBe("external widget countdown was ready after 4.0 s");
+  cleanup();
+  const quick = open();
+  await wait(3000);
+  say(quick, { type: "ready" });
+  expect(warn).toHaveBeenCalledTimes(1);
+  warn.mockRestore();
+});
+
+test("the card is drawn at the tile's size, the view at one it declares", () => {
+  const view = open({ ...widget, sizes: ["large"] }, "small");
+  const drawn = () => {
+    const { width, height } = (view.container.querySelector(".berth-tile") as HTMLElement).style;
+    return [width, height];
+  };
+  expect(drawn()).toEqual(["298px", "314px"]);
+  const posted = listen(view);
+  say(view, { type: "ready" });
+  expect(renders(posted)[0]).toMatchObject({ size: "large" });
+  say(view, { type: "failed" });
+  expect(screen.getByRole("button", { name: "Recharger" })).toBeTruthy();
+  expect(drawn()).toEqual(["142px", "150px"]);
+});

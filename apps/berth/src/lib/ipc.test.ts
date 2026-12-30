@@ -95,6 +95,11 @@ test("the menu commands carry their target", async () => {
     [() => intents.openSettings("dock"), "open_settings", { page: "dock" }],
     [() => intents.openSettings("weather", { highlight: true }), "open_settings", { page: "weather", highlight: true }],
     [() => intents.openSettings("lol", { highlight: false }), "open_settings", { page: "lol" }],
+    [
+      () => intents.openSettings("widgets", { highlight: true, target: { external: "countdown" } }),
+      "open_settings",
+      { page: "widgets", highlight: true, target: { external: "countdown" } },
+    ],
   ]);
 });
 
@@ -107,6 +112,16 @@ test("the gallery commands carry where it opens, its opening and the widget's ca
     [() => intents.showGallery(2, { width: 660, height: 212 }), "show_gallery", { count: 2, card: { width: 660, height: 212 } }],
     [() => intents.closeGallery(), "close_gallery", undefined],
     [() => intents.galleryAdd("weather", card), "gallery_add", { kind: "weather", card }],
+  ]);
+});
+
+test("the commands that install and remove a widget carry its token or its id", async () => {
+  await expectCalls([
+    [() => intents.externalPick(), "external_pick", undefined],
+    [() => intents.externalInstall("t1"), "external_install", { token: "t1" }],
+    [() => intents.externalDiscard("t1"), "external_discard", { token: "t1" }],
+    [() => intents.externalUninstall("countdown"), "external_uninstall", { id: "countdown" }],
+    [() => intents.externalOpenFolder(), "external_open_folder", undefined],
   ]);
 });
 

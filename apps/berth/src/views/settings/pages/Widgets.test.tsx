@@ -110,3 +110,14 @@ test("each widget with options has its own section below the page's cards, lit o
   expect(targets).toHaveLength(1);
   expect(sections[1]?.contains(targets[0] ?? null)).toBe(true);
 });
+
+test("installed widgets are named on the desktop list, and follow it with their settings", () => {
+  const tiles = [{ id: 9, kind: "countdown", size: "small", canGrow: [] } as never];
+  const { container } = render(<Widgets settings={settingsWith()} tiles={tiles} external={snapshot.external} />);
+  expect(within(container.querySelector(".berth-placed") as HTMLElement).getByRole("listitem").textContent).toBe("Compte à rebours1×1");
+  expect([...container.querySelectorAll("[data-section]")].map((el) => el.getAttribute("data-section"))[0]).toBe("external:countdown");
+  const installed = screen.getByText("Widgets installés").closest(".berth-group");
+  const desktop = screen.getByText("Sur le bureau").closest(".berth-group");
+  expect(desktop?.nextElementSibling).toBe(installed);
+  expect(installed?.nextElementSibling?.getAttribute("data-section")).toBe("external:countdown");
+});

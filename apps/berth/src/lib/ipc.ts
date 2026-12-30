@@ -20,14 +20,21 @@ import type {
 } from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
-export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind" | "emptyProgram" | "filesSlot" | "badColour";
+export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "badKind" | "emptyProgram" | "filesSlot" | "badColour" | "badValue";
 
 /** Why a place search failed: the request or its answer did not go through. */
 export type SearchError = "offline";
 
-/** What comes with a settings page: `highlight` lights the page's target card (a widget menu's « Réglages de X… »). */
+/** What a settings page is asked for: an installed widget's section, or installing a widget (both on the Widgets page). */
+export type SettingsTarget = { external: WidgetKind } | "install";
+
+/**
+ * What comes with a settings page: `highlight` lights the page's target card (a widget menu's « Réglages de X… »),
+ * `target` says which part of the page is meant.
+ */
 export interface SettingsOpenOptions {
   highlight?: boolean;
+  target?: SettingsTarget;
 }
 
 /** A page of the settings window. */
@@ -47,6 +54,16 @@ export interface CardSize {
   /** Height of the card. */
   height: number;
 }
+
+/**
+ * What choosing an archive gave: nothing, a file that is no widget and why, or a widget that
+ * waits under `token`, with the one it `replaces` when its id is already installed: another widget
+ * perhaps, hence its name (a `null` version: it has none, or is in error).
+ */
+export type PickedWidget =
+  | { state: "cancelled" }
+  | { state: "invalid"; file: string; reason: string }
+  | { state: "ready"; token: string; name: string; version: string | null; replaces: { name: string; version: string | null } | null };
 
 /** Where the widget gallery opens: the screen of a tile, or a screen by its id (a bar's). */
 export type GalleryAt = { kind: "tile"; id: number } | { kind: "monitor"; id: string };
@@ -248,6 +265,26 @@ export const intents = {
   duplicate: (id: number) => invoke<number>("widget_duplicate", { id }),
   /** Says tile `id`'s view is drawn and listens: Rust shows a flying tile and lets it take off. */
   tileDrawn: (id: number) => invoke<void>("tile_drawn", { id }),
+  /** Passes on a press the external view of tile `id` announces; Rust checks the mouse, then acts as for any tile. */
+  externalPress: (id: number, button: number) => invoke<void>("external_press", { id, button }),
+  /** Passes on a right click the external view of tile `id` announces; Rust opens the menu if one was really made there. */
+  externalMenu: (id: number) => invoke<void>("external_menu", { id }),
+  /** Passes on the pointer entering (`over`) or leaving the external view of tile `id`; Rust checks an entry. */
+  externalHover: (id: number, over: boolean) => invoke<void>("external_hover", { id, over }),
+  /** Ends the process of the stuck view of tile `id`, whose frame must still be in the page; resolves once it is gone, or could not be ended. */
+  externalStop: (id: number) => invoke<void>("external_stop", { id }),
+  /** Sets the setting `key` of the external widget `widget`; rejects with a {@link Refusal}. */
+  setExternal: (widget: WidgetKind, key: string, value: unknown) => invoke<void>("external_set", { widget, key, value }),
+  /** Has the person choose the `.zip` of a widget in Windows' dialog and unpacks it; rejects, as the four below, with the French line to show. */
+  externalPick: () => invoke<PickedWidget>("external_pick"),
+  /** Installs the archive that waits under `token`, used once. */
+  externalInstall: (token: string) => invoke<void>("external_install", { token }),
+  /** Drops the archive that waits under `token`. */
+  externalDiscard: (token: string) => invoke<void>("external_discard", { token }),
+  /** Removes the installed widget `id`, its folder and its settings; its tiles stay. */
+  externalUninstall: (id: WidgetKind) => invoke<void>("external_uninstall", { id }),
+  /** Opens the folder of the installed widgets. */
+  externalOpenFolder: () => invoke<void>("external_open_folder"),
   /** Changes the size of tile `id`. */
   resize: (id: number, size: WidgetSize) => invoke<void>("widget_resize", { id, size }),
   /** Locks or unlocks the layout. */
@@ -270,10 +307,15 @@ export const intents = {
   widgetAction: (kind: string, tile: number, name: string, payload: unknown) => invoke<unknown>("widget_action", { kind, tile, name, payload }),
   /**
    * Shows and focuses the settings window. With `page`, on that page; without, a new
-   * window opens on Appearance and an open one keeps its page. `options.highlight` lights the page's target card.
+   * window opens on Appearance and an open one keeps its page. `options.highlight` lights the page's target card,
+   * `options.target` says which part of the page is meant.
    */
   openSettings: (page?: SettingsPage, options?: SettingsOpenOptions) =>
-    invoke<void>("open_settings", options?.highlight ? { page, highlight: true } : { page }),
+    invoke<void>("open_settings", {
+      page,
+      ...(options?.highlight && { highlight: true }),
+      ...(options?.target && { target: options.target }),
+    }),
   /** Hides the settings window, which keeps its page. */
   closeSettings: () => invoke<void>("close_settings"),
   /** Hides the « Quoi de neuf » window and remembers the installed version as seen. */
@@ -322,7 +364,7 @@ export const intents = {
   /** Fits the size pill to `card` on tile `id`'s bottom edge and shows it without activating it, once the view has drawn opening `count`. */
   showSizePill: (id: number, count: number, card: CardSize) => invoke<void>("show_size_pill", { id, count, card }),
   /**
-   * Adds a widget of `kind` at 1×1 on the gallery's screen, flying from `card` (its card in
+   * Adds a widget of `kind` at its smallest size on the gallery's screen, flying from `card` (its card in
    * the gallery); the gallery then closes. Rejects with {@link Refusal} `"noRoom"` when the
    * screen is full, and the gallery stays.
    */

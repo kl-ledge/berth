@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
-import type { SettingsPage } from "../../lib/ipc";
+import type { SettingsPage, SettingsTarget } from "../../lib/ipc";
+import { isWidgetId } from "../../lib/manifests";
 
 /** How long the target card stays lit, in milliseconds. */
 export const HIGHLIGHT_MS = 1200;
 
 const PAGES: readonly string[] = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "lol", "mercedes", "windows", "general", "about"];
 
-/** The widgets whose own options are a section of the Widgets page. */
-export type WidgetSection = "weather" | "aircraft" | "lol" | "mercedes";
+/** The widgets whose own options are a section of the Widgets page: Berth's by their page id, installed ones by {@link externalSection}. */
+export type WidgetSection = "weather" | "aircraft" | "lol" | "mercedes" | `external:${string}`;
+
+/**
+ * The section of an installed widget's settings.
+ * @param id - The widget's id.
+ * @returns Its section.
+ */
+export function externalSection(id: string): WidgetSection {
+  return `external:${id}`;
+}
 
 const SECTIONS: readonly string[] = ["weather", "aircraft", "lol", "mercedes"];
 
@@ -15,16 +25,28 @@ const SECTIONS: readonly string[] = ["weather", "aircraft", "lol", "mercedes"];
  * Where a settings page really lives. A widget's own page id (kept as input for Rust callers and saved
  * state) is a section of the Widgets page.
  * @param page - Any settings page id.
+ * @param target - What the jump asked for on it, if anything: an installed widget's section wins over `page`.
  * @returns The page to show, and the widget section to bring into view on it (`undefined` for a plain page).
  */
-export function resolvePage(page: SettingsPage): { page: SettingsPage; section: WidgetSection | undefined } {
+export function resolvePage(page: SettingsPage, target?: SettingsTarget): { page: SettingsPage; section: WidgetSection | undefined } {
+  if (typeof target === "object") return { page: "widgets", section: externalSection(target.external) };
   return SECTIONS.includes(page) ? { page: "widgets", section: page as WidgetSection } : { page, section: undefined };
 }
 
-/** A jump of the settings window: the page to show and whether its target card is lit. */
+/** A jump of the settings window: the page to show, whether its target card is lit, and what is meant on it. */
 export interface SettingsJump {
   page: SettingsPage;
   highlight: boolean;
+  target?: SettingsTarget;
+}
+
+/** Reads a jump's target; anything else, a malformed id included, is no target. */
+function parseTarget(value: unknown): SettingsTarget | undefined {
+  if (value === "install") return value;
+  if (typeof value !== "object" || value === null) return undefined;
+  const { external } = value as Record<string, unknown>;
+  // The id goes into a selector: only the shape of a widget's id passes.
+  return typeof external === "string" && isWidgetId(external) ? { external } : undefined;
 }
 
 /**
@@ -37,15 +59,16 @@ export function isSettingsPage(value: unknown): value is SettingsPage {
 }
 
 /**
- * Reads the payload of the settings-page event, `{ page, highlight }`, as Rust sends it.
+ * Reads the payload of the settings-page event, `{ page, highlight, target? }`, as Rust sends it.
  * @param payload - Anything.
- * @returns The jump, or `null` when the payload is not exactly a page and a boolean.
+ * @returns The jump, or `null` when the payload has no page and boolean.
  */
 export function parseSettingsJump(payload: unknown): SettingsJump | null {
   if (typeof payload !== "object" || payload === null) return null;
-  const { page, highlight } = payload as Record<string, unknown>;
+  const { page, highlight, target } = payload as Record<string, unknown>;
   if (!isSettingsPage(page) || typeof highlight !== "boolean") return null;
-  return { page, highlight };
+  const meant = parseTarget(target);
+  return meant ? { page, highlight, target: meant } : { page, highlight };
 }
 
 /**

@@ -200,6 +200,13 @@ mod tests {
     }
 
     #[test]
+    fn the_built_in_kinds_are_those_of_the_manifests() {
+        let mut manifests = manifest_kinds();
+        manifests.sort();
+        assert_eq!(manifests, berth_core::external::BUILT_IN_KINDS);
+    }
+
+    #[test]
     fn every_source_kind_is_a_valid_unique_kind_with_a_manifest() {
         let manifests = manifest_kinds();
         assert!(manifests.len() >= 5, "found manifests: {manifests:?}");

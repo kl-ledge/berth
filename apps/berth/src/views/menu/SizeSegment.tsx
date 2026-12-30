@@ -1,7 +1,7 @@
 import { renderSize, SIZE_LABELS } from "@berth/widgets";
 import { useState } from "react";
 import { intents } from "../../lib/ipc";
-import type { TileView, WidgetSize } from "../../lib/snapshot";
+import type { Snapshot, TileView, WidgetSize } from "../../lib/snapshot";
 import { close, send } from "./rows";
 import { NO_ROOM, offeredSizes } from "./sizes";
 
@@ -9,11 +9,11 @@ import { NO_ROOM, offeredSizes } from "./sizes";
  * The tile menu's size segment: one choice per size the widget declares, the tile's own
  * checked, a size without a free cell disabled with {@link NO_ROOM}. Its focus stop roves with
  * the focus (the menu's ← → move it); a choice resizes the tile, then closes the menu.
- * @param props - `tile`, the tile to resize.
+ * @param props - `tile`, the tile to resize; `snapshot`, the state its widget is found in.
  * @returns The segment.
  */
-export function SizeSegment({ tile }: { tile: TileView }) {
-  const offered = offeredSizes(tile.kind, tile.size);
+export function SizeSegment({ tile, snapshot }: { tile: TileView; snapshot: Snapshot }) {
+  const offered = offeredSizes(snapshot, tile);
   // A tile stored at an undeclared size has no choice of its own: the stop starts on the size it is drawn at.
   const [roving, setRoving] = useState<WidgetSize>(offered.includes(tile.size) ? tile.size : renderSize(offered, tile.size));
 

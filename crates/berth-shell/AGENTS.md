@@ -1,6 +1,6 @@
 # berth-shell
 
-Repo-wide rules are in the root `AGENTS.md`. This crate is the only place for `unsafe` and Win32: monitors, the desktop layer, glass, the media session, the guard, autostart, paths, the run log.
+Repo-wide rules are in the root `AGENTS.md`. This crate is the only place for `unsafe` and Win32: monitors, the desktop layer, glass, the media session, the guard, autostart, paths, the run log, and for external widgets the mouse as Windows sees it (`pointer.rs`), ending a stuck view's process (`webview_process.rs`) and the archive chooser (`file_dialog.rs`).
 
 Every module is behind `#[cfg(windows)]`. On Linux the crate is empty. `cargo test -p berth-shell` then reports 0 tests. That run does not exercise this code. Real tests need the owner's Windows:
 

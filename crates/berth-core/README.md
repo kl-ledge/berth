@@ -29,3 +29,5 @@ Window placement (`placement`, pure; ADR 0011): `free_zone` (the work area, stop
 Motion (`motion`, pure): the durations, cascade steps and accent-frame values the views and the frame loop share (`DUR_*_MS`, `tokens()`, pinned by `tests/fixtures/motion-tokens.json`), `motion_level` (the Motion setting and Windows' animation effects into `Full`, `Reduced` or `None`), `CubicBezier` and the `EASE_*` curves, and `Tween`, `RectTween` (a rectangle easing between two places along a `Tween`), `lerp_rect`, `scale_about_center` and `cascade_delay_ms`. It reads no clock and moves no window.
 
 Test: `tools/win/berth-win cargo test -p berth-core`.
+
+External widgets (`external`, ADR 0022): `widget.json` and its setting values, the names of a widget's files, which processes hold one view only and which announced gestures to act on. No disk: the app passes the bytes it read.

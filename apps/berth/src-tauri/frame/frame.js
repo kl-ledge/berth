@@ -1,0 +1,53 @@
+/* global document, parent, addEventListener, console */
+// Berth's side of the frame: draws the view when the tile asks, and hands the tile the
+// presses, right clicks and pointer moves that stop at the frame's edge. The view shares this
+// page and can forge these messages: the tile must not trust them.
+
+const root = document.documentElement;
+const tile = document.getElementById("tile");
+const post = (message) => parent.postMessage(message, "*");
+const send = () => Promise.reject(new Error("Ce widget n’a pas de programme."));
+
+/** Draws the view with the tile's last state; a view that throws or rejects has failed. */
+async function draw({ size, now, settings, data, tokens, bare }) {
+  for (const [name, value] of Object.entries(tokens)) root.style.setProperty(name, value);
+  root.toggleAttribute("data-bare", bare);
+  try {
+    const { render } = await view;
+    await render(tile, { size, now, settings, data, send });
+  } catch (error) {
+    console.error(error);
+    post({ type: "failed" });
+  }
+}
+
+addEventListener("message", (event) => {
+  if (event.source !== parent) return;
+  if (event.data.type === "ping") post({ type: "pong", n: event.data.n });
+  if (event.data.type === "render") void draw(event.data);
+});
+const press = (event) => post({ type: "press", button: event.button });
+addEventListener("mousedown", (event) => {
+  if (event.button !== 2 && !event.target.closest?.("button")) press(event);
+});
+// The right click, on a button too and before the view's own listeners: none of them can take
+// the tile's menu away by accident. The menu opens only if its press was announced.
+addEventListener("mousedown", (event) => event.button === 2 && press(event), { capture: true });
+addEventListener(
+  "contextmenu",
+  (event) => {
+    event.preventDefault();
+    post({ type: "menu" });
+  },
+  { capture: true },
+);
+root.addEventListener("pointerenter", () => post({ type: "hover", over: true }));
+root.addEventListener("pointerleave", () => post({ type: "hover", over: false }));
+
+// Imported here, not at the top, so that a view that does not load is reported.
+const view = import("../view.js");
+view.catch((error) => {
+  console.error(error);
+  post({ type: "failed" });
+});
+post({ type: "ready" });

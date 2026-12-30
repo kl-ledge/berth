@@ -11,7 +11,8 @@
 //! the dock's previews: a live DWM thumbnail of another window, and the same at that
 //! window's real size and place. For the About page: its web
 //! links, opened in the default browser. For the Mercedes widget: its secret in the Credential
-//! Manager and today's local weekday.
+//! Manager and today's local weekday. For the external widgets: the mouse as Windows sees it, and
+//! ending the process of a stuck view, and Windows' own dialog to choose their archive.
 //!
 //! All `unsafe` and every Win32 call lives in this crate. It is empty on other
 //! platforms and does not depend on Tauri.
@@ -56,6 +57,8 @@ mod elevation_prompt;
 mod events;
 #[cfg(windows)]
 mod explorer;
+#[cfg(windows)]
+mod file_dialog;
 #[cfg(windows)]
 mod files;
 #[cfg(windows)]
@@ -109,6 +112,8 @@ mod peek;
 #[cfg(windows)]
 mod plate;
 #[cfg(windows)]
+mod pointer;
+#[cfg(windows)]
 mod process;
 #[cfg(windows)]
 mod registry;
@@ -135,6 +140,8 @@ mod total_commander;
 mod tray;
 #[cfg(windows)]
 mod web_link;
+#[cfg(windows)]
+mod webview_process;
 #[cfg(windows)]
 mod webview_scale;
 #[cfg(windows)]
@@ -186,6 +193,8 @@ pub use elevation_prompt::{consent_path, is_elevation_prompt, open_elevation_pro
 #[cfg(windows)]
 pub use events::{EventListener, MinRectQuery, MinRectSource, ShellEvent};
 #[cfg(windows)]
+pub use file_dialog::pick_file;
+#[cfg(windows)]
 pub use files::{find_files, FoundFile};
 #[cfg(windows)]
 pub use focus::{foreground_window, give_foreground, is_own_window, window_process};
@@ -231,11 +240,13 @@ pub use motion::{animations_enabled, wait_for_frame};
 #[cfg(windows)]
 pub use move_size::{MoveSizeEvent, MoveSizeHook};
 #[cfg(windows)]
-pub use paths::{cache_dir, run_dir, settings_dir};
+pub use paths::{cache_dir, run_dir, settings_dir, widgets_dir};
 #[cfg(windows)]
 pub use peek::Peek;
 #[cfg(windows)]
 pub use plate::{Plate, TITLE as PLATE_TITLE};
+#[cfg(windows)]
+pub use pointer::{button_down, pointer_over, Button};
 #[cfg(windows)]
 pub use process::{process_dir, ProcessStamp};
 #[cfg(windows)]
@@ -263,6 +274,8 @@ pub use total_commander::total_commander_exe;
 pub use tray::{TrayClick, TrayEvent, TrayHost, TrayIconId, TrayIconInfo};
 #[cfg(windows)]
 pub use web_link::{open_web_link, WebLink};
+#[cfg(windows)]
+pub use webview_process::{stop_frame_process, Stopped};
 #[cfg(windows)]
 pub use webview_scale::redetect_scale;
 #[cfg(windows)]

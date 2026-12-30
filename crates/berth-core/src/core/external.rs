@@ -1,0 +1,142 @@
+//! Installed widgets: what the app found in their folders, their setting values
+//! and how the snapshot lists them.
+//!
+//! None of these intents touches the layout lock: it guards tiles only.
+
+use serde_json::Value;
+
+use crate::external::{accept, effective, Manifest, Values};
+use crate::layout::{Size, WidgetKind};
+use crate::search::normalize;
+use crate::snapshot::ExternalView;
+
+use super::{Core, Refusal};
+
+/// One folder of the widgets directory, as the app read it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Found {
+    /// The folder's name, which is the widget's id when the manifest is good.
+    pub folder: String,
+    /// The checked manifest, or the French line saying why there is none.
+    pub manifest: Result<Manifest, String>,
+    /// Changes when the folder's files do, so a view reloads.
+    pub revision: u32,
+}
+
+impl Core {
+    /// Replaces the installed widgets and returns whether the list changed. Stored
+    /// values and tiles stay, even for a widget that left or no longer parses.
+    pub fn set_external(&mut self, mut found: Vec<Found>) -> bool {
+        found.sort_by_cached_key(order);
+        let changed = found != self.external;
+        self.external = found;
+        changed
+    }
+
+    /// Stores one setting's value for an installed widget.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::BadKind`] when no installed widget with a good manifest has this id,
+    /// [`Refusal::BadValue`] for a setting it does not declare or a value it does not
+    /// accept.
+    pub fn set_external_value(
+        &mut self,
+        kind: &WidgetKind,
+        setting: &str,
+        value: Value,
+    ) -> Result<(), Refusal> {
+        let manifest = self.manifest(kind).ok_or(Refusal::BadKind)?;
+        manifest
+            .settings
+            .iter()
+            .find(|spec| spec.id == setting)
+            .filter(|spec| accept(spec, &value))
+            .ok_or(Refusal::BadValue)?;
+        self.settings
+            .external
+            .entry(kind.as_str().to_owned())
+            .or_default()
+            .insert(setting.to_owned(), value);
+        Ok(())
+    }
+
+    /// Drops the values stored for a widget; its tiles stay.
+    pub fn forget_external(&mut self, kind: &WidgetKind) {
+        self.settings.external.remove(kind.as_str());
+    }
+
+    /// The smallest size a tile of `kind` can take: the smallest its manifest lists,
+    /// [`Size::Small`] for any other kind.
+    pub fn smallest_size(&self, kind: &WidgetKind) -> Size {
+        self.manifest(kind)
+            .and_then(|m| super::SIZES.into_iter().find(|s| m.sizes.contains(s)))
+            .unwrap_or(Size::Small)
+    }
+
+    /// The folder of widget `kind` as last read, good or in error; `None` when there is none.
+    pub fn installed(&self, kind: &WidgetKind) -> Option<&Found> {
+        self.external.iter().find(|f| f.folder == kind.as_str())
+    }
+
+    /// The installed widgets as the snapshot lists them.
+    pub(super) fn external_views(&self) -> Vec<ExternalView> {
+        self.external
+            .iter()
+            .map(|f| self.external_view(f))
+            .collect()
+    }
+
+    fn manifest(&self, kind: &WidgetKind) -> Option<&Manifest> {
+        self.installed(kind)?.manifest.as_ref().ok()
+    }
+
+    fn external_view(&self, found: &Found) -> ExternalView {
+        let id = found.folder.clone();
+        match &found.manifest {
+            Ok(m) => {
+                let none = Values::new();
+                let stored = self.settings.external.get(&id).unwrap_or(&none);
+                ExternalView {
+                    name: m.name.clone(),
+                    description: m.description.clone(),
+                    version: m.version.clone(),
+                    author: m.author.clone(),
+                    icon: m.icon.clone(),
+                    sizes: m.sizes.clone(),
+                    settings: m.settings.clone(),
+                    values: effective(&m.settings, stored),
+                    error: None,
+                    revision: found.revision,
+                    id,
+                }
+            }
+            Err(error) => ExternalView {
+                name: id.clone(),
+                description: String::new(),
+                version: None,
+                author: None,
+                icon: None,
+                sizes: Vec::new(),
+                settings: Vec::new(),
+                values: Values::new(),
+                error: Some(error.clone()),
+                revision: found.revision,
+                id,
+            },
+        }
+    }
+}
+
+/// Good widgets first, by name without case nor accents; folders in error after, by folder.
+fn order(found: &Found) -> (bool, String, String) {
+    let name = found
+        .manifest
+        .as_ref()
+        .map_or(&found.folder, |manifest| &manifest.name);
+    (
+        found.manifest.is_err(),
+        normalize(name),
+        found.folder.clone(),
+    )
+}

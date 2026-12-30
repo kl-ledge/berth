@@ -11,7 +11,8 @@
 //! [`control`], the status bubble in [`status_tip`], the dock in [`dock`], its window previews
 //! in [`preview`], the file manager
 //! in [`files`], the notification area and the active application in [`tray`], the session
-//! in [`session`], the search panel in [`search`], the window placement in [`placement`], the aircraft settings in
+//! in [`session`], the search panel in [`search`], the window placement in [`placement`], the external widgets in
+//! [`external`], the aircraft settings in
 //! [`aircraft`], the League of Legends settings in [`lol`], the Mercedes sign-in in [`mercedes`], the About page's web links in
 //! [`links`].
 //!
@@ -21,6 +22,7 @@ pub mod aircraft;
 pub mod bar;
 pub mod control;
 pub mod dock;
+pub mod external;
 pub mod files;
 pub mod gallery;
 pub mod links;
@@ -45,7 +47,7 @@ use berth_core::snapshot::Snapshot;
 use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
-use crate::windows::{self, SettingsJump, SettingsPage};
+use crate::windows::{self, SettingsJump, SettingsPage, SettingsTarget};
 use crate::{lifecycle, update, whats_new};
 
 /// Returns the current snapshot, for a view's first paint.
@@ -67,11 +69,18 @@ pub async fn set_autostart(app: AppHandle, on: bool) -> Result<(), Refusal> {
 
 /// Shows and focuses the settings window; on `page` when given, its target card lit when
 /// `highlight`, else a new window opens on Appearance and an open one keeps its page.
+/// `target` says what is meant on the page; a malformed one is dropped.
 #[tauri::command]
-pub async fn open_settings(app: AppHandle, page: Option<SettingsPage>, highlight: Option<bool>) {
+pub async fn open_settings(
+    app: AppHandle,
+    page: Option<SettingsPage>,
+    highlight: Option<bool>,
+    target: Option<SettingsTarget>,
+) {
     let jump = page.map(|page| SettingsJump {
         page,
         highlight: highlight.unwrap_or(false),
+        target: target.filter(SettingsTarget::is_valid),
     });
     windows::open_settings_later(&app, jump);
 }

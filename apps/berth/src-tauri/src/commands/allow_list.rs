@@ -59,3 +59,34 @@ fn every_registered_command_is_allowed_and_granted() {
         );
     }
 }
+
+/// The capability files that grant `permission`.
+fn granting(permission: &str) -> Vec<String> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities");
+    std::fs::read_dir(dir)
+        .expect("capabilities directory")
+        .map(|entry| entry.expect("entry").path())
+        .filter(|path| {
+            let file = std::fs::read_to_string(path).expect("capability");
+            file.contains(&format!("\"{permission}\""))
+        })
+        .map(|path| path.file_name().expect("name").to_string_lossy().into())
+        .collect()
+}
+
+#[test]
+fn each_external_command_is_granted_only_where_it_is_used() {
+    for name in ["press", "menu", "hover", "stop"] {
+        assert_eq!(granting(&format!("allow-external-{name}")), ["tile.json"]);
+    }
+    for name in ["pick", "install", "discard", "uninstall", "open-folder"] {
+        assert_eq!(
+            granting(&format!("allow-external-{name}")),
+            ["settings.json"]
+        );
+    }
+    // `read_dir` gives no order.
+    let mut settings = granting("allow-external-set");
+    settings.sort();
+    assert_eq!(settings, ["settings.json", "tile-menu.json"]);
+}

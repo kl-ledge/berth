@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+/* global document, window, console, AbortController, MessageEvent, MouseEvent, Event */
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import source from "./frame.js?raw";
+
+const render = vi.fn();
+/** What the view's import gives; a test may make it fail. */
+let load;
+
+/** Runs the page's script. The view it imports exists only in a widget's folder: `load` stands for it. */
+function start() {
+  const viewImport = 'import("../view.js")';
+  expect(source).toContain(viewImport);
+  new Function("load", source.replace(viewImport, "load()"))(() => load());
+}
+
+const posted = vi.spyOn(window, "postMessage").mockImplementation(() => undefined);
+const now = new Date(2026, 11, 30, 10, 0);
+const state = { type: "render", size: "wide", now, settings: { titre: "Ski" }, data: null, tokens: { "--at-ink": "#fff" }, bare: true };
+
+// Each start listens again: the last test's listeners go with its signal.
+let listening;
+for (const target of [window, document.documentElement]) {
+  const add = target.addEventListener.bind(target);
+  target.addEventListener = (type, listener, options) => add(type, listener, { ...options, signal: listening.signal });
+}
+
+/** Delivers `data` as posted by `source`; the page is its own parent in jsdom. */
+const receive = (data, source = window) => window.dispatchEvent(new MessageEvent("message", { data, source }));
+const sent = (type) => posted.mock.calls.map(([message]) => message).filter((message) => message.type === type);
+
+beforeEach(() => {
+  posted.mockClear();
+  render.mockReset();
+  load = async () => ({ render });
+  document.body.innerHTML = '<div id="tile"></div>';
+  listening = new AbortController();
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+afterEach(() => {
+  listening.abort();
+  document.documentElement.removeAttribute("data-bare");
+});
+
+test("a render reaches the view with the state, the tokens and the bare mark", async () => {
+  start();
+  expect(sent("ready")).toHaveLength(1);
+  receive(state);
+  await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
+  const [tile, props] = render.mock.calls[0];
+  expect(tile).toBe(document.getElementById("tile"));
+  expect(props).toEqual({ size: "wide", now, settings: { titre: "Ski" }, data: null, send: expect.any(Function) });
+  await expect(props.send("x")).rejects.toThrow("Ce widget n’a pas de programme.");
+  expect(document.documentElement.style.getPropertyValue("--at-ink")).toBe("#fff");
+  expect(document.documentElement.hasAttribute("data-bare")).toBe(true);
+  receive({ ...state, bare: false });
+  expect(document.documentElement.hasAttribute("data-bare")).toBe(false);
+  expect(sent("failed")).toEqual([]);
+});
+
+test("a message from another window is ignored", () => {
+  start();
+  receive({ type: "ping", n: 7 }, null);
+  expect(sent("pong")).toEqual([]);
+  receive({ type: "ping", n: 7 });
+  expect(sent("pong")).toEqual([{ type: "pong", n: 7 }]);
+});
+
+test.each([
+  [
+    "throws",
+    () =>
+      render.mockImplementation(() => {
+        throw new Error("x");
+      }),
+  ],
+  ["rejects", () => render.mockRejectedValue(new Error("x"))],
+  ["is not there", () => (load = async () => ({ render: undefined }))],
+])("a view whose render %s has failed", async (_, arrange) => {
+  arrange();
+  start();
+  receive(state);
+  await vi.waitFor(() => expect(sent("failed")).toHaveLength(1));
+});
+
+test("a view that does not load has failed, before any render", async () => {
+  load = async () => {
+    throw new Error("x");
+  };
+  start();
+  await vi.waitFor(() => expect(sent("failed")).toHaveLength(1));
+});
+
+test("presses outside a button, right clicks and the pointer are handed over", () => {
+  start();
+  const tile = document.getElementById("tile");
+  tile.innerHTML = "<button><i></i></button><p></p>";
+  tile.querySelector("i").dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  expect(sent("press")).toEqual([]);
+  tile.querySelector("p").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 1 }));
+  expect(sent("press")).toEqual([{ type: "press", button: 1 }]);
+  // A view that keeps its events to itself still has the tile's menu.
+  tile.addEventListener("contextmenu", (event) => event.stopPropagation());
+  tile.addEventListener("mousedown", (event) => event.stopPropagation());
+  tile.querySelector("i").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 2 }));
+  expect(sent("press").at(-1)).toEqual({ type: "press", button: 2 });
+  const click = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+  tile.dispatchEvent(click);
+  expect(click.defaultPrevented).toBe(true);
+  expect(sent("menu")).toHaveLength(1);
+  document.documentElement.dispatchEvent(new Event("pointerenter"));
+  document.documentElement.dispatchEvent(new Event("pointerleave"));
+  expect(sent("hover").map((message) => message.over)).toEqual([true, false]);
+});

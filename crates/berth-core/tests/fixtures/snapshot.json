@@ -210,6 +210,90 @@
     "hotkey": "off"
   },
   "widgets": {},
+  "external": [
+    {
+      "id": "countdown",
+      "name": "Compte à rebours",
+      "description": "Les jours qui restent avant une date.",
+      "version": "1.0.0",
+      "author": "Camille",
+      "icon": "M4 4h16v16H4z",
+      "sizes": [
+        "small",
+        "wide"
+      ],
+      "settings": [
+        {
+          "id": "title",
+          "label": "Titre",
+          "menu": false,
+          "type": "text",
+          "default": "Vacances"
+        },
+        {
+          "id": "day",
+          "label": "Date",
+          "menu": false,
+          "type": "date",
+          "default": "2027-02-13"
+        },
+        {
+          "id": "warn",
+          "label": "Alerte",
+          "menu": false,
+          "type": "number",
+          "default": 7.0,
+          "min": 0.0
+        },
+        {
+          "id": "weekends",
+          "label": "Week-ends",
+          "menu": true,
+          "type": "toggle",
+          "default": true
+        },
+        {
+          "id": "unit",
+          "label": "Unité",
+          "menu": false,
+          "type": "choice",
+          "default": "days",
+          "options": [
+            {
+              "value": "days",
+              "label": "Jours"
+            },
+            {
+              "value": "weeks",
+              "label": "Semaines"
+            }
+          ]
+        }
+      ],
+      "values": {
+        "day": "2027-02-13",
+        "title": "Vacances",
+        "unit": "days",
+        "warn": 7.0,
+        "weekends": true
+      },
+      "error": null,
+      "revision": 2
+    },
+    {
+      "id": "Brouillon",
+      "name": "Brouillon",
+      "description": "",
+      "version": null,
+      "author": null,
+      "icon": null,
+      "sizes": [],
+      "settings": [],
+      "values": {},
+      "error": "widget.json n’est pas lisible.",
+      "revision": 1
+    }
+  ],
   "appVersion": "0.1.0",
   "update": {
     "state": "idle"

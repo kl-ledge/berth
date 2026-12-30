@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { SettingsPage } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
-import { PARTS, searchParts, type Part } from "./parts";
+import { PARTS, searchExternal, searchParts, type Part } from "./parts";
 import { partSummary } from "./summaries";
 import "./PartList.css";
 
@@ -70,7 +70,7 @@ export function PartList({
   const searching = query.trim() !== "";
   const hits = searching ? searchParts(query) : [];
   // A widget's options are a section of Widgets: a hit on one shows the Widgets row.
-  const widgetHit = hits.some((hit) => OPTIONS.some((part) => part.page === hit));
+  const widgetHit = hits.some((hit) => OPTIONS.some((part) => part.page === hit)) || searchExternal(query, snapshot?.external ?? []).length > 0;
   const shown = searching ? MAIN.filter((part) => hits.includes(part.page) || (part.page === "widgets" && widgetHit)) : MAIN;
 
   return (
@@ -79,7 +79,7 @@ export function PartList({
         <MainRow key={part.page} part={part} page={page} onSelect={onSelect} summary={snapshot ? partSummary(part.page, snapshot) : ""} />
       ))}
       {/* Always rendered: a live region only announces what is added to one that already exists. */}
-      <div role="status">{searching && hits.length === 0 && <p className="berth-part-none">Aucun réglage ne correspond.</p>}</div>
+      <div role="status">{searching && shown.length === 0 && <p className="berth-part-none">Aucun réglage ne correspond.</p>}</div>
     </nav>
   );
 }

@@ -11,7 +11,7 @@ Berth is meant to be shared, and a contributor should add a widget without readi
 - Data comes from a Rust `Source` per widget in `apps/berth/src-tauri/src/sources/`: one OS thread, `wanted()` to know whether a tile exists, a rate-limited `Publisher` (one publication per second, 64 KiB), registered with one line. Widgets send actions with `WidgetActions.send(name, payload)`, routed to the source with the tile id; `send` resolves with the JSON value the source's `action` returns (`null` when it has none).
 - A tile of an unknown kind shows « Widget indisponible » with a remove button and keeps its place. Declared sizes are respected in the menu and the tile window.
 - `pnpm new-widget <id> [--source]` and `docs/widgets.md` are the contributor path; a contract test loops over the registry.
-- Widgets ship with Berth's source (fork or PR), not as installable packages.
+- Widgets ship with Berth's source (fork or PR), not as installable packages. Superseded for external widgets by [0022](0022-external-widgets.md).
 
 ## Consequences
 
@@ -24,3 +24,7 @@ Berth is meant to be shared, and a contributor should add a widget without readi
 ## Amendment 2026-12-16
 
 The manifest also declares `glyph` (the widget's icon), `source` (where its data comes from, shown in the tile menu), and optionally `settingsPage` and `menu`. Menu entries name existing intents only (`mediaCommand`, `setLolQueue`, `openSettings`, `setBarWidgets`); a widget adds no command. The app adds « Afficher dans la barre » itself.
+
+## Amendment 2026-12-30
+
+Widgets can now be installed into a compiled Berth, as external widgets ([0022](0022-external-widgets.md)). This is not option B above: an external view does not use this contract (no manifest of the registry, no React component, no source) but a `widget.json` and a `render` function in a sandboxed frame. This contract still holds for every widget that ships with Berth.

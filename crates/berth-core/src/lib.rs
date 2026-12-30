@@ -10,6 +10,7 @@ pub mod appearance;
 pub mod bar;
 pub mod core;
 pub mod dock;
+pub mod external;
 pub mod files;
 pub mod fs;
 pub mod layout;
@@ -28,14 +29,14 @@ pub mod weather;
 pub mod whats_new;
 
 /// Version of the settings file schema written by this build.
-pub const SETTINGS_VERSION: u32 = 21;
+pub const SETTINGS_VERSION: u32 = 22;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn settings_version_is_twenty_one() {
-        assert_eq!(SETTINGS_VERSION, 21);
+    fn settings_version_is_twenty_two() {
+        assert_eq!(SETTINGS_VERSION, 22);
     }
 }

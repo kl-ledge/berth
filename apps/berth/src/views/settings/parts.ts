@@ -1,4 +1,5 @@
 import type { SettingsPage } from "../../lib/ipc";
+import type { ExternalWidget } from "../../lib/snapshot";
 
 /** One entry of the part list: page, label, the 24 × 24 icon path, search keywords, and whether it is a widget's options (a section of the Widgets page: searchable, not a row of the list). */
 export interface Part {
@@ -85,13 +86,30 @@ export function normalize(text: string): string {
     .replace(/\p{Diacritic}/gu, "");
 }
 
+/** The words of `query`, folded. */
+const wordsOf = (query: string) => normalize(query).split(/\s+/).filter(Boolean);
+
+/**
+ * The installed widgets with a settings section whose name contains every word of `query`.
+ * @param query - What the user typed.
+ * @param widgets - The snapshot's `external`.
+ * @returns Their ids, in order; none for a blank query.
+ */
+export function searchExternal(query: string, widgets: readonly ExternalWidget[]): string[] {
+  const words = wordsOf(query);
+  if (words.length === 0) return [];
+  return widgets
+    .filter((widget) => widget.settings.length > 0 && words.every((word) => normalize(widget.name).includes(word)))
+    .map((widget) => widget.id);
+}
+
 /**
  * The pages whose label and keywords contain every word of `query`.
  * @param query - What the user typed.
  * @returns The matching pages in {@link PARTS} order; every page for a blank query.
  */
 export function searchParts(query: string): SettingsPage[] {
-  const words = normalize(query).split(/\s+/).filter(Boolean);
+  const words = wordsOf(query);
   return PARTS.filter((part) => {
     const haystack = normalize(`${part.label} ${part.keywords}`);
     return words.every((word) => haystack.includes(word));

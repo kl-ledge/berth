@@ -227,7 +227,13 @@ test("Rust's widget page ids land on Widgets, at that widget's section, with no 
   expect(parts()).toEqual(["Apparence", "Barre du haut", "Dock", "Widgets", "Fenêtres", "Général", "À propos"]);
   expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
   expect(scrollIntoView.mock.contexts.at(-1)).toBe(container.querySelector('[data-section="weather"]'));
-  expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Météo", "Avions", "League of Legends", "Mercedes"]);
+  expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
+    "Compte à rebours",
+    "Météo",
+    "Avions",
+    "League of Legends",
+    "Mercedes",
+  ]);
 });
 
 test("the URL's widget page id opens Widgets too", async () => {
@@ -474,4 +480,66 @@ test("a window opened lit before its snapshot scrolls the target in once the sna
   expect(scrollIntoView).not.toHaveBeenCalled();
   await act(async () => publish(snapshot));
   await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" }));
+});
+
+const section = () => document.querySelector('[data-section="external:countdown"]');
+const lit = () => document.querySelector('[data-highlight="on"] [data-target]');
+const jumpTo = (payload: unknown) => act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload }));
+
+test("a jump to an external widget scrolls to its section and lights it", async () => {
+  render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  jumpTo({ page: "widgets", highlight: true, target: { external: "countdown" } });
+  expect(heading()).toBe("Widgets");
+  expect(scrollIntoView.mock.instances.at(-1)).toBe(section());
+  expect(section()?.contains(lit())).toBe(true);
+});
+
+test("a new window on an external widget does the same", async () => {
+  render(<SettingsWindow page="widgets" highlight target={{ external: "countdown" }} />);
+  await waitFor(() => expect(heading()).toBe("Widgets"));
+  expect(scrollIntoView.mock.instances.at(-1)).toBe(section());
+  expect(section()?.contains(lit())).toBe(true);
+});
+
+test("a jump to a widget that is gone opens Widgets, nothing lit", async () => {
+  render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  jumpTo({ page: "widgets", highlight: true, target: { external: "gone" } });
+  expect(heading()).toBe("Widgets");
+  expect(lit()).toBeNull();
+  expect(scrollIntoView).not.toHaveBeenCalled();
+});
+
+test("the search finds an external widget's section by its name", async () => {
+  render(<SettingsWindow page="dock" />);
+  await waitFor(() => expect(heading()).toBe("Dock"));
+  fireEvent.change(search(), { target: { value: "rebours" } });
+  expect(heading()).toBe("Widgets");
+  expect(scrollIntoView.mock.instances.at(-1)).toBe(section());
+  expect(parts()).toEqual(["Widgets"]);
+  expect(screen.queryByText("Aucun réglage ne correspond.")).toBeNull();
+});
+
+test("a jump to install asks for a file, and coming back to the page does not", async () => {
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? snapshot : { state: "cancelled" }));
+  render(<SettingsWindow page="appearance" />);
+  await waitFor(() => expect(heading()).toBe("Apparence"));
+  const install = { page: "widgets", highlight: false, target: "install" };
+  await act(async () => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: install }));
+  expect(heading()).toBe("Widgets");
+  expect(callsTo("external_pick")).toHaveLength(1);
+  await act(async () => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: install }));
+  expect(callsTo("external_pick")).toHaveLength(2);
+  // Another part of the page, which draws it again, then the page itself.
+  fireEvent.change(search(), { target: { value: "rebours" } });
+  jumpTo({ page: "dock", highlight: false });
+  jumpTo({ page: "widgets", highlight: false });
+  expect(callsTo("external_pick")).toHaveLength(2);
+});
+
+test("a new window asked to install does the same", async () => {
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? snapshot : { state: "cancelled" }));
+  render(<SettingsWindow page="widgets" target="install" />);
+  await waitFor(() => expect(callsTo("external_pick")).toHaveLength(1));
 });
