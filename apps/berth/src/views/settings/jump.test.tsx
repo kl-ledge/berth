@@ -19,7 +19,8 @@ test("parseSettingsJump reads the target Rust adds, and drops a malformed one", 
   const base = { page: "widgets", highlight: true };
   expect(parseSettingsJump({ ...base, target: { external: "countdown" } })).toEqual({ ...base, target: { external: "countdown" } });
   expect(parseSettingsJump({ ...base, target: "install" })).toEqual({ ...base, target: "install" });
-  for (const target of ["other", { external: 'a"b' }, { external: 1 }, null]) expect(parseSettingsJump({ ...base, target })).toEqual(base);
+  for (const target of ["other", { external: 'a"b' }, { external: 1 }, { external: "a" }, { external: "a".repeat(33) }, null])
+    expect(parseSettingsJump({ ...base, target })).toEqual(base);
 });
 
 test("an external target is a section of Widgets", () => {

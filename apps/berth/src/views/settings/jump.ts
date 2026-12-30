@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SettingsPage, SettingsTarget } from "../../lib/ipc";
+import { isWidgetId } from "../../lib/manifests";
 
 /** How long the target card stays lit, in milliseconds. */
 export const HIGHLIGHT_MS = 1200;
@@ -45,7 +46,7 @@ function parseTarget(value: unknown): SettingsTarget | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const { external } = value as Record<string, unknown>;
   // The id goes into a selector: only the shape of a widget's id passes.
-  return typeof external === "string" && /^[a-z][a-z0-9-]*$/.test(external) ? { external } : undefined;
+  return typeof external === "string" && isWidgetId(external) ? { external } : undefined;
 }
 
 /**
