@@ -19,6 +19,7 @@ $names = $network + 'navigate'
 $expected = @($names | ForEach-Object { "blocked-$_"; "control-$_" })
 $expected += @($policy.Keys + 'navigate' | ForEach-Object { "policy-$_" })
 $expected += 'blocked-parent', 'control-parent', 'blocked-webrtc', 'control-webrtc', 'blocked-everything', 'blocked-windows', 'blocked-commands', 'left-card'
+$expected += 'berth-lives'
 $expected += 'invoke', 'ipc', 'webview', 'protocol' | ForEach-Object { "control-command-$_" }
 $expected += 'forged-menu', 'forged-hover', 'forged-press', 'control-forged-menu', 'control-forged-hover', 'control-forged-press'
 $expected += 'real-right-click-120', 'real-right-click-80', 'real-right-click-button', 'calm-placed', 'calm-dragged', 'calm-resized'
@@ -32,7 +33,7 @@ function Phase($name) {
   Note "== $name"
   try { & $name } catch {
     Note "$name stopped: $_ $($_.InvocationInfo.PositionMessage)"; $script:failures += "$name stopped: $_"
-    Mouse up; Mouse rup; try { Shot "stopped-$name" } catch { Note "no capture: $_" }; Stop-Berth
+    Mouse up; try { Shot "stopped-$name" } catch { Note "no capture: $_" }; Stop-Berth
   }
 }
 
@@ -66,10 +67,13 @@ try {
 } finally {
   Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
   if (Test-Path $log) { Copy-Item $log $Dest }
+  # What Windows says of a Berth that crashed.
+  Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -ErrorAction SilentlyContinue | Where-Object Message -match 'berth' | ForEach-Object { Note "crash: $($_.Message)" }
 }
 
 $failures += @($checks.Keys | Where-Object { -not $checks[$_].ok } | ForEach-Object { "$_ : $($checks[$_].detail)" })
-$failures += @($expected | Where-Object { -not $checks.Contains($_) } | ForEach-Object { "$_ : did not run" })
+$missing = @($expected | Where-Object { -not $checks.Contains($_) })
+if ($missing.Count -gt 0) { $failures += "$($missing.Count) checks did not run: $($missing -join ', ')" }
 Note "== $($checks.Count) checks, $($failures.Count) failures"
 $failures | ForEach-Object { Note "FAIL $_" }
 $notes | Set-Content "$Dest\notes.txt" -Encoding UTF8

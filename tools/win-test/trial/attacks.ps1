@@ -21,6 +21,7 @@ function Phase-Attacks {
   Pill
   Behaves
   Leave
+  Still-Alive 'after the attacks'
   Controls
   Stop-Berth
 }

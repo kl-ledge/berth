@@ -22,7 +22,7 @@ $colours = 'ff00ff', 'ff8000', '8000ff', 'ff0080'
 
 # --- checks
 
-$checks = [ordered]@{}
+$checks = [ordered]@{}; $starts = 0
 function Note($text) { Write-Host $text; $script:notes += "$text" }
 function Check($id, $ok, $detail) {
   # Said twice, a check holds only if it held each time.
@@ -133,13 +133,21 @@ function Stop-Berth {
   [void](Wait-Until { -not (Get-Process berth, msedgewebview2 -ErrorAction SilentlyContinue) } 10); Start-Sleep 1
 }
 # With `$debug`, WebView2 is told to answer the trial (cdp.mjs), and that the server on 127.0.0.1 is
-# a public address: Chromium itself keeps public pages from the machine they run on, which would
+# a public address, by the policy of the machine: Berth runs as administrator here, where WebView2
+# does not read WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS. The public address: Chromium itself keeps public pages from the machine they run on, which would
 # stop the attacks, and their controls, before Berth's own barriers.
+$argumentsKey = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
 function Start-Berth([bool]$debug) {
-  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $null
-  if ($debug) { $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port --remote-allow-origins=* --ip-address-space-overrides=127.0.0.1:9333=public" }
-  Start-Process $Exe -WindowStyle Hidden
+  Remove-Item $argumentsKey -Force -ErrorAction SilentlyContinue
+  if ($debug) {
+    [void](New-Item $argumentsKey -Force)
+    [void](New-ItemProperty $argumentsKey -Name 'berth.exe' -Value "--remote-debugging-port=$port --remote-allow-origins=* --ip-address-space-overrides=127.0.0.1:9333=public")
+  }
+  $script:starts++
+  $script:berth = Start-Process $Exe -PassThru -WindowStyle Hidden -RedirectStandardError "$Dest\stderr-$starts.txt" -RedirectStandardOutput "$Dest\stdout-$starts.txt"
 }
+# Berth must live until the trial ends it: a crash of its own is worse than the attack.
+function Still-Alive($when) { $script:berth.Refresh(); Check 'berth-lives' (-not $script:berth.HasExited) $when }
 # Waits until every tile of the hostile and calm widgets shows, then takes note of the windows.
 function Await-Tiles($tiles) {
   $shown = Wait-Until {

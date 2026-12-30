@@ -8,6 +8,7 @@ $three = @(@('clock', 'small', 0, 0), @('calm', 'large', 0, 1), @('hostile', 'la
 function Phase-Card {
   Install-Widget hostile; Write-Settings $pair; Start-Berth $true; Await-Tiles $pair
   $hang = Hang 4 1; Note "with debugging: $($hang.said)"; Shot '2-card'
+  Start-Sleep 3; Still-Alive 'after the card'
   $said = Eval 'view=widget&id=3' "document.querySelector('.berth-tile-message')?.textContent ?? ''"
   # (the accents are lost between node and PowerShell)
   Check 'hang-card-text' ($said -like 'Hostile*Ce widget a rencontr*erreur*Recharger') $said
@@ -41,6 +42,7 @@ function Phase-Hang {
   Check 'hang-others-live' $hang.Beats 'the calm widget beats while the view hangs'
   Start-Sleep 5
   $use = @(Usage 5); $now = Renderers
+  Still-Alive 'after a view was stopped'
   Check 'hang-process-gone' (-not $now.ContainsKey($hang.Burning)) "process $($hang.Burning)"
   Check 'hang-quiet' ($use[0].Core -lt 0.2) "5 s later the greediest view uses $($use[0].Core) of a core; at rest $($rest[0].Core)"
   $lost = @($hang.Before.Keys | Where-Object { -not $now.ContainsKey($_) })
@@ -63,6 +65,7 @@ function Phase-Hang {
     if (-not $back) { Click-Reload 4 1; [void](Wait-Until { Shows 4 1 $colour } 20) }
   }
   $use = @(Usage 5)
+  Still-Alive 'after four more'
   Check 'reload-revision' ($good -eq $rounds -and $use[0].Core -lt 0.2) "$good of $rounds came back by themselves; then the greediest view uses $($use[0].Core) of a core"
   Stop-Berth
 }
@@ -79,10 +82,12 @@ function Phase-Two {
     Note "two tiles, revision $delay s into the hang: both back $both"
     Log-Lines 'is stuck in tile' | Select-Object -Skip $lines | ForEach-Object { Note "  $_" }
     if (-not $both) {
+      if ($berth.HasExited) { Still-Alive "round $rounds"; throw 'Berth is gone' }
       foreach ($col in 4, 7) { if (-not (Shows $col 1 $colour)) { Click-Reload $col 1 } }
       if (-not (Wait-Until { (Shows 4 1 $colour) -and (Shows 7 1 $colour) } 25)) { throw 'the two tiles do not come back' }
     }
   }
+  Still-Alive 'after ten rounds of two tiles'
   Check 'two-revision' ($good -eq $rounds) "both tiles back by themselves in $good of $rounds rounds"
   Push 4 1 'hang'; $colour = $colours[$rounds % 4]
   $cards = Wait-Until { -not (Shows 4 1 $colour) -and -not (Shows 7 1 $colour) } 20; Start-Sleep 3
