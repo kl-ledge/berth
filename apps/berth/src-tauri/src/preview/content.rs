@@ -33,8 +33,8 @@ pub struct SourceSize {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreviewWindow {
-    /// Id to pass to `preview_activate` and `preview_close_window`, valid until the next
-    /// content.
+    /// Id to pass to `preview_activate`, `preview_close_window` and `preview_peek`, valid
+    /// until the next content.
     pub id: u32,
     /// The window's title.
     pub title: String,
@@ -115,7 +115,7 @@ pub fn answers(current: u32, opening: u32) -> bool {
 
 /// Whether a panel that would show `windows` windows opens, or stays open.
 pub fn keeps_open(windows: usize) -> bool {
-    windows >= 2
+    windows >= 1
 }
 
 /// The rectangle of `shot` (x, y, width, height) in physical pixels from the window's
@@ -242,9 +242,9 @@ mod tests {
     }
 
     #[test]
-    fn fewer_than_two_windows_close() {
+    fn only_no_window_closes() {
         assert!(!keeps_open(0));
-        assert!(!keeps_open(1));
+        assert!(keeps_open(1));
         assert!(keeps_open(2));
     }
 

@@ -137,6 +137,7 @@ fn main() {
             "preview_ready",
             "preview_activate",
             "preview_close_window",
+            "preview_peek",
             "bar_status_hover",
             "bar_status_dismiss",
             "status_tip_content",

@@ -175,6 +175,7 @@ fn main() {
             commands::preview::preview_ready,
             commands::preview::preview_activate,
             commands::preview::preview_close_window,
+            commands::preview::preview_peek,
             commands::status_tip::bar_status_hover,
             commands::status_tip::bar_status_dismiss,
             commands::status_tip::status_tip_content,

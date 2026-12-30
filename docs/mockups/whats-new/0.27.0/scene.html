@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Quoi de neuf 0.27.0 : la fenêtre en grand depuis le dock</title>
+<!-- One 1280×720 scene of the « Quoi de neuf » video for Berth 0.27.0. `render(t)` draws the frame at t seconds;
+     tools/render/whats-new.cjs steps it at 30 fps. The dock, its preview panel, the icons and the windows' pictures
+     after the approved mockup docs/mockups/berth-dock-previews.html, drawn at 1.4×. Fictional data only.
+     The render server provides /fonts.css (Geist from the built app). -->
+<link rel="stylesheet" href="/fonts.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden}
+/* Berth surfaces, dark, as in the 0.26.0 scene. */
+body{font:13px/20px Geist,system-ui,sans-serif;background:#151310;color:var(--i);--c:#2c2924;--raise:#35312d;--i:#f3eee6;--i2:#a09a93;--l2:#f3eee62b;--coral:#f27a63}
+svg{display:block}
+.stage{position:absolute;inset:0;background:linear-gradient(#0b1330,#3b3a75 60%,#b0627a 88%,#e79a72)}
+.win{position:absolute;border-radius:10px;overflow:hidden;background:#191714;box-shadow:0 0 0 1px var(--l2),0 20px 40px -12px #000c}
+.win header{height:30px;padding:0 14px;display:flex;align-items:center;background:#2a2621;font-weight:500}
+.win pre{margin:0;padding:14px 18px;font:15px/25px ui-monospace,"Cascadia Mono",Consolas,monospace;color:#d9d3ca}
+.win>svg{width:100%;height:calc(100% - 30px)}
+/* The dock and its panel, in the mockup's own pixels. */
+.ui{position:absolute;left:0;bottom:0;width:914.286px;height:514.286px;transform:scale(1.4);transform-origin:0 100%}
+.dock{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center}
+.shell{height:58px;display:flex;align-items:flex-end;gap:12px;padding:0 16px 13px;border-radius:22px;background:var(--c);box-shadow:0 0 0 1px var(--l2),0 14px 34px -12px #000000bf}
+.dk{position:relative;flex:none}.dk svg{width:100%;height:100%}
+.dot{position:absolute;left:50%;bottom:-9px;width:4px;height:4px;margin-left:-2px;border-radius:2px;background:var(--i2)}
+.dot.on{width:12px;height:3px;margin-left:-6px;background:var(--coral)}
+.panel{position:absolute;bottom:88px;padding:6px;display:flex;gap:2px;border-radius:16px;background:var(--c);border:1px solid var(--l2);box-shadow:0 20px 40px -12px #000000b3;transform-origin:50% 100%}
+.card{position:relative;width:220px;padding:6px 8px 8px;border-radius:10px}
+.card.on{background:var(--raise)}
+.head{display:flex;align-items:center;height:24px;margin-bottom:4px;font-size:12px;white-space:nowrap;overflow:hidden}
+.shot{width:204px;height:127.5px;outline:1px solid var(--l2)}
+.cursor{position:absolute;width:26px;height:26px;z-index:9}
+.ring{position:absolute;width:56px;height:56px;margin:-28px;border-radius:50%;border:3px solid var(--coral);z-index:8}
+.caption{position:absolute;left:0;right:0;top:20px;text-align:center;font-size:26px;line-height:34px;font-weight:500;z-index:7}
+.caption span{display:inline-block;padding:8px 22px;border-radius:14px;background:var(--c);border:1px solid var(--l2)}
+.title{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px}
+.title small{font-size:20px;line-height:26px;color:var(--coral);font-weight:600}
+.title h1{margin:0;font-size:62px;line-height:1.08;font-weight:600;letter-spacing:-.03em}
+.title p{margin:0;font-size:24px;line-height:32px;color:var(--i2)}
+</style></head><body>
+<div id="screen"></div>
+<script>
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const span=(t,a,b)=>ease((t-a)/(b-a));
+const fade=(t,a,b,f=.45)=>Math.min(clamp((t-a)/f),clamp((b-t)/f));
+
+// Timeline, in seconds.
+const DURATION=18.5;
+const DESK=[2.8,16];
+const WEB={open:4.5,close:9.6};     // The panel of an application with two windows.
+const FILES={open:11.4,close:14.3}; // The panel of one with a single window, minimized.
+const MAIL=[5.8,7.45],REPO=[7.45,9.35],DOCS=[12.6,16.5]; // The window shown at full size.
+const CLICK=14.2;
+// Where the pointer goes: [time it leaves, time it arrives, x, y].
+const PATH=[[0,0,1080,400],[3.3,4.1,609,668],[4.9,5.55,454,480],[7.2,7.65,765,480],[9,9.7,1090,420],[10.3,11,548,668],[11.8,12.35,548,480]];
+
+const ICONS=[
+  '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#d99a2b"/><path d="M7 11h7l2 3h9v9H7z" fill="#fff"/></svg>',
+  '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#3f7fd6"/><circle cx="16" cy="16" r="9" fill="none" stroke="#fff" stroke-width="2"/><path d="M7 16h18M16 7c-6 6-6 12 0 18M16 7c6 6 6 12 0 18" fill="none" stroke="#fff" stroke-width="1.6"/></svg>',
+  '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#6a55c9"/><path d="M12 10l-6 6 6 6M20 10l6 6-6 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#3b3a38"/><path d="M8 11l5 5-5 5M16 22h8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'];
+const lines=(n,x,y,step,color,widths)=>Array.from({length:n},(_,i)=>`<rect x="${x}" y="${y+i*step}" width="${widths[i%widths.length]}" height="5" rx="2" fill="${color}"/>`).join('');
+const page=body=>`<svg viewBox="0 0 320 200" preserveAspectRatio="none"><rect width="320" height="200" fill="#fff"/>${body}</svg>`;
+const browser=body=>page(`<rect width="320" height="26" fill="#dfe3ea"/><rect x="8" y="6" width="96" height="20" rx="5" fill="#fff"/><rect x="8" y="32" width="304" height="12" rx="6" fill="#eef0f4"/>${body}`);
+const WINDOWS={
+  mail:{title:'Boîte de réception',at:[70,84,600,405],shot:browser(`<rect x="8" y="52" width="56" height="18" rx="9" fill="#c9dcf8"/>${lines(5,8,82,16,'#d5d9e0',[48,40,52])}${lines(9,80,56,16,'#c3c8d1',[220,190,228,170])}`)},
+  repo:{title:'Projet : révisions',at:[590,96,620,418],shot:browser(`<rect y="50" width="320" height="22" fill="#24292f"/>${lines(7,16,84,16,'#c3c8d1',[180,150,190])}<rect x="226" y="84" width="80" height="60" rx="4" fill="#e6f0e8"/><rect x="226" y="152" width="80" height="8" rx="4" fill="#4c9a5f"/>`)},
+  docs:{title:'Documents',at:[250,84,640,430],shot:page(`<rect width="74" height="200" fill="#eef0f4"/>${lines(6,10,16,18,'#c3c8d1',[50,40,46])}${Array.from({length:8},(_,i)=>`<path d="M${92+i%4*56} ${24+(i>>2)*78}h14l4 5h18v24h-36z" fill="#e8b53a"/><rect x="${94+i%4*56}" y="${62+(i>>2)*78}" width="32" height="5" rx="2" fill="#c3c8d1"/>`).join('')}`)}};
+const frame=(w,o=1)=>{const {title,at:[x,y,width,height],shot}=WINDOWS[w];return `<div class="win" style="left:${x}px;top:${y}px;width:${width}px;height:${height}px;opacity:${o}"><header>${title}</header>${shot}</div>`;};
+
+function pointer(t){
+  let [,,x,y]=PATH[0];
+  for(const [a,b,tx,ty] of PATH.slice(1)){const k=span(t,a,b);x+=(tx-x)*k;y+=(ty-y)*k;}
+  return [x,y];
+}
+function dock(x,y,active){
+  // The magnifier: magnify.ts (reach 2.6 ranks, 32 to 52 px), while the pointer is on the shell.
+  const near=clamp((y-600)/40),rank=(x-517)/61.6;
+  return `<div class="dock"><div class="shell">${ICONS.map((icon,i)=>{const f=Math.max(0,1-Math.abs(i+.5-rank)/2.6),s=32*(1+.625*Math.sin(f*Math.PI/2)*near);
+    return `<div class="dk" style="width:${s}px;height:${s}px">${icon}<span class="dot${i===active?' on':''}"></span></div>`;}).join('')}</div></div>`;
+}
+function panel(t,{open,close},center,names,hovered){
+  const k=Math.min(span(t,open,open+.26),1-span(t,close,close+.18));if(k<=0)return'';
+  const width=14+220*names.length+2*(names.length-1);
+  return `<div class="panel" style="left:${center/1.4-width/2}px;width:${width}px;opacity:${k};transform:translateY(${(1-k)*14}px)">${names.map(n=>`<div class="card${n===hovered?' on':''}"><div class="head">${WINDOWS[n].title}</div><div class="shot">${WINDOWS[n].shot.replace('<svg ','<svg width="204" height="127.5" ')}</div></div>`).join('')}</div>`;
+}
+const peek=(t,[a,b],first)=>t<a||t>=b?0:first?clamp((t-a)/.12):1;
+function desktop(t){
+  const o=fade(t,...DESK);if(o<=0)return'';
+  const [x,y]=pointer(t);
+  const overWeb=y<600&&t>5.3&&t<9.3?(x<609?'mail':'repo'):'',overFiles=t>12.1&&t<CLICK+.3?'docs':'';
+  const ring=clamp((t-CLICK)/.4);
+  return `<div class="stage" style="opacity:${o}">${frame('mail')}${frame('repo')}
+    <div class="win" style="left:300px;top:110px;width:680px;height:390px"><header>Terminal</header><pre>~/projet $ test\n12 réussis\n~/projet $ ▌</pre></div>
+    ${[['mail',peek(t,MAIL,true)],['repo',peek(t,REPO)],['docs',peek(t,DOCS,true)]].map(([w,k])=>k>0?frame(w,k):'').join('')}
+    <div class="ui">${dock(x,y,t<CLICK?3:0)}${panel(t,WEB,609,['mail','repo'],overWeb)}${panel(t,FILES,548,['docs'],overFiles)}</div>
+    ${ring>0&&ring<1?`<div class="ring" style="left:${x}px;top:${y}px;opacity:${1-ring};transform:scale(${.4+ring*.8})"></div>`:''}
+    <svg class="cursor" style="left:${x}px;top:${y}px" viewBox="0 0 24 24"><path d="M2 1l17 12-8 1.200-4 7.300z" fill="#fff" stroke="#151310" stroke-width="1.500"/></svg></div>`;
+}
+const caption=t=>[[3.1,5.5,"Arrête-toi sur une application du dock."],
+    [5.8,8.9,"Passe sur un aperçu : la fenêtre s'affiche en grand."],
+    [9.2,10.9,"Tu t'en vas, tout redevient comme avant."],
+    [11.2,13.9,"Une seule fenêtre suffit, même réduite."],
+    [14.2,15.9,"Un clic, et elle reste devant."]]
+  .map(([a,b,s])=>{const o=fade(t,a,b,.3);return o>0?`<div class="caption" style="opacity:${o}"><span>${s}</span></div>`:'';}).join('');
+
+function render(t){
+  let h=desktop(t)+caption(t);
+  if(t<2.9)h+=`<div class="title" style="opacity:${fade(t,-.2,2.9,.5)};transform:translateY(${(1-span(t,0,.9))*12}px)"><small>Nouveau dans Berth 0.27.0</small><h1>La fenêtre en grand,<br>depuis le dock</h1><p>Regarde une fenêtre sans quitter la tienne.</p></div>`;
+  if(t>=DESK[1])h+=`<div class="title" style="opacity:${fade(t,DESK[1],DURATION+1,.5)}"><small>Berth 0.27.0</small><h1>Rien à régler</h1><p>Passe la souris sur le dock pour voir.</p></div>`;
+  document.getElementById('screen').innerHTML=h;
+}
+window.render=render;window.DURATION=DURATION;
+render(Number(new URLSearchParams(location.search).get('t')??6.5));
+</script>
+</body></html>

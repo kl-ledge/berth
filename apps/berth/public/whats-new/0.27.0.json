@@ -1,0 +1,15 @@
+{
+  "version": "0.27.0",
+  "video": "0.27.0.webm",
+  "poster": 6.5,
+  "features": [
+    {
+      "title": "La fenêtre en grand depuis le dock",
+      "text": "Passe la souris sur un aperçu du dock : la fenêtre s'affiche en grand, à sa place, tant que tu restes dessus. Quand tu t'en vas, rien n'a bougé. Un clic la met devant."
+    },
+    {
+      "title": "Un aperçu dès la première fenêtre",
+      "text": "Le dock montre maintenant un aperçu même quand une application n'a qu'une seule fenêtre, réduite ou non."
+    }
+  ]
+}

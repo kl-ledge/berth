@@ -10,10 +10,14 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetShellWindow, GetWindowLongW, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed,
-    SetWindowPos, ShowWindowAsync, GWL_STYLE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
-    SWP_NOOWNERZORDER, SWP_NOZORDER, SW_RESTORE, WS_CAPTION, WS_THICKFRAME,
+    GetShellWindow, GetWindowLongW, GetWindowPlacement, GetWindowRect, IsIconic, IsWindowVisible,
+    IsZoomed, SetWindowPos, ShowWindowAsync, GWL_EXSTYLE, GWL_STYLE, SWP_ASYNCWINDOWPOS,
+    SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SW_RESTORE, WINDOWPLACEMENT,
+    WPF_RESTORETOMAXIMIZED, WS_CAPTION, WS_EX_TOOLWINDOW, WS_THICKFRAME,
 };
 
 use crate::focus::is_own_window;
@@ -95,6 +99,96 @@ pub fn front_frame(window: WindowHandle) -> Option<(i32, i32, i32, i32)> {
         return None;
     }
     window_geometry(window).map(|geometry| geometry.frame)
+}
+
+/// Where a window stands, or would reopen if it is minimized; rectangles are
+/// `(x, y, width, height)` in physical pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RestingPlace {
+    /// The window's rectangle, invisible borders included; the work area for one that would
+    /// reopen maximized, whose exact rectangle is not known before.
+    pub rect: (i32, i32, i32, i32),
+    /// Whether it is, or would reopen, maximized.
+    pub maximized: bool,
+    /// Whether it is minimized: `rect` is then what Windows remembers.
+    pub minimized: bool,
+    /// The work area of its screen.
+    pub work: (i32, i32, i32, i32),
+}
+
+/// Where `window` stands, or would reopen; `None` for a window that no longer exists.
+pub fn resting_place(window: WindowHandle) -> Option<RestingPlace> {
+    let hwnd = window.hwnd();
+    // SAFETY: a window handle by value; a stale handle answers false.
+    let minimized = unsafe { IsIconic(hwnd) }.as_bool();
+    if !minimized {
+        let geometry = window_geometry(window)?;
+        let (_, work) = screen_of(&tuple_rect(geometry.window))?;
+        return Some(RestingPlace {
+            rect: geometry.window,
+            maximized: geometry.maximized,
+            minimized,
+            work,
+        });
+    }
+    let mut placement = WINDOWPLACEMENT {
+        length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `placement` is owned by this frame and says its own size; a stale handle
+    // makes the call fail.
+    unsafe { GetWindowPlacement(hwnd, &mut placement) }.ok()?;
+    let (bounds, work) = screen_of(&placement.rcNormalPosition)?;
+    // SAFETY: reads a style by value.
+    let tool = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32 & WS_EX_TOOLWINDOW.0 != 0;
+    let maximized = placement.flags.contains(WPF_RESTORETOMAXIMIZED);
+    let normal = rect_tuple(&placement.rcNormalPosition);
+    let rect = match (maximized, tool) {
+        (true, _) => work,
+        (false, true) => normal,
+        (false, false) => from_workspace(normal, bounds, work),
+    };
+    Some(RestingPlace {
+        rect,
+        maximized,
+        minimized,
+        work,
+    })
+}
+
+/// `(x, y, width, height)` in physical pixels.
+type Px = (i32, i32, i32, i32);
+
+/// `rect` on the screen, from workspace coordinates: `GetWindowPlacement` counts from the
+/// work area's corner, except for a tool window. On a screen whose top a bar reserves, the
+/// two differ by that bar.
+/// Source: <https://learn.microsoft.com/windows/win32/api/winuser/ns-winuser-windowplacement>
+fn from_workspace((x, y, w, h): Px, bounds: Px, work: Px) -> Px {
+    (x + work.0 - bounds.0, y + work.1 - bounds.1, w, h)
+}
+
+/// The bounds and the work area of the screen `rect` is on, or of the nearest one.
+fn screen_of(rect: &RECT) -> Option<(Px, Px)> {
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `rect` and `info` live for the calls, and `info` says its own size.
+    let read = unsafe {
+        let monitor = MonitorFromRect(rect, MONITOR_DEFAULTTONEAREST);
+        GetMonitorInfoW(monitor, &mut info)
+    };
+    read.as_bool()
+        .then(|| (rect_tuple(&info.rcMonitor), rect_tuple(&info.rcWork)))
+}
+
+fn tuple_rect((x, y, w, h): Px) -> RECT {
+    RECT {
+        left: x,
+        top: y,
+        right: x + w,
+        bottom: y + h,
+    }
 }
 
 /// Whether Berth may place `window`, by keyboard or by mouse.

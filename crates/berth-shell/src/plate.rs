@@ -20,18 +20,23 @@ use std::collections::HashMap;
 use std::io;
 use std::marker::PhantomData;
 
-use windows::core::w;
+use windows::core::{w, BOOL};
 use windows::Win32::Foundation::{
-    ERROR_CLASS_ALREADY_EXISTS, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM,
+    ERROR_CLASS_ALREADY_EXISTS, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM,
+};
+use windows::Win32::Graphics::Dwm::{
+    DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED, DWMWA_WINDOW_CORNER_PREFERENCE,
+    DWMWCP_DONOTROUND,
 };
 use windows::Win32::Graphics::Gdi::{GetStockObject, BLACK_BRUSH, HBRUSH};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindow, RegisterClassW, SetWindowPos,
-    GW_OWNER, HTTRANSPARENT, MA_NOACTIVATE, MINMAXINFO, SWP_NOACTIVATE, SWP_NOMOVE, SWP_SHOWWINDOW,
-    WINDOWPOS, WINDOW_EX_STYLE, WINDOW_STYLE, WM_GETMINMAXINFO, WM_MOUSEACTIVATE, WM_NCCALCSIZE,
-    WM_NCHITTEST, WM_WINDOWPOSCHANGING, WNDCLASSW, WS_CAPTION, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE,
-    WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_SYSMENU,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindow, RegisterClassW, SetPropW,
+    SetWindowPos, GW_OWNER, HTTRANSPARENT, HWND_NOTOPMOST, MA_NOACTIVATE, MINMAXINFO,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_SHOWWINDOW, WINDOWPOS, WINDOW_EX_STYLE, WINDOW_STYLE,
+    WM_GETMINMAXINFO, WM_MOUSEACTIVATE, WM_NCCALCSIZE, WM_NCHITTEST, WM_WINDOWPOSCHANGING,
+    WNDCLASSW, WS_CAPTION, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+    WS_SYSMENU,
 };
 
 mod blur;
@@ -158,6 +163,62 @@ impl Plate {
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             )
         };
+    }
+}
+
+impl Plate {
+    /// Has DWM show and hide the plate without its opening and closing animations, which a
+    /// captioned window gets, and with square corners: the picture has its own.
+    /// Source: <https://learn.microsoft.com/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute>
+    pub(crate) fn appear_at_once(&self) {
+        let still = BOOL::from(true);
+        let corners = DWMWCP_DONOTROUND;
+        // SAFETY: the plate's own window; each value lives for its call, with its own size.
+        // A refusal leaves Windows' look, which harms nothing.
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                self.handle.hwnd(),
+                DWMWA_TRANSITIONS_FORCEDISABLED,
+                (&raw const still).cast(),
+                std::mem::size_of_val(&still) as u32,
+            );
+            let _ = DwmSetWindowAttribute(
+                self.handle.hwnd(),
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                (&raw const corners).cast(),
+                std::mem::size_of_val(&corners) as u32,
+            );
+        }
+    }
+
+    /// Shows the plate on `rect` (x, y, width, height in physical pixels) over every window
+    /// that is not topmost, and under those that are, without activating it. For a plate
+    /// without an owner only: leaving the topmost band takes the owner out of it too.
+    /// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setwindowpos>
+    ///
+    /// The plate may cover a whole screen: it tells the shell first that it is no
+    /// fullscreen window, or the taskbar and the bars would step aside for it.
+    /// Source: <https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-itaskbarlist2-markfullscreenwindow>
+    pub fn show_over_windows(&self, rect: (i32, i32, i32, i32)) {
+        let (x, y, w, h) = rect;
+        let _ = ORIGINS.try_with(|origins| origins.borrow_mut().insert(self.handle.0, (x, y)));
+        // SAFETY: the plate's own window, a static name and a value that is no pointer.
+        unsafe {
+            let _ = SetPropW(
+                self.handle.hwnd(),
+                w!("NonRudeHWND"),
+                Some(HANDLE(std::ptr::without_provenance_mut(1))),
+            );
+            let _ = SetWindowPos(
+                self.handle.hwnd(),
+                Some(HWND_NOTOPMOST),
+                x,
+                y,
+                w,
+                h,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
+        }
     }
 }
 

@@ -306,3 +306,18 @@ test("a refreshed content does not re-enter", async () => {
   await waitFor(() => expect(phases).toEqual(["before", "in", "before"]));
   expect(group.dataset.refreshed).toBeUndefined();
 });
+
+test.each([{ kind: "cards", width: 220 } as const, { kind: "list" } as const])(
+  "the pointer on a window of the $kind asks for it at full size",
+  async (layout) => {
+    pending = content({ layout });
+    render(<PreviewWindow />);
+    const [first, second] = [await screen.findByRole("button", { name: "Gmail" }), screen.getByRole("button", { name: "GitHub" })];
+    const cards = [first, second].map((button) => button.closest<HTMLElement>(".berth-preview-card") as HTMLElement);
+    fireEvent.pointerEnter(cards[0] as HTMLElement);
+    fireEvent.pointerLeave(cards[0] as HTMLElement);
+    fireEvent.pointerEnter(cards[1] as HTMLElement);
+    expect(calls("preview_peek")).toEqual([{ id: 7 }, { id: null }, { id: 8 }]);
+    expect(calls("preview_activate")).toEqual([]);
+  },
+);

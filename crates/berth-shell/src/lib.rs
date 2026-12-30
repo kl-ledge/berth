@@ -8,7 +8,8 @@
 //! hook, a hook on windows being moved or sized, whether Ctrl is held, the layer that shows the
 //! drop zones, and Windows' own window arrangement (Snap). For the dock's slide: Windows'
 //! animation setting, DWM's frame pace, and moving the plate with its window in one batch. For
-//! the dock's previews: a live DWM thumbnail of another window. For the About page: its web
+//! the dock's previews: a live DWM thumbnail of another window, and the same at that
+//! window's real size and place. For the About page: its web
 //! links, opened in the default browser. For the Mercedes widget: its secret in the Credential
 //! Manager and today's local weekday. For the external widgets: the mouse as Windows sees it, and
 //! ending the process of a stuck view, and Windows' own dialog to choose their archive.
@@ -106,6 +107,8 @@ mod motion;
 mod move_size;
 #[cfg(windows)]
 mod paths;
+#[cfg(windows)]
+mod peek;
 #[cfg(windows)]
 mod plate;
 #[cfg(windows)]
@@ -238,6 +241,8 @@ pub use motion::{animations_enabled, wait_for_frame};
 pub use move_size::{MoveSizeEvent, MoveSizeHook};
 #[cfg(windows)]
 pub use paths::{cache_dir, run_dir, settings_dir, widgets_dir};
+#[cfg(windows)]
+pub use peek::Peek;
 #[cfg(windows)]
 pub use plate::{Plate, TITLE as PLATE_TITLE};
 #[cfg(windows)]

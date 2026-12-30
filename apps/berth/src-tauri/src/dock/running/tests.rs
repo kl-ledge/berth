@@ -426,3 +426,10 @@ fn a_window_changing_screen_is_news_for_the_core() {
     place(&mut running, &[(1, 2), (2, 2)]);
     assert_eq!(running.news(&groups).unwrap().active_monitor, monitor(2));
 }
+
+#[test]
+fn the_elevation_prompt_has_no_preview() {
+    let prompt = AppKey::exe(&berth_shell::consent_path());
+    assert_eq!(super::actions::previewable(&prompt, 1), 0);
+    assert_eq!(super::actions::previewable(&AppKey::exe(r"C:\a.exe"), 1), 1);
+}
