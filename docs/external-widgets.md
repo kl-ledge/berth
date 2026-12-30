@@ -150,11 +150,14 @@ Cet état est propre à chaque tuile et disparaît quand la vue est rechargée o
 ### Les fichiers du dossier
 
 - Un autre module : `import { x } from "./outils.js";`. Des données : mettez-les dans un module `.js` (un `.json` ne se lit pas).
-- Une image, une feuille de style, une police : construisez l’adresse depuis `view.js`, car un chemin relatif écrit dans le HTML ou le CSS ne mène pas à votre dossier.
+- Une image, une feuille de style, une police : écrivez son chemin depuis votre dossier, dans le HTML comme dans un `<style>` ou un attribut `style` de la vue.
+- Dans un fichier `.css`, un chemin part de ce fichier, comme partout : depuis `styles/vue.css`, écrivez `url("../images/fond.png")`.
+- La balise `<base>` est refusée.
 
 ```js
-const logo = new URL("images/logo.png", import.meta.url);
-tile.innerHTML = `<img src="${logo}" alt="">`;
+tile.innerHTML = `
+  <link rel="stylesheet" href="styles/vue.css">
+  <img src="images/logo.png" alt="">`;
 ```
 
 Si vous préférez React ou TypeScript, compilez vous-même vers un seul `view.js`.

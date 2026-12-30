@@ -46,7 +46,7 @@ mod tests {
     use super::*;
 
     const ORIGIN: &str = "http://berth-widget.demo-widget.localhost";
-    const VIEW: &str = "http://berth-widget.demo-widget.localhost/__berth/frame.html";
+    const VIEW: &str = "http://berth-widget.demo-widget.localhost/";
     const TILE: &str = "http://tauri.localhost/index.html?view=widget&id=3";
 
     fn frame(sources: &[&str]) -> Vec<String> {
@@ -94,7 +94,7 @@ mod tests {
     #[test]
     fn another_address_is_not_the_widget_s() {
         for other in [
-            "http://berth-widget.demo2-widget.localhost/__berth/frame.html",
+            "http://berth-widget.demo2-widget.localhost/",
             "http://berth-widget.demo-widget.localhost.example.com/",
             "http://berth-widget.demo-widget.localhost:8080/",
             "http://berth-widget.demo-widget.localhost@example.com/",

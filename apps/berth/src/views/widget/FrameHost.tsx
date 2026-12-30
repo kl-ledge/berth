@@ -191,7 +191,7 @@ export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostPr
       className="berth-tile-frame"
       title={widget.name}
       sandbox="allow-scripts"
-      src={`${originOf(widget.id)}/__berth/frame.html`}
+      src={`${originOf(widget.id)}/`}
       style={{ visibility: shown ? "visible" : "hidden" }}
     />
   );

@@ -28,7 +28,12 @@ pub const NO_WEBRTC: &str = r#"if (window !== window.top) {
 /// Largest file served, in bytes.
 const MAX_FILE: u64 = 10 * 1024 * 1024;
 
-/// First name of the addresses of Berth's own files. The widget's folder never answers there.
+/// The page that hosts the view. It is at the root of the widget's address, where no file can
+/// be, so that a relative address in the view's HTML leads to the widget's folder: a `<base>`
+/// would need the policy to allow one.
+const PAGE: &str = "/";
+
+/// First name of the addresses of Berth's other files. The widget's folder never answers there.
 const OWN: &str = "__berth";
 
 const HTML: &str = "text/html; charset=utf-8";
@@ -107,6 +112,9 @@ fn find(root: &Path, id: &str, path: &str) -> Option<(&'static str, Vec<u8>)> {
     if !is_plain_name(id) || !folder.join(MANIFEST).is_file() {
         return None;
     }
+    if path == PAGE {
+        return Some((HTML, include_bytes!("../../frame/frame.html").to_vec()));
+    }
     let names = plain_names(path)?;
     // Windows reads names without case.
     if names.first()?.eq_ignore_ascii_case(OWN) {
@@ -119,10 +127,9 @@ fn find(root: &Path, id: &str, path: &str) -> Option<(&'static str, Vec<u8>)> {
     Some((type_of(names.last()?), read(&folder, &names)?))
 }
 
-/// Berth's own file `name`: the page that hosts the view, its script, styles and font.
+/// Berth's own file `name`: the script, styles and font of the page that hosts the view.
 fn own(name: &str) -> Option<(&'static str, &'static [u8])> {
     Some(match name {
-        "frame.html" => (HTML, include_bytes!("../../frame/frame.html")),
         "frame.js" => (JS, include_bytes!("../../frame/frame.js")),
         "frame.css" => (CSS, include_bytes!("../../frame/frame.css")),
         // The very sheet of the tiles, so that « Sans fond » looks the same in a view.

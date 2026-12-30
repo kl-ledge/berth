@@ -74,7 +74,6 @@ fn the_files_of_a_widget_are_served_with_their_types() {
 fn berths_own_files_win_over_the_folder() {
     let root = root();
     for (name, kind) in [
-        ("frame.html", "text/html; charset=utf-8"),
         ("frame.js", "text/javascript; charset=utf-8"),
         ("frame.css", "text/css; charset=utf-8"),
         ("bare.css", "text/css; charset=utf-8"),
@@ -89,6 +88,7 @@ fn berths_own_files_win_over_the_folder() {
         assert_ne!(response.body(), b"theirs", "{name}");
     }
     for path in [
+        "/__berth/frame.html",
         "/__berth/other.js",
         "/__BERTH/other.js",
         "/%5F_berth/other.js",
@@ -99,11 +99,38 @@ fn berths_own_files_win_over_the_folder() {
 }
 
 #[test]
+fn the_page_of_a_view_is_at_the_root_of_its_folder() {
+    let root = root();
+    let response = respond(root.path(), HOST, "/");
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(kind_of(&response), "text/html; charset=utf-8");
+    let page = str::from_utf8(response.body()).unwrap();
+    // A relative address there leads to the widget's folder, as in the view's own HTML: what the
+    // page itself loads says where it is.
+    let own: Vec<&str> = page
+        .split('"')
+        .filter(|text| text.contains("frame.") || text.contains("bare."))
+        .collect();
+    assert_eq!(
+        own,
+        [
+            "/__berth/frame.css",
+            "/__berth/bare.css",
+            "/__berth/frame.js"
+        ]
+    );
+    for path in own {
+        let response = respond(root.path(), HOST, path);
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+    }
+}
+
+#[test]
 fn a_path_that_is_not_a_plain_file_of_the_folder_is_refused() {
     let root = root();
     for path in [
         "",
-        "/",
+        "//",
         "/img",
         "/img/",
         "/absent.js",
@@ -161,7 +188,7 @@ fn a_host_that_is_not_an_installed_widget_is_refused() {
         "nul-widget.localhost",
     ] {
         assert_refused(&root, host, "/view.js");
-        assert_refused(&root, host, "/__berth/frame.html");
+        assert_refused(&root, host, "/");
     }
 }
 
@@ -188,7 +215,8 @@ fn every_answer_carries_the_policy() {
     for (host, path) in [
         (HOST, "/view.js"),
         (HOST, "/img/a.png"),
-        (HOST, "/__berth/frame.html"),
+        (HOST, "/"),
+        (HOST, "/__berth/frame.js"),
         (HOST, "/absent.js"),
         (HOST, "/../secret.txt"),
         ("evil.example; script-src *", "/view.js"),

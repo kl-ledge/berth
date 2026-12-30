@@ -348,7 +348,7 @@ test("an installed widget is drawn in its frame, at a size it declares", async (
   snapshot = withTile({ kind: "countdown", size: "large" });
   const { container } = render(<WidgetWindow id={1} />);
   await waitFor(() => expect(container.querySelector("iframe")).not.toBeNull());
-  expect(container.querySelector("iframe")?.getAttribute("src")).toBe("http://berth-widget.countdown-widget.localhost/__berth/frame.html");
+  expect(container.querySelector("iframe")?.getAttribute("src")).toBe("http://berth-widget.countdown-widget.localhost/");
   const tile = container.querySelector(".berth-tile") as HTMLElement;
   expect([tile.style.width, tile.style.height]).toEqual(["298px", "150px"]);
 });

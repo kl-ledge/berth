@@ -63,7 +63,7 @@ const reload = () => fireEvent.click(screen.getByRole("button", { name: "Recharg
 test("the view runs in a frame of its own address that is only allowed scripts", () => {
   const frame = show().frame();
   expect(frame?.getAttribute("sandbox")).toBe("allow-scripts");
-  expect(frame?.getAttribute("src")).toBe(`${ORIGIN}/__berth/frame.html`);
+  expect(frame?.getAttribute("src")).toBe(`${ORIGIN}/`);
 });
 
 test("the page may frame this widget's address only, before any frame exists", () => {
