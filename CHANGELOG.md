@@ -2,6 +2,18 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.27.0 - 2026-12-30
+
+### Features
+
+- a window is shown at its real size and place while the pointer is on its dock preview; a click brings it in front (#179)
+- the dock's previews open from one window, instead of two (#179)
+
+### Other
+
+- how to release, in AGENTS.md
+- build the release installer in its pull request and test each tree once (#176)
+
 ## 0.26.0 - 2026-12-29
 
 ### Features
