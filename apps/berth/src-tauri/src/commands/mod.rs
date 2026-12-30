@@ -47,7 +47,7 @@ use berth_core::snapshot::Snapshot;
 use tauri::{AppHandle, Manager};
 
 use crate::app::{self, Shared};
-use crate::windows::{self, SettingsJump, SettingsPage};
+use crate::windows::{self, SettingsJump, SettingsPage, SettingsTarget};
 use crate::{lifecycle, update, whats_new};
 
 /// Returns the current snapshot, for a view's first paint.
@@ -69,11 +69,18 @@ pub async fn set_autostart(app: AppHandle, on: bool) -> Result<(), Refusal> {
 
 /// Shows and focuses the settings window; on `page` when given, its target card lit when
 /// `highlight`, else a new window opens on Appearance and an open one keeps its page.
+/// `target` says what is meant on the page; a malformed one is dropped.
 #[tauri::command]
-pub async fn open_settings(app: AppHandle, page: Option<SettingsPage>, highlight: Option<bool>) {
+pub async fn open_settings(
+    app: AppHandle,
+    page: Option<SettingsPage>,
+    highlight: Option<bool>,
+    target: Option<SettingsTarget>,
+) {
     let jump = page.map(|page| SettingsJump {
         page,
         highlight: highlight.unwrap_or(false),
+        target: target.filter(SettingsTarget::is_valid),
     });
     windows::open_settings_later(&app, jump);
 }

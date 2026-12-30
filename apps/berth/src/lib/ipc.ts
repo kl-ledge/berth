@@ -25,9 +25,16 @@ export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "
 /** Why a place search failed: the request or its answer did not go through. */
 export type SearchError = "offline";
 
-/** What comes with a settings page: `highlight` lights the page's target card (a widget menu's « Réglages de X… »). */
+/** What a settings page is asked for: an installed widget's section, or installing a widget (both on the Widgets page). */
+export type SettingsTarget = { external: WidgetKind } | "install";
+
+/**
+ * What comes with a settings page: `highlight` lights the page's target card (a widget menu's « Réglages de X… »),
+ * `target` says which part of the page is meant.
+ */
 export interface SettingsOpenOptions {
   highlight?: boolean;
+  target?: SettingsTarget;
 }
 
 /** A page of the settings window. */
@@ -280,10 +287,15 @@ export const intents = {
   widgetAction: (kind: string, tile: number, name: string, payload: unknown) => invoke<unknown>("widget_action", { kind, tile, name, payload }),
   /**
    * Shows and focuses the settings window. With `page`, on that page; without, a new
-   * window opens on Appearance and an open one keeps its page. `options.highlight` lights the page's target card.
+   * window opens on Appearance and an open one keeps its page. `options.highlight` lights the page's target card,
+   * `options.target` says which part of the page is meant.
    */
   openSettings: (page?: SettingsPage, options?: SettingsOpenOptions) =>
-    invoke<void>("open_settings", options?.highlight ? { page, highlight: true } : { page }),
+    invoke<void>("open_settings", {
+      page,
+      ...(options?.highlight && { highlight: true }),
+      ...(options?.target && { target: options.target }),
+    }),
   /** Hides the settings window, which keeps its page. */
   closeSettings: () => invoke<void>("close_settings"),
   /** Hides the « Quoi de neuf » window and remembers the installed version as seen. */

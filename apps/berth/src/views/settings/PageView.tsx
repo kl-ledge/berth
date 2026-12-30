@@ -35,7 +35,9 @@ export function PageView({
       )}
       {page === "topbar" && <TopBar settings={settings} />}
       {page === "dock" && <Dock settings={settings} />}
-      {page === "widgets" && <Widgets settings={settings} tiles={snapshot.tiles} widgets={snapshot.widgets} section={section} />}
+      {page === "widgets" && (
+        <Widgets settings={settings} tiles={snapshot.tiles} widgets={snapshot.widgets} external={snapshot.external} section={section} />
+      )}
       {page === "windows" && <Windows settings={settings} />}
       {page === "general" && <General settings={settings} hotkey={snapshot.search.hotkey} />}
       {page === "about" && <About key={opening} version={snapshot.appVersion} update={snapshot.update} whatsNew={snapshot.whatsNew} />}

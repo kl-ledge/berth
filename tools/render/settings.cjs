@@ -7,7 +7,8 @@
 // the General page with Alt+Space taken by another application, the Windows page with
 // two placement shortcuts taken, the Mercedes section signed out, refused at sign-in, signed in and
 // with its login key refused (mercedes.cjs), and the About page at each step of an update, then with its
-// credits unfolded. Fails if the About page scrolls while its credits are folded, or if the part list or the page scrolls sideways.
+// credits unfolded; the list of installed widgets, and an installed widget's section, reached by its
+// « Réglages » as in the external widgets mockup, and by a jump with every type of setting. Fails if the About page scrolls while its credits are folded, or if the part list or the page scrolls sideways.
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -31,6 +32,39 @@ const results = [
 ];
 const snapshot = { ...fixture, settings: { ...fixture.settings, place: place("Paris", "Île-de-France") } };
 
+// The installed widgets of docs/mockups/berth-external-widgets.html.
+const installed = (id, name, description, changes = {}) => ({
+  id,
+  name,
+  description,
+  version: "1.0.0",
+  author: "Camille",
+  icon: null,
+  sizes: ["small", "wide"],
+  settings: [],
+  values: {},
+  error: null,
+  revision: 1,
+  ...changes,
+});
+const setting = (id, label, type, value) => ({ id, label, type, default: value, menu: false });
+const INSTALLED = [
+  installed("compte-a-rebours", "Compte à rebours", "Les jours qui restent avant une date.", {
+    icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
+    settings: [setting("titre", "Titre", "text", "Vacances"), setting("date", "Date", "date", "2027-02-13")],
+    values: { titre: "Vacances", date: "2027-02-13" },
+  }),
+  installed("scores", "Scores du soir", "Les résultats de votre équipe.", {
+    version: "1.2.0",
+    author: "Sacha",
+    icon: "M7 4h10v5a5 5 0 0 1-10 0zM12 14v5M8 20h8",
+  }),
+  installed("mon-jeu", "Mon jeu", "Le rang et les dernières parties.", {
+    icon: "M7 8h10a4 4 0 0 1 0 9l-2-2H9l-2 2a4 4 0 0 1 0-9M8 11v3M6.500 12.500h3",
+  }),
+  installed("mon-essai", "mon-essai", "", { version: null, author: null, sizes: [], error: "widget.json : « sizes » est absent." }),
+];
+
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff" };
 const dist = path.join(root, "apps/berth/dist");
 const server = http.createServer((req, res) => {
@@ -49,6 +83,9 @@ const SHOTS = [
   { name: "dock-apps-all", page: "dock", dock: { dockScreens: "all", dockApps: "all" } },
   { name: "dock-apps-screen", page: "dock", dock: { dockScreens: "all", dockApps: "screen" } },
   { name: "widgets", page: "widgets" },
+  { name: "widgets-installed", page: "widgets", external: INSTALLED, see: "Widgets installés" },
+  { name: "widgets-section", page: "widgets", external: INSTALLED, settingsOf: "Compte à rebours" },
+  { name: "widgets-section-types", page: "widgets", jump: "countdown" },
   { name: "windows", page: "windows" },
   { name: "windows-taken", page: "windows", taken: ["leftHalf", "rightHalf"] },
   { name: "weather", page: "weather" },
@@ -82,6 +119,7 @@ const snapshotFor = (shot) => {
 };
 
 const snapshotWithout = (shot) => {
+  if (shot.external) return { ...snapshot, external: shot.external };
   if (shot.mercedes)
     return {
       ...snapshot,
@@ -138,12 +176,14 @@ const snapshotWithout = (shot) => {
       });
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
-    await page.goto(`${base}/index.html?view=settings&page=${shot.page}`);
+    const jump = shot.jump ? `&external=${shot.jump}` : "";
+    await page.goto(`${base}/index.html?view=settings&page=${shot.page}${jump}`);
     // The window around the card is transparent; show it over the desktop colour.
     await page.addStyleTag({ content: "html{background:#191612 !important}" });
     await page.waitForSelector(".berth-set-head h1");
     if (shot.search) {
-      await page.fill(".berth-field", shot.search);
+      // Installed widgets put their own fields above the weather's.
+      await page.fill('[data-section="weather"] .berth-field', shot.search);
       await page.waitForSelector(".berth-city-results button");
     }
     if (shot.signIn) {
@@ -157,6 +197,14 @@ const snapshotWithout = (shot) => {
       await page.waitForTimeout(400);
     }
     await page.evaluate(() => document.fonts.ready);
+    // As the mockup scrolls to its group: its top 20 px under the pane's.
+    if (shot.see)
+      await page.evaluate((text) => {
+        const main = document.querySelector(".berth-set-main");
+        const card = [...main.querySelectorAll(".berth-group")].find((el) => el.textContent.startsWith(text));
+        main.scrollTo(0, card.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 20);
+      }, shot.see);
+    if (shot.settingsOf) await page.click(`button[aria-label="Réglages de ${shot.settingsOf}"]`);
     if (shot.credits) {
       await page.click(".berth-fold summary");
       await page.evaluate(() => document.querySelector(".berth-set-main").scrollTo(0, 10000));

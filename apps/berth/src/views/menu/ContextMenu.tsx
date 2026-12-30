@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { intents, type Refusal } from "../../lib/ipc";
-import { manifestIn } from "../../lib/manifests";
+import { externalIn, manifestIn } from "../../lib/manifests";
 import type { Snapshot, TileView } from "../../lib/snapshot";
 import "./menu.css";
 import { MenuHeader } from "./MenuHeader";
@@ -45,7 +45,12 @@ export function ContextMenu({ tile, snapshot }: { tile: TileView; snapshot: Snap
   const duplicating = useRef(false);
   const manifest = manifestIn(snapshot, tile.kind);
   const { locked } = snapshot.settings;
-  const settingsPage = manifest?.settingsPage;
+  // An installed widget's settings are a section of the Widgets page.
+  const external = externalIn(snapshot, tile.kind);
+  const page = manifest?.settingsPage;
+  const openSettings = external?.settings.length
+    ? () => intents.openSettings("widgets", { highlight: true, target: { external: external.id } })
+    : page && (() => runMenuIntent({ intent: "openSettings", page }));
 
   useLayoutEffect(() => {
     if (menu.current) stops(menu.current)[0]?.focus();
@@ -106,14 +111,8 @@ export function ContextMenu({ tile, snapshot }: { tile: TileView; snapshot: Snap
       <MenuHeader glyph={manifest?.glyph} name={manifest?.name ?? tile.kind} line={manifest?.source(snapshot) ?? "Widget indisponible"} />
       <SizeSegment tile={tile} snapshot={snapshot} />
       {manifest && <OwnSection entries={ownEntries(manifest, snapshot)} />}
-      {manifest && settingsPage && (
-        <button
-          type="button"
-          className="berth-mi"
-          role="menuitem"
-          tabIndex={-1}
-          onClick={openThenClose("open_settings", () => runMenuIntent({ intent: "openSettings", page: settingsPage }))}
-        >
+      {manifest && openSettings && (
+        <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={openThenClose("open_settings", openSettings)}>
           Réglages de {manifest.name}…
         </button>
       )}

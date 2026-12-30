@@ -1,16 +1,16 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { intents, type SettingsPage } from "../../lib/ipc";
+import { intents, type SettingsPage, type SettingsTarget } from "../../lib/ipc";
 import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
 import { POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useSnapshot } from "../../lib/useSnapshot";
-import { parseSettingsJump, resolvePage, useTargetHighlight } from "./jump";
+import { externalSection, parseSettingsJump, resolvePage, useTargetHighlight } from "./jump";
 import { PageView } from "./PageView";
 import { PartList } from "./PartList";
-import { searchParts } from "./parts";
+import { searchExternal, searchParts } from "./parts";
 import { ScreenPreview } from "./preview/ScreenPreview";
 import { TitleBar } from "./TitleBar";
 import { useMaximized } from "./useMaximized";
@@ -19,8 +19,9 @@ import "./page.css";
 import "./controls/controls.css";
 import "./controls/picker.css";
 import "./pages/pages.css";
+import "./pages/external.css";
 
-/** Event by which Rust switches the open settings window to another page; its payload is `{ page, highlight }` (see `parseSettingsJump`). */
+/** Event by which Rust switches the open settings window to another page; its payload is `{ page, highlight, target? }` (see `parseSettingsJump`). */
 export const SETTINGS_PAGE_EVENT = "berth://settings-page";
 
 /**
@@ -33,9 +34,17 @@ export const SETTINGS_PAGE_EVENT = "berth://settings-page";
  * the window (`popup.rs`), and the card is see-through only while that glass is on
  * (`data-glass`), at DWM's 8 px corner. Starts on `page`; Rust switches it with
  * {@link SETTINGS_PAGE_EVENT} when the window is already open.
- * @param props - `page` of the window's URL, and `highlight` when it opens with the target card lit.
+ * @param props - `page` of the window's URL, `highlight` when it opens with the target card lit, and the URL's `target`.
  */
-export function SettingsWindow({ page: initial, highlight = false }: { page: SettingsPage; highlight?: boolean | undefined }) {
+export function SettingsWindow({
+  page: initial,
+  highlight = false,
+  target,
+}: {
+  page: SettingsPage;
+  highlight?: boolean | undefined;
+  target?: SettingsTarget | undefined;
+}) {
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
@@ -45,7 +54,7 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
   const maximized = useMaximized();
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   // A widget's own page id is a section of Widgets: it shows that page and scrolls to the section.
-  const [place, setPlace] = useState(() => resolvePage(initial));
+  const [place, setPlace] = useState(() => resolvePage(initial, target));
   const { page, section } = place;
   // The pane is keyed by the lighting too, so that asking again for the same page replays both its entrance and the ring.
   // A plain re-open clears what an earlier lit jump left.
@@ -73,8 +82,14 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
 
   const search = (next: string) => {
     setQuery(next);
+    if (next.trim() === "") return;
     const first = searchParts(next)[0];
-    if (next.trim() !== "" && first) select(first);
+    if (first) return select(first);
+    // Then the installed widgets, whose sections only their names find.
+    const widget = searchExternal(next, snapshot?.external ?? [])[0];
+    if (widget === undefined) return;
+    clear();
+    setPlace({ page: "widgets", section: externalSection(widget) });
   };
 
   useEffect(() => {
@@ -83,7 +98,7 @@ export function SettingsWindow({ page: initial, highlight = false }: { page: Set
       if (!jump) return;
       // A query would hide the page Rust opens from the part list.
       setQuery("");
-      setPlace(resolvePage(jump.page));
+      setPlace(resolvePage(jump.page, jump.target));
       setOpening((n) => n + 1);
       if (jump.highlight) light();
       else clear();

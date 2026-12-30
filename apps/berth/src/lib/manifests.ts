@@ -2,7 +2,7 @@ import { manifestFor, registry, type MenuEntry, type WidgetManifest } from "@ber
 import type { ExternalSetting, ExternalWidget, Snapshot, WidgetKind } from "./snapshot";
 
 /** The icon of a widget that brings none: a box (docs/mockups/berth-external-widgets.html). */
-const BOX = "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8";
+export const BOX = "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8";
 
 /** An external view is not a component: its tile hosts it in a frame (`ExternalFrame`). */
 const Nothing = () => null;
@@ -51,7 +51,7 @@ function manifestOf(widget: ExternalWidget): WidgetManifest {
  * @param kind - The kind to look up.
  * @returns The widget, or `undefined` when `kind` is Berth's own or not installed.
  */
-export function externalIn(snapshot: Snapshot, kind: WidgetKind): ExternalWidget | undefined {
+export function externalIn(snapshot: Pick<Snapshot, "external">, kind: WidgetKind): ExternalWidget | undefined {
   return manifestFor(kind) ? undefined : snapshot.external.find((widget) => widget.id === kind);
 }
 
@@ -61,7 +61,7 @@ export function externalIn(snapshot: Snapshot, kind: WidgetKind): ExternalWidget
  * @param kind - The kind to look up.
  * @returns Its manifest, or `undefined` when no usable widget has this kind.
  */
-export function manifestIn(snapshot: Snapshot, kind: WidgetKind): WidgetManifest | undefined {
+export function manifestIn(snapshot: Pick<Snapshot, "external">, kind: WidgetKind): WidgetManifest | undefined {
   const external = externalIn(snapshot, kind);
   return external?.error === null ? manifestOf(external) : manifestFor(kind);
 }

@@ -1,13 +1,16 @@
-import { SIZE_LABELS, registry } from "@berth/widgets";
+import { SIZE_LABELS } from "@berth/widgets";
 
 import { intents } from "../../../lib/ipc";
-import type { SettingsView, TileView } from "../../../lib/snapshot";
+import { manifestIn } from "../../../lib/manifests";
+import type { ExternalWidget, SettingsView, TileView } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Switch } from "../controls/Switch";
 import { Page } from "../Page";
 import type { WidgetSection } from "../jump";
 import { Aircraft } from "./Aircraft";
+import { ExternalSettings } from "./ExternalSettings";
+import { InstalledWidgets } from "./InstalledWidgets";
 import { Lol } from "./Lol";
 import { Mercedes } from "./Mercedes";
 import { send } from "./send";
@@ -15,19 +18,22 @@ import { Weather } from "./Weather";
 
 /**
  * The Widgets page: tile scale, layout lock, the tiles on the desktop, the button that opens
- * the widget gallery, then one section per widget that has options (weather, aircraft, League of Legends, Mercedes).
- * @param props - `settings`, `tiles` and `widgets` (the widgets' data) of the snapshot, and `section` when a jump asked for one widget's section (its card is the one lit).
+ * the widget gallery, the installed widgets, then one section per widget that has options (the installed ones
+ * first, then weather, aircraft, League of Legends, Mercedes).
+ * @param props - `settings`, `tiles`, `widgets` (the widgets' data) and `external` (the installed widgets) of the snapshot, and `section` when a jump asked for one widget's section (its card is the one lit).
  */
 export function Widgets({
   settings,
   tiles,
   section,
   widgets = {},
+  external = [],
 }: {
   settings: SettingsView;
   tiles: readonly TileView[];
   section?: WidgetSection | undefined;
   widgets?: Record<string, unknown>;
+  external?: ExternalWidget[];
 }) {
   return (
     <Page title="Widgets" subtitle="Les tuiles posées sur le bureau.">
@@ -59,7 +65,7 @@ export function Widgets({
             <ul className="berth-placed">
               {tiles.map((tile) => (
                 <li key={tile.id}>
-                  <span>{registry.find((m) => m.kind === tile.kind)?.name ?? tile.kind}</span>
+                  <span>{manifestIn({ external }, tile.kind)?.name ?? tile.kind}</span>
                   <span className="berth-placed-size">{SIZE_LABELS[tile.size]}</span>
                 </li>
               ))}
@@ -70,6 +76,8 @@ export function Widgets({
           </button>
         </div>
       </Group>
+      <InstalledWidgets widgets={external} />
+      <ExternalSettings widgets={external} section={section} />
       <Weather settings={settings} target={section === "weather"} />
       <Aircraft settings={settings} target={section === "aircraft"} />
       <Lol settings={settings} target={section === "lol"} />

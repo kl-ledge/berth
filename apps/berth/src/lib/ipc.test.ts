@@ -93,6 +93,11 @@ test("the menu commands carry their target", async () => {
     [() => intents.openSettings("dock"), "open_settings", { page: "dock" }],
     [() => intents.openSettings("weather", { highlight: true }), "open_settings", { page: "weather", highlight: true }],
     [() => intents.openSettings("lol", { highlight: false }), "open_settings", { page: "lol" }],
+    [
+      () => intents.openSettings("widgets", { highlight: true, target: { external: "countdown" } }),
+      "open_settings",
+      { page: "widgets", highlight: true, target: { external: "countdown" } },
+    ],
   ]);
 });
 

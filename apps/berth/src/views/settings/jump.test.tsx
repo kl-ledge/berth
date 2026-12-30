@@ -15,6 +15,18 @@ test("parseSettingsJump reads only the payload Rust sends", () => {
   expect(parseSettingsJump(null)).toBeNull();
 });
 
+test("parseSettingsJump reads the target Rust adds, and drops a malformed one", () => {
+  const base = { page: "widgets", highlight: true };
+  expect(parseSettingsJump({ ...base, target: { external: "countdown" } })).toEqual({ ...base, target: { external: "countdown" } });
+  expect(parseSettingsJump({ ...base, target: "install" })).toEqual({ ...base, target: "install" });
+  for (const target of ["other", { external: 'a"b' }, { external: 1 }, null]) expect(parseSettingsJump({ ...base, target })).toEqual(base);
+});
+
+test("an external target is a section of Widgets", () => {
+  expect(resolvePage("widgets", { external: "countdown" })).toEqual({ page: "widgets", section: "external:countdown" });
+  expect(resolvePage("widgets", "install")).toEqual({ page: "widgets", section: undefined });
+});
+
 test("a widget's own page id resolves to Widgets and its section; any other page stays", () => {
   expect(resolvePage("weather")).toEqual({ page: "widgets", section: "weather" });
   expect(resolvePage("aircraft")).toEqual({ page: "widgets", section: "aircraft" });
