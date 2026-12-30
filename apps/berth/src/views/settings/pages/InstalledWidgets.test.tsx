@@ -30,8 +30,8 @@ test("each widget shows its name, its version and author, or its error", () => {
   expect(screen.getByText("Widgets installés")).toBeTruthy();
   expect(screen.getByText("Faits par d’autres que Berth. Un dossier par widget.")).toBeTruthy();
   expect(screen.getByText("Compte à rebours")).toBeTruthy();
-  expect(lines()).toEqual(["1.0.0 · Camille", "widget.json n'est pas lisible."]);
-  expect(screen.getByText("widget.json n'est pas lisible.").classList).toContain("berth-error");
+  expect(lines()).toEqual(["1.0.0 · Camille", "widget.json n’est pas lisible."]);
+  expect(screen.getByText("widget.json n’est pas lisible.").classList).toContain("berth-error");
 });
 
 test("only the parts that exist are shown", () => {

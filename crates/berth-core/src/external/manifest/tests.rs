@@ -92,7 +92,7 @@ fn a_wrong_name_or_description_is_named() {
         for bad in [json!(""), json!(3)] {
             assert_eq!(
                 line(with(field, bad)),
-                format!("widget.json : « {field} » n'est pas valide.")
+                format!("widget.json : « {field} » n’est pas valide.")
             );
         }
     }
@@ -108,7 +108,7 @@ fn an_empty_repeated_or_unknown_size_is_refused() {
     ] {
         assert_eq!(
             line(with("sizes", bad)),
-            "widget.json : « sizes » n'est pas valide."
+            "widget.json : « sizes » n’est pas valide."
         );
     }
 }
@@ -117,7 +117,7 @@ fn an_empty_repeated_or_unknown_size_is_refused() {
 fn the_id_has_the_shape_of_a_kind() {
     assert_eq!(
         line(with("id", json!("Mon Jeu"))),
-        "widget.json : « id » n'est pas valide."
+        "widget.json : « id » n’est pas valide."
     );
 }
 
@@ -146,7 +146,7 @@ fn a_newer_format_is_refused() {
     );
     assert_eq!(
         line(with("format", json!("2"))),
-        "widget.json : « format » n'est pas valide."
+        "widget.json : « format » n’est pas valide."
     );
 }
 
@@ -181,7 +181,7 @@ fn what_is_not_a_small_json_object_is_unreadable() {
     ] {
         assert_eq!(
             line(parse_manifest(FOLDER, &bytes)),
-            "widget.json n'est pas lisible."
+            "widget.json n’est pas lisible."
         );
     }
 }
@@ -208,7 +208,7 @@ fn errors_follow_a_fixed_precedence() {
     manifest.as_object_mut().unwrap().remove("program");
     assert_eq!(
         line(parse(&manifest)),
-        "widget.json : « id » n'est pas valide."
+        "widget.json : « id » n’est pas valide."
     );
     manifest["id"] = json!(FOLDER);
     assert_eq!(line(parse(&manifest)), "widget.json : « name » est absent.");
@@ -231,7 +231,7 @@ fn a_bad_setting_reports_the_settings_line() {
     ] {
         assert_eq!(
             line(with("settings", bad.clone())),
-            "widget.json : « settings » n'est pas valide.",
+            "widget.json : « settings » n’est pas valide.",
             "{bad}"
         );
     }
@@ -275,7 +275,7 @@ fn a_setting_id_is_a_short_ascii_key() {
     for bad in ["", "A", "9a", "_a", "a b", "été", too_long.as_str()] {
         assert_eq!(
             line(with("settings", toggle(bad))),
-            "widget.json : « settings » n'est pas valide.",
+            "widget.json : « settings » n’est pas valide.",
             "{bad}"
         );
     }
@@ -288,7 +288,7 @@ fn a_choice_option_has_a_value_and_a_label() {
                               "options": [{ "value": value, "label": label }] }]);
         assert_eq!(
             line(with("settings", choice)),
-            "widget.json : « settings » n'est pas valide.",
+            "widget.json : « settings » n’est pas valide.",
             "{value:?} {label:?}"
         );
     }
@@ -323,6 +323,6 @@ fn an_id_windows_cannot_name_a_folder_after_is_refused() {
     device["id"] = json!("com1");
     assert_eq!(
         line(parse_packed(device.to_string().as_bytes())),
-        "widget.json : « id » n'est pas valide."
+        "widget.json : « id » n’est pas valide."
     );
 }

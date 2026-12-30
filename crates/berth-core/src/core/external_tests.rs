@@ -32,7 +32,7 @@ fn found(folder: &str, name: &str) -> Found {
 fn broken(folder: &str) -> Found {
     Found {
         folder: folder.into(),
-        manifest: Err("widget.json n'est pas lisible.".into()),
+        manifest: Err("widget.json n’est pas lisible.".into()),
         revision: 2,
     }
 }
@@ -78,7 +78,7 @@ fn a_folder_in_error_is_listed_under_its_name() {
     );
     assert_eq!(
         view.error.as_deref(),
-        Some("widget.json n'est pas lisible.")
+        Some("widget.json n’est pas lisible.")
     );
     assert_eq!(view.revision, 2);
     assert!(view.sizes.is_empty() && view.settings.is_empty() && view.values.is_empty());

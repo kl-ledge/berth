@@ -35,7 +35,7 @@ fn a_folder_that_cannot_be_used_says_why() {
     widget(root.path(), "beta", &[(MANIFEST, "{"), (VIEW, "1")]);
     assert_eq!(
         error(&scan(root.path()).found[0]),
-        "widget.json n'est pas lisible."
+        "widget.json n’est pas lisible."
     );
 }
 
@@ -46,7 +46,7 @@ fn a_manifest_over_the_limit_is_refused() {
     widget(root.path(), "alpha", &[(MANIFEST, &large), (VIEW, "1")]);
     assert_eq!(
         error(&scan(root.path()).found[0]),
-        "widget.json n'est pas lisible."
+        "widget.json n’est pas lisible."
     );
 }
 
@@ -143,7 +143,7 @@ fn a_locked_manifest_is_a_read_error_to_try_again() {
     widget(root.path(), "alpha", &[(MANIFEST, GOOD), (VIEW, "1")]);
     let manifest = root.path().join("alpha").join(MANIFEST);
     let during = locked(&manifest, || scan(root.path()));
-    assert_eq!(error(&during.found[0]), "widget.json n'est pas lisible.");
+    assert_eq!(error(&during.found[0]), "widget.json n’est pas lisible.");
     assert_eq!(during.unread.keys().collect::<Vec<_>>(), ["alpha"]);
     let after = scan(root.path());
     assert!(after.found[0].manifest.is_ok());

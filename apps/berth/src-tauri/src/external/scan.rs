@@ -41,7 +41,7 @@ pub fn scan(root: &Path) -> Scan {
             let parse = |bytes: &[u8]| parse_manifest(&folder, bytes);
             let manifest = read_with(&path, parse).unwrap_or_else(|(file, e)| {
                 unread.insert(folder.clone(), format!("{file}: {e}"));
-                Err(format!("{file} n'est pas lisible."))
+                Err(format!("{file} n’est pas lisible."))
             });
             Found {
                 folder,

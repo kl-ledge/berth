@@ -38,7 +38,7 @@ pub struct Manifest {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ManifestError {
     /// Not a JSON object, or too large.
-    #[error("widget.json n'est pas lisible.")]
+    #[error("widget.json n’est pas lisible.")]
     Unreadable,
     /// Written for a newer manifest format.
     #[error("Ce widget demande une version plus récente de Berth.")]
@@ -50,7 +50,7 @@ pub enum ManifestError {
     #[error("widget.json : « {0} » est absent.")]
     Missing(&'static str),
     /// A field has a value that is not accepted.
-    #[error("widget.json : « {0} » n'est pas valide.")]
+    #[error("widget.json : « {0} » n’est pas valide.")]
     Invalid(&'static str),
     /// The id belongs to a widget shipped with Berth.
     #[error("« {0} » est un widget de Berth.")]
