@@ -84,6 +84,7 @@ export function bar({ now, settings, data }) {
 - `tone` : `normal`, `soft`, `accent`, `success`, `warning` ou `error`. `shrink` : ce texte se coupe en premier. Huit éléments et 200 caractères par texte au plus ; douze entrées de menu.
 - `null` retire le widget de la barre tant qu'il n'a rien à dire.
 - Une valeur qui ne suit pas ces règles, ou une erreur, laisse la dernière bonne ligne ; sans aucune, l'icône et le nom du widget en texte secondaire. Berth l'écrit dans le journal du widget.
+- Une vue figée est un autre cas (choix du propriétaire, le 31) : la barre montre l'icône et le nom, et son menu propose « Recharger ». Une ancienne ligne pourrait être fausse sans que personne le sache.
 - Dans une entrée de menu, `label` et `action` sont obligatoires ; `payload`, `icon` et `disabled` facultatifs.
 - Berth appelle `bar` au départ, à chaque minute, et quand un réglage ou les données changent, même sans tuile posée. La fonction tourne dans un cadre invisible, avec la même isolation qu'une tuile et l'arrêt d'une vue figée, à étendre hors des tuiles.
 - Le menu montre ces entrées, puis « Réglages de <nom>… », puis les entrées communes d'aujourd'hui. Une entrée envoie `action` au programme ; sans programme, `menu` est ignoré.

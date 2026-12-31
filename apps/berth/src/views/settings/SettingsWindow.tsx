@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { allowFrames } from "../../lib/framePolicy";
 import { intents, type SettingsPage } from "../../lib/ipc";
 import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
@@ -8,10 +9,11 @@ import { POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surfa
 import { useGlassAnswer } from "../../lib/useGlass";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { useWindowReady } from "../../lib/useWindowReady";
-import { externalSection, parseSettingsJump, resolvePage, useTargetHighlight } from "./jump";
+import { externalId, parseSettingsJump, resolvePage, useTargetHighlight } from "./jump";
 import { PageView } from "./PageView";
 import { PartList } from "./PartList";
-import { searchExternal, searchParts } from "./parts";
+import { searchParts, searchWidgets } from "./parts";
+import { Previews } from "./preview/InstalledPreview";
 import { ScreenPreview } from "./preview/ScreenPreview";
 import { TitleBar } from "./TitleBar";
 import { useMaximized } from "./useMaximized";
@@ -25,8 +27,11 @@ import "./pages/external.css";
 /** Event by which Rust switches the open settings window to another page; its payload is `{ page, highlight, target? }` (see `parseSettingsJump`). */
 export const SETTINGS_PAGE_EVENT = "berth://settings-page";
 
-/** Where the window is: {@link resolvePage}'s answer, and how many jumps in a row asked to install a widget. */
-type Place = ReturnType<typeof resolvePage> & { install: number };
+/** How the window came to where it is, when the focus has to follow: a row opened a widget's page, the way back from one (`top` is where the list was, if a row had opened it), or its widget went while it was open. */
+type Way = { by: "row" } | { by: "back"; from: string; top: number | undefined } | { by: "gone"; name: string };
+
+/** Where the window is: {@link resolvePage}'s answer, how many jumps in a row asked to install a widget, and the way there. */
+type Place = ReturnType<typeof resolvePage> & { install: number; way?: Way | undefined };
 
 /**
  * The view of the settings window: a card with radius 14 (the window around it is
@@ -42,6 +47,8 @@ type Place = ReturnType<typeof resolvePage> & { install: number };
  * @param props - `page` of the window's URL.
  */
 export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
+  // Before any preview: its host document is one of Berth's own pages, and frames the widget itself.
+  useState(() => allowFrames("'self'"));
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
@@ -50,10 +57,10 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
   useRootMotion(snapshot?.settings.motion);
   const maximized = useMaximized();
   const glass = useGlassAnswer(POPUP_GLASS_EVENT, intents.popupGlass);
-  // A widget's own page id is a section of Widgets: it shows that page and scrolls to the section.
+  // A widget's own page id is a page under Widgets, as an installed widget's.
   // `install` counts the jumps in a row that asked to install a widget: each asks for a file, and coming back to the page does not.
   const [place, setPlace] = useState<Place>(() => ({ ...resolvePage(initial), install: 0 }));
-  const { page, section, install } = place;
+  const { page, widget, install, way } = place;
   // The pane is keyed by the lighting too, so that asking again for the same page replays both its entrance and the ring.
   // A plain re-open clears what an earlier lit jump left.
   const { lit, key, light, clear } = useTargetHighlight();
@@ -62,15 +69,46 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
   const [opening, setOpening] = useState(0);
   const [query, setQuery] = useState("");
   const main = useRef<HTMLElement>(null);
+  /** Where the list of widgets was scrolled when a row was opened. */
+  const listTop = useRef(0);
 
   // The pane is the same element for every page: back to the top at each change, and a lit jump scrolls its target card in.
   useLayoutEffect(() => {
     const pane = main.current;
     if (!pane) return;
-    pane.scrollTop = 0;
-    // A widget's section comes into view: kept as it is when lit (its card rings), brought to the top otherwise.
-    if (section) pane.querySelector(`[data-section="${section}"]`)?.scrollIntoView({ block: lit ? "nearest" : "start" });
-  }, [page, section, key, snapshot !== null]); // eslint-disable-line react-hooks/exhaustive-deps -- `lit` only matters when the key moves with it; the page mounts with the snapshot
+    pane.scrollTop = (way?.by === "back" && way.top) || 0;
+    if (widget && lit) pane.querySelector('[data-section="settings"]')?.scrollIntoView({ block: "nearest" });
+    // The element that had the focus went with its page.
+    if (way?.by === "row") pane.querySelector<HTMLElement>(".berth-wp-back")?.focus({ preventScroll: true });
+    if (way?.by === "back") {
+      const rows = [...pane.querySelectorAll<HTMLElement>("[data-widget]")];
+      rows.find((row) => row.dataset["widget"] === way.from)?.focus({ preventScroll: way.top !== undefined });
+    }
+    if (way?.by === "gone") pane.querySelector<HTMLElement>("[data-install]")?.focus();
+  }, [page, widget, key, snapshot !== null]); // eslint-disable-line react-hooks/exhaustive-deps -- `lit` only matters when the key moves with it; the page mounts with the snapshot
+
+  // The widget of the open page may go, uninstalled or its folder deleted: back to the list, which says so
+  // if the page was seen. A jump to a widget that is not there only opens the list.
+  const seen = useRef<{ widget: string; name: string } | null>(null);
+  useLayoutEffect(() => {
+    if (!snapshot || widget === undefined) return;
+    const id = externalId(widget);
+    if (id === undefined) return;
+    const found = snapshot.external.find((one) => one.id === id);
+    if (found) {
+      seen.current = { widget, name: found.name };
+      return;
+    }
+    const known = seen.current?.widget === widget ? seen.current : null;
+    setPlace({ page: "widgets", widget: undefined, install: 0, way: known ? { by: "gone", name: known.name } : undefined });
+  }, [snapshot, widget]);
+
+  const goToWidget = (next: string | undefined) => {
+    clear();
+    if (next !== undefined) listTop.current = main.current?.scrollTop ?? 0;
+    const from: Way = next === undefined ? { by: "back", from: widget ?? "", top: way?.by === "row" ? listTop.current : undefined } : { by: "row" };
+    setPlace({ page: "widgets", widget: next, install: 0, way: from });
+  };
 
   // A page chosen by hand (preview, part list, search) is not the one a widget menu asked for: the light goes out.
   const select = (next: SettingsPage) => {
@@ -82,12 +120,15 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
     setQuery(next);
     if (next.trim() === "") return;
     const first = searchParts(next)[0];
-    if (first) return select(first);
-    // Then the installed widgets, whose sections only their names find.
-    const widget = searchExternal(next, snapshot?.external ?? [])[0];
-    if (widget === undefined) return;
-    clear();
-    setPlace({ page: "widgets", section: externalSection(widget), install: 0 });
+    // Then the widgets, by their names.
+    const named = first ? undefined : searchWidgets(next, snapshot?.external ?? [])[0];
+    if (!first && named === undefined) return;
+    const found = first ? resolvePage(first) : { page: "widgets" as const, widget: named };
+    // Typing on for the same page changes nothing.
+    if (found.page === page && found.widget === widget) return;
+    setPlace({ ...found, install: 0 });
+    if (found.widget === undefined) clear();
+    else light();
   };
 
   const [listening, setListening] = useState(false);
@@ -116,9 +157,20 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
         <PartList page={page} query={query} snapshot={snapshot ?? undefined} onSelect={select} />
       </div>
       <main className="berth-set-main" ref={main}>
-        <div className="berth-set-pane" key={`${page}:${section ?? ""}:${key}`} data-highlight={lit ? "on" : undefined}>
-          <PageView page={page} section={section} install={install} snapshot={snapshot ?? undefined} opening={opening} />
-        </div>
+        <Previews>
+          <div className="berth-set-pane" key={`${page}:${widget ?? ""}:${key}`} data-highlight={lit ? "on" : undefined}>
+            <PageView
+              page={page}
+              widget={widget}
+              lit={lit}
+              install={install}
+              said={way?.by === "gone" ? `« ${way.name} » est désinstallé.` : undefined}
+              snapshot={snapshot ?? undefined}
+              opening={opening}
+              onWidget={goToWidget}
+            />
+          </div>
+        </Previews>
       </main>
     </div>
   );

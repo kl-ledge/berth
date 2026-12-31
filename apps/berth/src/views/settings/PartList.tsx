@@ -1,12 +1,12 @@
 import { useId } from "react";
 import type { SettingsPage } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
-import { PARTS, searchExternal, searchParts, type Part } from "./parts";
+import { PARTS, searchParts, searchWidgets, type Part } from "./parts";
 import { partSummary } from "./summaries";
 import "./PartList.css";
 
 const MAIN = PARTS.filter((part) => !part.configuration);
-/** The widgets' options: sections of the Widgets page, found by the search but not listed. */
+/** The widgets' options: pages under Widgets, found by the search but not listed. */
 const OPTIONS = PARTS.filter((part) => part.configuration);
 
 /** Props shared by the rows. */
@@ -69,8 +69,8 @@ export function PartList({
 }) {
   const searching = query.trim() !== "";
   const hits = searching ? searchParts(query) : [];
-  // A widget's options are a section of Widgets: a hit on one shows the Widgets row.
-  const widgetHit = hits.some((hit) => OPTIONS.some((part) => part.page === hit)) || searchExternal(query, snapshot?.external ?? []).length > 0;
+  // A widget's options are a page under Widgets: a hit on one shows the Widgets row.
+  const widgetHit = hits.some((hit) => OPTIONS.some((part) => part.page === hit)) || searchWidgets(query, snapshot?.external ?? []).length > 0;
   const shown = searching ? MAIN.filter((part) => hits.includes(part.page) || (part.page === "widgets" && widgetHit)) : MAIN;
 
   return (

@@ -3,7 +3,7 @@
 use serde_json::{Map, Value};
 
 use super::path::is_plain_name;
-use super::values::{parse_settings, SettingSpec};
+use super::values::{parse_settings, parse_short, SettingSpec};
 use super::BUILT_IN_KINDS;
 use crate::layout::{Allowed, Size, WidgetKind};
 
@@ -11,10 +11,22 @@ use crate::layout::{Allowed, Size, WidgetKind};
 pub const MANIFEST_MAX_BYTES: usize = 64 * 1024;
 
 /// The newest manifest format this build reads.
-const FORMAT: u64 = 2;
+const FORMAT: u64 = 3;
 
 /// The format that brought sizes in cells.
 const CELL_SIZES_FORMAT: u64 = 2;
+
+/// The format that brought a note, and settings with a slider, a help line or a condition.
+const PAGE_FORMAT: u64 = 3;
+
+/// What [`PAGE_FORMAT`] brought to a setting.
+const PAGE_FIELDS: [&str; 5] = ["help", "when", "slider", "step", "unit"];
+
+/// The types of setting a later Berth reads.
+const LATER_TYPES: [&str; 4] = ["place", "secret", "account", "info"];
+
+/// Longest `note`, in characters.
+const MAX_NOTE: usize = 300;
 
 /// The sizes every format may name.
 const NAMED_SIZES: [&str; 3] = ["small", "wide", "large"];
@@ -38,6 +50,8 @@ pub struct Manifest {
     pub sizes: Allowed,
     /// Settings, in the order declared.
     pub settings: Vec<SettingSpec>,
+    /// A sentence shown under the settings.
+    pub note: Option<String>,
 }
 
 /// Why a manifest is refused. `Display` is the French line shown.
@@ -49,7 +63,7 @@ pub enum ManifestError {
     /// Written for a newer manifest format.
     #[error("Ce widget demande une version plus récente de Berth.")]
     NewerFormat,
-    /// Asks for `program`, `web` or a `secret` setting, which this build lacks.
+    /// Asks for something this build lacks, such as `program` or a `secret` setting.
     #[error("« {0} » demande une version plus récente de Berth.")]
     Unsupported(&'static str),
     /// A required field is missing.
@@ -61,6 +75,17 @@ pub enum ManifestError {
     /// Sizes in cells, in a manifest that does not say format 2.
     #[error("widget.json : ces tailles demandent « \"format\": 2 ».")]
     SizesNeedFormat,
+    /// A field of a newer format, in a manifest that does not say format 3.
+    #[error("widget.json : « {0} » demande « \"format\": 3 ».")]
+    NeedsFormat(&'static str),
+    /// A field of a setting has a value that is not accepted, or is absent.
+    #[error("widget.json : réglage « {setting} » : « {field} » n’est pas valide.")]
+    BadSetting {
+        /// The setting's id, or its place in the list, from 1, when the id is wrong.
+        setting: String,
+        /// The field at fault.
+        field: &'static str,
+    },
     /// The id belongs to a widget shipped with Berth.
     #[error("« {0} » est un widget de Berth.")]
     BuiltIn(String),
@@ -75,8 +100,8 @@ pub enum ManifestError {
 /// used is dropped rather than refused.
 ///
 /// # Errors
-/// The first problem found: unreadable, newer format, unsupported feature, then
-/// `id`, `name`, `description`, `sizes` and `settings`.
+/// The first problem found: unreadable, newer format, unsupported feature, field of a
+/// newer format, then `id`, `name`, `description`, `sizes`, `settings` and `note`.
 pub fn parse_manifest(folder: &str, bytes: &[u8]) -> Result<Manifest, ManifestError> {
     parse(Some(folder), bytes)
 }
@@ -94,14 +119,19 @@ fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> 
     let fields = read_object(bytes)?;
     let format = parse_format(&fields)?;
     check_supported(&fields)?;
+    check_page_fields(&fields, format)?;
     let id = parse_id(folder, &fields)?;
     let name = required_string(&fields, "name")?;
     let description = required_string(&fields, "description")?;
     let sizes = parse_sizes(&fields, format)?;
     let settings = match fields.get("settings") {
-        Some(value) => parse_settings(value).ok_or(ManifestError::Invalid("settings"))?,
+        Some(value) => parse_settings(value)?,
         None => Vec::new(),
     };
+    let note = fields
+        .get("note")
+        .map(|note| parse_short(note, MAX_NOTE).ok_or(ManifestError::Invalid("note")))
+        .transpose()?;
     let optional = |field: &str| fields.get(field).and_then(Value::as_str).map(str::to_owned);
     Ok(Manifest {
         id,
@@ -112,6 +142,7 @@ fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> 
         icon: optional("icon").filter(|path| is_svg_path(path)),
         sizes,
         settings,
+        note,
     })
 }
 
@@ -135,20 +166,46 @@ fn parse_format(fields: &Map<String, Value>) -> Result<u64, ManifestError> {
     }
 }
 
+/// Refuses what a later Berth reads, whatever the format, rather than leaving it out.
 fn check_supported(fields: &Map<String, Value>) -> Result<(), ManifestError> {
-    for field in ["program", "web"] {
-        if fields.contains_key(field) {
-            return Err(ManifestError::Unsupported(field));
+    let has = |field: &&str| fields.contains_key(*field);
+    if let Some(field) = ["program", "web", "bar"].into_iter().find(has) {
+        return Err(ManifestError::Unsupported(field));
+    }
+    for setting in declared(fields) {
+        if let Some(kind) = LATER_TYPES
+            .into_iter()
+            .find(|kind| setting["type"] == *kind)
+        {
+            return Err(ManifestError::Unsupported(kind));
+        }
+        if setting.get("optionsFrom").is_some() {
+            return Err(ManifestError::Unsupported("optionsFrom"));
         }
     }
-    let secret = fields
-        .get("settings")
-        .and_then(Value::as_array)
-        .is_some_and(|settings| settings.iter().any(|s| s["type"] == "secret"));
-    if secret {
-        return Err(ManifestError::Unsupported("secret"));
-    }
     Ok(())
+}
+
+/// Refuses the fields of [`PAGE_FORMAT`] in an older one, so that the author sees it before
+/// the people whose Berth would leave them out.
+fn check_page_fields(fields: &Map<String, Value>, format: u64) -> Result<(), ManifestError> {
+    if format >= PAGE_FORMAT {
+        return Ok(());
+    }
+    if fields.contains_key("note") {
+        return Err(ManifestError::NeedsFormat("note"));
+    }
+    let used = |setting: &Value| PAGE_FIELDS.into_iter().find(|f| setting.get(f).is_some());
+    declared(fields)
+        .iter()
+        .find_map(used)
+        .map_or(Ok(()), |field| Err(ManifestError::NeedsFormat(field)))
+}
+
+/// The entries of `settings`, none when it is not a list.
+fn declared(fields: &Map<String, Value>) -> &[Value] {
+    let settings = fields.get("settings").and_then(Value::as_array);
+    settings.map_or(&[], Vec::as_slice)
 }
 
 fn required_string(

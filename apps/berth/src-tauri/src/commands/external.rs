@@ -3,6 +3,7 @@
 //! installing and removing widgets, which [`crate::external::install`] does.
 
 use berth_core::core::Refusal;
+use berth_core::external::installable;
 use berth_core::layout::{InstanceId, WidgetKind};
 use tauri::{AppHandle, WebviewWindow};
 
@@ -36,6 +37,20 @@ pub async fn external_hover(app: AppHandle, id: InstanceId, over: bool) {
 #[tauri::command]
 pub async fn external_stop(app: AppHandle, window: WebviewWindow, id: InstanceId) {
     stop::stop(&app, &window, id).await;
+}
+
+/// Ends the process of the stuck view of `widget` previewed in the calling `window`; answers
+/// once it is gone or could not be ended, as [`external_stop`] does.
+///
+/// # Errors
+///
+/// [`Refusal::BadKind`] for a widget of Berth and an id no widget can have. One whose folder
+/// is in error or gone is accepted: its last view may still run.
+#[tauri::command]
+pub async fn external_stop_preview(window: WebviewWindow, widget: String) -> Result<(), Refusal> {
+    let kind = installable(&widget).ok_or(Refusal::BadKind)?;
+    stop::stop_kind(&window, kind.as_str(), "the preview").await;
+    Ok(())
 }
 
 /// Sets the setting `key` of the external widget `widget` to `value`.

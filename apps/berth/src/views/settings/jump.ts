@@ -7,30 +7,40 @@ export const HIGHLIGHT_MS = 1200;
 
 const PAGES: readonly string[] = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "lol", "mercedes", "windows", "general", "about"];
 
-/** The widgets whose own options are a section of the Widgets page: Berth's by their page id, installed ones by {@link externalSection}. */
-export type WidgetSection = "weather" | "aircraft" | "lol" | "mercedes" | `external:${string}`;
+/** The settings pages that are the page of one of Berth's own widgets. */
+const WIDGET_PAGES: readonly string[] = ["weather", "aircraft", "lol", "mercedes"];
+
+const EXTERNAL = "external:";
 
 /**
- * The section of an installed widget's settings.
- * @param id - The widget's id.
- * @returns Its section.
+ * Names the page of an installed widget. One of Berth's own goes by its kind; a folder may have
+ * the same name, so the two are told apart.
+ * @param id - The folder's name.
+ * @returns The page's name, for {@link resolvePage}'s `widget`.
  */
-export function externalSection(id: string): WidgetSection {
-  return `external:${id}`;
+export function externalPage(id: string): string {
+  return EXTERNAL + id;
 }
 
-const SECTIONS: readonly string[] = ["weather", "aircraft", "lol", "mercedes"];
+/**
+ * The installed widget a page is about.
+ * @param widget - A widget page's name.
+ * @returns The folder's name, or `undefined` for the page of one of Berth's own widgets.
+ */
+export function externalId(widget: string): string | undefined {
+  return widget.startsWith(EXTERNAL) ? widget.slice(EXTERNAL.length) : undefined;
+}
 
 /**
- * Where a settings page really lives. A widget's own page id (kept as input for Rust callers and saved
- * state) is a section of the Widgets page.
+ * Where a settings page really lives. A widget's own page id (kept as input for Rust callers and
+ * saved state) is a page under Widgets.
  * @param page - Any settings page id.
- * @param target - What the jump asked for on it, if anything: an installed widget's section wins over `page`.
- * @returns The page to show, and the widget section to bring into view on it (`undefined` for a plain page).
+ * @param target - What the jump asked for on it, if anything: an installed widget wins over `page`.
+ * @returns The part to show, and the widget whose page is open in it (`undefined` for the part's own page).
  */
-export function resolvePage(page: SettingsPage, target?: SettingsTarget): { page: SettingsPage; section: WidgetSection | undefined } {
-  if (typeof target === "object") return { page: "widgets", section: externalSection(target.external) };
-  return SECTIONS.includes(page) ? { page: "widgets", section: page as WidgetSection } : { page, section: undefined };
+export function resolvePage(page: SettingsPage, target?: SettingsTarget): { page: SettingsPage; widget: string | undefined } {
+  if (typeof target === "object") return { page: "widgets", widget: externalPage(target.external) };
+  return WIDGET_PAGES.includes(page) ? { page: "widgets", widget: page } : { page, widget: undefined };
 }
 
 /** A jump of the settings window: the page to show, whether its target card is lit, and what is meant on it. */

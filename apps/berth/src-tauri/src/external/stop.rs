@@ -1,6 +1,6 @@
 //! Ends the process of an external widget's view that no longer answers.
 //!
-//! The tiles of one widget share it, so they stop together. A failure is logged and changes
+//! The tiles of one widget and its preview share it, so they stop together. A failure is logged and changes
 //! nothing: the tile shows its error card either way.
 
 use std::time::Duration;
@@ -20,16 +20,20 @@ const DEADLINE: Duration = Duration::from_secs(5);
 /// Ends the process that runs the view of tile `id`, shown by `window`, and waits until it is
 /// gone. The view's frame must still be in its page.
 pub async fn stop(app: &AppHandle, window: &WebviewWindow, id: InstanceId) {
-    let Some(kind) = kind_of(app, id) else {
-        return;
-    };
-    let outcome = match ended(window, serve::origin(&kind)).await {
+    if let Some(kind) = kind_of(app, id) {
+        stop_kind(window, &kind, &format!("tile {}", id.0)).await;
+    }
+}
+
+/// Ends the process that runs the view of widget `kind` in the page of `window`, and waits
+/// until it is gone. The view's frame must still be there; `place` names it in the log.
+pub async fn stop_kind(window: &WebviewWindow, kind: &str, place: &str) {
+    let outcome = match ended(window, serve::origin(kind)).await {
         Ok(stopped) => describe(&stopped),
         Err(e) => format!("process not ended: {e}"),
     };
     log::line(&format!(
-        "external widgets: {kind} is stuck in tile {}, {outcome}",
-        id.0
+        "external widgets: {kind} is stuck in {place}, {outcome}"
     ));
 }
 

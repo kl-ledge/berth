@@ -1,6 +1,7 @@
 import type { WeatherView } from "../snapshot";
 import type { WidgetManifest } from "../types";
 import { Weather } from "./Weather";
+import { weatherSample } from "./sample";
 
 /** The weather widget: renders the snapshot's weather state. */
 export const weatherManifest: WidgetManifest<WeatherView> = {
@@ -20,5 +21,6 @@ export const weatherManifest: WidgetManifest<WeatherView> = {
     },
   ],
   select: (snapshot) => snapshot.weather,
+  sample: weatherSample,
   Component: Weather,
 };

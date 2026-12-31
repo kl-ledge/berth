@@ -168,3 +168,96 @@ fn an_installed_widget_is_looked_up_by_its_folder_good_or_in_error() {
     assert_eq!(core.installed(&kind("beta")), Some(&broken("beta")));
     assert_eq!(core.installed(&kind("mon-jeu")), None);
 }
+
+/// The countdown, from 1×1 to 4×4, whose « points » show « couleur » when they are on.
+fn paged() -> Found {
+    let manifest = json!({
+        "format": 3, "id": "countdown", "name": "Compte à rebours", "description": "D.",
+        "sizes": { "min": "1x1", "max": "4x4" }, "note": "Rien ne part sur Internet.",
+        "settings": [
+            { "id": "points", "label": "Points", "type": "toggle", "default": true },
+            { "id": "couleur", "label": "Couleur", "type": "text", "default": "rouge",
+              "when": { "points": true } }
+        ]
+    });
+    Found {
+        folder: "countdown".into(),
+        manifest: parse_manifest("countdown", manifest.to_string().as_bytes())
+            .map_err(|e| e.to_string()),
+        revision: 1,
+    }
+}
+
+#[test]
+fn the_view_gives_what_the_settings_page_shows() {
+    let mut core = core();
+    core.set_external(vec![paged(), found("list", "Liste"), broken("zed")]);
+    let views = core.snapshot().external;
+    assert_eq!(views[0].note.as_deref(), Some("Rien ne part sur Internet."));
+    let written = serde_json::to_value(&views[0]).unwrap();
+    assert_eq!(written["sizeRange"], json!({ "min": "1x1", "max": "4x4" }));
+    assert_eq!(
+        written["sizes"],
+        json!(["1x1", "2x1", "2x2", "1x4", "2x4", "4x2"])
+    );
+    for view in &views[1..] {
+        assert_eq!((&view.note, view.size_range), (&None, None), "{}", view.id);
+        assert!(view.hidden.is_empty(), "{}", view.id);
+    }
+}
+
+#[test]
+fn a_hidden_setting_follows_the_others_and_keeps_its_value() {
+    let mut core = core();
+    core.set_external(vec![paged()]);
+    let countdown = kind("countdown");
+    assert!(core.snapshot().external[0].hidden.is_empty());
+
+    core.set_external_value(&countdown, "points", json!(false))
+        .unwrap();
+    assert_eq!(core.snapshot().external[0].hidden, ["couleur"]);
+    core.set_external_value(&countdown, "couleur", json!("bleu"))
+        .unwrap();
+    assert_eq!(core.snapshot().external[0].values["couleur"], json!("bleu"));
+
+    core.set_external_value(&countdown, "points", json!(true))
+        .unwrap();
+    let view = core.snapshot().external.remove(0);
+    assert!(view.hidden.is_empty());
+    assert_eq!(view.values["couleur"], json!("bleu"));
+}
+
+#[test]
+fn a_new_tile_takes_the_smallest_size_of_a_widget_that_is_there() {
+    let mut core = core();
+    core.set_external(vec![paged(), found("list", "Liste"), broken("zed")]);
+    let screen = MonitorId("a".into());
+    for (id, size) in [
+        ("countdown", Size::SMALL),
+        ("list", Size::LARGE),
+        ("clock", Size::SMALL),
+    ] {
+        let new = core.add_smallest(&kind(id), &screen).unwrap();
+        let tile = core.settings().instances.iter().find(|i| i.id == new);
+        assert_eq!(tile.map(|t| t.size), Some(size), "{id}");
+    }
+    for id in ["zed", "absent"] {
+        assert_eq!(
+            core.add_smallest(&kind(id), &screen),
+            Err(Refusal::BadKind),
+            "{id}"
+        );
+    }
+    assert_eq!(core.settings().instances.len(), 3);
+}
+
+#[test]
+fn a_tile_added_from_a_page_never_goes_to_another_screen() {
+    let mut core = core();
+    let gone = MonitorId("gone".into());
+    assert_eq!(
+        core.add_smallest(&kind("clock"), &gone),
+        Err(Refusal::NoRoom)
+    );
+    assert!(core.settings().instances.is_empty());
+}

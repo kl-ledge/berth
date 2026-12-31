@@ -72,10 +72,12 @@
 
 .berth-range-head {
   display: flex;
+  gap: 16px;
   justify-content: space-between;
 }
 
 .berth-range-value {
+  flex: none;
   color: var(--at-ink2);
   font-variant-numeric: tabular-nums;
 }
@@ -151,6 +153,18 @@
   user-select: text;
 }
 
+/* A number's field with its unit after it. */
+.berth-field-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--at-ink2);
+}
+
+.berth-field-unit > span {
+  flex: none;
+}
+
 .berth-field::placeholder {
   color: var(--at-ink2);
 }
@@ -161,7 +175,8 @@
 }
 
 /* A segmented choice (`.berth-seg`, as in the menu windows' size picker): the settings window
-   does not load menu.css, so the rules it needs are here, on `aria-pressed` buttons. */
+   does not load menu.css, so the rules it needs are here, on `aria-pressed` buttons, or
+   `aria-checked` ones (Segments.tsx). */
 .berth-seg-row {
   display: flex;
   align-items: center;
@@ -204,7 +219,8 @@
   color: var(--at-ink);
 }
 
-.berth-seg button[aria-pressed="true"] {
+.berth-seg button[aria-pressed="true"],
+.berth-seg button[aria-checked="true"] {
   background: color-mix(in oklab, var(--at-coral) 18%, transparent);
   color: var(--at-coral);
   font-weight: 500;

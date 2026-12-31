@@ -66,11 +66,8 @@ test("the key is sent once typed, never shown, and Retirer clears it", () => {
   expect(callsTo("set_aircraft_key")).toEqual([{ key: "abc" }, { key: null }]);
 });
 
-test("it is a titled section of the Widgets page, its settings in one card, lit only when targeted", () => {
+test("its settings are in one card, lit only when targeted", () => {
   const { container } = show({ followWeather: false }, true);
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Avions");
-  expect(container.querySelector('[data-section="aircraft"]')).not.toBeNull();
-  expect(container.querySelector(".berth-crumb")).toBeNull();
   const targets = container.querySelectorAll("[data-target]");
   expect(targets).toHaveLength(1);
   const groups = container.querySelectorAll(".berth-group");

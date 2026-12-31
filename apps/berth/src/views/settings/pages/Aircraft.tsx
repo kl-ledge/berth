@@ -6,7 +6,6 @@ import { Range } from "../controls/Range";
 import { Switch } from "../controls/Switch";
 import { formatCoords, parseCoords } from "./coords";
 import { send } from "./send";
-import { WidgetSection } from "./WidgetSection";
 
 function save(aircraft: AircraftSettingsView, change: Partial<{ followWeather: boolean; position: Coords | null; radiusKm: number }>) {
   const next = { followWeather: aircraft.followWeather, position: aircraft.position, radiusKm: aircraft.radiusKm, ...change };
@@ -91,15 +90,15 @@ function KeyField({ hasKey }: { hasKey: boolean }) {
 }
 
 /**
- * The Aircraft section of the Widgets page: where to search (the weather city or
+ * The settings of the Aircraft widget: where to search (the weather city or
  * the house), how far, and the optional adsb.lol key.
- * @param props - `settings` of the snapshot, and `target` when a widget menu asked for this section (its card is the one lit).
+ * @param props - `settings` of the snapshot, and `target` when a jump asked for these settings (their card is the one lit).
  */
 export function Aircraft({ settings, target = false }: { settings: SettingsView; target?: boolean }) {
   const aircraft = settings.aircraft;
   const city = settings.place?.name;
   return (
-    <WidgetSection kind="aircraft" title="Avions" subtitle="Les avions qui passent au-dessus de la maison.">
+    <>
       <Group target={target}>
         <Switch
           label="Même lieu que la météo"
@@ -115,6 +114,6 @@ export function Aircraft({ settings, target = false }: { settings: SettingsView;
         La position, arrondie à environ 1 km, part vers adsb.lol ; les indicatifs des vols, vers adsbdb.com. Rien n’est envoyé sans tuile Avions
         posée.
       </p>
-    </WidgetSection>
+    </>
   );
 }

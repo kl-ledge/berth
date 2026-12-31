@@ -54,6 +54,24 @@ impl Core {
         Ok(self.push_instance(kind, size, monitor, cell))
     }
 
+    /// [`Core::add_on`], for a size a person chose.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::BadValue`] when the widget does not allow `size` or is not there (nothing
+    /// changes); [`Refusal::NoRoom`] as `add_on`.
+    pub fn add_on_sized(
+        &mut self,
+        kind: WidgetKind,
+        size: Size,
+        monitor: &MonitorId,
+    ) -> Result<InstanceId, Refusal> {
+        if !self.allowed(&kind).is_some_and(|a| a.contains(size)) {
+            return Err(Refusal::BadValue);
+        }
+        self.add_on(kind, size, monitor)
+    }
+
     /// Adds a copy of a tile: same kind, the size it is shown at, at the first free cell
     /// of the screen the original is shown on. Allowed while locked.
     ///

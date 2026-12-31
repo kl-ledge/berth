@@ -80,6 +80,16 @@ mod tests {
     }
 
     #[test]
+    fn a_preview_two_pages_deep_is_the_settings_page_s() {
+        const SETTINGS: &str = "http://tauri.localhost/index.html?view=settings";
+        const HOST: &str = "http://tauri.localhost/index.html?view=preview-host";
+        let preview = frame(&[VIEW, HOST, SETTINGS]);
+        assert!(only_of(ORIGIN, std::slice::from_ref(&preview)));
+        assert!(some_in(SETTINGS, &[preview]));
+        assert!(!only_of(ORIGIN, &[frame(&[HOST, SETTINGS])]));
+    }
+
+    #[test]
     fn a_process_without_a_frame_is_left_alone() {
         assert!(!only_of(ORIGIN, &[]));
         assert!(!only_of(ORIGIN, &[frame(&[])]));

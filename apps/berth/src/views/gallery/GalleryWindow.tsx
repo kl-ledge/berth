@@ -12,6 +12,8 @@ import { Gallery } from "./Gallery";
 
 /** Event by which Rust reopens the gallery window; its payload is `{ count }`. */
 export const GALLERY_EVENT = "berth://gallery";
+/** Event by which Rust says it takes the gallery off; without motion it is hidden at once, and nothing else says so. */
+export const GALLERY_CLOSED_EVENT = "berth://gallery-closed";
 
 /** Whether `payload` is the payload of {@link GALLERY_EVENT}. */
 function isOpening(payload: unknown): payload is { count: number } {
@@ -21,9 +23,9 @@ function isOpening(payload: unknown): payload is { count: number } {
 /**
  * The view of the one reusable gallery window. Rust opens it hidden on an opening (the
  * URL's `count` first, then {@link GALLERY_EVENT}); once it listens and has the snapshot
- * (theme, surface, motion), the view asks to be shown with its card's size, and Rust fits
- * the window above the dock. The card rises from the dock ({@link usePopupMotion}) and is
- * redrawn afresh at each opening. Escape, wherever the focus is in the window, closes it.
+ * (theme, surface, motion), the view asks to be shown, and Rust puts
+ * the window, always the same size, above the dock. The card rises from the dock ({@link usePopupMotion}) and is
+ * redrawn afresh at each opening; once it has left, it is unmounted. Escape, wherever the focus is in the window, closes it.
  * @param props - `count` of the first opening.
  * @returns The gallery of the latest opening.
  */
@@ -50,6 +52,20 @@ export function GalleryWindow({ count: initial }: { count: number }) {
   );
   const motion = usePopupMotion("rise", card);
   const { reset } = motion;
+  // Whether the card is gone: a hidden window keeps no preview running and no picture. The exit's
+  // end takes it off (`out`, then `before` for the same opening); an opening or its show brings it back.
+  const [gone, setGone] = useState(false);
+  const [seen, setSeen] = useState({ phase: motion.phase, count });
+  if (seen.phase !== motion.phase || seen.count !== count) {
+    setSeen({ phase: motion.phase, count });
+    setGone(seen.count === count && seen.phase === "out" && motion.phase === "before");
+  }
+  useEffect(() => {
+    const unlisten = listen(GALLERY_CLOSED_EVENT, () => {
+      if (document.documentElement.dataset.motion === "none") setGone(true);
+    });
+    return () => void unlisten.then((stop) => stop());
+  }, []);
   // The phase, read by the show below without re-running it when the card enters or leaves.
   const phase = useRef(motion.phase);
   useLayoutEffect(() => {
@@ -61,7 +77,7 @@ export function GalleryWindow({ count: initial }: { count: number }) {
     const unlisten = listen<unknown>(GALLERY_EVENT, (event) => {
       const next = event.payload;
       if (!isOpening(next)) return;
-      // The new card is measured untransformed before it enters.
+      // The new card starts over, before its entrance.
       reset();
       setCount(next.count);
     });
@@ -76,17 +92,16 @@ export function GalleryWindow({ count: initial }: { count: number }) {
 
   const drawn = snapshot !== null;
   useEffect(() => {
-    // Only an untransformed card is measured: one already in keeps the size it was shown at.
+    // Once per opening: a card already in was shown.
     if (!drawn || !listening || !motion.listening || phase.current !== "before") return;
-    const box = frame.current?.firstElementChild?.getBoundingClientRect();
-    const size = { width: Math.ceil(box?.width ?? 0), height: Math.ceil(box?.height ?? 0) };
-    void intents.showGallery(count, size).catch((error: unknown) => console.error("show_gallery failed", error));
+    void intents.showGallery(count).catch((error: unknown) => console.error("show_gallery failed", error));
   }, [count, drawn, listening, motion.listening]);
 
   useEffect(() => {
     // On the window, not the card: Escape closes the gallery wherever its focus is.
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      // While an input method composes, Escape is its own.
+      if (event.key !== "Escape" || event.isComposing) return;
       event.preventDefault();
       void intents.closeGallery().catch((error: unknown) => console.error("close_gallery failed", error));
     };
@@ -97,7 +112,7 @@ export function GalleryWindow({ count: initial }: { count: number }) {
   const { style, ...frameProps } = motion.frameProps;
   return (
     <div ref={frame} data-glass={glass ? "on" : undefined} {...frameProps} style={{ ...style, "--glass-radius": glassRadius(100) } as CSSProperties}>
-      {snapshot ? <Gallery key={count} snapshot={snapshot} /> : null}
+      {snapshot && !gone ? <Gallery key={count} snapshot={snapshot} /> : null}
     </div>
   );
 }

@@ -7,7 +7,7 @@ export interface SwitchProps {
   /** The switch's accessible name, when the row's text alone would not say what it does. */
   name?: string;
   /** A line under the label, if any. */
-  description?: string;
+  description?: string | undefined;
   /** The id of a line elsewhere on the page that also describes the switch, if any. */
   describedBy?: string | undefined;
   /** Whether the switch is on; it shows the snapshot, never its own state. */

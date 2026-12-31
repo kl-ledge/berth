@@ -212,8 +212,9 @@ fn a_built_in_kind_is_refused() {
 fn a_newer_format_is_refused() {
     assert!(with("format", json!(1)).is_ok());
     assert!(with("format", json!(2)).is_ok());
+    assert!(with("format", json!(3)).is_ok());
     assert_eq!(
-        line(with("format", json!(3))),
+        line(with("format", json!(4))),
         "Ce widget demande une version plus récente de Berth."
     );
     assert_eq!(
@@ -267,7 +268,7 @@ fn exactly_64_kib_is_read() {
 
 #[test]
 fn errors_follow_a_fixed_precedence() {
-    let mut manifest = json!({ "format": 3, "program": "a.exe", "id": 1 });
+    let mut manifest = json!({ "format": 4, "program": "a.exe", "id": 1 });
     assert_eq!(
         line(parse(&manifest)),
         "Ce widget demande une version plus récente de Berth."
@@ -286,28 +287,246 @@ fn errors_follow_a_fixed_precedence() {
     assert_eq!(line(parse(&manifest)), "widget.json : « name » est absent.");
 }
 
+/// The countdown in `format`, with these `settings`.
+fn set(format: u64, settings: Value) -> Result<Manifest, ManifestError> {
+    let mut manifest = countdown();
+    manifest["format"] = json!(format);
+    manifest["settings"] = settings;
+    parse(&manifest)
+}
+
+/// A valid slider, « rayon », with `changes` made to it; `null` removes a field.
+fn slider(changes: Value) -> Value {
+    let mut entry = json!({ "id": "rayon", "label": "Rayon", "type": "number", "default": 10,
+                            "min": 2, "max": 30, "slider": true });
+    for (field, value) in changes.as_object().unwrap() {
+        if value.is_null() {
+            entry.as_object_mut().unwrap().remove(field);
+        } else {
+            entry[field] = value.clone();
+        }
+    }
+    entry
+}
+
+/// Asserts that the slider with `changes` is refused because of `field`.
+fn refuses(changes: Value, field: &str) {
+    assert_eq!(
+        line(set(3, json!([slider(changes.clone())]))),
+        format!("widget.json : réglage « rayon » : « {field} » n’est pas valide."),
+        "{changes}"
+    );
+}
+
 #[test]
-fn a_bad_setting_reports_the_settings_line() {
+fn a_wrong_setting_is_named_with_its_field() {
     let text = json!({ "id": "a", "label": "A", "type": "text", "default": "" });
-    let choice = |default: &str| {
-        json!({ "id": "c", "label": "C", "type": "choice", "default": default,
-                "options": [{ "value": "solo", "label": "Solo" }] })
+    let choice = json!({ "id": "c", "label": "C", "type": "choice", "default": "solo",
+                         "options": [{ "value": "solo", "label": "Solo" }] });
+    let but = |entry: &Value, field: &str, value: Value| {
+        let mut entry = entry.clone();
+        entry[field] = value;
+        entry
     };
-    let mut menu_on_text = text.clone();
-    menu_on_text["menu"] = json!(true);
-    for bad in [
-        json!([menu_on_text]),
-        json!([text, text]),
-        json!([choice("flex")]),
-        json!({}),
+    for (entry, field) in [
+        (but(&text, "menu", json!(true)), "menu"),
+        (but(&text, "menu", json!("yes")), "menu"),
+        (but(&text, "type", json!("colour")), "type"),
+        (but(&text, "label", json!(" ")), "label"),
+        (but(&text, "default", json!(1)), "default"),
+        (but(&choice, "default", json!("flex")), "default"),
+        (but(&choice, "options", json!([])), "options"),
     ] {
+        let id = entry["id"].as_str().unwrap();
+        assert_eq!(
+            line(with("settings", json!([entry]))),
+            format!("widget.json : réglage « {id} » : « {field} » n’est pas valide."),
+            "{entry}"
+        );
+    }
+    assert_eq!(
+        line(with(
+            "settings",
+            json!([text, but(&choice, "id", json!("1c"))])
+        )),
+        "widget.json : réglage « 2 » : « id » n’est pas valide."
+    );
+    assert!(with("settings", json!([choice])).is_ok());
+}
+
+#[test]
+fn settings_are_a_list_without_a_repeated_id() {
+    let text = json!({ "id": "a", "label": "A", "type": "text", "default": "" });
+    for bad in [json!([text, text]), json!({})] {
         assert_eq!(
             line(with("settings", bad.clone())),
             "widget.json : « settings » n’est pas valide.",
             "{bad}"
         );
     }
-    assert!(with("settings", json!([choice("solo")])).is_ok());
+}
+
+#[test]
+fn what_comes_later_needs_a_newer_berth_at_every_format() {
+    for format in 1..=3 {
+        for kind in ["place", "secret", "account", "info"] {
+            assert_eq!(
+                line(set(
+                    format,
+                    json!([{ "id": "k", "label": "K", "type": kind, "help": "…" }])
+                )),
+                format!("« {kind} » demande une version plus récente de Berth.")
+            );
+        }
+        assert_eq!(
+            line(set(
+                format,
+                json!([{ "id": "k", "label": "K", "type": "choice", "optionsFrom": "cars" }])
+            )),
+            "« optionsFrom » demande une version plus récente de Berth."
+        );
+    }
+    assert_eq!(
+        line(with("bar", json!({ "hint": "Les jours" }))),
+        "« bar » demande une version plus récente de Berth."
+    );
+}
+
+#[test]
+fn the_new_fields_need_format_3() {
+    let toggle = json!({ "id": "points", "label": "Points", "type": "toggle", "default": true });
+    for (field, value) in [
+        ("help", json!("Autour de la maison.")),
+        ("when", json!({ "points": true })),
+        ("slider", json!(true)),
+        ("step", json!(2)),
+        ("unit", json!("km")),
+    ] {
+        let mut entry = json!({ "id": "rayon", "label": "Rayon", "type": "number", "default": 10,
+                                "min": 2, "max": 30 });
+        entry[field] = value;
+        let settings = json!([toggle, entry]);
+        let refused = format!("widget.json : « {field} » demande « \"format\": 3 ».");
+        assert_eq!(line(with("settings", settings.clone())), refused);
+        assert_eq!(line(set(1, settings.clone())), refused);
+        assert_eq!(line(set(2, settings.clone())), refused);
+        assert!(set(3, settings).is_ok(), "{field}");
+    }
+    assert_eq!(
+        line(with("note", json!("Rien ne part sur Internet."))),
+        "widget.json : « note » demande « \"format\": 3 »."
+    );
+}
+
+#[test]
+fn a_note_is_kept_up_to_300_characters() {
+    let noted = |note: Value| {
+        let mut manifest = countdown();
+        manifest["format"] = json!(3);
+        manifest["note"] = note;
+        parse(&manifest)
+    };
+    let long = "é".repeat(300);
+    assert_eq!(noted(json!(long)).unwrap().note, Some(long));
+    assert_eq!(parse(&countdown()).unwrap().note, None);
+    for bad in [json!("é".repeat(301)), json!(" "), json!(1)] {
+        assert_eq!(line(noted(bad)), "widget.json : « note » n’est pas valide.");
+    }
+}
+
+#[test]
+fn a_slider_has_both_ends_and_a_default_on_a_step() {
+    for good in [
+        json!({}),
+        json!({ "step": 4 }),
+        json!({ "min": 0, "max": 1, "step": 0.1, "default": 0.3 }),
+        json!({ "slider": false, "default": 2.5 }),
+        json!({ "slider": null, "min": null, "max": null, "step": 0.5 }),
+    ] {
+        assert!(set(3, json!([slider(good.clone())])).is_ok(), "{good}");
+    }
+    refuses(json!({ "min": null }), "min");
+    refuses(json!({ "max": null }), "max");
+    refuses(json!({ "max": 2, "default": 2 }), "max");
+    refuses(json!({ "slider": "yes" }), "slider");
+    refuses(json!({ "step": 0 }), "step");
+    refuses(json!({ "step": -1 }), "step");
+    refuses(json!({ "step": "1" }), "step");
+    // The thumb could never reach 30, or 2.5.
+    refuses(json!({ "step": 8 }), "step");
+    refuses(json!({ "min": 0, "max": 2.5, "default": 1 }), "step");
+    refuses(json!({ "step": 100, "default": 2 }), "step");
+    refuses(json!({ "default": 10.5 }), "default");
+    refuses(json!({ "default": 9, "step": 4 }), "default");
+    refuses(json!({ "default": 31 }), "default");
+    for (field, value) in [
+        ("slider", json!(true)),
+        ("step", json!(1)),
+        ("unit", json!("km")),
+    ] {
+        let mut text = json!({ "id": "rayon", "label": "R", "type": "text", "default": "" });
+        text[field] = value;
+        assert_eq!(
+            set(3, json!([text])),
+            Err(ManifestError::BadSetting {
+                setting: "rayon".into(),
+                field
+            })
+        );
+    }
+}
+
+#[test]
+fn a_unit_and_a_help_line_are_short() {
+    let both = json!({ "unit": "é".repeat(8), "help": "é".repeat(200) });
+    let manifest = set(3, json!([slider(both)])).unwrap();
+    assert_eq!(manifest.settings[0].help, Some("é".repeat(200)));
+    assert!(matches!(
+        &manifest.settings[0].kind,
+        SettingKind::Number { slider: true, step: None, unit: Some(unit), .. } if unit.chars().count() == 8
+    ));
+    refuses(json!({ "unit": "é".repeat(9) }), "unit");
+    refuses(json!({ "unit": " " }), "unit");
+    refuses(json!({ "help": "é".repeat(201) }), "help");
+    refuses(json!({ "help": "" }), "help");
+}
+
+#[test]
+fn a_condition_names_settings_declared_before() {
+    let toggle = json!({ "id": "points", "label": "Points", "type": "toggle", "default": true });
+    let after = json!({ "id": "apres", "label": "Après", "type": "toggle", "default": true });
+    let given = |when: Value| {
+        let entry = slider(json!({ "when": when }));
+        set(3, json!([toggle, entry, after]))
+    };
+    let when = given(json!({ "points": false })).unwrap().settings[1]
+        .when
+        .clone();
+    assert_eq!(when.get("points"), Some(&json!(false)));
+    for bad in [
+        json!({}),
+        json!(true),
+        json!({ "points": "oui" }),
+        json!({ "autre": true }),
+        json!({ "rayon": 10 }),
+        json!({ "apres": true }),
+    ] {
+        assert_eq!(
+            line(given(bad.clone())),
+            "widget.json : réglage « rayon » : « when » n’est pas valide.",
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn the_trial_widgets_still_parse() {
+    for bytes in [
+        include_bytes!("../../../../../tools/win-test/calm/widget.json").as_slice(),
+        include_bytes!("../../../../../tools/win-test/hostile/widget.json").as_slice(),
+    ] {
+        assert!(parse_packed(bytes).is_ok());
+    }
 }
 
 #[test]
@@ -347,7 +566,7 @@ fn a_setting_id_is_a_short_ascii_key() {
     for bad in ["", "A", "9a", "_a", "a b", "été", too_long.as_str()] {
         assert_eq!(
             line(with("settings", toggle(bad))),
-            "widget.json : « settings » n’est pas valide.",
+            "widget.json : réglage « 1 » : « id » n’est pas valide.",
             "{bad}"
         );
     }
@@ -360,7 +579,7 @@ fn a_choice_option_has_a_value_and_a_label() {
                               "options": [{ "value": value, "label": label }] }]);
         assert_eq!(
             line(with("settings", choice)),
-            "widget.json : « settings » n’est pas valide.",
+            "widget.json : réglage « c » : « options » n’est pas valide.",
             "{value:?} {label:?}"
         );
     }
