@@ -122,6 +122,7 @@ test("the commands that install and remove a widget carry its token or its id", 
     [() => intents.externalDiscard("t1"), "external_discard", { token: "t1" }],
     [() => intents.externalUninstall("countdown"), "external_uninstall", { id: "countdown" }],
     [() => intents.externalOpenFolder(), "external_open_folder", undefined],
+    [() => intents.externalStopPreview("countdown"), "external_stop_preview", { widget: "countdown" }],
   ]);
 });
 

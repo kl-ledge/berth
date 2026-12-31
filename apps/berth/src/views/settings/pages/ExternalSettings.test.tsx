@@ -11,7 +11,17 @@ vi.mock("@tauri-apps/api/core", async () => {
 
 import { ExternalSettings } from "./ExternalSettings";
 
-const countdown = snapshot.external[0] as ExternalWidget;
+const fixture = snapshot.external[0] as ExternalWidget;
+type Setting = ExternalWidget["settings"][number];
+/** The fixture with its number typed in a field rather than slid. */
+const countdown: ExternalWidget = {
+  ...fixture,
+  settings: fixture.settings.map((one): Setting =>
+    one.id === "warn" ? { id: "warn", label: "Alerte", menu: false, type: "number", default: 7, min: 0, max: 30 } : one,
+  ),
+};
+const only = (setting: Setting, value: unknown): ExternalWidget => ({ ...fixture, settings: [setting], hidden: [], values: { [setting.id]: value } });
+const describes = (el: Element) => (el.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent);
 const withValues = (values: Record<string, unknown>): ExternalWidget => ({ ...countdown, values: { ...countdown.values, ...values } });
 const draw = (widget = countdown) => render(<ExternalSettings widgets={[widget]} />);
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
@@ -43,14 +53,17 @@ test("each type draws its control with the value", () => {
   expect([field("Date").type, field("Date").value]).toEqual(["date", "2027-02-13"]);
   expect([field("Alerte").type, field("Alerte").value, field("Alerte").min]).toEqual(["number", "7", "0"]);
   expect(screen.getByRole("switch", { name: "Week-ends" }).getAttribute("aria-checked")).toBe("true");
-  const unit = screen.getByRole("combobox", { name: "Unité" }) as HTMLSelectElement;
-  expect([unit.value, [...unit.options].map((o) => o.textContent)]).toEqual(["days", ["Jours", "Semaines"]]);
+  expect(screen.getByRole("radiogroup", { name: "Unité" })).toBeTruthy();
+  expect(screen.getAllByRole("radio").map((el) => [el.textContent, el.getAttribute("aria-checked")])).toEqual([
+    ["Jours", "true"],
+    ["Semaines", "false"],
+  ]);
 });
 
 test("a toggle and a choice are sent at once", () => {
   draw();
   fireEvent.click(screen.getByRole("switch", { name: "Week-ends" }));
-  fireEvent.change(screen.getByRole("combobox", { name: "Unité" }), { target: { value: "weeks" } });
+  fireEvent.click(screen.getByRole("radio", { name: "Semaines" }));
   expect(callsTo("external_set")).toEqual([sent("weekends", false), sent("unit", "weeks")]);
 });
 
@@ -135,4 +148,75 @@ test("a text never holds more than the 500 characters the core takes, counted as
   expect(field("Titre").value).toBe("🎿".repeat(500));
   await wait(400);
   expect(callsTo("external_set")).toEqual([sent("title", "🎿".repeat(500))]);
+});
+
+test("a slider shows its value and unit, and sends once, on release", () => {
+  draw(fixture);
+  const slider = screen.getByRole("slider", { name: "Alerte" }) as HTMLInputElement;
+  expect([slider.min, slider.max, slider.step, slider.getAttribute("aria-valuetext")]).toEqual(["0", "30", "1", "7 j"]);
+  expect(describes(slider)).toEqual(["Jours avant la date."]);
+  fireEvent.pointerDown(slider);
+  for (const value of ["8", "9", "10"]) fireEvent.change(slider, { target: { value } });
+  expect(callsTo("external_set")).toEqual([]);
+  fireEvent.pointerUp(window);
+  expect(callsTo("external_set")).toEqual([sent("warn", 10)]);
+});
+
+test("a slider without a step moves by 1", () => {
+  draw(only({ id: "warn", label: "Alerte", menu: false, type: "number", default: 7, min: 0, max: 30, slider: true }, 7));
+  expect((screen.getByRole("slider") as HTMLInputElement).step).toBe("1");
+});
+
+test("a number without a slider keeps its field, with its step, its unit after it and its help", () => {
+  draw(only({ id: "warn", label: "Alerte", menu: false, type: "number", default: 7, step: 0.5, unit: "km", help: "Autour." }, 7));
+  expect([field("Alerte").type, field("Alerte").step]).toEqual(["number", "0.5"]);
+  expect(field("Alerte").nextElementSibling?.textContent).toBe("km");
+  expect(describes(field("Alerte"))).toEqual(["Autour.", "km"]);
+});
+
+test("one option alone, or four, stay a list", () => {
+  const options = ["a", "b", "c", "d"].map((value) => ({ value, label: value.toUpperCase() }));
+  const choice = (n: number) =>
+    only({ id: "unit", label: "Unité", menu: false, type: "choice", default: "a", options: options.slice(0, n), help: "Au choix." }, "a");
+  for (const [n, role] of [
+    [1, "combobox"],
+    [2, "radiogroup"],
+    [3, "radiogroup"],
+    [4, "combobox"],
+  ] as const) {
+    draw(choice(n));
+    expect(describes(screen.getByRole(role, { name: "Unité" }))).toEqual(["Au choix."]);
+    cleanup();
+  }
+});
+
+test("help describes a text and a switch too", () => {
+  draw(only({ id: "title", label: "Titre", menu: false, type: "text", default: "", help: "En haut." }, ""));
+  expect(describes(field("Titre"))).toEqual(["En haut."]);
+  cleanup();
+  draw(only({ id: "on", label: "Actif", menu: false, type: "toggle", default: true, help: "Ou pas." }, true));
+  expect(describes(screen.getByRole("switch", { name: "Actif" }))).toEqual(["Ou pas."]);
+});
+
+test("a hidden setting is not on the page, and comes back with its value", () => {
+  const { rerender } = draw(withValues({ holidays: true }));
+  expect(screen.queryByRole("switch", { name: "Fériés" })).toBeNull();
+  rerender(<ExternalSettings widgets={[{ ...withValues({ holidays: true }), hidden: [] }]} />);
+  expect(screen.getByRole("switch", { name: "Fériés" }).getAttribute("aria-checked")).toBe("true");
+});
+
+test("a field being typed in when it hides sends what was typed", () => {
+  const { rerender } = draw();
+  fireEvent.focus(field("Titre"));
+  type("Titre", "Ski");
+  rerender(<ExternalSettings widgets={[{ ...countdown, hidden: ["title"] }]} />);
+  expect(callsTo("external_set")).toEqual([sent("title", "Ski")]);
+});
+
+test("the note is under the group, in plain text", () => {
+  const { container } = draw({ ...countdown, note: "Avec <b>soin</b>." });
+  expect(container.querySelector(".berth-group + .berth-caption")?.textContent).toBe("Avec <b>soin</b>.");
+  cleanup();
+  draw({ ...countdown, note: null });
+  expect(document.querySelectorAll(".berth-caption")).toHaveLength(1);
 });
