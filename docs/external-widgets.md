@@ -300,8 +300,6 @@ Autres limites : 10 Mio par fichier ; pas plus de 256 fichiers en cours de charg
 
 ## Dans la barre du haut
 
-**Pas encore actif : Berth lit `bar` dans `widget.json`, mais n’appelle pas encore la fonction.** Ce qui suit dit ce qu’elle fera.
-
 Avec `"format": 5`, un widget peut aussi donner une ligne à la barre du haut, sans tuile posée. Annoncez-la dans `widget.json` :
 
 ```json
@@ -337,7 +335,7 @@ export function bar({ now, settings }) {
 
 Un champ facultatif à `null` vaut un champ absent, un champ inconnu est ignoré. **Une seule valeur fausse refuse toute la ligne.** Un texte vide, ou avec un caractère invisible ou qui change le sens d’écriture, est refusé. Un texte collé dans un réglage peut en contenir, comme un trait d’union conditionnel : retirez-les de tout texte venu d’un réglage, et coupez-le à 200 caractères, comme le fait [le compte à rebours](#un-exemple-complet--le-compte-à-rebours).
 
-**Quand elle est appelée.** Au départ, à chaque minute, et quand un réglage change ; pas quand l’apparence change. Berth garde une ligne par seconde au plus, la dernière. La réponse doit arriver en moins de 5 secondes, même si `bar` est `async` ; sinon la vue est arrêtée. N’y attendez rien du réseau : les données d’un widget viennent de [son programme](#un-programme).
+**Quand elle est appelée.** Au départ, à chaque minute, et quand un réglage change ; pas quand l’apparence change. Jamais deux appels à la fois, et un par seconde au plus : après plusieurs changements rapprochés, seul le dernier état est donné. La réponse doit arriver en moins de 5 secondes, même si `bar` est `async` ; sinon la vue est arrêtée. N’y attendez rien du réseau : les données d’un widget viennent de [son programme](#un-programme).
 
 **À venir :** `bar` recevra aussi `data`, les données du programme, et la ligne pourra ajouter des entrées à son menu, avec `menu`.
 
@@ -796,8 +794,7 @@ export function render(tile, { width, height, now, settings }) {
 /** What has no shape or turns the writing: Berth refuses a line that holds some, and a pasted title may. */
 const UNSEEN = /(?!\u200D|\uFE0F)[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu;
 
-// For the top bar, not active yet: Berth will call bar() at the start, at every minute and when a
-// setting changes.
+// For the top bar: Berth calls bar() at the start, at every minute and when a setting changes.
 export function bar({ now, settings }) {
   const { days, date } = until({ now, settings });
   if (days < 0) return null;

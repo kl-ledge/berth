@@ -105,3 +105,13 @@ test("the view gets the program's data, and may ask it for nothing", async () =>
   expect(posted).toHaveBeenLastCalledWith({ type: "reply", n: 1, error: "Un aperçu ne demande rien au programme." }, "*");
   expect(invoke).not.toHaveBeenCalled();
 });
+
+test("for the bar it asks the view for its line, never for a tile, and passes the line on", () => {
+  render(<PreviewHost />);
+  send({ ...show, size: "bar" });
+  const posted = vi.spyOn(view() as Window, "postMessage").mockImplementation(() => undefined);
+  send({ type: "ready" }, view());
+  expect(posted.mock.calls.map(([message]) => (message as unknown as { type: string }).type)).toEqual(["bar"]);
+  send({ type: "line", n: 1, json: "null" }, view());
+  expect(page.postMessage).toHaveBeenLastCalledWith({ type: "line", line: null }, window.location.origin);
+});

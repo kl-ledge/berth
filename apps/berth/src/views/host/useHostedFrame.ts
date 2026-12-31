@@ -22,7 +22,7 @@ export interface Hosted {
   /** Changes when the view must be loaded anew. */
   version: string | number;
   /** What to draw. */
-  show: Omit<ShowMessage, "type" | "phase" | "root">;
+  show: Omit<ShowMessage, "type" | "phase" | "root"> | undefined;
   /** Has the process of the stuck view ended, while its frame is still in the page. */
   stop: () => Promise<void>;
   /** The view is known to be gone, and is not wanted. */
@@ -75,7 +75,7 @@ export function useHostedFrame(hosted: Hosted): { life: FrameLife; tell: (event:
   const send = useRef<() => void>(() => undefined);
   useLayoutEffect(() => {
     send.current = () => {
-      if (!greeted.current || phase === "ended") return;
+      if (!greeted.current || phase === "ended" || !show) return;
       const message: ShowMessage = { type: "show", ...show, phase, root: rootLook() };
       const state = JSON.stringify(message);
       if (state === drawn.current) return;

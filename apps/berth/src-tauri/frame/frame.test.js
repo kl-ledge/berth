@@ -169,3 +169,46 @@ test("a payload that cannot be sent rejects", async () => {
   });
   await expect(render.mock.calls[0][1].send("x", () => undefined)).rejects.toThrow("could not be cloned");
 });
+
+test("a bar call gives the line back as text, under its number, and never draws the tile", async () => {
+  const bar = vi.fn(async () => ({ parts: [{ text: "44 j" }], title: null }));
+  load = async () => ({ render, bar });
+  start();
+  receive({ type: "bar", n: 3, now, settings: { titre: "Ski" }, data: {} });
+  await vi.waitFor(() => expect(sent("line")).toHaveLength(1));
+  expect(sent("line")).toEqual([{ type: "line", n: 3, json: '{"parts":[{"text":"44 j"}],"title":null}' }]);
+  expect(bar).toHaveBeenCalledWith({ now, settings: { titre: "Ski" }, data: {} });
+  expect(render).not.toHaveBeenCalled();
+});
+
+test("what cannot be a line is said, and the frame stays alive", async () => {
+  const loop = {};
+  loop.self = loop;
+  const cases = [
+    [undefined, { type: "bad", n: 1, why: "noBar" }],
+    [() => Promise.reject(new Error("non")), { type: "bad", n: 1, why: "threw" }],
+    [
+      () => {
+        throw new Error("non");
+      },
+      { type: "bad", n: 1, why: "threw" },
+    ],
+    [() => loop, { type: "bad", n: 1, why: "threw" }],
+    // Refused by Rust, as anything that is not an object.
+    [() => undefined, { type: "line", n: 1, json: "false" }],
+    [() => () => 1, { type: "line", n: 1, json: "false" }],
+    [() => null, { type: "line", n: 1, json: "null" }],
+  ];
+  for (const [bar, answer] of cases) {
+    posted.mockClear();
+    listening.abort();
+    listening = new AbortController();
+    load = async () => ({ render, bar });
+    start();
+    receive({ type: "bar", n: 1, now, settings: {}, data: {} });
+    await vi.waitFor(() => expect(posted.mock.calls.map(([message]) => message)).toContainEqual(answer));
+    receive({ type: "ping", n: 9 });
+    expect(sent("pong")).toHaveLength(1);
+    expect(sent("failed")).toEqual([]);
+  }
+});

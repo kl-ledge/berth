@@ -16,8 +16,8 @@ export interface ShowMessage {
   type: "show";
   /** The installed widget; the same one for the document's whole life. */
   widget: ExternalWidget;
-  /** The size drawn. */
-  size: TileSize;
+  /** The size drawn, or `bar`: the view is then asked for its line in the top bar, and draws nothing. */
+  size: TileSize | "bar";
   /** The current time. */
   now: Date;
   /** The last data of the widget's program; `null` for none. */
@@ -32,8 +32,14 @@ export interface ShowMessage {
 const TOLD = ["failed", "answered", "stuck"] as const satisfies readonly FrameEvent[];
 const PHASES: readonly unknown[] = ["live", "checking", "failed", "stopping", "ended"] satisfies FrameLife["phase"][];
 
-/** What the settings page and the preview's host document say to each other. */
-export type HostMessage = ShowMessage | { type: "hello" } | { type: "life"; event: (typeof TOLD)[number] };
+/** Why a view gave no line: `bar` threw, rejected or did not load; `view.js` has none; it is over 16 KiB. */
+export const BAD_LINES = ["threw", "noBar", "tooLarge"] as const;
+/** One of {@link BAD_LINES}. */
+export type BadLine = (typeof BAD_LINES)[number];
+
+/** What a page and the host document it frames say to each other. A `line` is as the view gave it: Rust alone checks it. */
+export type HostMessage =
+  ShowMessage | { type: "hello" } | { type: "life"; event: (typeof TOLD)[number] } | { type: "line"; line: unknown } | { type: "bad"; why: BadLine };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
@@ -59,6 +65,11 @@ export function parseHostMessage(data: unknown): HostMessage | null {
     const told = TOLD.find((name) => name === event);
     return told ? { type, event: told } : null;
   }
-  if (type !== "show" || !isExternalWidget(widget) || !isTileSize(size) || !(now instanceof Date)) return null;
+  if (type === "line") return "line" in data ? { type, line: data["line"] } : null;
+  if (type === "bad") {
+    const why = BAD_LINES.find((name) => name === data["why"]);
+    return why ? { type, why } : null;
+  }
+  if (type !== "show" || !isExternalWidget(widget) || !(size === "bar" || isTileSize(size)) || !(now instanceof Date)) return null;
   return PHASES.includes(phase) && isRoot(root) ? { type, widget, size, now, data: live, phase: phase as FrameLife["phase"], root } : null;
 }

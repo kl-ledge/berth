@@ -48,8 +48,7 @@ export function render(tile, { width, height, now, settings }) {
 /** What has no shape or turns the writing: Berth refuses a line that holds some, and a pasted title may. */
 const UNSEEN = /(?!\u200D|\uFE0F)[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu;
 
-// For the top bar, not active yet: Berth will call bar() at the start, at every minute and when a
-// setting changes.
+// For the top bar: Berth calls bar() at the start, at every minute and when a setting changes.
 export function bar({ now, settings }) {
   const { days, date } = until({ now, settings });
   if (days < 0) return null;

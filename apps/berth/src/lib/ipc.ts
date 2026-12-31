@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { BadLine } from "../views/host/hostMessages";
 import type {
   ExternalAccess,
   AccentChoice,
@@ -326,6 +327,14 @@ export const intents = {
   externalRestartTile: () => invoke<void>("external_restart_tile"),
   /** Loads the bar view of `widget` again, after it froze. */
   externalBarReload: (widget: WidgetKind) => invoke<void>("external_bar_reload", { widget }),
+  /** Hands Rust the `line` that the bar view of `widget` gave, with the revision and the attempt it was loaded with. */
+  externalBarLine: (given: { widget: WidgetKind; revision: number; attempt: number; line: unknown }) => invoke<void>("external_bar_line", given),
+  /** Tells Rust that the bar view of `widget` gave no line, and `why`, for its log. */
+  externalBarBad: (given: { widget: WidgetKind; revision: number; attempt: number; why: BadLine }) => invoke<void>("external_bar_bad", given),
+  /** Ends the process of the stuck bar view of `widget`, whose frame must still be in the page; resolves once it is gone, or could not be ended. */
+  externalStopBar: (widget: WidgetKind) => invoke<void>("external_stop_bar", { widget }),
+  /** Tells Rust that the hidden window of the bar has no frame left. */
+  externalBarIdle: () => invoke<void>("external_bar_idle"),
   /** Opens the folder of the installed widgets. */
   externalOpenFolder: () => invoke<void>("external_open_folder"),
   /** Changes the size of tile `id`. */

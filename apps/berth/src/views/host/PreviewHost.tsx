@@ -1,14 +1,15 @@
 import { useCallback, useLayoutEffect, useState } from "react";
 import { FrameHost } from "../widget/FrameHost";
 import type { FrameEvent } from "../widget/frameLife";
+import { LineHost } from "./LineHost";
 import { parseHostMessage, type HostMessage, type ShowMessage } from "./hostMessages";
 
-/** Tells the settings page, at this document's own origin. */
+/** Tells the page around, at this document's own origin. */
 const tell = (message: HostMessage) => window.parent.postMessage(message, window.location.origin);
 
 /**
- * The page inside the settings' preview (`view=preview-host`): one installed widget's view in its
- * frame. It is a document of its own because a page narrows once what it may frame, to one widget
+ * The page inside the settings' preview and inside the bar's hidden window (`view=preview-host`):
+ * one installed widget's view in its frame. It is a document of its own because a page narrows once what it may frame, to one widget
  * ({@link FrameHost}), and the settings show many. It calls no command and reads no snapshot: the
  * settings page says what to draw, and is told how the view fares.
  * @returns The frame, over the whole page, once the settings page said what to show.
@@ -42,5 +43,7 @@ export function PreviewHost() {
   }, []);
 
   if (!shown || shown.phase === "ended") return null;
+  if (shown.size === "bar")
+    return <LineHost widget={shown.widget} now={shown.now} data={shown.data} phase={shown.phase} onEvent={onEvent} onSaid={tell} />;
   return <FrameHost id={null} widget={shown.widget} size={shown.size} now={shown.now} data={shown.data} phase={shown.phase} onEvent={onEvent} />;
 }

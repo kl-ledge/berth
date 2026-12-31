@@ -4,7 +4,7 @@ import type { ExternalBar, ExternalBarLine, ExternalWidget, Snapshot } from "../
 
 /**
  * An installed widget as `BarPreview` draws it, with the line its own preview gave instead of the
- * bar's. Waits for the preview frame to give one (lot 4, task 4): only the tests call it.
+ * bar's. Waits for the preview frame to give one (lot 4, task 6): only the tests call it.
  * @param widget - An installed widget that declares a line.
  * @param line - What Rust read of it: `null` for nothing to show, `undefined` before the first.
  * @returns Its manifest, and what makes a state that holds this line.
