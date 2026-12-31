@@ -53,6 +53,16 @@ An agreed program can do all the person can do: read their files, use the networ
 - **Task 3, failing to start:** `FailedToStart(message)` gives `Stopped` with that message at once. Only `Retry`, `FilesChanged` or a new agreement leaves it.
 - **Task 3, one at a time:** a new process starts only once the former is gone, whatever the reason: `Forbidden` then `Allowed`, `Unwanted` then `Wanted`, `Retry`, `FilesChanged`. `Started`, `Heard` and `Exited` carry the number of their start; an event of a former start is dropped.
 - **Task 3, answers:** a reply is an opaque type whose `Debug` writes its size only, turned into a `Value` for an action or a `Secret` for a sign-in. The lines that `start` and `settings` return are of such a type too.
+- **Task 2, inherited pipes:** the inheritable ends are closed right after the creation, under a lock shared with Berth's other process launches (`sources/ledge/link.rs` starts `wsl.exe`): otherwise another child could hold a widget's pipe open.
+- **Tasks 3 and 4, a child left behind:** when the main process ends alone, the rest of its job is killed before the end of the reads is awaited.
+- **Tasks 4 and 5, whose data:** `external-data` and `external-live` are heard with `listenHere` only (a plain `listen()` hears events sent to other windows), carry the widget's id, and are dropped when it is not the listener's. Tested with two widgets that each run a program.
+- **Tasks 4 and 5, the preview's data:** the settings window has its own command, `external_page_data()`, for the widget whose page Rust knows to be open, and receives that widget's `external-data`.
+- **Task 4, `external_page`:** Rust itself sets it back to `None` when the settings window is hidden or reloaded.
+- **Task 4, PowerShell:** try early on Windows that a script reads its input line by line, in UTF-8, in the chosen form (`-File` or `-Command`).
+- **Task 9, the account's label:** it goes in `external_live`, for the settings only, not in the snapshot. Test that Windows gives the credential's user name back.
+- **Task 9, the log:** the ADR says that a transformed secret (base64, URL, JSON) is not masked. A secret under 4 characters is not masked either. A program answering a secret over 2,560 bytes gets a message of its own, without the value.
+- **Tasks 9 to 11, WebView2:** `general_autofill_enabled(false)` on every window, since the setting belongs to the shared profile. The trial searches the disk for the e-mail and the key too, not only the password.
+- **What this does not protect from:** WMI (`Win32_Process.Create`) joins the scheduled task.
 
 ## What is refused, and what is said
 
