@@ -375,7 +375,7 @@ test("an allowed widget: what it runs, its log, and the agreement withdrawn", as
 test("taking the agreement back asks first when a key or an account is kept, and only then", async () => {
   const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
   const allowed = { ...GAME, name: "Ma voiture", allowed: true, program: { state: "running" as const }, settings: [key] };
-  draw(COUNTDOWN, withWidget({ ...allowed, values: { key: true } }));
+  draw(COUNTDOWN, withWidget({ ...allowed, keepsSecrets: true }));
   await click("Retirer l’accord");
   expect(callsTo("external_forbid")).toEqual([]);
   expect(question()?.textContent).toContain("Retirer l’accord de « Ma voiture » ?");
@@ -389,15 +389,14 @@ test("taking the agreement back asks first when a key or an account is kept, and
   expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
   cleanup();
   invoke.mockClear();
-  draw(COUNTDOWN, withWidget({ ...allowed, values: { key: false } }));
+  draw(COUNTDOWN, withWidget({ ...allowed, keepsSecrets: false }));
   await click("Retirer l’accord");
   expect(question()).toBeNull();
   expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
 });
 
 test("while a new version waits, the earlier agreement can be taken back, with the same question", async () => {
-  const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
-  draw(COUNTDOWN, withWidget({ ...waiting, allowedBefore: true, settings: [key], values: { key: true } }));
+  draw(COUNTDOWN, withWidget({ ...waiting, allowedBefore: true, settings: [], keepsSecrets: true }));
   expect(screen.getAllByRole("button", { name: "Autoriser…" }).length).toBeGreaterThan(0);
   await click("Retirer l’accord");
   expect(question()?.textContent).toContain("Ses clés et ses comptes seront effacés.");
@@ -412,11 +411,11 @@ test("while a new version waits, the earlier agreement can be taken back, with t
 test("what an earlier agreement keeps is said as it is, without a program or a key too", () => {
   const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
   const before = { ...waiting, allowedBefore: true, replaced: true, settings: [key] };
-  draw(COUNTDOWN, withWidget({ ...before, values: { key: true } }));
+  draw(COUNTDOWN, withWidget({ ...before, keepsSecrets: true }));
   expect(screen.getByText("Ses réglages, ses clés et ses comptes sont gardés.")).toBeTruthy();
   cleanup();
   const access = { program: null, version: null, settings: ["place:ici"] };
-  draw(COUNTDOWN, withWidget({ ...before, program: null, access, values: { key: false } }));
+  draw(COUNTDOWN, withWidget({ ...before, program: null, access }));
   expect(screen.getByText("Ses réglages sont gardés.")).toBeTruthy();
   expect(screen.getByText("Utiliser certains de vos réglages.")).toBeTruthy();
   expect(screen.getByText("Ce widget a été remplacé. Autoriser à nouveau ?")).toBeTruthy();

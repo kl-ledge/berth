@@ -17,8 +17,9 @@ use super::scan::MANIFEST;
 /// The scheme views are served under; WebView2 sees it as `http://berth-widget.<host>`.
 pub const SCHEME: &str = "berth-widget";
 
-/// Takes WebRTC away from every frame below a tile's own page, before any script of theirs:
-/// no policy covers it, and it reaches the network from a sandboxed frame.
+/// Takes WebRTC away from every frame below a window's own page, before any script of theirs: no
+/// policy covers it, and it reaches the network from a sandboxed frame. For the windows that show
+/// a view, a tile's and the settings.
 pub const NO_WEBRTC: &str = r#"if (window !== window.top) {
   for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) {
     Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });

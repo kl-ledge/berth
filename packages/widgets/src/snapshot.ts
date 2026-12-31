@@ -606,6 +606,8 @@ export interface ExternalWidget {
   allowedBefore: boolean;
   /** Whether that earlier one said the same version: the widget was replaced or changed. */
   replaced: boolean;
+  /** Whether Windows keeps a key or an account under its name, even one that `settings` no longer has, and in error too. */
+  keepsSecrets: boolean;
   /** What its program does; `null` when it has none, and in error. Its data comes on its own, never here. */
   program: ExternalProgram | null;
   /** Its line in the top bar, whether or not it is there; `null` when it declares none, and in error. */
