@@ -7,7 +7,8 @@
 //        node cdp.mjs rect <page> <text>   centre on the screen of the last button that says <text>
 //        node cdp.mjs controls <page>      runs the attacks in that page of Berth, without its policy
 //        node cdp.mjs popup <page>         runs the attack « popup » there
-//        node cdp.mjs loosen <page>        until it is killed, the pages this one frames add no policy to their own
+//        node cdp.mjs loosen <page>        until it is killed, the pages this one frames add no policy to their own,
+//                                          and every new frame may take the focus
 // $CDP_PORT replaces the port of Berth's WebView2.
 // <page> and <text> are regular expressions; a page is known by its address, and one in a frame also
 // by the page around: `view=settings >> hostile` is not a tile's view, which has the same address.
@@ -116,6 +117,18 @@ const NO_ADDED_POLICY = `(() => {
   };
 })()`;
 
+/** Gives each new frame the opposite of the preview's `allow` (InstalledPreview.tsx), whatever React then sets. */
+const FOCUS_ALLOWED = `(() => {
+  const { createElement } = document;
+  document.createElement = function (...args) {
+    const made = createElement.apply(this, args);
+    if (made.tagName !== "IFRAME") return made;
+    made.allow = "focus-without-user-activation *";
+    made.setAttribute = (name, value) => name !== "allow" && Element.prototype.setAttribute.call(made, name, value);
+    return made;
+  };
+})()`;
+
 const commands = {
   list: async () => (await pages()).map(({ type, url }) => ({ type, url })),
   wait: () => appears(page),
@@ -131,9 +144,10 @@ const commands = {
     })()`),
   controls: () => controls(page),
   loosen: async () => {
-    const { send } = await open(page);
+    const { send, evaluate } = await open(page);
     await send("Page.enable");
-    await send("Page.addScriptToEvaluateOnNewDocument", { source: NO_ADDED_POLICY });
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: `${NO_ADDED_POLICY};${FOCUS_ALLOWED}` });
+    await evaluate(FOCUS_ALLOWED);
     console.log("loosened");
     // It holds as long as this session does.
     await new Promise(() => undefined);
