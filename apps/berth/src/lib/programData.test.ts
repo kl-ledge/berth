@@ -21,14 +21,16 @@ afterEach(() => void listeners.splice(0));
 
 test("with two widgets that each run a program, a tile hears its own window and its own widget alone", () => {
   const onData = vi.fn();
-  const { stop } = followProgram("jeu", () => Promise.resolve(null), onData);
-  emitTo("tile-8", { widget: "scores", data: 1 });
-  emitTo("tile-8", { widget: "jeu", data: 2 });
-  emitTo("tile-7", { widget: "scores", data: 3 });
+  const { stop } = followProgram("jeu", 3, () => Promise.resolve(null), onData);
+  emitTo("tile-8", { widget: "scores", revision: 3, data: 1 });
+  emitTo("tile-8", { widget: "jeu", revision: 3, data: 2 });
+  emitTo("tile-7", { widget: "scores", revision: 3, data: 3 });
+  emitTo("tile-7", { widget: "jeu", revision: 2, data: 3 });
+  emitTo("tile-7", { widget: "jeu", data: 3 });
   expect(onData).not.toHaveBeenCalled();
-  emitTo("tile-7", { widget: "jeu", data: 4 });
+  emitTo("tile-7", { widget: "jeu", revision: 3, data: 4 });
   expect(onData.mock.calls).toEqual([[4]]);
   stop();
-  emitTo("tile-7", { widget: "jeu", data: 5 });
+  emitTo("tile-7", { widget: "jeu", revision: 3, data: 5 });
   expect(onData).toHaveBeenCalledOnce();
 });

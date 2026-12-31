@@ -1,7 +1,7 @@
 import { Tile, type ExternalWidget, type TileSize } from "@berth/widgets";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import { intents } from "../../lib/ipc";
-import { followProgram } from "../../lib/programData";
+import { useProgramData } from "../../lib/useProgramData";
 import { ExternalMessage } from "./ExternalMessage";
 import { FrameHost } from "./FrameHost";
 import { firstLife, nextLife } from "./frameLife";
@@ -9,22 +9,6 @@ import { isHeldBack, ProgramCard } from "./ProgramCard";
 
 /** Said of a widget whose folder is in error, and of a view that failed or is stuck. */
 const FAILED = "Ce widget a rencontré une erreur.";
-
-/** The last data of the program of this tile's widget, while the person allows it to run. */
-function useTileData(widget: ExternalWidget): unknown {
-  const [data, setData] = useState<unknown>(null);
-  const { id } = widget;
-  const runs = widget.allowed && widget.program !== null;
-  useEffect(() => {
-    if (!runs) return;
-    const { stop } = followProgram(id, intents.externalData, setData);
-    return () => {
-      stop();
-      setData(null);
-    };
-  }, [id, runs]);
-  return data;
-}
 
 /** Props of {@link ExternalFrame}. */
 export interface ExternalFrameProps {
@@ -54,7 +38,7 @@ export function ExternalFrame({ id, widget, size, now }: ExternalFrameProps) {
   const held = isHeldBack(widget);
   const off = broken || held;
   const [life, tell] = useReducer(nextLife, off, firstLife);
-  const data = useTileData(widget);
+  const data = useProgramData(widget.id, widget.allowed && widget.program !== null ? widget.revision : null, intents.externalData);
 
   const last = useRef({ revision: widget.revision, off });
   useEffect(() => {
