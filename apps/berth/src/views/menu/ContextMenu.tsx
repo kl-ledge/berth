@@ -113,7 +113,7 @@ export function ContextMenu({ tile, snapshot }: { tile: TileView; snapshot: Snap
       {manifest && <OwnSection entries={ownEntries(manifest, snapshot)} />}
       {manifest && openSettings && (
         <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={openThenClose("open_settings", openSettings)}>
-          Réglages de {manifest.name}…
+          <span className="berth-mi-label">Réglages de {manifest.name}…</span>
         </button>
       )}
       <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={duplicate}>

@@ -44,7 +44,9 @@ function AddCard({ manifest, onAdd }: { manifest: WidgetManifest; onAdd: () => v
         </svg>
       </span>
       <span className="berth-drawer-text">
-        <span className="berth-drawer-name">{manifest.name}</span>
+        <span className="berth-drawer-name" title={manifest.name}>
+          {manifest.name}
+        </span>
         <span className="berth-drawer-hint" title={manifest.barHint}>
           {manifest.barHint}
         </span>

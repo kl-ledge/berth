@@ -45,13 +45,6 @@
   outline: none;
 }
 
-/* A long label before an end icon (a widget's own bar-menu entry) is cut, so that the icon stays in the card. */
-.berth-mi:has(> .berth-mi-icon) > span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 button.berth-mi:hover,
 button.berth-mi:focus-visible {
   background: var(--at-wash);
@@ -101,6 +94,14 @@ button.berth-mi[data-tone="danger"]:hover {
 }
 
 /* A row's secondary text, on its right. */
+/* A widget's name in it may be long. */
+.berth-mi-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .berth-mi-hint {
   overflow: hidden;
   font-size: 12px;
