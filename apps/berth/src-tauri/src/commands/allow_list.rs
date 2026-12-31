@@ -96,7 +96,6 @@ fn each_external_command_is_granted_only_where_it_is_used() {
         "open-folder",
         "allow",
         "forbid",
-        "restart",
         "open-log",
         "page",
         "page-data",
@@ -111,6 +110,10 @@ fn each_external_command_is_granted_only_where_it_is_used() {
     let mut settings = granting("allow-external-set");
     settings.sort();
     assert_eq!(settings, ["settings.json", "tile-menu.json"]);
+    // « Relancer » is in the bar's menu too.
+    let mut restart = granting("allow-external-restart");
+    restart.sort();
+    assert_eq!(restart, ["panel.json", "settings.json"]);
 }
 
 #[test]
