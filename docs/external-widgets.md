@@ -147,7 +147,7 @@ Avec `"format": 4`, trois autres types, sans `"menu"` :
 
 | Réglage | Ce que la personne voit | Valeur reçue par la vue et le programme |
 | --- | --- | --- |
-| `place` | « Comme la météo », ou « Un autre lieu » : une ville ou des coordonnées, pas une adresse. Sans `default`, aussi « Aucun lieu », choisi au départ | `{ "name": "Paris", "lat": 48.85, "lon": 2.35 }`, ou `null` sans lieu |
+| `place` | « Aucun lieu », choisi au départ sans `default` ; « Comme la météo » ; ou « Un autre lieu » : une ville ou des coordonnées, pas une adresse | `{ "name": "Paris", "lat": 48.85, "lon": 2.35 }`, ou `null` sans lieu, même avec un `default` : prévoyez-le |
 | `choice` avec `optionsFrom` | la liste de ce nom donnée par le [programme](#un-programme) ; « En attente du programme… » avant elle | le `value` choisi, ou `null` ; il reste gardé même s’il quitte la liste |
 | `info` | la ligne de ce nom donnée par le programme, après « Le programme dit : » ; « Rien pour le moment. » avant elle | aucune |
 

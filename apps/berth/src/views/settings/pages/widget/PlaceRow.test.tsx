@@ -33,7 +33,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-test("no place, the weather's, or another; without a place by default, none can be chosen again", () => {
+test("no place, the weather's, or another", () => {
   draw({ value: "weather", given: { name: "Lille", lat: 50.6, lon: 3 } });
   expect(choices()).toEqual([
     ["Aucun lieu", "false"],
@@ -45,12 +45,14 @@ test("no place, the weather's, or another; without a place by default, none can 
   expect(onChange.mock.calls).toEqual([[null]]);
 });
 
-test("a widget that starts with the weather's place has no « Aucun lieu »", () => {
-  draw({ setting: { ...setting, default: "weather" }, value: "weather" });
-  expect(choices()).toEqual([
-    ["Comme la météo", "true"],
-    ["Un autre lieu", "false"],
-  ]);
+test("a widget that starts with the weather's place can be left without one", () => {
+  const weather = { ...setting, default: "weather" as const };
+  draw({ setting: weather, value: "weather" });
+  choose("Aucun lieu");
+  expect(onChange.mock.calls).toEqual([[null]]);
+  cleanup();
+  draw({ setting: weather, value: null });
+  expect(choices()[0]).toEqual(["Aucun lieu", "true"]);
 });
 
 test("« Un autre lieu » opens the search and changes nothing until a city is chosen", async () => {
