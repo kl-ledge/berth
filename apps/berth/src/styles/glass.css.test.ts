@@ -32,7 +32,7 @@ test.each([
   expect(inMedia(source, "prefers-reduced-transparency: reduce")).toContain(`${selector} { background: var(${ground});`);
 });
 
-test("over the glass, and only there, the inks, the fields and the inner cards follow the slider", () => {
+test("over the glass, and only there, the inks and the fields follow the slider", () => {
   const glass = inMedia(css, "prefers-reduced-transparency: no-preference");
   for (const declaration of [
     "--at-ink2: color-mix(in srgb, var(--at-ink) calc(62% + var(--glass-t, 0) * 28%), transparent);",
@@ -41,10 +41,7 @@ test("over the glass, and only there, the inks, the fields and the inner cards f
   ])
     expect(glass.slice(glass.indexOf(`${GLASS} {`))).toContain(declaration);
   expect(glass).toContain(
-    `${GLASS} :is(.berth-field, .berth-set-search) { background: color-mix(in srgb, var(--at-field) calc(100% - var(--glass-t, 0) * 50%), transparent);`,
-  );
-  expect(glass).toContain(
-    `${GLASS} .berth-gallery-card { background: color-mix(in srgb, var(--at-pane) calc(100% - var(--glass-t, 0) * 55%), transparent);`,
+    `${GLASS} :is(.berth-field, .berth-set-search, .berth-gallery-search) { background: color-mix(in srgb, var(--at-field) calc(100% - var(--glass-t, 0) * 50%), transparent);`,
   );
 });
 

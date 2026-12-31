@@ -173,10 +173,6 @@
   place-items: center;
   overflow: hidden;
   background: var(--at-bench);
-  /* The tile is the desktop's, not this window's: berth.css would give it the glass fill and
-     corner of a translucent root. To remove with that rule (transparency plan). */
-  --translucent-fill: var(--at-card);
-  --glass-radius: 20px;
 }
 
 .berth-gallery-wall {
