@@ -176,7 +176,7 @@ test("the view is drawn once it is ready, with its settings and the computed the
   expect(posted).toHaveBeenCalledTimes(1);
   const [message, target] = posted.mock.calls[0] as unknown as [Record<string, unknown>, string];
   expect(target).toBe("*");
-  expect(message).toMatchObject({ type: "render", size: "small", now, settings: widget.values, data: {}, bare: true });
+  expect(message).toMatchObject({ type: "render", size: "small", now, settings: widget.given, data: {}, bare: true });
   expect(message["tokens"]).toMatchObject({ "--at-ink": "#123456" });
 });
 
@@ -225,9 +225,9 @@ test("a new value only draws again; an unchanged state draws nothing", () => {
   const posted = listen(view);
   const frame = view.frame();
   say(view, { type: "ready" });
-  view.change({ ...widget, values: { ...widget.values } });
+  view.change({ ...widget, given: { ...widget.given } });
   expect(renders(posted)).toHaveLength(1);
-  view.change({ ...widget, values: { ...widget.values, title: "Ski" } });
+  view.change({ ...widget, given: { ...widget.given, title: "Ski" } });
   expect(renders(posted)).toHaveLength(2);
   expect(renders(posted)[1]).toMatchObject({ settings: { title: "Ski" } });
   expect(view.frame()).toBe(frame);

@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 
 use super::path::is_plain_name;
 use super::program::Program;
-use super::values::{parse_settings, parse_short, SettingSpec};
+use super::values::{parse_settings, parse_short, SettingKind, SettingSpec};
 use super::BUILT_IN_KINDS;
 use crate::layout::{Allowed, Size, WidgetKind};
 
@@ -20,14 +20,17 @@ const CELL_SIZES_FORMAT: u64 = 2;
 /// The format that brought a note, and settings with a slider, a help line or a condition.
 const PAGE_FORMAT: u64 = 3;
 
-/// The format that brought programs.
+/// The format that brought programs, places, and the settings a program fills.
 const PROGRAM_FORMAT: u64 = 4;
 
 /// What [`PAGE_FORMAT`] brought to a setting.
 const PAGE_FIELDS: [&str; 5] = ["help", "when", "slider", "step", "unit"];
 
 /// The types of setting a later Berth reads.
-const LATER_TYPES: [&str; 4] = ["place", "secret", "account", "info"];
+const LATER_TYPES: [&str; 2] = ["secret", "account"];
+
+/// The types of setting that [`PROGRAM_FORMAT`] brought.
+const PROGRAM_TYPES: [&str; 2] = ["place", "info"];
 
 /// Longest `note`, in characters.
 const MAX_NOTE: usize = 300;
@@ -149,6 +152,9 @@ fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> 
         .map(|path| path.as_str().and_then(Program::parse))
         .map(|program| program.ok_or(ManifestError::Invalid("program")))
         .transpose()?;
+    if program.is_none() {
+        check_filled(&settings)?;
+    }
     let optional = |field: &str| fields.get(field).and_then(Value::as_str).map(str::to_owned);
     Ok(Manifest {
         id,
@@ -197,9 +203,6 @@ fn check_supported(fields: &Map<String, Value>) -> Result<(), ManifestError> {
         {
             return Err(ManifestError::Unsupported(kind));
         }
-        if setting.get("optionsFrom").is_some() {
-            return Err(ManifestError::Unsupported("optionsFrom"));
-        }
     }
     Ok(())
 }
@@ -207,11 +210,13 @@ fn check_supported(fields: &Map<String, Value>) -> Result<(), ManifestError> {
 /// Refuses the fields of a format newer than `format`, so that the author sees it before the
 /// people whose Berth would leave them out.
 fn check_newer_fields(fields: &Map<String, Value>, format: u64) -> Result<(), ManifestError> {
-    if format < PROGRAM_FORMAT && fields.contains_key("program") {
-        return Err(ManifestError::NeedsFormat {
-            field: "program",
-            format: PROGRAM_FORMAT,
-        });
+    if format < PROGRAM_FORMAT {
+        if let Some(field) = of_program_format(fields) {
+            return Err(ManifestError::NeedsFormat {
+                field,
+                format: PROGRAM_FORMAT,
+            });
+        }
     }
     if format >= PAGE_FORMAT {
         return Ok(());
@@ -228,6 +233,38 @@ fn check_newer_fields(fields: &Map<String, Value>, format: u64) -> Result<(), Ma
         .iter()
         .find_map(used)
         .map_or(Ok(()), |field| Err(needs(field)))
+}
+
+/// The first thing in `fields` that [`PROGRAM_FORMAT`] brought.
+fn of_program_format(fields: &Map<String, Value>) -> Option<&'static str> {
+    if fields.contains_key("program") {
+        return Some("program");
+    }
+    declared(fields).iter().find_map(|setting| {
+        let kind = PROGRAM_TYPES
+            .into_iter()
+            .find(|kind| setting["type"] == *kind);
+        kind.or_else(|| setting.get("optionsFrom").map(|_| "optionsFrom"))
+    })
+}
+
+/// Refuses a setting that waits for a program, in a widget that has none.
+fn check_filled(settings: &[SettingSpec]) -> Result<(), ManifestError> {
+    for spec in settings {
+        let field = match &spec.kind {
+            SettingKind::Info { .. } => "type",
+            SettingKind::Choice {
+                options_from: Some(_),
+                ..
+            } => "optionsFrom",
+            _ => continue,
+        };
+        return Err(ManifestError::BadSetting {
+            setting: spec.id.clone(),
+            field,
+        });
+    }
+    Ok(())
 }
 
 /// The entries of `settings`, none when it is not a list.

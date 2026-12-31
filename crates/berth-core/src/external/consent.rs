@@ -19,11 +19,14 @@ pub struct Access {
 impl Access {
     /// What the widget asks; `None` when it needs no agreement.
     pub fn of(manifest: &Manifest) -> Option<Self> {
-        let program = manifest.program.as_ref()?;
-        Some(Self {
-            program: Some(program.path.clone()),
-            settings: BTreeSet::new(),
-        })
+        // A view can leak its settings through the names it has Windows look up (ADR 0022), and
+        // a place may be the person's home.
+        let places = manifest.settings.iter().filter(|spec| spec.is_place());
+        let access = Self {
+            program: manifest.program.as_ref().map(|p| p.path.clone()),
+            settings: places.map(|spec| format!("place:{}", spec.id)).collect(),
+        };
+        (access != Self::default()).then_some(access)
     }
 
     /// Whether this agreement holds for `wanted`: the same program or none, and no setting
@@ -37,12 +40,27 @@ impl Access {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::external::parse_manifest;
 
     fn access(program: Option<&str>, settings: &[&str]) -> Access {
         Access {
             program: program.map(str::to_owned),
             settings: settings.iter().map(|&s| s.to_owned()).collect(),
         }
+    }
+
+    #[test]
+    fn a_place_asks_for_an_agreement_even_without_a_program() {
+        let asked = |settings: serde_json::Value| {
+            let manifest = serde_json::json!({
+                "format": 4, "id": "meteo", "name": "M", "description": "D.", "sizes": ["small"],
+                "settings": settings
+            });
+            Access::of(&parse_manifest("meteo", manifest.to_string().as_bytes()).unwrap())
+        };
+        let place = serde_json::json!([{ "id": "lieu", "label": "Lieu", "type": "place" }]);
+        assert_eq!(asked(place), Some(access(None, &["place:lieu"])));
+        assert_eq!(asked(serde_json::json!([])), None);
     }
 
     #[test]

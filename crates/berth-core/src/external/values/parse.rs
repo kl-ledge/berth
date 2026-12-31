@@ -2,9 +2,10 @@
 
 use std::collections::HashSet;
 
+use serde::Deserialize;
 use serde_json::Value;
 
-use super::{accept, ChoiceOption, SettingKind, SettingSpec, Values};
+use super::{accept, ChoiceOption, PlaceDefault, SettingKind, SettingSpec, Values};
 use crate::external::ManifestError;
 
 /// Longest `help`, in characters.
@@ -51,9 +52,14 @@ fn parse_setting(id: &str, entry: &Value, before: &[SettingSpec]) -> Result<Sett
     let label = entry.get("label").and_then(filled).ok_or("label")?;
     let kind = parse_kind(entry)?;
     let menu = flag(entry, "menu")?;
+    // The menu does not hear the program.
     let in_menu = matches!(
         kind,
-        SettingKind::Toggle { .. } | SettingKind::Choice { .. }
+        SettingKind::Toggle { .. }
+            | SettingKind::Choice {
+                options_from: None,
+                ..
+            }
     );
     if menu && !in_menu {
         return Err("menu");
@@ -66,6 +72,9 @@ fn parse_setting(id: &str, entry: &Value, before: &[SettingSpec]) -> Result<Sett
         when: parse_when(entry, before)?,
         kind,
     };
+    if !has_default(&spec.kind) {
+        return Ok(spec);
+    }
     let default = entry.get("default").ok_or("default")?;
     if accept(&spec, default) {
         Ok(spec)
@@ -74,12 +83,28 @@ fn parse_setting(id: &str, entry: &Value, before: &[SettingSpec]) -> Result<Sett
     }
 }
 
+/// Whether a setting must say its default. That of a place may be absent, and is read with it.
+fn has_default(kind: &SettingKind) -> bool {
+    !matches!(
+        kind,
+        SettingKind::Place { .. }
+            | SettingKind::Info { .. }
+            | SettingKind::Choice {
+                options_from: Some(_),
+                ..
+            }
+    )
+}
+
 fn parse_kind(entry: &Value) -> Result<SettingKind, Field> {
     let kind = entry.get("type").and_then(Value::as_str).ok_or("type")?;
     if kind != "number" {
         if let Some(field) = NUMBER_ONLY.into_iter().find(|f| entry.get(f).is_some()) {
             return Err(field);
         }
+    }
+    if kind != "choice" && entry.get("optionsFrom").is_some() {
+        return Err("optionsFrom");
     }
     let default = entry.get("default").unwrap_or(&Value::Null);
     let text = || default.as_str().map(str::to_owned).ok_or("default");
@@ -90,13 +115,34 @@ fn parse_kind(entry: &Value) -> Result<SettingKind, Field> {
         "toggle" => Ok(SettingKind::Toggle {
             default: default.as_bool().ok_or("default")?,
         }),
+        "choice" if entry.get("optionsFrom").is_some() => {
+            let options_from = Some(name(entry, "optionsFrom")?);
+            absent(entry, "options")?;
+            absent(entry, "default")?;
+            Ok(SettingKind::Choice {
+                default: None,
+                options: Vec::new(),
+                options_from,
+            })
+        }
         "choice" => Ok(SettingKind::Choice {
-            default: text()?,
+            default: Some(text()?),
             options: entry
                 .get("options")
                 .and_then(parse_options)
                 .ok_or("options")?,
+            options_from: None,
         }),
+        "place" => {
+            let default = entry.get("default").map(PlaceDefault::deserialize);
+            let default = default.transpose().map_err(|_| "default")?;
+            Ok(SettingKind::Place { default })
+        }
+        "info" => {
+            absent(entry, "default")?;
+            let from = name(entry, "from")?;
+            Ok(SettingKind::Info { from })
+        }
         _ => Err("type"),
     }
 }
@@ -144,9 +190,8 @@ fn parse_when(entry: &Value, before: &[SettingSpec]) -> Result<Values, Field> {
     };
     let wanted = when.as_object().filter(|w| !w.is_empty()).ok_or("when")?;
     let known = wanted.iter().all(|(id, value)| {
-        before
-            .iter()
-            .any(|spec| spec.id == *id && accept(spec, value))
+        let mut named = before.iter().filter(|spec| !spec.is_place());
+        named.any(|spec| spec.id == *id && accept(spec, value))
     });
     if !known {
         return Err("when");
@@ -154,9 +199,23 @@ fn parse_when(entry: &Value, before: &[SettingSpec]) -> Result<Values, Field> {
     Ok(wanted.clone().into_iter().collect())
 }
 
-/// `^[a-z][A-Za-z0-9_-]{0,31}$`.
 fn parse_id(entry: &Value) -> Option<String> {
-    let id = entry.get("id")?.as_str()?;
+    entry.get("id").and_then(plain_name)
+}
+
+/// The name of what the program gives, which has the shape of an id.
+fn name(entry: &Value, field: Field) -> Result<String, Field> {
+    entry.get(field).and_then(plain_name).ok_or(field)
+}
+
+/// Refuses `field`, which has no meaning in this entry.
+fn absent(entry: &Value, field: Field) -> Result<(), Field> {
+    entry.get(field).map_or(Ok(()), |_| Err(field))
+}
+
+/// `value` when it is `^[a-z][A-Za-z0-9_-]{0,31}$`.
+fn plain_name(value: &Value) -> Option<String> {
+    let id = value.as_str()?;
     let shaped = id.len() <= 32
         && id.starts_with(|c: char| c.is_ascii_lowercase())
         && id

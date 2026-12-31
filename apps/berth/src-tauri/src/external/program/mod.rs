@@ -16,6 +16,7 @@ use std::time::Duration;
 use berth_core::core::ExternalProgram;
 use berth_core::external::calls::NO_REPLY;
 use berth_core::external::life::State;
+use berth_core::external::live::LiveView;
 use berth_core::external::wire::action_fits;
 use berth_core::layout::{InstanceId, WidgetKind};
 use berth_shell::{cache_dir, widgets_dir, Launch};
@@ -46,6 +47,9 @@ const LOGS: &str = "widget-logs";
 /// Tells the tiles of a widget, and its page in the settings, its program's new data.
 const DATA_EVENT: &str = "berth://external-data";
 
+/// Tells the page of a widget in the settings its program's lists and lines.
+const LIVE_EVENT: &str = "berth://external-live";
+
 /// Longest wait for a program to be gone, before its widget is replaced or removed.
 const HOLD: Duration = Duration::from_secs(5);
 
@@ -60,6 +64,8 @@ pub struct Programs {
     tell: Sender<Msg>,
     /// The last data of each program, for a tile that opens.
     data: Mutex<BTreeMap<WidgetKind, Value>>,
+    /// The lists and lines of each program, for a page that opens.
+    live: Mutex<BTreeMap<WidgetKind, LiveView>>,
     page: Mutex<Page>,
 }
 
@@ -91,6 +97,13 @@ impl Page {
 struct Data<'a> {
     widget: &'a str,
     data: &'a Value,
+}
+
+#[derive(Clone, Serialize)]
+struct LiveData<'a> {
+    widget: &'a str,
+    #[serde(flatten)]
+    live: &'a LiveView,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -142,6 +155,10 @@ impl World for AppHandle {
     fn forget_data(&self, kind: &WidgetKind) {
         self.state::<Programs>().forget(kind);
     }
+
+    fn publish_live(&self, kind: &WidgetKind, live: LiveView) {
+        publish_live(self, kind, live);
+    }
 }
 
 /// Starts the machine. Once, before the first look at the widgets.
@@ -151,6 +168,7 @@ pub fn start(app: &AppHandle) {
     app.manage(Programs {
         tell: tell.clone(),
         data: Mutex::default(),
+        live: Mutex::default(),
         page: Mutex::default(),
     });
     let machine = Machine::new(app.clone(), tell, used);
@@ -279,6 +297,23 @@ fn publish_data(app: &AppHandle, kind: &WidgetKind, data: Value) {
     }
 }
 
+/// Gives `live` to the page of `kind`, when it is open.
+fn publish_live(app: &AppHandle, kind: &WidgetKind, live: LiveView) {
+    let programs = app.state::<Programs>();
+    let payload = LiveData {
+        widget: kind.as_str(),
+        live: &live,
+    };
+    // Kept first, as the data is.
+    locked(&programs.live).insert(kind.clone(), live.clone());
+    if programs.page().as_ref() != Some(kind) {
+        return;
+    }
+    if let Err(e) = app.emit_to(windows::SETTINGS_LABEL, LIVE_EVENT, &payload) {
+        crate::log::line(&format!("external widgets: lists not sent: {e}"));
+    }
+}
+
 impl Programs {
     fn tell(&self, msg: Msg) {
         // The machine lives as long as Berth.
@@ -288,6 +323,11 @@ impl Programs {
     /// The last data of the program of `kind`.
     pub fn data(&self, kind: &WidgetKind) -> Option<Value> {
         locked(&self.data).get(kind).cloned()
+    }
+
+    /// The lists and lines of the program of `kind`; none when it does not run.
+    pub fn live(&self, kind: &WidgetKind) -> LiveView {
+        locked(&self.live).get(kind).cloned().unwrap_or_default()
     }
 
     fn forget(&self, kind: &WidgetKind) {

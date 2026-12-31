@@ -16,6 +16,7 @@ use std::time::Instant;
 use berth_core::core::ExternalProgram;
 use berth_core::external::calls::NO_REPLY;
 use berth_core::external::life::{Effect, Event, Life, State};
+use berth_core::external::live::LiveView;
 use berth_core::external::pace::Pace;
 use berth_core::external::wire::{self, Unlogged};
 use berth_core::external::{Access, Values};
@@ -78,6 +79,8 @@ pub trait World: Send + 'static {
     fn publish_data(&self, kind: &WidgetKind, data: Value);
     /// Forgets the data it gave.
     fn forget_data(&self, kind: &WidgetKind);
+    /// Gives its page in the settings the lists and lines of its program, all of them.
+    fn publish_live(&self, kind: &WidgetKind, live: LiveView);
 }
 
 /// Folders and files of one widget's program.
@@ -100,6 +103,8 @@ struct One {
     running: Option<Running>,
     talk: Arc<Talk>,
     pace: Pace,
+    /// Of the lists and lines.
+    live_pace: Pace,
     /// What the core said last.
     wanted: bool,
     allowed: bool,
@@ -119,6 +124,7 @@ impl One {
             running: None,
             talk: Arc::new(Talk::new(log, machine)),
             pace: Pace::default(),
+            live_pace: Pace::default(),
             wanted: false,
             allowed: false,
             revision: None,
@@ -162,12 +168,30 @@ impl One {
         Some(ready.into_inner())
     }
 
+    /// The lists and lines that go to the settings at `now`, if they changed: as [`One::data`].
+    fn live(&mut self, now: Instant) -> Option<LiveView> {
+        if !self.allowed || self.live_pace.closed_until(now).is_some() {
+            return None;
+        }
+        let view = locked(&self.talk.live).changed()?;
+        self.live_pace.passed(now);
+        Some(view)
+    }
+
+    /// Forgets the lists and lines; returns whether the settings may show some.
+    fn forget_live(&mut self) -> bool {
+        self.live_pace = Pace::default();
+        locked(&self.talk.live).forget()
+    }
+
     /// When there is something to do without being told, if ever.
     fn deadline(&self, now: Instant) -> Option<Instant> {
         let waits = locked(&self.talk.data).is_some();
         let data = waits.then(|| self.pace.closed_until(now).unwrap_or(now));
+        let waits = self.allowed && locked(&self.talk.live).waits();
+        let live = waits.then(|| self.live_pace.closed_until(now).unwrap_or(now));
         let calls = locked(&self.talk.calls).deadline();
-        [self.life.deadline(), calls, data]
+        [self.life.deadline(), calls, data, live]
             .into_iter()
             .flatten()
             .min()
@@ -242,6 +266,9 @@ impl<W: World> Machine<W> {
                         let _ = self.used.send(gone.folder);
                     }
                     one.nobody_answers();
+                    if one.forget_live() {
+                        self.world.publish_live(&kind, LiveView::default());
+                    }
                     // All it wrote was read by now.
                     if one.talk.heard.swap(false, Ordering::Relaxed) {
                         self.happened(&kind, Event::Heard(run));
@@ -397,6 +424,9 @@ impl<W: World> Machine<W> {
             one.pace = Pace::default();
             *locked(&one.talk.data) = None;
             self.world.forget_data(kind);
+            if one.forget_live() {
+                self.world.publish_live(kind, LiveView::default());
+            }
         }
     }
 
@@ -408,6 +438,9 @@ impl<W: World> Machine<W> {
             }
             if let Some(data) = one.data(now) {
                 self.world.publish_data(kind, data);
+            }
+            if let Some(live) = one.live(now) {
+                self.world.publish_live(kind, live);
             }
         }
         self.all_happened(&Event::Tick);
@@ -441,6 +474,7 @@ impl One {
         let changed = former.is_some_and(|former| former != program.revision);
         let settled = std::mem::replace(&mut self.values, program.values);
         self.access = program.access;
+        locked(&self.talk.live).know(program.names);
         if allowed != self.allowed && !allowed {
             events.push(Event::Forbidden);
         }

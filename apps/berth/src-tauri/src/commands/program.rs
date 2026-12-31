@@ -5,6 +5,7 @@
 //! A tile never names a widget: Rust finds it from the calling window.
 
 use berth_core::core::Refusal;
+use berth_core::external::live::LiveView;
 use berth_core::external::{installable, Access};
 use berth_core::layout::WidgetKind;
 use serde_json::Value;
@@ -96,6 +97,20 @@ pub async fn external_page(
 #[tauri::command]
 pub async fn external_page_data(programs: State<'_, Programs>) -> Result<Option<Value>, ()> {
     Ok(programs.page().and_then(|kind| programs.data(&kind)))
+}
+
+/// The lists and lines that the program of `widget` gives its page, by name; none while it
+/// does not run.
+///
+/// # Errors
+///
+/// As [`external_forbid`].
+#[tauri::command]
+pub async fn external_live(
+    programs: State<'_, Programs>,
+    widget: String,
+) -> Result<LiveView, Refusal> {
+    Ok(programs.live(&kind_of(&widget)?))
 }
 
 /// The last data of the program of the calling tile's widget.

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import fixture from "../../../crates/berth-core/tests/fixtures/snapshot.json";
+import { isExternalLive } from "./externalGuards";
 import { isSnapshot } from "./snapshotGuards";
 
 const good = {
@@ -15,6 +16,7 @@ const good = {
   hidden: ["on"],
   note: "Rien ne part sur Internet.",
   values: { on: false },
+  given: { on: false },
   access: { program: "jeu.exe", settings: ["place:lieu"] },
   allowed: false,
   program: { state: "stopped", message: "Non." },
@@ -52,6 +54,11 @@ test("a malformed installed widget fails the check", () => {
     { sizes: ["small"] },
     { revision: "1" },
     { values: null },
+    { given: undefined },
+    { settings: [{ ...setting, type: "place", default: "Lyon" }] },
+    { settings: [{ ...setting, type: "info" }] },
+    { settings: [{ ...setting, type: "choice", default: null, options: [] }] },
+    { settings: [{ ...setting, type: "choice", default: "a", options: [], optionsFrom: "cars" }] },
     { error: undefined },
     { settings: [{ ...setting, type: "secret" }] },
     { settings: [{ ...setting, type: "choice" }] },
@@ -77,4 +84,32 @@ test("a malformed installed widget fails the check", () => {
   ]) {
     expect(isSnapshot(withExternal([{ ...good, ...over }]))).toBe(false);
   }
+});
+
+test("what a program gives its settings page is lists and lines", () => {
+  const cars = [{ value: "a", label: "A" }];
+  const last = { text: "il y a 2 min", tone: "soft" };
+  expect(isExternalLive({ widget: "voiture", options: { cars, trips: [] }, info: { last } })).toBe(true);
+  expect(isExternalLive({ options: {}, info: {} })).toBe(true);
+  for (const bad of [
+    null,
+    { options: {} },
+    { info: {} },
+    { options: { cars: [{ value: "a" }] }, info: {} },
+    { options: {}, info: { last: "a" } },
+    { options: {}, info: { last: { ...last, tone: "red" } } },
+  ]) {
+    expect(isExternalLive(bad)).toBe(false);
+  }
+});
+
+/** The same as in `values/tests.rs`, which writes them. */
+test("a place, a list and a line of the program pass the check", () => {
+  const settings = [
+    { type: "place", default: null },
+    { type: "place", default: "weather" },
+    { type: "choice", default: null, options: [], optionsFrom: "cars" },
+    { type: "info", from: "last" },
+  ].map((kind) => ({ id: "a", label: "A", menu: false, ...kind }));
+  expect(isSnapshot(withExternal([{ ...good, settings }]))).toBe(true);
 });

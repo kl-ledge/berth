@@ -12,5 +12,5 @@ export { parseNetwork, type NetworkData } from "./network/parse";
 export { parseMercedes, type MercedesData } from "./mercedes/parse";
 export { ageText, seenAt } from "./mercedes/format";
 export * from "./snapshot";
-export { isExternalWidget } from "./externalGuards";
+export { isExternalLive, isExternalWidget } from "./externalGuards";
 export { isSnapshot } from "./snapshotGuards";

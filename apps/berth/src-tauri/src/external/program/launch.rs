@@ -10,6 +10,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use berth_core::external::calls::Calls;
+use berth_core::external::live::Live;
 use berth_core::external::wire::{FromProgram, Line, LineReader, Unlogged};
 use berth_core::external::{Access, Launcher};
 use berth_core::layout::WidgetKind;
@@ -45,6 +46,8 @@ pub type Asker = oneshot::Sender<Result<Value, String>>;
 pub struct Talk {
     /// The last data, until the machine takes it.
     pub data: Mutex<Option<Unlogged<Value>>>,
+    /// The last lists and lines for the settings page.
+    pub live: Mutex<Live>,
     /// Whether the program under way wrote a line that was understood.
     pub heard: AtomicBool,
     /// The actions that wait for a reply.
@@ -59,6 +62,7 @@ impl Talk {
     pub fn new(log: PathBuf, machine: Sender<Msg>) -> Self {
         Self {
             data: Mutex::default(),
+            live: Mutex::default(),
             heard: AtomicBool::new(false),
             calls: Mutex::default(),
             log: Mutex::new(Log::new(log)),
@@ -74,6 +78,18 @@ impl Talk {
     /// Adds a line that the program caused, unless it causes too many.
     fn log(&self, line: &str) {
         locked(&self.log).write(line, &local_date_time(), Instant::now());
+    }
+
+    /// Has `fill` change what the settings page shows, and wakes the machine when something
+    /// waits for it from now on.
+    fn fill<T>(&self, fill: impl FnOnce(&mut Live) -> T) -> T {
+        let mut live = locked(&self.live);
+        let waited = live.waits();
+        let result = fill(&mut live);
+        if live.waits() && !waited {
+            let _ = self.machine.send(Msg::Look);
+        }
+        result
     }
 
     /// Takes in a line that the program wrote.
@@ -93,6 +109,14 @@ impl Talk {
                     let _ = self.machine.send(Msg::Look);
                 }
             }
+            FromProgram::Options(lists) => {
+                let refused = self.fill(|live| live.options(lists.into_inner()));
+                for name in refused {
+                    // A name of `widget.json`, not of the program's choosing.
+                    self.log(&format!("liste « {name} » refusée"));
+                }
+            }
+            FromProgram::Info(lines) => self.fill(|live| live.info(lines.into_inner())),
             FromProgram::Reply { id, result } => {
                 // A late reply, or one that nobody asked for, has no one to go to.
                 if let Some(asker) = locked(&self.calls).close(id) {

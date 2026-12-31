@@ -492,8 +492,31 @@ export type ExternalSetting = {
   /** A day, as `YYYY-MM-DD`. */
   | { type: "date"; default: string }
   | { type: "toggle"; default: boolean }
-  | { type: "choice"; default: string; options: ChoiceOption[] }
+  /** With `optionsFrom`, the options are the program's list of that name ({@link ExternalLive}): none here, and `default` is `null`. */
+  | { type: "choice"; default: string | null; options: ChoiceOption[]; optionsFrom?: string }
+  /** Its value is `"weather"`, an {@link ExternalPlace}, or `null` while none is chosen; `null` cannot be stored. */
+  | { type: "place"; default: "weather" | null }
+  /** A line of the program, by its name in {@link ExternalLive}. It has no value. */
+  | { type: "info"; from: string }
 );
+
+/** A place of a setting's own, as it is stored and as a widget receives it. Latitude in ±90, longitude in ±180, a name of 1 to 100 characters. */
+export interface ExternalPlace {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+/** The colour of a program's text, by what it means (mirror of the Rust `Tone`). */
+export type Tone = "normal" | "soft" | "accent" | "success" | "warning" | "error";
+
+/** What the program of a widget gives its settings page, by name (mirror of the Rust `LiveView`). A name that is not there did not come yet. */
+export interface ExternalLive {
+  /** The lists, by the `optionsFrom` of the choices. */
+  options: Record<string, ChoiceOption[]>;
+  /** The lines, by the `from` of the `info` settings. */
+  info: Record<string, { text: string; tone: Tone }>;
+}
 
 /** What an installed widget asks to be allowed (mirror of the Rust `Access`); sent back as shown when the person agrees. */
 export interface ExternalAccess {
@@ -533,8 +556,10 @@ export interface ExternalWidget {
   allowed: boolean;
   /** What its program does; `null` when it has none, and in error. Its data comes on its own, never here. */
   program: ExternalProgram | null;
-  /** The value of every setting by its id, defaults filled in. */
+  /** The value of every setting by its id, defaults filled in: for the settings page and the menu, never for the widget's view. */
   values: Record<string, unknown>;
+  /** The values as its view receives them: each place an {@link ExternalPlace}, or `null` when there is none and until the person agrees. */
+  given: Record<string, unknown>;
   /** The French line saying why the folder is not a widget. */
   error: string | null;
   /** Changes when the folder's files do. */

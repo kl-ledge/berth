@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::external::Tone;
 
 fn data(value: Value) -> Line {
     Line::Message(FromProgram::Data(Unlogged::of(value)))
@@ -169,4 +170,45 @@ fn a_long_line_is_known_by_its_type_before_it_is_read() {
         assert_eq!(may_be_long(&line), long, "{start}");
     }
     assert!(!may_be_long(b"[]"));
+}
+
+#[test]
+fn lists_and_lines_come_by_name() {
+    let line =
+        r#"{"type":"options","values":{"cars":[{"value":"a","label":"A","later":1}],"trips":[]}}"#;
+    let car = ChoiceOption {
+        value: "a".into(),
+        label: "A".into(),
+    };
+    let lists = [("cars".to_owned(), vec![car]), ("trips".to_owned(), vec![])];
+    let options = FromProgram::Options(Unlogged::of(lists.into()));
+    assert_eq!(
+        read(format!("{line}\n").as_bytes()),
+        [Line::Message(options)]
+    );
+
+    let line = r#"{"type":"info","values":{"last":{"text":"il y a 2 min","tone":"soft"},"b":{"text":"B"}}}"#;
+    let info = |text: &str, tone| InfoLine {
+        text: text.into(),
+        tone,
+    };
+    let lines = [
+        ("last".to_owned(), info("il y a 2 min", Tone::Soft)),
+        ("b".to_owned(), info("B", Tone::Normal)),
+    ];
+    let lines = FromProgram::Info(Unlogged::of(lines.into()));
+    assert_eq!(read(format!("{line}\n").as_bytes()), [Line::Message(lines)]);
+}
+
+#[test]
+fn a_list_or_a_line_of_another_shape_is_not_understood() {
+    for line in [
+        r#"{"type":"options"}"#,
+        r#"{"type":"options","values":{"cars":["a"]}}"#,
+        r#"{"type":"info","values":{"last":"a"}}"#,
+        r#"{"type":"info","values":{"last":{"text":"a","tone":"red"}}}"#,
+    ] {
+        let bytes = line.len();
+        assert_eq!(read(format!("{line}\n").as_bytes()), [Line::Bad { bytes }]);
+    }
 }

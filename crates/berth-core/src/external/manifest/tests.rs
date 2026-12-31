@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use super::*;
-use crate::external::{Launcher, SettingKind};
+use crate::external::{Launcher, PlaceDefault, SettingKind};
 use crate::layout::{Allowed, Size};
 
 const FOLDER: &str = "compte-a-rebours";
@@ -366,7 +366,7 @@ fn settings_are_a_list_without_a_repeated_id() {
 #[test]
 fn what_comes_later_needs_a_newer_berth_at_every_format() {
     for format in 1..=4 {
-        for kind in ["place", "secret", "account", "info"] {
+        for kind in ["secret", "account"] {
             assert_eq!(
                 line(set(
                     format,
@@ -375,13 +375,6 @@ fn what_comes_later_needs_a_newer_berth_at_every_format() {
                 format!("« {kind} » demande une version plus récente de Berth.")
             );
         }
-        assert_eq!(
-            line(set(
-                format,
-                json!([{ "id": "k", "label": "K", "type": "choice", "optionsFrom": "cars" }])
-            )),
-            "« optionsFrom » demande une version plus récente de Berth."
-        );
     }
     assert_eq!(
         line(with("bar", json!({ "hint": "Les jours" }))),
@@ -700,4 +693,142 @@ fn only_python_tells_by_a_code_that_it_is_missing() {
     for launcher in [Launcher::Direct, Launcher::PowerShell, Launcher::Node] {
         assert_eq!(launcher.missing(9009), None);
     }
+}
+
+/// `entry` with `value` in `field`.
+fn but(entry: &Value, field: &str, value: Value) -> Value {
+    let mut entry = entry.clone();
+    entry[field] = value;
+    entry
+}
+
+/// The settings of a widget of format 4, with a program when `program`.
+fn live(program: bool, settings: Value) -> Result<Manifest, ManifestError> {
+    let mut manifest = countdown();
+    manifest["format"] = json!(4);
+    manifest["settings"] = settings;
+    if program {
+        manifest["program"] = json!("a.exe");
+    }
+    parse(&manifest)
+}
+
+fn wrong(result: Result<Manifest, ManifestError>) -> &'static str {
+    match result {
+        Err(ManifestError::BadSetting { field, .. }) => field,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_place_a_list_and_a_line_of_the_program_need_format_4() {
+    for (field, setting) in [
+        ("place", json!({ "id": "k", "label": "K", "type": "place" })),
+        (
+            "info",
+            json!({ "id": "k", "label": "K", "type": "info", "from": "a" }),
+        ),
+        (
+            "optionsFrom",
+            json!({ "id": "k", "label": "K", "type": "choice", "optionsFrom": "a" }),
+        ),
+    ] {
+        for format in 1..=3 {
+            assert_eq!(
+                line(set(format, json!([setting.clone()]))),
+                format!("widget.json : « {field} » demande « \"format\": 4 »."),
+            );
+        }
+        assert!(live(true, json!([setting])).is_ok(), "{field}");
+    }
+}
+
+#[test]
+fn a_place_is_the_weathers_by_default_or_none() {
+    let place = json!({ "id": "lieu", "label": "Lieu", "type": "place" });
+    let kind = |entry: Value| live(false, json!([entry])).map(|m| m.settings[0].kind.clone());
+    assert_eq!(
+        kind(place.clone()),
+        Ok(SettingKind::Place { default: None })
+    );
+    let weather = Some(PlaceDefault::Weather);
+    assert_eq!(
+        kind(but(&place, "default", json!("weather"))),
+        Ok(SettingKind::Place { default: weather })
+    );
+    for bad in [
+        json!("Lyon"),
+        Value::Null,
+        json!({ "name": "Lyon", "lat": 1, "lon": 2 }),
+    ] {
+        assert_eq!(
+            wrong(live(false, json!([but(&place, "default", bad)]))),
+            "default"
+        );
+    }
+    assert_eq!(
+        wrong(live(false, json!([but(&place, "menu", json!(true))]))),
+        "menu"
+    );
+}
+
+#[test]
+fn what_the_program_gives_needs_one_and_a_name_and_no_default() {
+    let list = json!({ "id": "car", "label": "Voiture", "type": "choice", "optionsFrom": "cars" });
+    let info = json!({ "id": "last", "label": "Lu", "type": "info", "from": "lastReading" });
+    assert_eq!(wrong(live(false, json!([list]))), "optionsFrom");
+    assert_eq!(wrong(live(false, json!([info]))), "type");
+    let read = live(true, json!([list, info])).unwrap();
+    assert_eq!(
+        read.settings[0].kind,
+        SettingKind::Choice {
+            default: None,
+            options: Vec::new(),
+            options_from: Some("cars".into())
+        }
+    );
+    assert_eq!(
+        read.settings[1].kind,
+        SettingKind::Info {
+            from: "lastReading".into()
+        }
+    );
+    let options = json!([{ "value": "a", "label": "A" }]);
+    let text = json!({ "id": "t", "label": "T", "type": "text", "default": "" });
+    for (entry, field) in [
+        (but(&list, "default", json!("a")), "default"),
+        (but(&info, "default", json!("a")), "default"),
+        (but(&list, "options", options), "options"),
+        (but(&list, "menu", json!(true)), "menu"),
+        (but(&info, "menu", json!(true)), "menu"),
+        (but(&list, "optionsFrom", json!("Cars")), "optionsFrom"),
+        (but(&list, "optionsFrom", json!(1)), "optionsFrom"),
+        (but(&text, "optionsFrom", json!("cars")), "optionsFrom"),
+        (but(&info, "from", json!("")), "from"),
+        (
+            json!({ "id": "last", "label": "Lu", "type": "info" }),
+            "from",
+        ),
+    ] {
+        assert_eq!(wrong(live(true, json!([entry]))), field, "{entry}");
+    }
+}
+
+#[test]
+fn a_condition_names_neither_a_place_nor_a_line() {
+    let place = json!({ "id": "lieu", "label": "Lieu", "type": "place" });
+    let info = json!({ "id": "last", "label": "Lu", "type": "info", "from": "a" });
+    let list = json!({ "id": "car", "label": "V", "type": "choice", "optionsFrom": "cars" });
+    let text = json!({ "id": "t", "label": "T", "type": "text", "default": "" });
+    for (before, when) in [
+        (&place, json!({ "lieu": "weather" })),
+        (&info, json!({ "last": "a" })),
+    ] {
+        let entry = but(&text, "when", when);
+        assert_eq!(wrong(live(true, json!([before, entry]))), "when");
+    }
+    // They may have one themselves, and wait for a value of the program's list.
+    let when = json!({ "car": "zoe" });
+    let (place, info) = (but(&place, "when", when.clone()), but(&info, "when", when));
+    assert!(live(true, json!([list, place, info])).is_ok());
 }

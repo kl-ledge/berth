@@ -140,6 +140,7 @@ fn main() {
             commands::program::external_open_log,
             commands::program::external_page,
             commands::program::external_page_data,
+            commands::program::external_live,
             commands::program::external_data,
             commands::program::external_action,
             commands::program::external_restart_tile,

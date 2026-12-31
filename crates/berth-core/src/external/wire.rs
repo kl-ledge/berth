@@ -3,10 +3,13 @@
 //! What a program writes is not trusted: every line has a largest size, and one that is not
 //! understood is told by its size alone, since it may hold a secret.
 
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::Values;
+use super::live::InfoLine;
+use super::{ChoiceOption, Values};
 
 /// Longest line, a reply's, in bytes.
 const MAX_LINE: usize = 4 * 1024 * 1024;
@@ -54,6 +57,10 @@ impl<T> std::fmt::Debug for Unlogged<T> {
 pub enum FromProgram {
     /// What its views show from now on.
     Data(Unlogged<Value>),
+    /// Lists for the choices of its settings, by name.
+    Options(Unlogged<BTreeMap<String, Vec<ChoiceOption>>>),
+    /// Lines for its settings page, by name.
+    Info(Unlogged<BTreeMap<String, InfoLine>>),
     /// The answer to an action.
     Reply {
         /// The action's number.
@@ -137,6 +144,12 @@ enum Written {
     Data {
         data: Value,
     },
+    Options {
+        values: BTreeMap<String, Vec<ChoiceOption>>,
+    },
+    Info {
+        values: BTreeMap<String, InfoLine>,
+    },
     Reply {
         id: u64,
         #[serde(default)]
@@ -165,6 +178,14 @@ fn parse(text: &[u8]) -> Option<FromProgram> {
     let bytes = text.len();
     match serde_json::from_slice(text).ok()? {
         Written::Data { data } => Some(FromProgram::Data(Unlogged { inner: data, bytes })),
+        Written::Options { values } => Some(FromProgram::Options(Unlogged {
+            inner: values,
+            bytes,
+        })),
+        Written::Info { values } => Some(FromProgram::Info(Unlogged {
+            inner: values,
+            bytes,
+        })),
         Written::Reply { id, result, error } => Some(FromProgram::Reply {
             id,
             result: match error {

@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use berth_core::external::life::State;
+use berth_core::external::live::Names;
 use serde_json::json;
 
 use super::*;
@@ -24,6 +25,10 @@ fn program(allowed: bool, revision: u32) -> ExternalProgram {
         placed: true,
         revision,
         values: Values::new(),
+        names: Names {
+            options: ["cars".to_owned()].into(),
+            info: ["last".to_owned()].into(),
+        },
     }
 }
 
@@ -142,6 +147,47 @@ fn data_that_comes_too_fast_wakes_the_machine_once_a_second() {
     assert_eq!(one.deadline(at(3000)), None);
 }
 
+#[test]
+fn lists_and_lines_go_to_the_settings_once_a_second_and_leave_with_the_program() {
+    let (tell, told) = channel();
+    let mut one = One::new("jeu.log".into(), tell);
+    one.follow(program(true, 1), true);
+    let start = Instant::now();
+    let at = |ms| start + Duration::from_millis(ms);
+    let mut lines = wire::LineReader::default();
+    let mut say = |one: &One, line: &str| {
+        for line in lines.push(format!("{line}\n").as_bytes()) {
+            one.talk.take(line);
+        }
+    };
+    let info = |n: u32| format!(r#"{{"type":"info","values":{{"last":{{"text":"{n}"}}}}}}"#);
+    say(
+        &one,
+        r#"{"type":"options","values":{"cars":[{"value":"a","label":"A"}],"else":[]}}"#,
+    );
+    let first = one.live(start).unwrap();
+    assert_eq!(first.options.keys().collect::<Vec<_>>(), ["cars"]);
+    assert_eq!(one.deadline(start), None);
+    for n in 1..100 {
+        say(&one, &info(n));
+    }
+    assert_eq!(told.try_iter().count(), 2, "one for each wait");
+    assert_eq!(one.live(at(10)), None);
+    assert_eq!(one.deadline(at(10)), Some(at(1000)));
+    let last = one.live(at(1000)).unwrap();
+    assert_eq!(
+        (last.info["last"].text.as_str(), last.options.len()),
+        ("99", 1)
+    );
+
+    assert!(one.forget_live(), "the settings show some");
+    assert!(!one.forget_live());
+    say(&one, &info(100));
+    one.allowed = false;
+    assert_eq!(one.live(at(3000)), None, "not without the agreement");
+    assert_eq!(one.deadline(at(3000)), None);
+}
+
 /// Longest wait for PowerShell, which a busy computer starts slowly.
 const PATIENCE: Duration = Duration::from_secs(60);
 
@@ -182,6 +228,8 @@ impl World for Bench {
     fn publish_data(&self, _: &WidgetKind, _: Value) {}
 
     fn forget_data(&self, _: &WidgetKind) {}
+
+    fn publish_live(&self, _: &WidgetKind, _: LiveView) {}
 }
 
 impl Bench {

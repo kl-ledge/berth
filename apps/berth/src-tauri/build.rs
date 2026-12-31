@@ -83,6 +83,7 @@ fn main() {
             "external_open_log",
             "external_page",
             "external_page_data",
+            "external_live",
             "external_data",
             "external_action",
             "external_restart_tile",

@@ -48,9 +48,9 @@ mod tests {
     }
 
     #[test]
-    fn only_the_settings_may_add_a_tile_from_a_page_and_stop_a_preview() {
+    fn only_the_settings_may_add_a_tile_stop_a_preview_and_read_a_programs_lists() {
         let build = std::fs::read_to_string(root().join("build.rs")).expect("build.rs");
-        for command in ["widget_add", "external_stop_preview"] {
+        for command in ["widget_add", "external_stop_preview", "external_live"] {
             assert!(commands_listed(&build).contains(&command), "{command}");
             let permission = format!("allow-{}", command.replace('_', "-"));
             assert_eq!(granted_by(&permission), ["settings.json"], "{command}");

@@ -6,7 +6,8 @@
 use serde_json::Value;
 
 use crate::external::life::State;
-use crate::external::{accept, built_in_sizes, effective, hidden, Access, Manifest, Values};
+use crate::external::live::Names;
+use crate::external::{accept, built_in_sizes, effective, given, hidden, Access, Manifest, Values};
 use crate::layout::{Allowed, InstanceId, MonitorId, Size, WidgetKind};
 use crate::search::normalize;
 use crate::snapshot::{ExternalView, SizeRange};
@@ -37,8 +38,10 @@ pub struct ExternalProgram {
     pub placed: bool,
     /// Changes when the folder's files do.
     pub revision: u32,
-    /// The values of its settings, defaults included.
+    /// The values of its settings, as [`Core::given_values`] gives them.
     pub values: Values,
+    /// The lists and lines its settings wait for.
+    pub names: Names,
 }
 
 impl Core {
@@ -137,7 +140,8 @@ impl Core {
                 allowed: self.covers(&found.folder, manifest),
                 placed: false,
                 revision: found.revision,
-                values: self.external_values(&found.folder, manifest),
+                values: self.given(&found.folder, manifest),
+                names: Names::of(manifest),
                 access,
                 kind,
             });
@@ -149,6 +153,25 @@ impl Core {
             }
         }
         programs
+    }
+
+    /// What the view and the program of `kind` receive as settings: the stored values and the
+    /// defaults, with each place as `{ name, lat, lon }`, or `null` when there is none and
+    /// until the person agrees. Empty when it is not installed without error.
+    pub fn given_values(&self, kind: &WidgetKind) -> Values {
+        let manifest = self.manifest(kind);
+        manifest.map_or_else(Values::new, |m| self.given(kind.as_str(), m))
+    }
+
+    fn given(&self, id: &str, manifest: &Manifest) -> Values {
+        let values = self.external_values(id, manifest);
+        let allowed = self.covers(id, manifest);
+        given(
+            &manifest.settings,
+            values,
+            allowed,
+            self.settings.place.as_ref(),
+        )
     }
 
     /// The values of a widget's settings, defaults included.
@@ -248,6 +271,7 @@ impl Core {
                     allowed: self.covers(&id, m),
                     program: m.program.as_ref().map(|_| self.external_state(&id)),
                     values,
+                    given: self.given(&id, m),
                     error: None,
                     revision: found.revision,
                     id,
@@ -268,6 +292,7 @@ impl Core {
                 allowed: false,
                 program: None,
                 values: Values::new(),
+                given: Values::new(),
                 error: Some(error.clone()),
                 revision: found.revision,
                 id,

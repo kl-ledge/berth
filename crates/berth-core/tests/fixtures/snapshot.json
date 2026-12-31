@@ -339,6 +339,14 @@
         "warn": 7.0,
         "weekends": true
       },
+      "given": {
+        "day": "2027-02-13",
+        "holidays": false,
+        "title": "Vacances",
+        "unit": "days",
+        "warn": 7.0,
+        "weekends": true
+      },
       "error": null,
       "revision": 2
     },
@@ -358,6 +366,7 @@
       "allowed": false,
       "program": null,
       "values": {},
+      "given": {},
       "error": "widget.json n’est pas lisible.",
       "revision": 1
     }

@@ -389,3 +389,104 @@ fn the_app_reads_what_each_program_needs() {
     let game = core.external_programs().remove(0);
     assert!(game.allowed && game.placed);
 }
+
+/// A widget with a place, and a program when `program`.
+fn placed(program: bool, default: Option<&str>) -> Found {
+    let mut manifest = json!({
+        "format": 4, "id": "ciel", "name": "Ciel", "description": "D.", "sizes": ["large"],
+        "settings": [
+            { "id": "lieu", "label": "Lieu", "type": "place" },
+            { "id": "title", "label": "Titre", "type": "text", "default": "Vacances" }
+        ]
+    });
+    if let Some(default) = default {
+        manifest["settings"][0]["default"] = json!(default);
+    }
+    if program {
+        manifest["program"] = json!("a.exe");
+        let info = json!({ "id": "last", "label": "Lu", "type": "info", "from": "a" });
+        manifest["settings"].as_array_mut().unwrap().push(info);
+    }
+    Found {
+        folder: "ciel".into(),
+        manifest: Ok(parse_manifest("ciel", manifest.to_string().as_bytes()).unwrap()),
+        revision: 1,
+    }
+}
+
+fn city(name: &str, latitude: f64) -> crate::settings::Place {
+    crate::settings::Place {
+        name: name.into(),
+        region: "France".into(),
+        latitude,
+        longitude: 4.85,
+    }
+}
+
+fn agree(core: &mut Core, id: &str) {
+    let external = core.snapshot().external;
+    let widget = external.iter().find(|w| w.id == id).unwrap();
+    let seen = widget.access.clone().unwrap();
+    core.allow_external(&kind(id), &seen).unwrap();
+}
+
+#[test]
+fn a_place_is_given_only_once_agreed_to() {
+    let ciel = kind("ciel");
+    for program in [false, true] {
+        let mut core = core();
+        core.set_place(Some(city("Lyon", 45.75)));
+        core.set_external(vec![placed(program, Some("weather"))]);
+        let own = json!({ "name": "Maison", "lat": 48.1, "lon": 2.2 });
+        core.set_external_value(&ciel, "lieu", own.clone()).unwrap();
+
+        let before = &core.snapshot().external[0];
+        assert!(!before.allowed);
+        assert_eq!(before.values["lieu"], own, "the settings show the choice");
+        let nothing = values(json!({ "lieu": null, "title": "Vacances" }));
+        assert_eq!(before.given, nothing);
+        assert_eq!(core.given_values(&ciel), nothing);
+        assert!(core.external_programs().iter().all(|p| p.values == nothing));
+
+        agree(&mut core, "ciel");
+        let given = values(json!({ "lieu": own, "title": "Vacances" }));
+        assert_eq!(core.snapshot().external[0].given, given);
+        assert_eq!(core.given_values(&ciel), given);
+        assert!(core.external_programs().iter().all(|p| p.values == given));
+
+        core.forbid_external(&ciel);
+        assert_eq!(core.given_values(&ciel), nothing);
+    }
+}
+
+#[test]
+fn the_weathers_place_is_given_as_it_is_now() {
+    let (mut core, ciel) = (core(), kind("ciel"));
+    core.set_external(vec![placed(true, Some("weather"))]);
+    agree(&mut core, "ciel");
+    let given = |core: &Core| core.external_programs()[0].values["lieu"].clone();
+    assert_eq!(given(&core), Value::Null, "the weather has none");
+    core.set_place(Some(city("Lyon", 45.75)));
+    let lyon = json!({ "name": "Lyon", "lat": 45.75, "lon": 4.85 });
+    assert_eq!(given(&core), lyon);
+    core.set_place(Some(city("Nice", 43.7)));
+    assert_eq!(given(&core)["name"], json!("Nice"));
+    assert_eq!(core.snapshot().external[0].values["lieu"], json!("weather"));
+
+    core.set_external(vec![placed(true, None)]);
+    assert_eq!(given(&core), Value::Null, "none is chosen");
+    core.set_external_value(&ciel, "lieu", json!("weather"))
+        .unwrap();
+    assert_eq!(given(&core)["name"], json!("Nice"));
+}
+
+#[test]
+fn a_place_that_is_not_one_and_a_line_of_the_program_are_not_stored() {
+    let (mut core, ciel) = (core(), kind("ciel"));
+    core.set_external(vec![placed(true, None)]);
+    let far = json!({ "name": "Loin", "lat": 91, "lon": 0 });
+    for (setting, value) in [("lieu", far), ("last", json!("a"))] {
+        let refused = core.set_external_value(&ciel, setting, value);
+        assert_eq!(refused, Err(Refusal::BadValue));
+    }
+}
