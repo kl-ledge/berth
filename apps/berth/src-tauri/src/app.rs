@@ -360,6 +360,7 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
         search::window::follow(&handle, surface);
         popup::follow_all(&handle, surface);
         windows::sync(&handle, &placed, shared.desktop_in_front());
+        crate::external::bar_host::follow(&handle);
         publish(&handle, &snapshot);
     });
     if let Err(e) = posted {
@@ -369,10 +370,12 @@ pub(crate) fn sync_and_publish_later(app: &AppHandle) {
 
 /// Posts to the main thread: publish the core's current snapshot and nothing else. Unlike
 /// [`sync_and_publish_later`], no bar, dock, search or tile window is synced; widget data
-/// changes only what the views render.
+/// changes only what the views render, and the installed widgets which views the bar runs.
 pub(crate) fn publish_snapshot_later(app: &AppHandle) {
     let handle = app.clone();
     let posted = app.run_on_main_thread(move || {
+        // A widget found, changed or allowed may be the first of the bar.
+        crate::external::bar_host::follow(&handle);
         let snapshot = handle.state::<Shared>().snapshot();
         publish(&handle, &snapshot);
     });

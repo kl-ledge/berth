@@ -1,6 +1,7 @@
-import { manifestFor, type Snapshot, type WidgetManifest } from "@berth/widgets";
+import { type Snapshot, type WidgetManifest } from "@berth/widgets";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { intents } from "../../../lib/ipc";
+import { externalIn, manifestIn } from "../../../lib/manifests";
 import { motionLevel as motion } from "../../../lib/motion";
 import type { WidgetKind } from "../../../lib/snapshot";
 import { useNow } from "../../../lib/useNow";
@@ -8,7 +9,7 @@ import { toggled } from "../../settings/pages/barWidgets";
 import { WidgetBoundary } from "../../widget/WidgetBoundary";
 import { barWidgetsOf } from "../BarWidgets";
 import { send } from "../send";
-import { sameOrder, withLeaving } from "./reorder";
+import { keepPlaces, sameOrder, withLeaving } from "./reorder";
 import { useChipDrag } from "./useChipDrag";
 import { useSlide } from "./useSlide";
 import "./edit.css";
@@ -60,7 +61,7 @@ function Cross() {
 
 /**
  * What a chip holds: the widget's own bar view, or its name when it has nothing to show
- * (music with nothing playing) or fails.
+ * (music with nothing playing) or fails. An installed widget draws its icon and name by itself.
  * @param props - `manifest`, the widget; `snapshot`, the snapshot the bar renders; `now`, the clock.
  * @returns The chip's content.
  */
@@ -74,7 +75,7 @@ function ChipBody({ manifest, snapshot, now }: { manifest: WidgetManifest; snaps
     console.error("bar widget failed", error);
     return name;
   }
-  if (!Bar || manifest.barHidden?.(data)) return name;
+  if (!Bar || (manifest.barHidden?.(data) && !externalIn(snapshot, manifest.kind))) return name;
   return (
     <WidgetBoundary fallback={name}>
       <Bar data={data} now={now} />
@@ -97,7 +98,7 @@ export function BarChips({ snapshot, zoom }: { snapshot: Snapshot; zoom: number 
   const now = useNow();
   const zone = useRef<HTMLDivElement>(null);
   const chosen = snapshot.settings.barWidgets;
-  const order = barWidgetsOf(chosen).map((manifest) => manifest.kind);
+  const order = barWidgetsOf(snapshot).map((manifest) => manifest.kind);
   const [leaving, setLeaving] = useState<Leaving[]>([]);
   const born = useBorn(order);
 
@@ -106,8 +107,7 @@ export function BarChips({ snapshot, zoom }: { snapshot: Snapshot; zoom: number 
     order,
     zoom,
     source: snapshot.settings,
-    // Kinds this build does not know are not chips: they keep their place after the others.
-    onDrop: (next) => save([...next, ...chosen.filter((kind) => !order.includes(kind))]),
+    onDrop: (next) => save(keepPlaces(chosen, next)),
   });
   useSlide(zone, preview, drag?.kind ?? null, zoom);
 
@@ -135,7 +135,7 @@ export function BarChips({ snapshot, zoom }: { snapshot: Snapshot; zoom: number 
     <div ref={zone} className="berth-bar-widgets" data-editing="on" data-keeps-popup role="group" aria-label="Widgets de la barre">
       {drag ? <div className="berth-chip-ghost" style={{ left: drag.ghostLeft, width: drag.width }} aria-hidden="true" /> : null}
       {drawn.map((kind) => {
-        const manifest = manifestFor(kind);
+        const manifest = manifestIn(snapshot, kind);
         if (!manifest) return null;
         const isLeaving = leaving.some((item) => item.kind === kind);
         const dragging = drag?.kind === kind;
@@ -144,6 +144,7 @@ export function BarChips({ snapshot, zoom }: { snapshot: Snapshot; zoom: number 
             key={kind}
             className="berth-chip"
             data-kind={kind}
+            data-external={externalIn(snapshot, kind) ? "" : undefined}
             data-leaving={isLeaving ? "" : undefined}
             data-born={born.includes(kind) && !isLeaving ? "" : undefined}
             data-dragging={dragging ? "" : undefined}

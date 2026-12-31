@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PanelTarget, WidgetKind } from "../../../lib/snapshot";
 import { fake, renderBar, resetFake, sentBy, snapshotOf, withPanel } from "../testing";
 
+import { VACATION, withBar } from "../testingLine";
+
 type Handler = (event: { payload: unknown }) => void;
 let pushSnapshot: Handler | undefined;
 const invoke = vi.fn();
@@ -324,4 +326,11 @@ test("× on the only chip empties the bar and leaves the zone", async () => {
   publish([]);
   expect(zone().getAttribute("data-editing")).toBe("on");
   expect(document.querySelector(".berth-bar")?.getAttribute("data-widgets")).toBe("on");
+});
+
+test("the chip of an installed widget is marked as the one that gives way", async () => {
+  fake.external = [withBar(VACATION)];
+  fake.barWidgets = ["music", "countdown"];
+  await renderBar();
+  expect(chips().map((one) => one.hasAttribute("data-external"))).toEqual([false, true]);
 });

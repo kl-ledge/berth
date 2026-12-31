@@ -30,11 +30,11 @@ test("lists the seven parts in the mockup order, with no row for a widget's own 
 test("each row shows its live summary", () => {
   list("appearance");
   const bar = screen.getByRole("button", { name: "Barre du haut" });
-  expect(within(bar).getByText("100 % · 2 widgets")).toBeTruthy();
+  expect(within(bar).getByText("100 % · 3 widgets")).toBeTruthy();
   expect(within(screen.getByRole("button", { name: "Apparence" })).getByText("Auto · Opaque")).toBeTruthy();
   expect(within(screen.getByRole("button", { name: "À propos" })).getByText("0.1.0")).toBeTruthy();
   const summary = document.getElementById(bar.getAttribute("aria-describedby") ?? "");
-  expect(summary?.textContent).toBe("100 % · 2 widgets");
+  expect(summary?.textContent).toBe("100 % · 3 widgets");
 });
 
 test("only the current part is marked", () => {

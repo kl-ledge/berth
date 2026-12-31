@@ -51,6 +51,7 @@ impl Core {
     /// widget is not a tile.
     pub fn set_bar_widgets(&mut self, kinds: Vec<WidgetKind>) {
         self.settings.bar_widgets = bar_widgets(kinds);
+        self.follow_bar_views();
     }
 
     /// Chooses whether a fullscreen window hides the bar on its monitor.

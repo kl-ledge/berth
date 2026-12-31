@@ -1,6 +1,6 @@
-# Berth starts this script once the person has allowed it, and ends it some seconds after the last
-# tile left. It reads one JSON object per line on its input, and writes one per line on its output;
-# what goes to the error output is in the widget's log.
+# Berth starts this script once the person has allowed it, and ends it some seconds after its last
+# tile left and it is out of the bar. It reads one JSON object per line on its input, and writes
+# one per line on its output; what goes to the error output is in the widget's log.
 #
 # Keep this file in ASCII, or save it as UTF-8 with a mark: Windows PowerShell misreads the rest.
 
@@ -10,7 +10,7 @@ $reader = New-Object IO.StreamReader ([Console]::OpenStandardInput()), $utf8
 
 function Say($message) { [Console]::Out.WriteLine((ConvertTo-Json $message -Depth 5 -Compress)) }
 
-# The latest data goes to every tile of the widget, as `data` in render().
+# The latest data goes to every tile, as `data` in render(), and to the top bar, in bar().
 function Send-Disks {
   $drives = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }
   $disks = @($drives | ForEach-Object { @{ name = $_.Name.TrimEnd('\'); free = $_.AvailableFreeSpace; total = $_.TotalSize } })

@@ -14,6 +14,7 @@
 //! `shown.rs`.
 
 mod cache;
+mod key;
 mod preheat;
 mod reading;
 mod shown;

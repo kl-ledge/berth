@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import fixture from "../../../../../../crates/berth-core/tests/fixtures/snapshot.json";
+import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
 import { parseHostMessage } from "./hostMessages";
 
 const show = {
@@ -32,4 +32,16 @@ test("anything else is null", () => {
     { root: { theme: "dark", accent: { "background-image": "url(x)" } } },
   ])
     expect(parseHostMessage({ ...show, ...wrong }), JSON.stringify(wrong)).toBeNull();
+});
+
+test("a bar's messages are read, whatever the line; an unknown reason is not", () => {
+  for (const message of [
+    { type: "line", line: null },
+    { type: "line", line: { parts: [] } },
+    { type: "bad", why: "noBar" },
+  ])
+    expect(parseHostMessage(message)).toEqual(message);
+  expect(parseHostMessage({ type: "line" })).toBeNull();
+  expect(parseHostMessage({ type: "line", line: undefined })).toBeNull();
+  expect(parseHostMessage({ type: "bad", why: "odd" })).toBeNull();
 });

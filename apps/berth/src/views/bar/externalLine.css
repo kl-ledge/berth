@@ -1,0 +1,149 @@
+/* Short of room, the installed widgets give way long before Berth's own, which cannot cut their
+   line with « … ». The least shows a first part of 20 px, even if
+   a very full bar then cuts Berth's own a little: a widget that goes without a word is worse. */
+.bb.berth-bar-widget[data-external] {
+  flex-shrink: 100000;
+  min-width: 36px;
+}
+
+/* One row, 360 px wide at most at 100 %. Each part is as high as the line: the last ones that do
+   not fit go whole to a second row, under the edge, and none is cut in two. */
+.berth-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 360px;
+  height: 24px;
+  overflow: hidden;
+  border-radius: 8px;
+  white-space: nowrap;
+  color: var(--at-ink);
+}
+
+.berth-line-text,
+.berth-line-badge {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* A text written from right to left stays in its place. */
+  unicode-bidi: isolate;
+}
+
+/* A text grows into what the row has left: those that may shrink come last, as the others grow so
+   much faster. With less room than some three letters and « … », its words go whole to a second row
+   of its own, after the empty first item: the icons and badges beside it stay. */
+.berth-line-text {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 100000 1 0;
+  max-width: max-content;
+  height: 24px;
+  line-height: 24px;
+}
+
+.berth-line-text::before {
+  content: "";
+  height: 24px;
+}
+
+.berth-line-text > span {
+  flex: 1 1 3em;
+  min-width: 0;
+  max-width: max-content;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A line that begins with a text would be empty without it: this one keeps room for « … ». */
+.berth-line-text:first-child {
+  flex-basis: 1.2em;
+}
+
+.berth-line-text:first-child > span {
+  flex-basis: 1.2em;
+}
+
+.berth-line-text[data-shrink] {
+  flex-grow: 1;
+}
+
+.berth-line-text[data-strong] {
+  font-weight: 600;
+}
+
+.berth-line-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 24px;
+}
+
+.berth-line-icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.berth-line-badge {
+  --tone: var(--at-ink2);
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  min-width: 20px;
+  margin-block: 4px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.berth-line [data-tone="soft"] {
+  color: var(--at-ink2);
+}
+
+.berth-line :is(.berth-line-text, .berth-line-icon)[data-tone="accent"] {
+  color: var(--at-coral);
+}
+
+.berth-line :is(.berth-line-text, .berth-line-icon)[data-tone="success"] {
+  color: var(--success);
+}
+
+/* On a text it stays the ink: this colour is hard to read at 13 px on a light theme. */
+.berth-line-icon[data-tone="warning"] {
+  color: var(--warning);
+}
+
+.berth-line :is(.berth-line-text, .berth-line-icon)[data-tone="error"] {
+  color: var(--danger-text);
+}
+
+.berth-line-badge[data-tone="accent"] {
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+}
+
+.berth-line-badge[data-tone="success"] {
+  --tone: var(--success);
+}
+
+.berth-line-badge[data-tone="warning"] {
+  --tone: var(--warning);
+}
+
+.berth-line-badge[data-tone="error"] {
+  --tone: var(--danger-text);
+}
+
+/* As Ledge's: 300 ms (`FLASH_MS`). */
+.berth-bar-widget[data-flash] .berth-line {
+  background: var(--at-wash);
+  transition: background 300ms;
+}

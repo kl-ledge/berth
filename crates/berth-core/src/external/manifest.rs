@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use super::live::MAX_NAMES;
 use super::path::is_plain_name;
 use super::program::Program;
+use super::text::is_shown;
 use super::values::{parse_settings, parse_short, SettingKind, SettingSpec};
 use super::BUILT_IN_KINDS;
 use crate::layout::{Allowed, Size, WidgetKind};
@@ -15,7 +16,7 @@ use crate::layout::{Allowed, Size, WidgetKind};
 pub const MANIFEST_MAX_BYTES: usize = 64 * 1024;
 
 /// The newest manifest format this build reads.
-const FORMAT: u64 = 4;
+const FORMAT: u64 = 5;
 
 /// The format that brought sizes in cells.
 const CELL_SIZES_FORMAT: u64 = 2;
@@ -26,6 +27,9 @@ const PAGE_FORMAT: u64 = 3;
 /// The format that brought programs, places, and the settings a program fills.
 const PROGRAM_FORMAT: u64 = 4;
 
+/// The format that brought a line in the top bar.
+const BAR_FORMAT: u64 = 5;
+
 /// What [`PAGE_FORMAT`] brought to a setting.
 const PAGE_FIELDS: [&str; 5] = ["help", "when", "slider", "step", "unit"];
 
@@ -34,6 +38,9 @@ const PROGRAM_TYPES: [&str; 4] = ["place", "info", "secret", "account"];
 
 /// Longest `note`, in characters.
 const MAX_NOTE: usize = 300;
+
+/// Longest `hint` of `bar`, in characters.
+const MAX_HINT: usize = 40;
 
 /// The sizes every format may name.
 const NAMED_SIZES: [&str; 3] = ["small", "wide", "large"];
@@ -61,6 +68,15 @@ pub struct Manifest {
     pub note: Option<String>,
     /// The program it runs, once allowed.
     pub program: Option<Program>,
+    /// What it says of its line in the top bar, if it gives one.
+    pub bar: Option<BarSpec>,
+}
+
+/// What a manifest says of the widget's line in the top bar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BarSpec {
+    /// What the line shows, in a few words.
+    pub hint: String,
 }
 
 /// Why a manifest is refused. `Display` is the French line shown.
@@ -115,8 +131,8 @@ pub enum ManifestError {
 ///
 /// # Errors
 /// The first problem found: unreadable, newer format, unsupported feature, field of a
-/// newer format, then `id`, `name`, `description`, `sizes`, `settings`, `note` and
-/// `program`.
+/// newer format, then `id`, `name`, `description`, `sizes`, `settings`, `note`,
+/// `program` and `bar`.
 pub fn parse_manifest(folder: &str, bytes: &[u8]) -> Result<Manifest, ManifestError> {
     parse(Some(folder), bytes)
 }
@@ -152,6 +168,7 @@ fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> 
         .map(|path| path.as_str().and_then(Program::parse))
         .map(|program| program.ok_or(ManifestError::Invalid("program")))
         .transpose()?;
+    let bar = fields.get("bar").map(parse_bar).transpose()?;
     check_filled(&settings, program.is_some())?;
     let optional = |field: &str| fields.get(field).and_then(Value::as_str).map(str::to_owned);
     Ok(Manifest {
@@ -165,7 +182,17 @@ fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> 
         settings,
         note,
         program,
+        bar,
     })
+}
+
+fn parse_bar(value: &Value) -> Result<BarSpec, ManifestError> {
+    let hint = value
+        .get("hint")
+        .and_then(|hint| parse_short(hint, MAX_HINT))
+        .filter(|hint| is_shown(hint));
+    let hint = hint.ok_or(ManifestError::Invalid("bar"))?;
+    Ok(BarSpec { hint })
 }
 
 fn read_object(bytes: &[u8]) -> Result<Map<String, Value>, ManifestError> {
@@ -190,9 +217,8 @@ fn parse_format(fields: &Map<String, Value>) -> Result<u64, ManifestError> {
 
 /// Refuses what a later Berth reads, whatever the format, rather than leaving it out.
 fn check_supported(fields: &Map<String, Value>) -> Result<(), ManifestError> {
-    let has = |field: &&str| fields.contains_key(*field);
-    if let Some(field) = ["web", "bar"].into_iter().find(has) {
-        return Err(ManifestError::Unsupported(field));
+    if fields.contains_key("web") {
+        return Err(ManifestError::Unsupported("web"));
     }
     Ok(())
 }
@@ -200,11 +226,15 @@ fn check_supported(fields: &Map<String, Value>) -> Result<(), ManifestError> {
 /// Refuses the fields of a format newer than `format`, so that the author sees it before the
 /// people whose Berth would leave them out.
 fn check_newer_fields(fields: &Map<String, Value>, format: u64) -> Result<(), ManifestError> {
-    if format < PROGRAM_FORMAT {
-        if let Some(field) = of_program_format(fields) {
+    let newer = [
+        (PROGRAM_FORMAT, of_program_format(fields)),
+        (BAR_FORMAT, fields.contains_key("bar").then_some("bar")),
+    ];
+    for (needed, field) in newer {
+        if let Some(field) = field.filter(|_| format < needed) {
             return Err(ManifestError::NeedsFormat {
                 field,
-                format: PROGRAM_FORMAT,
+                format: needed,
             });
         }
     }
@@ -359,7 +389,7 @@ fn is_named_size(value: &Value) -> bool {
 }
 
 /// `^M[MmLlHhVvCcSsQqTtAaZz0-9 .,-]+$`: path data only, so it is safe in an attribute.
-fn is_svg_path(path: &str) -> bool {
+pub(super) fn is_svg_path(path: &str) -> bool {
     path.strip_prefix('M').is_some_and(|rest| {
         !rest.is_empty()
             && rest

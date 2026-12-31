@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import fixture from "../../../../../../crates/berth-core/tests/fixtures/snapshot.json";
-import type { ExternalWidget } from "../../../lib/snapshot";
+import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
+import type { ExternalWidget } from "../../lib/snapshot";
 
 const invoke = vi.fn(() => Promise.resolve());
 vi.mock("@tauri-apps/api/core", () => ({ invoke: () => invoke() }));
@@ -104,4 +104,27 @@ test("the view gets the program's data, and may ask it for nothing", async () =>
   await act(async () => undefined);
   expect(posted).toHaveBeenLastCalledWith({ type: "reply", n: 1, error: "Un aperçu ne demande rien au programme." }, "*");
   expect(invoke).not.toHaveBeenCalled();
+});
+
+test("for the bar it asks the view for its line, never for a tile, and passes the line on", () => {
+  render(<PreviewHost />);
+  send({ ...show, size: "bar" });
+  const posted = vi.spyOn(view() as Window, "postMessage").mockImplementation(() => undefined);
+  send({ type: "ready" }, view());
+  expect(posted.mock.calls.map(([message]) => (message as unknown as { type: string }).type)).toEqual(["bar"]);
+  send({ type: "line", n: 1, json: "null" }, view());
+  expect(page.postMessage).toHaveBeenLastCalledWith({ type: "line", line: null }, window.location.origin);
+});
+
+test("a tile's view is not swapped for the bar's while it is still asked whether it answers", () => {
+  render(<PreviewHost />);
+  send(show);
+  const [frame] = frames();
+  const posted = vi.spyOn(view() as Window, "postMessage").mockImplementation(() => undefined);
+  send({ type: "ready" }, view());
+  send({ ...show, size: "bar", phase: "checking" });
+  expect(frames()).toEqual([frame]);
+  const types = posted.mock.calls.map(([message]) => (message as unknown as { type: string }).type);
+  expect(types).toContain("ping");
+  expect(types).not.toContain("bar");
 });

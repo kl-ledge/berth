@@ -6,6 +6,9 @@
 
 use std::collections::BTreeSet;
 use std::io;
+use std::sync::mpsc::{Receiver, Sender};
+use std::thread;
+use std::time::Duration;
 
 use berth_core::core::Found;
 use berth_core::external::live::Names;
@@ -16,17 +19,46 @@ use berth_shell::credentials;
 use tauri::{AppHandle, Manager};
 
 use super::program::{self, Programs, Renewed};
-use super::vault::{Store, Told};
+use super::vault::{refusal, Store, Told};
 use crate::app::{publish_snapshot_later, Shared};
-
-/// Shown when Windows refuses to keep or to delete something.
-const REFUSED: &str = "Windows n’a pas accepté cette modification. Réessayez.";
 
 /// Shown when the widget changed, or lost its agreement, while its page was open.
 const CHANGED: &str = "Ce widget a changé. Rouvrez sa page et réessayez.";
 
-/// Windows' Credential Manager.
-pub struct Windows;
+/// Between a change and its first check, then between two checks.
+const CHECK: Duration = Duration::from_secs(2);
+
+/// Windows' Credential Manager. Each change it takes is told, for [`check`].
+pub struct Windows(pub Sender<()>);
+
+/// Checks the changes that are told, on a thread of its own, for as long as Berth runs. Asks
+/// Windows nothing when there was none.
+pub(super) fn check(app: &AppHandle, changed: Receiver<()>) {
+    let app = app.clone();
+    thread::spawn(move || {
+        while changed.recv().is_ok() {
+            loop {
+                thread::sleep(CHECK);
+                // Those told meanwhile are checked with the others.
+                changed.try_iter().for_each(drop);
+                let checked = app.state::<Programs>().vault.check();
+                if checked.again + checked.lost > 0 {
+                    crate::log::line(&format!(
+                        "external widgets: credentials: Windows lost changes: {} made again, {} given up",
+                        checked.again, checked.lost
+                    ));
+                }
+                checked
+                    .changed
+                    .iter()
+                    .for_each(|kind| self::changed(&app, kind));
+                if !checked.more {
+                    break;
+                }
+            }
+        }
+    });
+}
 
 impl Store for Windows {
     fn read(&self, target: &str) -> io::Result<Option<(String, String)>> {
@@ -41,11 +73,16 @@ impl Store for Windows {
     }
 
     fn delete(&self, target: &str) -> io::Result<()> {
-        credentials::delete(target)
+        credentials::delete_now(target)
     }
 
     fn targets(&self, prefix: &str) -> io::Result<Vec<String>> {
         credentials::targets(prefix)
+    }
+
+    fn changed(&self) {
+        // The thread that checks lives as long as Berth.
+        let _ = self.0.send(());
     }
 }
 
@@ -73,7 +110,7 @@ fn account(app: &AppHandle, kind: &WidgetKind, setting: &str) -> Option<Vec<Acco
 /// Logs the refusal of Windows, without what it was about, and returns the line shown.
 fn refused(kind: &WidgetKind, e: &io::Error) -> String {
     crate::log::line(&format!("external widgets: {kind:?}: credentials: {e}"));
-    REFUSED.into()
+    refusal(e).into()
 }
 
 /// Finds what is there for each widget just `found` in the folders, even for one that declares
@@ -132,7 +169,7 @@ pub(super) fn publish(app: &AppHandle, kind: &WidgetKind) {
     }
 }
 
-/// After the person changed something: the snapshot, the open page and the program hear it.
+/// After a secret changed: the snapshot, the open page and the program hear it.
 fn changed(app: &AppHandle, kind: &WidgetKind) {
     publish(app, kind);
     program::show_accounts(app, kind);

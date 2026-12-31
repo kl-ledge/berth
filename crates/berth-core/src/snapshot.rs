@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::appearance::accent::{AccentChoice, AccentView};
 use crate::bar::{BarPanelView, MonitorBrightness, StatusView, TrayView};
 use crate::dock::{DockApps, DockScreens, DockView};
+use crate::external::bar::BarState;
 use crate::external::life::State;
 use crate::external::{Access, SettingSpec, Values};
 use crate::layout::{InstanceId, Size, WidgetKind};
@@ -178,6 +179,21 @@ pub struct SizeRange {
     pub max: Size,
 }
 
+/// An installed widget in the top bar.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalBar {
+    /// What its line shows, in a few words.
+    pub hint: String,
+    /// The line, or why there is none.
+    pub state: BarState,
+    /// How many times it asked for the eye.
+    pub flashes: u32,
+    /// How many times its view was loaded again with the same files: asked by the person, back
+    /// in the bar, or allowed again. The view's lines come with it.
+    pub attempt: u32,
+}
+
 /// One installed widget, or a folder that could not be read as one.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -218,6 +234,8 @@ pub struct ExternalView {
     pub keeps_secrets: bool,
     /// What its program does; `None` when it has none, and in error.
     pub program: Option<State>,
+    /// Its line in the top bar; `None` when it gives none, and in error.
+    pub bar: Option<ExternalBar>,
     /// The value of every setting, defaults filled in, for the settings page. A line of the
     /// program has none.
     pub values: Values,

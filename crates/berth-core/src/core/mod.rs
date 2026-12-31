@@ -24,6 +24,9 @@ mod dock_tests;
 #[cfg(test)]
 mod dock_visibility_tests;
 mod external;
+mod external_bar;
+#[cfg(test)]
+mod external_bar_tests;
 #[cfg(test)]
 mod external_tests;
 mod frames;
@@ -80,6 +83,7 @@ pub use crate::snapshot::ActiveApp;
 pub use bar::BarPlacement;
 pub use dock_layout::{DockPlacement, DockReveal};
 pub use external::{ExternalProgram, Found, Stood};
+pub use external_bar::BarError;
 pub use frames::{GalleryAnchor, TileFrame};
 pub use refresh::WeatherRequest;
 pub use resize::{Fit, ResizeTarget};
@@ -175,6 +179,8 @@ pub struct Core {
     external: Vec<Found>,
     /// The state of the programs that were started once; not stored.
     external_states: BTreeMap<WidgetKind, State>,
+    /// The lines the widgets gave the bar; not stored.
+    external_bars: BTreeMap<WidgetKind, external_bar::Kept>,
     /// The secrets and accounts that Windows keeps for each widget, by setting id: only that
     /// they are there. Not stored.
     external_filled: BTreeMap<WidgetKind, BTreeSet<String>>,
@@ -234,6 +240,7 @@ impl Core {
             update: UpdateView::Idle,
             external: Vec::new(),
             external_states: BTreeMap::new(),
+            external_bars: BTreeMap::new(),
             external_filled: BTreeMap::new(),
             releases: Vec::new(),
             whats_new_pending: None,

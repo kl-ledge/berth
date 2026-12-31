@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { SettingsPage } from "../../../lib/ipc";
-import type { SettingsView } from "../../../lib/snapshot";
+import type { Snapshot } from "../../../lib/snapshot";
 import { shownBarKinds } from "../summaries";
 import { PREVIEW, previewGeometry, zoneOf, type Rect, type Zone } from "./geometry";
 import "./preview.css";
@@ -20,12 +20,13 @@ const bare = (pct: number) => (pct === 100 ? "" : undefined);
 /**
  * The drawing of the screen at the top of the settings: bar, tiles, a window and the dock,
  * sized and faded by the current settings; each zone selects its page.
- * @param props - `settings` to draw, `page` on show (its zone is framed), `onSelect` called with a clicked zone's page.
+ * @param props - `snapshot`, whose settings are drawn, `page` on show (its zone is framed), `onSelect` called with a clicked zone's page.
  * @returns The preview.
  */
-export function ScreenPreview(props: { settings: SettingsView; page: SettingsPage; onSelect: (page: SettingsPage) => void }) {
-  const { settings, page, onSelect } = props;
-  const g = previewGeometry(settings, shownBarKinds(settings.barWidgets));
+export function ScreenPreview(props: { snapshot: Snapshot; page: SettingsPage; onSelect: (page: SettingsPage) => void }) {
+  const { snapshot, page, onSelect } = props;
+  const { settings } = snapshot;
+  const g = previewGeometry(settings, shownBarKinds(snapshot));
   const { worn } = settings;
   const current = zoneOf(page);
   return (

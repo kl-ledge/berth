@@ -113,12 +113,14 @@ fn berth_writes_one_line_per_message() {
     let sent = [
         start(&settings, &Secrets::new(), r"C:\données"),
         super::settings(&settings, &Secrets::new()),
-        action(7, "image", &json!({ "n": 1 })),
+        action(7, "image", &json!({ "n": 1 }), Origin::Tile),
+        action(8, "relancer", &Value::Null, Origin::Bar),
     ];
     let expected = [
         json!({ "type": "start", "settings": { "titre": "a\nb" }, "secrets": {}, "dataDir": r"C:\données" }),
         json!({ "type": "settings", "settings": { "titre": "a\nb" }, "secrets": {} }),
         json!({ "type": "action", "id": 7, "name": "image", "payload": { "n": 1 }, "from": "tile" }),
+        json!({ "type": "action", "id": 8, "name": "relancer", "payload": null, "from": "bar" }),
     ];
     for (line, expected) in sent.into_iter().zip(expected) {
         let line = line.into_inner();
@@ -226,7 +228,10 @@ fn secrets_are_in_start_and_settings_alone() {
     assert_eq!(start["settings"], json!({ "cle": true }));
     let changed = read(super::settings(&settings, &secrets));
     assert_eq!(changed["secrets"], json!({ "cle": "s3cret" }));
-    assert_eq!(read(action(1, "a", &json!(null)))["secrets"], json!(null));
+    assert_eq!(
+        read(action(1, "a", &json!(null), Origin::Tile))["secrets"],
+        json!(null)
+    );
     let typed: Typed = serde_json::from_value(json!({ "password": "s3cret" })).unwrap();
     assert_eq!(
         read(sign_in(8, "compte", &typed)),

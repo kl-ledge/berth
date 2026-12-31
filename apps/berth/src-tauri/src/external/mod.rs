@@ -2,7 +2,7 @@
 //! files to the sandboxed frame that runs their view ([`serve`]), checking the gestures that
 //! view announces ([`gesture`]) and ending it when it is stuck ([`stop`]), installing and
 //! removing them ([`install`]), and running the program of one the person allowed
-//! ([`program`]). See ADR 0022.
+//! ([`program`]), and running the views of those in the top bar ([`bar_host`]). See ADR 0022.
 //!
 //! The disk is never read under the core lock nor on the main thread, and nothing is
 //! published without a change. A folder may be on a drive that does not answer: [`watch`]
@@ -17,6 +17,7 @@ use tauri::{AppHandle, Manager, UriSchemeResponder};
 use crate::app::{self, publish_snapshot_later, Shared};
 
 mod archive;
+pub mod bar_host;
 mod folders;
 pub mod gesture;
 pub mod install;
@@ -47,6 +48,7 @@ static LAST: Mutex<watch::Last> = Mutex::new(watch::Last::new());
 pub fn start(app: &AppHandle) {
     app.manage(limit::Limits::default());
     app.manage(gesture::RightPress::default());
+    app.manage(bar_host::BarHost::default());
     program::start(app);
     let (first, app) = (app.clone(), app.clone());
     let (tell, leftovers) = mpsc::channel();

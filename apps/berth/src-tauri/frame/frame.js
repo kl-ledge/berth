@@ -53,11 +53,28 @@ async function draw({ size, cols, rows, width, height, now, settings, data, toke
   }
 }
 
+/**
+ * Asks the view for its line in the top bar, and hands it over as text: what cannot be written as
+ * JSON could not be posted either. Nothing at all becomes `false`, which Berth refuses, since
+ * `null` means « nothing to show ».
+ */
+async function line({ n, now, settings, data }) {
+  try {
+    const { bar } = await view;
+    if (typeof bar !== "function") return post({ type: "bad", n, why: "noBar" });
+    post({ type: "line", n, json: JSON.stringify(await bar({ now, settings, data })) ?? "false" });
+  } catch (error) {
+    console.error(error);
+    post({ type: "bad", n, why: "threw" });
+  }
+}
+
 addEventListener("message", (event) => {
   if (event.source !== parent) return;
   if (event.data.type === "ping") post({ type: "pong", n: event.data.n });
   if (event.data.type === "reply") settle(event.data);
   if (event.data.type === "render") void draw(event.data);
+  if (event.data.type === "bar") void line(event.data);
 });
 const press = (event) => post({ type: "press", button: event.button });
 addEventListener("mousedown", (event) => {

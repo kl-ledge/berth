@@ -19,7 +19,7 @@ use berth_core::external::life::{Effect, Event, Life, State};
 use berth_core::external::live::LiveView;
 use berth_core::external::pace::Pace;
 use berth_core::external::secret::{Secrets, Typed};
-use berth_core::external::wire::{self, Unlogged};
+use berth_core::external::wire::{self, Origin, Unlogged};
 use berth_core::external::{Access, Values};
 use berth_core::layout::WidgetKind;
 use serde_json::Value;
@@ -54,13 +54,16 @@ pub enum Msg {
         /// The line that says that its launcher is not installed, when that is why.
         missing: Option<&'static str>,
     },
-    /// A tile asks a program for something.
+    /// The person asks a program for something, in a tile or in the bar.
     Action {
         kind: WidgetKind,
+        from: Origin,
         name: String,
         payload: Value,
         asker: Asker,
     },
+    /// Adds a line of Berth's own to the log of a widget, with a program or not.
+    Note(WidgetKind, String),
     /// The person signs in to an account of a widget.
     SignIn {
         kind: WidgetKind,
@@ -97,7 +100,7 @@ pub trait World: Send + 'static {
     /// Tells the views how the program of `kind` is.
     fn publish_state(&self, kind: &WidgetKind, state: State);
     /// Gives the views its data.
-    fn publish_data(&self, kind: &WidgetKind, data: Value);
+    fn publish_data(&self, kind: &WidgetKind, revision: u32, data: Value);
     /// Forgets the data it gave.
     fn forget_data(&self, kind: &WidgetKind);
     /// The secrets kept for `settings`, `None` when Windows refuses. Asked on the machine's
@@ -148,6 +151,8 @@ struct One {
     revision: Option<u32>,
     access: Access,
     values: Values,
+    /// Whether what it gives is of files that changed: the next program is not started yet.
+    former: bool,
     /// How many ask that it does not run, and who waits for it to be gone.
     holds: u32,
     waiting: Vec<Sender<()>>,
@@ -172,6 +177,7 @@ impl One {
             revision: None,
             access: Access::default(),
             values: Values::new(),
+            former: false,
             holds: 0,
             waiting: Vec::new(),
         }
@@ -257,10 +263,10 @@ impl One {
     }
 
     /// The data that goes to the tiles at `now`, if any. What comes too fast waits, and only the
-    /// last is kept; what came before the agreement was withdrawn is dropped with it.
+    /// last is kept; what came before the agreement was withdrawn, or the files changed, is dropped.
     fn data(&mut self, now: Instant) -> Option<Value> {
         let mut data = locked(&self.talk.data);
-        if !self.allowed {
+        if !self.allowed || self.former {
             *data = None;
         }
         if self.pace.closed_until(now).is_some() {
@@ -396,10 +402,17 @@ impl<W: World> Machine<W> {
             }
             Msg::Action {
                 kind,
+                from,
                 name,
                 payload,
                 asker,
-            } => self.ask(&kind, asker, None, |id| wire::action(id, &name, &payload)),
+            } => self.ask(&kind, asker, None, |id| {
+                wire::action(id, &name, &payload, from)
+            }),
+            Msg::Note(kind, line) => {
+                let talk = self.one(&kind).talk.clone();
+                thread::spawn(move || talk.note(&line));
+            }
             Msg::SignIn {
                 kind,
                 setting,
@@ -562,9 +575,19 @@ impl<W: World> Machine<W> {
         let Some(one) = self.ones.get_mut(kind) else {
             return;
         };
+        // Before the next program starts, maybe at once.
+        if event == Event::FilesChanged {
+            one.former = true;
+            one.pace = Pace::default();
+            self.world.forget_data(kind);
+        }
         for effect in one.life.on(event, Instant::now()) {
             match effect {
                 Effect::Start(run) => {
+                    // The former one is gone, and all it wrote was read.
+                    if std::mem::take(&mut one.former) {
+                        *locked(&one.talk.data) = None;
+                    }
                     one.gate = Arc::default();
                     let places = self.world.places(kind);
                     let job = Job {
@@ -618,8 +641,8 @@ impl<W: World> Machine<W> {
             }
             locked(&one.talk.sign_ins).retain(|_, one| now < one.until);
             one.renew(&self.world, kind, false);
-            if let Some(data) = one.data(now) {
-                self.world.publish_data(kind, data);
+            if let Some((revision, data)) = one.revision.zip(one.data(now)) {
+                self.world.publish_data(kind, revision, data);
             }
             if let Some(live) = one.live(now) {
                 self.world.publish_live(kind, live);

@@ -40,6 +40,7 @@ pub fn create(app: &AppHandle, label: &str, monitor: &MonitorId) -> tauri::Resul
     );
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
         .general_autofill_enabled(false)
+        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
         .title("Berth")
         .owner(&owner)?
         .transparent(true)
@@ -79,6 +80,7 @@ pub(crate) fn owner(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         WebviewUrl::App("index.html?view=none".into()),
     )
     .general_autofill_enabled(false)
+    .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
     .title("Berth")
     .decorations(false)
     .skip_taskbar(true)

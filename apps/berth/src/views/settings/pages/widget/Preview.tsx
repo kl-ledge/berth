@@ -1,32 +1,16 @@
-import {
-  renderSize,
-  sizeLabel,
-  Tile,
-  tileDimensions,
-  WidgetActionsContext,
-  widgetSizeOf,
-  type TileSize,
-  type WidgetActions,
-  type WidgetManifest,
-} from "@berth/widgets";
+import { renderSize, sizeLabel, Tile, tileDimensions, WidgetActionsContext, widgetSizeOf, type TileSize, type WidgetManifest } from "@berth/widgets";
 import { useState } from "react";
 import type { ExternalWidget, Snapshot } from "../../../../lib/snapshot";
 import { sizesOf } from "../../../../lib/manifests";
 import { useNow } from "../../../../lib/useNow";
 import { WidgetBoundary } from "../../../widget/WidgetBoundary";
+import { ACTIONS, BarPreview } from "./BarPreview";
+import { InstalledBar } from "./InstalledBar";
 import { InstalledPreview } from "../../preview/InstalledPreview";
 import { useWindowShown } from "../../preview/useWindowShown";
 
 /** The room of the tile, in logical px (docs/mockups/berth-widget-page.html). */
 const ROOM = { width: 560, height: 330 };
-
-/** The previewed widget asks for nothing. */
-const ACTIONS: WidgetActions = {
-  openWidgetSettings: () => undefined,
-  mediaCommand: () => undefined,
-  mediaArt: () => Promise.resolve(null),
-  send: () => Promise.resolve(null),
-};
 
 /** Runs the manifest's `select` and renders its component, so that both fall under the boundary. */
 function Own({ manifest, snapshot, size, now }: { manifest: WidgetManifest; snapshot: Snapshot; size: TileSize; now: Date }) {
@@ -47,15 +31,17 @@ export interface PreviewProps {
 
 /**
  * What a tile of the widget looks like now, in the size chosen under it, scaled down when it is
- * larger than the stage. Nothing in it can be used, and nothing runs while the window is hidden.
+ * larger than the stage; or its line in the top bar. Nothing in it can be used, and nothing runs while the window is hidden.
  * @param props - See {@link PreviewProps}.
  */
 export function Preview({ manifest, external, snapshot, onAllow }: PreviewProps) {
   const now = useNow();
   const onScreen = useWindowShown();
   const sizes = sizesOf(snapshot, manifest);
-  const [chosen, setChosen] = useState<TileSize | undefined>(undefined);
-  const size = chosen !== undefined && sizes.includes(chosen) ? chosen : sizes[0];
+  const [chosen, setChosen] = useState<TileSize | "bar" | undefined>(undefined);
+  const hasBar = manifest.Bar !== undefined;
+  const bar = chosen === "bar" && hasBar;
+  const size = chosen !== undefined && chosen !== "bar" && sizes.includes(chosen) ? chosen : sizes[0];
   if (size === undefined) return null;
   const { width, height } = tileDimensions(size);
   const zoom = Math.min(1, ROOM.width / width, ROOM.height / height);
@@ -63,7 +49,11 @@ export function Preview({ manifest, external, snapshot, onAllow }: PreviewProps)
   return (
     <div>
       <div className="berth-wp-stage">
-        {external ? (
+        {bar && external ? (
+          <InstalledBar widget={external} snapshot={snapshot} now={now} />
+        ) : bar ? (
+          onScreen && <BarPreview manifest={manifest} snapshot={snapshot} now={now} />
+        ) : external ? (
           <InstalledPreview widget={external} size={size} now={now} zoom={zoom} onAllow={onAllow} />
         ) : (
           <div role="group" aria-label={`Aperçu de ${manifest.name}`}>
@@ -86,10 +76,15 @@ export function Preview({ manifest, external, snapshot, onAllow }: PreviewProps)
         <span className="berth-row-desc">{range ? `Aperçu · de ${sizeLabel(range.min)} à ${sizeLabel(range.max)}` : "Aperçu"}</span>
         <div className="berth-seg" role="group" aria-label="Taille de l’aperçu">
           {sizes.map((offered) => (
-            <button key={offered} type="button" aria-pressed={offered === size} onClick={() => setChosen(offered)}>
+            <button key={offered} type="button" aria-pressed={!bar && offered === size} onClick={() => setChosen(offered)}>
               {sizeLabel(offered)}
             </button>
           ))}
+          {hasBar && (
+            <button type="button" aria-pressed={bar} onClick={() => setChosen("bar")}>
+              Barre
+            </button>
+          )}
         </div>
       </div>
     </div>

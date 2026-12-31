@@ -50,7 +50,8 @@
     },
     "barWidgets": [
       "music",
-      "network"
+      "network",
+      "countdown"
     ],
     "fileManager": {
       "kind": "explorer"
@@ -334,6 +335,40 @@
       "replaced": false,
       "keepsSecrets": false,
       "program": null,
+      "bar": {
+        "hint": "Les jours qui restent",
+        "state": {
+          "kind": "shown",
+          "line": {
+            "parts": [
+              {
+                "icon": "M4 4h16v16H4z",
+                "tone": "accent"
+              },
+              {
+                "text": "J-12",
+                "tone": "normal",
+                "strong": true,
+                "shrink": false
+              },
+              {
+                "text": "Vacances",
+                "tone": "soft",
+                "strong": false,
+                "shrink": true
+              },
+              {
+                "badge": "2",
+                "tone": "warning"
+              }
+            ],
+            "title": "Vacances dans 12 jours",
+            "menu": []
+          }
+        },
+        "flashes": 0,
+        "attempt": 0
+      },
       "values": {
         "day": "2027-02-13",
         "holidays": false,
@@ -371,6 +406,7 @@
       "replaced": false,
       "keepsSecrets": false,
       "program": null,
+      "bar": null,
       "values": {},
       "given": {},
       "error": "widget.json n’est pas lisible.",

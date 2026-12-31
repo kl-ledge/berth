@@ -15,6 +15,7 @@ vi.mock("../controls/Switch", async (importOriginal) => {
 });
 
 import { BarWidgetsGroup } from "../pages/BarWidgetsGroup";
+import { settingsWith, snapshot } from "../testing";
 
 afterEach(cleanup);
 
@@ -32,7 +33,7 @@ function ruleBody(css: string, selector: string): string | undefined {
 }
 
 test("the bar widgets page renders the shared switch button, one per widget", () => {
-  render(<BarWidgetsGroup chosen={["clock"]} />);
+  render(<BarWidgetsGroup snapshot={{ ...snapshot, settings: settingsWith({ barWidgets: ["clock"] }) }} />);
   const switches = screen.getAllByRole("switch");
   expect(switches.length).toBeGreaterThan(0);
   for (const s of switches) expect(s.closest("[data-shared='switch-button']")).not.toBeNull();

@@ -1,18 +1,18 @@
-import { barManifests } from "@berth/widgets";
 import type { SettingsPage } from "../../lib/ipc";
+import { barManifestsIn } from "../../lib/manifests";
 import type { Snapshot } from "../../lib/snapshot";
 import { transparencySummary } from "./pages/Transparency";
 
 const THEMES = { auto: "Auto", light: "Clair", dark: "Sombre" } as const;
 
 /**
- * The settings' bar widgets that have a bar view.
- * @param chosen - The settings' `barWidgets`, in bar order.
- * @returns Those among them that the bar can show, in the same order.
+ * The widgets chosen for the bar that have a bar view, Berth's or installed without error.
+ * @param snapshot - The state.
+ * @returns Their kinds, in bar order.
  */
-export function shownBarKinds(chosen: readonly string[]): string[] {
-  const offered = barManifests().map((manifest) => manifest.kind as string);
-  return chosen.filter((kind) => offered.includes(kind));
+export function shownBarKinds(snapshot: Snapshot): string[] {
+  const offered = barManifestsIn(snapshot).map((manifest) => manifest.kind as string);
+  return snapshot.settings.barWidgets.filter((kind) => offered.includes(kind));
 }
 
 /**
@@ -27,7 +27,7 @@ export function partSummary(page: SettingsPage, snapshot: Snapshot): string {
     case "appearance":
       return `${THEMES[s.theme]} · ${transparencySummary(s.transparency)}`;
     case "topbar": {
-      const n = shownBarKinds(s.barWidgets).length;
+      const n = shownBarKinds(snapshot).length;
       return `${s.barPct} % · ${n === 0 ? "aucun widget" : n === 1 ? "1 widget" : `${n} widgets`}`;
     }
     case "dock":

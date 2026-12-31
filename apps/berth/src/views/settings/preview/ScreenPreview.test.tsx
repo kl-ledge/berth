@@ -2,12 +2,12 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ScreenPreview } from "./ScreenPreview";
-import { settingsWith } from "../testing";
+import { settingsWith, snapshot } from "../testing";
 
 afterEach(cleanup);
 
 function draw(changes = {}, page: Parameters<typeof ScreenPreview>[0]["page"] = "general", onSelect = vi.fn()) {
-  return render(<ScreenPreview settings={settingsWith(changes)} page={page} onSelect={onSelect} />).container;
+  return render(<ScreenPreview snapshot={{ ...snapshot, settings: settingsWith(changes) }} page={page} onSelect={onSelect} />).container;
 }
 
 test("the drawing follows the settings", () => {
@@ -20,7 +20,7 @@ test("the drawing follows the settings", () => {
   expect(draw({ dockHide: "always" }).querySelector(".berth-pv-dock")?.getAttribute("data-hidden")).toBe("true");
   cleanup();
   const f = draw();
-  expect(f.querySelectorAll(".berth-pv-chip")).toHaveLength(2);
+  expect(f.querySelectorAll(".berth-pv-chip")).toHaveLength(3);
 });
 
 test("a zone opens its part", () => {

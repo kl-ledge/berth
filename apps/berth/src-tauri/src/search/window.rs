@@ -52,6 +52,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let url = WebviewUrl::App(url.into());
     let window = WebviewWindowBuilder::new(app, SEARCH_LABEL, url)
         .general_autofill_enabled(false)
+        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
         .title("Berth")
         .transparent(true)
         .decorations(false)
