@@ -33,6 +33,9 @@ mod intents;
 mod lol;
 mod mercedes;
 mod refresh;
+mod resize;
+#[cfg(test)]
+mod resize_tests;
 #[cfg(test)]
 mod scale_tests;
 #[cfg(test)]
@@ -78,6 +81,7 @@ pub use dock_layout::{DockPlacement, DockReveal};
 pub use external::Found;
 pub use frames::{GalleryAnchor, TileFrame};
 pub use refresh::WeatherRequest;
+pub use resize::{Fit, ResizeTarget};
 
 /// Largest serialized size of one widget's data, in bytes.
 pub const WIDGET_DATA_MAX: usize = 64 * 1024;

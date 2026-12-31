@@ -7,16 +7,16 @@ use super::tests::{cell, cell_of, core_with, mid, monitor};
 use super::*;
 use crate::external::parse_manifest;
 
-fn size(cols: u16, rows: u16) -> Size {
+pub(super) fn size(cols: u16, rows: u16) -> Size {
     Size::new(cols, rows).unwrap()
 }
 
-fn demo() -> WidgetKind {
+pub(super) fn demo() -> WidgetKind {
     WidgetKind::from_static("demo")
 }
 
 /// The widget « demo », allowing `sizes`.
-fn widget(sizes: Value) -> Vec<Found> {
+pub(super) fn widget(sizes: Value) -> Vec<Found> {
     let manifest = json!({
         "format": 2, "id": "demo", "name": "Demo", "description": "D.", "sizes": sizes
     });
@@ -27,27 +27,27 @@ fn widget(sizes: Value) -> Vec<Found> {
     }]
 }
 
-fn free() -> Value {
+pub(super) fn free() -> Value {
     json!({ "min": "1x1", "max": "8x8" })
 }
 
 /// A screen whose grid is `cols` by `rows` at 100 %, above the dock's 68 px strip.
-fn screen(id: &str, cols: i32, rows: i32, primary: bool) -> MonitorInfo {
+pub(super) fn screen(id: &str, cols: i32, rows: i32, primary: bool) -> MonitorInfo {
     monitor(id, 48 + 156 * cols, 24 + 164 * rows + 68, 1.0, primary)
 }
 
-fn core_on(cols: i32, rows: i32, sizes: Value) -> Core {
+pub(super) fn core_on(cols: i32, rows: i32, sizes: Value) -> Core {
     let mut c = core_with(vec![screen("a", cols, rows, true)]);
     c.set_external(widget(sizes));
     c
 }
 
-fn shown_size(c: &Core, id: InstanceId) -> Option<Size> {
+pub(super) fn shown_size(c: &Core, id: InstanceId) -> Option<Size> {
     let placed = c.placed();
     placed.iter().find(|p| p.instance.id == id).map(|p| p.size)
 }
 
-fn stored(c: &Core, id: InstanceId) -> Size {
+pub(super) fn stored(c: &Core, id: InstanceId) -> Size {
     let instances = &c.settings().instances;
     instances.iter().find(|i| i.id == id).unwrap().size
 }
@@ -103,7 +103,7 @@ fn a_size_the_widget_does_not_allow_is_refused() {
 }
 
 /// A 4×4 tile on a screen of 6 by 3 cells, where it is shown 4×3.
-fn reduced() -> (Core, InstanceId) {
+pub(super) fn reduced() -> (Core, InstanceId) {
     let mut c = core_on(6, 4, free());
     let id = c.add(demo(), size(4, 4), None).unwrap();
     c.set_monitors(vec![screen("a", 6, 3, true)]);
