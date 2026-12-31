@@ -42,6 +42,8 @@ mod click_through;
 #[cfg(windows)]
 mod clipboard;
 #[cfg(windows)]
+mod cloak;
+#[cfg(windows)]
 mod clock;
 #[cfg(windows)]
 mod com;
@@ -179,6 +181,8 @@ pub use brightness::{BrightnessReading, BrightnessWorker};
 pub use click_through::set_click_through;
 #[cfg(windows)]
 pub use clipboard::set_clipboard_text;
+#[cfg(windows)]
+pub use cloak::set_cloaked;
 #[cfg(windows)]
 pub use clock::{local_time_of_day, local_weekday};
 #[cfg(windows)]

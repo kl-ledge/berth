@@ -115,6 +115,16 @@ pub async fn window_ready(window: tauri::WebviewWindow) {
     });
 }
 
+/// The calling window's view has painted since it heard `berth://window-shown`: the user may
+/// see the window.
+#[tauri::command]
+pub async fn window_painted(window: tauri::WebviewWindow) {
+    let label = window.label().to_owned();
+    windows::later(window.app_handle(), "window painted", move |app| {
+        windows::view_painted(app, &label);
+    });
+}
+
 /// Looks for a newer Berth now and downloads it; returns at once, the snapshot's update
 /// state tells the rest. Does nothing while a check runs or once an update is ready.
 #[tauri::command]

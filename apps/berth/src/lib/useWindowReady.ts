@@ -1,5 +1,9 @@
-import { useEffect, useRef } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { useEffect, useRef, useState } from "react";
 import { intents } from "./ipc";
+
+/** Event by which Rust says this window is on screen, still unseen by the user: it may paint. */
+export const WINDOW_SHOWN_EVENT = "berth://window-shown";
 
 /** The weights of Geist the windows are written in. */
 const FONTS = ["400 1em Geist", "500 1em Geist", "600 1em Geist"];
@@ -10,12 +14,38 @@ const FONTS = ["400 1em Geist", "500 1em Geist", "600 1em Geist"];
  * then, so nothing here waits for an animation frame: a hidden window gets none. The font is
  * asked for by name, since `document.fonts.ready` may settle before a hidden page needs any;
  * one that fails to load does not hold the window back.
+ *
+ * Rust then shows the window without the user seeing it and says so ({@link WINDOW_SHOWN_EVENT}):
+ * the second animation frame after that means the first one was drawn, and the hook tells Rust.
  * @param drawn - Whether the page has all it draws; a failed answer counts as one.
  * @param listening - Whether the page's listeners are in place.
  */
 export function useWindowReady(drawn: boolean, listening: boolean): void {
   const said = useRef(false);
-  const ready = drawn && listening;
+  const [hearing, setHearing] = useState(false);
+  useEffect(() => {
+    const unlisten = listen(WINDOW_SHOWN_EVENT, () => {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          intents.windowPainted().catch((error: unknown) => console.error("window-ready: telling it is painted failed", error));
+        }),
+      );
+    });
+    unlisten.then(
+      () => setHearing(true),
+      (error: unknown) => {
+        console.error("window-ready: listening failed", error);
+        // Rust shows the window without the answer after its own delay.
+        setHearing(true);
+      },
+    );
+    return () =>
+      void unlisten.then(
+        (stop) => stop(),
+        () => undefined,
+      );
+  }, []);
+  const ready = drawn && listening && hearing;
   useEffect(() => {
     if (!ready || said.current) return;
     let live = true;

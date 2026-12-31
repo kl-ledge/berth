@@ -216,7 +216,7 @@ fn traits(hwnd: HWND) -> WindowTraits {
 
 /// Whether DWM cloaks `hwnd` (any reason: the application, the shell, its parent).
 /// Source: <https://learn.microsoft.com/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute>
-fn is_cloaked(hwnd: HWND) -> bool {
+pub(crate) fn is_cloaked(hwnd: HWND) -> bool {
     let mut cloaked = 0u32;
     // SAFETY: `cloaked` is a writable u32, the size DWMWA_CLOAKED fills.
     let read = unsafe {

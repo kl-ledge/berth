@@ -97,7 +97,7 @@ pub(crate) fn open_whats_new(app: &AppHandle, view: &WhatsNewView) -> bool {
     match app.get_webview_window(WHATS_NEW_LABEL) {
         Some(window) => {
             if OPENING.with_borrow(|o| o.path != path) {
-                let _ = window.hide();
+                super::conceal(&window);
                 load(&window, path);
             }
         }
@@ -127,20 +127,28 @@ pub(super) fn whats_new_ready(app: &AppHandle) {
     perform(app, act);
 }
 
+/// The view has painted. Main thread only.
+pub(super) fn whats_new_painted(app: &AppHandle) {
+    let act = OPENING.with_borrow_mut(|o| o.reveal.painted());
+    perform(app, act);
+}
+
 /// Does what [`Reveal`] decided.
 fn perform(app: &AppHandle, act: Act<Infallible>) {
-    let Act::Show { late, .. } = act else {
-        return;
-    };
     let Some(window) = app.get_webview_window(WHATS_NEW_LABEL) else {
         return;
     };
-    if late {
-        crate::log::line("whats new window: its view is not ready, shown anyway");
+    match act {
+        Act::Paint { .. } => super::show_cloaked(&window),
+        Act::Show { late, .. } => {
+            if late {
+                crate::log::line("whats new window: its view is not ready, shown anyway");
+            }
+            super::show_focused(&window);
+        }
+        Act::SendAndShow(never) | Act::Send(never) => match never {},
+        Act::Nothing => {}
     }
-    let _ = window.unminimize();
-    let _ = window.show();
-    let _ = window.set_focus();
 }
 
 /// Loads `path` in the window, whose view is no longer ready.
@@ -192,7 +200,7 @@ fn create_whats_new(app: &AppHandle, path: &str) -> tauri::Result<()> {
 /// keeps playing in it; the next opening loads its view again. Main thread only.
 pub(crate) fn hide_whats_new(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(WHATS_NEW_LABEL) {
-        let _ = window.hide();
+        super::conceal(&window);
         load(&window, whats_new_blank_path());
     }
 }
@@ -241,12 +249,11 @@ mod tests {
         o.load(whats_new_blank_path());
         o.load("notes".into());
         assert_eq!(o.reveal.ask(None, 0), Act::Nothing);
-        let shown = Act::Show {
+        let paint = Act::Paint {
             jump: None,
             first: true,
-            late: false,
         };
-        assert_eq!(o.reveal.ready(), shown);
+        assert_eq!(o.reveal.ready(), paint);
     }
 
     #[test]

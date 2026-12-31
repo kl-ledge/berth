@@ -19,7 +19,7 @@ use tauri::{
 
 use crate::surface;
 
-use super::reveal::{self, Act, Reveal};
+use super::reveal::{now_ms, Act, Reveal, READY_TIMEOUT};
 use super::{after, later};
 use place::{first_placement, settings_min_size, settings_size};
 
@@ -146,11 +146,11 @@ pub fn open_settings(app: &AppHandle, jump: Option<SettingsJump>) {
     if !prepare_settings(app) {
         return;
     }
-    let act = REVEAL.with_borrow_mut(|r| r.ask(jump, reveal::now_ms()));
+    let act = REVEAL.with_borrow_mut(|r| r.ask(jump, now_ms()));
     perform(app, act);
     if REVEAL.with_borrow(|r| r.deadline().is_some()) {
-        after(app, "settings window", reveal::READY_TIMEOUT, |app| {
-            let act = REVEAL.with_borrow_mut(|r| r.tick(reveal::now_ms()));
+        after(app, "settings window", READY_TIMEOUT, |app| {
+            let act = REVEAL.with_borrow_mut(|r| r.tick(now_ms()));
             perform(app, act);
         });
     }
@@ -159,6 +159,12 @@ pub fn open_settings(app: &AppHandle, jump: Option<SettingsJump>) {
 /// The view has drawn and listens for its pages. Main thread only.
 pub(super) fn settings_ready(app: &AppHandle) {
     let act = REVEAL.with_borrow_mut(Reveal::ready);
+    perform(app, act);
+}
+
+/// The view has painted. Main thread only.
+pub(super) fn settings_painted(app: &AppHandle) {
+    let act = REVEAL.with_borrow_mut(Reveal::painted);
     perform(app, act);
 }
 
@@ -186,27 +192,38 @@ fn perform(app: &AppHandle, act: Act<SettingsJump>) {
         return;
     };
     match act {
-        Act::Show { jump, first, late } => {
-            if late {
-                crate::log::line("settings window: its view is not ready, shown anyway");
-            }
+        Act::Paint { jump, first } => {
             if first {
-                if let Err(e) = place_first(&window) {
-                    crate::log::line(&format!("settings window: {e}"));
-                }
+                place_first(&window);
             }
             if let Some(jump) = jump {
                 send(&window, jump);
             }
-            let _ = window.unminimize();
-            let _ = window.show();
-            let _ = window.set_focus();
-            // Berth's own windows raise no window-list event: the dock lists it now.
-            crate::dock::running::refresh(app);
+            super::show_cloaked(&window);
+        }
+        Act::Show { first, late } => {
+            if late {
+                crate::log::line("settings window: its view is not ready, shown anyway");
+            }
+            if first {
+                place_first(&window);
+            }
+            reveal(app, &window);
+        }
+        Act::SendAndShow(jump) => {
+            send(&window, jump);
+            reveal(app, &window);
         }
         Act::Send(jump) => send(&window, jump),
         Act::Nothing => {}
     }
+}
+
+/// Shows the window to the user.
+fn reveal(app: &AppHandle, window: &WebviewWindow) {
+    super::show_focused(window);
+    // Berth's own windows raise no window-list event: the dock lists it now.
+    crate::dock::running::refresh(app);
 }
 
 /// Sends `jump` to the view, on [`SETTINGS_PAGE_EVENT`].
@@ -219,14 +236,19 @@ fn send(window: &WebviewWindow, jump: SettingsJump) {
 /// Lays the window out for the primary screen as it is now: it may have changed since the
 /// window was created. The minimum first, which would hold back a smaller size; then the
 /// whole rectangle by [`super::place`], which holds through a change of scale.
-fn place_first(window: &WebviewWindow) -> tauri::Result<()> {
+fn place_first(window: &WebviewWindow) {
     let Some(screen) = berth_shell::monitors().into_iter().find(|m| m.primary) else {
-        return Ok(());
+        return;
     };
     let at = first_placement(screen.work, screen.dpi_scale);
-    window.set_min_size(Some(LogicalSize::new(at.min.0, at.min.1)))?;
-    super::place(super::native_handle(window)?, at.rect);
-    Ok(())
+    let min = LogicalSize::new(at.min.0, at.min.1);
+    let placed = window
+        .set_min_size(Some(min))
+        .and_then(|()| super::native_handle(window))
+        .map(|handle| super::place(handle, at.rect));
+    if let Err(e) = placed {
+        crate::log::line(&format!("settings window: {e}"));
+    }
 }
 
 /// Creates the settings window, hidden, on Appearance: the page asked for is sent once its

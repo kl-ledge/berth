@@ -10,6 +10,7 @@
     "allow-popup-glass",
     "allow-close-whats-new",
     "allow-window-ready",
+    "allow-window-painted",
     "core:window:allow-start-dragging"
   ]
 }
