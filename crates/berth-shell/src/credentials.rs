@@ -7,9 +7,10 @@
 //! 2026-12-31, once in 384 runs of `round_trip` with six processes at a time. Worse, a deleted
 //! credential may come back after it was seen gone, when another process changes others at that
 //! moment: with two at a time, 30 runs of these tests, all green, left 5 credentials; with six,
-//! 24 runs left 10; with one, 25 runs left none. The cause is not known; a write may be lost the
-//! same way, which was not measured. No wait here covers that: whoever needs it looks again
-//! later, as the widgets' vault of the app does.
+//! 24 runs left 10. With one, 25 runs left none, but a run of the whole suite, one test program
+//! after the other, left 2: it can happen without a second Berth. The cause is not known; a
+//! write may be lost the same way, which was not measured. No wait here covers that: whoever
+//! needs it looks again later, as the widgets' vault of the app does.
 //!
 //! [`write`] and [`delete`] return only once the change is read back, a second later at most:
 //! never on the main thread. [`write_as`] and [`delete_now`] do not wait: their caller sees to
@@ -207,12 +208,18 @@ pub fn delete_now(target: &str) -> io::Result<()> {
 mod tests {
     use super::*;
 
-    /// Deletes the credential when dropped, so a failed assertion leaves nothing behind.
-    struct Cleanup(String);
+    /// Deletes the credentials when dropped, so a failed assertion leaves nothing behind; then
+    /// once more, since one may come back (see the module).
+    struct Cleanup(Vec<String>);
 
     impl Drop for Cleanup {
         fn drop(&mut self) {
-            let _ = delete(&self.0);
+            for wait in [0, 500] {
+                sleep(std::time::Duration::from_millis(wait));
+                for target in &self.0 {
+                    let _ = delete_now(target);
+                }
+            }
         }
     }
 
@@ -223,7 +230,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let target = format!("Berth/test-{}-{nanos}", std::process::id());
-        let _cleanup = Cleanup(target.clone());
+        let _cleanup = Cleanup(vec![target.clone()]);
 
         assert_eq!(read(&target).unwrap(), None);
         write(&target, "s3cret").unwrap();
@@ -247,7 +254,7 @@ mod tests {
             format!("{root}/jeu/compte"),
             format!("{root}/jeu-2/cle"),
         ];
-        let _cleanup = names.clone().map(Cleanup);
+        let _cleanup = Cleanup(names.to_vec());
         let jeu = format!("{root}/jeu/");
         assert_eq!(targets(&jeu).unwrap(), Vec::<String>::new());
         assert_eq!(read_user(&names[0]).unwrap(), None);

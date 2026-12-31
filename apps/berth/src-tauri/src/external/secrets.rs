@@ -48,6 +48,10 @@ pub(super) fn check(app: &AppHandle, changed: Receiver<()>) {
                         checked.again, checked.lost
                     ));
                 }
+                checked
+                    .changed
+                    .iter()
+                    .for_each(|kind| self::changed(&app, kind));
                 if !checked.more {
                     break;
                 }
@@ -165,7 +169,7 @@ pub(super) fn publish(app: &AppHandle, kind: &WidgetKind) {
     }
 }
 
-/// After the person changed something: the snapshot, the open page and the program hear it.
+/// After a secret changed: the snapshot, the open page and the program hear it.
 fn changed(app: &AppHandle, kind: &WidgetKind) {
     publish(app, kind);
     program::show_accounts(app, kind);

@@ -46,6 +46,7 @@ const TRIES: u32 = 10;
 
 /// A change that the store took and may still lose.
 struct Change {
+    kind: WidgetKind,
     target: String,
     written: Written,
     /// How many checks in a row found it there.
@@ -107,6 +108,8 @@ pub struct Checked {
     pub again: usize,
     /// How many were given up: Windows never kept them.
     pub lost: usize,
+    /// The widgets of those: what is known of them is what Windows has.
+    pub changed: BTreeSet<WidgetKind>,
     /// Whether there is something to check later.
     pub more: bool,
 }
@@ -169,8 +172,9 @@ impl<S: Store> Vault<S> {
     }
 
     /// The store took this change of `target`: it counts until the last check.
-    fn took(&self, target: &str, written: Written) {
+    fn took(&self, kind: &WidgetKind, target: &str, written: Written) {
         let change = Change {
+            kind: kind.clone(),
             target: target.to_owned(),
             written,
             seen: 0,
@@ -185,7 +189,7 @@ impl<S: Store> Vault<S> {
     /// called a little after a change, and again as long as there is `more`. A later change of
     /// the same name took the place of the former: a key typed since is never deleted.
     pub fn check(&self) -> Checked {
-        let _names = locked(&self.names);
+        let mut names = locked(&self.names);
         let mut changes = locked(&self.changes);
         let Changes { made, erased } = &mut *changes;
         let mut checked = Checked::default();
@@ -213,12 +217,13 @@ impl<S: Store> Vault<S> {
             }
             checked.lost += 1;
             // Still listed as left: the next start tries again.
-            erased.retain(|kind| !is_under(&change.target, &self.prefix(kind)));
+            erased.remove(&change.kind);
+            self.know(&mut names, &change.kind, &change.target);
+            checked.changed.insert(change.kind.clone());
             false
         });
         erased.retain(|kind| {
-            let start = self.prefix(kind);
-            let waits = made.keys().any(|target| is_under(target, &start));
+            let waits = made.values().any(|change| change.kind == *kind);
             if !waits {
                 self.left.set(kind, false);
             }
@@ -226,6 +231,26 @@ impl<S: Store> Vault<S> {
         });
         checked.more = !made.is_empty();
         checked
+    }
+
+    /// Has `names` say what the store has under `target` of `kind`; as before when it refuses.
+    fn know(&self, names: &mut Names, kind: &WidgetKind, target: &str) {
+        let setting = target.get(self.prefix(kind).len()..);
+        let (Some(setting), Ok(given)) = (setting, self.store.read(target)) else {
+            return;
+        };
+        let known = names.entry(kind.clone()).or_default();
+        let mut number = 0;
+        known.retain(|one, known| {
+            let other = !one.eq_ignore_ascii_case(setting);
+            if !other {
+                number = known.number;
+            }
+            other
+        });
+        if let Some((user, _)) = given {
+            known.insert(setting.to_owned(), Known { user, number });
+        }
     }
 
     /// The user name and the secret under `target`.
@@ -371,7 +396,7 @@ impl<S: Store> Vault<S> {
     ) -> io::Result<()> {
         let target = self.target(kind, setting);
         self.store.write(&target, &known.user, secret.expose())?;
-        self.took(&target, Some((known.user.clone(), secret.clone())));
+        self.took(kind, &target, Some((known.user.clone(), secret.clone())));
         let all = names.entry(kind.clone()).or_default();
         all.insert(setting.to_owned(), known);
         Ok(())
@@ -396,7 +421,7 @@ impl<S: Store> Vault<S> {
     fn delete(&self, names: &mut Names, kind: &WidgetKind, setting: &str) -> io::Result<()> {
         let target = self.target(kind, setting);
         self.store.delete(&target)?;
-        self.took(&target, None);
+        self.took(kind, &target, None);
         if let Some(known) = names.get_mut(kind) {
             known.remove(setting);
         }
@@ -504,21 +529,28 @@ impl<S: Store> Vault<S> {
 
     /// Has `allow` give `kind` its agreement. One that has none yet, not `agreed`, first loses
     /// what is left under its name: it may be another widget's. Both are one change: `agreed`
-    /// is asked, and `allow` runs, before anything else is kept or deleted.
+    /// is asked, and `allow` runs, before anything else is kept or deleted. Once it is `agreed`
+    /// to, it is no longer listed as left: the next start would delete its new keys if the
+    /// settings were lost. The checks of what was just deleted go on.
     ///
     /// # Errors
     /// When Windows refuses to delete it; nothing is allowed.
     pub fn admit<T>(
         &self,
         kind: &WidgetKind,
-        agreed: impl FnOnce() -> bool,
+        agreed: impl Fn() -> bool,
         allow: impl FnOnce() -> T,
     ) -> io::Result<T> {
         let mut names = locked(&self.names);
         if !agreed() {
             self.erase_in(&mut names, kind)?;
         }
-        Ok(allow())
+        let allowed = allow();
+        if agreed() {
+            locked(&self.changes).erased.remove(kind);
+            self.left.set(kind, false);
+        }
+        Ok(allowed)
     }
 
     /// Has `withdraw` take away the agreement of `kind`, then deletes all there is for it,
@@ -538,12 +570,16 @@ impl<S: Store> Vault<S> {
     fn erase_in(&self, names: &mut Names, kind: &WidgetKind) -> io::Result<()> {
         self.give_up(kind);
         let start = self.prefix(kind);
-        let targets = self.targets(&start)?;
+        let targets = self.targets(&start);
+        // Whatever Windows answers from here on, no key of it is written again.
+        let made = |change: &Change| change.written.is_none() || change.kind != *kind;
+        locked(&self.changes).made.retain(|_, change| made(change));
+        let targets = targets?;
         let mut result = Ok(());
         let mut kept = BTreeSet::new();
         for target in &targets {
             match self.store.delete(target) {
-                Ok(()) => self.took(target, None),
+                Ok(()) => self.took(kind, target, None),
                 Err(e) => {
                     kept.extend(target.get(start.len()..).map(str::to_lowercase));
                     result = result.and(Err(e));
@@ -554,7 +590,7 @@ impl<S: Store> Vault<S> {
             known.retain(|setting, _| kept.contains(&setting.to_lowercase()));
         }
         let mut changes = locked(&self.changes);
-        let waits = changes.made.keys().any(|one| is_under(one, &start));
+        let waits = changes.made.values().any(|change| change.kind == *kind);
         if result.is_ok() && waits {
             changes.erased.insert(kind.clone());
         } else {
