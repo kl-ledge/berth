@@ -7,6 +7,8 @@ fn spec(id: &str, kind: SettingKind) -> SettingSpec {
         id: id.into(),
         label: id.to_uppercase(),
         menu: false,
+        help: None,
+        when: Values::new(),
         kind,
     }
 }
@@ -25,6 +27,9 @@ fn specs() -> Vec<SettingSpec> {
                 default: 5.0,
                 min: Some(1.0),
                 max: Some(10.0),
+                slider: false,
+                step: None,
+                unit: None,
             },
         ),
         spec(
@@ -102,6 +107,9 @@ fn a_number_stays_within_its_bounds() {
             default: 0.0,
             min: None,
             max: None,
+            slider: false,
+            step: None,
+            unit: None,
         },
     );
     assert!(accept(&open, &json!(-1e12)));
@@ -147,6 +155,9 @@ fn a_spec_is_serialized_flat_with_its_type() {
             default: 0.0,
             min: None,
             max: None,
+            slider: false,
+            step: None,
+            unit: None,
         },
     );
     assert_eq!(
@@ -157,4 +168,46 @@ fn a_spec_is_serialized_flat_with_its_type() {
         serde_json::to_value(&specs()[4]).unwrap()["options"][1],
         json!({ "value": "flex", "label": "flex" })
     );
+}
+
+#[test]
+fn what_a_setting_does_not_say_is_left_out() {
+    let mut slider = spec(
+        "n",
+        SettingKind::Number {
+            default: 0.0,
+            min: Some(0.0),
+            max: Some(1.0),
+            slider: true,
+            step: Some(0.1),
+            unit: Some("km".into()),
+        },
+    );
+    slider.help = Some("Aide".into());
+    slider.when = values(json!({ "toggle": true }));
+    let written = json!({ "id": "n", "label": "N", "menu": false, "help": "Aide",
+                          "when": { "toggle": true }, "type": "number", "default": 0.0,
+                          "min": 0.0, "max": 1.0, "slider": true, "step": 0.1, "unit": "km" });
+    assert_eq!(serde_json::to_value(&slider).unwrap(), written);
+    let read: SettingSpec = serde_json::from_value(written).unwrap();
+    assert_eq!(read, slider);
+}
+
+#[test]
+fn a_setting_is_hidden_until_all_its_conditions_hold() {
+    let mut specs = specs();
+    specs[3].when = values(json!({ "number": 1 }));
+    specs[4].when = values(json!({ "number": 1, "toggle": true }));
+    let hidden_with = |stored| hidden(&specs, &effective(&specs, &values(stored)));
+    assert_eq!(hidden_with(json!({})), ["toggle", "choice"]);
+    assert_eq!(hidden_with(json!({ "number": 1.0 })), ["choice"]);
+    // The value counts, even the one a hidden setting keeps.
+    assert_eq!(hidden_with(json!({ "toggle": true })), ["toggle", "choice"]);
+    assert!(hidden_with(json!({ "number": 1, "toggle": true })).is_empty());
+}
+
+#[test]
+fn a_value_out_of_the_new_bounds_gives_way_to_the_default() {
+    let stored = values(json!({ "number": 50 }));
+    assert_eq!(effective(&specs(), &stored)["number"], json!(5.0));
 }

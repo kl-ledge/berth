@@ -161,36 +161,23 @@ body {
    `--glass-t`, 0 to 1, on the root (`useRootGlass`). */
 :root {
   --translucent-fill: color-mix(in srgb, var(--at-card) calc(100% - var(--glass-t, 0) * 40%), transparent);
-  /* The theme's own, for a tile previewed in a window whose glass changes them, below. */
-  --theme-ink2: var(--at-ink2);
-  --theme-line: var(--at-line);
-  --theme-line2: var(--at-line2);
 }
 
 /* Over the glass, the window's inks are cut from the ink, since the card is no longer one colour,
-   and its fields and inner cards thin with it. Every element that wears `data-glass` is a menu, a
-   panel, a window or the frame around one. */
+   and its fields thin with it. Every element that wears `data-glass` is a menu, a panel, a window
+   or the frame around one. In the gallery only the two parts with texts take the inks: the tile on
+   its stage is the desktop's, not this window's. */
 @media (prefers-reduced-transparency: no-preference) {
-  :root[data-surface="translucent"] [data-glass="on"] {
+  :root[data-surface="translucent"]
+    :is([data-glass="on"]:not(:has(.berth-gallery)), [data-glass="on"] :is(.berth-gallery-side, .berth-gallery-info)) {
     --at-ink2: color-mix(in srgb, var(--at-ink) calc(62% + var(--glass-t, 0) * 28%), transparent);
     --at-line: color-mix(in srgb, var(--at-ink) 14%, transparent);
     --at-line2: color-mix(in srgb, var(--at-ink) 22%, transparent);
   }
 
-  :root[data-surface="translucent"] [data-glass="on"] :is(.berth-field, .berth-set-search) {
+  :root[data-surface="translucent"] [data-glass="on"] :is(.berth-field, .berth-set-search, .berth-gallery-search) {
     background: color-mix(in srgb, var(--at-field) calc(100% - var(--glass-t, 0) * 50%), transparent);
   }
-
-  :root[data-surface="translucent"] [data-glass="on"] .berth-gallery-card {
-    background: color-mix(in srgb, var(--at-pane) calc(100% - var(--glass-t, 0) * 55%), transparent);
-  }
-}
-
-/* A tile's preview stands for the desktop's tile, not for a part of the window around it. */
-[data-glass="on"] .berth-fade {
-  --at-ink2: var(--theme-ink2);
-  --at-line: var(--theme-line);
-  --at-line2: var(--theme-line2);
 }
 
 /* Popups: the bar's panels in the panel window (`.berth-panel`, bar.css), the dock's

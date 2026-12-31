@@ -6,8 +6,15 @@ import type { ExternalSetting, ExternalWidget } from "./snapshot";
 
 const isOption = (value: unknown) => isRecord(value) && typeof value.value === "string" && typeof value.label === "string";
 
+const isOptional = (value: unknown, type: "string" | "number" | "boolean") => value === undefined || typeof value === type;
+
+const isObject = (value: unknown) => isRecord(value) && !Array.isArray(value);
+
+const isSizeRange = (value: unknown) => isRecord(value) && isTileSize(value.min) && isTileSize(value.max);
+
 function isSetting(value: unknown): value is ExternalSetting {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.label !== "string" || typeof value.menu !== "boolean") return false;
+  if (!isOptional(value.help, "string") || !(value.when === undefined || isObject(value.when))) return false;
   switch (value.type) {
     case "text":
     case "date":
@@ -15,8 +22,11 @@ function isSetting(value: unknown): value is ExternalSetting {
     case "number":
       return (
         typeof value.default === "number" &&
-        (value.min === undefined || typeof value.min === "number") &&
-        (value.max === undefined || typeof value.max === "number")
+        isOptional(value.min, "number") &&
+        isOptional(value.max, "number") &&
+        isOptional(value.slider, "boolean") &&
+        isOptional(value.step, "number") &&
+        isOptional(value.unit, "string")
       );
     case "toggle":
       return typeof value.default === "boolean";
@@ -43,10 +53,13 @@ export function isExternalWidget(value: unknown): value is ExternalWidget {
     isNullableString(value.icon) &&
     Array.isArray(value.sizes) &&
     value.sizes.every(isTileSize) &&
+    (value.sizeRange === null || isSizeRange(value.sizeRange)) &&
     Array.isArray(value.settings) &&
     value.settings.every(isSetting) &&
-    isRecord(value.values) &&
-    !Array.isArray(value.values) &&
+    Array.isArray(value.hidden) &&
+    value.hidden.every((id) => typeof id === "string") &&
+    isNullableString(value.note) &&
+    isObject(value.values) &&
     isNullableString(value.error) &&
     typeof value.revision === "number"
   );
