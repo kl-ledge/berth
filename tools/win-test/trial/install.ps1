@@ -37,6 +37,8 @@ function Phase-Install {
   Key @(0x1B); $closed = Wait-Until { -not (Windows-Of berth | Where-Object Class -eq '#32770') } 5
   Check 'install-cancelled' ($closed -and (Test-Path "$gift\widget.json")) "dialog closed $closed"
 
+  # On the page of the widget, then in the question it asks.
+  Click-Text 'view=settings' '^Cadeau'; Start-Sleep 2
   Click-Text 'view=settings' '^D.sinstaller$'; Start-Sleep 1; Shot '3-uninstall'
   Click-Text 'view=settings' '^D.sinstaller$'
   $gone = Wait-Until { -not (Test-Path $gift) } 10; Start-Sleep 2; Shot '3-uninstalled'
