@@ -93,7 +93,7 @@ test.each<[string, Snapshot]>([
   ["taken out of the bar", state([one], [])],
   ["uninstalled", state([], [one.id])],
   ["in error", state([{ ...one, bar: null, allowed: false, error: "widget.json : « name » manque." }])],
-])("a view %s that does not answer is ended before its frame goes, and the page is idle once", async (_, next) => {
+])("a view %s that does not answer is ended before its frame goes, and only then is the page idle", async (_, next) => {
   await open(state([one]));
   publish(next);
   expect(frames()).toHaveLength(1);
@@ -105,8 +105,6 @@ test.each<[string, Snapshot]>([
   expect(callsTo("external_bar_idle")).toEqual([]);
   await act(async () => ended(null));
   expect(frames()).toEqual([]);
-  publish(next);
-  await settle();
   expect(callsTo("external_bar_idle")).toHaveLength(1);
 });
 
@@ -163,4 +161,13 @@ test("a view that failed goes once it answers, and is not loaded again by itself
 test("opened with nothing to run, it says so", async () => {
   await open(state([], ["clock"]));
   expect(callsTo("external_bar_idle")).toHaveLength(1);
+});
+
+test("while nothing runs, each state that comes says it again: Rust may have heard it too soon", async () => {
+  await open(state([one], []));
+  publish(state([one], ["clock"]));
+  expect(callsTo("external_bar_idle")).toHaveLength(2);
+  publish(state([one]));
+  publish(state([one]));
+  expect(callsTo("external_bar_idle")).toHaveLength(2);
 });

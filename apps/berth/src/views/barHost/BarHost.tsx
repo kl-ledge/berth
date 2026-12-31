@@ -62,9 +62,10 @@ export function BarHost() {
   const onGone = useCallback((id: string) => setHeld((all) => all.filter((one) => one !== id)), []);
 
   const idle = snapshot !== null && held.length === 0;
+  // Said again at each state: a widget taken out before its frame was made left Rust with a window that no frame's end would close.
   useEffect(() => {
     if (idle) void intents.externalBarIdle().catch(failed("external_bar_idle"));
-  }, [idle]);
+  }, [idle, snapshot]);
 
   return held.map((id) => <BarFrame key={id} id={id} widget={wanted.find((widget) => widget.id === id)} now={now} onGone={onGone} />);
 }
