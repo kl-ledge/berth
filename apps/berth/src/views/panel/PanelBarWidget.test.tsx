@@ -291,6 +291,23 @@ test("the menu follows a new line, and the focus stays on the entry of the same 
   expect(document.activeElement).toBe(menu);
 });
 
+test("of two entries alike, the focus never passes from the one that goes to the other", async () => {
+  const other = { ...MEASURE, payload: { disk: "D:" } };
+  const menu = await openInstalled(withMenu([MEASURE, other]));
+  screen.getAllByRole("menuitem", { name: "Mesurer" })[0]?.focus();
+  publish(withMenu([other]));
+  expect(items(menu)).toEqual(["Mesurer", ...USUAL]);
+  expect(document.activeElement).toBe(menu);
+});
+
+test("the focus stays on one of two entries alike when their order changes", async () => {
+  const other = { ...MEASURE, payload: { disk: "D:" } };
+  await openInstalled(withMenu([MEASURE, other]));
+  screen.getAllByRole("menuitem", { name: "Mesurer" })[0]?.focus();
+  publish(withMenu([other, MEASURE]));
+  expect(document.activeElement).toBe(screen.getAllByRole("menuitem", { name: "Mesurer" })[1]);
+});
+
 test("a widget that waits for an agreement offers « Autoriser… », which opens the question on its page", async () => {
   const menu = await openInstalled(withMenu([MEASURE], { allowed: false }));
   expect(items(menu)).toEqual(["Autoriser…", ...USUAL]);
