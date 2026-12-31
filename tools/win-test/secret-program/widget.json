@@ -1,0 +1,15 @@
+{
+  "format": 4,
+  "id": "coffre",
+  "name": "Coffre",
+  "description": "Garde une clé et un compte, pour l'essai",
+  "version": "1.0.0",
+  "author": "Essai",
+  "sizes": ["small", "wide", "large"],
+  "program": "coffre.ps1",
+  "settings": [
+    { "id": "cle", "label": "Clé", "type": "secret" },
+    { "id": "compte", "label": "Compte", "type": "account", "fields": ["password"] },
+    { "id": "panne", "label": "Panne", "type": "toggle", "default": false }
+  ]
+}
