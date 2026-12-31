@@ -1,6 +1,6 @@
 # Berth — un widget importable complet : tuile, barre, réglages, données
 
-Date : 2026-12-31 · État : à valider par le propriétaire.
+Date : 2026-12-31 · État : validé par le propriétaire le 2026-12-31, maquette comprise.
 
 « Propriétaire » marque ce qu'il a décidé le 2026-12-31. « Proposé » marque les choix du rédacteur, à corriger à la relecture. Ce document complète la [conception des widgets externes](2026-12-30-external-widgets-design.md), appelée ici « la spec du 30 ». Tout ce qu'il ne change pas y reste valable, en particulier l'isolation de la vue, le dialogue avec un programme et l'accord.
 
