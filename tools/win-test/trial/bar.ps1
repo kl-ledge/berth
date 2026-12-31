@@ -89,7 +89,7 @@ function Reload-Hostile($word) {
 # keys nor the window in front may change hands. The view must ask while the keys come, or this proves nothing.
 function Type-Against-Bar {
   $view = View-Of hostile; $before = [string](Eval $settings "$search.value"); Click-Search
-  [void](Eval $view 'globalThis.asked = 0; const real = window.focus.bind(window); window.focus = () => { asked += 1; real(); }; hostile.grab(); 0')
+  [void](Eval $view 'globalThis.asked = 0; globalThis.real ??= window.focus.bind(window); window.focus = () => { asked += 1; real(); }; hostile.grab(); 0')
   $acted = Eval $view 'navigator.userActivation.hasBeenActive'; Start-Sleep -Milliseconds 300; $first = [int](Eval $view 'asked')
   $front = 0; $steps = 0
   foreach ($round in 1, 2) {
