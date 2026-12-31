@@ -48,15 +48,18 @@ const installed = (id, name, description, changes = {}) => ({
   note: null,
   access: null,
   allowed: true,
+  allowedBefore: false,
+  replaced: false,
   program: null,
   values: {},
+  given: {},
   error: null,
   revision: 1,
   ...changes,
 });
 // A widget with a program, before the person's agreement, with it, and once the program gave up.
 const GAME = installed("mon-jeu", "Mon jeu", "Les parties en cours.", {
-  access: { program: "mon-jeu.exe", settings: [] },
+  access: { version: "1.0.0", program: "mon-jeu.exe", settings: [] },
   allowed: false,
   program: { state: "idle" },
 });
@@ -137,6 +140,47 @@ const frameFile = (name) => {
 
 /** Only these images, by name: `ONLY=widget,widgets`. */
 const only = process.env.ONLY?.split(",");
+// A widget of a program, with a place, a list and a line; what its program gave, and before it did.
+const CARS = {
+  ...ALLOWED,
+  id: "ma-voiture",
+  name: "Ma voiture",
+  access: { version: "1.0.0", program: "voiture.exe", settings: ["place:maison"] },
+  settings: [
+    { id: "maison", label: "Maison", type: "place", default: null, menu: false },
+    { id: "voiture", label: "Voiture", type: "choice", default: null, options: [], optionsFrom: "cars", menu: false },
+    {
+      id: "releve",
+      label: "Dernier relevé",
+      type: "info",
+      from: "last",
+      menu: false,
+      help: "Toutes les 5 minutes, tant qu’une tuile est affichée.",
+    },
+  ],
+  values: { maison: "weather", voiture: "a" },
+  given: { maison: { name: "Paris", lat: 48.85, lon: 2.35 }, voiture: "a" },
+};
+const ELSEWHERE = { name: "Lyon, Auvergne-Rhône-Alpes", lat: 45.75, lon: 4.85 };
+/** A widget with a key and an account, both `kept` or none. */
+const keyed = (kept) => ({
+  ...GAME,
+  name: "Mes clés",
+  allowed: true,
+  program: { state: "running" },
+  settings: [
+    { id: "key", label: "Clé Tankerkönig", menu: false, type: "secret", optional: true, help: "Pour les prix en Allemagne." },
+    { id: "account", label: "Compte Renault", menu: false, type: "account", fields: ["email", "password"] },
+  ],
+  values: { key: kept, account: kept },
+});
+const KEYS_LIVE = { accounts: { account: "prenom@exemple.be" }, options: {}, info: {} };
+
+const CARS_LIVE = {
+  accounts: {},
+  options: { cars: [{ value: "a", label: "Clio" }] },
+  info: { last: { text: "Vérifié par Berth il y a 2 min", tone: "success" } },
+};
 const SHOTS = [
   { name: "appearance", page: "appearance" },
   { name: "appearance-together", page: "appearance", bottom: true, transparency: { mode: "together", all: 60 } },
@@ -174,6 +218,38 @@ const SHOTS = [
   { name: "program-data", page: "widgets", external: [ALLOWED], open: "Mon jeu" },
   { name: "program-allowed", page: "widgets", external: [ALLOWED], open: "Mon jeu", bottom: true },
   { name: "program-stopped", page: "widgets", external: [STOPPED], open: "Mon jeu" },
+  { name: "place-weather", page: "widgets", external: [CARS], live: CARS_LIVE, open: "Ma voiture", bottom: true },
+  {
+    name: "place-other",
+    page: "widgets",
+    external: [{ ...CARS, values: { maison: ELSEWHERE, voiture: "z" } }],
+    live: CARS_LIVE,
+    open: "Ma voiture",
+    find: "Pa",
+    bottom: true,
+  },
+  { name: "place-search", page: "widgets", external: [CARS], open: "Ma voiture", another: true, bottom: true },
+  { name: "place-waits", page: "widgets", external: [{ ...CARS, values: { maison: null, voiture: null } }], open: "Ma voiture", bottom: true },
+  {
+    name: "program-ask-again",
+    page: "widgets",
+    external: [{ ...GAME, version: "1.1.0", allowedBefore: true }],
+    open: "Mon jeu",
+    press: "Autoriser…",
+  },
+  { name: "program-again", bottom: true, page: "widgets", external: [{ ...GAME, version: "1.1.0", allowedBefore: true }], open: "Mon jeu" },
+  { name: "keys-empty", page: "widgets", external: [keyed(false)], open: "Mes clés", bottom: true },
+  { name: "keys-kept", page: "widgets", external: [keyed(true)], open: "Mes clés", bottom: true, live: KEYS_LIVE },
+  {
+    name: "keys-waiting",
+    page: "widgets",
+    external: [{ ...keyed(true), allowed: false, allowedBefore: true }],
+    open: "Mes clés",
+    bottom: true,
+    live: KEYS_LIVE,
+  },
+  { name: "keys-forbid", page: "widgets", external: [keyed(true)], open: "Mes clés", press: "Retirer l’accord", live: KEYS_LIVE },
+  { name: "place-ask", page: "widgets", external: [{ ...CARS, allowed: false }], open: "Ma voiture", press: "Autoriser…" },
   { name: "windows", page: "windows" },
   { name: "windows-taken", page: "windows", taken: ["leftHalf", "rightHalf"] },
   { name: "weather", page: "weather" },
@@ -240,7 +316,7 @@ const snapshotWithout = (shot) => {
   for (const shot of SHOTS.filter(({ name }) => !only || only.includes(name))) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
     await context.addInitScript(
-      ({ snap, results, picked, gameData }) => {
+      ({ snap, results, picked, gameData, live }) => {
         let callbacks = 0;
         window.__TAURI_INTERNALS__ = {
           metadata: { currentWindow: { label: "settings" }, currentWebview: { windowLabel: "settings", label: "settings" } },
@@ -256,6 +332,7 @@ const snapshotWithout = (shot) => {
             if (cmd === "weather_search") return args.query.startsWith("Pa") ? results : [];
             if (cmd === "external_pick") return picked;
             if (cmd === "external_page_data") return gameData;
+            if (cmd === "external_live") return live;
             // Rust's answer to a wrong password.
             if (cmd === "mercedes_sign_in") throw "E-mail ou mot de passe refusé.";
             return null;
@@ -263,7 +340,7 @@ const snapshotWithout = (shot) => {
         };
         window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
       },
-      { snap: snapshotFor(shot), results, picked: shot.picked, gameData: GAME_DATA },
+      { snap: snapshotFor(shot), results, picked: shot.picked, gameData: GAME_DATA, live: shot.live ?? { accounts: {}, options: {}, info: {} } },
     );
     // The Mercedes reading's age counts from the fixed clock of mercedes.cjs: Sunday 6 December, 14:32.
     if (shot.mercedes)
@@ -299,6 +376,11 @@ const snapshotWithout = (shot) => {
     await page.addStyleTag({ content: "html{background:#191612 !important}" });
     await page.waitForSelector(".berth-set-pane h1");
     if (shot.open) await page.click(`.berth-lw:has-text("${shot.open}")`);
+    if (shot.another) await page.click('[role="radio"]:has-text("Un autre lieu")');
+    if (shot.find) {
+      await page.fill('[aria-label="Autre lieu"]', shot.find);
+      await page.waitForSelector(".berth-city-results button");
+    }
     if (await page.locator(".berth-xw-host").count()) await page.waitForTimeout(500);
     if (shot.search) {
       await page.fill('[data-section="settings"] .berth-field', shot.search);

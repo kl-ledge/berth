@@ -288,19 +288,48 @@ pub(crate) fn change(app: &AppHandle, f: impl FnOnce(&mut Core) -> bool) {
 ///
 /// # Errors
 ///
-/// Why the settings were not written. The change stands all the same, and the next write has it.
-pub(crate) fn change_on_disk(
+/// Why the settings were not written. The change stands all the same: they are written again a
+/// little later, or with the next change.
+pub(crate) fn change_on_disk<T>(
     app: &AppHandle,
-    f: impl FnOnce(&mut Core),
-) -> Result<(), SettingsError> {
+    f: impl FnOnce(&mut Core) -> T,
+) -> Result<T, (T, SettingsError)> {
     let shared = app.state::<Shared>();
     let saved = {
         let mut core = shared.lock();
-        f(&mut core);
-        shared.try_save(&core)
+        let done = f(&mut core);
+        match shared.try_save(&core) {
+            Ok(()) => Ok(done),
+            Err(e) => Err((done, e)),
+        }
     };
+    if saved.is_err() {
+        write_again_later(app);
+    }
     sync_and_publish_later(app);
     saved
+}
+
+/// Writes the settings again until Windows accepts, one thread at a time.
+fn write_again_later(app: &AppHandle) {
+    static UNDER_WAY: AtomicBool = AtomicBool::new(false);
+    if UNDER_WAY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let handle = app.clone();
+    let write = move || {
+        let shared = handle.state::<Shared>();
+        save_again::until_written(std::thread::sleep, || {
+            let core = shared.lock();
+            shared.try_save(&core).is_ok()
+        });
+        UNDER_WAY.store(false, Ordering::SeqCst);
+    };
+    let thread = std::thread::Builder::new().name("settings-again".into());
+    if let Err(e) = thread.spawn(write) {
+        UNDER_WAY.store(false, Ordering::SeqCst);
+        log::line(&format!("settings: not written again: {e}"));
+    }
 }
 
 /// Posts to the main thread: read the core's current placement, bar and dock layouts
@@ -358,6 +387,7 @@ pub(crate) fn publish_snapshot_later(app: &AppHandle) {
 
 mod catchup;
 mod events;
+mod save_again;
 pub(crate) use catchup::settle_monitors;
 #[cfg(test)]
 mod tests;

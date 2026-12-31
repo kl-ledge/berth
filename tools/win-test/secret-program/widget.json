@@ -9,7 +9,7 @@
   "program": "coffre.ps1",
   "settings": [
     { "id": "cle", "label": "Clé", "type": "secret" },
-    { "id": "compte", "label": "Compte", "type": "account", "fields": ["password"] },
+    { "id": "compte", "label": "Compte", "type": "account", "fields": ["email", "password", "code"] },
     { "id": "panne", "label": "Panne", "type": "toggle", "default": false }
   ]
 }

@@ -123,6 +123,36 @@ Un `widget.json` qui les utilise tous :
 - **Condition :** `when` nomme un ou plusieurs réglages placés **avant** celui-ci dans la liste, chacun avec une valeur qu’il accepte. S’il y en a plusieurs, toutes doivent être vraies. Un réglage caché disparaît aussi du clic droit. Il garde sa valeur, et votre vue la reçoit toujours : c’est à elle de regarder si `message` est vrai.
 - **Changer `min` ou `max` dans une nouvelle version :** une valeur gardée qui n’est plus permise est remplacée par `default`. Une valeur gardée entre deux pas reste telle quelle.
 
+### Un lieu, une liste ou une ligne du programme
+
+Avec `"format": 4`, trois autres types, sans `"menu"` :
+
+```json
+{
+  "format": 4,
+  "id": "ma-voiture",
+  "name": "Ma voiture",
+  "description": "La batterie de la voiture, et la distance de la maison.",
+  "version": "1.0.0",
+  "author": "Camille",
+  "sizes": ["1x1", "2x1"],
+  "program": "voiture.ps1",
+  "settings": [
+    { "id": "maison", "label": "Maison", "type": "place", "default": "weather" },
+    { "id": "voiture", "label": "Voiture", "type": "choice", "optionsFrom": "voitures" },
+    { "id": "releve", "label": "Dernier relevé", "type": "info", "from": "releve" }
+  ]
+}
+```
+
+| Réglage | Ce que la personne voit | Valeur reçue par la vue et le programme |
+| --- | --- | --- |
+| `place` | « Aucun lieu », choisi au départ sans `default` ; « Comme la météo » ; ou « Un autre lieu » : une ville ou des coordonnées, pas une adresse | `{ "name": "Paris", "lat": 48.85, "lon": 2.35 }`, ou `null` sans lieu, même avec un `default` : prévoyez-le |
+| `choice` avec `optionsFrom` | la liste de ce nom donnée par le [programme](#un-programme) ; « En attente du programme… » avant elle | le `value` choisi, ou `null` ; il reste gardé même s’il quitte la liste |
+| `info` | la ligne de ce nom donnée par le programme, après « Le programme dit : » ; « Rien pour le moment. » avant elle | aucune |
+
+`optionsFrom` et `from` demandent un `program`, et n’ont pas de `default`. Un widget a au plus 20 listes et 20 lignes. Un `place` demande l’[accord](#l’accord) de la personne, même sans programme : jusque-là, la vue reçoit `null`. « Comme la météo » suit la ville de la météo quand elle change.
+
 ## La page du widget
 
 Réglages, page Widgets : chaque widget a une ligne, qui ouvre sa page. On y trouve un aperçu, ses tuiles (en ajouter une, en retirer une), ses réglages, puis sa version, son auteur et « Désinstaller ».
@@ -137,7 +167,7 @@ export function render(tile, { size, cols, rows, width, height, now, settings, d
 }
 ```
 
-Le module exporte `render`. Berth l’appelle à l’ouverture de la tuile, **à chaque minute**, et quand la taille, un réglage ou le thème change. `render` peut être `async`.
+Le module exporte `render`. Berth l’appelle à l’ouverture de la tuile, **à chaque minute**, et quand la taille, un réglage, le thème ou les données de son [programme](#un-programme) changent. `render` peut être `async`.
 
 Chaque tuile charge sa propre copie de `view.js` : deux tuiles du même widget ne partagent aucune variable. Redimensionner une tuile, changer un réglage ou le thème rappelle seulement `render` ; déplacer une tuile ne l’appelle pas. La vue est **rechargée**, et ses variables perdues, quand un fichier du dossier change (ou que le widget est remplacé), au bouton « Recharger » et au redémarrage de Berth.
 
@@ -263,7 +293,7 @@ Sont là, entre autres : `Date`, `Intl`, `crypto.getRandomValues`, `crypto.rando
 
 Les minuteries, `requestAnimationFrame` et les animations CSS marchent. N’en lancez pas une nouvelle à chaque `render`. Berth ne les met pas en pause quand d’autres fenêtres couvrent la tuile, mais leur rythme n’y a pas été essayé : mesurez une durée avec `Date.now()`, pas en comptant les appels.
 
-Pour lire le PC, aller sur Internet ou enregistrer quelque chose, ajoutez [un programme](#un-programme) : lui n’est pas enfermé, et la personne doit l’accepter. Berth ne sait pas encore appeler lui-même une adresse web ni garder une clé secrète : un `widget.json` qui contient `web` ou un réglage de type `secret` est refusé, avec « « web » demande une version plus récente de Berth. ».
+Pour lire le PC, aller sur Internet ou enregistrer quelque chose, ajoutez [un programme](#un-programme) : lui n’est pas enfermé, et la personne doit l’accepter. Berth garde aussi [une clé ou un compte](#une-clé-ou-un-compte) pour ce programme. Il ne sait pas encore appeler lui-même une adresse web : un `widget.json` qui contient `web` est refusé, avec « « web » demande une version plus récente de Berth. ».
 
 Autres limites : 10 Mio par fichier ; pas plus de 256 fichiers en cours de chargement à la fois (les suivants sont refusés). Une vue qui ne rend pas la main pendant 5 secondes (boucle sans fin) est arrêtée.
 
@@ -280,10 +310,10 @@ Une vue ne peut ni lire le PC, ni aller sur Internet, ni rien enregistrer. Un pr
 
 | Extension | Lancé par | À savoir |
 | --- | --- | --- |
-| `.ps1` | Windows PowerShell 5.1, présent sur tout Windows | le choix sûr pour partager. Un script qui contient des accents s’enregistre en UTF-8 **avec** BOM ; sinon, restez en ASCII |
+| `.ps1` | Windows PowerShell 5.1, présent sur tout Windows | le choix sûr pour partager, sauf sur un PC d’entreprise dont une règle interdit les scripts : Berth ne peut pas passer outre. Un script qui contient des accents s’enregistre en UTF-8 **avec** BOM ; sinon, restez en ASCII |
 | `.exe` | Windows | rien à installer s’il contient tout |
-| `.js`, `.mjs` | Node.js, qui doit être installé | Berth ne lance pas `npm install` : mettez vos modules dans le dossier, ou tout dans un seul fichier |
-| `.py` | Python, qui doit être installé | même remarque pour `pip` |
+| `.js`, `.mjs` | Node.js, qui doit être installé | préférez `.mjs` : selon la version de Node.js, un `.js` qui contient `import` peut être refusé. Berth ne lance pas `npm install` : réunissez tout dans un seul fichier, car un `node_modules` dépasse vite les 2 000 fichiers et dossiers d’un .zip |
+| `.py` | Python, qui doit être installé | Berth ne lance pas `pip install` |
 
 Le programme ne reçoit aucun argument et n’a pas de fenêtre. PowerShell et Python lisent et écrivent en UTF-8, sans rien régler.
 
@@ -294,14 +324,15 @@ Le programme ne reçoit aucun argument et n’a pas de fenêtre. PowerShell et P
 Berth écrit :
 
 ```
-{"type":"start","settings":{"titre":"Vacances"},"dataDir":"C:\\Users\\…\\widget-data\\mon-widget"}
-{"type":"settings","settings":{"titre":"Rentrée"}}
+{"type":"start","settings":{"titre":"Vacances"},"secrets":{},"dataDir":"C:\\Users\\…\\widget-data\\mon-widget"}
+{"type":"settings","settings":{"titre":"Rentrée"},"secrets":{}}
 {"type":"action","id":7,"name":"mesurer","payload":{"disque":"C"},"from":"tile"}
 ```
 
 - `start` : la première ligne, une seule fois. `dataDir` est le dossier où le programme peut garder des fichiers.
-- `settings` : les réglages ont changé ; ils sont tous là.
-- `action` : la vue a appelé `send("mesurer", { disque: "C" })`. `payload` vaut `null` si elle n’a rien donné.
+- `settings` : les réglages ou les secrets ont changé ; ils sont tous là.
+- `secrets` : les [clés et les comptes](#une-clé-ou-un-compte) gardés, par l’`id` de leur réglage.
+- `action` : la vue a appelé `send("mesurer", { disque: "C" })`. `payload` vaut `null` si elle n’a rien donné. `from` vaut toujours `tile` : ignorez-le.
 
 Le programme écrit :
 
@@ -309,10 +340,14 @@ Le programme écrit :
 {"type":"data","data":{"libre":42}}
 {"type":"reply","id":7,"result":{"libre":41}}
 {"type":"reply","id":8,"error":"Ce disque est absent."}
+{"type":"options","values":{"voitures":[{"value":"a1","label":"Clio"}]}}
+{"type":"info","values":{"releve":{"text":"il y a 2 min","tone":"soft"}}}
 ```
 
 - `data` : ce que toutes les tuiles du widget montrent maintenant. La vue le reçoit dans `data`, et `render` est rappelé. Envoyez l’état entier à chaque fois : le nouveau remplace l’ancien.
 - `reply` : la réponse à une `action`, avec le même `id`. `result` devient la valeur rendue par `send` ; `error`, une phrase en français, devient son erreur.
+- `options` : les listes des réglages `optionsFrom`, par leur nom. Une liste vide veut dire qu’il n’y a rien à choisir. Une liste trop longue, ou avec deux fois le même `value`, est refusée et l’ancienne reste.
+- `info` : les lignes des réglages `info`, par leur nom. `tone`, facultatif : `normal`, `soft`, `accent`, `success`, `warning` ou `error`. Un `text` vide retire la ligne. Listes et lignes s’oublient quand le programme s’arrête : renvoyez-les à chaque démarrage.
 
 Dans la vue :
 
@@ -333,14 +368,78 @@ export function render(tile, { data, send }) {
 }
 ```
 
+### Une clé ou un compte
+
+Avec `"format": 4` et un `program`, deux autres types de réglage, sans `"menu"` ni `"default"` :
+
+```json
+{
+  "format": 4,
+  "id": "ma-borne",
+  "name": "Ma borne",
+  "description": "La recharge en cours.",
+  "sizes": ["1x1"],
+  "program": "borne.ps1",
+  "settings": [
+    { "id": "prix", "label": "Clé pour les prix", "type": "secret", "optional": true, "help": "Demandez-la sur le site du service." },
+    { "id": "compte", "label": "Compte de la borne", "type": "account", "fields": ["email", "password"] },
+    { "id": "nom", "label": "Nom de la borne", "type": "text", "default": "", "when": { "compte": true } }
+  ]
+}
+```
+
+- `secret` : une clé que la personne colle dans un champ masqué. `optional` ajoute « · facultative » : à votre programme de marcher sans elle.
+- `account` : un compte auquel votre programme se connecte. `fields` donne les champs, dans l’ordre : `email`, `username`, `password`, `code`, chacun une fois au plus. La personne doit tous les remplir.
+- `when` peut attendre un compte connecté ou une clé gardée : `true`.
+
+**Où va le secret.** Berth le garde dans le Gestionnaire d’identification de Windows, jamais dans ses réglages, et le donne à votre programme seul, dans `secrets` :
+
+```
+{"type":"start","settings":{…},"secrets":{"prix":"k-123","compte":"jeton-1"},"dataDir":"…"}
+```
+
+Une clé absente ou un compte non connecté n’est pas dans `secrets`. Votre vue ne reçoit jamais un secret : ne le mettez ni dans `data`, ni dans une réponse.
+
+**La connexion.** Au bouton « Se connecter », le programme reçoit ce que la personne a tapé, une seule fois :
+
+```
+{"type":"signIn","id":8,"setting":"compte","fields":{"email":"camille@exemple.fr","password":"…"}}
+```
+
+Il se connecte au service, puis répond avec le même `id`, en 60 secondes au plus :
+
+```
+{"type":"reply","id":8,"result":{"secret":"jeton-1","label":"camille@exemple.fr"}}
+{"type":"reply","id":8,"error":"E-mail ou mot de passe refusé."}
+```
+
+- `secret` : ce que Berth garde et vous redonnera, 2 560 octets au plus. Donnez le jeton du service, pas le mot de passe : Berth oublie ce qui a été tapé.
+- `label` : le nom du compte, montré dans la page, 100 caractères au plus.
+- `error` : une phrase en français, montrée sous le formulaire. N’y répétez pas ce qui a été tapé.
+
+La réponse ne compte que si la page du widget est encore ouverte. Une seule connexion à la fois.
+
+**Le renouvellement.** Si le service donne un nouveau jeton, ou refuse l’ancien :
+
+```
+{"type":"secret","setting":"compte","value":"jeton-2"}
+{"type":"secret","setting":"compte","value":null}
+```
+
+Avec `null`, le compte est déconnecté et la page redemande la connexion. Ces lignes ne valent que pour un compte connecté, pas pour une clé.
+
+**Ce qui efface.** « Retirer » efface la clé. « Se déconnecter » efface le secret du compte, puis envoie `{"type":"signOut","setting":"compte"}` : oubliez ce que vous en gardez. « Retirer l’accord », « Désinstaller » et un dossier supprimé effacent tout.
+
+**Le journal.** Berth y remplace par `•••` les secrets et ce qui a été tapé. Il ne reconnaît pas un secret que vous avez transformé (base64, adresse web, JSON), coupé sur plusieurs lignes, ou de moins de 4 caractères : n’écrivez jamais un secret.
+
 ### Sa vie
 
 - **Un seul programme par widget**, quel que soit le nombre de tuiles.
 - Il démarre avec la première tuile affichée ou quand sa page est ouverte dans les réglages. Il s’arrête environ 10 secondes après la dernière.
 - **Il doit rester en marche.** Un programme qui se termine de lui-même, même sans erreur, est relancé après 5 secondes, puis 30, puis 5 minutes. À la cinquième fois de suite, Berth affiche « Le programme de ce widget s’est arrêté. » et attend « Relancer ». Une minute de marche avec au moins une ligne comprise remet le compte à zéro. Pour mesurer toutes les heures, attendez dans le programme.
-- **Pour l’arrêter, Berth ferme son entrée.** Il a alors 3 secondes pour finir (1 seconde quand Berth quitte) ; ensuite Berth l’arrête, avec tout ce qu’il a lancé.
+- **Pour l’arrêter, Berth ferme son entrée.** Il a alors 3 secondes pour finir (1 seconde quand Berth quitte) ; ensuite Berth l’arrête de force, avec tout ce qu’il a lancé. Quand la personne retire son accord, c’est de force et tout de suite : enregistrez au fur et à mesure, pas à la fin.
 - Une session verrouillée ou un PC en veille n’arrête rien : le programme continue au réveil. Vérifiez l’heure plutôt que de compter les attentes, et attendez-vous à une connexion coupée.
-- **Il tourne depuis une copie du dossier**, effacée ensuite. Lisez-y vos fichiers (`$PSScriptRoot`, `__file__`, `import.meta.url`), mais n’y écrivez rien : gardez vos fichiers dans `dataDir`. Les raccourcis, les liens et les noms qui commencent par un point ne sont pas copiés.
+- **Il tourne depuis une copie du dossier**, effacée ensuite. Lisez-y vos fichiers (`$PSScriptRoot`, `__file__`, `import.meta.url`), mais n’y écrivez rien : gardez vos fichiers dans `dataDir`. C’est aussi le dossier de travail : un chemin relatif écrit dans cette copie, et le fichier est perdu. Les raccourcis, les liens et les noms qui commencent par un point ne sont pas copiés.
 - Enregistrer un fichier du dossier arrête le programme et le relance avec la nouvelle version.
 - « Désinstaller » efface aussi `dataDir` et le journal.
 
@@ -348,9 +447,11 @@ export function render(tile, { data, send }) {
 
 | | |
 | --- | --- |
-| Une ligne `data`, ou le contenu d’un `send` | 64 Kio |
+| Une ligne `data` | 64 Kio ; au-delà, elle est jetée, « ligne non comprise » au journal, et la tuile garde l’ancienne |
+| Le contenu d’un `send` | 64 Kio |
 | Une ligne `reply` | 4 Mio |
-| `data` transmis à la vue | un par seconde ; entre deux, Berth garde le dernier |
+| `data` transmis à la vue | un par seconde ; entre deux, Berth garde le dernier. Une `reply` n’attend pas : `send` peut finir avant que la tuile ait le nouveau `data`. Mettez dans `result` ce que le clic doit montrer aussitôt |
+| Une liste `options` | 100 choix ; `value`, `label` et le texte d’une ligne `info` : 200 caractères |
 | Demandes en attente | 32 à la fois, 10 secondes chacune |
 | Lignes de Berth que le programme n’a pas encore lues | 64 ; au-delà, il est arrêté. Lisez toujours votre entrée |
 | Le dossier | 100 Mio |
@@ -361,15 +462,27 @@ Rien du widget ne tourne, ni le programme ni la vue, avant que la personne ait a
 
 **L’accord porte sur le nom du programme et sur `version`, pas sur son contenu.** Un autre programme, une autre `version`, même plus ancienne, ou un `.zip` installé par-dessus redemandent. En attendant, rien ne tourne, mais les réglages, les clés et les comptes sont gardés. Changez donc `version` à chaque fois que le programme change : Berth ne voit pas un script modifié sous la même version. « Retirer l’accord » efface les clés et les comptes, « Désinstaller » efface tout.
 
+« Retirer l’accord » et « Désinstaller » effacent les clés et les comptes.
+
 **Ce que l’accord ne protège pas :** le programme a les droits de la personne. Il peut lire et effacer ses fichiers, aller sur Internet, et demander à Windows de lancer autre chose plus tard, ce que Berth n’arrêtera pas. Berth n’a rien vérifié. N’acceptez que le widget de quelqu’un en qui vous avez confiance, et lisez le script avant si vous le pouvez. Si vous écrivez le widget, dites dans `description` ou `note` ce que le programme lit et à qui il parle.
 
-Ne mettez jamais un mot de passe ou une clé dans le dossier, ni dans un réglage `text` : ils y sont écrits en clair.
+Ne mettez jamais un mot de passe ou une clé dans le dossier, ni dans un réglage `text` : ils y sont écrits en clair. Demandez-les par un réglage [`secret` ou `account`](#une-clé-ou-un-compte).
 
 ### Le journal
 
-Réglages, page du widget, « Journal du programme », « Ouvrir ». C’est le fichier `%LOCALAPPDATA%\Berth\widget-logs\<id>.log`. On y trouve ce que le programme écrit sur sa **sortie d’erreur**, et ce que Berth en a fait (« démarré », « arrêté (code 1) », « démarrage impossible : … »).
+Réglages, page du widget, « Journal du programme », « Ouvrir ». C’est le fichier `%LOCALAPPDATA%\Berth\widget-logs\<id>.log`. On y trouve ce que le programme écrit sur sa **sortie d’erreur**, et ce que Berth en a fait :
 
-Pour vos essais, écrivez-y : `[Console]::Error.WriteLine("…")`, `print("…", file=sys.stderr)`, `console.error("…")`. N’y mettez rien de secret. Ce que Berth et le programme se disent n’y est jamais : une ligne mal formée donne seulement « ligne non comprise (42 octets) ». Il garde 256 Kio au plus, et 100 lignes par seconde.
+| Ligne | Sens |
+| --- | --- |
+| démarré | |
+| arrêté (code 0) | il s’est terminé sans erreur, de lui-même ou parce que Berth a fermé son entrée |
+| arrêté (code 1) | une erreur dans le programme, **ou** Berth l’a arrêté de force : Windows donne le même code |
+| ne lit plus ce que Berth écrit : arrêté | 64 lignes attendaient d’être lues |
+| démarrage impossible : … | la raison donnée par Windows |
+| ligne non comprise (42 octets) | une ligne mal formée ou trop longue |
+| liste « voitures » refusée | trop longue, un `value` en double, ou un texte vide ou qui contient un caractère invisible |
+
+Pour vos essais, écrivez-y : `[Console]::Error.WriteLine("…")`, `print("…", file=sys.stderr)`, `console.error("…")`. N’y mettez rien de secret : Berth y remplace par `•••` les secrets qu’il connaît, mais [pas dans tous les cas](#une-clé-ou-un-compte). Ce que Berth et le programme se disent n’y est jamais. Il garde 256 Kio au plus, et 100 lignes par seconde.
 
 ### Essayer sans Berth
 
@@ -379,9 +492,11 @@ Un programme s’essaie dans un terminal, depuis son dossier. Il doit répondre 
 '{"type":"start","settings":{},"dataDir":"."}', '{"type":"action","id":1,"name":"double","payload":4,"from":"tile"}' | node horloge.mjs
 ```
 
+Pour un `.ps1`, terminez la ligne par `| powershell -NoProfile -ExecutionPolicy Bypass -File .\disque.ps1`. Windows PowerShell 5.1 abîme les accents qu’il envoie ainsi ; Berth, non. Avec `"dataDir":"."`, le programme écrit dans le dossier du widget : pensez à y effacer ses fichiers.
+
 ### Modèles à copier
 
-Les deux envoient `data` chaque minute et répondent à l’action `double`. En PowerShell, partez de l’[exemple des disques](#un-exemple-avec-un-programme--les-disques).
+Les deux envoient `data` chaque minute et répondent à l’action `double` ; `horloge.mjs` se sert aussi d’un réglage. En PowerShell, partez de l’[exemple des disques](#un-exemple-avec-un-programme--les-disques).
 
 `horloge.py` :
 
@@ -417,14 +532,22 @@ for line in sys.stdin:
 import { createInterface } from "node:readline";
 
 const say = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
-const measure = () => say({ type: "data", data: { seconds: Date.now() / 1000 } });
-
-measure();
-setInterval(measure, 60_000);
+let settings, dataDir;
+const measure = () => say({ type: "data", data: { titre: settings.titre, seconds: Date.now() / 1000 } });
 
 const lines = createInterface({ input: process.stdin });
 lines.on("line", (line) => {
-  const { type, id, name, payload } = JSON.parse(line);
+  const message = JSON.parse(line);
+  const { type, id, name, payload } = message;
+  // Rien avant `start` : il donne les réglages, et le dossier où lire et garder vos fichiers.
+  if (type === "start") {
+    dataDir = message.dataDir;
+    setInterval(measure, 60_000);
+  }
+  if (type === "start" || type === "settings") {
+    settings = message.settings;
+    measure();
+  }
   if (type !== "action") return;
   if (name === "double") say({ type: "reply", id, result: payload * 2 });
   else say({ type: "reply", id, error: "Action inconnue." });
@@ -491,11 +614,11 @@ Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si l
 | widget.json : « x » n’est pas valide. | la valeur de `x` ne suit pas sa règle ; pour `settings`, ce n’est pas une liste ou deux réglages ont le même `id` |
 | widget.json : réglage « r » : « x » n’est pas valide. | dans le réglage `r`, le champ `x` manque ou ne suit pas sa règle. Si c’est son `id`, `r` est sa place dans la liste, à partir de 1 |
 | widget.json : « x » demande « "format": 3 ». | `note`, `help`, `when`, `slider`, `step` ou `unit` : écrivez `"format": 3` |
-| widget.json : « program » demande « "format": 4 ». | écrivez `"format": 4` |
+| widget.json : « x » demande « "format": 4 ». | `program`, `optionsFrom`, ou un réglage de type `place`, `info`, `secret` ou `account` : écrivez `"format": 4` |
 | widget.json : ces tailles demandent « "format": 2 ». | `sizes` est en cases : ajoutez `"format": 2` |
 | widget.json : « id » doit être le nom du dossier. | renommez le dossier ou l’`id` |
 | « x » est un widget de Berth. | choisissez un autre `id` |
-| « x » demande une version plus récente de Berth. | `web`, `bar`, `optionsFrom`, ou un réglage de type `place`, `secret`, `account` ou `info` : retirez-le |
+| « x » demande une version plus récente de Berth. | `web` ou `bar` : retirez-le |
 | Ce widget demande une version plus récente de Berth. | `format` supérieur à 4 |
 | view.js est absent. | ajoutez `view.js` ; le même message avec le nom de votre programme : le fichier nommé par `program` n’est pas dans le dossier |
 | view.js n’est pas lisible. | le fichier n’a pas pu être lu ; Berth réessaie |
@@ -506,6 +629,8 @@ Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si l
 | --- | --- |
 | Ce widget a rencontré une erreur. (« Recharger ») | `view.js` ne se charge pas, `render` a levé une erreur, la vue s’est figée ou n’a pas commencé à se charger en 30 secondes, ou le dossier a une des erreurs ci-dessus. Enregistrer un fichier recharge aussi. |
 | Ce widget attend votre accord. (« Autoriser… ») | rien ne tourne avant l’accord, ni le programme ni la vue |
+| Nouvelle version : 1.1.0. Autoriser à nouveau ? | de même : la version d’avant était autorisée, celle-ci attend |
+| Ce widget a été remplacé. Autoriser à nouveau ? | de même, après un .zip de la même version |
 | Le programme de ce widget s’est arrêté. (« Relancer ») | il s’est terminé ou n’a pas démarré cinq fois de suite ; la raison est souvent dans son journal |
 | Node.js n’est pas installé sur ce PC. / Python n’est pas installé sur ce PC. (« Relancer ») | installez-le, puis « Relancer » |
 | Le dossier de ce widget dépasse 100 Mio. (« Relancer ») | allégez-le |
@@ -607,7 +732,7 @@ export function render(tile, { width, height, now, settings }) {
 
 ## Un exemple avec un programme : les disques
 
-Il montre la place libre et mesure à nouveau au clic. Les trois fichiers sont aussi dans [`examples/widgets/disque/`](../examples/widgets/disque).
+Il montre la place libre et mesure à nouveau au clic. Sa page a une liste et une ligne données par le programme. Les trois fichiers sont aussi dans [`examples/widgets/disque/`](../examples/widgets/disque).
 
 `widget.json` :
 
@@ -621,7 +746,11 @@ Il montre la place libre et mesure à nouveau au clic. Les trois fichiers sont a
   "author": "Camille",
   "icon": "M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6",
   "sizes": { "min": "1x1", "max": "2x4" },
-  "program": "disque.ps1"
+  "program": "disque.ps1",
+  "settings": [
+    { "id": "disque", "label": "Disque à montrer", "type": "choice", "optionsFrom": "disks", "help": "Sans choix, tous les disques." },
+    { "id": "mesure", "label": "Dernière mesure", "type": "info", "from": "measured" }
+  ]
 }
 ```
 
@@ -645,6 +774,10 @@ function Send-Disks {
   $drives = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }
   $disks = @($drives | ForEach-Object { @{ name = $_.Name.TrimEnd('\'); free = $_.AvailableFreeSpace; total = $_.TotalSize } })
   Say @{ type = 'data'; data = @{ disks = $disks } }
+  # For its page in the settings: the list 'disks' and the line 'measured'.
+  $names = @($disks | ForEach-Object { @{ value = $_.name; label = $_.name } })
+  Say @{ type = 'options'; values = @{ disks = $names } }
+  Say @{ type = 'info'; values = @{ measured = @{ text = (Get-Date -Format 'HH:mm'); tone = 'soft' } } }
 }
 
 Send-Disks
@@ -657,7 +790,7 @@ while ($true) {
   if ($null -eq $line) { break }
   $next = $reader.ReadLineAsync()
   $message = $line | ConvertFrom-Json
-  # `start` and `settings` bring the settings, which this widget has none of.
+  # `start` and `settings` bring the settings, which only the view needs here.
   if ($message.type -ne 'action') { continue }
   if ($message.name -eq 'measure') {
     Send-Disks
@@ -734,7 +867,7 @@ function line({ name, free, total }, wide) {
   return disk;
 }
 
-export function render(tile, { width, data, ...berth }) {
+export function render(tile, { width, data, settings, ...berth }) {
   ({ send } = berth);
   if (!button.isConnected) {
     const foot = make("div", "dq-foot");
@@ -745,7 +878,9 @@ export function render(tile, { width, data, ...berth }) {
   }
   tile.lastElementChild.classList.toggle("dq-small", width <= 200);
   // Until the program has spoken, `data` is an empty object.
-  const found = data.disks?.map((disk) => line(disk, width > 200));
-  disks.replaceChildren(...(found ?? [make("span", "dq-said", "Mesure en cours…")]));
+  const found = data.disks?.filter(({ name }) => settings.disque === null || name === settings.disque);
+  const lines = found?.map((disk) => line(disk, width > 200));
+  if (lines?.length) disks.replaceChildren(...lines);
+  else disks.replaceChildren(make("span", "dq-said", found ? "Ce disque est absent." : "Mesure en cours…"));
 }
 ```

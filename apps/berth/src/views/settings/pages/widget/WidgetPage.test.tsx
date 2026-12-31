@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ExternalWidget, SettingsView, Snapshot, TileView } from "../../../../lib/snapshot";
 import { callsTo, invoke, settingsWith, snapshot } from "../../testing";
@@ -331,7 +331,7 @@ test("the question says all the widget may do, and neither Enter, Escape nor « 
   const said = question()?.textContent;
   expect(said).toContain("Il lance un programme sur ce PC : mon-jeu.exe.");
   expect(said).toContain("Ce programme peut faire tout ce que vous pouvez faire, comme lire vos fichiers ou aller sur Internet.");
-  expect(said).toContain("Il reçoit aussi : un lieu (« Date »).");
+  expect(said).toContain("Il connaît le lieu choisi (« Date »).");
   expect(said).toContain("Berth n’a pas vérifié ce widget. N’acceptez que si vous faites confiance à son auteur.");
   expect(document.activeElement).toBe(button("Pas maintenant"));
   fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
@@ -366,6 +366,56 @@ test("an allowed widget: what it runs, its log, and the agreement withdrawn", as
   expect(screen.getByText("Le journal est vide.")).toBeTruthy();
   await click("Retirer l’accord");
   expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
+});
+
+test("taking the agreement back asks first when a key or an account is kept, and only then", async () => {
+  const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
+  const allowed = { ...GAME, name: "Ma voiture", allowed: true, program: { state: "running" as const }, settings: [key] };
+  draw(COUNTDOWN, withWidget({ ...allowed, values: { key: true } }));
+  await click("Retirer l’accord");
+  expect(callsTo("external_forbid")).toEqual([]);
+  expect(question()?.textContent).toContain("Retirer l’accord de « Ma voiture » ?");
+  expect(question()?.textContent).toContain("Ses clés et ses comptes seront effacés.");
+  await click("Annuler");
+  expect(question()).toBeNull();
+  expect(callsTo("external_forbid")).toEqual([]);
+  await click("Retirer l’accord");
+  fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Retirer l’accord" }));
+  await act(async () => undefined);
+  expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
+  cleanup();
+  invoke.mockClear();
+  draw(COUNTDOWN, withWidget({ ...allowed, values: { key: false } }));
+  await click("Retirer l’accord");
+  expect(question()).toBeNull();
+  expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
+});
+
+test("while a new version waits, the earlier agreement can be taken back, with the same question", async () => {
+  const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
+  draw(COUNTDOWN, withWidget({ ...waiting, allowedBefore: true, settings: [key], values: { key: true } }));
+  expect(screen.getAllByRole("button", { name: "Autoriser…" }).length).toBeGreaterThan(0);
+  await click("Retirer l’accord");
+  expect(question()?.textContent).toContain("Ses clés et ses comptes seront effacés.");
+  fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Retirer l’accord" }));
+  await act(async () => undefined);
+  expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
+  cleanup();
+  draw(COUNTDOWN, withWidget(waiting));
+  expect(screen.queryByRole("button", { name: "Retirer l’accord" })).toBeNull();
+});
+
+test("what an earlier agreement keeps is said as it is, without a program or a key too", () => {
+  const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
+  const before = { ...waiting, allowedBefore: true, replaced: true, settings: [key] };
+  draw(COUNTDOWN, withWidget({ ...before, values: { key: true } }));
+  expect(screen.getByText("Ses réglages, ses clés et ses comptes sont gardés.")).toBeTruthy();
+  cleanup();
+  const access = { program: null, version: null, settings: ["place:ici"] };
+  draw(COUNTDOWN, withWidget({ ...before, program: null, access, values: { key: false } }));
+  expect(screen.getByText("Ses réglages sont gardés.")).toBeTruthy();
+  expect(screen.getByText("Utiliser certains de vos réglages.")).toBeTruthy();
+  expect(screen.getByText("Ce widget a été remplacé. Autoriser à nouveau ?")).toBeTruthy();
 });
 
 test("a jump asks the question once, and never for a widget that needs no agreement", async () => {

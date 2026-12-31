@@ -327,7 +327,7 @@ fn a_program_installed_again_gives_no_line_before_the_new_agreement() {
     let access = core.snapshot().external[0].access.clone().unwrap();
     core.allow_external(&jours, &access).unwrap();
     give(&mut core, &jours, &text("J-3")).unwrap();
-    core.ask_external_again(&jours);
+    let stood = core.ask_external_again(&jours).unwrap();
     assert_eq!(bar(&core).state, BarState::Waiting);
     assert_eq!(
         give(&mut core, &jours, &text("J-2")),
@@ -336,6 +336,14 @@ fn a_program_installed_again_gives_no_line_before_the_new_agreement() {
     core.allow_external(&jours, &access).unwrap();
     give(&mut core, &jours, &text("J-1")).unwrap();
     assert_eq!(shown(&core), "J-1");
+    // The install failed: its former folder is back, and its view is loaded again.
+    let folder = found("jours", 1, json!({ "program": "a.ps1" })).manifest;
+    let (_, former) = loaded(&core, &jours);
+    core.ask_external_again(&jours);
+    core.undo_asking(&jours, &stood, folder.ok().as_ref());
+    assert_ne!(loaded(&core, &jours).1, former);
+    give(&mut core, &jours, &text("J-0")).unwrap();
+    assert_eq!(shown(&core), "J-0");
 }
 
 #[test]
