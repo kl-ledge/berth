@@ -345,24 +345,24 @@ impl<S: Store> Vault<S> {
         Ok(allow())
     }
 
-    /// Deletes all there is for `kind`, whatever its `widget.json` says, and ends its sign-in.
+    /// Has `withdraw` take away the agreement of `kind`, then deletes all there is for it,
+    /// whatever its `widget.json` says, and ends its sign-in.
     ///
     /// # Errors
     /// The first refusal of Windows; the rest is deleted all the same, and [`Vault::sweep`]
     /// tries again at the next start.
-    pub fn erase(&self, kind: &WidgetKind) -> io::Result<()> {
-        self.erase_in(&mut locked(&self.names), kind)
+    pub fn erase(&self, kind: &WidgetKind, withdraw: impl FnOnce()) -> io::Result<()> {
+        let mut names = locked(&self.names);
+        // Listed first: Berth may be killed before anything is deleted.
+        self.left.set(kind, true);
+        withdraw();
+        self.erase_in(&mut names, kind)
     }
 
     fn erase_in(&self, names: &mut Names, kind: &WidgetKind) -> io::Result<()> {
         self.give_up(kind);
         let start = self.prefix(kind);
-        let targets = self.store.targets(&start);
-        // Listed first: Berth may be ended in the middle.
-        if targets.as_ref().map_or(true, |targets| !targets.is_empty()) {
-            self.left.set(kind, true);
-        }
-        let targets = targets?;
+        let targets = self.store.targets(&start)?;
         let mut result = Ok(());
         let mut kept = BTreeSet::new();
         // Checked again: other secrets of Berth's are beside these.
@@ -375,9 +375,7 @@ impl<S: Store> Vault<S> {
         if let Some(known) = names.get_mut(kind) {
             known.retain(|setting, _| kept.contains(&setting.to_lowercase()));
         }
-        if result.is_ok() {
-            self.left.set(kind, false);
-        }
+        self.left.set(kind, result.is_err());
         result
     }
 

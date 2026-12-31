@@ -264,10 +264,10 @@ pub fn admit<T>(app: &AppHandle, kind: &WidgetKind, allow: impl FnOnce() -> T) -
     admitted.inspect_err(|e| drop(refused(kind, e))).ok()
 }
 
-/// Deletes all that is kept for `kind`, which lost its agreement before: nothing late is
-/// written. Returns whether Windows accepted.
-pub fn erase(app: &AppHandle, kind: &WidgetKind) -> bool {
-    let erased = app.state::<Programs>().vault.erase(kind);
+/// Has `withdraw` take away the agreement of `kind`, then deletes all that is kept for it:
+/// nothing late is written. Returns whether Windows accepted.
+pub fn erase(app: &AppHandle, kind: &WidgetKind, withdraw: impl FnOnce()) -> bool {
+    let erased = app.state::<Programs>().vault.erase(kind, withdraw);
     if let Err(e) = &erased {
         refused(kind, e);
     }
