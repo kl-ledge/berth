@@ -36,8 +36,8 @@ vi.mock("./jump", async (importOriginal) => {
   const original = await importOriginal<typeof import("./jump")>();
   return {
     ...original,
-    useTargetHighlight: (initial: boolean) => {
-      const result = original.useTargetHighlight(initial);
+    useTargetHighlight: () => {
+      const result = original.useTargetHighlight();
       lastHighlight.current = result;
       return result;
     },
@@ -280,9 +280,11 @@ test("an open window switches to the page Rust sends, and ignores anything else"
   expect(heading()).toBe("Widgets");
 });
 
-test("a window opened lit starts lit, a lit jump relights it and a plain re-open clears it", async () => {
-  render(<SettingsWindow page="weather" highlight />);
+test("a window opens unlit, a lit jump lights it, another relights it and a plain re-open clears it", async () => {
+  render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
+  expect(lastHighlight.current?.lit).toBe(false);
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
   expect(lastHighlight.current?.lit).toBe(true);
   const key = lastHighlight.current?.key ?? 0;
   act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "aircraft", highlight: true } }));
@@ -340,18 +342,6 @@ test("a jump without a highlight lights nothing", async () => {
     await waitFor(() => expect(heading()).toBe("Widgets"));
     expect(container.querySelector("[data-highlight]")).toBeNull();
     expect(container.querySelector("[data-target]")).not.toBeNull();
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-test("a window opened with a highlight lights at once", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    const { container } = render(<SettingsWindow page="lol" highlight />);
-    await waitFor(() => expect(heading()).toBe("Widgets"));
-    const lit = container.querySelector('.berth-set-pane[data-highlight="on"] [data-target]');
-    expect(container.querySelector('[data-section="lol"]')?.contains(lit)).toBe(true);
   } finally {
     vi.useRealTimers();
   }
@@ -474,11 +464,12 @@ test("a page change puts the pane back at the top, and a lit jump brings its tar
   expect(container.querySelector('[data-section="weather"] [data-target]')).not.toBeNull();
 });
 
-test("a window opened lit before its snapshot scrolls the target in once the snapshot is there", async () => {
+test("a lit jump that comes before the snapshot scrolls the target in once the snapshot is there", async () => {
   let publish: (value: unknown) => void = () => undefined;
   invoke.mockImplementation((name: string) => (name === "get_snapshot" ? new Promise((resolve) => (publish = resolve)) : Promise.resolve(undefined)));
-  render(<SettingsWindow page="weather" highlight />);
+  render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(callsTo("get_snapshot").length).toBeGreaterThan(0));
+  act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
   expect(scrollIntoView).not.toHaveBeenCalled();
   await act(async () => publish(snapshot));
   await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" }));
@@ -493,13 +484,6 @@ test("a jump to an external widget scrolls to its section and lights it", async 
   await waitFor(() => expect(heading()).toBe("Apparence"));
   jumpTo({ page: "widgets", highlight: true, target: { external: "countdown" } });
   expect(heading()).toBe("Widgets");
-  expect(scrollIntoView.mock.instances.at(-1)).toBe(section());
-  expect(section()?.contains(lit())).toBe(true);
-});
-
-test("a new window on an external widget does the same", async () => {
-  render(<SettingsWindow page="widgets" highlight target={{ external: "countdown" }} />);
-  await waitFor(() => expect(heading()).toBe("Widgets"));
   expect(scrollIntoView.mock.instances.at(-1)).toBe(section());
   expect(section()?.contains(lit())).toBe(true);
 });
@@ -538,12 +522,6 @@ test("a jump to install asks for a file, and coming back to the page does not", 
   jumpTo({ page: "dock", highlight: false });
   jumpTo({ page: "widgets", highlight: false });
   expect(callsTo("external_pick")).toHaveLength(2);
-});
-
-test("a new window asked to install does the same", async () => {
-  invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? snapshot : { state: "cancelled" }));
-  render(<SettingsWindow page="widgets" target="install" />);
-  await waitFor(() => expect(callsTo("external_pick")).toHaveLength(1));
 });
 
 /** Answers the commands named in `answers`, `get_snapshot` with the fixture unless it is named, and the others with nothing. */

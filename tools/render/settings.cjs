@@ -158,8 +158,14 @@ const snapshotWithout = (shot) => {
         let callbacks = 0;
         window.__TAURI_INTERNALS__ = {
           metadata: { currentWindow: { label: "settings" }, currentWebview: { windowLabel: "settings", label: "settings" } },
-          transformCallback: () => ++callbacks,
+          transformCallback: (callback) => {
+            window[`_${++callbacks}`] = callback;
+            return callbacks;
+          },
           invoke: async (cmd, args) => {
+            // Rust's jump to a page, once the window listens to it.
+            if (cmd === "plugin:event|listen" && args.event === "berth://settings-page")
+              window.jumpTo = (payload) => window[`_${args.handler}`]({ event: args.event, id: 0, payload });
             if (cmd === "get_snapshot") return snap;
             if (cmd === "weather_search") return args.query.startsWith("Pa") ? results : [];
             if (cmd === "external_pick") return picked;
@@ -189,8 +195,11 @@ const snapshotWithout = (shot) => {
       });
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
-    const jump = shot.jump ? `&external=${shot.jump}` : "";
-    await page.goto(`${base}/index.html?view=settings&page=${shot.page}${jump}`);
+    await page.goto(`${base}/index.html?view=settings&page=${shot.page}`);
+    if (shot.jump) {
+      await page.waitForFunction(() => window.jumpTo);
+      await page.evaluate((external) => window.jumpTo({ page: "widgets", highlight: true, target: { external } }), shot.jump);
+    }
     // The window around the card is transparent; show it over the desktop colour.
     await page.addStyleTag({ content: "html{background:#191612 !important}" });
     await page.waitForSelector(".berth-set-head h1");
