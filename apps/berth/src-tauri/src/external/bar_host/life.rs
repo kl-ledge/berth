@@ -15,6 +15,17 @@ const STEADY: Duration = Duration::from_secs(60);
 /// all the same: the bar must not wait for ever.
 pub const CLOSING_LIMIT: Duration = Duration::from_secs(5);
 
+/// What the end of a window calls for.
+#[derive(Debug, PartialEq, Eq)]
+pub enum End {
+    /// It was asked for: another may be made.
+    Asked,
+    /// Nobody asked for it: that window failed.
+    Lost,
+    /// Nothing: a former window, or Berth is quitting.
+    Nothing,
+}
+
 /// The life of the window, one at a time. Each has its number: what is said of a former one
 /// changes nothing.
 #[derive(Debug, Default)]
@@ -70,6 +81,19 @@ impl Life {
         let (number, _) = self.open.take()?;
         self.closing = Some((number, now));
         Some(number)
+    }
+
+    /// Windows says that the window `number` is gone, while Berth is `quitting` or not.
+    pub fn destroyed(&mut self, number: u32, quitting: bool) -> End {
+        if self.gone(number) {
+            return End::Asked;
+        }
+        let open = self.open.is_some_and(|(open, _)| open == number);
+        if open && !quitting {
+            End::Lost
+        } else {
+            End::Nothing
+        }
     }
 
     /// The window `number` is gone, or will never say so. Returns whether another may be made.
@@ -152,6 +176,19 @@ mod tests {
         assert_eq!(life.open(true, after(now, 2)), None);
         assert!(life.gone(1));
         assert_eq!(life.open(true, after(now, 2)), Some(2));
+    }
+
+    #[test]
+    fn a_window_that_goes_unasked_is_made_again_unless_berth_quits() {
+        let (mut life, now) = (Life::default(), Instant::now());
+        life.open(true, now);
+        assert_eq!(life.destroyed(1, true), End::Nothing);
+        assert_eq!(life.destroyed(7, false), End::Nothing, "not that one");
+        assert_eq!(life.destroyed(1, false), End::Lost);
+        assert_eq!(life.failed(1, now), Some(FIRST_WAIT));
+        assert_eq!(life.destroyed(1, false), End::Asked, "removed since");
+        assert_eq!(life.destroyed(1, false), End::Nothing, "said twice");
+        assert_eq!(life.open(true, after(now, 1)), Some(2));
     }
 
     #[test]
