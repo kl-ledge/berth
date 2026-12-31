@@ -38,8 +38,8 @@ fn shown_at(c: &Core, id: InstanceId) -> (MonitorId, Cell) {
 #[test]
 fn add_on_fills_the_given_screen_row_by_row() {
     let mut c = two_screens();
-    let first = c.add_on(clock(), Size::Small, &mid("b")).unwrap();
-    let second = c.add_on(clock(), Size::Small, &mid("b")).unwrap();
+    let first = c.add_on(clock(), Size::SMALL, &mid("b")).unwrap();
+    let second = c.add_on(clock(), Size::SMALL, &mid("b")).unwrap();
     assert_eq!(shown_at(&c, first), (mid("b"), cell(0, 0)));
     assert_eq!(shown_at(&c, second), (mid("b"), cell(1, 0)));
     assert!(c.settings().instances.iter().all(|i| i.monitor == mid("b")));
@@ -48,7 +48,7 @@ fn add_on_fills_the_given_screen_row_by_row() {
 #[test]
 fn add_on_an_unknown_screen_uses_the_primary() {
     let mut c = two_screens();
-    c.add_on(clock(), Size::Small, &mid("gone")).unwrap();
+    c.add_on(clock(), Size::SMALL, &mid("gone")).unwrap();
     assert_eq!(c.settings().instances[0].monitor, mid("a"));
 }
 
@@ -56,14 +56,14 @@ fn add_on_an_unknown_screen_uses_the_primary() {
 fn add_on_works_while_locked() {
     let mut c = two_screens();
     c.set_locked(true);
-    assert!(c.add_on(clock(), Size::Small, &mid("a")).is_ok());
+    assert!(c.add_on(clock(), Size::SMALL, &mid("a")).is_ok());
 }
 
 #[test]
 fn duplicate_copies_kind_and_size_on_the_tile_s_screen() {
     let mut c = two_screens();
     let id = c
-        .add_on(WidgetKind::from_static("weather"), Size::Wide, &mid("b"))
+        .add_on(WidgetKind::from_static("weather"), Size::WIDE, &mid("b"))
         .unwrap();
     let copy = c.duplicate(id).unwrap();
     let i = c
@@ -73,7 +73,7 @@ fn duplicate_copies_kind_and_size_on_the_tile_s_screen() {
         .find(|i| i.id == copy)
         .unwrap();
     assert_eq!(i.kind, WidgetKind::from_static("weather"));
-    assert_eq!(i.size, Size::Wide);
+    assert_eq!(i.size, Size::WIDE);
     assert_eq!(shown_at(&c, copy), (mid("b"), cell(2, 0)));
 }
 
@@ -81,15 +81,15 @@ fn duplicate_copies_kind_and_size_on_the_tile_s_screen() {
 fn duplicate_refuses_an_unknown_tile_and_a_full_screen() {
     let mut c = core_with(vec![monitor("a", 400, 268, 1.0, true)]);
     assert_eq!(c.duplicate(InstanceId(99)), Err(Refusal::UnknownInstance));
-    let id = c.add_on(clock(), Size::Small, &mid("a")).unwrap();
-    c.add_on(clock(), Size::Small, &mid("a")).unwrap();
+    let id = c.add_on(clock(), Size::SMALL, &mid("a")).unwrap();
+    c.add_on(clock(), Size::SMALL, &mid("a")).unwrap();
     assert_eq!(c.duplicate(id), Err(Refusal::NoRoom));
 }
 
 #[test]
 fn duplicate_works_while_locked() {
     let mut c = two_screens();
-    let id = c.add_on(clock(), Size::Small, &mid("a")).unwrap();
+    let id = c.add_on(clock(), Size::SMALL, &mid("a")).unwrap();
     c.set_locked(true);
     assert!(c.duplicate(id).is_ok());
 }

@@ -5,13 +5,19 @@ use serde_json::{Map, Value};
 use super::path::is_plain_name;
 use super::values::{parse_settings, SettingSpec};
 use super::BUILT_IN_KINDS;
-use crate::layout::{Size, WidgetKind};
+use crate::layout::{Allowed, Size, WidgetKind};
 
 /// Largest `widget.json` read, in bytes.
 pub const MANIFEST_MAX_BYTES: usize = 64 * 1024;
 
 /// The newest manifest format this build reads.
-const FORMAT: u64 = 1;
+const FORMAT: u64 = 2;
+
+/// The format that brought sizes in cells.
+const CELL_SIZES_FORMAT: u64 = 2;
+
+/// The sizes every format may name.
+const NAMED_SIZES: [&str; 3] = ["small", "wide", "large"];
 
 /// A widget's manifest, checked.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,8 +34,8 @@ pub struct Manifest {
     pub author: Option<String>,
     /// SVG path on a 24 × 24 box.
     pub icon: Option<String>,
-    /// Sizes the view supports; never empty.
-    pub sizes: Vec<Size>,
+    /// Sizes the view supports.
+    pub sizes: Allowed,
     /// Settings, in the order declared.
     pub settings: Vec<SettingSpec>,
 }
@@ -52,6 +58,9 @@ pub enum ManifestError {
     /// A field has a value that is not accepted.
     #[error("widget.json : « {0} » n’est pas valide.")]
     Invalid(&'static str),
+    /// Sizes in cells, in a manifest that does not say format 2.
+    #[error("widget.json : ces tailles demandent « \"format\": 2 ».")]
+    SizesNeedFormat,
     /// The id belongs to a widget shipped with Berth.
     #[error("« {0} » est un widget de Berth.")]
     BuiltIn(String),
@@ -83,12 +92,12 @@ pub fn parse_packed(bytes: &[u8]) -> Result<Manifest, ManifestError> {
 
 fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> {
     let fields = read_object(bytes)?;
-    check_format(&fields)?;
+    let format = parse_format(&fields)?;
     check_supported(&fields)?;
     let id = parse_id(folder, &fields)?;
     let name = required_string(&fields, "name")?;
     let description = required_string(&fields, "description")?;
-    let sizes = parse_sizes(&fields)?;
+    let sizes = parse_sizes(&fields, format)?;
     let settings = match fields.get("settings") {
         Some(value) => parse_settings(value).ok_or(ManifestError::Invalid("settings"))?,
         None => Vec::new(),
@@ -114,12 +123,13 @@ fn read_object(bytes: &[u8]) -> Result<Map<String, Value>, ManifestError> {
     serde_json::from_slice(json).map_err(|_| ManifestError::Unreadable)
 }
 
-fn check_format(fields: &Map<String, Value>) -> Result<(), ManifestError> {
+/// The manifest's format, 1 when it says none.
+fn parse_format(fields: &Map<String, Value>) -> Result<u64, ManifestError> {
     let Some(format) = fields.get("format") else {
-        return Ok(());
+        return Ok(1);
     };
     match format.as_u64() {
-        Some(FORMAT) => Ok(()),
+        Some(format @ 1..=FORMAT) => Ok(format),
         Some(newer) if newer > FORMAT => Err(ManifestError::NewerFormat),
         _ => Err(ManifestError::Invalid("format")),
     }
@@ -171,20 +181,46 @@ fn parse_id(
     Ok(kind)
 }
 
-fn parse_sizes(fields: &Map<String, Value>) -> Result<Vec<Size>, ManifestError> {
+/// Reads `sizes`: a list, or an object with `min` and `max`. Sizes in cells need
+/// [`CELL_SIZES_FORMAT`], so that an older Berth names its own age and not a bad field.
+fn parse_sizes(fields: &Map<String, Value>, format: u64) -> Result<Allowed, ManifestError> {
     let value = fields.get("sizes").ok_or(ManifestError::Missing("sizes"))?;
-    let invalid = ManifestError::Invalid("sizes");
-    let Ok(sizes) = serde_json::from_value::<Vec<Size>>(value.clone()) else {
-        return Err(invalid);
+    let (allowed, in_cells) = match value {
+        Value::Array(items) => (parse_size_list(items), !items.iter().all(is_named_size)),
+        Value::Object(ends) => (parse_size_range(ends), true),
+        _ => (None, false),
     };
+    let allowed = allowed.ok_or(ManifestError::Invalid("sizes"))?;
+    if in_cells && format < CELL_SIZES_FORMAT {
+        return Err(ManifestError::SizesNeedFormat);
+    }
+    Ok(allowed)
+}
+
+/// The sizes listed; `None` when there is none, or one is wrong or repeated.
+fn parse_size_list(items: &[Value]) -> Option<Allowed> {
+    let sizes = items.iter().map(parse_size).collect::<Option<Vec<_>>>()?;
     let repeated = sizes
         .iter()
         .enumerate()
         .any(|(i, size)| sizes[..i].contains(size));
-    if sizes.is_empty() || repeated {
-        return Err(invalid);
-    }
-    Ok(sizes)
+    (!sizes.is_empty() && !repeated).then_some(Allowed::List(sizes))
+}
+
+/// The range from `min` to `max`; `None` when either is wrong or absent, or `min` is not
+/// within `max`.
+fn parse_size_range(ends: &Map<String, Value>) -> Option<Allowed> {
+    let min = parse_size(ends.get("min")?)?;
+    let max = parse_size(ends.get("max")?)?;
+    min.within(max).then_some(Allowed::Range { min, max })
+}
+
+fn parse_size(value: &Value) -> Option<Size> {
+    value.as_str()?.parse().ok()
+}
+
+fn is_named_size(value: &Value) -> bool {
+    value.as_str().is_some_and(|s| NAMED_SIZES.contains(&s))
 }
 
 /// `^M[MmLlHhVvCcSsQqTtAaZz0-9 .,-]+$`: path data only, so it is safe in an attribute.
