@@ -96,68 +96,35 @@ test("a left press on a tile closes an open menu, which keeps the focus otherwis
   expect(invoke).not.toHaveBeenCalled();
 });
 
-test("an opaque card sits inside its shadow margin and marks the root opaque", async () => {
+test("a card sits inside its shadow margin", async () => {
   const { container } = render(<WidgetWindow id={1} />);
   await waitFor(() => expect(container.firstElementChild).not.toBeNull());
   const card = container.firstElementChild?.firstElementChild as HTMLElement;
   expect([card.style.left, card.style.top]).toEqual(["6px", "2px"]);
-  expect(document.documentElement.dataset.surface).toBe("opaque");
 });
 
-test("a glass card fills its window and marks the root with its surface", async () => {
-  snapshot = { ...fixture, settings: { ...fixture.settings, surface: "translucent", glassPct: 100 } };
-  const { container } = render(<WidgetWindow id={1} />);
-  await waitFor(() => expect(container.firstElementChild).not.toBeNull());
-  const card = container.firstElementChild?.firstElementChild as HTMLElement;
-  expect([card.style.left, card.style.top]).toEqual(["0px", "0px"]);
-  expect(document.documentElement.dataset.surface).toBe("translucent");
-});
-
-/** The fixture in the light theme at Transparence 100, with the parts of `bare` bare. */
-const bareSnapshot = (bare: Partial<Record<"topbar" | "widgets" | "dock", boolean>>) => ({
+/** The fixture in the light theme, its parts as transparent as `worn` says. */
+const wornSnapshot = (worn: Partial<Record<"topbar" | "widgets" | "dock" | "windows", number>>) => ({
   ...fixture,
-  settings: {
-    ...fixture.settings,
-    theme: "light",
-    surface: "translucent",
-    glassPct: 100,
-    bare: { topbar: false, widgets: false, dock: false, ...bare },
-  },
+  settings: { ...fixture.settings, theme: "light", worn: { topbar: 0, widgets: 0, dock: 0, windows: 0, ...worn } },
 });
 
-test("a bare tile is dark, opaque and inside its margin whatever the theme and the slider, and goes back to them", async () => {
-  snapshot = bareSnapshot({ widgets: true });
+test("a tile fades by the widgets' transparency, in the Theme setting's theme, and never moves in its window", async () => {
+  snapshot = wornSnapshot({ widgets: 60 });
   const { container } = render(<WidgetWindow id={1} />);
   await waitFor(() => expect(container.firstElementChild).not.toBeNull());
   const root = document.documentElement;
-  const place = () => {
+  const seen = () => {
     const card = container.firstElementChild?.firstElementChild as HTMLElement;
-    return [card.style.left, card.style.top];
+    const look = [root.style.getPropertyValue("--t"), root.dataset["fade"], root.hasAttribute("data-bare"), root.dataset.theme];
+    return [...look, card.style.left, card.style.top];
   };
-  expect(root.hasAttribute("data-bare")).toBe(true);
-  expect([root.dataset.theme, root.dataset.surface]).toEqual(["dark", "opaque"]);
-  expect(place()).toEqual(["6px", "2px"]);
-  act(() => handlers.get("berth://snapshot")?.({ payload: bareSnapshot({}) }));
-  expect(root.hasAttribute("data-bare")).toBe(false);
-  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
-  expect(place()).toEqual(["0px", "0px"]);
-});
-
-test("a bare bar leaves the tiles as they are", async () => {
-  snapshot = bareSnapshot({ topbar: true });
-  const { container } = render(<WidgetWindow id={1} />);
-  await waitFor(() => expect(container.firstElementChild).not.toBeNull());
-  const root = document.documentElement;
-  expect(root.hasAttribute("data-bare")).toBe(false);
-  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
-});
-
-test("the frame carries the glass radius for the widget scale", async () => {
-  snapshot = { ...fixture, settings: { ...fixture.settings, surface: "translucent", widgetPct: 150 } };
-  const { container } = render(<WidgetWindow id={1} />);
-  await waitFor(() => expect(container.firstElementChild).not.toBeNull());
-  const frame = container.firstElementChild as HTMLElement;
-  expect(frame.style.getPropertyValue("--glass-radius")).toBe(`${800 / 150}px`);
+  expect(seen()).toEqual(["0.6", "far", false, "light", "6px", "2px"]);
+  act(() => handlers.get("berth://snapshot")?.({ payload: wornSnapshot({ widgets: 100 }) }));
+  expect(seen()).toEqual(["1", undefined, true, "light", "6px", "2px"]);
+  act(() => handlers.get("berth://snapshot")?.({ payload: wornSnapshot({ topbar: 100, dock: 60, windows: 100 }) }));
+  expect(seen()).toEqual(["0", undefined, false, "light", "6px", "2px"]);
+  expect(root.dataset.surface).toBeUndefined();
 });
 
 test("an unknown kind shows « Widget indisponible » with its id, and Retirer removes the tile", async () => {

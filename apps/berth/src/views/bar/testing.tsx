@@ -56,8 +56,6 @@ export const fake = {
   windowsReply: null as (() => Promise<AppWindowItem[]>) | null,
   /** What `tray_image` answers per image id; a missing id answers `null`. */
   trayImages: {} as Record<string, string>,
-  /** What `bar_glass` answers: whether Rust put the acrylic behind this bar. */
-  glass: false,
   /** What `popup_glass` answers: whether Rust put the glass behind the panel window. */
   popupGlass: false,
   /** What `app_maximized` answers: whether the window in front is maximized. */
@@ -97,7 +95,6 @@ export function resetFake(invoke: Mock): void {
     windows: [],
     windowsReply: null,
     trayImages: {},
-    glass: false,
     popupGlass: false,
     maximized: false,
     update: { state: "idle" },
@@ -115,8 +112,6 @@ export function resetFake(invoke: Mock): void {
         return fake.windowsReply ? fake.windowsReply() : Promise.resolve(fake.windows);
       case "app_icon":
         return Promise.resolve(ICON);
-      case "bar_glass":
-        return Promise.resolve(fake.glass);
       case "popup_glass":
         return Promise.resolve(fake.popupGlass);
       case "app_maximized":
@@ -130,7 +125,7 @@ export function resetFake(invoke: Mock): void {
 }
 
 /** Reads that change nothing, left out of {@link sentBy}. */
-const READS = new Set(["get_snapshot", "bar_glass", "popup_glass", "app_maximized"]);
+const READS = new Set(["get_snapshot", "popup_glass", "app_maximized"]);
 
 /**
  * The commands sent so far, with their arguments, without the reads (snapshot, glass,

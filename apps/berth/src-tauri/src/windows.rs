@@ -12,8 +12,7 @@ use std::time::Duration;
 
 use berth_core::layout::{InstanceId, Placed, Rect};
 use berth_core::motion::MotionLevel;
-use berth_core::settings::Surface;
-use berth_shell::{Corners, WindowHandle};
+use berth_shell::WindowHandle;
 
 use crate::surface;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -43,13 +42,12 @@ fn tile_label(id: InstanceId) -> String {
     format!("{TILE_PREFIX}{}", id.0)
 }
 
-/// Creates, moves and closes tile windows so that they match `placed`, and puts on
-/// or takes off the glass of `surface` where it changed. New windows go to the
+/// Creates, moves and closes tile windows so that they match `placed`. New windows go to the
 /// desktop layer, or above everything when `desktop_in_front`; one whose birth was asked
 /// is born ([`birth::born`]), a gone one leaves ([`leaving::leave`]). After a resize, under
 /// full motion, the open tiles it moves glide ([`glide::sync_moves`]); a tile already
 /// gliding to its place is left to it. Main thread only, without the core lock.
-pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_front: bool) {
+pub fn sync(app: &AppHandle, placed: &[Placed], desktop_in_front: bool) {
     let level = crate::motion::level(app);
     let motion = app.state::<TileMotion>();
     let glides = motion.take_moves() && level == MotionLevel::Full;
@@ -65,43 +63,28 @@ pub fn sync(app: &AppHandle, placed: &[Placed], surface: Surface, desktop_in_fro
         tiles.map().remove(&id);
         leaving::leave(app, id, level);
     }
-    let theme = surface::forced_theme();
     let mut moving = Vec::new();
     for p in placed {
         let (id, to) = (p.instance.id, p.window);
         let open = tiles.map().get(&id).copied();
         match open {
             Some(tile) => {
-                if tile.surface != surface {
-                    dress_tile(tile.handle, surface, theme);
-                }
                 let at = glide::position(id).unwrap_or(tile.rect);
                 if glide::target(id) != Some(to) {
                     moving.push((id, tile.handle, at, to));
                 }
-                tiles.put(id, tile.handle, surface, to);
+                tiles.put(id, tile.handle, to);
             }
             None => {
                 let born = birth::born(motion.take_birth(id), level, to);
-                match create_tile(app, id, to, born, surface, desktop_in_front) {
-                    Ok(handle) => tiles.put(id, handle, surface, to),
+                match create_tile(app, id, to, born, desktop_in_front) {
+                    Ok(handle) => tiles.put(id, handle, to),
                     Err(e) => crate::log::line(&format!("tile {}: {e}", id.0)),
                 }
             }
         }
     }
     glide::sync_moves(app, &moving, glides);
-}
-
-/// Dresses the glass tiles again in the forced theme, after the Theme setting changed.
-/// Main thread only.
-pub fn redress(app: &AppHandle) {
-    let theme = surface::forced_theme();
-    for tile in app.state::<Tiles>().map().values() {
-        if surface::theme_change_redresses(tile.surface) {
-            dress_tile(tile.handle, tile.surface, theme);
-        }
-    }
 }
 
 /// Moves `window` to `rect`, in physical pixels.
@@ -115,17 +98,16 @@ pub(crate) fn place(window: WindowHandle, rect: (i32, i32, i32, i32)) {
     berth_shell::place(window, rect);
 }
 
-/// Opens a tile window, hidden until it is a desktop tile at its place; a flying one
+/// Opens a tile window, hidden until it is a desktop tile at its place. Windows puts
+/// nothing behind it: its card, see-through or not, is the view's own. A flying one
 /// stays hidden on its start rectangle until its view is drawn ([`birth::wait`]).
 fn create_tile(
     app: &AppHandle,
     id: InstanceId,
     rect: Rect,
     born: Born,
-    surface: Surface,
     desktop_in_front: bool,
 ) -> tauri::Result<WindowHandle> {
-    let frame = surface::forced_theme();
     let url = WebviewUrl::App(birth::tile_url(id, &born, surface::bench_theme()).into());
     let window = WebviewWindowBuilder::new(app, tile_label(id), url)
         .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
@@ -140,10 +122,6 @@ fn create_tile(
         .build()?;
     let handle = native_handle(&window)?;
     berth_shell::make_desktop_tile(handle);
-    // An opaque tile is left as Tauri made it, so that it is drawn as it always was.
-    if surface.is_glass() || frame.is_some() {
-        dress_tile(handle, surface, frame);
-    }
     if let Born::Flight(start) = born {
         place(handle, (start.x, start.y, start.w, start.h));
         birth::wait(app, id, handle, start, rect);
@@ -153,12 +131,6 @@ fn create_tile(
     berth_shell::show(handle);
     berth_shell::set_layer(&[handle], desktop_in_front);
     Ok(handle)
-}
-
-/// Dresses a tile for `surface` ([`surface::dress_of`]), with DWM's rounded corner
-/// (ADR 0004). A refusal is in the log; the tile keeps the surface it was asked for.
-fn dress_tile(handle: WindowHandle, surface: Surface, theme: Option<&str>) {
-    let _ = surface::dress(handle, surface::dress_of(surface), Corners::Round, theme);
 }
 
 /// The native handle of a Tauri window.

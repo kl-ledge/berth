@@ -1,6 +1,6 @@
 use super::*;
 use crate::layout::{Rect, WidgetKind};
-use crate::settings::{BareParts, Surface, SurfacePart};
+use crate::settings::{Surface, TransparencyMode, TransparencySlider};
 
 pub(super) fn mid(s: &str) -> MonitorId {
     MonitorId(s.into())
@@ -201,55 +201,23 @@ fn drop_window_at_adds_the_target_monitors_shadow_margin() {
 }
 
 #[test]
-fn drop_window_at_adds_no_margin_under_a_glass_surface() {
+fn a_tile_window_is_the_same_at_every_transparency() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
     let a = c
         .add(WidgetKind::from_static("clock"), Size::SMALL, None)
         .unwrap();
-    c.set_glass_pct(60);
-    // The window is the card: x 322 is the tile's own corner, x 323 rounds to col 2.
-    assert_eq!(
-        c.drop_window_at(a, &mid("a"), (322, 55)).unwrap(),
-        cell(1, 0)
-    );
-    assert_eq!(
-        c.drop_window_at(a, &mid("a"), (323, 55)).unwrap(),
-        cell(2, 0)
-    );
-}
-
-#[test]
-fn glass_pct_crossing_zero_changes_the_windows_not_the_cells() {
-    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
-    c.add(WidgetKind::from_static("clock"), Size::SMALL, None)
-        .unwrap();
-    let opaque = c.placed()[0].clone();
-    c.set_glass_pct(1);
-    let glass = c.placed()[0].clone();
-    assert_eq!(glass.cell, opaque.cell);
-    assert_eq!(
-        (glass.window.x, glass.window.w),
-        (opaque.window.x + 8, opaque.window.w - 16)
-    );
-}
-
-#[test]
-fn a_bare_tile_keeps_the_opaque_margin() {
-    let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
-    let a = c
-        .add(WidgetKind::from_static("clock"), Size::SMALL, None)
-        .unwrap();
-    let opaque = c.placed();
-    c.set_glass_pct(60);
-    c.set_bare(SurfacePart::Widgets, true);
-    assert_eq!(c.placed(), opaque);
-    // As at slider 0: the opaque window starts left of and above its card.
-    let windows = [(315, 7), (322, 55)];
-    let bare = windows.map(|at| c.drop_window_at(a, &mid("a"), at).unwrap());
-    c.set_bare(SurfacePart::Widgets, false);
-    c.set_glass_pct(0);
-    let at_zero = windows.map(|at| c.drop_window_at(a, &mid("a"), at).unwrap());
-    assert_eq!(bare, at_zero);
+    // Around the middle between two columns, where a margin of 8 px changes the answer.
+    let corners = [(300, 7), (315, 7), (316, 7), (322, 55), (323, 55)];
+    let mut at = |pct| {
+        c.set_transparency(TransparencySlider::All, pct);
+        let window = c.placed()[0].window;
+        let drops = corners.map(|corner| c.drop_window_at(a, &mid("a"), corner).unwrap());
+        c.drop_at(a, &mid("a"), (0, 0)).unwrap();
+        (window, drops)
+    };
+    let opaque = at(0);
+    assert_eq!(at(60), opaque);
+    assert_eq!(at(100), opaque);
 }
 
 #[test]
@@ -437,26 +405,35 @@ fn set_accent_custom_rejects_bad_hex() {
 }
 
 #[test]
-fn set_glass_pct_is_clamped_and_reaches_the_snapshot() {
+fn the_common_transparency_is_clamped_and_worn_by_every_part() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
-    assert_eq!(c.snapshot().settings.glass_pct, 0);
-    assert_eq!(c.snapshot().settings.surface, Surface::Opaque);
-    c.set_glass_pct(40);
-    assert_eq!(c.snapshot().settings.glass_pct, 40);
-    assert_eq!(c.snapshot().settings.surface, Surface::Translucent);
-    c.set_glass_pct(500);
-    assert_eq!(c.snapshot().settings.glass_pct, 100);
+    let before = c.snapshot().settings;
+    assert_eq!(before.worn.windows, 0);
+    assert_eq!(before.surface, Surface::Opaque);
+    c.set_transparency(TransparencySlider::All, 40);
+    let s = c.snapshot().settings;
+    let worn = s.worn;
+    assert_eq!(
+        [worn.topbar, worn.widgets, worn.dock, worn.windows],
+        [40; 4]
+    );
+    assert_eq!(s.transparency.all, 40);
+    assert_eq!(s.surface, Surface::Translucent);
+    c.set_transparency(TransparencySlider::All, 500);
+    assert_eq!(c.snapshot().settings.transparency.all, 100);
 }
 
 #[test]
-fn set_bare_reaches_the_snapshot() {
+fn a_part_of_its_own_reaches_the_snapshot() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
-    assert_eq!(c.snapshot().settings.bare, BareParts::default());
-    c.set_bare(SurfacePart::Dock, true);
-    let bare = c.snapshot().settings.bare;
-    assert!(bare.dock && !bare.topbar && !bare.widgets);
-    c.set_bare(SurfacePart::Dock, false);
-    assert_eq!(c.snapshot().settings.bare, BareParts::default());
+    c.set_transparency(TransparencySlider::Dock, 100);
+    assert_eq!(c.snapshot().settings.worn.dock, 0);
+    c.set_transparency_mode(TransparencyMode::Separate);
+    c.set_transparency(TransparencySlider::Topbar, 95);
+    let s = c.snapshot().settings;
+    assert_eq!((s.worn.dock, s.worn.topbar, s.worn.widgets), (100, 95, 0));
+    // The windows alone say what Windows blurs behind them.
+    assert_eq!(s.surface, Surface::Opaque);
 }
 
 #[test]

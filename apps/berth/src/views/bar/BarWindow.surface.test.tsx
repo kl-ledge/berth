@@ -33,96 +33,39 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-/** Publishes a snapshot of the fake bar under `surface`, as Rust does after a change. */
-const publish = (surface: string) =>
-  act(() => {
-    const snapshot = snapshotOf(fake.bar);
-    pushSnapshot?.({ payload: { ...snapshot, settings: { ...snapshot.settings, surface } } });
-  });
-
-test("the bar window takes its surface from the snapshot", async () => {
+test("the strip asks for no glass", async () => {
   await renderBar();
-  // The root takes it in a passive effect, which may run after the strip's first paint.
-  await waitFor(() => expect(document.documentElement.dataset.surface).toBe("opaque"));
+  expect(invoke.mock.calls.some((call) => call[0] === "bar_glass")).toBe(false);
+  expect([...windowEvents.keys()]).not.toContain("bar-glass");
 });
 
-test("the bar follows a surface change without a relaunch", async () => {
+test("an open panel is drawn in its own window, not in the bar's", async () => {
   await renderBar();
-  publish("translucent");
-  await waitFor(() => expect(document.documentElement.dataset.surface).toBe("translucent"));
-  publish("opaque");
-  await waitFor(() => expect(document.documentElement.dataset.surface).toBe("opaque"));
-});
-
-/** Rust reports whether this bar wears the acrylic, as `dress` does. */
-const reportGlass = (on: boolean) => act(() => windowEvents.get("bar-glass")?.({ payload: on }));
-
-const stripOf = (container: HTMLElement) => container.querySelector(".berth-bar") as HTMLElement;
-
-test("the strip is see-through only once Rust says the acrylic is behind it", async () => {
-  fake.glass = true;
-  const { container } = await renderBar();
-  await waitFor(() => expect(stripOf(container).dataset.glass).toBe("on"));
-});
-
-test("without the acrylic the strip stands on its full base", async () => {
-  const { container } = await renderBar();
-  await waitFor(() => expect(invoke).toHaveBeenCalledWith("bar_glass"));
-  expect(stripOf(container).dataset.glass).toBeUndefined();
-});
-
-test("the strip keeps its glass while a panel is open under it", async () => {
-  fake.glass = true;
-  const { container } = await renderBar();
-  await waitFor(() => expect(stripOf(container).dataset.glass).toBe("on"));
   act(() => pushSnapshot?.({ payload: snapshotOf(withPanel({ kind: "berthMenu" })) }));
   expect(screen.getByRole("button", { name: "Menu Berth" }).getAttribute("aria-expanded")).toBe("true");
-  expect(stripOf(container).dataset.glass).toBe("on");
-  // The panel is drawn in its own window: none in the bar's.
   expect(document.querySelector(".berth-panel")).toBeNull();
 });
 
-test("the strip goes to its full base whenever Rust takes its acrylic off", async () => {
-  fake.glass = true;
-  const { container } = await renderBar();
-  await waitFor(() => expect(stripOf(container).dataset.glass).toBe("on"));
-  reportGlass(false);
-  expect(stripOf(container).dataset.glass).toBeUndefined();
-  reportGlass(true);
-  expect(stripOf(container).dataset.glass).toBe("on");
-});
-
-/** Publishes the fake bar in the light theme at Transparence 100, with the parts of `bare` bare. */
-const publishBare = (bare: Partial<Record<"topbar" | "widgets" | "dock", boolean>>) =>
+/** Publishes the fake bar in the light theme, its parts as transparent as `worn` says. */
+const publishWorn = (worn: Partial<Record<"topbar" | "widgets" | "dock" | "windows", number>>) =>
   act(() => {
     const snapshot = snapshotOf(fake.bar);
-    const settings = {
-      ...snapshot.settings,
-      theme: "light",
-      surface: "translucent",
-      glassPct: 100,
-      bare: { topbar: false, widgets: false, dock: false, ...bare },
-    };
+    const settings = { ...snapshot.settings, theme: "light", worn: { topbar: 0, widgets: 0, dock: 0, windows: 0, ...worn } };
     pushSnapshot?.({ payload: { ...snapshot, settings } });
   });
 
-test("a bare bar is dark and opaque whatever the theme and the slider, and goes back to them", async () => {
+test("the bar fades by its own transparency, down to no background, in the Theme setting's theme", async () => {
   await renderBar();
   const root = document.documentElement;
-  publishBare({ topbar: true });
-  expect(root.hasAttribute("data-bare")).toBe(true);
-  expect([root.dataset.theme, root.dataset.surface]).toEqual(["dark", "opaque"]);
-  publishBare({});
-  expect(root.hasAttribute("data-bare")).toBe(false);
-  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
-});
-
-test("bare widgets and a bare dock leave the bar as it is", async () => {
-  await renderBar();
-  const root = document.documentElement;
-  publishBare({ widgets: true, dock: true });
-  expect(root.hasAttribute("data-bare")).toBe(false);
-  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
+  const seen = () => [root.style.getPropertyValue("--t"), root.dataset["fade"], root.hasAttribute("data-bare"), root.dataset.theme];
+  publishWorn({ topbar: 60 });
+  expect(seen()).toEqual(["0.6", "far", false, "light"]);
+  publishWorn({ topbar: 100 });
+  expect(seen()).toEqual(["1", undefined, true, "light"]);
+  publishWorn({ widgets: 100, dock: 60, windows: 60 });
+  expect(seen()).toEqual(["0", undefined, false, "light"]);
+  // Windows' glass is for the menus and windows only.
+  expect(root.dataset.surface).toBeUndefined();
 });
 
 test("no strip is painted before the first snapshot: a bare bar would flash a solid one", async () => {

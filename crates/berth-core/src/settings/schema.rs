@@ -17,6 +17,8 @@ use crate::lol::LolSettings;
 use crate::mercedes::MercedesSettings;
 use crate::SETTINGS_VERSION;
 
+use super::transparency::{SurfacePart, Transparency};
+
 /// Smallest allowed widget scale, in percent.
 pub const WIDGET_PCT_MIN: u16 = 75;
 /// Largest allowed widget scale, in percent.
@@ -34,11 +36,6 @@ pub const DOCK_PCT_MAX: u16 = 150;
 pub const DOCK_GAP_MIN: u16 = 4;
 /// Largest allowed gap between dock icons, in pixels.
 pub const DOCK_GAP_MAX: u16 = 24;
-
-/// Smallest allowed glass intensity: the tint at full strength, opaque over the blur.
-pub const GLASS_PCT_MIN: u16 = 0;
-/// Largest allowed glass intensity: the glass as it has always been.
-pub const GLASS_PCT_MAX: u16 = 100;
 
 /// Smallest allowed margin around placed windows, in pixels.
 pub const WINDOW_GAP_MIN: u16 = 0;
@@ -106,23 +103,22 @@ pub enum DockHide {
     Always,
 }
 
-/// How Berth's windows are painted, derived from the « Transparence » slider
+/// How Berth's windows are painted, derived from what the windows wear
 /// ([`Settings::surface`]); never stored.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Surface {
-    /// Solid card: the slider at 0.
+    /// Solid card: a transparency of 0.
     #[default]
     Opaque,
-    /// Blurred translucent card: the slider above 0.
+    /// Blurred translucent card: above 0.
     Translucent,
 }
 
 impl Surface {
-    /// The surface the « Transparence » slider at `glass_pct` gives: opaque at 0, glass
-    /// above.
-    pub fn of_glass_pct(glass_pct: u16) -> Surface {
-        if glass_pct == 0 {
+    /// The surface a transparency of `pct` percent gives: opaque at 0, glass above.
+    pub fn of_pct(pct: u16) -> Surface {
+        if pct == 0 {
             Surface::Opaque
         } else {
             Surface::Translucent
@@ -132,57 +128,6 @@ impl Surface {
     /// Whether the card is glass: Windows' blur behind a see-through tint.
     pub fn is_glass(self) -> bool {
         self == Surface::Translucent
-    }
-}
-
-/// A part of the shell that can be drawn bare, straight on the wallpaper (ADR 0021).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SurfacePart {
-    /// The top bar.
-    Topbar,
-    /// The desktop widgets.
-    Widgets,
-    /// The dock.
-    Dock,
-}
-
-/// Which parts have no background (« Sans fond »).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct BareParts {
-    /// The top bar is bare.
-    pub topbar: bool,
-    /// The widgets are bare.
-    pub widgets: bool,
-    /// The dock is bare.
-    pub dock: bool,
-}
-
-impl BareParts {
-    /// Whether `part` is bare.
-    pub fn has(self, part: SurfacePart) -> bool {
-        match part {
-            SurfacePart::Topbar => self.topbar,
-            SurfacePart::Widgets => self.widgets,
-            SurfacePart::Dock => self.dock,
-        }
-    }
-
-    /// Whether some part is bare here that was not in `before`.
-    pub fn newly_bare(self, before: BareParts) -> bool {
-        [SurfacePart::Topbar, SurfacePart::Widgets, SurfacePart::Dock]
-            .into_iter()
-            .any(|part| self.has(part) && !before.has(part))
-    }
-
-    /// Makes `part` bare, or gives it its background back.
-    pub fn set(&mut self, part: SurfacePart, on: bool) {
-        match part {
-            SurfacePart::Topbar => self.topbar = on,
-            SurfacePart::Widgets => self.widgets = on,
-            SurfacePart::Dock => self.dock = on,
-        }
     }
 }
 
@@ -212,12 +157,8 @@ pub struct Settings {
     pub accent: AccentChoice,
     /// The free colour behind the « Personnalisée » accent, as `#rrggbb`.
     pub accent_custom: String,
-    /// The « Transparence » slider, within `0..=100`: 0 is opaque (no glass), 100 the
-    /// translucent glass as it was before the slider, in between denser; never more
-    /// transparent. The only surface control: [`Settings::surface`] derives from it.
-    pub glass_pct: u16,
-    /// The parts drawn without a background, whatever the slider says.
-    pub bare: BareParts,
+    /// How see-through each part is, from opaque (0) to no background (100).
+    pub transparency: Transparency,
     /// How much Berth's windows move.
     pub motion: Motion,
     /// Widget scale in percent, within `75..=150`.
@@ -279,8 +220,7 @@ impl Default for Settings {
             theme: ThemeChoice::Auto,
             accent: AccentChoice::Coral,
             accent_custom: DEFAULT_ACCENT_CUSTOM.to_owned(),
-            glass_pct: GLASS_PCT_MIN,
-            bare: BareParts::default(),
+            transparency: Transparency::default(),
             motion: Motion::System,
             widget_pct: 100,
             locked: false,
@@ -312,20 +252,9 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// The surface Berth's windows wear: opaque when the « Transparence » slider is at 0,
-    /// glass otherwise.
+    /// The surface Berth's menus and windows wear: opaque when theirs is at 0, glass otherwise.
     pub fn surface(&self) -> Surface {
-        Surface::of_glass_pct(self.glass_pct)
-    }
-
-    /// The surface the windows of `part` are dressed in: opaque when it is bare, since
-    /// Windows then has nothing to blur, else [`Settings::surface`].
-    pub fn surface_of(&self, part: SurfacePart) -> Surface {
-        if self.bare.has(part) {
-            Surface::Opaque
-        } else {
-            self.surface()
-        }
+        Surface::of_pct(self.transparency.of(SurfacePart::Windows))
     }
 
     /// Default settings with the five starter tiles on the `primary` monitor.
@@ -358,7 +287,7 @@ impl Settings {
     /// Returns the settings with the scale, gap and aircraft fields brought into their ranges,
     /// and the bar's widgets cleaned ([`bar_widgets`]).
     pub fn clamped(mut self) -> Settings {
-        self.glass_pct = self.glass_pct.clamp(GLASS_PCT_MIN, GLASS_PCT_MAX);
+        self.transparency = self.transparency.clamped();
         self.widget_pct = self.widget_pct.clamp(WIDGET_PCT_MIN, WIDGET_PCT_MAX);
         self.bar_pct = self.bar_pct.clamp(BAR_PCT_MIN, BAR_PCT_MAX);
         self.dock_pct = self.dock_pct.clamp(DOCK_PCT_MIN, DOCK_PCT_MAX);
@@ -397,6 +326,7 @@ pub fn bar_widgets(kinds: Vec<WidgetKind>) -> Vec<WidgetKind> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::{TransparencyMode, TransparencySlider};
 
     fn primary() -> MonitorId {
         MonitorId("primary".into())
@@ -447,60 +377,22 @@ mod tests {
     #[test]
     fn default_settings_are_opaque() {
         let s = Settings::default();
-        assert_eq!(s.glass_pct, 0);
+        assert_eq!(s.transparency, Transparency::default());
         assert_eq!(s.surface(), Surface::Opaque);
     }
 
     #[test]
-    fn surface_is_derived_from_glass_pct() {
-        let at = |glass_pct| Settings {
-            glass_pct,
-            ..Settings::default()
+    fn the_windows_alone_give_the_surface() {
+        let at = |slider, pct| {
+            let mut s = Settings::default();
+            s.transparency.mode = TransparencyMode::Separate;
+            s.transparency.set(slider, pct);
+            s.surface()
         };
-        assert_eq!(at(0).surface(), Surface::Opaque);
-        assert_eq!(at(1).surface(), Surface::Translucent);
-        assert_eq!(at(100).surface(), Surface::Translucent);
-    }
-
-    #[test]
-    fn only_a_part_that_gains_bareness_counts_as_newly_bare() {
-        let none = BareParts::default();
-        for part in [SurfacePart::Topbar, SurfacePart::Widgets, SurfacePart::Dock] {
-            let mut one = none;
-            one.set(part, true);
-            assert!(one.newly_bare(none));
-            assert!(!none.newly_bare(one));
-            assert!(!one.newly_bare(one));
-        }
-        // One part gains it while another loses it.
-        let bar = BareParts {
-            topbar: true,
-            ..none
-        };
-        let dock = BareParts { dock: true, ..none };
-        assert!(dock.newly_bare(bar));
-    }
-
-    #[test]
-    fn surface_of_a_bare_part_is_opaque_at_any_slider() {
-        use SurfacePart::{Dock, Topbar, Widgets};
-        for bare_part in [Topbar, Widgets, Dock] {
-            for glass_pct in [0, 1, 100] {
-                let mut s = Settings {
-                    glass_pct,
-                    ..Settings::default()
-                };
-                s.bare.set(bare_part, true);
-                for part in [Topbar, Widgets, Dock] {
-                    let want = if part == bare_part {
-                        Surface::Opaque
-                    } else {
-                        s.surface()
-                    };
-                    assert_eq!(s.surface_of(part), want, "{bare_part:?} {glass_pct}");
-                }
-            }
-        }
+        assert_eq!(at(TransparencySlider::Windows, 0), Surface::Opaque);
+        assert_eq!(at(TransparencySlider::Windows, 1), Surface::Translucent);
+        assert_eq!(at(TransparencySlider::Windows, 100), Surface::Translucent);
+        assert_eq!(at(TransparencySlider::Dock, 60), Surface::Opaque);
     }
 
     #[test]
@@ -619,21 +511,13 @@ mod tests {
     }
 
     #[test]
-    fn clamp_glass_pct() {
-        let high = Settings {
-            glass_pct: 150,
-            ..Settings::default()
-        }
-        .clamped();
-        assert_eq!(high.glass_pct, GLASS_PCT_MAX);
-        assert_eq!(high.glass_pct, 100);
-        let ok = Settings {
-            glass_pct: 40,
-            ..Settings::default()
-        }
-        .clamped();
-        assert_eq!(ok.glass_pct, 40);
-        assert_eq!(serde_json::to_value(&ok).unwrap()["glassPct"], 40);
+    fn clamp_transparency() {
+        let mut high = Settings::default();
+        high.transparency.all = 150;
+        high.transparency.dock = 101;
+        high.transparency.windows = 40;
+        let t = high.clamped().transparency;
+        assert_eq!((t.all, t.dock, t.windows), (100, 100, 40));
     }
 
     #[test]

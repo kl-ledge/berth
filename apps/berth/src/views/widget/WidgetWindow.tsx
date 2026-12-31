@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEve
 import { intents } from "../../lib/ipc";
 import { listenHere } from "../../lib/listenHere";
 import { externalIn, manifestIn } from "../../lib/manifests";
-import { glassRadius, partSurface, useRootBare, useRootGlass, useRootSurface, windowMargin } from "../../lib/surface";
+import { useRootFade, WINDOW_MARGIN } from "../../lib/surface";
 import { useNow } from "../../lib/useNow";
 import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
@@ -139,40 +139,28 @@ function Widget({ manifest, snapshot, size, now }: { manifest: WidgetManifest<un
 
 /**
  * The view of one tile window: finds the tile in the snapshot, scales it by
- * the widget scale and renders its widget, one of Berth's or an installed one.
+ * the widget scale and renders its widget, one of Berth's or an installed one. The tile fades by
+ * the widgets' transparency, down to no card at 100, in the Theme setting's theme.
  * @param props - `id` of the tile this window shows; `born`, how it enters ({@link bornFromParams}).
  */
 export function WidgetWindow({ id, born }: { id: number; born?: Born | null | undefined }) {
   const snapshot = useSnapshot();
   const now = useNow();
-  const surface = partSurface(snapshot?.settings, "widgets");
-  const bare = snapshot?.settings.bare.widgets;
-  useRootBare(bare);
-  useRootSurface(surface);
-  useRootTheme(bare ? "dark" : snapshot?.settings.theme);
+  useRootFade(snapshot?.settings.worn.widgets);
+  useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
-  useRootGlass(snapshot?.settings.glassPct);
   useRootMotion(snapshot?.settings.motion);
   const tile = useKept(snapshot?.tiles.find((candidate) => candidate.id === id));
   const kind = tile?.kind;
   const actions = useMemo(() => actionsFor(kind, id), [kind, id]);
   const birth = useBirth(id, born, tile !== undefined);
-  if (!snapshot || !surface || !tile) return null;
+  if (!snapshot || !tile) return null;
   const manifest = manifestIn(snapshot, tile.kind);
   const external = externalIn(snapshot, tile.kind);
   const unavailable = <UnavailableTile id={id} kind={tile.kind} size={tile.size} locked={snapshot.settings.locked} />;
-  // Zoom scales the margins with the tile, as the window itself is sized; the glass
-  // radius undoes it, since DWM's corner does not follow the widget scale.
-  const pct = snapshot.settings.widgetPct;
-  const frame = {
-    position: "fixed",
-    left: 0,
-    top: 0,
-    zoom: pct / 100,
-    "--glass-radius": glassRadius(pct),
-  } as CSSProperties;
-  const margin = windowMargin(surface);
-  const place: CSSProperties = { position: "absolute", left: margin.left, top: margin.top };
+  // Zoom scales the margins with the tile, as the window itself is sized.
+  const frame: CSSProperties = { position: "fixed", left: 0, top: 0, zoom: snapshot.settings.widgetPct / 100 };
+  const place: CSSProperties = { position: "absolute", ...WINDOW_MARGIN };
   return (
     <div
       style={frame}

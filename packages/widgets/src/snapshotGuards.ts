@@ -74,8 +74,12 @@ function isTile(value: unknown): value is TileView {
   );
 }
 
-function isBareParts(value: unknown): boolean {
-  return isRecord(value) && typeof value.topbar === "boolean" && typeof value.widgets === "boolean" && typeof value.dock === "boolean";
+function isWorn(value: unknown): value is Record<string, unknown> {
+  return isRecord(value) && ["topbar", "widgets", "dock", "windows"].every((part) => typeof value[part] === "number");
+}
+
+function isTransparency(value: unknown): boolean {
+  return isWorn(value) && (value.mode === "together" || value.mode === "separate") && typeof value.all === "number";
 }
 
 function isSettings(value: unknown): value is SettingsView {
@@ -88,8 +92,8 @@ function isSettings(value: unknown): value is SettingsView {
     ACCENTS.includes(value.accent) &&
     typeof value.accentCustom === "string" &&
     HEX.test(value.accentCustom) &&
-    typeof value.glassPct === "number" &&
-    isBareParts(value.bare) &&
+    isTransparency(value.transparency) &&
+    isWorn(value.worn) &&
     typeof value.motion === "string" &&
     MOTIONS.includes(value.motion) &&
     typeof value.widgetPct === "number" &&

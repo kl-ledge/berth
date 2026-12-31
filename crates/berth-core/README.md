@@ -2,9 +2,9 @@
 
 State, settings and widget layout. No dependency on Windows or Tauri.
 
-The surface is `Settings::surface`, from the « Transparence » slider (`set_glass_pct`), except for a part drawn bare (ADR 0021): `Core::set_bare(part, on)` stores `Settings::bare` for the bar, the widgets or the dock, and `Settings::surface_of(part)` is opaque for a bare one.
+`Settings::surface` is what the menus and Berth's windows wear, from their transparency. `Settings::transparency` holds one value for all and one per part (`Core::set_transparency`, `Core::set_transparency_mode`); `Transparency::of(part)` is the one worn; at 100 a part is bare (ADR 0021).
 
-Glass surfaces have no window margin (`layout::window_margin`, `Surface::is_glass`): their window is the card, while cells and drop rectangles stay the same.
+A tile's window is its card and the shadow margin around it (`layout::window_margin`), the same at every transparency.
 
 Public interface: `core::Core` (state, intents, snapshot, weather refresh cycle: `set_place`, `weather_request`, `weather_fetched`), `fs::write_atomic` (the one atomic file write, used by the settings and `usage.json`), `layout`, `search`, `settings`, `snapshot`, and `weather` (Open-Meteo URLs `forecast_url`/`search_url`, parsers `parse_forecast`/`parse_places`, WMO mapping `sky_from_wmo`/`sky_label`, `WeatherView`), `aircraft` (adsb.lol `point_url`/`parse_point` with the position rounded to 0.01°, adsbdb.com `route_url`/`airline_url`/`parse_route`/`parse_airline` for airline callsigns only, `distance_km`/`bearing_deg`, `city_fr`, `AircraftSettings` (schema 6, `Settings.aircraft`: the weather place followed or the house's `Coords`, radius 2 to 30 km, adsb.lol key; the snapshot's `AircraftSettingsView` says only whether a key is set; `Core::set_aircraft`, `set_aircraft_key`, `aircraft_home`), `ready` into an `AircraftView`, and `schedule`: `Budget` and `next_delay`, a minute with aircraft near and three without, within the daily quota), and `lol` (the League client and live game API answers parsed: `lockfile`, profile view, `QueueState`/`InGame`/`Ended` views, `Session` gameflow state machine, champion/item/splash image ids and asset manifest parsers, and the on-disk profile cache; no HTTP). Nothing here does I/O but that cache: the app fetches and hands the bodies over.
 

@@ -208,10 +208,8 @@ mod tests {
 
     #[test]
     fn loaded_settings_run_without_saving() {
-        let s = Settings {
-            glass_pct: 40,
-            ..Settings::default()
-        };
+        let mut s = Settings::default();
+        s.transparency.all = 40;
         let (start, log) = decide(
             Ok(LoadOutcome::Loaded(Box::new(s.clone()))),
             &path(),

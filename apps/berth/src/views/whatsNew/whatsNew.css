@@ -17,7 +17,7 @@
   outline: none;
 }
 
-/* Surfaces (ADR 0004): with the « Transparence » glass on, the window is the card alone at DWM's corner, wearing the tiles' fill. */
+/* Surfaces (ADR 0004): with the « Transparence » glass on, the window is the card alone at DWM's corner, wearing the popups' fill. */
 .berth-wn[data-glass="on"] {
   border-radius: var(--glass-radius, 8px);
 }

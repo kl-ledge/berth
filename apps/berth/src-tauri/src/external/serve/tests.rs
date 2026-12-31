@@ -76,6 +76,7 @@ fn berths_own_files_win_over_the_folder() {
     for (name, kind) in [
         ("frame.js", "text/javascript; charset=utf-8"),
         ("frame.css", "text/css; charset=utf-8"),
+        ("fade.css", "text/css; charset=utf-8"),
         ("bare.css", "text/css; charset=utf-8"),
         ("geist-latin-400-normal.woff2", "font/woff2"),
         ("geist-latin-500-normal.woff2", "font/woff2"),

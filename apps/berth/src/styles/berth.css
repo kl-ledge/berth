@@ -150,32 +150,34 @@ body {
   opacity: 0.5;
 }
 
-/* Glass surfaces (ADR 0004). Windows' blur is behind the window, which is the card
-   alone: no room for an outer shadow (DWM draws one), and the radius follows the
-   window's corners as DWM rounds them. Translucent: card at 70 % (80 % in light, below).
-   The material is a token, worn by the tiles here and by the top bar in bar.css.
+/* Glass surfaces (ADR 0004): the menus, panels and windows. The bar, the tiles and the dock
+   have no blur behind them and fade instead (fade.css). Windows' blur is behind the window,
+   which is the card alone: no room for an outer shadow (DWM draws one), and the radius follows
+   the window's corners as DWM rounds them.
 
-   Transparence: one slider, 0 opaque (no `data-surface="translucent"`, the cards on
-   `--at-card`), 100 the translucent glass as it was. Each tint is its measured value, kept
-   as `--…-tint-base`, pushed toward 100 % by `--glass-k` (0 = the full glass, 1 = the tint
-   at full strength), which the views put on the root. The slider never goes below the
-   measured density (owner, 2026-12-16). The `--…-tint` names are the ones the surfaces
-   read. */
+   Transparence, « Menus et fenêtres »: at 0 the root has no `data-surface="translucent"` and the
+   cards are opaque; above, the card keeps 100 % − 40 % × `--glass-t` of its colour, never under
+   60 %, or a white application behind it makes it illegible (the mockup, at 25 %). The views put
+   `--glass-t`, 0 to 1, on the root (`useRootGlass`). */
 :root {
-  --translucent-tint-base: 70%;
+  --translucent-fill: color-mix(in srgb, var(--at-card) calc(100% - var(--glass-t, 0) * 40%), transparent);
 }
 
-/* Under translucent, the accent blur left the secondary ink under 3:1 in light at 70 %:
-   the strip's date at 2.83:1, a tile's city at 2.92:1. The light card goes to 80 %: 3.52
-   to 3.61:1 on the strip (bench, 2026-12-08), 3.51 to 3.56:1 on a tile (bench,
-   2026-12-09). Dark keeps 70 %. */
-:root:not([data-theme="dark"]) {
-  --translucent-tint-base: 80%;
-}
+/* Over the glass, the window's inks are cut from the ink, since the card is no longer one colour,
+   and its fields thin with it. Every element that wears `data-glass` is a menu, a panel, a window
+   or the frame around one. In the gallery only the two parts with texts take the inks: the tile on
+   its stage is the desktop's, not this window's. */
+@media (prefers-reduced-transparency: no-preference) {
+  :root[data-surface="translucent"]
+    :is([data-glass="on"]:not(:has(.berth-gallery)), [data-glass="on"] :is(.berth-gallery-side, .berth-gallery-info)) {
+    --at-ink2: color-mix(in srgb, var(--at-ink) calc(62% + var(--glass-t, 0) * 28%), transparent);
+    --at-line: color-mix(in srgb, var(--at-ink) 14%, transparent);
+    --at-line2: color-mix(in srgb, var(--at-ink) 22%, transparent);
+  }
 
-:root {
-  --translucent-tint: calc(var(--translucent-tint-base) + (100% - var(--translucent-tint-base)) * var(--glass-k, 0));
-  --translucent-fill: color-mix(in oklab, var(--at-card) var(--translucent-tint), transparent);
+  :root[data-surface="translucent"] [data-glass="on"] :is(.berth-field, .berth-set-search, .berth-gallery-search) {
+    background: color-mix(in srgb, var(--at-field) calc(100% - var(--glass-t, 0) * 50%), transparent);
+  }
 }
 
 /* Popups: the bar's panels in the panel window (`.berth-panel`, bar.css), the dock's
@@ -187,10 +189,7 @@ body {
    see-through tint over a window with no glass shows the raw desktop; translucent cards
    stay opaque until then.
 
-   Seen through, the popups wear the tiles' fill at the same slider value (owner,
-   2026-12-16: « aussi transparent que les tuiles »). Over a white application window
-   their secondary ink falls under 4.5:1; the owner accepts it, the slider makes the card
-   denser (ADR 0004, « Every surface as transparent as the tiles »). */
+   Seen through, they all wear one fill at the same slider value. */
 .berth-menu,
 .berth-panel {
   --panel-drop: 0 20px 40px -12px rgba(0, 0, 0, 0.7);
@@ -214,20 +213,6 @@ body {
   :root[data-surface="translucent"] [data-glass="on"] .berth-menu,
   :root[data-surface="translucent"] .berth-panel[data-glass="on"],
   :root[data-surface="translucent"] [data-glass="on"] .berth-panel {
-    background: var(--at-card);
-  }
-}
-
-:root[data-surface="translucent"] .berth-tile {
-  /* Set per tile window by the view: DWM's 8 px corner, undone of the widget zoom. */
-  border-radius: var(--glass-radius, 8px);
-  box-shadow: none;
-  background: var(--translucent-fill);
-}
-
-/* The tiles' fill is set just above, so their reduced-transparency rule comes after it. */
-@media (prefers-reduced-transparency: reduce) {
-  :root[data-surface="translucent"] .berth-tile {
     background: var(--at-card);
   }
 }

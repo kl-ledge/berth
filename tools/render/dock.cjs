@@ -1,5 +1,5 @@
 // Renders the built dock view with a mocked Tauri bridge and saves PNGs at device scale 2.
-// Usage: node tools/render/dock.cjs <outDir> [theme=dark|light]
+// Usage: node tools/render/dock.cjs <outDir> [theme=dark|light] [transparency=0..100]
 // The dock at rest at 75, 100 and 150 %, then hovered in the middle at 100 and 150 %, then
 // hovered on an icon (its name shows) and on the user separator; the keyboard focus; last,
 // the first and the last icon hovered, whose long names must shift inward, at 75 and 150 %;
@@ -8,6 +8,8 @@
 // open apps, the primary's showing them all.
 // The viewport is the dock window as Rust sizes it: the shell plus round(1.1 × icon) on each
 // side; at rest 10 + icon + 26 high, hovered round(0.62 × icon) + 44 more.
+// With a transparency: the dock at rest and with a name shown only, named
+// <shot>-<transparency>-<theme>.png, over a sample wallpaper.
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -15,11 +17,9 @@ const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
-const [outDir, theme = "dark", surface = "opaque"] = process.argv.slice(2);
-if (!outDir) throw new Error("usage: dock.cjs <outDir> [theme] [opaque|translucent]");
-const glass = surface !== "opaque";
-/** With a surface named, only the surface sheet's shots, over the sample wallpaper. */
-const sheet = process.argv.length > 4;
+const [outDir, theme = "dark", pct] = process.argv.slice(2);
+if (!outDir) throw new Error("usage: dock.cjs <outDir> [theme] [transparency]");
+if (pct !== undefined && !(Number(pct) >= 0 && Number(pct) <= 100)) throw new Error(`transparency is 0 to 100, not ${pct}`);
 fs.mkdirSync(outDir, { recursive: true });
 
 // Stand-in app icons: a coloured rounded square with a letter, as SVG data URLs.
@@ -114,17 +114,15 @@ const SHOTS = [
   { name: "dock-screen-3", pct: 100, dock: PER_SCREEN, monitor: "screen-3" },
 ];
 
-/* The surface sheet: the shell at rest and with a name shown, over a sample wallpaper. The plate is a
-   native window with Windows' acrylic, which no browser draws: a CSS blur of the page's
-   wallpaper stands in for it, so these renders judge the shell's dress, not the acrylic. */
-const GLASS_SHOTS = ["dock-100", "dock-hover-icon"];
+/* Windows blurs nothing behind the shell, so a browser shows it as it is. */
+const FADE_SHOTS = ["dock-100", "dock-hover-icon"];
 const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%, #1e8449 75%, #f5f5f5 100%)";
 
 (async () => {
   await new Promise((resolve) => server.listen(0, resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
-  for (const shot of sheet ? SHOTS.filter((s) => GLASS_SHOTS.includes(s.name)) : SHOTS) {
+  for (const shot of pct ? SHOTS.filter((s) => FADE_SHOTS.includes(s.name)) : SHOTS) {
     const icon = (32 * shot.pct) / 100;
     const gap = 12;
     const dock = shot.dock ?? { items, screens: [] };
@@ -132,10 +130,10 @@ const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%,
     const rest = Math.round(10 + icon + 26);
     const height = shot.hover || shot.drag ? rest + Math.round(0.62 * icon) + 44 : rest;
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
-    const settings = { ...fixture.settings, surface, glassPct: glass ? 100 : 0 };
+    const settings = { ...fixture.settings, worn: { ...fixture.settings.worn, dock: Number(pct ?? 0) } };
     const snapshot = { ...fixture, settings, dock: { ...dock, pct: shot.pct, gap, magnify: true } };
     await context.addInitScript(
-      ({ snap, icons, glassOn }) => {
+      ({ snap, icons }) => {
         let callbacks = 0;
         window.__TAURI_INTERNALS__ = {
           transformCallback: () => ++callbacks,
@@ -143,21 +141,19 @@ const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%,
           invoke: async (cmd, args) => {
             if (cmd === "get_snapshot") return snap;
             if (cmd === "dock_icon") return icons[args.id] ?? null;
-            if (cmd === "dock_glass") return glassOn;
             return null;
           },
         };
         window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
       },
-      { snap: snapshot, icons, glassOn: glass },
+      { snap: snapshot, icons },
     );
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
     await page.goto(`${base}/index.html?view=dock${shot.monitor ? `&monitor=${shot.monitor}` : ""}`);
     // The window is transparent over the desktop; a wallpaper-like ground stands in for it.
-    const ground = sheet ? WALLPAPER : theme === "dark" ? "#191612" : "#e1dcd6";
+    const ground = pct ? WALLPAPER : theme === "dark" ? "#191612" : "#e1dcd6";
     await page.addStyleTag({ content: `html{height:100%;background:${ground} !important}` });
-    if (glass) await page.addStyleTag({ content: `.berth-dock-shell{backdrop-filter:blur(30px) saturate(1.25)}` });
     await page.waitForSelector(".berth-dock-shell .dk img");
     await page.evaluate(() => document.fonts.ready);
     if (shot.hover) {
@@ -187,7 +183,7 @@ const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%,
       await page.keyboard.press("Tab");
       await page.keyboard.press("ArrowRight");
     }
-    const file = path.join(outDir, sheet ? `${shot.name}-${surface}-${theme}.png` : `${shot.name}-${theme}.png`);
+    const file = path.join(outDir, pct ? `${shot.name}-${pct}-${theme}.png` : `${shot.name}-${theme}.png`);
     await page.screenshot({ path: file });
     console.log(file);
     await context.close();

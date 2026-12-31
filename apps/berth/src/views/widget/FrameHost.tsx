@@ -71,6 +71,13 @@ function tokens(): Record<string, string> {
   return Object.fromEntries(TOKENS.map((name) => [name, style.getPropertyValue(name).trim()]));
 }
 
+/** How the tile is drawn: its transparency (0 to 100), whether it is « Sans fond », and the theme. `frame.js` fades the view by them. */
+function look() {
+  const root = document.documentElement;
+  const transparency = Math.round(Number(root.style.getPropertyValue("--t")) * 100);
+  return { transparency, bare: root.hasAttribute("data-bare"), theme: root.dataset.theme === "dark" ? "dark" : "light" };
+}
+
 /** Says yes `HEARD_PER_SECOND` times in any second. */
 function budget(): () => boolean {
   const heard: number[] = [];
@@ -148,8 +155,7 @@ export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostPr
     draw.current = () => {
       // A folder in error has no settings to give.
       if (!ready.current || !shown || widget.error !== null) return;
-      const bare = document.documentElement.hasAttribute("data-bare");
-      const message = { type: "render", ...placeOf(size), now, settings: widget.values, data: {}, tokens: tokens(), bare };
+      const message = { type: "render", ...placeOf(size), now, settings: widget.values, data: {}, tokens: tokens(), ...look() };
       const state = JSON.stringify(message);
       if (state === drawn.current) return;
       drawn.current = state;

@@ -23,22 +23,22 @@ test("it never reads prefers-reduced-motion", () => {
   expect(css).not.toContain("prefers-reduced-motion");
 });
 
-test("the glass surfaces wear the tiles' fill and a light rim", () => {
-  const glass = rules.filter((r) => r.selector.includes('[data-glass="on"]'));
-  expect(glass.length).toBeGreaterThan(0);
-  const all = glass.map((r) => r.body).join("");
-  expect(all).toContain("var(--translucent-fill)");
-  expect(all).toContain("rgb(255 255 255 / 25%)");
+test("the parts' ground goes with their transparency, a window keeps most of its own", () => {
+  const bodyOf = (selector: string) => rules.find((r) => r.selector.replace(/\s+/g, " ") === selector)?.body ?? "";
+  expect(bodyOf(".berth-pv-bar, .berth-pv-tile, .berth-pv-dock")).toContain(
+    "background: color-mix(in srgb, var(--at-card) calc(100% - var(--t) * 100%), transparent);",
+  );
+  // Berth's windows never go under 60 %.
+  expect(bodyOf(".berth-pv-win")).toContain("background: color-mix(in srgb, var(--at-pane) calc(100% - var(--t) * 40%), transparent);");
+  expect(css).not.toContain("data-glass");
 });
 
-test("bare parts lose their ground, the tiles keep a dashed outline, under glass too", () => {
+test("bare parts lose their ground, the tiles keep a dashed outline", () => {
   const bodyOf = (selector: string) => rules.find((r) => r.selector.endsWith(selector))?.body ?? "";
-  const ground = bodyOf(".berth-pv .berth-pv-bar[data-bare],\n.berth-pv .berth-pv-dock[data-bare]");
+  const ground = bodyOf(".berth-pv-bar[data-bare],\n.berth-pv-dock[data-bare]");
   expect(ground).toContain("background: none;");
   expect(ground).toContain("border-color: transparent;");
-  const tile = bodyOf(".berth-pv .berth-pv-tile[data-bare]");
+  const tile = bodyOf(".berth-pv-tile[data-bare]");
   expect(tile).toContain("background: none;");
   expect(tile).toContain("border: 1px dashed var(--at-line3);");
-  // As specific as the glass rule, so they have to come after it.
-  expect(css.indexOf("[data-bare]")).toBeGreaterThan(css.lastIndexOf('[data-glass="on"]'));
 });

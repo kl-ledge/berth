@@ -8,8 +8,6 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::settings::Surface;
-
 /// Shadow margin around a tile (left, top, right, bottom), in logical pixels.
 ///
 /// It holds the card's CSS shadow (`.berth-tile` in `berth.css`) and stays within the
@@ -17,18 +15,10 @@ use crate::settings::Surface;
 /// of neighbouring tiles never overlap, with room for rounding at any scale.
 pub const SHADOW_MARGIN: (i32, i32, i32, i32) = (6, 2, 6, 10);
 
-/// Margin between a tile's card and its window edge for `surface`, in logical pixels
-/// (left, top, right, bottom).
-///
-/// An opaque card keeps [`SHADOW_MARGIN`] for its CSS shadow. A glass card's window is
-/// the card alone: Windows blurs the whole window rectangle, so a margin would show
-/// as a blurred frame around the card.
-pub fn window_margin(surface: Surface) -> (i32, i32, i32, i32) {
-    if surface.is_glass() {
-        (0, 0, 0, 0)
-    } else {
-        SHADOW_MARGIN
-    }
+/// Margin between a tile's card and its window edge, in logical pixels (left, top, right,
+/// bottom): the room of its CSS shadow, whatever the transparency, which only the view draws.
+pub fn window_margin() -> (i32, i32, i32, i32) {
+    SHADOW_MARGIN
 }
 
 const MODULE: (f64, f64) = (142.0, 150.0);
@@ -230,10 +220,10 @@ impl Grid {
         }
     }
 
-    /// Returns the tile rectangle grown by the scaled [`window_margin`] of `surface`.
-    pub fn window_rect(&self, cell: Cell, size: Size, surface: Surface) -> Rect {
+    /// Returns the tile rectangle grown by the scaled [`window_margin`].
+    pub fn window_rect(&self, cell: Cell, size: Size) -> Rect {
         let tile = self.tile_rect(cell, size);
-        let (l, t, r, b) = window_margin(surface);
+        let (l, t, r, b) = window_margin();
         let (l, t, r, b) = (
             px(f64::from(l), self.scale),
             px(f64::from(t), self.scale),
@@ -320,7 +310,7 @@ mod tests {
                 h: 188
             }
         );
-        let win = g.window_rect(Cell { col: 0, row: 0 }, Size::SMALL, Surface::Opaque);
+        let win = g.window_rect(Cell { col: 0, row: 0 }, Size::SMALL);
         assert_eq!(
             win,
             Rect {
@@ -349,7 +339,7 @@ mod tests {
                 let largest = Size::new(Size::MAX, Size::MAX).unwrap();
                 for size in [Size::SMALL, Size::WIDE, Size::LARGE, largest] {
                     let (c, r) = size.cells();
-                    let win = |col, row| g.window_rect(Cell { col, row }, size, Surface::Opaque);
+                    let win = |col, row| g.window_rect(Cell { col, row }, size);
                     let (a, right, below) = (win(0, 0), win(c, 0), win(0, r));
                     assert!(
                         a.x + a.w <= right.x,
@@ -361,24 +351,6 @@ mod tests {
                     );
                 }
             }
-        }
-    }
-
-    #[test]
-    fn glass_surfaces_have_no_window_margin() {
-        assert_eq!(window_margin(Surface::Opaque), SHADOW_MARGIN);
-        assert_eq!(window_margin(Surface::Translucent), (0, 0, 0, 0));
-    }
-
-    #[test]
-    fn the_window_of_a_glass_tile_is_its_card() {
-        let g = trial();
-        for size in [Size::SMALL, Size::WIDE, Size::LARGE] {
-            let cell = Cell { col: 1, row: 2 };
-            assert_eq!(
-                g.window_rect(cell, size, Surface::Translucent),
-                g.tile_rect(cell, size)
-            );
         }
     }
 
