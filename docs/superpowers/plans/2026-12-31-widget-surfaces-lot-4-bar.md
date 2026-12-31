@@ -296,6 +296,8 @@ The spec leaves these to the builder. They are listed so that a reviewer can obj
 
 ## Choices for the owner
 
+**Settled on 2026-12-31: about 49 MB of memory is accepted while an imported widget is in the bar, and nothing otherwise.** Task 3 may start.
+
 **Settled on 2026-12-31: the owner agreed to the three recommendations.** The 360 px stay to be confirmed on a render.
 
 1. **What the bar shows when the view froze.** *Recommended:* the widget's icon and name, greyed, and « Recharger » in its menu. An old line such as « il y a 2 min » would be false and nobody would know. Other way: keep the last line, as the spec says of a wrong value (tasks 2, 5).
