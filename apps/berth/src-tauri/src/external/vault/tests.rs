@@ -189,7 +189,7 @@ fn a_sign_in_is_kept_only_if_nothing_ended_it() {
 fn an_answer_after_the_widget_was_erased_is_not_kept() {
     let (vault, jeu) = (vault(), kind("jeu"));
     let one = vault.begin(&jeu, "compte").unwrap();
-    vault.erase(&jeu).unwrap();
+    vault.erase(&jeu, || ()).unwrap();
     assert!(!vault
         .keep(&jeu, one, "compte", &signed("s"), || true)
         .unwrap());
@@ -240,10 +240,10 @@ fn erasing_takes_all_of_one_widget_and_says_what_stays() {
         .write("Berth/widget/jeu/ancien", "", "s")
         .unwrap();
     locked(&vault.store.refuses).push("jeu/cle");
-    assert!(vault.erase(&jeu).is_err());
+    assert!(vault.erase(&jeu, || ()).is_err());
     assert_eq!(vault.filled(&jeu), ids(&["cle"]), "the rest is gone");
     locked(&vault.store.refuses).clear();
-    vault.erase(&jeu).unwrap();
+    vault.erase(&jeu, || ()).unwrap();
     assert_eq!(vault.store.names(), ["Berth/widget/jeu-2/cle"]);
     assert_eq!(vault.filled(&other), ids(&["cle"]));
     assert!(vault.filled(&jeu).is_empty());
@@ -382,7 +382,7 @@ fn a_start_deletes_only_what_windows_refused_to_delete() {
         vault.set(kind, "cle", &secret("s"), || true).unwrap();
     }
     locked(&vault.store.refuses).push("jeu/cle");
-    vault.erase(&jeu).unwrap_err();
+    vault.erase(&jeu, || ()).unwrap_err();
     // The settings were unreadable, or put back later: no widget has its agreement, twice.
     let vault = again(vault.store);
     let swept = vault.sweep(|_| false);
@@ -400,7 +400,7 @@ fn a_widget_with_an_agreement_keeps_what_was_refused() {
     let (vault, jeu) = (vault(), kind("jeu"));
     vault.set(&jeu, "cle", &secret("s"), || true).unwrap();
     locked(&vault.store.refuses).push("jeu/cle");
-    vault.erase(&jeu).unwrap_err();
+    vault.erase(&jeu, || ()).unwrap_err();
     locked(&vault.store.refuses).clear();
     // The person put back settings where it is allowed.
     let vault = again(vault.store);
@@ -442,6 +442,24 @@ fn only_what_starts_with_the_widgets_name_is_deleted() {
     for target in others.iter().chain(&["berth/widget/JEU/cle"]) {
         vault.store.write(target, "", "s").unwrap();
     }
-    vault.erase(&kind("jeu")).unwrap();
+    vault.erase(&kind("jeu"), || ()).unwrap();
     assert_eq!(vault.store.0.names(), others);
+}
+
+#[test]
+fn berth_killed_as_an_agreement_is_withdrawn_deletes_at_its_next_start() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.set(&jeu, "cle", &secret("s"), || true).unwrap();
+    let list = || Left::new(vault.store.folder.path().join("left.json")).all();
+    let mut listed = false;
+    vault
+        .erase(&jeu, || listed = list().contains(&jeu))
+        .unwrap();
+    assert!(
+        listed,
+        "before the settings are written without the agreement"
+    );
+    assert!(list().is_empty());
+    vault.erase(&jeu, || ()).unwrap();
+    assert!(list().is_empty(), "nothing was there");
 }

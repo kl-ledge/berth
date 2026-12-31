@@ -251,6 +251,9 @@ impl World for Bench {
 
     fn renew(&self, _: &WidgetKind, one: Renewed) -> Option<Renewed> {
         let mut kept = locked(&self.kept);
+        if kept.contains_key("refuse-write") {
+            return Some(one);
+        }
         match one.secret {
             Some(secret) => kept.insert(one.setting, secret.expose().into()),
             None => kept.remove(&one.setting),
@@ -279,21 +282,26 @@ impl Bench {
         for n in 0..files {
             fs::write(from.join(format!("{n}.txt")), "x").unwrap();
         }
-        let mut program = program(true, 1);
-        program.access.program = Some("a.ps1".into());
         let (tell, told) = channel();
-        let bench = Self {
-            base: Arc::new(base),
-            program: Arc::new(Mutex::new(program)),
-            states: Arc::default(),
-            kept: Arc::new(Mutex::new([("cle".into(), "cle-s3cret".into())].into())),
-            tell: tell.clone(),
-        };
+        let bench = Self::idle(base, tell.clone());
         // The copies that are given back stay, for the test to look at.
         let machine = Machine::new(bench.clone(), tell, channel().0);
         thread::spawn(move || machine.run(&told));
         bench.say(Msg::Look);
         bench
+    }
+
+    /// What a machine would run, without one.
+    fn idle(base: tempfile::TempDir, tell: Sender<Msg>) -> Self {
+        let mut program = program(true, 1);
+        program.access.program = Some("a.ps1".into());
+        Self {
+            base: Arc::new(base),
+            program: Arc::new(Mutex::new(program)),
+            states: Arc::default(),
+            kept: Arc::new(Mutex::new([("cle".into(), "cle-s3cret".into())].into())),
+            tell,
+        }
     }
 
     fn say(&self, msg: Msg) {
@@ -524,6 +532,29 @@ fn a_secret_that_windows_refuses_is_given_again_unless_a_newer_came() {
     // Before the next program is told its secrets, for instance.
     assert_eq!(texts(one.renewed(start + RETRY, true)), expect("two"));
     assert_eq!(one.deadline(start + RETRY), None);
+}
+
+#[test]
+fn a_former_secret_is_not_told_while_windows_refuses_the_new_one() {
+    let bench = Bench::idle(tempfile::tempdir().unwrap(), channel().0);
+    let mut one = one();
+    one.follow(program(true, 1), true);
+    one.secrets = ["cle".to_owned()].into();
+    locked(&one.talk.accounts).told([("compte".to_owned(), 3)].into());
+    let keep =
+        |setting: &str, value: &str| locked(&bench.kept).insert(setting.into(), value.into());
+    keep("compte", "former");
+    keep("refuse-write", "x");
+    heard(
+        &one,
+        &json!({ "type": "secret", "setting": "compte", "value": "newer" }),
+    );
+    let start = Instant::now();
+    assert!(one.tell_secrets(&bench, &kind()).is_none());
+    assert!(one.stale && one.retry.is_some_and(|at| at >= start + RETRY));
+    locked(&bench.kept).remove("refuse-write");
+    let told = one.tell_secrets(&bench, &kind()).unwrap();
+    assert_eq!(told["compte"].expose(), "newer");
 }
 
 /// Writes all it is told in its log.
