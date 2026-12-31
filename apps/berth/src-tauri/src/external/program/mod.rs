@@ -186,13 +186,14 @@ fn publish_data(app: &AppHandle, kind: &WidgetKind, data: Value) {
         widget: kind.as_str(),
         data: &data,
     };
+    // Kept first: a tile that opens meanwhile reads it, or hears it.
+    locked(&programs.data).insert(kind.clone(), data.clone());
     for label in labels {
         // `emit_to` a window that is not there tells nobody, without an error.
         if let Err(e) = app.emit_to(label.as_str(), DATA_EVENT, &payload) {
             crate::log::line(&format!("external widgets: data not sent: {e}"));
         }
     }
-    locked(&programs.data).insert(kind.clone(), data);
 }
 
 impl Programs {
