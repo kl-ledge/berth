@@ -110,12 +110,20 @@ fn parse_number(entry: &Value, default: f64) -> Result<SettingKind, Field> {
     }
     if slider {
         let min = min.ok_or("min")?;
-        if max.ok_or("max")? <= min {
+        let max = max.ok_or("max")?;
+        if max <= min {
             return Err("max");
         }
+        let on_a_step = |value: f64| {
+            let steps = (value - min) / step.unwrap_or(1.0);
+            (steps - steps.round()).abs() <= 1e-6
+        };
+        // The thumb could not reach its end.
+        if !on_a_step(max) {
+            return Err("step");
+        }
         // The browser would move the thumb to the nearest step, away from the value kept.
-        let steps = (default - min) / step.unwrap_or(1.0);
-        if (steps - steps.round()).abs() > 1e-6 {
+        if !on_a_step(default) {
             return Err("default");
         }
     }

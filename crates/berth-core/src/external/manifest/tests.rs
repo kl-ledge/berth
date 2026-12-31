@@ -452,6 +452,10 @@ fn a_slider_has_both_ends_and_a_default_on_a_step() {
     refuses(json!({ "step": 0 }), "step");
     refuses(json!({ "step": -1 }), "step");
     refuses(json!({ "step": "1" }), "step");
+    // The thumb could never reach 30, or 2.5.
+    refuses(json!({ "step": 8 }), "step");
+    refuses(json!({ "min": 0, "max": 2.5, "default": 1 }), "step");
+    refuses(json!({ "step": 100, "default": 2 }), "step");
     refuses(json!({ "default": 10.5 }), "default");
     refuses(json!({ "default": 9, "step": 4 }), "default");
     refuses(json!({ "default": 31 }), "default");

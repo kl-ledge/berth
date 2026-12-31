@@ -7,7 +7,7 @@ use berth_core::layout::{InstanceId, Size, WidgetKind};
 use berth_core::settings::{Motion, Place, ThemeChoice, TransparencyMode, TransparencySlider};
 use berth_shell::MediaWatcher;
 use serde::Serialize;
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Manager};
 
 use super::gallery::screen_of;
 use crate::app;
@@ -16,7 +16,7 @@ use crate::log;
 use crate::media::{self, MediaCommand};
 use crate::sources::{self, Sources};
 use crate::weather_http::WeatherHttp;
-use crate::windows::{self, TileMotion};
+use crate::windows::{self, TileMotion, SETTINGS_LABEL};
 
 /// Why a place search returned nothing usable: the view only says it is offline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -33,20 +33,19 @@ pub async fn widget_grab(app: AppHandle, id: InstanceId) -> Result<(), Refusal> 
 }
 
 /// Adds a tile of `kind` at the smallest size it has, at the first free cell of the screen
-/// the calling `window` is on, which stays open. Resolves to the new tile's id.
+/// the settings window is on now; that window stays open. Resolves to the new tile's id.
 ///
 /// # Errors
 ///
 /// [`Refusal::BadKind`] for a widget that is not there or whose folder is in error;
-/// [`Refusal::NoRoom`] when the screen is full.
+/// [`Refusal::NoRoom`] when the screen is full, or not known.
 #[tauri::command]
-pub async fn widget_add(
-    app: AppHandle,
-    window: WebviewWindow,
-    kind: String,
-) -> Result<InstanceId, Refusal> {
+pub async fn widget_add(app: AppHandle, kind: String) -> Result<InstanceId, Refusal> {
     let kind = WidgetKind::parse(&kind).ok_or(Refusal::BadKind)?;
-    let monitor = screen_of(&window);
+    let monitor = app
+        .get_webview_window(SETTINGS_LABEL)
+        .and_then(|window| screen_of(&window))
+        .ok_or(Refusal::NoRoom)?;
     app::intent(&app, |core| core.add_smallest(&kind, &monitor))
 }
 

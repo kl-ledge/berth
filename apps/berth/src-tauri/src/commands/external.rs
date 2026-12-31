@@ -3,10 +3,11 @@
 //! installing and removing widgets, which [`crate::external::install`] does.
 
 use berth_core::core::Refusal;
+use berth_core::external::installable;
 use berth_core::layout::{InstanceId, WidgetKind};
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, WebviewWindow};
 
-use crate::app::{self, Shared};
+use crate::app;
 use crate::external::install::{self, Picked};
 use crate::external::{gesture, stop};
 use crate::windows;
@@ -43,19 +44,11 @@ pub async fn external_stop(app: AppHandle, window: WebviewWindow, id: InstanceId
 ///
 /// # Errors
 ///
-/// [`Refusal::BadKind`] when no such widget is installed. One whose folder is in error is
-/// accepted: its last view may still run.
+/// [`Refusal::BadKind`] for a widget of Berth and an id no widget can have. One whose folder
+/// is in error or gone is accepted: its last view may still run.
 #[tauri::command]
-pub async fn external_stop_preview(
-    app: AppHandle,
-    window: WebviewWindow,
-    widget: String,
-) -> Result<(), Refusal> {
-    let kind = WidgetKind::parse(&widget).ok_or(Refusal::BadKind)?;
-    let installed = app.state::<Shared>().lock().installed(&kind).is_some();
-    if !installed {
-        return Err(Refusal::BadKind);
-    }
+pub async fn external_stop_preview(window: WebviewWindow, widget: String) -> Result<(), Refusal> {
+    let kind = installable(&widget).ok_or(Refusal::BadKind)?;
     stop::stop_kind(&window, kind.as_str(), "the preview").await;
     Ok(())
 }

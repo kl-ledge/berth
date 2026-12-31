@@ -250,3 +250,14 @@ fn a_new_tile_takes_the_smallest_size_of_a_widget_that_is_there() {
     }
     assert_eq!(core.settings().instances.len(), 3);
 }
+
+#[test]
+fn a_tile_added_from_a_page_never_goes_to_another_screen() {
+    let mut core = core();
+    let gone = MonitorId("gone".into());
+    assert_eq!(
+        core.add_smallest(&kind("clock"), &gone),
+        Err(Refusal::NoRoom)
+    );
+    assert!(core.settings().instances.is_empty());
+}

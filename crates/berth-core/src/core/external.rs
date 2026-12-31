@@ -79,18 +79,21 @@ impl Core {
     }
 
     /// Adds a tile of `kind`, at the smallest size its widget allows, at the first free cell
-    /// of `monitor` (an unknown id means the primary). Allowed while locked.
+    /// of `monitor`, never on another screen. Allowed while locked.
     ///
     /// # Errors
     ///
     /// [`Refusal::BadKind`] when the widget is not there or its folder is in error,
-    /// [`Refusal::NoRoom`] when no free cell on that screen can hold the tile.
+    /// [`Refusal::NoRoom`] when that screen is unknown or no free cell on it can hold the tile.
     pub fn add_smallest(
         &mut self,
         kind: &WidgetKind,
         monitor: &MonitorId,
     ) -> Result<InstanceId, Refusal> {
         let size = self.allowed(kind).ok_or(Refusal::BadKind)?.smallest();
+        if !self.monitors.iter().any(|m| m.id == *monitor) {
+            return Err(Refusal::NoRoom);
+        }
         self.add_on(kind.clone(), size, monitor)
     }
 

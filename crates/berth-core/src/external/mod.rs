@@ -9,7 +9,7 @@ mod manifest;
 mod path;
 mod values;
 
-use crate::layout::{Allowed, Size};
+use crate::layout::{Allowed, Size, WidgetKind};
 
 pub use manifest::{parse_manifest, parse_packed, Manifest, ManifestError, MANIFEST_MAX_BYTES};
 pub use path::{is_plain_name, plain_names};
@@ -40,4 +40,24 @@ pub fn built_in_sizes(kind: &str) -> Option<Allowed> {
         sizes.push(Size::LARGE);
     }
     Some(Allowed::List(sizes))
+}
+
+/// The kind `id` names when it could be an installed widget's, there or not; `None` for
+/// another shape and for a widget shipped with Berth.
+pub fn installable(id: &str) -> Option<WidgetKind> {
+    WidgetKind::parse(id).filter(|kind| !BUILT_IN_KINDS.contains(&kind.as_str()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_widget_of_berth_and_a_malformed_id_are_not_installable() {
+        let kind = installable("compte-a-rebours");
+        assert_eq!(kind.unwrap().as_str(), "compte-a-rebours");
+        for id in ["clock", "", "a&b", "../x", "Mon Jeu"] {
+            assert_eq!(installable(id), None, "{id}");
+        }
+    }
 }
