@@ -220,6 +220,24 @@ const SHOTS = [
   { name: "widget-line-long", page: "widgets", readings: READINGS, open: "Système", press: "Barre" },
   { name: "widget-line-none", page: "widgets", readings: READINGS, media: null, open: "Musique", press: "Barre" },
   { name: "widget-line-installed", page: "widgets", external: [IN_BAR], open: "Compte à rebours", press: "Barre" },
+  // Its view fails, or never answers: it is ended after 5 s.
+  {
+    name: "widget-line-failed",
+    page: "widgets",
+    external: [IN_BAR],
+    open: "Compte à rebours",
+    press: "Barre",
+    view: "export function bar() { throw 0; }",
+  },
+  {
+    name: "widget-line-frozen",
+    page: "widgets",
+    external: [IN_BAR],
+    open: "Compte à rebours",
+    press: "Barre",
+    view: "export const bar = () => new Promise(() => {});",
+    wait: ".berth-wp-line-slot button",
+  },
   { name: "widget-in-bar", page: "widgets", external: [IN_BAR], placed: IN_BAR.id, inBar: true, open: "Compte à rebours" },
   { name: "list-in-bar", page: "widgets", external: [IN_BAR], placed: IN_BAR.id, inBar: true, see: "Widgets installés" },
   { name: "widget-types", page: "widgets", external: [EVERY_TYPE], jump: "countdown" },
@@ -393,6 +411,8 @@ const snapshotWithout = (shot) => {
       const { hostname, pathname } = new URL(route.request().url());
       if (hostname.includes("mon-jeu") && pathname === "/view.js")
         return route.fulfill({ body: GAME_VIEW, contentType: "text/javascript", headers: { "access-control-allow-origin": "*" } });
+      if (shot.view && pathname === "/view.js")
+        return route.fulfill({ body: shot.view, contentType: "text/javascript", headers: { "access-control-allow-origin": "*" } });
       const file = frameFile(pathname);
       return fs.existsSync(file) ? route.fulfill({ path: file, headers: { "access-control-allow-origin": "*" } }) : route.abort();
     });
@@ -440,6 +460,7 @@ const snapshotWithout = (shot) => {
       if (shot.press.includes("×") || shot.press === "Barre") await page.waitForTimeout(500);
       else await page.waitForSelector(shot.see ? ".berth-xw-said:not(:empty)" : ".berth-dlg");
     }
+    if (shot.wait) await page.waitForSelector(shot.wait, { timeout: 10_000 });
     if (shot.credits) {
       await page.click(".berth-fold summary");
       await page.evaluate(() => document.querySelector(".berth-set-main").scrollTo(0, 10000));

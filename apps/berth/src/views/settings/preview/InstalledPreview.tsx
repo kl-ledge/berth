@@ -76,8 +76,7 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
     released: slot === null,
     // A document is for a tile or for the bar, never one then the other.
     version: `${widget.revision}:${bar ? "bar" : "tile"}`,
-    // `bar` is not given the data of the program yet: the preview is no better than the bar.
-    show: { widget, size, now, data: bar ? null : data },
+    show: { widget, size, now, data },
     stop: () => intents.externalStopPreview(widget.id).catch((error: unknown) => console.error("external_stop_preview failed", error)),
     onGone: () => onGone(widget.id),
     onSaid: (message) => onSaid?.(message),

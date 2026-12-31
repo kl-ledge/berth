@@ -329,7 +329,8 @@ export function bar({ now, settings }) {
 | `tone` | facultatif, sur chaque élément : `normal`, `soft`, `accent`, `success`, `warning` ou `error` |
 | `strong` | facultatif, sur un `text` : `true` pour l’écrire en gras |
 | `shrink` | facultatif, sur un `text` : `true` pour qu’il se coupe en premier |
-| `title` | facultatif, 1 à 200 caractères : le texte au survol |
+| `title` | facultatif, 1 à 200 caractères : au survol, il suit les textes et les pastilles de la ligne |
+| `menu` | facultatif, 12 entrées au plus : voir « Avec un programme », plus bas |
 | `flash` | facultatif : `true` pour que la ligne clignote une fois si elle est nouvelle |
 | le tout | 16 Kio de JSON au plus |
 
@@ -337,11 +338,32 @@ Un champ facultatif à `null` vaut un champ absent, un champ inconnu est ignoré
 
 **Quand elle est appelée.** Au départ, à chaque minute, et quand un réglage change ; pas quand l’apparence change. Jamais deux appels à la fois, et un par seconde au plus : après plusieurs changements rapprochés, seul le dernier état est donné. La réponse doit arriver en moins de 5 secondes, même si `bar` est `async` ; sinon la vue est arrêtée. N’y attendez rien du réseau : les données d’un widget viennent de [son programme](#un-programme).
 
-**À venir :** `bar` recevra aussi `data`, les données du programme, et la ligne pourra ajouter des entrées à son menu, avec `menu`.
+**Avec un [programme](#un-programme).** `bar` reçoit aussi `data`, comme `render` : la dernière donnée du programme, un objet vide avant elle. Elle est rappelée à chaque nouvelle donnée. Le programme tourne tant que le widget est dans la barre, même sans tuile. S’il s’arrête après cinq échecs, la dernière donnée reste, et le menu propose « Relancer ».
+
+`bar` n’a pas `send` : c’est la personne qui demande, par le menu du widget dans la barre. Ajoutez-y des entrées avec `menu` :
+
+```js
+export function bar({ data }) {
+  return {
+    parts: [{ text: data.libre === undefined ? "Mesure en cours…" : `${data.libre} Go` }],
+    menu: [{ label: "Mesurer maintenant", action: "mesurer", payload: { disque: "C" }, icon: "M4 12h16" }],
+  };
+}
+```
+
+| Champ d’une entrée | Règle |
+| --- | --- |
+| `label` | 1 à 200 caractères, ce que la personne lit |
+| `action` | 1 à 64 caractères, le `name` que le programme reçoit |
+| `payload` | facultatif, ce qui va avec ; `null` sans lui |
+| `icon` | facultatif, un tracé, montré au bout de l’entrée |
+| `disabled` | facultatif : `true` pour la griser |
+
+Un clic ferme le menu et envoie l’action au programme, avec `"from":"bar"`. Sa réponse n’est montrée nulle part : envoyez une nouvelle `data`, et la ligne suivra. Le menu ouvert suit la ligne ; une action que la dernière ligne ne propose plus est refusée. **Ne mettez aucun secret dans `payload`** : il passe par les autres fenêtres de Berth. Sous l’aperçu, « Barre » donne `data` mais n’a pas de menu.
 
 **Elle tourne à part.** Une copie de `view.js`, invisible, sert à la barre ; vos tuiles en ont d’autres. Une variable gardée par `render` n’existe donc pas dans `bar`, et `render` n’y est jamais appelée.
 
-**La place.** Une ligne a 360 px de large au plus. Les textes `shrink` se coupent d’abord avec « … », puis les autres ; un élément qui ne tient toujours pas disparaît en entier, le dernier d’abord. Quand la barre est pleine, votre ligne peut descendre à 36 px, la place d’une icône : mettez l’essentiel en premier.
+**La place.** Une ligne a 360 px de large au plus. Les textes `shrink` se coupent d’abord avec « … », puis les autres ; un texte qui n’a plus la place d’environ trois lettres disparaît en entier, et les icônes et les pastilles restent. Si elles ne tiennent toujours pas, elles disparaissent aussi, la dernière d’abord. Quand la barre est pleine, votre ligne peut descendre à 36 px, la place d’une icône : mettez l’essentiel en premier.
 
 Pour essayer une ligne, choisissez « Barre » sous l’aperçu, dans la page du widget : si elle est refusée, le champ fautif est écrit dessous.
 
@@ -390,7 +412,7 @@ Berth écrit :
 - `start` : la première ligne, une seule fois. `dataDir` est le dossier où le programme peut garder des fichiers.
 - `settings` : les réglages ou les secrets ont changé ; ils sont tous là.
 - `secrets` : les [clés et les comptes](#une-clé-ou-un-compte) gardés, par l’`id` de leur réglage.
-- `action` : la vue a appelé `send("mesurer", { disque: "C" })`. `payload` vaut `null` si elle n’a rien donné. `from` vaut toujours `tile` : ignorez-le.
+- `action` : la vue a appelé `send("mesurer", { disque: "C" })`. `payload` vaut `null` si elle n’a rien donné. `from` dit d’où elle vient : `tile` pour une tuile, `bar` pour une entrée du menu de la barre.
 
 Le programme écrit :
 
@@ -497,7 +519,7 @@ Avec `null`, le compte est déconnecté et la page redemande la connexion. Ces l
 ### Sa vie
 
 - **Un seul programme par widget**, quel que soit le nombre de tuiles.
-- Il démarre avec la première tuile affichée ou quand sa page est ouverte dans les réglages. Il s’arrête environ 10 secondes après la dernière.
+- Il démarre avec la première tuile affichée, quand le widget entre dans la barre du haut, ou quand sa page est ouverte dans les réglages. Il s’arrête environ 10 secondes après la dernière de ces raisons.
 - **Il doit rester en marche.** Un programme qui se termine de lui-même, même sans erreur, est relancé après 5 secondes, puis 30, puis 5 minutes. À la cinquième fois de suite, Berth affiche « Le programme de ce widget s’est arrêté. » et attend « Relancer ». Une minute de marche avec au moins une ligne comprise remet le compte à zéro. Pour mesurer toutes les heures, attendez dans le programme.
 - **Pour l’arrêter, Berth ferme son entrée.** Il a alors 3 secondes pour finir (1 seconde quand Berth quitte) ; ensuite Berth l’arrête de force, avec tout ce qu’il a lancé. Quand la personne retire son accord, c’est de force et tout de suite : enregistrez au fur et à mesure, pas à la fin.
 - Une session verrouillée ou un PC en veille n’arrête rien : le programme continue au réveil. Vérifiez l’heure plutôt que de compter les attentes, et attendez-vous à une connexion coupée.
@@ -815,21 +837,22 @@ export function bar({ now, settings }) {
 
 ## Un exemple avec un programme : les disques
 
-Il montre la place libre et mesure à nouveau au clic. Sa page a une liste et une ligne données par le programme. Les trois fichiers sont aussi dans [`examples/widgets/disque/`](../examples/widgets/disque).
+Il montre la place libre, sur une tuile et dans la barre du haut, et mesure à nouveau au clic. Sa page a une liste et une ligne données par le programme. Les trois fichiers sont aussi dans [`examples/widgets/disque/`](../examples/widgets/disque).
 
 `widget.json` :
 
 ```json
 {
-  "format": 4,
+  "format": 5,
   "id": "disque",
   "name": "Disques",
   "description": "La place libre sur les disques de ce PC.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Camille",
   "icon": "M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6",
   "sizes": { "min": "1x1", "max": "2x4" },
   "program": "disque.ps1",
+  "bar": { "hint": "La place libre" },
   "settings": [
     { "id": "disque", "label": "Disque à montrer", "type": "choice", "optionsFrom": "disks", "help": "Sans choix, tous les disques." },
     { "id": "mesure", "label": "Dernière mesure", "type": "info", "from": "measured" }
@@ -840,9 +863,9 @@ Il montre la place libre et mesure à nouveau au clic. Sa page a une liste et un
 `disque.ps1` :
 
 ```powershell
-# Berth starts this script once the person has allowed it, and ends it some seconds after the last
-# tile left. It reads one JSON object per line on its input, and writes one per line on its output;
-# what goes to the error output is in the widget's log.
+# Berth starts this script once the person has allowed it, and ends it some seconds after its last
+# tile left and it is out of the bar. It reads one JSON object per line on its input, and writes
+# one per line on its output; what goes to the error output is in the widget's log.
 #
 # Keep this file in ASCII, or save it as UTF-8 with a mark: Windows PowerShell misreads the rest.
 
@@ -852,7 +875,7 @@ $reader = New-Object IO.StreamReader ([Console]::OpenStandardInput()), $utf8
 
 function Say($message) { [Console]::Out.WriteLine((ConvertTo-Json $message -Depth 5 -Compress)) }
 
-# The latest data goes to every tile of the widget, as `data` in render().
+# The latest data goes to every tile, as `data` in render(), and to the top bar, in bar().
 function Send-Disks {
   $drives = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }
   $disks = @($drives | ForEach-Object { @{ name = $_.Name.TrimEnd('\'); free = $_.AvailableFreeSpace; total = $_.TotalSize } })
@@ -887,7 +910,7 @@ while ($true) {
 `view.js` :
 
 ```js
-// The program, disque.ps1, measures the disks; this only draws what it gave last.
+// The program, disque.ps1, measures the disks; this only shows what it gave last.
 
 const STYLE = `
   .dq { height: 100%; display: flex; flex-direction: column; gap: 10px; }
@@ -914,6 +937,9 @@ const make = (tag, className, text = "") => {
 };
 
 const size = (bytes) => `${Math.round(bytes / 1024 ** 3).toLocaleString("fr-FR")} Go`;
+
+// The disks to show; nothing until the program has spoken, as `data` is then an empty object.
+const chosen = ({ data, settings }) => data.disks?.filter(({ name }) => settings.disque === null || name === settings.disque);
 
 const disks = make("div", "dq-disks");
 const said = make("span", "dq-said");
@@ -960,10 +986,22 @@ export function render(tile, { width, data, settings, ...berth }) {
     tile.replaceChildren(make("style", "", STYLE), all);
   }
   tile.lastElementChild.classList.toggle("dq-small", width <= 200);
-  // Until the program has spoken, `data` is an empty object.
-  const found = data.disks?.filter(({ name }) => settings.disque === null || name === settings.disque);
+  const found = chosen({ data, settings });
   const lines = found?.map((disk) => line(disk, width > 200));
   if (lines?.length) disks.replaceChildren(...lines);
   else disks.replaceChildren(make("span", "dq-said", found ? "Ce disque est absent." : "Mesure en cours…"));
+}
+
+// The line of the top bar: three disks at most, and what the program can be asked for in its menu.
+export function bar({ data, settings }) {
+  const found = chosen({ data, settings });
+  const shown = found?.slice(0, 3) ?? [];
+  const texts = shown.map(({ name, free, total }) => ({ text: `${name} ${size(free)}`, tone: free < total / 10 ? "error" : "normal" }));
+  const none = { text: found ? "Disque absent" : "Mesure en cours…", tone: "soft" };
+  return {
+    parts: [{ icon: "M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6", tone: "soft" }, ...(texts.length ? texts : [none])],
+    title: shown.length ? shown.map(({ name, total }) => `${name} ${size(total)} en tout`).join(", ") : null,
+    menu: [{ label: "Mesurer maintenant", action: "measure", icon: "M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" }],
+  };
 }
 ```

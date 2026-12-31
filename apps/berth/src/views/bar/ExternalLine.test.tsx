@@ -56,10 +56,10 @@ test("what a view writes is text, never HTML", () => {
   expect(button().querySelector("b, img")).toBeNull();
 });
 
-test("the button is named after the widget and described by the line; its title is the tooltip", () => {
+test("the button is named after the widget and described by the line; the tooltip has it whole, then its title", () => {
   show(line([{ icon: "M0 0z", tone: "normal" }, text("44 j"), { badge: "2", tone: "normal" }], { title: "Avant les vacances" }));
   expect(button().getAttribute("aria-description")).toBe("44 j 2, Avant les vacances");
-  expect(button().querySelector("[title]")?.getAttribute("title")).toBe("Avant les vacances");
+  expect(button().querySelector("[title]")?.getAttribute("title")).toBe("44 j 2, Avant les vacances");
   cleanup();
   show(line([{ icon: "M0 0z", tone: "normal" }], { title: "Tout va bien" }));
   expect(button().getAttribute("aria-description")).toBe("Tout va bien");
@@ -99,6 +99,14 @@ test("a widget in error, uninstalled, or that no longer declares a line is not i
     cleanup();
   }
 });
+
+test.each(["waiting", "stopped"] as const)(
+  "a widget without a line (%s) has its name as the tooltip: short of room, its icon alone is left",
+  (kind) => {
+    show({ kind });
+    expect(button().querySelector("[title]")?.getAttribute("title")).toBe("Compte à rebours");
+  },
+);
 
 test("a flash lasts 300 ms, when the count grows", () => {
   const at = (flashes: number, state = VACATION) => bar(barSnapshot([withBar(state, { flashes })]));
@@ -152,4 +160,9 @@ test("the editor shows a hidden widget by its icon and name, and its line otherw
   expect(chip()?.querySelector("path")).not.toBeNull();
   rerender(bar(barSnapshot([withBar()]), true));
   expect(chip()?.textContent).toBe("44 jVacances");
+});
+
+test("a line without a title has its words as the tooltip, for the texts that found no room", () => {
+  show(line([text("Compte à rebours"), { badge: "2", tone: "normal" }]));
+  expect(button().querySelector("[title]")?.getAttribute("title")).toBe("Compte à rebours 2");
 });

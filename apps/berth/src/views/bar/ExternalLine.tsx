@@ -42,13 +42,13 @@ function Part({ part }: { part: ExternalBarPart }) {
       data-strong={part.strong ? "" : undefined}
       data-shrink={part.shrink ? "" : undefined}
     >
-      {part.text}
+      <span>{part.text}</span>
     </span>
   );
 }
 
 /**
- * What a line says in words, for assistive technology.
+ * What a line says in words, for assistive technology and for the tooltip: a text without room is hidden.
  * @param bar - A widget's line, if it declares one.
  * @returns The texts and badges, then the tooltip, or `undefined` when no line is shown.
  */
@@ -69,17 +69,16 @@ export function lineWords(bar: ExternalBar | null | undefined): string | undefin
 export function ExternalLine({ data }: BarWidgetProps<ExternalLineData>) {
   const { name, glyph, bar } = data;
   if (bar?.state.kind === "shown") {
-    const { parts, title } = bar.state.line;
     return (
-      <span className="berth-line" title={title ?? undefined}>
-        {parts.map((part, index) => (
+      <span className="berth-line" title={lineWords(bar)}>
+        {bar.state.line.parts.map((part, index) => (
           <Part key={index} part={part} />
         ))}
       </span>
     );
   }
   return (
-    <span className="berth-line">
+    <span className="berth-line" title={name}>
       <Icon d={glyph} tone="soft" />
       <Part part={{ text: name, tone: "soft", strong: false, shrink: false }} />
     </span>
