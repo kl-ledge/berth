@@ -47,7 +47,8 @@ impl Core {
     pub fn set_external(&mut self, mut found: Vec<Found>) -> bool {
         found.sort_by_cached_key(order);
         let changed = found != self.external;
-        self.external = found;
+        let former = std::mem::replace(&mut self.external, found);
+        self.forget_former_lines(&former);
         changed
     }
 
@@ -105,6 +106,7 @@ impl Core {
     /// Withdraws the agreement given to a widget.
     pub fn forbid_external(&mut self, kind: &WidgetKind) {
         self.settings.external_access.remove(kind.as_str());
+        self.forget_lines();
     }
 
     /// The widgets that were given an agreement, those no longer installed included.
@@ -211,7 +213,7 @@ impl Core {
             .collect()
     }
 
-    fn manifest(&self, kind: &WidgetKind) -> Option<&Manifest> {
+    pub(super) fn manifest(&self, kind: &WidgetKind) -> Option<&Manifest> {
         self.installed(kind)?.manifest.as_ref().ok()
     }
 
@@ -243,6 +245,7 @@ impl Core {
                     access: Access::of(m),
                     allowed: self.covers(&id, m),
                     program: m.program.as_ref().map(|_| self.external_state(&id)),
+                    bar: self.external_bar(&id, m),
                     values,
                     error: None,
                     revision: found.revision,
@@ -263,6 +266,7 @@ impl Core {
                 access: None,
                 allowed: false,
                 program: None,
+                bar: None,
                 values: Values::new(),
                 error: Some(error.clone()),
                 revision: found.revision,
