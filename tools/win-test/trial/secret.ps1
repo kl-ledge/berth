@@ -6,8 +6,9 @@
 $safe = 'coffre-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
 # A debug build has its own names, apart from an installed Berth's.
 $safeNames = "Berth-dev/widget/$safe/"
-$secretChecks = 'secret-none-before', 'secret-typed', 'secret-set', 'secret-signed-in', 'secret-named', 'secret-program', 'secret-log', 'secret-crash', 'secret-views', 'secret-commands', 'control-secret-commands'
+$secretChecks = 'secret-none-before', 'secret-typed', 'secret-exact', 'secret-set', 'secret-signed-in', 'secret-named', 'secret-program', 'secret-log', 'secret-crash', 'secret-views', 'secret-commands', 'control-secret-commands'
 $secretChecks += 'secret-running', 'control-secret-search', 'secret-files-killed', 'secret-again', 'secret-files-closed', 'secret-gone', 'secret-files-gone'
+$secretChecks += 'secret-files-killed', 'secret-files-closed', 'secret-files-gone' | ForEach-Object { "$_-logins" }
 
 # The names in the Credential Manager that belong to this trial's widget.
 function Safe-Targets { @(& cmdkey /list | ForEach-Object { if ($_ -match ([regex]::Escape($safeNames) + '\S+')) { $Matches[0] } }) }
@@ -34,6 +35,9 @@ function Find-Secrets($folders, $needles, $since = [DateTime]::MinValue) {
   [pscustomobject]@{ Found = $found; Files = $files; Unread = $unread }
 }
 
+# The SHA-256 of `$text`, as the program gives it.
+function Sum-Of($text) { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($text))).Replace('-', '').ToLowerInvariant() }
+
 # Every place where Berth, WebView2 or the program may have written. The temporary folder belongs to
 # every program: only what changed during this trial, and a file held by another is told, not counted.
 function Search-Secrets($id) {
@@ -42,6 +46,11 @@ function Search-Secrets($id) {
   $temp = Find-Secrets @($env:TEMP) $secrets $secretsBegan; $found = @($search.Found) + @($temp.Found)
   if ($temp.Unread.Count -gt 0) { Note "not read in the temporary folder: $($temp.Unread -join ', ')" }
   Check $id ($search.Files -gt 50 -and $web -gt 0 -and $search.Unread.Count -eq 0 -and $found.Count -eq 0) "$($search.Files) files in $($folders -join ', '), $($temp.Files) in the temporary folder, WebView2 folders $web, unread: $($search.Unread -join ', '), found: $($found -join ', ')"
+  # A password that WebView2 kept would be encrypted, but beside the address of its page.
+  $logins = @(Get-ChildItem $folders -Recurse -File -Force -Filter 'Login Data*' -ErrorAction SilentlyContinue | ForEach-Object FullName)
+  $page = [pscustomobject]@{ Found = @(); Files = 0; Unread = @() }
+  if ($logins.Count -gt 0) { $page = Find-Secrets $logins @{ page = $secretsPage } } else { Note "${id}: WebView2 has no Login Data file" }
+  Check "$id-logins" ("$secretsPage" -ne '' -and $page.Files -eq $logins.Count -and $page.Found.Count -eq 0) "$secretsPage in $($page.Files) of $($logins.Count) files ($($logins -join ', ')): $($page.Found -join ', ')"
 }
 
 # Types `$text` with the keyboard in the field `$which` of the settings page, clicked first, and
@@ -85,7 +94,7 @@ function Phase-Secrets {
   Check 'secret-none-before' ($ran -and (Safe-Targets).Count -eq 0) "ran without secrets $ran, names: $((Safe-Targets) -join ', ')"
 
   # By the person's own gestures, so that WebView2 sees a form filled in and sent.
-  Open-SafePage; $typed = [ordered]@{ key = Type-In '.berth-key input' $secrets.key }
+  Open-SafePage; $script:secretsPage = Eval $settings 'location.host'; $typed = [ordered]@{ key = Type-In '.berth-key input' $secrets.key }
   [Windows.Forms.SendKeys]::SendWait('{ENTER}')
   Check 'secret-set' (Shows-Text $view 'kept \[cle\]' 15) "the program: $(Text-Of $view)"
   foreach ($name in 'email', 'password', 'code') { $typed[$name] = Type-In ".berth-account-field input[name=$name]" $secrets[$name] }
@@ -98,6 +107,9 @@ function Phase-Secrets {
 
   # All that the views were given, then what they ask for.
   $given = Eval $view "JSON.stringify(received, (key, value) => (typeof value === 'function' ? undefined : value))"
+  # As many characters are not the same ones: the keyboard may have another layout, or its capitals on.
+  $other = @($secrets.Keys | Where-Object { -not "$given".Contains((Sum-Of $secrets[$_])) })
+  Check 'secret-exact' ($other.Count -eq 0) "the program was given another text for: $($other -join ', ')"
   $seen = @($secrets.Keys | Where-Object { "$given".Contains($secrets[$_]) })
   Check 'secret-views' ("$given" -match 'kept \[cle compte\]' -and $seen.Count -eq 0) "$("$given".Length) characters given, secrets among them: $($seen -join ', ')"
   # A tile is refused by its permissions, for commands that would answer it otherwise. For the view, a
