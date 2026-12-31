@@ -2,7 +2,7 @@
 // Usage: node tools/render/whats-new.cjs <x.y.z> [frame=<seconds>]
 // The scene is docs/mockups/whats-new/<x.y.z>/scene.html. It exposes `render(t)` and `DURATION`; this script
 // steps it frame by frame at 30 fps in Chromium (Playwright), so every frame is exact whatever the machine's
-// load, then encodes the frames with ffmpeg to WebM VP9, 1280×720, no audio, and checks the 3 MB budget.
+// load, then encodes the frames with ffmpeg to WebM VP8, 1280×720, no audio, and checks the 3 MB budget.
 // With `frame=<seconds>`, it writes only that frame as a PNG in the system's temp folder, to look at a moment.
 // Fonts come from the built app (Geist), offline: `pnpm --filter @berth/app build` must have run once.
 // ffmpeg must be on the PATH; it is not a repository dependency.
@@ -66,9 +66,10 @@ const server = http.createServer((req, res) => {
     const outDir = path.join(root, "apps/berth/public/whats-new");
     fs.mkdirSync(outDir, { recursive: true });
     const out = path.join(outDir, `${version}.webm`);
-    // Two-pass constant quality VP9; the UI is flat colour, so a high CRF stays sharp and small.
-    const common = ["-y", "-framerate", String(FPS), "-i", path.join(frames, "%05d.png"), "-an", "-c:v", "libvpx-vp9", "-pix_fmt", "yuv420p"];
-    const quality = ["-b:v", "0", "-crf", "24", "-row-mt", "1", "-r", String(FPS)];
+    // VP8, never VP9: WebView2 fails to decode VP9 on some graphics cards (seen on an RX 7900 XTX). Two passes,
+    // with a rate that keeps 45 s under the budget: the UI is flat colour, so it stays sharp.
+    const common = ["-y", "-framerate", String(FPS), "-i", path.join(frames, "%05d.png"), "-an", "-c:v", "libvpx", "-pix_fmt", "yuv420p"];
+    const quality = ["-b:v", "480k", "-crf", "8", "-quality", "good", "-cpu-used", "0", "-threads", "8", "-r", String(FPS)];
     execFileSync("ffmpeg", [...common, ...quality, "-pass", "1", "-passlogfile", path.join(frames, "pass"), "-f", "webm", os.devNull], {
       stdio: "ignore",
     });
