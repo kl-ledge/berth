@@ -29,20 +29,20 @@ function Phase-BarProgram {
   [IO.File]::WriteAllText($script, $now)
   Write-Settings @(); Bar-In-Settings 'disque'; Start-Berth $true; [void](Cdp wait $barPage); Open-List
   $named = Says 'Disques' 'Disques' 30; Start-Sleep 8
-  $menu = Opens '^Disques' 'Autoriser'; Close-Panel; $running = Programs-Of 'widget-run\\'
+  $menu = Opens '^Disques' 'Autoriser'; Close-Panel; $running = @(Programs-Of 'widget-run\\')
   Check 'bar-program-waits' ($named -and $menu -and (State-Of disque) -eq 'waiting' -and (Line-Of 'Disques') -eq 'Disques' -and $running.Count -eq 0 -and -not (Host-There) -and (Frames-Of disque) -eq 0) "without an agreement: $(State-Of disque), the bar says '$(Line-Of 'Disques')', its menu asks for one $menu, running: $(Said $running), hidden window $(Host-There), frames $(Frames-Of disque)"
 
   [void](Agree-To disque); $shown = Wait-Until { (Line-Of 'Disques') -match 'C:.*\d.*Go' } 40; Shot '8-line'
-  Check 'bar-program-line' ($shown -and (Programs-Of 'widget-run\\disque').Count -gt 0 -and @(Windows-Of berth | Where-Object { $_.W -eq 154 -and $_.H -eq 162 }).Count -eq 0) "without a tile the bar says '$(Line-Of 'Disques')'"
+  Check 'bar-program-line' ($shown -and @(Programs-Of 'widget-run\\disque').Count -gt 0 -and @(Windows-Of berth | Where-Object { $_.W -eq 154 -and $_.H -eq 162 }).Count -eq 0) "without a tile the bar says '$(Line-Of 'Disques')'"
   Click-Text $barPage '^Disques'; Click-Text 'view=panel' '^Mesurer maintenant$'
   $heard = { @(Get-Content "$kept\widget-logs\disque.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'heard ' }) }
-  [void](Wait-Until { (& $heard).Count -gt 0 } 10); $said = & $heard
+  [void](Wait-Until { @(& $heard).Count -gt 0 } 10); $said = @(& $heard)
   Check 'bar-program-action' (@($said).Count -eq 1 -and $said -match '"name":"measure"' -and $said -match '"from":"bar"') "the program heard: $said"
 
-  [void](Set-Bar @()); $clock = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep 6; $still = (Programs-Of 'widget-run\\').Count
+  [void](Set-Bar @()); $clock = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep 6; $still = @(Programs-Of 'widget-run\\').Count
   $gone = None-Left 'widget-run\\' 14
   Check 'bar-program-out' ($still -gt 0 -and $gone) "6 s after it left the bar: $still running; gone $gone after $([math]::Round($clock.Elapsed.TotalSeconds, 1)) s"
-  [void](Set-Bar @('disque')); $back = Wait-Until { (Line-Of 'Disques') -match 'C:.*\d.*Go' } 40; $had = (Programs-Of 'widget-run\\').Count
+  [void](Set-Bar @('disque')); $back = Wait-Until { (Line-Of 'Disques') -match 'C:.*\d.*Go' } 40; $had = @(Programs-Of 'widget-run\\').Count
   Check 'control-bar-program-killed' ($back -and $had -gt 0) "back in the bar $back, running: $had"
   & taskkill /F /IM berth.exe | Out-Null
   $gone = None-Left 'widget-run\\' 2; Check 'bar-program-killed' $gone "2 s after: $(Said (Programs-Of 'widget-run\\'))"
