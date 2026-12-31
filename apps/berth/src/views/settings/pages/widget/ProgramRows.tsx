@@ -43,20 +43,25 @@ export function ProgramRows({ widget, installer }: { widget: ExternalWidget; ins
     );
   }
   const { program } = access;
-  if (!allowed) {
-    const text = program === null ? "Utiliser certains de vos réglages." : `Lancer ${program}`;
-    return <Line label="Accès demandé" text={text} action="Autoriser…" main busy={busy} onAction={() => installer.allow(widget)} />;
-  }
+  const line = allowed
+    ? {
+        label: "Accès autorisé",
+        text: program === null ? "Utilise certains de vos réglages." : `Lance ${program}`,
+        action: "Retirer l’accord",
+        onAction: () => installer.forbid(widget),
+      }
+    : {
+        label: "Accès demandé",
+        text: program === null ? "Utiliser certains de vos réglages." : `Lancer ${program}`,
+        action: "Autoriser…",
+        main: true,
+        onAction: () => installer.allow(widget),
+      };
   return (
     <>
-      <Line
-        label="Accès autorisé"
-        text={program === null ? "Utilise certains de vos réglages." : `Lance ${program}`}
-        action="Retirer l’accord"
-        busy={busy}
-        onAction={() => installer.forbid(widget)}
-      />
-      {program !== null && (
+      {/* One line for both, so that its button keeps the focus when the answer changes. */}
+      <Line {...line} busy={busy} />
+      {allowed && program !== null && (
         <Line
           label="Journal du programme"
           text="Pour comprendre une erreur."

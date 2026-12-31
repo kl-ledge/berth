@@ -1,3 +1,4 @@
+import { plainName } from "../../lib/plainName";
 /** Props of {@link ExternalMessage}. */
 export interface ExternalMessageProps {
   /** The first line: the widget, or what became of it. */
@@ -20,7 +21,7 @@ export interface ExternalMessageProps {
 export function ExternalMessage({ name, text, action, disabled = false, onAction }: ExternalMessageProps) {
   return (
     <div className="berth-tile-message">
-      <strong>{name}</strong>
+      <strong dir="auto">{plainName(name)}</strong>
       <p>{text}</p>
       <button type="button" className="berth-button" aria-disabled={disabled} onClick={() => !disabled && onAction()}>
         {action}

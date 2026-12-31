@@ -211,8 +211,9 @@ export function FrameHost({ id, widget, size, now, data = null, phase, onEvent }
         draw.current();
       } else if (message["type"] === "failed") {
         onEvent("failed");
-      } else if (shown && message["type"] === "send") {
-        void answer(message, mayAct());
+      } else if (message["type"] === "send") {
+        // A view whose files changed is about to go: the program that would answer is not its own.
+        if (phase === "live") void answer(message, mayAct());
       } else if (shown && mayAct()) {
         if (message["type"] === "ready") {
           // A page that loaded itself again has nothing drawn.
@@ -223,7 +224,7 @@ export function FrameHost({ id, widget, size, now, data = null, phase, onEvent }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [id, widget.id, mounted, shown, mayAct, onEvent, answer]);
+  }, [id, widget.id, mounted, phase, shown, mayAct, onEvent, answer]);
 
   // Before the answer to an older ping can come in, and again for each new revision.
   useLayoutEffect(() => {

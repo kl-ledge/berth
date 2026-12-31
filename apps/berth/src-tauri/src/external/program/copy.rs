@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use berth_core::external::{parse_manifest, Access, Program};
 
+use super::gate::Gate;
 use crate::external::scan;
 
 /// Largest folder copied, in bytes: as large as an archive may be once unpacked.
@@ -21,6 +22,8 @@ pub enum Refused {
     TooLarge,
     /// The copy is not a widget that Berth can run: the French line.
     Widget(String),
+    /// It was given up meanwhile.
+    Withdrawn,
     /// The disk refused.
     Disk(io::Error),
 }
@@ -35,13 +38,19 @@ impl From<io::Error> for Refused {
 /// returns the program the copy declares.
 ///
 /// The copy itself is read again and compared with `agreed`: the folder may have changed
-/// since it was last looked at.
+/// since it was last looked at. It stops between two files once `gate` is withdrawn.
 ///
 /// # Errors
 ///
 /// Why it may not run; nothing is left at `to`.
-pub fn make(from: &Path, to: &Path, id: &str, agreed: &Access) -> Result<Program, Refused> {
-    let copied = copy(from, to).and_then(|()| check(to, id, agreed));
+pub fn make(
+    from: &Path,
+    to: &Path,
+    id: &str,
+    agreed: &Access,
+    gate: &Gate,
+) -> Result<Program, Refused> {
+    let copied = copy(from, to, gate).and_then(|()| check(to, id, agreed));
     if copied.is_err() {
         // What stays is deleted at the next start of Berth.
         let _ = fs::remove_dir_all(to);
@@ -61,12 +70,15 @@ fn check(copy: &Path, id: &str, agreed: &Access) -> Result<Program, Refused> {
 
 /// Copies the files and folders of `from`. Links, and names that start with a dot, are left
 /// out: a link would bring in, or run, something from elsewhere.
-fn copy(from: &Path, to: &Path) -> Result<(), Refused> {
+fn copy(from: &Path, to: &Path, gate: &Gate) -> Result<(), Refused> {
     let mut left = MAX_BYTES;
     let mut folders = vec![(from.to_owned(), to.to_owned())];
     while let Some((from, to)) = folders.pop() {
         fs::create_dir_all(&to)?;
         for entry in fs::read_dir(&from)? {
+            if gate.is_withdrawn() {
+                return Err(Refused::Withdrawn);
+            }
             let entry = entry?;
             let name = entry.file_name();
             let kind = entry.file_type()?;

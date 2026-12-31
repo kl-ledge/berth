@@ -96,6 +96,12 @@
   font-size: 17px;
   line-height: 1.3;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Only there to be named: its lines are the dialog's own. */
+.berth-dlg-body {
+  display: contents;
 }
 
 .berth-dlg p {

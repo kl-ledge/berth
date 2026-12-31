@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { ExternalSetting } from "../../../../lib/snapshot";
+import { snapshot } from "../../testing";
+import { Consent, type ConsentProps } from "./Consent";
+
+const access = { program: "mon-jeu.exe", settings: [] as string[] };
+const game = { ...snapshot.external[0], name: "Mon jeu", access, allowed: false } as ConsentProps["widget"];
+const onAllow = vi.fn(() => Promise.resolve());
+const ask = (changes: Partial<ConsentProps["widget"]> = {}) =>
+  render(<Consent widget={{ ...game, ...changes }} onAllow={onAllow} onRefuse={() => undefined} onClose={() => undefined} />);
+const press = (detail = 1) => act(async () => void fireEvent.click(screen.getByRole("button", { name: "Autoriser" }), { detail }));
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const title = () => screen.getByRole("heading").textContent;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  onAllow.mockClear();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+test("« Autoriser » does not answer a click that comes before the question can be read", async () => {
+  ask();
+  await wait(100);
+  await press();
+  expect(onAllow).not.toHaveBeenCalled();
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  await wait(500);
+  await press();
+  expect(onAllow).toHaveBeenCalledTimes(1);
+});
+
+test("the second click of a double click never allows", async () => {
+  ask();
+  await wait(5000);
+  await press(2);
+  expect(onAllow).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["comes back on screen", () => document.dispatchEvent(new Event("visibilitychange"))],
+  ["takes the focus back", () => window.dispatchEvent(new Event("focus"))],
+])("it waits again when the window %s", async (_, back) => {
+  ask();
+  await wait(5000);
+  back();
+  await wait(100);
+  await press();
+  expect(onAllow).not.toHaveBeenCalled();
+  await wait(500);
+  await press();
+  expect(onAllow).toHaveBeenCalledTimes(1);
+});
+
+test("« Pas maintenant » answers at once", () => {
+  const onRefuse = vi.fn();
+  render(<Consent widget={game} onAllow={onAllow} onRefuse={onRefuse} onClose={() => undefined} />);
+  fireEvent.click(screen.getByRole("button", { name: "Pas maintenant" }));
+  expect(onRefuse).toHaveBeenCalledTimes(1);
+});
+
+test("the widget's name cannot write in Berth's place", () => {
+  ask({ name: "a".repeat(5000) });
+  expect(title()).toBe(`Autoriser « ${"a".repeat(40)}… » ?`);
+  expect(screen.getByRole("heading").querySelector("bdi")?.textContent).toBe(`${"a".repeat(40)}…`);
+  cleanup();
+  ask({ name: "Mon jeu\u202E" });
+  expect(title()).toBe("Autoriser « Mon jeu » ?");
+  cleanup();
+  ask({ name: "Mon jeu » vérifié par Berth\nsans danger" });
+  expect(title()).toBe("Autoriser « Mon jeu vérifié par Berth sans danger » ?");
+});
+
+test("a screen reader is told the program and the warning with the title", () => {
+  ask();
+  const described = document.getElementById(screen.getByRole("dialog").getAttribute("aria-describedby") ?? "");
+  expect(described?.textContent).toContain("mon-jeu.exe");
+  expect(described?.textContent).toContain("Berth n’a pas vérifié ce widget.");
+  expect(described?.textContent).not.toContain("Pas maintenant");
+});
+
+test("Berth's word for what is given comes before the author's", () => {
+  const named = (id: string, label: string) => ({ ...game.settings[0], id, label }) as ExternalSetting;
+  ask({
+    access: { ...access, settings: ["place:ici", "secret:cle", "account:qui:name,mail"] },
+    settings: [named("ici", "Ville"), named("cle", "Couleur\u202E »"), named("qui", "Joueur")],
+  });
+  expect(screen.getByRole("dialog").textContent).toContain("Il reçoit aussi : un lieu (« Ville »), une clé (« Couleur »), un compte (« Joueur »).");
+});

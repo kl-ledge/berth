@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { intents, type PickedWidget } from "../../../lib/ipc";
+import { plainName } from "../../../lib/plainName";
 import type { ExternalWidget } from "../../../lib/snapshot";
 import { Dialog } from "../controls/Dialog";
 import { Consent, type ConsentProps } from "./widget/Consent";
@@ -20,14 +21,36 @@ type Asked =
   | { ask: "uninstall"; widget: ExternalWidget; tiles: number }
   | { ask: "allow"; widget: ConsentProps["widget"] };
 
+/** The name of a widget in a sentence. */
+const quoted = (name: string) => `« ${plainName(name)} »`;
 /** « Mon jeu » 1.1.0, or the name alone without a version. */
-const labelled = (name: string, version: string | null) => (version === null ? `« ${name} »` : `« ${name} » ${version}`);
+const labelled = (name: string, version: string | null) => (version === null ? quoted(name) : `${quoted(name)} ${version}`);
+
+/** The name of a widget in a dialog's title, where one written from right to left stays in its place. */
+const Quoted = ({ name }: { name: string }) => (
+  <>
+    « <bdi>{plainName(name)}</bdi> »
+  </>
+);
 
 /** The question before a replacement: it names both widgets when they are not the same. */
-function replaceTitle({ name, version, replaces }: Replacement): string {
-  if (name !== replaces.name) return `Remplacer ${labelled(replaces.name, replaces.version)} par ${labelled(name, version)} ?`;
+function replaceTitle({ name, version, replaces }: Replacement): ReactNode {
+  const after = (one: string | null) => (one === null ? "" : ` ${one}`);
+  if (name !== replaces.name)
+    return (
+      <>
+        Remplacer <Quoted name={replaces.name} />
+        {after(replaces.version)} par <Quoted name={name} />
+        {after(version)} ?
+      </>
+    );
   const versions = version === null || replaces.version === null ? "" : ` ${replaces.version} par ${version}`;
-  return `Remplacer « ${name} »${versions} ?`;
+  return (
+    <>
+      Remplacer <Quoted name={name} />
+      {versions} ?
+    </>
+  );
 }
 
 /** What stays of an uninstalled widget with `count` tiles; none, no line. */
@@ -83,8 +106,8 @@ export function useInstaller(widgets: readonly ExternalWidget[], first = ""): In
   /** The archive that waits for the answer to the open dialog. */
   const waiting = useRef<string | null>(null);
   const left = useRef(false);
-  /** The widget just installed, until the snapshot shows what it asks for. */
-  const [installed, setInstalled] = useState<string | null>(null);
+  /** The widget just installed, until the snapshot shows what it asks for, and the revision it replaced. */
+  const [installed, setInstalled] = useState<{ id: string; before: number | undefined } | null>(null);
 
   const say = (text: string) => setSaid({ text, failed: false });
   const fail = (error: unknown) => {
@@ -117,7 +140,8 @@ export function useInstaller(widgets: readonly ExternalWidget[], first = ""): In
     return () => clearTimeout(timer);
   }, [first]);
 
-  const arrived = installed === null ? undefined : widgets.find((widget) => widget.id === installed && asksFor(widget));
+  const arrived =
+    installed === null ? undefined : widgets.find((widget) => widget.id === installed.id && widget.revision !== installed.before && asksFor(widget));
   useEffect(() => {
     if (installed === null) return;
     const timer = setTimeout(() => setInstalled(null), INSTALLED_MS);
@@ -151,8 +175,8 @@ export function useInstaller(widgets: readonly ExternalWidget[], first = ""): In
     if (left.current) return intents.externalDiscard(token);
     if (replaces === null) {
       await intents.externalInstall(token);
-      setInstalled(id);
-      say(`« ${name} » est installé.`);
+      setInstalled({ id, before: undefined });
+      say(`${quoted(name)} est installé.`);
     } else if (version !== null && version === replaces.version && name === replaces.name) {
       await intents.externalDiscard(token);
       say(`${labelled(name, version)} est déjà installé.`);
@@ -180,8 +204,9 @@ export function useInstaller(widgets: readonly ExternalWidget[], first = ""): In
         const install = () => {
           waiting.current = null;
           return run(async () => {
+            const before = widgets.find((widget) => widget.id === id)?.revision;
             await intents.externalInstall(token);
-            setInstalled(id);
+            setInstalled({ id, before });
             say(`${labelled(name, version)} est installé.`);
           });
         };
@@ -202,27 +227,33 @@ export function useInstaller(widgets: readonly ExternalWidget[], first = ""): In
           run(async () => {
             try {
               await intents.externalAllow(widget.id, widget.access);
-              say(`« ${widget.name} » est autorisé.`);
+              say(`${quoted(widget.name)} est autorisé.`);
             } catch (refusal) {
               // A refusal is a code, not a line to show.
               if (refusal !== "badValue") throw new Error(String(refusal));
               setSaid({ text: "Ce widget a changé. Relisez ce qu’il demande.", failed: true });
             }
           });
-        return <Consent key={dialogs} widget={widget} onAllow={allow} onRefuse={() => say(`« ${widget.name} » reste inactif.`)} onClose={close} />;
+        return (
+          <Consent key={dialogs} widget={widget} onAllow={allow} onRefuse={() => say(`${quoted(widget.name)} reste inactif.`)} onClose={close} />
+        );
       }
       case "uninstall": {
         const { widget, tiles } = open;
         const uninstall = () =>
           run(async () => {
             await intents.externalUninstall(widget.id);
-            say(`« ${widget.name} » est désinstallé.`);
+            say(`${quoted(widget.name)} est désinstallé.`);
           });
         const stays = tilesLine(tiles);
         return (
           <Dialog
             key={dialogs}
-            title={`Désinstaller « ${widget.name} » ?`}
+            title={
+              <>
+                Désinstaller <Quoted name={widget.name} /> ?
+              </>
+            }
             actions={[{ label: "Annuler" }, { label: "Désinstaller", main: true, onClick: uninstall }]}
             onClose={close}
           >
@@ -248,7 +279,7 @@ export function useInstaller(widgets: readonly ExternalWidget[], first = ""): In
     forbid: (widget) =>
       void run(async () => {
         await intents.externalForbid(widget.id).catch((refusal: unknown) => Promise.reject(new Error(String(refusal))));
-        say(`« ${widget.name} » n’est plus autorisé.`);
+        say(`${quoted(widget.name)} n’est plus autorisé.`);
       }),
     openLog: (widget) => void run(() => intents.externalOpenLog(widget.id)),
     openFolder: () => void run(intents.externalOpenFolder),

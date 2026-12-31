@@ -27,6 +27,7 @@ use crate::app::Shared;
 use crate::windows;
 
 mod copy;
+mod gate;
 mod launch;
 mod log;
 mod machine;
@@ -56,8 +57,31 @@ pub struct Programs {
     tell: Sender<Msg>,
     /// The last data of each program, for a tile that opens.
     data: Mutex<BTreeMap<WidgetKind, Value>>,
-    /// The widget whose page the settings window shows.
-    page: Mutex<Option<WidgetKind>>,
+    page: Mutex<Page>,
+}
+
+/// The widget whose page the settings window shows.
+#[derive(Debug, Default)]
+struct Page {
+    kind: Option<WidgetKind>,
+    /// Whether the window is open, or about to be.
+    open: bool,
+}
+
+impl Page {
+    /// The window opens, or closes: closed, it shows no page.
+    fn window(&mut self, open: bool) {
+        self.open = open;
+        if !open {
+            self.kind = None;
+        }
+    }
+
+    /// The view shows the page of `kind`. What it said just before its window closed may come
+    /// after: it counts for nothing.
+    fn shows(&mut self, kind: Option<WidgetKind>) {
+        self.kind = kind.filter(|_| self.open);
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -74,16 +98,18 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 pub fn start(app: &AppHandle) {
     let (tell, told) = channel();
     let (used, to_delete) = channel();
-    // Listed before anything starts, so that no copy of this run is among them.
-    let old = copies(&cache_dir(COPIES));
-    thread::spawn(move || sweep(old, &to_delete));
     app.manage(Programs {
         tell: tell.clone(),
         data: Mutex::default(),
         page: Mutex::default(),
     });
     let machine = Machine::new(app.clone(), tell, used);
-    thread::spawn(move || machine.run(&told));
+    thread::spawn(move || {
+        // Listed before anything starts, so that no copy of this run is among them.
+        let old = copies(&cache_dir(COPIES));
+        thread::spawn(move || machine.run(&told));
+        sweep(old, &to_delete);
+    });
 }
 
 /// The copies under `root`, one folder per widget.
@@ -115,6 +141,14 @@ fn sweep(mut left: Vec<PathBuf>, used: &Receiver<PathBuf>) {
     }
 }
 
+/// Has the machine look at the core again: something it follows may have changed.
+pub fn look(app: &AppHandle) {
+    // Not there yet while Berth starts; its first look comes after.
+    if let Some(programs) = app.try_state::<Programs>() {
+        programs.tell(Msg::Look);
+    }
+}
+
 /// Ends every program, for a second and a half at most.
 pub fn quit(app: &AppHandle) {
     let (done, gone) = channel();
@@ -127,6 +161,11 @@ pub fn quit(app: &AppHandle) {
 /// Where the log of a widget's program is.
 fn log_file(kind: &WidgetKind) -> PathBuf {
     cache_dir(LOGS).join(format!("{}.log", kind.as_str()))
+}
+
+/// Where a widget's program may keep files.
+fn data_dir(kind: &WidgetKind) -> PathBuf {
+    cache_dir(DATA).join(kind.as_str())
 }
 
 /// Keeps a widget's program from running, until it is dropped.
@@ -157,7 +196,7 @@ pub fn hold(app: &AppHandle, kind: &WidgetKind) -> Option<Held> {
 
 /// Deletes what the program of a widget that was removed kept, and its log.
 pub fn delete_kept(kind: &WidgetKind) {
-    folders::delete_or_log(&cache_dir(DATA).join(kind.as_str()));
+    folders::delete_or_log(&data_dir(kind));
     folders::delete_or_log(&log_file(kind));
 }
 
@@ -178,13 +217,14 @@ fn publish_data(app: &AppHandle, kind: &WidgetKind, data: Value) {
         widget: kind.as_str(),
         data: &data,
     };
+    // Kept first: a tile that opens meanwhile reads it, or hears it.
+    locked(&programs.data).insert(kind.clone(), data.clone());
     for label in labels {
         // `emit_to` a window that is not there tells nobody, without an error.
         if let Err(e) = app.emit_to(label.as_str(), DATA_EVENT, &payload) {
             crate::log::line(&format!("external widgets: data not sent: {e}"));
         }
     }
-    locked(&programs.data).insert(kind.clone(), data);
 }
 
 impl Programs {
@@ -204,17 +244,19 @@ impl Programs {
 
     /// The widget whose page is open in the settings.
     pub fn page(&self) -> Option<WidgetKind> {
-        locked(&self.page).clone()
+        locked(&self.page).kind.clone()
     }
 
-    /// Says whose page is open; its program runs as for a tile.
+    /// Says whose page is open; its program runs as for a tile. Nobody's while the settings
+    /// window is closed.
     pub fn set_page(&self, kind: Option<WidgetKind>) {
-        *locked(&self.page) = kind;
+        locked(&self.page).shows(kind);
         self.tell(Msg::Look);
     }
 
-    /// Has the machine see at once what the person just allowed or withdrew.
-    pub fn look(&self) {
+    /// Says that the settings window opens, or closes.
+    pub fn settings_window(&self, open: bool) {
+        locked(&self.page).window(open);
         self.tell(Msg::Look);
     }
 
@@ -272,6 +314,22 @@ pub fn open_log(kind: &WidgetKind) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_said_after_the_window_closed_is_not_open() {
+        let (mut page, kind) = (Page::default(), WidgetKind::parse("jeu"));
+        page.window(true);
+        page.shows(kind.clone());
+        assert_eq!(page.kind, kind);
+        page.window(false);
+        assert_eq!(page.kind, None);
+        page.shows(kind.clone());
+        assert_eq!(page.kind, None);
+        page.window(true);
+        assert_eq!(page.kind, None, "the view says it again");
+        page.shows(kind.clone());
+        assert_eq!(page.kind, kind);
+    }
 
     #[test]
     fn copies_left_by_a_former_run_are_found_and_deleted() {

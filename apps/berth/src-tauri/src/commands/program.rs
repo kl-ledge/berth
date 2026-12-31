@@ -30,15 +30,9 @@ fn kind_of(widget: &str) -> Result<WidgetKind, Refusal> {
 /// [`Refusal::BadKind`] when no such widget is installed, [`Refusal::BadValue`] when it asks
 /// for something else by now.
 #[tauri::command]
-pub async fn external_allow(
-    app: AppHandle,
-    programs: State<'_, Programs>,
-    widget: String,
-    seen: Access,
-) -> Result<(), Refusal> {
+pub async fn external_allow(app: AppHandle, widget: String, seen: Access) -> Result<(), Refusal> {
     let kind = kind_of(&widget)?;
     app::intent(&app, |core| core.allow_external(&kind, &seen))?;
-    programs.look();
     Ok(())
 }
 
@@ -48,17 +42,12 @@ pub async fn external_allow(
 ///
 /// [`Refusal::BadKind`] for an id no installed widget can have.
 #[tauri::command]
-pub async fn external_forbid(
-    app: AppHandle,
-    programs: State<'_, Programs>,
-    widget: String,
-) -> Result<(), Refusal> {
+pub async fn external_forbid(app: AppHandle, widget: String) -> Result<(), Refusal> {
     let kind = kind_of(&widget)?;
     app::intent(&app, |core| {
         core.forbid_external(&kind);
         Ok(())
     })?;
-    programs.look();
     Ok(())
 }
 
@@ -88,6 +77,7 @@ pub async fn external_open_log(widget: String) -> Result<(), String> {
 }
 
 /// Says whose page the settings window shows, `None` for none: its program runs meanwhile.
+/// Without effect once that window is closed.
 ///
 /// # Errors
 ///

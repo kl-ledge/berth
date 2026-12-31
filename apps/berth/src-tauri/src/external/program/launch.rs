@@ -13,14 +13,15 @@ use berth_core::external::calls::Calls;
 use berth_core::external::wire::{FromProgram, Line, LineReader, Unlogged};
 use berth_core::external::{Access, Launcher};
 use berth_core::layout::WidgetKind;
-use berth_shell::{cache_dir, find_on_path, is_elevated, local_date_time, powershell, Program};
+use berth_shell::{find_on_path, is_elevated, local_date_time, powershell, Program};
 use serde_json::Value;
 use tokio::sync::oneshot;
 
 use super::copy::{self, Refused};
+use super::gate::Gate;
+use super::locked;
 use super::log::{Log, TextLines};
 use super::machine::Msg;
-use super::{locked, COPIES};
 use crate::external::folders;
 
 const AS_ADMINISTRATOR: &str = "Berth est lancé en administrateur : ce programme ne démarre pas.";
@@ -44,21 +45,24 @@ pub type Asker = oneshot::Sender<Result<Value, String>>;
 pub struct Talk {
     /// The last data, until the machine takes it.
     pub data: Mutex<Option<Unlogged<Value>>>,
-    /// Whether a line was understood since the machine last looked.
+    /// Whether the program under way wrote a line that was understood.
     pub heard: AtomicBool,
     /// The actions that wait for a reply.
     pub calls: Mutex<Calls<Asker>>,
     log: Mutex<Log>,
+    machine: Sender<Msg>,
 }
 
 impl Talk {
-    /// Nothing said yet; the log is at `log`.
-    pub fn new(log: PathBuf) -> Self {
+    /// Nothing said yet; the log is at `log`. `machine` is woken for the first data that waits,
+    /// not for the next ones.
+    pub fn new(log: PathBuf, machine: Sender<Msg>) -> Self {
         Self {
             data: Mutex::default(),
             heard: AtomicBool::new(false),
             calls: Mutex::default(),
             log: Mutex::new(Log::new(log)),
+            machine,
         }
     }
 
@@ -67,7 +71,8 @@ impl Talk {
         locked(&self.log).write(line, &local_date_time(), Instant::now());
     }
 
-    fn take(&self, line: Line) {
+    /// Takes in a line that the program wrote.
+    pub fn take(&self, line: Line) {
         let message = match line {
             Line::Message(message) => message,
             Line::Bad { bytes } => {
@@ -77,7 +82,12 @@ impl Talk {
         };
         self.heard.store(true, Ordering::Relaxed);
         match message {
-            FromProgram::Data(data) => *locked(&self.data) = Some(data),
+            FromProgram::Data(data) => {
+                let first = locked(&self.data).replace(data).is_none();
+                if first {
+                    let _ = self.machine.send(Msg::Look);
+                }
+            }
             FromProgram::Reply { id, result } => {
                 // A late reply, or one that nobody asked for, has no one to go to.
                 if let Some(asker) = locked(&self.calls).close(id) {
@@ -105,7 +115,7 @@ pub struct Running {
 pub enum Failed {
     /// Trying again would not change it: the French line.
     ForGood(String),
-    /// The disk or Windows refused this once.
+    /// The disk or Windows refused this once, or the start was given up meanwhile.
     ThisTime,
 }
 
@@ -117,6 +127,14 @@ pub struct Job {
     pub run: u64,
     /// What the person agreed to.
     pub agreed: Access,
+    /// Closed when it must not start after all.
+    pub gate: Arc<Gate>,
+    /// The widget's folder.
+    pub from: PathBuf,
+    /// Where it is copied and runs from; nothing is there yet.
+    pub copy: PathBuf,
+    /// Where it may keep files, made when absent.
+    pub data: PathBuf,
     /// Where its threads leave what they hear.
     pub talk: Arc<Talk>,
 }
@@ -124,30 +142,73 @@ pub struct Job {
 /// Starts a program on a thread of its own, since its copy may be long, and tells the machine
 /// through `tell`: [`Msg::Launched`], then [`Msg::Exited`] if it ran.
 pub fn start(job: Job, tell: Sender<Msg>) {
-    thread::spawn(move || {
-        let result = launch(&job, &tell);
-        let (kind, run) = (job.kind, job.run);
-        let _ = tell.send(Msg::Launched { kind, run, result });
-    });
+    follow(job, launch_unelevated, &tell);
 }
 
-fn launch(job: &Job, tell: &Sender<Msg>) -> Result<Running, Failed> {
+fn launch_unelevated(job: &Job) -> Result<(Running, Started), Failed> {
     // Not known is taken for yes: a program must not get these rights unseen.
     if is_elevated().unwrap_or(true) {
         return Err(Failed::ForGood(AS_ADMINISTRATOR.into()));
     }
-    let id = job.kind.as_str();
-    let folder = cache_dir(COPIES).join(id).join(folders::new_token());
-    let from = berth_shell::widgets_dir().join(id);
-    let program = copy::make(&from, &folder, id, &job.agreed).map_err(|e| match e {
+    launch(job)
+}
+
+fn follow(
+    job: Job,
+    launch: impl FnOnce(&Job) -> Result<(Running, Started), Failed> + Send + 'static,
+    tell: &Sender<Msg>,
+) {
+    let tell = tell.clone();
+    thread::spawn(move || {
+        let (result, started) = match launch(&job) {
+            Ok((running, started)) => (Ok(running), Some(started)),
+            Err(failed) => (Err(failed), None),
+        };
+        let (kind, run) = (job.kind.clone(), job.run);
+        let _ = tell.send(Msg::Launched { kind, run, result });
+        // Only then: one that ends at once would be gone before the machine knows of it.
+        if let Some(started) = started {
+            let (kind, missing) = (job.kind, started.wait(&job.talk));
+            let _ = tell.send(Msg::Exited { kind, run, missing });
+        }
+    });
+}
+
+/// A program that was started, until it is gone.
+struct Started {
+    program: Arc<Program>,
+    launcher: Launcher,
+    readers: [thread::JoinHandle<()>; 2],
+}
+
+impl Started {
+    /// Waits until nothing is left of it and all it wrote was read. Returns the line that says
+    /// that its launcher is not installed, when that is why it ended.
+    fn wait(self, talk: &Talk) -> Option<&'static str> {
+        let code = wait(&self.program, talk);
+        // Nothing of it is left, so its pipes end.
+        for reader in self.readers {
+            let _ = reader.join();
+        }
+        self.launcher.missing(code?)
+    }
+}
+
+fn launch(job: &Job) -> Result<(Running, Started), Failed> {
+    let (id, folder) = (job.kind.as_str(), &job.copy);
+    let copied = copy::make(&job.from, folder, id, &job.agreed, &job.gate);
+    let program = copied.map_err(|e| match e {
         Refused::NotAgreed => Failed::ForGood(NOT_AGREED.into()),
         Refused::TooLarge => Failed::ForGood(TOO_LARGE.into()),
         Refused::Widget(line) => Failed::ForGood(line),
+        Refused::Withdrawn => Failed::ThisTime,
         Refused::Disk(e) => {
             job.talk.note(&format!("copie impossible : {e}"));
             Failed::ThisTime
         }
     })?;
+    // A program that cannot write there says so itself.
+    let _ = std::fs::create_dir_all(&job.data);
     let script: PathBuf = program
         .path
         .split('/')
@@ -155,7 +216,9 @@ fn launch(job: &Job, tell: &Sender<Msg>) -> Result<Running, Failed> {
     let started = executable(program.launcher, &script).and_then(|exe| {
         let arguments = program.launcher.arguments(&script.to_string_lossy());
         let arguments: Vec<_> = arguments.into_iter().map(Into::into).collect();
-        Program::start(&exe, &arguments, &folder).map_err(|e| {
+        let start = || Program::start(&exe, &arguments, folder);
+        let started = job.gate.pass(start).ok_or(Failed::ThisTime)?;
+        started.map_err(|e| {
             job.talk.note(&format!("démarrage impossible : {e}"));
             Failed::ThisTime
         })
@@ -163,7 +226,7 @@ fn launch(job: &Job, tell: &Sender<Msg>) -> Result<Running, Failed> {
     let (program_run, pipes) = match started {
         Ok(started) => started,
         Err(failed) => {
-            folders::delete_or_log(&folder);
+            folders::delete_or_log(folder);
             return Err(failed);
         }
     };
@@ -187,22 +250,17 @@ fn launch(job: &Job, tell: &Sender<Msg>) -> Result<Running, Failed> {
             reader.rest().iter().for_each(|l| errors.note(l));
         }),
     ];
-    let (waited, talk, tell) = (running.clone(), job.talk.clone(), tell.clone());
-    let (kind, run, launcher) = (job.kind.clone(), job.run, program.launcher);
-    thread::spawn(move || {
-        let code = wait(&waited, &talk);
-        // Nothing of it is left, so its pipes end.
-        for reader in readers {
-            let _ = reader.join();
-        }
-        let missing = code.and_then(|code| launcher.missing(code));
-        let _ = tell.send(Msg::Exited { kind, run, missing });
-    });
-    Ok(Running {
+    let started = Started {
+        program: running.clone(),
+        launcher: program.launcher,
+        readers,
+    };
+    let running = Running {
         program: running,
         input: Some(input),
-        folder,
-    })
+        folder: folder.clone(),
+    };
+    Ok((running, started))
 }
 
 /// The program that runs `script`: itself, or what its launcher is.
@@ -252,3 +310,6 @@ fn read(mut pipe: std::fs::File, mut take: impl FnMut(&[u8])) {
         take(&chunk[..bytes]);
     }
 }
+
+#[cfg(test)]
+mod tests;
