@@ -45,9 +45,13 @@ impl Core {
     }
 
     fn runs_in_bar(&self, kind: &WidgetKind) -> bool {
+        self.is_in_bar(kind) && self.is_allowed(kind)
+    }
+
+    /// Whether `kind` is chosen for the bar and has a line there, agreed to or not.
+    pub(super) fn is_in_bar(&self, kind: &WidgetKind) -> bool {
         self.settings.bar_widgets.contains(kind)
             && self.manifest(kind).is_some_and(|m| m.bar.is_some())
-            && self.is_allowed(kind)
     }
 
     /// Whether the bar runs the view of `kind` that was loaded with `revision` and `attempt`.
@@ -126,6 +130,17 @@ impl Core {
         }
         kept.state = state;
         Ok(true)
+    }
+
+    /// Whether the line shown of `kind` offers `action` with `payload` in its menu, and the
+    /// person may choose it.
+    pub fn offers_bar_action(&self, kind: &WidgetKind, action: &str, payload: &Value) -> bool {
+        let kept = self.external_bars.get(kind);
+        let Some(BarState::Shown(line)) = kept.map(|kept| &kept.state) else {
+            return false;
+        };
+        let mut menu = line.menu.iter().filter(|entry| !entry.disabled);
+        menu.any(|entry| entry.action == action && entry.payload == *payload)
     }
 
     /// The revision and the attempt of the view that the bar runs for `kind` now, if any.

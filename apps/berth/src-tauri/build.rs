@@ -93,6 +93,8 @@ fn main() {
             "external_restart_tile",
             "external_bar_line",
             "external_bar_bad",
+            "external_bar_data",
+            "external_bar_action",
             "external_stop_bar",
             "external_bar_idle",
             "external_bar_reload",

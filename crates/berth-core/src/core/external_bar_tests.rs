@@ -430,3 +430,68 @@ fn a_view_that_gave_nothing_yet_is_not_known_to_run() {
     core.bar_views_gone();
     assert_eq!(core.bar_running(&jours), None, "its window waits");
 }
+
+/// Agrees to all that « jours » asks for.
+fn agree(core: &mut Core) {
+    let seen = core.snapshot().external[0].access.clone().unwrap();
+    core.allow_external(&kind("jours"), &seen).unwrap();
+}
+
+#[test]
+fn a_program_is_wanted_for_the_bar_without_a_tile() {
+    let (mut core, jours) = (core(), kind("jours"));
+    let wanted = |core: &Core| core.external_programs()[0].placed;
+    core.set_external(vec![found("jours", 1, json!({ "program": "a.exe" }))]);
+    agree(&mut core);
+    assert!(wanted(&core));
+    core.set_bar_widgets(Vec::new());
+    assert!(!wanted(&core));
+
+    // Chosen for the bar, it no longer has anything to show there.
+    core.set_bar_widgets(vec![jours]);
+    let without = json!({
+        "format": 4, "id": "jours", "name": "Jours", "description": "D.", "sizes": ["small"],
+        "program": "a.exe",
+    });
+    let manifest = parse_manifest("jours", without.to_string().as_bytes()).unwrap();
+    core.set_external(vec![Found {
+        manifest: Ok(manifest),
+        ..found("jours", 2, json!({}))
+    }]);
+    assert!(!wanted(&core));
+}
+
+#[test]
+fn only_an_action_that_the_menu_offers_may_be_asked_for() {
+    let (mut core, jours) = (core(), kind("jours"));
+    core.set_external(vec![found("jours", 1, json!({ "program": "a.exe" }))]);
+    agree(&mut core);
+    let mut line = text("J-3");
+    line["menu"] = json!([
+        { "label": "Un", "action": "open", "payload": { "a": 1, "b": 2 } },
+        { "label": "Deux", "action": "open", "payload": 2, "disabled": true },
+        { "label": "Relancer", "action": "restart" },
+    ]);
+    assert!(!core.offers_bar_action(&jours, "restart", &Value::Null));
+    give(&mut core, &jours, &line).unwrap();
+    let offers = |core: &Core, action: &str, payload: Value| {
+        core.offers_bar_action(&kind("jours"), action, &payload)
+    };
+    assert!(offers(&core, "open", json!({ "b": 2, "a": 1 })));
+    assert!(offers(&core, "restart", Value::Null));
+    assert!(!offers(&core, "open", json!(2)), "disabled");
+    assert!(!offers(&core, "open", json!(3)), "another payload");
+    assert!(!offers(&core, "delete", Value::Null));
+    assert!(!core.offers_bar_action(&kind("autre"), "restart", &Value::Null));
+
+    give(&mut core, &jours, &text("J-2")).unwrap();
+    assert!(!offers(&core, "restart", Value::Null), "the last line only");
+    give(&mut core, &jours, &line).unwrap();
+    stop(&mut core, &jours);
+    assert!(!offers(&core, "restart", Value::Null), "its view was ended");
+    core.bar_reload(&jours);
+    give(&mut core, &jours, &line).unwrap();
+    assert!(offers(&core, "restart", Value::Null));
+    core.forbid_external(&jours);
+    assert!(!offers(&core, "restart", Value::Null));
+}

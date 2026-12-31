@@ -13,6 +13,7 @@ use berth_core::layout::WidgetKind;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 use crate::app::{publish_snapshot_later, Shared};
+use crate::external::program::Programs;
 use crate::windows::{after, later, native_handle};
 
 mod life;
@@ -209,7 +210,13 @@ fn pass(app: &AppHandle, kind: &WidgetKind, given: &Given) {
                 publish_snapshot_later(app);
             }
         }
-        Err(BarError::Bad(bad)) => told(app, kind, Some(&bad.to_string())),
+        Err(BarError::Bad(bad)) => {
+            told(
+                app,
+                kind,
+                Some(&format!("« {} » n’est pas valide", bad.field)),
+            );
+        }
         Err(BarError::NotWanted) => {}
     }
 }
@@ -225,7 +232,8 @@ pub fn bad(app: &AppHandle, kind: &WidgetKind, revision: u32, attempt: u32, why:
 fn told(app: &AppHandle, kind: &WidgetKind, wrong: Option<&str>) {
     let news = locked(&app.state::<BarHost>().lines).is_news(kind, wrong.is_none());
     if let Some(wrong) = wrong.filter(|_| news) {
-        crate::log::line(&format!("{PREFIX}: {}: {wrong}", kind.as_str()));
+        let programs = app.state::<Programs>();
+        programs.note(kind.clone(), format!("barre : {wrong}"));
     }
 }
 
