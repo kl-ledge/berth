@@ -64,15 +64,14 @@ export function useRootFade(pct: number | undefined): void {
 }
 
 /**
- * Puts the glass density on the root as `--glass-k` (0 = the full glass at slider 100, 1 = every
- * tint at full strength), which `berth.css` and the dock and search sheets push each tint by. At
- * slider 0 the surface is opaque and no tint is read. Runs before the paint, like the theme and the
- * accent. With no value yet, `--glass-k` is 0; no surface is on the root until the first snapshot.
- * @param pct - The `glassPct` setting, 0 to 100, or `undefined` until the first snapshot.
+ * Puts the transparency of the menus and windows on the root as `--glass-t`, 0 (opaque) to 1, which
+ * `berth.css` thins their ground, fields and inner cards by. Runs before the paint, like the theme
+ * and the accent.
+ * @param pct - `worn.windows`, 0 to 100, or `undefined` until the first snapshot.
  */
 export function useRootGlass(pct: number | undefined): void {
   useLayoutEffect(() => {
-    document.documentElement.style.setProperty("--glass-k", String((100 - (pct ?? 100)) / 100));
+    document.documentElement.style.setProperty("--glass-t", String((pct ?? 0) / 100));
   }, [pct]);
 }
 

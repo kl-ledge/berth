@@ -153,29 +153,44 @@ body {
 /* Glass surfaces (ADR 0004): the menus, panels and windows. The bar, the tiles and the dock
    have no blur behind them and fade instead (fade.css). Windows' blur is behind the window,
    which is the card alone: no room for an outer shadow (DWM draws one), and the radius follows
-   the window's corners as DWM rounds them. Translucent: card at 70 % (80 % in light, below).
+   the window's corners as DWM rounds them.
 
-   Transparence: one slider, 0 opaque (no `data-surface="translucent"`, the cards on
-   `--at-card`), 100 the translucent glass as it was. Each tint is its measured value, kept
-   as `--…-tint-base`, pushed toward 100 % by `--glass-k` (0 = the full glass, 1 = the tint
-   at full strength), which the views put on the root. The slider never goes below the
-   measured density (owner, 2026-12-16). The `--…-tint` names are the ones the surfaces
-   read. */
+   Transparence, « Menus et fenêtres »: at 0 the root has no `data-surface="translucent"` and the
+   cards are opaque; above, the card keeps 100 % − 40 % × `--glass-t` of its colour, never under
+   60 %, or a white application behind it makes it illegible (the mockup, at 25 %). The views put
+   `--glass-t`, 0 to 1, on the root (`useRootGlass`). */
 :root {
-  --translucent-tint-base: 70%;
+  --translucent-fill: color-mix(in srgb, var(--at-card) calc(100% - var(--glass-t, 0) * 40%), transparent);
+  /* The theme's own, for a tile previewed in a window whose glass changes them, below. */
+  --theme-ink2: var(--at-ink2);
+  --theme-line: var(--at-line);
+  --theme-line2: var(--at-line2);
 }
 
-/* Under translucent, the accent blur left the secondary ink under 3:1 in light at 70 %:
-   the strip's date at 2.83:1, a tile's city at 2.92:1. The light card goes to 80 %: 3.52
-   to 3.61:1 on the strip (bench, 2026-12-08), 3.51 to 3.56:1 on a tile (bench,
-   2026-12-09). Dark keeps 70 %. */
-:root:not([data-theme="dark"]) {
-  --translucent-tint-base: 80%;
+/* Over the glass, the window's inks are cut from the ink, since the card is no longer one colour,
+   and its fields and inner cards thin with it. Every element that wears `data-glass` is a menu, a
+   panel, a window or the frame around one. */
+@media (prefers-reduced-transparency: no-preference) {
+  :root[data-surface="translucent"] [data-glass="on"] {
+    --at-ink2: color-mix(in srgb, var(--at-ink) calc(62% + var(--glass-t, 0) * 28%), transparent);
+    --at-line: color-mix(in srgb, var(--at-ink) 14%, transparent);
+    --at-line2: color-mix(in srgb, var(--at-ink) 22%, transparent);
+  }
+
+  :root[data-surface="translucent"] [data-glass="on"] :is(.berth-field, .berth-set-search) {
+    background: color-mix(in srgb, var(--at-field) calc(100% - var(--glass-t, 0) * 50%), transparent);
+  }
+
+  :root[data-surface="translucent"] [data-glass="on"] .berth-gallery-card {
+    background: color-mix(in srgb, var(--at-pane) calc(100% - var(--glass-t, 0) * 55%), transparent);
+  }
 }
 
-:root {
-  --translucent-tint: calc(var(--translucent-tint-base) + (100% - var(--translucent-tint-base)) * var(--glass-k, 0));
-  --translucent-fill: color-mix(in oklab, var(--at-card) var(--translucent-tint), transparent);
+/* A tile's preview stands for the desktop's tile, not for a part of the window around it. */
+[data-glass="on"] .berth-fade {
+  --at-ink2: var(--theme-ink2);
+  --at-line: var(--theme-line);
+  --at-line2: var(--theme-line2);
 }
 
 /* Popups: the bar's panels in the panel window (`.berth-panel`, bar.css), the dock's
@@ -187,9 +202,7 @@ body {
    see-through tint over a window with no glass shows the raw desktop; translucent cards
    stay opaque until then.
 
-   Seen through, the popups all wear one fill at the same slider value. Over a white application window
-   their secondary ink falls under 4.5:1; the owner accepts it, the slider makes the card
-   denser (ADR 0004, « Every surface as transparent as the tiles »). */
+   Seen through, they all wear one fill at the same slider value. */
 .berth-menu,
 .berth-panel {
   --panel-drop: 0 20px 40px -12px rgba(0, 0, 0, 0.7);

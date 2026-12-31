@@ -86,7 +86,7 @@ export function SizePillWindow({ id, count }: { id: number; count: number }) {
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
-  useRootGlass(snapshot?.settings.glassPct);
+  useRootGlass(snapshot?.settings.worn.windows);
   useRootMotion(snapshot?.settings.motion);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [opening, setOpening] = useState<Opening>({ id, count });

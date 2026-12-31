@@ -64,7 +64,7 @@ const server = http.createServer((req, res) => {
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
   const snapshot = {
     ...fixture,
-    settings: { ...fixture.settings, surface, glassPct: glass ? 100 : 0 },
+    settings: { ...fixture.settings, surface, worn: { ...fixture.settings.worn, windows: glass ? 100 : 0 } },
     dock: { items, screens: [], pct: PCT, gap: GAP, magnify: true },
   };
   await context.addInitScript(
