@@ -1,5 +1,5 @@
-//! The size pill: hovering a tile for [`hover::SHOW_DELAY_MS`] shows a small bar of its sizes
-//! (1×1, 2×1, 2×2) on its bottom edge; it hides [`hover::LEAVE_GRACE_MS`] after the pointer
+//! The size pill: hovering a tile for [`hover::SHOW_DELAY_MS`] shows a small bar of its sizes,
+//! six at most, on its bottom edge; it hides [`hover::LEAVE_GRACE_MS`] after the pointer
 //! left the tile and the pill (spec lot C § 1).
 //!
 //! It is a window of its own because it overhangs the tile, half outside it (spec lot C

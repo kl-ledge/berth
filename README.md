@@ -12,7 +12,7 @@ The Mercedes widget (`mercedes`) shows the battery, the charge and the range of 
 
 Anybody can also make a widget of their own, without building Berth: a folder with a `widget.json` and a `view.js`, or a `.zip` installed from the settings window. It runs sandboxed, with no network but for DNS lookups, which it can probably still cause (not tried). See [how to write one](docs/external-widgets.md) (in French) and the example in `examples/widgets/compte-a-rebours/`.
 
-The widgets are tiles on a grid. A tile can be dragged at any time and snaps to the grid. It can sit on any monitor and comes in three sizes. A right-click menu and a settings window manage them. A guard process restores Windows if Berth dies, and Berth can start with Windows.
+The widgets are tiles on a grid. A tile can be dragged at any time and snaps to the grid. It can sit on any monitor and takes a whole number of grid cells each way, from those its widget allows; a handle on its corner resizes it. A right-click menu and a settings window manage them. A guard process restores Windows if Berth dies, and Berth can start with Windows.
 
 Lot 2, done, adds the top bar and hides the native taskbar:
 - one bar per monitor, reserved as an app bar, sized in percent (75 to 150 %), hidden on a monitor that shows a fullscreen window;
