@@ -1,0 +1,117 @@
+use serde_json::json;
+
+use super::*;
+
+fn data(value: Value) -> Line {
+    Line::Message(FromProgram::Data(value))
+}
+
+fn read(bytes: &[u8]) -> Vec<Line> {
+    LineReader::default().push(bytes)
+}
+
+#[test]
+fn a_line_cut_anywhere_is_one_message() {
+    let text = "{\"type\":\"data\",\"data\":\"été\"}\n".as_bytes();
+    for cut in 0..=text.len() {
+        let mut reader = LineReader::default();
+        let mut lines = reader.push(&text[..cut]);
+        lines.extend(reader.push(&text[cut..]));
+        assert_eq!(lines, [data(json!("été"))], "{cut}");
+    }
+}
+
+#[test]
+fn line_ends_blank_lines_and_the_mark_of_utf_8_are_accepted() {
+    let text = "\u{FEFF}{\"type\":\"data\",\"data\":1}\r\n\r\n\n{\"type\":\"data\",\"data\":2}\n";
+    assert_eq!(read(text.as_bytes()), [data(json!(1)), data(json!(2))]);
+}
+
+#[test]
+fn a_reply_holds_a_result_or_an_error() {
+    let reply = |result| Line::Message(FromProgram::Reply { id: 7, result });
+    for (line, expected) in [
+        (r#"{"type":"reply","id":7,"result":[1]}"#, Ok(json!([1]))),
+        // What `JSON.stringify` makes of an undefined result.
+        (r#"{"type":"reply","id":7}"#, Ok(Value::Null)),
+        (
+            r#"{"type":"reply","id":7,"error":"Non."}"#,
+            Err("Non.".to_owned()),
+        ),
+    ] {
+        assert_eq!(read(format!("{line}\n").as_bytes()), [reply(expected)]);
+    }
+}
+
+#[test]
+fn what_is_no_message_only_tells_its_size() {
+    for line in [
+        "bonjour",
+        "[]",
+        "{}",
+        r#"{"type":"data"}"#,
+        r#"{"type":"autre","data":1}"#,
+        r#"{"type":"reply","result":1}"#,
+        r#"{"type":"reply","id":-1}"#,
+        r#"{"type":"reply","id":7,"error":1}"#,
+    ] {
+        let expected = Line::Bad { bytes: line.len() };
+        assert_eq!(read(format!("{line}\n").as_bytes()), [expected], "{line}");
+    }
+    let latin = b"{\"type\":\"data\",\"data\":\"\xE9\"}\n";
+    let bytes = latin.len() - 1;
+    assert_eq!(read(latin), [Line::Bad { bytes }]);
+}
+
+/// A line of `bytes` bytes, made of `start`, letters and `end`.
+fn long(start: &str, end: &str, bytes: usize) -> Vec<u8> {
+    let letters = "a".repeat(bytes - start.len() - end.len());
+    format!("{start}{letters}{end}\n").into_bytes()
+}
+
+#[test]
+fn data_and_replies_have_a_largest_size() {
+    for (start, max) in [
+        (r#"{"type":"data","data":""#, 64 * 1024),
+        (r#"{"type":"reply","id":1,"result":""#, 4 * 1024 * 1024),
+    ] {
+        let kept = read(&long(start, "\"}", max));
+        assert!(matches!(kept[..], [Line::Message(_)]), "{start}");
+        let refused = read(&long(start, "\"}", max + 1));
+        assert_eq!(refused, [Line::Bad { bytes: max + 1 }]);
+    }
+}
+
+#[test]
+fn a_line_without_end_is_dropped_and_the_next_one_read() {
+    let mut reader = LineReader::default();
+    let chunk = [b'a'; 64 * 1024];
+    for _ in 0..200 {
+        assert_eq!(reader.push(&chunk), []);
+        assert!(reader.line.capacity() <= 2 * MAX_LINE);
+    }
+    assert_eq!(reader.line.capacity(), 0);
+    let bytes = 200 * chunk.len();
+    let next = reader.push(b"\n{\"type\":\"data\",\"data\":1}\n");
+    assert_eq!(next, [Line::Bad { bytes }, data(json!(1))]);
+}
+
+#[test]
+fn berth_writes_one_line_per_message() {
+    let settings = Values::from([("titre".to_owned(), json!("a\nb"))]);
+    let sent = [
+        start(&settings, r"C:\données"),
+        super::settings(&settings),
+        action(7, "image", &json!({ "n": 1 })),
+    ];
+    let expected = [
+        json!({ "type": "start", "settings": { "titre": "a\nb" }, "dataDir": r"C:\données" }),
+        json!({ "type": "settings", "settings": { "titre": "a\nb" } }),
+        json!({ "type": "action", "id": 7, "name": "image", "payload": { "n": 1 }, "from": "tile" }),
+    ];
+    for (line, expected) in sent.iter().zip(expected) {
+        assert_eq!(line.matches('\n').count(), 1);
+        let line = line.strip_suffix('\n').unwrap();
+        assert_eq!(serde_json::from_str::<Value>(line).unwrap(), expected);
+    }
+}

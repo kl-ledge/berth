@@ -6,10 +6,12 @@
 mod consent;
 pub mod frames;
 pub mod gesture;
+pub mod life;
 mod manifest;
 mod path;
 mod program;
 mod values;
+pub mod wire;
 
 use crate::layout::{Allowed, Size, WidgetKind};
 
