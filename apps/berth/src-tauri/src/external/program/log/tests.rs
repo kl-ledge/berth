@@ -63,3 +63,31 @@ fn an_error_output_is_cut_into_lines_of_a_bounded_length() {
     assert_eq!(lines.rest(), Some("fin".to_owned()));
     assert_eq!(lines.rest(), None);
 }
+
+#[test]
+fn what_berth_notes_is_written_during_a_flood_after_what_was_left_out() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut log, now) = (log(folder.path()), Instant::now());
+    for _ in 0..150 {
+        log.write("x", DATE, now);
+    }
+    log.note("arrêté (code 1)", DATE);
+    log.note("démarré", DATE);
+    let text = read(folder.path());
+    let last: Vec<_> = text.lines().skip(100).collect();
+    let line = |text: &str| format!("{DATE} {text}");
+    assert_eq!(
+        last,
+        [
+            line("50 lignes de trop, non écrites"),
+            line("arrêté (code 1)"),
+            line("démarré")
+        ]
+    );
+    // The program is still held back, and what it lost since is counted from there.
+    log.write("x", DATE, now);
+    log.write("y", DATE, now + Duration::from_secs(1));
+    let text = read(folder.path());
+    let last: Vec<_> = text.lines().skip(103).collect();
+    assert_eq!(last, [line("1 lignes de trop, non écrites"), line("y")]);
+}

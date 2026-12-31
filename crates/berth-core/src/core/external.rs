@@ -119,6 +119,10 @@ impl Core {
     }
 
     /// The installed widgets that have a program, in good order only.
+    ///
+    /// The app reads this again only when it is told that something changed. So whatever
+    /// changes what is read here, the tiles, the screens, the settings or the agreements, goes
+    /// through the app's `sync_and_publish_later`, which tells it; the folders have their own.
     pub fn external_programs(&self) -> Vec<ExternalProgram> {
         let mut programs = Vec::new();
         for found in &self.external {

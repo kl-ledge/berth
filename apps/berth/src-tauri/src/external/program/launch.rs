@@ -66,8 +66,13 @@ impl Talk {
         }
     }
 
-    /// Adds a line to the widget's log.
+    /// Adds a line of Berth's own to the widget's log.
     pub fn note(&self, line: &str) {
+        locked(&self.log).note(line, &local_date_time());
+    }
+
+    /// Adds a line that the program caused, unless it causes too many.
+    fn log(&self, line: &str) {
         locked(&self.log).write(line, &local_date_time(), Instant::now());
     }
 
@@ -76,7 +81,7 @@ impl Talk {
         let message = match line {
             Line::Message(message) => message,
             Line::Bad { bytes } => {
-                self.note(&format!("ligne non comprise ({bytes} octets)"));
+                self.log(&format!("ligne non comprise ({bytes} octets)"));
                 return;
             }
         };
@@ -153,7 +158,8 @@ fn launch_unelevated(job: &Job) -> Result<(Running, Started), Failed> {
     launch(job)
 }
 
-fn follow(
+/// Starts `job` with `launch` on a thread of its own, and tells the machine as [`start`] does.
+pub(super) fn follow(
     job: Job,
     launch: impl FnOnce(&Job) -> Result<(Running, Started), Failed> + Send + 'static,
     tell: &Sender<Msg>,
@@ -175,7 +181,7 @@ fn follow(
 }
 
 /// A program that was started, until it is gone.
-struct Started {
+pub(super) struct Started {
     program: Arc<Program>,
     launcher: Launcher,
     readers: [thread::JoinHandle<()>; 2],
@@ -194,7 +200,7 @@ impl Started {
     }
 }
 
-fn launch(job: &Job) -> Result<(Running, Started), Failed> {
+pub(super) fn launch(job: &Job) -> Result<(Running, Started), Failed> {
     let (id, folder) = (job.kind.as_str(), &job.copy);
     let copied = copy::make(&job.from, folder, id, &job.agreed, &job.gate);
     let program = copied.map_err(|e| match e {
@@ -245,9 +251,9 @@ fn launch(job: &Job) -> Result<(Running, Started), Failed> {
         thread::spawn(move || {
             let mut reader = TextLines::default();
             read(pipes.errors, |bytes| {
-                reader.push(bytes).iter().for_each(|l| errors.note(l));
+                reader.push(bytes).iter().for_each(|l| errors.log(l));
             });
-            reader.rest().iter().for_each(|l| errors.note(l));
+            reader.rest().iter().for_each(|l| errors.log(l));
         }),
     ];
     let started = Started {

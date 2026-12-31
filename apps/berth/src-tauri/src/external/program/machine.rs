@@ -15,19 +15,16 @@ use std::time::Instant;
 
 use berth_core::core::ExternalProgram;
 use berth_core::external::calls::NO_REPLY;
-use berth_core::external::life::{Effect, Event, Life};
+use berth_core::external::life::{Effect, Event, Life, State};
 use berth_core::external::pace::Pace;
 use berth_core::external::wire::{self, Unlogged};
 use berth_core::external::{Access, Values};
 use berth_core::layout::WidgetKind;
-use berth_shell::{cache_dir, widgets_dir};
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
 
 use super::gate::Gate;
-use super::launch::{self, Asker, Failed, Job, Running, Talk};
-use super::{data_dir, locked, log_file, COPIES};
-use crate::app::{publish_snapshot_later, Shared};
+use super::launch::{Asker, Failed, Job, Running, Talk};
+use super::locked;
 use crate::external::folders;
 
 /// What the machine is told.
@@ -66,6 +63,35 @@ pub enum Msg {
     Quit(Sender<()>),
 }
 
+/// What the machine reads and changes around it: Berth, or a test's own.
+pub trait World: Send + 'static {
+    /// The installed widgets that have a program, and whether each is shown, by a tile or by
+    /// its page.
+    fn programs(&self) -> Vec<(ExternalProgram, bool)>;
+    /// Where the program of `kind` lives.
+    fn places(&self, kind: &WidgetKind) -> Places;
+    /// Starts a program and has the machine told of it through `tell` ([`super::launch::start`]).
+    fn start(&self, job: Job, tell: Sender<Msg>);
+    /// Tells the views how the program of `kind` is.
+    fn publish_state(&self, kind: &WidgetKind, state: State);
+    /// Gives the views its data.
+    fn publish_data(&self, kind: &WidgetKind, data: Value);
+    /// Forgets the data it gave.
+    fn forget_data(&self, kind: &WidgetKind);
+}
+
+/// Folders and files of one widget's program.
+pub struct Places {
+    /// The widget's folder.
+    pub from: PathBuf,
+    /// The folder of its copies, one for each start.
+    pub copies: PathBuf,
+    /// Where it may keep files.
+    pub data: PathBuf,
+    /// Its log.
+    pub log: PathBuf,
+}
+
 /// One widget that has, or had, a program.
 struct One {
     life: Life,
@@ -86,12 +112,12 @@ struct One {
 }
 
 impl One {
-    fn new(kind: &WidgetKind, machine: Sender<Msg>) -> Self {
+    fn new(log: PathBuf, machine: Sender<Msg>) -> Self {
         Self {
             life: Life::default(),
             gate: Arc::default(),
             running: None,
-            talk: Arc::new(Talk::new(log_file(kind), machine)),
+            talk: Arc::new(Talk::new(log, machine)),
             pace: Pace::default(),
             wanted: false,
             allowed: false,
@@ -163,8 +189,8 @@ fn next(told: &Receiver<Msg>, deadline: Option<Instant>) -> Result<Msg, RecvTime
 }
 
 /// The machine, on its thread.
-pub struct Machine {
-    app: AppHandle,
+pub struct Machine<W> {
+    world: W,
     /// Given to the threads of each program, which answer through it.
     tell: Sender<Msg>,
     /// Takes the copies that nothing runs from any more.
@@ -173,10 +199,10 @@ pub struct Machine {
     quitting: Option<Sender<()>>,
 }
 
-impl Machine {
-    pub fn new(app: AppHandle, tell: Sender<Msg>, used: Sender<PathBuf>) -> Self {
+impl<W: World> Machine<W> {
+    pub fn new(world: W, tell: Sender<Msg>, used: Sender<PathBuf>) -> Self {
         Self {
-            app,
+            world,
             tell,
             used,
             ones: BTreeMap::new(),
@@ -253,7 +279,7 @@ impl Machine {
     }
 
     fn one(&mut self, kind: &WidgetKind) -> &mut One {
-        let new = || One::new(kind, self.tell.clone());
+        let new = || One::new(self.world.places(kind).log, self.tell.clone());
         self.ones.entry(kind.clone()).or_insert_with(new)
     }
 
@@ -270,7 +296,7 @@ impl Machine {
         // Closes or kills it at once when it is no longer wanted.
         self.happened(kind, event);
         if started {
-            let data = data_dir(kind);
+            let data = self.world.places(kind).data;
             let one = self.one(kind);
             one.say(wire::start(&one.values, &data.to_string_lossy()));
         }
@@ -301,17 +327,15 @@ impl Machine {
 
     /// Compares what the core says with what it said last.
     fn look(&mut self) {
-        let programs = self.app.state::<Shared>().lock().external_programs();
-        let page = self.app.state::<super::Programs>().page();
+        let programs = self.world.programs();
         let mut changes = Vec::new();
         for (kind, one) in &mut self.ones {
-            if !programs.iter().any(|program| program.kind == *kind) {
+            if !programs.iter().any(|(program, _)| program.kind == *kind) {
                 changes.extend(one.gone().into_iter().map(|event| (kind.clone(), event)));
             }
         }
-        for program in programs {
+        for (program, shown) in programs {
             let kind = program.kind.clone();
-            let shown = program.placed || page.as_ref() == Some(&kind);
             let events = self.one(&kind).follow(program, shown);
             changes.extend(events.into_iter().map(|event| (kind.clone(), event)));
         }
@@ -337,18 +361,18 @@ impl Machine {
             match effect {
                 Effect::Start(run) => {
                     one.gate = Arc::default();
-                    let id = kind.as_str();
+                    let places = self.world.places(kind);
                     let job = Job {
                         kind: kind.clone(),
                         run,
                         agreed: one.access.clone(),
                         gate: one.gate.clone(),
-                        from: widgets_dir().join(id),
-                        copy: cache_dir(COPIES).join(id).join(folders::new_token()),
-                        data: data_dir(kind),
+                        from: places.from,
+                        copy: places.copies.join(folders::new_token()),
+                        data: places.data,
                         talk: one.talk.clone(),
                     };
-                    launch::start(job, self.tell.clone());
+                    self.world.start(job, self.tell.clone());
                 }
                 Effect::CloseInput => {
                     one.gate.withdraw();
@@ -365,19 +389,14 @@ impl Machine {
                         }
                     }
                 }
-                Effect::Publish(state) => {
-                    let shared = self.app.state::<Shared>();
-                    if shared.lock().set_external_state(kind, state) {
-                        publish_snapshot_later(&self.app);
-                    }
-                }
+                Effect::Publish(state) => self.world.publish_state(kind, state),
             }
         }
         if forbidden {
             one.nobody_answers();
             one.pace = Pace::default();
             *locked(&one.talk.data) = None;
-            self.app.state::<super::Programs>().forget(kind);
+            self.world.forget_data(kind);
         }
     }
 
@@ -388,7 +407,7 @@ impl Machine {
                 let _ = asker.send(Err(NO_REPLY.into()));
             }
             if let Some(data) = one.data(now) {
-                super::publish_data(&self.app, kind, data);
+                self.world.publish_data(kind, data);
             }
         }
         self.all_happened(&Event::Tick);
