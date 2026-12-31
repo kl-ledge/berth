@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use crate::external::bar::{self, BadLine, BarState};
+use crate::external::bar::{self, BadLine, BarLine, BarState, Read};
 use crate::external::Manifest;
 use crate::layout::WidgetKind;
 use crate::snapshot::ExternalBar;
@@ -50,6 +50,50 @@ impl Core {
             && self.is_allowed(kind)
     }
 
+    /// Whether the bar runs the view of `kind` that was loaded with `revision` and `attempt`.
+    pub fn is_bar_view(&self, kind: &WidgetKind, revision: u32, attempt: u32) -> bool {
+        let found = self.external.iter().find(|f| f.folder == kind.as_str());
+        let loaded = self.external_bars.get(kind).map_or(0, |kept| kept.attempt);
+        self.runs_in_bar(kind)
+            && found.is_some_and(|found| found.revision == revision)
+            && loaded == attempt
+    }
+
+    /// Reads a line as [`Core::set_bar_line`] does, for the settings to show; nothing is kept.
+    ///
+    /// # Errors
+    ///
+    /// The field at fault.
+    pub fn read_bar_line(
+        &self,
+        kind: &WidgetKind,
+        value: &Value,
+    ) -> Result<Option<BarLine>, BadLine> {
+        Ok(self.read_line(kind, value)?.map(|read| read.line))
+    }
+
+    /// Reads a line of `kind`, without its menu when no program would answer.
+    fn read_line(&self, kind: &WidgetKind, value: &Value) -> Result<Option<Read>, BadLine> {
+        let mut read = bar::read(value)?;
+        let acts = self.manifest(kind).is_some_and(|m| m.program.is_some());
+        if let Some(read) = read.as_mut().filter(|_| !acts) {
+            read.line.menu.clear();
+        }
+        Ok(read)
+    }
+
+    /// Records that the page that ran every view died: each is loaded again by the next one.
+    /// Returns whether the snapshot changed.
+    pub fn bar_views_gone(&mut self) -> bool {
+        let mut changed = false;
+        for kept in self.external_bars.values_mut().filter(|kept| kept.runs) {
+            kept.state = BarState::Waiting;
+            kept.attempt = kept.attempt.wrapping_add(1);
+            changed = true;
+        }
+        changed
+    }
+
     /// Takes the line that the view of `kind` returned, and returns whether the snapshot
     /// changed. `revision` and `attempt` are those the view was loaded with: a line may come
     /// after its view was replaced. A view that was ended is not heard until it is loaded again.
@@ -65,28 +109,16 @@ impl Core {
         attempt: u32,
         value: &Value,
     ) -> Result<bool, BarError> {
-        if !self.runs_in_bar(kind) {
+        if !self.is_bar_view(kind, revision, attempt) {
             return Err(BarError::NotWanted);
         }
-        let found = self.external.iter().find(|f| f.folder == kind.as_str());
-        let loaded = self.external_bars.get(kind).map_or(0, |kept| kept.attempt);
-        if found.map(|found| found.revision) != Some(revision) || loaded != attempt {
-            return Err(BarError::NotWanted);
-        }
-        let read = bar::read(value)?;
-        let acts = self.manifest(kind).is_some_and(|m| m.program.is_some());
+        let read = self.read_line(kind, value)?;
         let kept = self.external_bars.entry(kind.clone()).or_default();
         if kept.state == BarState::Stopped {
             return Ok(false);
         }
         let (state, flash) = match read {
-            Some(mut read) => {
-                if !acts {
-                    // Nobody would answer.
-                    read.line.menu.clear();
-                }
-                (BarState::Shown(read.line), read.flash)
-            }
+            Some(read) => (BarState::Shown(read.line), read.flash),
             None => (BarState::Hidden, false),
         };
         if state == kept.state {

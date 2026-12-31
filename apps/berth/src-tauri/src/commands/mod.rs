@@ -23,6 +23,7 @@ pub mod bar;
 pub mod control;
 pub mod dock;
 pub mod external;
+pub mod external_bar;
 pub mod files;
 pub mod gallery;
 pub mod grip;

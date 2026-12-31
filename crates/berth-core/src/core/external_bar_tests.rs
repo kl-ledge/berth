@@ -337,3 +337,43 @@ fn a_program_installed_again_gives_no_line_before_the_new_agreement() {
     give(&mut core, &jours, &text("J-1")).unwrap();
     assert_eq!(shown(&core), "J-1");
 }
+
+#[test]
+fn a_dead_page_takes_every_line_with_it() {
+    let (mut core, jours) = (core(), kind("jours"));
+    give(&mut core, &jours, &text("J-3")).unwrap();
+    let former = loaded(&core, &jours);
+    assert!(core.is_bar_view(&jours, former.0, former.1));
+    assert!(core.bar_views_gone());
+    assert_eq!(bar(&core).state, BarState::Waiting);
+    assert!(!core.is_bar_view(&jours, former.0, former.1));
+    // One that was stopped has a new page to run in too.
+    core.bar_stopped(&jours);
+    assert!(core.bar_views_gone());
+    assert_eq!(bar(&core).state, BarState::Waiting);
+    core.set_bar_widgets(Vec::new());
+    assert!(!core.bar_views_gone(), "nothing runs");
+    let (revision, attempt) = loaded(&core, &jours);
+    assert!(!core.is_bar_view(&jours, revision, attempt));
+}
+
+#[test]
+fn a_line_read_for_the_settings_is_kept_nowhere() {
+    let (mut core, jours) = (core(), kind("jours"));
+    core.set_bar_widgets(Vec::new());
+    let mut line = text("J-3");
+    line["menu"] = json!([{ "label": "Ouvrir", "action": "open" }]);
+    let read = core.read_bar_line(&jours, &line).unwrap().unwrap();
+    assert!(read.parts.len() == 1 && read.menu.is_empty(), "no program");
+    assert_eq!(core.read_bar_line(&jours, &Value::Null), Ok(None));
+    let wrong = core.read_bar_line(&jours, &json!({ "parts": [] }));
+    assert_eq!(wrong, Err(BadLine { field: "parts" }));
+    assert_eq!(
+        serde_json::to_value(wrong.unwrap_err()).unwrap(),
+        json!({ "field": "parts" })
+    );
+    assert_eq!(bar(&core).state, BarState::Waiting);
+    core.set_external(vec![found("jours", 2, json!({ "program": "a.ps1" }))]);
+    let read = core.read_bar_line(&jours, &line).unwrap().unwrap();
+    assert_eq!(read.menu.len(), 1);
+}

@@ -218,7 +218,7 @@ fn cloak(window: &WebviewWindow, on: bool) {
 
 /// Posts `f` to the main thread `delay` from now, from a thread that only waits; a failure
 /// is logged after `prefix`.
-fn after(
+pub fn after(
     app: &AppHandle,
     prefix: &'static str,
     delay: Duration,

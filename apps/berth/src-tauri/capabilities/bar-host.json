@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "bar-host",
+  "description": "The hidden window that runs the views of the installed widgets of the top bar: it reads the snapshot, passes on the line each view gives or why it gives none, ends a stuck one and says when none is left. Its label is not bar-host, which bar-* would match.",
+  "windows": ["external-bar"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-snapshot",
+    "allow-external-bar-line",
+    "allow-external-bar-bad",
+    "allow-external-stop-bar",
+    "allow-external-bar-idle"
+  ]
+}
