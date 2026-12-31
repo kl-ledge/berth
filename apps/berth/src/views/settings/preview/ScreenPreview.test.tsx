@@ -19,10 +19,6 @@ test("the drawing follows the settings", () => {
   cleanup();
   expect(draw({ dockHide: "always" }).querySelector(".berth-pv-dock")?.getAttribute("data-hidden")).toBe("true");
   cleanup();
-  expect(draw({ glassPct: 40 }).querySelector(".berth-pv")?.getAttribute("data-glass")).toBe("on");
-  cleanup();
-  expect(draw({ glassPct: 0 }).querySelector(".berth-pv")?.hasAttribute("data-glass")).toBe(false);
-  cleanup();
   const f = draw();
   expect(f.querySelectorAll(".berth-pv-chip")).toHaveLength(2);
 });
@@ -61,4 +57,10 @@ test.each([
   expect(c.querySelectorAll(".berth-pv-bar[data-bare]")).toHaveLength(bars);
   expect(c.querySelectorAll(".berth-pv-tile[data-bare]")).toHaveLength(tiles);
   expect(c.querySelectorAll(".berth-pv-dock[data-bare]")).toHaveLength(docks);
+});
+
+test("each part is drawn at the transparency it wears", () => {
+  const c = draw({ glassPct: 60, bare: { topbar: false, widgets: true, dock: false } });
+  const worn = (part: string) => [...new Set([...c.querySelectorAll<HTMLElement>(part)].map((e) => e.style.getPropertyValue("--t")))];
+  expect([".berth-pv-bar", ".berth-pv-tile", ".berth-pv-dock", ".berth-pv-win"].map(worn)).toEqual([["0.6"], ["1"], ["0.6"], ["0.6"]]);
 });
