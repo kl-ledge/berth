@@ -21,7 +21,7 @@ pub mod wire;
 
 use crate::layout::{Allowed, Size, WidgetKind};
 
-pub use consent::Access;
+pub use consent::{Access, Agreement};
 pub use manifest::{parse_manifest, parse_packed, Manifest, ManifestError, MANIFEST_MAX_BYTES};
 pub use path::{is_plain_name, plain_names};
 pub use program::{Launcher, Program};

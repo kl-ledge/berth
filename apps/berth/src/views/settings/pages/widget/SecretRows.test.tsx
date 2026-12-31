@@ -15,6 +15,7 @@ const KEY: ExternalSetting = { id: "key", label: "Clé Tankerkönig", menu: fals
 const ACCOUNT: ExternalSetting = { id: "account", label: "Compte Renault", menu: false, type: "account", fields: ["email", "password"] };
 const widget = (setting: ExternalSetting, value: boolean): ExternalWidget => ({
   ...(snapshot.external[0] as ExternalWidget),
+  allowed: true,
   settings: [setting],
   hidden: [],
   values: { [setting.id]: value },
@@ -104,6 +105,7 @@ test("an account asks its fields in their order, waits, then shows its name", as
   fireEvent.click(button("Se connecter"));
   expect(inputs.map(({ value }) => value)).toEqual(["", ""]);
   expect(button("Connexion…").getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByRole("status").textContent).toBe("Connexion en cours, une minute au plus.");
   type("E-mail", "b@exemple.be");
   type("Mot de passe", "autre");
   fireEvent.click(button("Connexion…"));
@@ -111,6 +113,7 @@ test("an account asks its fields in their order, waits, then shows its name", as
   await act(async () => answer(null));
   rerender(page(ACCOUNT, true, "Camille"));
   expect(screen.getByText("Camille").tagName).toBe("BDI");
+  expect(screen.getByText("Camille").parentElement?.textContent).toBe("Connecté : Camille");
   expect(document.activeElement).toBe(button("Se déconnecter"));
   invoke.mockImplementation(() => Promise.resolve(null));
   await click("Se déconnecter");
@@ -141,4 +144,67 @@ test("the settings that wait for the account come once it is signed in", () => {
   rerender(both(true));
   expect(field("Voiture")).toBeTruthy();
   expect(screen.getByText("Connecté")).toBeTruthy();
+});
+
+test("a key goes whole, without the blanks around it; Rust refuses one too long", async () => {
+  render(page(KEY, false));
+  type("Clé Tankerkönig", ` ${"k".repeat(600)}\t`);
+  expect(field("Clé Tankerkönig").maxLength).toBe(-1);
+  await click("Enregistrer");
+  expect(callsTo("external_secret_set")).toEqual([{ widget: "countdown", key: "key", value: "k".repeat(600) }]);
+});
+
+test("a password goes as it is typed, and one too long is said, not cut", async () => {
+  render(page(ACCOUNT, false));
+  type("E-mail", "a@exemple.be");
+  type("Mot de passe", "x".repeat(501));
+  await click("Se connecter");
+  expect(invoke).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toBe("Mot de passe : 500 caractères au plus.");
+  expect(document.activeElement).toBe(field("Mot de passe"));
+  type("Mot de passe", " s3cret ");
+  await click("Se connecter");
+  expect(callsTo("external_sign_in")[0]).toMatchObject({ fields: { password: " s3cret " } });
+});
+
+test("a key that takes the place of another says so", async () => {
+  render(page(KEY, true));
+  expect(screen.getByRole("status").textContent).toBe("Clé enregistrée");
+  type("Clé Tankerkönig", "autre");
+  await click("Enregistrer");
+  expect(screen.getByRole("status").textContent).toBe("Nouvelle clé enregistrée");
+});
+
+test("without the agreement nothing can be typed, and what is kept can still go", async () => {
+  const waiting = (setting: ExternalSetting, value: boolean) => render(<ExternalSettings widget={{ ...widget(setting, value), allowed: false }} />);
+  for (const [setting, kept, undo, command] of [
+    [KEY, "Clé enregistrée", "Retirer", "external_secret_clear"],
+    [ACCOUNT, "Connecté", "Se déconnecter", "external_sign_out"],
+  ] as const) {
+    waiting(setting, false);
+    expect(document.querySelector("input")).toBeNull();
+    expect(screen.getByText("Autorisez d’abord ce widget.")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+    cleanup();
+    waiting(setting, true);
+    expect(document.querySelector("input")).toBeNull();
+    expect(document.body.textContent).toContain(kept);
+    await click(undo);
+    expect(callsTo(command)).toHaveLength(1);
+    cleanup();
+  }
+});
+
+test("an account that ends by itself does not take the focus", () => {
+  const { rerender } = render(page(ACCOUNT, true, "Camille"));
+  rerender(page(ACCOUNT, false));
+  expect(document.activeElement).toBe(document.body);
+});
+
+test("what is typed for a widget does not stay for the next one", () => {
+  const of = (id: string) => <ExternalSettings widget={{ ...widget(KEY, false), id }} />;
+  const { rerender } = render(of("ma-borne"));
+  type("Clé Tankerkönig", "s3cret");
+  rerender(of("autre"));
+  expect(field("Clé Tankerkönig").value).toBe("");
 });

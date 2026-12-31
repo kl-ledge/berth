@@ -1,6 +1,6 @@
 import type { ExternalWidget } from "@berth/widgets";
 import { ExternalMessage } from "./ExternalMessage";
-import { NewVersion } from "./NewVersion";
+import { AskedAgain } from "./AskedAgain";
 
 /**
  * Whether the view of `widget` must not be loaded: the person did not allow it, or its program gave up.
@@ -29,7 +29,7 @@ export interface ProgramCardProps {
  */
 export function ProgramCard({ widget, onAllow, onRestart }: ProgramCardProps) {
   const { name, allowed, program } = widget;
-  const waits = widget.allowedBefore ? <NewVersion version={widget.version} /> : "Ce widget attend votre accord.";
+  const waits = widget.allowedBefore ? <AskedAgain widget={widget} /> : "Ce widget attend votre accord.";
   if (!allowed) return <ExternalMessage name={name} text={waits} action="Autoriser…" onAction={onAllow} />;
   if (program?.state !== "stopped") return null;
   return <ExternalMessage name={name} text={program.message} action="Relancer" onAction={onRestart} />;

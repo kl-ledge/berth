@@ -253,7 +253,12 @@ test("new files of the widget load it again once the old view answered", () => {
   expect(frames()[0]).not.toBe(page.frame);
 });
 
-const running: ExternalWidget = { ...widget, access: { program: "mon-jeu.exe", settings: [] }, allowed: true, program: { state: "running" } };
+const running: ExternalWidget = {
+  ...widget,
+  access: { program: "mon-jeu.exe", settings: [], version: null },
+  allowed: true,
+  program: { state: "running" },
+};
 const onAllow = vi.fn();
 const withData = (shown: ExternalWidget, live: { widget: string; data: unknown } | null) => (
   <Previews live={live}>

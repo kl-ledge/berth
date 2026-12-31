@@ -533,6 +533,8 @@ export interface ExternalAccess {
   program: string | null;
   /** The settings that give something away, such as `place:lieu`. */
   settings: string[];
+  /** Its version, so that the agreement is to the one shown. */
+  version: string | null;
 }
 
 /** What a widget's program does (mirror of the Rust `State`). `waiting`: it failed and starts again in a while. */
@@ -563,8 +565,10 @@ export interface ExternalWidget {
   access: ExternalAccess | null;
   /** Whether it may run; `false` in error. */
   allowed: boolean;
-  /** Whether an earlier version was allowed and this one waits to be; absent until the Rust side sends it. */
-  allowedBefore?: boolean;
+  /** Whether it waits for a new agreement, the person having allowed an earlier version: its settings, keys and accounts are kept meanwhile. `false` in error. */
+  allowedBefore: boolean;
+  /** Whether that earlier one said the same version: the widget was replaced or changed. */
+  replaced: boolean;
   /** What its program does; `null` when it has none, and in error. Its data comes on its own, never here. */
   program: ExternalProgram | null;
   /** The value of every setting by its id, defaults filled in: for the settings page and the menu, never for the widget's view. */

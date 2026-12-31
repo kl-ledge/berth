@@ -9,7 +9,9 @@ use serde_json::Value;
 
 use crate::external::life::State;
 use crate::external::live::Names;
-use crate::external::{accept, built_in_sizes, effective, given, hidden, Access, Manifest, Values};
+use crate::external::{
+    accept, built_in_sizes, effective, given, hidden, Access, Agreement, Manifest, Values,
+};
 use crate::layout::{Allowed, InstanceId, MonitorId, Size, WidgetKind};
 use crate::search::normalize;
 use crate::snapshot::{ExternalView, SizeRange};
@@ -129,10 +131,22 @@ impl Core {
         let manifest = self.manifest(kind).ok_or(Refusal::BadKind)?;
         let wanted = Access::of(manifest).filter(|wanted| wanted == seen);
         let access = wanted.ok_or(Refusal::BadValue)?;
+        let agreement = Agreement {
+            access,
+            confirmed: true,
+        };
         self.settings
             .external_access
-            .insert(kind.as_str().to_owned(), access);
+            .insert(kind.as_str().to_owned(), agreement);
         Ok(())
+    }
+
+    /// Has the person asked again before a program of `kind` runs, whatever its version: the
+    /// widget was installed anew. Its agreement is not withdrawn: what it was given stays.
+    pub fn ask_external_again(&mut self, kind: &WidgetKind) {
+        if let Some(agreement) = self.settings.external_access.get_mut(kind.as_str()) {
+            agreement.confirmed = false;
+        }
     }
 
     /// Withdraws the agreement given to a widget.
@@ -302,6 +316,9 @@ impl Core {
         let id = found.folder.clone();
         match &found.manifest {
             Ok(m) => {
+                let allowed = self.covers(&id, m);
+                let agreement = self.settings.external_access.get(&id);
+                let before = agreement.filter(|_| !allowed);
                 let values = self.external_values(&id, m);
                 ExternalView {
                     name: m.name.clone(),
@@ -318,7 +335,9 @@ impl Core {
                     hidden: hidden(&m.settings, &values),
                     note: m.note.clone(),
                     access: Access::of(m),
-                    allowed: self.covers(&id, m),
+                    allowed,
+                    allowed_before: before.is_some(),
+                    replaced: before.is_some_and(|before| before.access.version == m.version),
                     program: m.program.as_ref().map(|_| self.external_state(&id)),
                     values,
                     given: self.given(&id, m),
@@ -340,6 +359,8 @@ impl Core {
                 note: None,
                 access: None,
                 allowed: false,
+                allowed_before: false,
+                replaced: false,
                 program: None,
                 values: Values::new(),
                 given: Values::new(),

@@ -180,7 +180,7 @@ fn stage(
 }
 
 /// Installs the archive that waits under `token`, in place of the widget it replaces, whose
-/// settings and tiles stay.
+/// settings, secrets and tiles stay. The person is asked again before its program runs.
 ///
 /// # Errors
 ///
@@ -201,7 +201,15 @@ pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
             // Before the new folder is there: it never has what another widget was allowed.
             forbid(app, std::slice::from_ref(&one.id));
         }
-        folders::install(&root, &one.id, &one.folder, one.replaces)
+        let swapped = folders::install(&root, &one.id, &one.folder, one.replaces);
+        if swapped.is_ok() {
+            // Before anyone looks at the new folder, even in the same version.
+            app::change(app, |core| {
+                core.ask_external_again(&one.id);
+                true
+            });
+        }
+        swapped
     };
     match swapped {
         Ok(old) => {

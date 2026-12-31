@@ -616,7 +616,12 @@ test("the card takes the exact tile size, failed or not, and the view the old na
   expect(drawn()).toEqual(["142px", "642px"]);
 });
 
-const running: ExternalWidget = { ...widget, access: { program: "mon-jeu.exe", settings: [] }, allowed: true, program: { state: "running" } };
+const running: ExternalWidget = {
+  ...widget,
+  access: { program: "mon-jeu.exe", settings: [], version: null },
+  allowed: true,
+  program: { state: "running" },
+};
 const waiting: ExternalWidget = { ...running, allowed: false, program: { state: "idle" } };
 const dead: ExternalWidget = { ...running, program: { state: "stopped", message: "Le programme de ce widget s’est arrêté." } };
 /** Rust tells this window the program's data. */
@@ -644,6 +649,8 @@ test("a new version of a widget once allowed says which, and asks again", () => 
   expect(screen.getByRole("button", { name: "Autoriser…" })).toBeTruthy();
   view.change({ ...waiting, allowedBefore: true, version: null });
   expect(text()).toBe("Nouvelle version. Autoriser à nouveau ?");
+  view.change({ ...waiting, allowedBefore: true, replaced: true, version: "1.1.0" });
+  expect(text()).toBe("Ce widget a été remplacé. Autoriser à nouveau ?");
 });
 
 test("an agreement withdrawn hides the view at once, and drops it once it answers", () => {

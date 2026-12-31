@@ -104,21 +104,16 @@ pub(super) fn told(
     told.inspect_err(|e| drop(refused(kind, e))).ok()
 }
 
-/// Deletes what is left of the widgets without agreement: what Windows refused to delete
-/// before. Only when the settings, and so the agreements, are those of the last run.
+/// Tries again to delete what Windows refused to delete in a former run. Nothing else: the
+/// settings may be new or put back, where an agreement that is not there says nothing.
 pub(super) fn sweep(app: &AppHandle) {
     let agreed = |kind: &WidgetKind| app.state::<Shared>().lock().has_agreement(kind);
     let swept = app.state::<Programs>().vault.sweep(agreed);
-    match swept {
-        Ok(swept) => {
-            for (kind, erased) in swept {
-                if let Err(e) = erased {
-                    refused(&kind, &e);
-                }
-                publish(app, &kind);
-            }
+    for (kind, erased) in swept {
+        if let Err(e) = erased {
+            refused(&kind, &e);
         }
-        Err(e) => crate::log::line(&format!("external widgets: credentials: {e}")),
+        publish(app, &kind);
     }
 }
 
@@ -240,19 +235,23 @@ pub async fn sign_in(
     .await
 }
 
-/// Keeps the secret that the program of `kind` gives for an account, or signs out for `None`.
-/// The agreement is enough: the program may be ended because its folder changed.
-pub(super) fn renew(app: &AppHandle, kind: &WidgetKind, one: Renewed) {
+/// Keeps the secret that the program of `kind` gives for an account, or signs out for `None`;
+/// gives it back when Windows refuses. The agreement is enough: the program may be ended
+/// because its folder changed.
+pub(super) fn renew(app: &AppHandle, kind: &WidgetKind, one: Renewed) -> Option<Renewed> {
     let vault = &app.state::<Programs>().vault;
     let agreed = || app.state::<Shared>().lock().has_agreement(kind);
-    match vault.renew(kind, &one.setting, one.number, one.secret, agreed) {
-        Ok(true) => {
-            publish(app, kind);
-            program::show_accounts(app, kind);
+    match vault.renew(kind, &one.setting, one.number, one.secret.as_ref(), agreed) {
+        Ok(changed) => {
+            if changed {
+                publish(app, kind);
+                program::show_accounts(app, kind);
+            }
+            None
         }
-        Ok(false) => {}
         Err(e) => {
             refused(kind, &e);
+            Some(one)
         }
     }
 }
@@ -260,7 +259,7 @@ pub(super) fn renew(app: &AppHandle, kind: &WidgetKind, one: Renewed) {
 /// Has `allow` give `kind` its agreement, once nothing that another widget left under its name
 /// is there. `None` when Windows refuses to delete it; nothing is allowed.
 pub fn admit<T>(app: &AppHandle, kind: &WidgetKind, allow: impl FnOnce() -> T) -> Option<T> {
-    let agreed = app.state::<Shared>().lock().has_agreement(kind);
+    let agreed = || app.state::<Shared>().lock().has_agreement(kind);
     let admitted = app.state::<Programs>().vault.admit(kind, agreed, allow);
     admitted.inspect_err(|e| drop(refused(kind, e))).ok()
 }

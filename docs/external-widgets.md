@@ -293,7 +293,7 @@ Sont là, entre autres : `Date`, `Intl`, `crypto.getRandomValues`, `crypto.rando
 
 Les minuteries, `requestAnimationFrame` et les animations CSS marchent. N’en lancez pas une nouvelle à chaque `render`. Berth ne les met pas en pause quand d’autres fenêtres couvrent la tuile, mais leur rythme n’y a pas été essayé : mesurez une durée avec `Date.now()`, pas en comptant les appels.
 
-Pour lire le PC, aller sur Internet ou enregistrer quelque chose, ajoutez [un programme](#un-programme) : lui n’est pas enfermé, et la personne doit l’accepter. Berth ne sait pas encore appeler lui-même une adresse web ni garder une clé secrète : un `widget.json` qui contient `web` ou un réglage de type `secret` est refusé, avec « « web » demande une version plus récente de Berth. ».
+Pour lire le PC, aller sur Internet ou enregistrer quelque chose, ajoutez [un programme](#un-programme) : lui n’est pas enfermé, et la personne doit l’accepter. Berth garde aussi [une clé ou un compte](#une-clé-ou-un-compte) pour ce programme. Il ne sait pas encore appeler lui-même une adresse web : un `widget.json` qui contient `web` est refusé, avec « « web » demande une version plus récente de Berth. ».
 
 Autres limites : 10 Mio par fichier ; pas plus de 256 fichiers en cours de chargement à la fois (les suivants sont refusés). Une vue qui ne rend pas la main pendant 5 secondes (boucle sans fin) est arrêtée.
 
@@ -324,13 +324,14 @@ Le programme ne reçoit aucun argument et n’a pas de fenêtre. PowerShell et P
 Berth écrit :
 
 ```
-{"type":"start","settings":{"titre":"Vacances"},"dataDir":"C:\\Users\\…\\widget-data\\mon-widget"}
-{"type":"settings","settings":{"titre":"Rentrée"}}
+{"type":"start","settings":{"titre":"Vacances"},"secrets":{},"dataDir":"C:\\Users\\…\\widget-data\\mon-widget"}
+{"type":"settings","settings":{"titre":"Rentrée"},"secrets":{}}
 {"type":"action","id":7,"name":"mesurer","payload":{"disque":"C"},"from":"tile"}
 ```
 
 - `start` : la première ligne, une seule fois. `dataDir` est le dossier où le programme peut garder des fichiers.
-- `settings` : les réglages ont changé ; ils sont tous là.
+- `settings` : les réglages ou les secrets ont changé ; ils sont tous là.
+- `secrets` : les [clés et les comptes](#une-clé-ou-un-compte) gardés, par l’`id` de leur réglage.
 - `action` : la vue a appelé `send("mesurer", { disque: "C" })`. `payload` vaut `null` si elle n’a rien donné. `from` vaut toujours `tile` : ignorez-le.
 
 Le programme écrit :
@@ -367,6 +368,70 @@ export function render(tile, { data, send }) {
 }
 ```
 
+### Une clé ou un compte
+
+Avec `"format": 4` et un `program`, deux autres types de réglage, sans `"menu"` ni `"default"` :
+
+```json
+{
+  "format": 4,
+  "id": "ma-borne",
+  "name": "Ma borne",
+  "description": "La recharge en cours.",
+  "sizes": ["1x1"],
+  "program": "borne.ps1",
+  "settings": [
+    { "id": "prix", "label": "Clé pour les prix", "type": "secret", "optional": true, "help": "Demandez-la sur le site du service." },
+    { "id": "compte", "label": "Compte de la borne", "type": "account", "fields": ["email", "password"] },
+    { "id": "nom", "label": "Nom de la borne", "type": "text", "default": "", "when": { "compte": true } }
+  ]
+}
+```
+
+- `secret` : une clé que la personne colle dans un champ masqué. `optional` ajoute « · facultative » : à votre programme de marcher sans elle.
+- `account` : un compte auquel votre programme se connecte. `fields` donne les champs, dans l’ordre : `email`, `username`, `password`, `code`, chacun une fois au plus. La personne doit tous les remplir.
+- `when` peut attendre un compte connecté ou une clé gardée : `true`.
+
+**Où va le secret.** Berth le garde dans le Gestionnaire d’identification de Windows, jamais dans ses réglages, et le donne à votre programme seul, dans `secrets` :
+
+```
+{"type":"start","settings":{…},"secrets":{"prix":"k-123","compte":"jeton-1"},"dataDir":"…"}
+```
+
+Une clé absente ou un compte non connecté n’est pas dans `secrets`. Votre vue ne reçoit jamais un secret : ne le mettez ni dans `data`, ni dans une réponse.
+
+**La connexion.** Au bouton « Se connecter », le programme reçoit ce que la personne a tapé, une seule fois :
+
+```
+{"type":"signIn","id":8,"setting":"compte","fields":{"email":"camille@exemple.fr","password":"…"}}
+```
+
+Il se connecte au service, puis répond avec le même `id`, en 60 secondes au plus :
+
+```
+{"type":"reply","id":8,"result":{"secret":"jeton-1","label":"camille@exemple.fr"}}
+{"type":"reply","id":8,"error":"E-mail ou mot de passe refusé."}
+```
+
+- `secret` : ce que Berth garde et vous redonnera, 2 560 octets au plus. Donnez le jeton du service, pas le mot de passe : Berth oublie ce qui a été tapé.
+- `label` : le nom du compte, montré dans la page, 100 caractères au plus.
+- `error` : une phrase en français, montrée sous le formulaire. N’y répétez pas ce qui a été tapé.
+
+La réponse ne compte que si la page du widget est encore ouverte. Une seule connexion à la fois.
+
+**Le renouvellement.** Si le service donne un nouveau jeton, ou refuse l’ancien :
+
+```
+{"type":"secret","setting":"compte","value":"jeton-2"}
+{"type":"secret","setting":"compte","value":null}
+```
+
+Avec `null`, le compte est déconnecté et la page redemande la connexion. Ces lignes ne valent que pour un compte connecté, pas pour une clé.
+
+**Ce qui efface.** « Retirer » efface la clé. « Se déconnecter » efface le secret du compte, puis envoie `{"type":"signOut","setting":"compte"}` : oubliez ce que vous en gardez. « Retirer l’accord », « Désinstaller » et un dossier supprimé effacent tout.
+
+**Le journal.** Berth y remplace par `•••` les secrets et ce qui a été tapé. Il ne reconnaît pas un secret que vous avez transformé (base64, adresse web, JSON), coupé sur plusieurs lignes, ou de moins de 4 caractères : n’écrivez jamais un secret.
+
 ### Sa vie
 
 - **Un seul programme par widget**, quel que soit le nombre de tuiles.
@@ -395,11 +460,13 @@ export function render(tile, { data, send }) {
 
 Rien du widget ne tourne, ni le programme ni la vue, avant que la personne ait accepté. La question vient après l’installation, au bouton « Autoriser… » de la tuile ou sur la page du widget. Elle nomme le fichier du programme et dit qu’il peut tout faire. L’accord se retire sur la même page, « Retirer l’accord ».
 
-**Chaque nouvelle version d’un widget à programme redemande l’accord**, même si `program` garde son nom. Les réglages, les clés et les comptes sont gardés. « Désinstaller » oublie l’accord.
+**L’accord porte sur le nom du programme et sur `version`, pas sur son contenu.** Un autre programme, une autre `version`, même plus ancienne, ou un `.zip` installé par-dessus redemandent. En attendant, rien ne tourne, mais les réglages, les clés et les comptes sont gardés. Changez donc `version` à chaque fois que le programme change : Berth ne voit pas un script modifié sous la même version. « Retirer l’accord » efface les clés et les comptes, « Désinstaller » efface tout.
+
+« Retirer l’accord » et « Désinstaller » effacent les clés et les comptes.
 
 **Ce que l’accord ne protège pas :** le programme a les droits de la personne. Il peut lire et effacer ses fichiers, aller sur Internet, et demander à Windows de lancer autre chose plus tard, ce que Berth n’arrêtera pas. Berth n’a rien vérifié. N’acceptez que le widget de quelqu’un en qui vous avez confiance, et lisez le script avant si vous le pouvez. Si vous écrivez le widget, dites dans `description` ou `note` ce que le programme lit et à qui il parle.
 
-Ne mettez jamais un mot de passe ou une clé dans le dossier, ni dans un réglage `text` : ils y sont écrits en clair.
+Ne mettez jamais un mot de passe ou une clé dans le dossier, ni dans un réglage `text` : ils y sont écrits en clair. Demandez-les par un réglage [`secret` ou `account`](#une-clé-ou-un-compte).
 
 ### Le journal
 
@@ -415,7 +482,7 @@ Réglages, page du widget, « Journal du programme », « Ouvrir ». C’est le 
 | ligne non comprise (42 octets) | une ligne mal formée ou trop longue |
 | liste « voitures » refusée | trop longue, un `value` en double, ou un texte vide ou qui contient un caractère invisible |
 
-Pour vos essais, écrivez-y : `[Console]::Error.WriteLine("…")`, `print("…", file=sys.stderr)`, `console.error("…")`. N’y mettez rien de secret. Ce que Berth et le programme se disent n’y est jamais. Il garde 256 Kio au plus, et 100 lignes par seconde.
+Pour vos essais, écrivez-y : `[Console]::Error.WriteLine("…")`, `print("…", file=sys.stderr)`, `console.error("…")`. N’y mettez rien de secret : Berth y remplace par `•••` les secrets qu’il connaît, mais [pas dans tous les cas](#une-clé-ou-un-compte). Ce que Berth et le programme se disent n’y est jamais. Il garde 256 Kio au plus, et 100 lignes par seconde.
 
 ### Essayer sans Berth
 
@@ -547,11 +614,11 @@ Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si l
 | widget.json : « x » n’est pas valide. | la valeur de `x` ne suit pas sa règle ; pour `settings`, ce n’est pas une liste ou deux réglages ont le même `id` |
 | widget.json : réglage « r » : « x » n’est pas valide. | dans le réglage `r`, le champ `x` manque ou ne suit pas sa règle. Si c’est son `id`, `r` est sa place dans la liste, à partir de 1 |
 | widget.json : « x » demande « "format": 3 ». | `note`, `help`, `when`, `slider`, `step` ou `unit` : écrivez `"format": 3` |
-| widget.json : « x » demande « "format": 4 ». | `program`, `optionsFrom`, ou un réglage de type `place` ou `info` : écrivez `"format": 4` |
+| widget.json : « x » demande « "format": 4 ». | `program`, `optionsFrom`, ou un réglage de type `place`, `info`, `secret` ou `account` : écrivez `"format": 4` |
 | widget.json : ces tailles demandent « "format": 2 ». | `sizes` est en cases : ajoutez `"format": 2` |
 | widget.json : « id » doit être le nom du dossier. | renommez le dossier ou l’`id` |
 | « x » est un widget de Berth. | choisissez un autre `id` |
-| « x » demande une version plus récente de Berth. | `web`, `bar`, ou un réglage de type `secret` ou `account` : retirez-le |
+| « x » demande une version plus récente de Berth. | `web` ou `bar` : retirez-le |
 | Ce widget demande une version plus récente de Berth. | `format` supérieur à 4 |
 | view.js est absent. | ajoutez `view.js` ; le même message avec le nom de votre programme : le fichier nommé par `program` n’est pas dans le dossier |
 | view.js n’est pas lisible. | le fichier n’a pas pu être lu ; Berth réessaie |
@@ -563,6 +630,7 @@ Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si l
 | Ce widget a rencontré une erreur. (« Recharger ») | `view.js` ne se charge pas, `render` a levé une erreur, la vue s’est figée ou n’a pas commencé à se charger en 30 secondes, ou le dossier a une des erreurs ci-dessus. Enregistrer un fichier recharge aussi. |
 | Ce widget attend votre accord. (« Autoriser… ») | rien ne tourne avant l’accord, ni le programme ni la vue |
 | Nouvelle version : 1.1.0. Autoriser à nouveau ? | de même : la version d’avant était autorisée, celle-ci attend |
+| Ce widget a été remplacé. Autoriser à nouveau ? | de même, après un .zip de la même version |
 | Le programme de ce widget s’est arrêté. (« Relancer ») | il s’est terminé ou n’a pas démarré cinq fois de suite ; la raison est souvent dans son journal |
 | Node.js n’est pas installé sur ce PC. / Python n’est pas installé sur ce PC. (« Relancer ») | installez-le, puis « Relancer » |
 | Le dossier de ce widget dépasse 100 Mio. (« Relancer ») | allégez-le |

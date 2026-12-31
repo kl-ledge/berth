@@ -26,9 +26,6 @@ function Line({ label, text, action, main = false, busy, onAction }: LineProps) 
   );
 }
 
-/** What goes with the agreement of a widget that has keys or accounts. */
-const KEEPS = " · Retirer l’accord efface aussi ses clés et ses comptes.";
-
 /**
  * What an installed widget may do, on its page: nothing, what it waits to be allowed, or what it
  * was allowed, with its program's log.
@@ -46,11 +43,10 @@ export function ProgramRows({ widget, installer }: { widget: ExternalWidget; ins
     );
   }
   const { program } = access;
-  const keeps = widget.settings.some(({ type }) => type === "secret" || type === "account");
   const line = allowed
     ? {
         label: "Accès autorisé",
-        text: `${program === null ? "Utilise certains de vos réglages." : `Lance ${program}`}${keeps ? KEEPS : ""}`,
+        text: program === null ? "Utilise certains de vos réglages." : `Lance ${program}`,
         action: "Retirer l’accord",
         onAction: () => installer.forbid(widget),
       }
@@ -65,6 +61,15 @@ export function ProgramRows({ widget, installer }: { widget: ExternalWidget; ins
     <>
       {/* One line for both, so that its button keeps the focus when the answer changes. */}
       <Line {...line} busy={busy} />
+      {!allowed && widget.allowedBefore && (
+        <Line
+          label="Accord d’avant"
+          text="Ses réglages, ses clés et ses comptes sont gardés."
+          action="Retirer l’accord"
+          busy={busy}
+          onAction={() => installer.forbid(widget)}
+        />
+      )}
       {allowed && program !== null && (
         <Line
           label="Journal du programme"

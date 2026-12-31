@@ -2,11 +2,12 @@ import type { ExternalWidget } from "@berth/widgets";
 import { plainVersion } from "../../lib/plainName";
 
 /**
- * Why a widget that was allowed asks again: each new version does.
- * @param props - `version`, the one that waits, as its author wrote it.
+ * Why a widget that was allowed asks again: it has another version, or an archive of the same one replaced it.
+ * @param props - The `widget` that waits.
  * @returns The sentence.
  */
-export function NewVersion({ version }: Pick<ExternalWidget, "version">) {
+export function AskedAgain({ widget: { version, replaced } }: { widget: ExternalWidget }) {
+  if (replaced) return "Ce widget a été remplacé. Autoriser à nouveau ?";
   const shown = plainVersion(version);
   return (
     <>
