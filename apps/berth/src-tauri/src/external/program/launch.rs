@@ -124,6 +124,8 @@ pub struct Job {
     pub from: PathBuf,
     /// Where it is copied and runs from; nothing is there yet.
     pub copy: PathBuf,
+    /// Where it may keep files, made when absent.
+    pub data: PathBuf,
     /// Where its threads leave what they hear.
     pub talk: Arc<Talk>,
 }
@@ -131,19 +133,59 @@ pub struct Job {
 /// Starts a program on a thread of its own, since its copy may be long, and tells the machine
 /// through `tell`: [`Msg::Launched`], then [`Msg::Exited`] if it ran.
 pub fn start(job: Job, tell: Sender<Msg>) {
+    follow(job, launch_unelevated, &tell);
+}
+
+fn launch_unelevated(job: &Job) -> Result<(Running, Started), Failed> {
+    // Not known is taken for yes: a program must not get these rights unseen.
+    if is_elevated().unwrap_or(true) {
+        return Err(Failed::ForGood(AS_ADMINISTRATOR.into()));
+    }
+    launch(job)
+}
+
+fn follow(
+    job: Job,
+    launch: impl FnOnce(&Job) -> Result<(Running, Started), Failed> + Send + 'static,
+    tell: &Sender<Msg>,
+) {
+    let tell = tell.clone();
     thread::spawn(move || {
-        // Not known is taken for yes: a program must not get these rights unseen.
-        let result = if is_elevated().unwrap_or(true) {
-            Err(Failed::ForGood(AS_ADMINISTRATOR.into()))
-        } else {
-            launch(&job, &tell)
+        let (result, started) = match launch(&job) {
+            Ok((running, started)) => (Ok(running), Some(started)),
+            Err(failed) => (Err(failed), None),
         };
-        let (kind, run) = (job.kind, job.run);
+        let (kind, run) = (job.kind.clone(), job.run);
         let _ = tell.send(Msg::Launched { kind, run, result });
+        // Only then: one that ends at once would be gone before the machine knows of it.
+        if let Some(started) = started {
+            let (kind, missing) = (job.kind, started.wait(&job.talk));
+            let _ = tell.send(Msg::Exited { kind, run, missing });
+        }
     });
 }
 
-fn launch(job: &Job, tell: &Sender<Msg>) -> Result<Running, Failed> {
+/// A program that was started, until it is gone.
+struct Started {
+    program: Arc<Program>,
+    launcher: Launcher,
+    readers: [thread::JoinHandle<()>; 2],
+}
+
+impl Started {
+    /// Waits until nothing is left of it and all it wrote was read. Returns the line that says
+    /// that its launcher is not installed, when that is why it ended.
+    fn wait(self, talk: &Talk) -> Option<&'static str> {
+        let code = wait(&self.program, talk);
+        // Nothing of it is left, so its pipes end.
+        for reader in self.readers {
+            let _ = reader.join();
+        }
+        self.launcher.missing(code?)
+    }
+}
+
+fn launch(job: &Job) -> Result<(Running, Started), Failed> {
     let (id, folder) = (job.kind.as_str(), &job.copy);
     let copied = copy::make(&job.from, folder, id, &job.agreed, &job.gate);
     let program = copied.map_err(|e| match e {
@@ -156,6 +198,8 @@ fn launch(job: &Job, tell: &Sender<Msg>) -> Result<Running, Failed> {
             Failed::ThisTime
         }
     })?;
+    // A program that cannot write there says so itself.
+    let _ = std::fs::create_dir_all(&job.data);
     let script: PathBuf = program
         .path
         .split('/')
@@ -197,22 +241,17 @@ fn launch(job: &Job, tell: &Sender<Msg>) -> Result<Running, Failed> {
             reader.rest().iter().for_each(|l| errors.note(l));
         }),
     ];
-    let (waited, talk, tell) = (running.clone(), job.talk.clone(), tell.clone());
-    let (kind, run, launcher) = (job.kind.clone(), job.run, program.launcher);
-    thread::spawn(move || {
-        let code = wait(&waited, &talk);
-        // Nothing of it is left, so its pipes end.
-        for reader in readers {
-            let _ = reader.join();
-        }
-        let missing = code.and_then(|code| launcher.missing(code));
-        let _ = tell.send(Msg::Exited { kind, run, missing });
-    });
-    Ok(Running {
+    let started = Started {
+        program: running.clone(),
+        launcher: program.launcher,
+        readers,
+    };
+    let running = Running {
         program: running,
         input: Some(input),
         folder: folder.clone(),
-    })
+    };
+    Ok((running, started))
 }
 
 /// The program that runs `script`: itself, or what its launcher is.

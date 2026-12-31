@@ -75,16 +75,18 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 pub fn start(app: &AppHandle) {
     let (tell, told) = channel();
     let (used, to_delete) = channel();
-    // Listed before anything starts, so that no copy of this run is among them.
-    let old = copies(&cache_dir(COPIES));
-    thread::spawn(move || sweep(old, &to_delete));
     app.manage(Programs {
         tell: tell.clone(),
         data: Mutex::default(),
         page: Mutex::default(),
     });
     let machine = Machine::new(app.clone(), tell, used);
-    thread::spawn(move || machine.run(&told));
+    thread::spawn(move || {
+        // Listed before anything starts, so that no copy of this run is among them.
+        let old = copies(&cache_dir(COPIES));
+        thread::spawn(move || machine.run(&told));
+        sweep(old, &to_delete);
+    });
 }
 
 /// The copies under `root`, one folder per widget.
@@ -130,6 +132,11 @@ fn log_file(kind: &WidgetKind) -> PathBuf {
     cache_dir(LOGS).join(format!("{}.log", kind.as_str()))
 }
 
+/// Where a widget's program may keep files.
+fn data_dir(kind: &WidgetKind) -> PathBuf {
+    cache_dir(DATA).join(kind.as_str())
+}
+
 /// Keeps a widget's program from running, until it is dropped.
 pub struct Held {
     tell: Sender<Msg>,
@@ -158,7 +165,7 @@ pub fn hold(app: &AppHandle, kind: &WidgetKind) -> Option<Held> {
 
 /// Deletes what the program of a widget that was removed kept, and its log.
 pub fn delete_kept(kind: &WidgetKind) {
-    folders::delete_or_log(&cache_dir(DATA).join(kind.as_str()));
+    folders::delete_or_log(&data_dir(kind));
     folders::delete_or_log(&log_file(kind));
 }
 

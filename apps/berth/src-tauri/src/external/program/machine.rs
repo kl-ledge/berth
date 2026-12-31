@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
+use std::thread;
 use std::time::{Duration, Instant};
 
 use berth_core::core::ExternalProgram;
@@ -24,7 +25,7 @@ use tauri::{AppHandle, Manager};
 
 use super::gate::Gate;
 use super::launch::{self, Asker, Failed, Job, Running, Talk};
-use super::{locked, log_file, COPIES, DATA};
+use super::{data_dir, locked, log_file, COPIES};
 use crate::app::{publish_snapshot_later, Shared};
 use crate::external::folders;
 
@@ -116,7 +117,8 @@ impl One {
         };
         let said = input.try_send(line).is_ok();
         if !said {
-            self.talk.note("ne lit plus ce que Berth écrit : arrêté");
+            let talk = self.talk.clone();
+            thread::spawn(move || talk.note("ne lit plus ce que Berth écrit : arrêté"));
             let _ = running.program.kill();
         }
         said
@@ -240,9 +242,7 @@ impl Machine {
         // Closes or kills it at once when it is no longer wanted.
         self.happened(kind, event);
         if started {
-            let data = cache_dir(DATA).join(kind.as_str());
-            // A program that cannot write there says so itself.
-            let _ = std::fs::create_dir_all(&data);
+            let data = data_dir(kind);
             let one = self.one(kind);
             one.say(wire::start(&one.values, &data.to_string_lossy()));
         }
@@ -317,6 +317,7 @@ impl Machine {
                         gate: one.gate.clone(),
                         from: widgets_dir().join(id),
                         copy: cache_dir(COPIES).join(id).join(folders::new_token()),
+                        data: data_dir(kind),
                         talk: one.talk.clone(),
                     };
                     launch::start(job, self.tell.clone());
