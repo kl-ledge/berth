@@ -6,6 +6,10 @@
 //! Whether a widget may keep something is asked under the lock that erasing takes: once a
 //! widget lost its agreement and was erased, nothing late is written.
 //!
+//! Windows may still give the former secret, or list it, just after it took a change. No change
+//! waits for that, since the programs' thread makes some: what Windows took is remembered until
+//! it gives it back, and is what counts until then.
+//!
 //! Each sign-in has a number. The program's later secrets for that account come with it, so
 //! that one of a former sign-in never replaces, nor deletes, the secret of a newer one.
 
@@ -28,7 +32,12 @@ pub trait Store {
     fn delete(&self, target: &str) -> io::Result<()>;
     /// The targets that start with `prefix`.
     fn targets(&self, prefix: &str) -> io::Result<Vec<String>>;
+    /// Told when a change it took is not what it gives yet.
+    fn is_late(&self) {}
 }
+
+/// What was last written under a name, with its user name; `None` once deleted.
+type Written = Option<(String, Secret)>;
 
 /// What is there for one setting.
 #[derive(Clone)]
@@ -68,6 +77,9 @@ pub struct Vault<S> {
     left: Left,
     /// Held for the whole of a change in the store.
     names: Mutex<Names>,
+    /// The changes that the store took and does not give back yet, by target in lower case.
+    /// Only used with `names` held.
+    late: Mutex<BTreeMap<String, Written>>,
     /// The sign-ins under way, one for a widget at most, and the last number given. Never held
     /// while the store works: the main thread gives them up.
     signing: Mutex<(u64, BTreeMap<WidgetKind, Signing>)>,
@@ -91,6 +103,7 @@ impl<S: Store> Vault<S> {
             root,
             left,
             names: Mutex::default(),
+            late: Mutex::default(),
             signing: Mutex::default(),
         }
     }
@@ -102,6 +115,50 @@ impl<S: Store> Vault<S> {
 
     fn target(&self, kind: &WidgetKind, setting: &str) -> String {
         self.prefix(kind) + setting
+    }
+
+    /// What was written under `target`, while the store does not give it back.
+    fn late(&self, target: &str) -> Option<Written> {
+        let key = target.to_lowercase();
+        let wanted = locked(&self.late).get(&key).cloned()?;
+        let read = self.store.read(target);
+        let secret = |one: &Written| one.as_ref().map(|(_, secret)| secret.expose().to_owned());
+        let is_there = read.is_ok_and(|read| read.map(|(_, given)| given) == secret(&wanted));
+        if is_there {
+            locked(&self.late).remove(&key);
+        }
+        (!is_there).then_some(wanted)
+    }
+
+    /// The store took this change of `target`.
+    fn took(&self, target: &str, written: Written) {
+        locked(&self.late).insert(target.to_lowercase(), written);
+        if self.late(target).is_some() {
+            self.store.is_late();
+        }
+    }
+
+    /// The user name and the secret under `target`.
+    fn read(&self, target: &str) -> io::Result<Option<(String, String)>> {
+        match self.late(target) {
+            Some(written) => Ok(written.map(|(user, secret)| (user, secret.expose().to_owned()))),
+            None => self.store.read(target),
+        }
+    }
+
+    /// The targets that start with `start`.
+    fn targets(&self, start: &str) -> io::Result<Vec<String>> {
+        let mut targets = self.store.targets(start)?;
+        // Checked again: other secrets of Berth's are beside these.
+        targets.retain(|target| is_under(target, start));
+        for (target, written) in &*locked(&self.late) {
+            targets.retain(|one| written.is_some() || !one.eq_ignore_ascii_case(target));
+            let listed = targets.iter().any(|one| one.eq_ignore_ascii_case(target));
+            if written.is_some() && !listed && is_under(target, start) {
+                targets.push(target.clone());
+            }
+        }
+        Ok(targets)
     }
 
     /// Looks for what is there for `kind`: for its `settings`, and under names that it no longer
@@ -116,7 +173,7 @@ impl<S: Store> Vault<S> {
         let mut result = Ok(());
         for setting in settings {
             let known = former.remove(setting);
-            let known = match self.store.read(&self.target(kind, setting)) {
+            let known = match self.read(&self.target(kind, setting)) {
                 Ok(read) => read.map(|(user, _)| Known {
                     user,
                     number: known.map_or(0, |known| known.number),
@@ -129,10 +186,11 @@ impl<S: Store> Vault<S> {
             found.extend(known.map(|known| (setting.clone(), known)));
         }
         let start = self.prefix(kind);
-        let others = match self.store.targets(&start) {
+        let others = match self.targets(&start) {
             Ok(targets) => {
-                let targets = targets.iter().filter(|target| is_under(target, &start));
-                let ends = targets.filter_map(|target| target.get(start.len()..));
+                let ends = targets
+                    .iter()
+                    .filter_map(|target| target.get(start.len()..));
                 ends.map(str::to_owned).collect()
             }
             Err(e) => {
@@ -176,7 +234,7 @@ impl<S: Store> Vault<S> {
         let names = locked(&self.names);
         let mut told = Told::default();
         for setting in settings {
-            let read = self.store.read(&self.target(kind, setting))?;
+            let read = self.read(&self.target(kind, setting))?;
             let Some(secret) = read.and_then(|(_, secret)| Secret::new(secret).ok()) else {
                 continue;
             };
@@ -221,6 +279,7 @@ impl<S: Store> Vault<S> {
     ) -> io::Result<()> {
         let target = self.target(kind, setting);
         self.store.write(&target, &known.user, secret.expose())?;
+        self.took(&target, Some((known.user.clone(), secret.clone())));
         let all = names.entry(kind.clone()).or_default();
         all.insert(setting.to_owned(), known);
         Ok(())
@@ -232,15 +291,20 @@ impl<S: Store> Vault<S> {
     /// When Windows refuses: it is still there.
     pub fn remove(&self, kind: &WidgetKind, setting: &str) -> io::Result<()> {
         let mut names = locked(&self.names);
-        let waiting = &mut locked(&self.signing).1;
-        if waiting.get(kind).is_some_and(|one| one.setting == setting) {
-            waiting.remove(kind);
+        {
+            // Let go before the store works.
+            let waiting = &mut locked(&self.signing).1;
+            if waiting.get(kind).is_some_and(|one| one.setting == setting) {
+                waiting.remove(kind);
+            }
         }
         self.delete(&mut names, kind, setting)
     }
 
     fn delete(&self, names: &mut Names, kind: &WidgetKind, setting: &str) -> io::Result<()> {
-        self.store.delete(&self.target(kind, setting))?;
+        let target = self.target(kind, setting);
+        self.store.delete(&target)?;
+        self.took(&target, None);
         if let Some(known) = names.get_mut(kind) {
             known.remove(setting);
         }
@@ -382,14 +446,16 @@ impl<S: Store> Vault<S> {
     fn erase_in(&self, names: &mut Names, kind: &WidgetKind) -> io::Result<()> {
         self.give_up(kind);
         let start = self.prefix(kind);
-        let targets = self.store.targets(&start)?;
+        let targets = self.targets(&start)?;
         let mut result = Ok(());
         let mut kept = BTreeSet::new();
-        // Checked again: other secrets of Berth's are beside these.
-        for target in targets.iter().filter(|target| is_under(target, &start)) {
-            if let Err(e) = self.store.delete(target) {
-                kept.extend(target.get(start.len()..).map(str::to_lowercase));
-                result = result.and(Err(e));
+        for target in &targets {
+            match self.store.delete(target) {
+                Ok(()) => self.took(target, None),
+                Err(e) => {
+                    kept.extend(target.get(start.len()..).map(str::to_lowercase));
+                    result = result.and(Err(e));
+                }
             }
         }
         if let Some(known) = names.get_mut(kind) {

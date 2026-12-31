@@ -4,8 +4,9 @@
 //! The secret goes in and out as a UTF-8 blob and is never logged here.
 //!
 //! Just after a write, Windows may still give the former credential, or none: measured on
-//! 2026-12-31, once in 384 runs of `round_trip` with six processes at a time. So a change
-//! returns only once it is read back, a second later at most: never on the main thread.
+//! 2026-12-31, once in 384 runs of `round_trip` with six processes at a time. So [`write`]
+//! and [`delete`] return only once the change is read back, a second later at most: never on the
+//! main thread. [`write_as`] and [`delete_now`] do not wait: their caller sees to it.
 //! Source: <https://learn.microsoft.com/windows/win32/api/wincred/nf-wincred-credwritew>
 
 use std::io;
@@ -125,29 +126,31 @@ pub fn targets(prefix: &str) -> io::Result<Vec<String>> {
 /// Stores `secret` under `target`, replacing any earlier one. May wait, see the module.
 ///
 /// # Errors
-/// Fails when the Credential Manager refuses (for example a secret over its size limit), or
-/// does not give the new secret back within a second: it may still be kept.
+/// Fails when the Credential Manager refuses (for example a secret over its size limit). With
+/// [`io::ErrorKind::TimedOut`], it took the secret, but did not give it back within a second.
 pub fn write(target: &str, secret: &str) -> io::Result<()> {
-    store(target, "", PWSTR::null(), secret)
+    store(target, PWSTR::null(), secret)?;
+    settled(|| Ok(read(target)?.as_deref() == Some(secret)), sleep)
 }
 
-/// As [`write`], with the user name that [`read_user`] gives back.
+/// Stores `secret` under `target` with the user name that [`read_user`] gives back, replacing
+/// any earlier one. Does not wait: see the module.
 ///
 /// # Errors
-/// As [`write`].
+/// Fails when the Credential Manager refuses.
 pub fn write_as(target: &str, user: &str, secret: &str) -> io::Result<()> {
     let name = HSTRING::from(user);
-    store(target, user, PWSTR(name.as_ptr().cast_mut()), secret)
+    store(target, PWSTR(name.as_ptr().cast_mut()), secret)
 }
 
-/// `user_name` is `user` as a NUL-terminated string that outlives the call, or null for none.
-fn store(target: &str, user: &str, user_name: PWSTR, secret: &str) -> io::Result<()> {
+/// `user` is null, or a NUL-terminated string that outlives the call.
+fn store(target: &str, user: PWSTR, secret: &str) -> io::Result<()> {
     let name = HSTRING::from(target);
     let bytes = secret.as_bytes();
     let credential = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
         TargetName: PWSTR(name.as_ptr().cast_mut()),
-        UserName: user_name,
+        UserName: user,
         CredentialBlobSize: u32::try_from(bytes.len())
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "secret too large"))?,
         CredentialBlob: bytes.as_ptr().cast_mut(),
@@ -157,24 +160,31 @@ fn store(target: &str, user: &str, user_name: PWSTR, secret: &str) -> io::Result
     // SAFETY: `credential` points to NUL-terminated names and a blob of the stated size, all of
     // which outlive the call; `CredWriteW` copies them and does not write to them, so the
     // `cast_mut` calls never lead to a mutation.
-    unsafe { CredWriteW(&credential, 0) }?;
-    let is_there = |one: &CREDENTIALW| blob(one) == bytes && text(one.UserName) == user;
-    settled(|| Ok(with(target, is_there)? == Some(true)), sleep)
+    unsafe { CredWriteW(&credential, 0) }.map_err(io::Error::from)
 }
 
 /// Deletes the secret stored under `target`; deleting a missing one succeeds. May wait, see the
 /// module.
 ///
 /// # Errors
-/// Fails when the Credential Manager refuses, or still gives the secret after a second.
+/// Fails when the Credential Manager refuses. With [`io::ErrorKind::TimedOut`], it took the
+/// change, but still gave the secret after a second.
 pub fn delete(target: &str) -> io::Result<()> {
+    delete_now(target)?;
+    settled(|| Ok(with(target, |_| ())?.is_none()), sleep)
+}
+
+/// As [`delete`], without the wait: see the module.
+///
+/// # Errors
+/// Fails when the Credential Manager refuses.
+pub fn delete_now(target: &str) -> io::Result<()> {
     let name = HSTRING::from(target);
     // SAFETY: `name` is a NUL-terminated UTF-16 string that outlives the call.
     match unsafe { CredDeleteW(&name, CRED_TYPE_GENERIC, None) } {
-        Err(error) if error.code() != ERROR_NOT_FOUND.to_hresult() => return Err(error.into()),
-        _ => {}
+        Err(error) if error.code() != ERROR_NOT_FOUND.to_hresult() => Err(error.into()),
+        _ => Ok(()),
     }
-    settled(|| Ok(with(target, |_| ())?.is_none()), sleep)
 }
 
 #[cfg(test)]
@@ -229,6 +239,8 @@ mod tests {
         write(&names[0], "s3cret").unwrap();
         write_as(&names[1], "prénom@exemple.be", &"x".repeat(2_560)).unwrap();
         write(&names[2], "s3cret").unwrap();
+        // `write_as` does not wait.
+        settled(|| Ok(read_user(&names[1])?.is_some()), sleep).unwrap();
         assert_eq!(read_user(&names[0]).unwrap().as_deref(), Some(""));
         let user = read_user(&names[1]).unwrap();
         assert_eq!(user.as_deref(), Some("prénom@exemple.be"));

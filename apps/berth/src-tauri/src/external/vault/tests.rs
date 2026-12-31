@@ -2,9 +2,14 @@ use std::cell::Cell;
 
 use super::*;
 
+/// By name in lower case: the name, the user name and the secret.
+type Kept = BTreeMap<String, (String, String, String)>;
+
 /// A Credential Manager in memory, without case as Windows'.
 struct Memory {
-    kept: Mutex<BTreeMap<String, (String, String, String)>>,
+    kept: Mutex<Kept>,
+    /// What it still gives and lists, when it is late.
+    before: Mutex<Option<Kept>>,
     refuses: Mutex<Vec<&'static str>>,
     /// Where the list of what it refused to delete is.
     folder: tempfile::TempDir,
@@ -14,6 +19,7 @@ impl Default for Memory {
     fn default() -> Self {
         Self {
             kept: Mutex::default(),
+            before: Mutex::default(),
             refuses: Mutex::default(),
             folder: tempfile::tempdir().unwrap(),
         }
@@ -31,6 +37,21 @@ impl Memory {
         Ok(())
     }
 
+    /// From now on it takes changes, but gives and lists what there is now.
+    fn is_late(&self) {
+        *locked(&self.before) = Some(locked(&self.kept).clone());
+    }
+
+    fn is_on_time(&self) {
+        *locked(&self.before) = None;
+    }
+
+    /// What it gives and lists.
+    fn seen(&self) -> Kept {
+        let before = locked(&self.before).clone();
+        before.unwrap_or_else(|| locked(&self.kept).clone())
+    }
+
     fn names(&self) -> Vec<String> {
         locked(&self.kept)
             .values()
@@ -42,7 +63,7 @@ impl Memory {
 impl Store for Memory {
     fn read(&self, target: &str) -> io::Result<Option<(String, String)>> {
         self.check(target)?;
-        let kept = locked(&self.kept);
+        let kept = self.seen();
         let one = kept.get(&target.to_lowercase());
         Ok(one.map(|(_, user, secret)| (user.clone(), secret.clone())))
     }
@@ -63,7 +84,7 @@ impl Store for Memory {
     fn targets(&self, prefix: &str) -> io::Result<Vec<String>> {
         self.check(prefix)?;
         let prefix = prefix.to_lowercase();
-        let kept = locked(&self.kept);
+        let kept = self.seen();
         let found = kept.iter().filter(|(key, _)| key.starts_with(&prefix));
         Ok(found.map(|(_, (name, ..))| name.clone()).collect())
     }
@@ -490,4 +511,111 @@ fn what_was_there_stays_known_while_windows_gives_no_list() {
     locked(&vault.store.refuses).push("jeu/");
     assert!(vault.load(&jeu, &ids(&[])).is_err());
     assert_eq!(vault.filled(&jeu), ids(&["cle"]));
+}
+
+#[test]
+fn a_program_is_told_the_new_key_even_while_windows_gives_the_former() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    let given = |vault: &Vault<Memory>| {
+        let told = vault.secrets(&jeu, &ids(&["cle"])).unwrap();
+        told.secrets.get("cle").map(|one| one.expose().to_owned())
+    };
+    vault.store.is_late();
+    assert!(vault.set(&jeu, "cle", &secret("a"), || true).unwrap());
+    assert_eq!(vault.filled(&jeu), ids(&["cle"]), "it can be deleted");
+    assert_eq!(given(&vault).as_deref(), Some("a"));
+    vault.load(&jeu, &ids(&["cle"])).unwrap();
+    assert_eq!(vault.filled(&jeu), ids(&["cle"]));
+
+    vault.store.is_on_time();
+    vault.store.is_late();
+    vault.set(&jeu, "cle", &secret("b"), || true).unwrap();
+    assert_eq!(given(&vault).as_deref(), Some("b"));
+    vault.remove(&jeu, "cle").unwrap();
+    assert_eq!(given(&vault), None, "deleted");
+    vault.load(&jeu, &ids(&["cle"])).unwrap();
+    vault.load(&jeu, &ids(&[])).unwrap();
+    assert!(vault.filled(&jeu).is_empty());
+
+    // Once Windows gave the new state, what it says is what counts.
+    vault.store.is_on_time();
+    assert_eq!(given(&vault), None);
+    vault.store.write("Berth/widget/jeu/cle", "", "c").unwrap();
+    assert_eq!(given(&vault).as_deref(), Some("c"));
+}
+
+#[test]
+fn an_account_whose_secret_windows_gives_late_keeps_its_name() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.store.is_late();
+    let one = vault.begin(&jeu, "compte").unwrap();
+    let kept = vault.keep(&jeu, one, "compte", &signed("a"), || true);
+    assert!(kept.unwrap());
+    vault.load(&jeu, &ids(&["compte"])).unwrap();
+    assert_eq!(vault.accounts(&jeu)["compte"], "moi@exemple.be");
+    vault
+        .renew(&jeu, "compte", one, Some(&secret("b")), || true)
+        .unwrap();
+    assert_eq!(told(&vault, &jeu), ("b".into(), one));
+}
+
+#[test]
+fn erasing_takes_what_windows_does_not_list_yet() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault
+        .set(&kind("jeu-2"), "cle", &secret("a"), || true)
+        .unwrap();
+    vault.store.is_late();
+    vault.set(&jeu, "cle", &secret("a"), || true).unwrap();
+    vault.erase(&jeu, || ()).unwrap();
+    assert_eq!(vault.store.names(), ["Berth/widget/jeu-2/cle"]);
+    assert!(vault
+        .secrets(&jeu, &ids(&["cle"]))
+        .unwrap()
+        .secrets
+        .is_empty());
+}
+
+/// A store that says when it begins to delete, and ends when told to.
+struct Busy {
+    begins: std::sync::mpsc::Sender<()>,
+    ends: Mutex<std::sync::mpsc::Receiver<()>>,
+}
+
+impl Store for Busy {
+    fn read(&self, _: &str) -> io::Result<Option<(String, String)>> {
+        Ok(None)
+    }
+
+    fn write(&self, _: &str, _: &str, _: &str) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn delete(&self, _: &str) -> io::Result<()> {
+        self.begins.send(()).unwrap();
+        locked(&self.ends).recv().unwrap();
+        Ok(())
+    }
+
+    fn targets(&self, _: &str) -> io::Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+}
+
+#[test]
+fn a_sign_in_can_be_given_up_while_windows_deletes() {
+    let folder = tempfile::tempdir().unwrap();
+    let (begins, begun) = std::sync::mpsc::channel();
+    let (end, ends) = std::sync::mpsc::channel();
+    let ends = Mutex::new(ends);
+    let left = Left::new(folder.path().join("left.json"));
+    let vault = Vault::new(Busy { begins, ends }, "Berth/widget/".into(), left);
+    let free = std::thread::scope(|scope| {
+        scope.spawn(|| vault.remove(&kind("jeu"), "cle").unwrap());
+        begun.recv().unwrap();
+        let free = vault.signing.try_lock().is_ok();
+        end.send(()).unwrap();
+        free
+    });
+    assert!(free, "the main thread would wait");
 }

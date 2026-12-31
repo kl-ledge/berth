@@ -277,14 +277,13 @@ impl MercedesSource {
         shown.publish(publisher, now);
     }
 
-    /// Mercedes refused the stored login: the secret is deleted, the session
-    /// marked refused (saved and published like any intent), and the last
-    /// values shown and cached as « Reconnecte-toi » until a new sign-in.
+    /// Mercedes refused the stored login: the session is marked refused (saved
+    /// and published like any intent), the last values shown and cached as
+    /// « Reconnecte-toi » until a new sign-in, and the secret deleted. Last,
+    /// since that may wait, and only if no sign-in replaced it meanwhile.
     pub(super) fn refused(&self, link: &mut Link, publisher: &Publisher) {
         link.forget_access();
-        if let Err(e) = credentials::delete(TARGET) {
-            log::line(&format!("mercedes: login key not deleted -> {e}"));
-        }
+        let refused = credentials::read(TARGET).ok().flatten();
         // A sign-out or a new sign-in meanwhile wins over this refusal.
         let marked = app::intent(publisher.app(), |core| {
             if core.mercedes_session() == Session::Active {
@@ -296,6 +295,12 @@ impl MercedesSource {
             log::line(&format!("mercedes: session not marked refused -> {e:?}"));
         }
         self.show_reauth(publisher);
+        if credentials::read(TARGET).is_ok_and(|now| now != refused) {
+            return;
+        }
+        if let Err(e) = credentials::delete(TARGET) {
+            log::line(&format!("mercedes: login key not deleted -> {e}"));
+        }
     }
 
     /// Shows the last values as « Reconnecte-toi », cached so that a restart

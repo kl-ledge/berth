@@ -13,22 +13,22 @@ const LONGEST: Duration = Duration::from_millis(100);
 /// Asks `seen` whether the change is there until it is, with a `wait` between two tries.
 ///
 /// # Errors
-/// After a second: the last refusal of `seen`, or that Windows still gives what was there before.
+/// After a second, always [`io::ErrorKind::TimedOut`]: with the last refusal of `seen`, or that
+/// Windows still gives what was there before.
 pub(super) fn settled(
     mut seen: impl FnMut() -> io::Result<bool>,
     mut wait: impl FnMut(Duration),
 ) -> io::Result<()> {
     let (mut next, mut waited) = (FIRST, Duration::ZERO);
     loop {
-        let refusal = match seen() {
+        let why = match seen() {
             Ok(true) => return Ok(()),
-            Ok(false) => None,
-            Err(e) => Some(e),
+            Ok(false) => "still as before the change".to_owned(),
+            Err(e) => e.to_string(),
         };
         let left = LIMIT.saturating_sub(waited);
         if left.is_zero() {
-            let late = || io::Error::new(io::ErrorKind::TimedOut, "still as before the change");
-            return Err(refusal.unwrap_or_else(late));
+            return Err(io::Error::new(io::ErrorKind::TimedOut, why));
         }
         let time = next.min(left);
         wait(time);
@@ -79,14 +79,19 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_that_stays_is_the_one_given() {
+    fn a_refusal_that_stays_is_said() {
         let mut tries = 0;
         let refused = || {
             tries += 1;
-            Err(io::Error::from(io::ErrorKind::PermissionDenied))
+            Err(io::Error::other("busy"))
         };
         let error = settled(refused, |_| ()).unwrap_err();
-        assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(
+            error.kind(),
+            io::ErrorKind::TimedOut,
+            "the change was taken"
+        );
+        assert_eq!(error.to_string(), "busy");
         assert!(tries > 1);
     }
 }

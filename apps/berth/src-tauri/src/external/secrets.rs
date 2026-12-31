@@ -41,11 +41,15 @@ impl Store for Windows {
     }
 
     fn delete(&self, target: &str) -> io::Result<()> {
-        credentials::delete(target)
+        credentials::delete_now(target)
     }
 
     fn targets(&self, prefix: &str) -> io::Result<Vec<String>> {
         credentials::targets(prefix)
+    }
+
+    fn is_late(&self) {
+        crate::log::line("external widgets: credentials: Windows does not give a change back yet");
     }
 }
 
