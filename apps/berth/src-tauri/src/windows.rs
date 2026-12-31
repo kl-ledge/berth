@@ -15,7 +15,7 @@ use berth_core::motion::MotionLevel;
 use berth_shell::WindowHandle;
 
 use crate::surface;
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow};
 
 pub(crate) mod birth;
 pub(crate) mod glide;
@@ -118,9 +118,7 @@ fn create_tile(
     desktop_in_front: bool,
 ) -> tauri::Result<WindowHandle> {
     let url = WebviewUrl::App(birth::tile_url(id, &born, surface::bench_theme()).into());
-    let window = WebviewWindowBuilder::new(app, tile_label(id), url)
-        .general_autofill_enabled(false)
-        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
+    let window = crate::share::builder(app, tile_label(id), url)
         .title("Berth")
         .transparent(true)
         .decorations(false)

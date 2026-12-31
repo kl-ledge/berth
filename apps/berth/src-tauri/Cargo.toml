@@ -16,6 +16,8 @@ serde = { version = "1", features = ["derive"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "cookies"] }
+# The version Tauri uses: only for the type of the environment that windows share.
+webview2-com = "0.39"
 tokio = { version = "1", features = ["macros", "sync", "time"] }
 base64 = "0.23"
 serde_json = "1"

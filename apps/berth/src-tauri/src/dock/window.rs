@@ -4,7 +4,7 @@
 
 use berth_core::layout::MonitorId;
 use berth_shell::WindowHandle;
-use tauri::{AppHandle, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, WebviewUrl, WindowEvent};
 
 use crate::menu::encode;
 use crate::windows::native_handle;
@@ -31,9 +31,7 @@ pub const LABEL_PREFIX: &str = "dock-";
 pub fn create(app: &AppHandle, label: &str, monitor: &MonitorId) -> tauri::Result<WindowHandle> {
     let owner = crate::bar::owner(app)?;
     let url = url(monitor, crate::surface::bench_theme());
-    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
-        .general_autofill_enabled(false)
-        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
+    let window = crate::share::builder(app, label, WebviewUrl::App(url.into()))
         .title("Berth")
         .owner(&owner)?
         .transparent(true)

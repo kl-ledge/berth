@@ -112,6 +112,47 @@ pub fn restores(args: &[String]) -> bool {
     matches!(args, [_, flag] if flag == RESTORE_ARG)
 }
 
+/// Start of the command-line flag that a Berth which starts again after a failure of its
+/// windows gives the new one ([`Windows::to_arg`]).
+const WINDOWS_ARG: &str = "--windows=";
+
+/// How this start makes its windows (see `share`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Windows {
+    /// They share a renderer, which failed `failures` times just before.
+    Shared {
+        /// The close failures of the Berth before this one.
+        failures: usize,
+    },
+    /// Each has its own.
+    Separate {
+        /// The same, for the browser.
+        failures: usize,
+    },
+}
+
+impl Windows {
+    /// The flag that says it to a new Berth, read by [`windows`].
+    pub fn to_arg(self) -> String {
+        match self {
+            Self::Shared { failures } => format!("{WINDOWS_ARG}{failures}"),
+            Self::Separate { failures } => format!("{WINDOWS_ARG}apart-{failures}"),
+        }
+    }
+}
+
+/// How the command line asks for the windows; shared when it says nothing it can read.
+pub fn windows(args: &[String]) -> Windows {
+    let asked = args.iter().find_map(|arg| arg.strip_prefix(WINDOWS_ARG));
+    // A few at most: more would be a flag written by hand.
+    let count = |n: &str| n.parse().unwrap_or(0).min(9);
+    match asked.map(|asked| (asked, asked.strip_prefix("apart-"))) {
+        Some((_, Some(n))) => Windows::Separate { failures: count(n) },
+        Some((n, None)) => Windows::Shared { failures: count(n) },
+        None => Windows::Shared { failures: 0 },
+    }
+}
+
 /// The settings page to open at start with `tiles` tiles placed: with none, the
 /// widget gallery, so that a desktop emptied by hand can be filled again.
 pub fn settings_at_start(tiles: usize) -> Option<SettingsPage> {
@@ -154,6 +195,19 @@ mod tests {
                 created: 134_000_000_000_000_000
             })
         );
+    }
+
+    #[test]
+    fn a_new_berth_reads_how_to_make_its_windows() {
+        for asked in [
+            Windows::Shared { failures: 2 },
+            Windows::Separate { failures: 1 },
+        ] {
+            assert_eq!(windows(&args(&["berth.exe", &asked.to_arg()])), asked);
+        }
+        for line in [&["berth.exe"][..], &["berth.exe", "--windows=x"]] {
+            assert_eq!(windows(&args(line)), Windows::Shared { failures: 0 });
+        }
     }
 
     #[test]

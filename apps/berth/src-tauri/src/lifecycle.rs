@@ -174,6 +174,18 @@ pub fn exit(app: &tauri::AppHandle) {
     app.exit(0);
 }
 
+/// Exits as [`exit`] does and starts Berth again with the flag `arg`.
+pub fn start_again(app: &tauri::AppHandle, arg: &str) {
+    // First: the new one waits for the end of this exit.
+    announce_exit(&app.config().identifier);
+    let started = std::env::current_exe()
+        .and_then(|berth| berth_shell::spawn(std::process::Command::new(berth).arg(arg)));
+    if let Err(e) = started {
+        log::line(&format!("quit: Berth not started again: {e}"));
+    }
+    app.exit(0);
+}
+
 /// At start, before the single-instance lock: waits for a Berth under `identifier` that
 /// announced its exit to end, so that a quick relaunch is not handed to it and lost.
 pub fn wait_for_previous_exit(identifier: &str) {

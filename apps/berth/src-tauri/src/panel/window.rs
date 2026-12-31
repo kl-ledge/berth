@@ -3,7 +3,7 @@
 //!
 //! Only builds the window and answers its events; [`super`] decides what it shows.
 
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WindowEvent};
 
 use super::opening::PanelOpening;
 use super::LABEL;
@@ -24,9 +24,7 @@ use crate::menu::encode;
 /// When Tauri cannot create the window.
 pub fn create(app: &AppHandle, opening: &PanelOpening) -> tauri::Result<WebviewWindow> {
     let url = WebviewUrl::App(url(opening, crate::surface::bench_theme()).into());
-    let window = WebviewWindowBuilder::new(app, LABEL, url)
-        .general_autofill_enabled(false)
-        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
+    let window = crate::share::builder(app, LABEL, url)
         .title("Berth")
         .transparent(true)
         .decorations(false)

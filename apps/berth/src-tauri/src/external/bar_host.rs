@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use berth_core::core::BarError;
 use berth_core::layout::WidgetKind;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WindowEvent};
 
 use crate::app::{publish_snapshot_later, Shared};
 use crate::external::program::Programs;
@@ -68,9 +68,7 @@ pub fn follow(app: &AppHandle) {
 fn create(app: &AppHandle, number: u32) -> tauri::Result<()> {
     let owner = crate::bar::owner(app)?;
     let url = WebviewUrl::App("index.html?view=bar-host".into());
-    let window = WebviewWindowBuilder::new(app, LABEL, url)
-        .general_autofill_enabled(false)
-        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
+    let window = crate::share::builder(app, LABEL, url)
         .title("Berth")
         .owner(&owner)?
         .decorations(false)
@@ -92,7 +90,7 @@ fn create(app: &AppHandle, number: u32) -> tauri::Result<()> {
     berth_shell::set_no_activate(native_handle(&window)?, true);
     let app = app.clone();
     window.with_webview(move |view| {
-        let gone = move || {
+        let gone = move |_| {
             // Not in WebView2's own call, which the window's end would pull away.
             after(&app, PREFIX, Duration::ZERO, move |app| {
                 failed(app, number, "its page died");

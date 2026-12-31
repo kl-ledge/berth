@@ -1,7 +1,7 @@
 //! Creates the gallery window: hidden, without a frame, above the other windows, like the
 //! menu's (`menu.rs`), and dressed by the popups' glass.
 
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WindowEvent};
 
 use super::LABEL;
 
@@ -9,9 +9,7 @@ use super::LABEL;
 /// focus, the gallery leaves and that program keeps the foreground.
 pub(super) fn create(app: &AppHandle, count: u32) -> tauri::Result<WebviewWindow> {
     let url = WebviewUrl::App(url(count, crate::surface::bench_theme()).into());
-    let window = WebviewWindowBuilder::new(app, LABEL, url)
-        .general_autofill_enabled(false)
-        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
+    let window = crate::share::builder_apart(app, LABEL, url)
         .title("Berth")
         .transparent(true)
         .decorations(false)

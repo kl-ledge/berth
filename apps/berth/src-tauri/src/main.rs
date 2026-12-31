@@ -46,6 +46,7 @@ mod popup;
 mod preview;
 mod publish;
 mod search;
+mod share;
 mod sources;
 mod startup;
 mod status;
@@ -82,6 +83,7 @@ fn main() {
             tauri::async_runtime::spawn(async move { windows::open_settings_later(&app, None) });
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(share::plugin())
         .register_asynchronous_uri_scheme_protocol(
             external::serve::SCHEME,
             |ctx, request, responder| external::answer(ctx.app_handle(), &request, responder),

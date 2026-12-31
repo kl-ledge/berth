@@ -23,6 +23,14 @@ pub fn some_in(page: &str, frames: &[Vec<String>]) -> bool {
     frames.iter().any(top)
 }
 
+/// Whether the process of `frames`, given as to [`only_of`], runs the page at `page` itself, and
+/// not only a frame of it.
+pub fn runs(page: &str, frames: &[Vec<String>]) -> bool {
+    frames
+        .iter()
+        .any(|frame| matches!(&frame[..], [source] if source == page))
+}
+
 /// Whether the address `source` is at `origin` (scheme and host, without a final slash).
 fn is_at(origin: &str, source: &str) -> bool {
     source
@@ -51,6 +59,13 @@ mod tests {
 
     fn frame(sources: &[&str]) -> Vec<String> {
         sources.iter().map(|&source| source.to_owned()).collect()
+    }
+
+    #[test]
+    fn a_page_runs_in_its_own_process_not_in_its_views() {
+        assert!(runs(TILE, &[frame(&[VIEW]), frame(&[TILE])]));
+        assert!(!runs(TILE, &[frame(&[VIEW, TILE])]));
+        assert!(!runs(TILE, &[]));
     }
 
     #[test]

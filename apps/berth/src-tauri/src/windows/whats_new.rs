@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::convert::Infallible;
 
 use berth_core::whats_new::WhatsNewView;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WindowEvent};
 
 use crate::surface;
 
@@ -173,9 +173,7 @@ fn navigate(window: &WebviewWindow, path: &str) -> Result<(), String> {
 fn create_whats_new(app: &AppHandle, path: &str) -> tauri::Result<()> {
     let (work_width, work_height) = primary_work_size();
     let (width, height) = whats_new_size(work_width, work_height);
-    let window = WebviewWindowBuilder::new(app, WHATS_NEW_LABEL, WebviewUrl::App(path.into()))
-        .general_autofill_enabled(false)
-        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
+    let window = crate::share::builder_apart(app, WHATS_NEW_LABEL, WebviewUrl::App(path.into()))
         .title("Quoi de neuf dans Berth")
         .inner_size(width, height)
         .decorations(false)

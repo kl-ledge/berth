@@ -7,6 +7,8 @@
 
 use std::time::{Duration, Instant};
 
+pub mod tickets;
+
 /// How long the reports of one failure may take to come, its repair included.
 const SAME_FAILURE: Duration = Duration::from_secs(3);
 
@@ -47,6 +49,31 @@ pub enum Repair {
     Separate,
 }
 
+/// The close failures, oldest first.
+#[derive(Debug, Default)]
+struct Failures(Vec<Instant>);
+
+impl Failures {
+    /// One more at `now`: whether they are too many.
+    fn add(&mut self, now: Instant) -> bool {
+        self.0
+            .retain(|one| now.saturating_duration_since(*one) < CLOSE);
+        self.0.push(now);
+        self.0.len() >= TOO_MANY
+    }
+}
+
+/// A page with a renderer of its own, which is loaded again when it fails.
+#[derive(Debug, Default)]
+pub struct Lone(Failures);
+
+impl Lone {
+    /// Its page failed at `now`: whether to load it again, or to leave one that only fails.
+    pub fn failed(&mut self, now: Instant) -> bool {
+        !self.0.add(now)
+    }
+}
+
 /// The life of the shared renderer.
 #[derive(Debug)]
 pub struct Renderer {
@@ -56,8 +83,7 @@ pub struct Renderer {
     /// When it last gave a sign of life.
     heard: Instant,
     ticked: Instant,
-    /// The close failures, oldest first.
-    failures: Vec<Instant>,
+    failures: Failures,
     /// Whether the last failure took the browser too.
     browser_gone: bool,
 }
@@ -71,9 +97,29 @@ impl Renderer {
             loading: Some(now),
             heard: now,
             ticked: now,
-            failures: Vec::new(),
+            failures: Failures::default(),
             browser_gone: false,
         }
+    }
+
+    /// As [`Renderer::new`], for a Berth that started again after `failures` close failures.
+    #[must_use]
+    pub fn resumed(failures: usize, now: Instant) -> Self {
+        Self {
+            failures: Failures(vec![now; failures]),
+            ..Self::new(now)
+        }
+    }
+
+    /// How many close failures there were, as of the last one.
+    #[must_use]
+    pub fn failures(&self) -> usize {
+        self.failures.0.len()
+    }
+
+    /// No renderer is shared, from now on.
+    pub fn give_up(&mut self) {
+        self.separate();
     }
 
     /// Whether the windows share it.
@@ -96,9 +142,9 @@ impl Renderer {
     /// A window says that the process of its page ended, or the `whole_browser`.
     pub fn failed(&mut self, whole_browser: bool, now: Instant) -> Repair {
         if self.sharing == Sharing::Separate {
-            return Repair::Nothing;
+            return self.failed_apart(whole_browser, now);
         }
-        let last = self.failures.last();
+        let last = self.failures.0.last();
         if last.is_some_and(|last| now.saturating_duration_since(*last) < SAME_FAILURE) {
             // The browser took its pages with it, and only now says so: reloading is no use.
             if whole_browser && !std::mem::replace(&mut self.browser_gone, true) {
@@ -107,18 +153,29 @@ impl Renderer {
             }
             return Repair::Nothing;
         }
-        self.failures
-            .retain(|one| now.saturating_duration_since(*one) < CLOSE);
-        self.failures.push(now);
+        let too_many = self.failures.add(now);
         self.browser_gone = whole_browser;
         self.loading = Some(now);
-        if self.failures.len() >= TOO_MANY {
+        if too_many {
             return self.separate();
         }
         if whole_browser {
             Repair::Rebuild
         } else {
             Repair::Reload
+        }
+    }
+
+    /// As [`Renderer::failed`] with nothing shared: only the browser is everybody's, and one
+    /// that keeps ending is left so.
+    fn failed_apart(&mut self, whole_browser: bool, now: Instant) -> Repair {
+        if !whole_browser || std::mem::replace(&mut self.browser_gone, true) {
+            return Repair::Nothing;
+        }
+        if self.failures.add(now) {
+            Repair::Nothing
+        } else {
+            Repair::Rebuild
         }
     }
 
@@ -144,6 +201,7 @@ impl Renderer {
     fn separate(&mut self) -> Repair {
         self.sharing = Sharing::Separate;
         self.loading = None;
+        self.browser_gone = false;
         Repair::Separate
     }
 }
@@ -295,5 +353,50 @@ mod tests {
         assert_eq!(r.tick(at(now, 4000)), Repair::Nothing);
         assert_eq!(run(&mut r, now, 4001, 4009, false), []);
         assert_eq!(r.tick(at(now, 4010)), Repair::Separate);
+    }
+
+    #[test]
+    fn failures_before_a_new_start_still_count() {
+        let now = Instant::now();
+        let mut r = Renderer::resumed(2, now);
+        assert_eq!(r.failures(), 2);
+        r.loaded(now);
+        assert_eq!(r.failed(true, at(now, 100)), Repair::Separate);
+
+        let mut r = Renderer::resumed(2, now);
+        r.loaded(now);
+        assert_eq!(r.failed(true, at(now, 130)), Repair::Rebuild, "long after");
+        assert_eq!(r.failures(), 1);
+    }
+
+    #[test]
+    fn separate_windows_come_back_from_a_dead_browser_but_not_for_ever() {
+        let now = Instant::now();
+        for (before, repair) in [
+            (0, Repair::Rebuild),
+            (1, Repair::Rebuild),
+            (2, Repair::Nothing),
+        ] {
+            let mut r = Renderer::resumed(before, now);
+            r.give_up();
+            assert_eq!(r.failed(false, now), Repair::Nothing, "not shared");
+            assert_eq!(r.failed(true, at(now, 5)), repair, "after {before}");
+            assert_eq!(
+                r.failed(true, at(now, 5)),
+                Repair::Nothing,
+                "said by another"
+            );
+            assert_eq!(r.sharing(), Sharing::Separate);
+        }
+    }
+
+    #[test]
+    fn a_lone_page_is_brought_back_twice() {
+        let now = Instant::now();
+        let mut page = Lone::default();
+        assert!(page.failed(now));
+        assert!(page.failed(at(now, 10)));
+        assert!(!page.failed(at(now, 20)), "it only fails");
+        assert!(page.failed(at(now, 200)), "another day");
     }
 }

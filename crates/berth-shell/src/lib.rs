@@ -295,11 +295,11 @@ pub use wallpaper::wallpaper_png;
 #[cfg(windows)]
 pub use web_link::{open_web_link, WebLink};
 #[cfg(windows)]
-pub use webview_failure::on_page_gone;
+pub use webview_failure::{hide_error_page, on_page_gone, Gone};
 #[cfg(windows)]
 pub use webview_memory::set_low_memory;
 #[cfg(windows)]
-pub use webview_process::{stop_frame_process, Stopped};
+pub use webview_process::{stop_frame_process, stop_page_process, Stopped};
 #[cfg(windows)]
 pub use webview_scale::redetect_scale;
 #[cfg(windows)]
