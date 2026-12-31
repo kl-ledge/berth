@@ -47,6 +47,12 @@
     0 14px 34px -12px color-mix(in srgb, rgba(0, 0, 0, 0.75) var(--keep), transparent);
 }
 
+/* The bar editor's chips are cards on the bar. A dragged one passes over the others, so it keeps
+   its card, as in bare.css. */
+:is(:root, .berth-fade)[data-fade] .berth-chip:not([data-dragging]) {
+  background: color-mix(in srgb, var(--at-card) var(--keep), transparent);
+}
+
 /* Chromium's own sheet takes the shadow off buttons. The dock's keep it off, as in bare.css. */
 :is(:root, .berth-fade)[data-fade] :is(.berth-bar, .berth-tile) button {
   text-shadow: inherit;
