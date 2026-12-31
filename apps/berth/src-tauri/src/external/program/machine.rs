@@ -204,14 +204,33 @@ impl One {
         self.renew_again = Some(now + RETRY);
     }
 
-    /// Has `world` keep what [`One::renewed`] gives.
-    fn renew(&mut self, world: &impl World, kind: &WidgetKind, last: bool) {
+    /// Has `world` keep what [`One::renewed`] gives; `false` when Windows refuses some of it.
+    fn renew(&mut self, world: &impl World, kind: &WidgetKind, last: bool) -> bool {
         let now = Instant::now();
+        let mut kept = true;
         for one in self.renewed(now, last) {
             if let Some(refused) = world.renew(kind, one) {
                 self.put_back(refused, now);
+                kept = false;
             }
         }
+        kept
+    }
+
+    /// The secrets that `world` keeps, as [`Machine::told_secrets`] gives them.
+    fn tell_secrets(&mut self, world: &impl World, kind: &WidgetKind) -> Option<Secrets> {
+        // What Windows has is no longer good while it refuses a newer one.
+        let kept = self.renew(world, kind, true);
+        let told = kept.then(|| world.secrets(kind, &self.secrets)).flatten();
+        let Some(told) = told else {
+            (self.stale, self.retry) = (true, Some(Instant::now() + RETRY));
+            return None;
+        };
+        let mut hidden = locked(&self.talk.hidden);
+        let secrets = told.secrets.values();
+        secrets.for_each(|secret| hidden.add(secret.expose()));
+        locked(&self.talk.accounts).told(told.numbers);
+        Some(told.secrets)
     }
 
     /// Whether the program is to be told its settings and secrets again at `now`.
@@ -459,17 +478,7 @@ impl<W: World> Machine<W> {
         if !one.allowed || !one.listens() {
             return Some(Secrets::new());
         }
-        // It would be told one that is no longer good.
-        one.renew(&self.world, kind, true);
-        let Some(told) = self.world.secrets(kind, &one.secrets) else {
-            (one.stale, one.retry) = (true, Some(Instant::now() + RETRY));
-            return None;
-        };
-        let mut hidden = locked(&one.talk.hidden);
-        let secrets = told.secrets.values();
-        secrets.for_each(|secret| hidden.add(secret.expose()));
-        locked(&one.talk.accounts).told(told.numbers);
-        Some(told.secrets)
+        one.tell_secrets(&self.world, kind)
     }
 
     /// Asks the program of `kind` what `line` says, on behalf of `asker`. A sign-in, with its

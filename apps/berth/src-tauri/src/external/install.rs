@@ -184,7 +184,8 @@ fn stage(
 ///
 /// # Errors
 ///
-/// The French line shown; nothing changed, and the archive has to be chosen again.
+/// The French line shown; the widget did not change, though it may be asked about again, and
+/// the archive has to be chosen again.
 pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
     let one = take(token).ok_or("Ce fichier n’est plus disponible. Choisissez-le à nouveau.")?;
     // Until the new folder is there and was looked at.
@@ -201,9 +202,12 @@ pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
             // Before the new folder is there: it never has what another widget was allowed.
             forbid(app, std::slice::from_ref(&one.id));
         }
-        let swapped = folders::install(&root, &one.id, &one.folder, one.replaces);
+        let swapped = folders::install(&root, &one.id, &one.folder, one.replaces, || {
+            app::change_on_disk(app, |core| core.ask_external_again(&one.id))
+                .map_err(|e| Problem::Unsaved(e.to_string()))
+        });
         if swapped.is_ok() {
-            // Before anyone looks at the new folder, even in the same version.
+            // Once more: the person may have answered for the former folder meanwhile.
             app::change(app, |core| {
                 core.ask_external_again(&one.id);
                 true
@@ -228,15 +232,13 @@ pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
 
 /// Withdraws the agreements given to `widgets`, if any, and deletes their secrets.
 pub(super) fn forbid(app: &AppHandle, widgets: &[WidgetKind]) {
-    if widgets.is_empty() {
-        return;
-    }
-    app::change(app, |core| {
-        widgets.iter().for_each(|kind| core.forbid_external(kind));
-        true
-    });
     for kind in widgets {
-        secrets::erase(app, kind);
+        secrets::erase(app, kind, || {
+            app::change(app, |core| {
+                core.forbid_external(kind);
+                true
+            })
+        });
     }
 }
 
@@ -260,11 +262,12 @@ pub fn uninstall(app: &AppHandle, id: &str) -> Result<(), String> {
         |kind| app.state::<Shared>().lock().installed(kind).is_some(),
         || rescan(app),
         |kind| {
-            app::change(app, |core| {
-                core.forget_external(kind);
-                true
+            erased = secrets::erase(app, kind, || {
+                app::change(app, |core| {
+                    core.forget_external(kind);
+                    true
+                })
             });
-            erased = secrets::erase(app, kind);
             program::delete_kept(kind);
         },
     )
