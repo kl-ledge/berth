@@ -5,7 +5,7 @@
 
 $barPage = 'view=bar&'
 $hostPage = 'view=bar-host'
-$barChecks = 'bar-line', 'bar-setting', 'bar-no-webrtc', 'control-bar-webrtc'
+$barChecks = 'bar-line', 'bar-setting', 'bar-no-webrtc', 'control-bar-webrtc', 'bar-focus', 'control-bar-focus'
 $barChecks += 'control-bar-hang-burns', 'bar-hang-gone', 'bar-hang-stopped', 'bar-hang-others', 'bar-hang-clock', 'bar-hang-menus', 'bar-hang-log', 'bar-hang-reload'
 $barChecks += 'bar-html', 'bar-large', 'control-bar-flood', 'bar-flood-memory', 'bar-flood-answers', 'bar-flood-log', 'bar-flood-over'
 $barChecks += 'bar-again', 'bar-again-log', 'bar-page-killed', 'bar-page-log', 'bar-empty'
@@ -66,6 +66,23 @@ function Opens($button, $text) {
   $shown -and $said
 }
 
+# Types in the search of the settings while the hidden view asks for the focus without end: neither the
+# keys nor the window in front may change hands. The view's calls are counted, or this proves nothing.
+function Type-Against-Bar {
+  $view = View-Of hostile; $before = [string](Eval $settings "$search.value"); Click-Search
+  [void](Eval $view 'globalThis.asked = 0; const real = window.focus.bind(window); window.focus = () => { asked += 1; real(); }; hostile.grab(); 0')
+  $front = 0; $steps = 0
+  foreach ($round in 1, 2) {
+    foreach ($key in 0x41, 0x42, 0x43) {
+      Key @($key); Start-Sleep -Milliseconds 500; $steps++
+      if ([W]::GetForegroundWindow() -eq (Handle-Of (Settings-Window))) { $front++ }
+    }
+  }
+  $held = [string](Eval $settings "$search.value"); $heard = [string](Eval $view "hostile.focus.keys.join('')"); $asked = [int](Eval $view 'asked'); Shot '7-focus'
+  Check 'bar-focus' ($held -ceq "${before}abcabc" -and $heard -eq '' -and $front -eq $steps) "the field held '$before', then '$held'; the view heard '$heard', believes it had the focus: $(Eval $view 'hostile.focus.had'); the settings were in front $front of $steps times"
+  Check 'control-bar-focus' ($asked -ge 3) "the view asked $asked times"
+}
+
 # --- without a tile
 
 function Phase-Bar {
@@ -75,6 +92,7 @@ function Phase-Bar {
   $rtc = Eval (View-Of calm) 'typeof window.RTCPeerConnection'; $own = Eval $hostPage 'typeof window.RTCPeerConnection'
   Check 'bar-no-webrtc' ($rtc -eq 'undefined') "in the view: $rtc"
   Check 'control-bar-webrtc' ($own -eq 'function') "in the page around: $own"
+  Type-Against-Bar
 
   # Its `bar` never returns.
   $lines = (Log-Lines 'hostile is stuck in the bar').Count
