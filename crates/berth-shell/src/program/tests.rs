@@ -265,3 +265,58 @@ fn a_launcher_is_looked_for_in_whole_folders_only() {
 fn powershell_is_windows_own() {
     assert!(powershell().is_absolute() && powershell().is_file());
 }
+
+#[test]
+fn what_a_program_leaves_behind_ends_with_it() {
+    // `start /b` gives the child the same output, which would otherwise stay open for a minute.
+    let shell = system_dir().join("cmd.exe");
+    let args = [
+        "/d",
+        "/c",
+        "start",
+        "/b",
+        "ping.exe",
+        "-n",
+        "60",
+        "127.0.0.1",
+    ];
+    let args = args.map(OsString::from);
+    let (program, mut pipes) = Program::start(&shell, &args, &std::env::temp_dir()).unwrap();
+    let begun = Instant::now();
+    assert_eq!(program.wait(PATIENCE).unwrap(), Some(0));
+    let mut rest = Vec::new();
+    pipes.output.read_to_end(&mut rest).unwrap();
+    assert!(begun.elapsed() < PATIENCE, "the output stayed open");
+}
+
+#[test]
+fn another_child_of_berth_does_not_keep_a_pipe_open() {
+    let sort = system_dir().join("sort.exe");
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let others = scope.spawn(|| {
+            let mut others = Vec::new();
+            while !stop.load(std::sync::atomic::Ordering::Relaxed) && others.len() < 40 {
+                let mut other = Command::new(system_dir().join("ping.exe"));
+                other.args(["-n", "60", "127.0.0.1"]).stdout(Stdio::null());
+                others.push(crate::spawn::spawn(&mut other).unwrap());
+            }
+            others
+        });
+        let mut codes = Vec::new();
+        for _ in 0..20 {
+            let (program, pipes) = Program::start(&sort, &[], &std::env::temp_dir()).unwrap();
+            // Its end of input is only seen when no other process holds this pipe.
+            drop(pipes.input);
+            codes.push(program.wait(PATIENCE));
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        for mut other in others.join().unwrap() {
+            other.kill().unwrap();
+            other.wait().unwrap();
+        }
+        for code in codes {
+            assert_eq!(code.unwrap(), Some(0));
+        }
+    });
+}

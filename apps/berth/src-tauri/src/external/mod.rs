@@ -84,7 +84,8 @@ fn watch_folders(app: &AppHandle) {
 /// never call it on the main thread, nor with the core lock held.
 pub fn rescan(app: &AppHandle) {
     let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
-    let scan = scan::scan(&berth_shell::widgets_dir());
+    let root = berth_shell::widgets_dir();
+    let scan = scan::scan(&root);
     for line in last.follow(&scan) {
         crate::log::line(&line);
     }
@@ -92,6 +93,10 @@ pub fn rescan(app: &AppHandle) {
     if changed {
         publish_snapshot_later(app);
     }
+    // Another widget that takes the name of one that left does not get its agreement.
+    let mut gone = app.state::<Shared>().lock().external_agreements();
+    gone.retain(|kind| folders::is_gone(&root, kind));
+    install::forbid(app, &gone);
 }
 
 /// Answers a frame's request off the main thread, where WebView2 asks: a file may be large.

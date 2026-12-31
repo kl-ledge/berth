@@ -386,3 +386,25 @@ fn a_widget_whose_id_ends_like_another_keeps_its_old_folder_to_itself() {
     assert_eq!(view(&root, "a-bc"), "a-bc");
     assert_eq!(view(&root, "bc"), "bc");
 }
+
+#[test]
+fn a_widget_is_gone_only_when_its_folder_is_really_absent() {
+    let base = tempfile::tempdir().unwrap();
+    let root = base.path().join("widgets");
+    // No widgets folder at all, in a folder that is there.
+    assert!(is_gone(&root, &kind("alpha")));
+    fs::create_dir_all(root.join("alpha")).unwrap();
+    assert!(!is_gone(&root, &kind("alpha")), "without a manifest");
+    assert!(is_gone(&root, &kind("beta")));
+    // The drive or the profile is not there: nothing is known.
+    let away = base.path().join("absent").join("widgets");
+    assert!(!is_gone(&away, &kind("alpha")));
+}
+
+#[test]
+fn an_agreement_stays_for_a_widget_replaced_and_not_for_a_new_one() {
+    let base = tempfile::tempdir().unwrap();
+    fs::create_dir(base.path().join("alpha")).unwrap();
+    assert!(agreement_stays(base.path(), &kind("alpha")));
+    assert!(!agreement_stays(base.path(), &kind("beta")));
+}

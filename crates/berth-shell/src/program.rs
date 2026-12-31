@@ -19,7 +19,10 @@ use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
     SetHandleInformation, HANDLE, HANDLE_FLAG_INHERIT, WAIT_FAILED, WAIT_OBJECT_0,
 };
-use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
+use windows::Win32::Security::{
+    GetTokenInformation, TokenElevationType, TokenElevationTypeFull, TOKEN_ELEVATION_TYPE,
+    TOKEN_QUERY,
+};
 use windows::Win32::System::JobObjects::{
     CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
     TerminateJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
@@ -34,6 +37,8 @@ use windows::Win32::System::Threading::{
     LPPROC_THREAD_ATTRIBUTE_LIST, PROCESS_INFORMATION, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
     PROC_THREAD_ATTRIBUTE_JOB_LIST, STARTF_USESTDHANDLES, STARTUPINFOEXW,
 };
+
+use crate::spawn::launching;
 
 mod command_line;
 
@@ -74,6 +79,8 @@ impl Program {
         line.push(0);
 
         let job = new_job()?;
+        // Until the ends that can be inherited are closed: no other child of Berth gets them.
+        let launching = launching();
         let input = pipe(End::Read)?;
         let output = pipe(End::Write)?;
         let errors = pipe(End::Write)?;
@@ -123,12 +130,14 @@ impl Program {
             output: output.own.into(),
             errors: errors.own.into(),
         };
-        // The child's ends close here: its pipes end when it does.
+        // The child holds the only others now: its pipes end when it does.
+        drop((input.child, output.child, errors.child));
+        drop(launching);
         Ok((Self { process, job }, pipes))
     }
 
-    /// Waits for the program itself to end, `limit` at most. What it started may still run,
-    /// until `self` is dropped.
+    /// Waits for the program itself to end, `limit` at most, then ends what it left behind:
+    /// its pipes would stay open with it.
     ///
     /// # Errors
     /// When Windows cannot wait or tell the exit code.
@@ -150,6 +159,7 @@ impl Program {
         let mut code = 0;
         // SAFETY: a live handle and a valid out-pointer.
         unsafe { GetExitCodeProcess(handle(&self.process), &raw mut code)? };
+        self.kill()?;
         Ok(Some(code))
     }
 
@@ -299,7 +309,9 @@ fn system_dir() -> PathBuf {
     }
 }
 
-/// Whether Berth runs as administrator, which every program it starts then would too.
+/// Whether Berth was started as administrator on purpose, which every program it starts then
+/// would be too. Not so where UAC is off: there is no other way to run then.
+/// Source: <https://learn.microsoft.com/windows/win32/api/winnt/ne-winnt-token_elevation_type>
 ///
 /// # Errors
 /// When Windows does not say.
@@ -311,19 +323,19 @@ pub fn is_elevated() -> io::Result<bool> {
         OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token)?;
         OwnedHandle::from_raw_handle(token.0)
     };
-    let mut elevation = TOKEN_ELEVATION::default();
+    let mut elevation = TOKEN_ELEVATION_TYPE::default();
     let mut written = 0;
     // SAFETY: `elevation` is the structure of this class, writable for the length given.
     unsafe {
         GetTokenInformation(
             handle(&token),
-            TokenElevation,
+            TokenElevationType,
             Some((&raw mut elevation).cast()),
-            size_u32::<TOKEN_ELEVATION>(),
+            size_u32::<TOKEN_ELEVATION_TYPE>(),
             &raw mut written,
         )?;
     }
-    Ok(elevation.TokenIsElevated != 0)
+    Ok(elevation == TokenElevationTypeFull)
 }
 
 fn handle(owned: &OwnedHandle) -> HANDLE {

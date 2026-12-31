@@ -3,7 +3,14 @@ use serde_json::json;
 use super::*;
 
 fn data(value: Value) -> Line {
-    Line::Message(FromProgram::Data(value))
+    Line::Message(FromProgram::Data(Unlogged::of(value)))
+}
+
+impl<T> Unlogged<T> {
+    /// One of no known size; two are compared by what they hold.
+    fn of(inner: T) -> Self {
+        Self { inner, bytes: 0 }
+    }
 }
 
 fn read(bytes: &[u8]) -> Vec<Line> {
@@ -29,7 +36,10 @@ fn line_ends_blank_lines_and_the_mark_of_utf_8_are_accepted() {
 
 #[test]
 fn a_reply_holds_a_result_or_an_error() {
-    let reply = |result| Line::Message(FromProgram::Reply { id: 7, result });
+    let reply = |result: Result<Value, String>| {
+        let result = result.map(Unlogged::of).map_err(Unlogged::of);
+        Line::Message(FromProgram::Reply { id: 7, result })
+    };
     for (line, expected) in [
         (r#"{"type":"reply","id":7,"result":[1]}"#, Ok(json!([1]))),
         // What `JSON.stringify` makes of an undefined result.
@@ -109,9 +119,29 @@ fn berth_writes_one_line_per_message() {
         json!({ "type": "settings", "settings": { "titre": "a\nb" } }),
         json!({ "type": "action", "id": 7, "name": "image", "payload": { "n": 1 }, "from": "tile" }),
     ];
-    for (line, expected) in sent.iter().zip(expected) {
+    for (line, expected) in sent.into_iter().zip(expected) {
+        let line = line.into_inner();
         assert_eq!(line.matches('\n').count(), 1);
         let line = line.strip_suffix('\n').unwrap();
         assert_eq!(serde_json::from_str::<Value>(line).unwrap(), expected);
     }
+}
+
+#[test]
+fn a_log_of_what_was_said_only_tells_sizes() {
+    let settings = Values::from([("cle".to_owned(), json!("s3cret"))]);
+    let sent = super::settings(&settings);
+    let bytes = sent.clone().into_inner().len();
+    assert_eq!(format!("{sent:?}"), format!("({bytes} bytes)"));
+    let said = [
+        r#"{"type":"data","data":{"a":"s3cret"}}"#,
+        r#"{"type":"reply","id":7,"result":"s3cret"}"#,
+        r#"{"type":"reply","id":7,"error":"s3cret"}"#,
+    ]
+    .map(|line| read(format!("{line}\n").as_bytes()));
+    for lines in &said {
+        assert!(matches!(lines[..], [Line::Message(_)]));
+    }
+    let logged = format!("{:?} {said:?}", start(&settings, "C:"));
+    assert!(!logged.contains("s3cret"), "{logged}");
 }

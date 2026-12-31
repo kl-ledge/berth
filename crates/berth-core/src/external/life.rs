@@ -30,7 +30,8 @@ const GOOD_RUN: Duration = Duration::from_secs(60);
 /// Shown after [`MAX_FAILURES`].
 const GAVE_UP: &str = "Le programme de ce widget s’est arrêté.";
 
-/// What happened.
+/// What happened. The events of a program carry the number of its start: one of a former start
+/// is dropped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
     /// A tile of the widget is on a screen.
@@ -44,13 +45,14 @@ pub enum Event {
     /// The widget's folder changed.
     FilesChanged,
     /// The program asked for runs.
-    Started,
+    Started(u64),
     /// It wrote a line that was understood.
-    Heard,
+    Heard(u64),
     /// It is gone.
-    Exited,
-    /// It cannot be started; the line says why, in French.
-    FailedToStart(String),
+    Exited(u64),
+    /// It cannot be started, or ended for a reason that another try would not change; the line
+    /// says why, in French. Nothing of it runs any more.
+    FailedToStart(u64, String),
     /// The person asked to start it again.
     Retry,
     /// Berth quits.
@@ -62,8 +64,9 @@ pub enum Event {
 /// What to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Effect {
-    /// Start the program, then say [`Event::Started`] or [`Event::FailedToStart`].
-    Start,
+    /// Start the program under this number, then say [`Event::Started`] or
+    /// [`Event::FailedToStart`]. The former one is gone.
+    Start(u64),
     /// Close its input, which asks it to end; then say [`Event::Exited`] once it is gone.
     CloseInput,
     /// End it and all it started; then say [`Event::Exited`].
@@ -122,6 +125,8 @@ pub struct Life {
     quitting: bool,
     /// When the last tile left.
     unwanted_since: Option<Instant>,
+    /// The number of the last start.
+    run: u64,
     /// Failures in a row.
     failures: usize,
     published: State,
@@ -132,6 +137,11 @@ impl Life {
     pub fn on(&mut self, event: Event, now: Instant) -> Vec<Effect> {
         let mut effects = Vec::new();
         match event {
+            Event::Started(run)
+            | Event::Heard(run)
+            | Event::Exited(run)
+            | Event::FailedToStart(run, _)
+                if run != self.run => {}
             Event::Wanted => {
                 self.wanted = true;
                 self.unwanted_since = None;
@@ -150,7 +160,7 @@ impl Life {
                 self.forget();
                 effects.extend(self.close(now + GRACE));
             }
-            Event::Started => match self.phase {
+            Event::Started(_) => match self.phase {
                 Phase::Starting => {
                     self.phase = Phase::Running {
                         since: now,
@@ -162,14 +172,14 @@ impl Life {
                 Phase::Closing { kill_at: None } => effects.push(Effect::Kill),
                 _ => {}
             },
-            Event::Heard => {
+            Event::Heard(_) => {
                 if let Phase::Running { heard, .. } = &mut self.phase {
                     *heard = true;
                 }
             }
-            Event::Exited => self.exited(now),
-            Event::FailedToStart(message) => match self.phase {
-                Phase::Starting => self.phase = Phase::Stopped { message },
+            Event::Exited(_) => self.exited(now),
+            Event::FailedToStart(_, message) => match self.phase {
+                Phase::Starting | Phase::Running { .. } => self.phase = Phase::Stopped { message },
                 Phase::Closing { .. } => self.phase = Phase::Off,
                 _ => {}
             },
@@ -183,7 +193,8 @@ impl Life {
         }
         if matches!(self.phase, Phase::Off) && self.may_run() {
             self.phase = Phase::Starting;
-            effects.push(Effect::Start);
+            self.run += 1;
+            effects.push(Effect::Start(self.run));
         }
         let state = self.state();
         if state != self.published {

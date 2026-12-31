@@ -186,6 +186,10 @@ pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
         // its frame before its process is ended.
         let _no_scan = LAST.lock().unwrap_or_else(PoisonError::into_inner);
         let root = berth_shell::widgets_dir();
+        if !folders::agreement_stays(&root, &one.id) {
+            // Before the new folder is there: it never has what another widget was allowed.
+            forbid(app, std::slice::from_ref(&one.id));
+        }
         folders::install(&root, &one.id, &one.folder, one.replaces)
     };
     match swapped {
@@ -201,6 +205,17 @@ pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
             Err(kept(one.id.as_str(), &e))
         }
     }
+}
+
+/// Withdraws the agreements given to `widgets`, if any.
+pub(super) fn forbid(app: &AppHandle, widgets: &[WidgetKind]) {
+    if widgets.is_empty() {
+        return;
+    }
+    app::change(app, |core| {
+        widgets.iter().for_each(|kind| core.forbid_external(kind));
+        true
+    });
 }
 
 /// Drops the archive that waits under `token`: the person does not install it.

@@ -276,6 +276,20 @@ fn is_token(text: &str) -> bool {
     text.len() == 36 && Uuid::parse_str(text).is_ok()
 }
 
+/// Whether the widget `id` has really left `root`: its folder is absent, and the disk that
+/// would hold it answers.
+pub fn is_gone(root: &Path, id: &WidgetKind) -> bool {
+    let answers = |path: &Path| fs::metadata(path).is_ok_and(|meta| meta.is_dir());
+    matches!(is_there(&root.join(id.as_str())), Ok(false))
+        && (answers(root) || root.parent().is_some_and(answers))
+}
+
+/// Whether what the person allowed `id` still holds once an archive installs it. It does in
+/// place of an installed widget, as long as the new one asks nothing more.
+pub fn agreement_stays(root: &Path, id: &WidgetKind) -> bool {
+    !is_gone(root, id)
+}
+
 /// Whether something has the name `path`, a link that leads nowhere included.
 fn is_there(path: &Path) -> io::Result<bool> {
     match fs::symlink_metadata(path) {

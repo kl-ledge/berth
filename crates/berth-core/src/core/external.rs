@@ -89,6 +89,12 @@ impl Core {
         self.settings.external_access.remove(kind.as_str());
     }
 
+    /// The widgets that were given an agreement, those no longer installed included.
+    pub fn external_agreements(&self) -> Vec<WidgetKind> {
+        let ids = self.settings.external_access.keys();
+        ids.filter_map(|id| WidgetKind::parse(id)).collect()
+    }
+
     /// Whether the widget may run as its folder is now: it is installed without error, and
     /// asks nothing or nothing the person did not agree to.
     pub fn is_allowed(&self, kind: &WidgetKind) -> bool {

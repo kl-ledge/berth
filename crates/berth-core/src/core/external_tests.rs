@@ -336,3 +336,15 @@ fn a_widget_that_asks_nothing_is_allowed_and_one_not_there_is_not() {
     let refused = core.allow_external(&kind("alpha"), &nothing);
     assert_eq!(refused, Err(Refusal::BadValue));
 }
+
+#[test]
+fn the_agreements_given_are_listed_even_for_a_widget_that_left() {
+    let mut core = core();
+    let game = kind("jeu");
+    core.set_external(vec![runs("jeu", "a.exe"), runs("autre", "a.exe")]);
+    assert_eq!(core.external_agreements(), []);
+    let seen = core.snapshot().external[0].access.clone().unwrap();
+    core.allow_external(&game, &seen).unwrap();
+    core.set_external(vec![]);
+    assert_eq!(core.external_agreements(), [game]);
+}

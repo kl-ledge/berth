@@ -66,15 +66,16 @@ pub fn spawn_guard() -> io::Result<()> {
     let me = current_process()?;
     let exe = std::env::current_exe()?;
     let spawn = |flags: u32| {
-        Command::new(&exe)
+        let mut guard = Command::new(&exe);
+        guard
             .arg(GUARD_ARG)
             .arg(me.pid.to_string())
             .arg(me.created.to_string())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
-            .creation_flags(flags)
-            .spawn()
+            .creation_flags(flags);
+        crate::spawn::spawn(&mut guard)
     };
     let detached = DETACHED_PROCESS.0 | CREATE_NO_WINDOW.0;
     // A job without JOB_OBJECT_LIMIT_BREAKAWAY_OK refuses the flag with ERROR_ACCESS_DENIED.

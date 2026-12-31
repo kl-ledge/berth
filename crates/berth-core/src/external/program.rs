@@ -18,6 +18,15 @@ pub enum Launcher {
     Python,
 }
 
+impl Launcher {
+    /// The line that says that the launcher itself is missing, when the exit code `code`
+    /// means it: 9009 is what the shell gives for a command it does not find, and what the
+    /// Microsoft Store's stand-in for Python gives.
+    pub fn missing(self, code: u32) -> Option<&'static str> {
+        (self == Self::Python && code == 9009).then_some("Python n’est pas installé sur ce PC.")
+    }
+}
+
 /// A widget's program.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Program {

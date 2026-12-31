@@ -17,17 +17,45 @@ const MAX_DATA: usize = 64 * 1024;
 /// The mark some programs, such as Windows PowerShell, write before UTF-8 text.
 const UTF8_MARK: &[u8] = b"\xEF\xBB\xBF";
 
+/// Something said between Berth and a program. It may hold a secret, so its `Debug` writes
+/// its size only.
+#[derive(Clone)]
+pub struct Unlogged<T> {
+    inner: T,
+    bytes: usize,
+}
+
+impl<T> Unlogged<T> {
+    /// What was said, to use and not to log.
+    pub fn into_inner(self) -> T {
+        self.inner
+    }
+}
+
+/// By what they hold: the same thing may be written in several ways.
+impl<T: PartialEq> PartialEq for Unlogged<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.inner == other.inner
+    }
+}
+
+impl<T> std::fmt::Debug for Unlogged<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "({} bytes)", self.bytes)
+    }
+}
+
 /// What a program says.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FromProgram {
     /// What its views show from now on.
-    Data(Value),
+    Data(Unlogged<Value>),
     /// The answer to an action.
     Reply {
         /// The action's number.
         id: u64,
         /// Its result, or the program's error.
-        result: Result<Value, String>,
+        result: Result<Unlogged<Value>, Unlogged<String>>,
     },
 }
 
@@ -117,34 +145,43 @@ fn parse(text: &[u8]) -> Option<FromProgram> {
     if text.len() > MAX_LINE {
         return None;
     }
+    let bytes = text.len();
     match serde_json::from_slice(text).ok()? {
         Written::Data { .. } if text.len() > MAX_DATA => None,
-        Written::Data { data } => Some(FromProgram::Data(data)),
+        Written::Data { data } => Some(FromProgram::Data(Unlogged { inner: data, bytes })),
         Written::Reply { id, result, error } => Some(FromProgram::Reply {
             id,
-            result: error.map_or(Ok(result), Err),
+            result: match error {
+                Some(inner) => Err(Unlogged { inner, bytes }),
+                None => Ok(Unlogged {
+                    inner: result,
+                    bytes,
+                }),
+            },
         }),
     }
 }
 
 /// The first line a program reads: its settings, and the folder it may keep files in.
-pub fn start(settings: &Values, data_dir: &str) -> String {
+pub fn start(settings: &Values, data_dir: &str) -> Unlogged<String> {
     line(&json!({ "type": "start", "settings": settings, "dataDir": data_dir }))
 }
 
 /// Tells a program that its settings changed.
-pub fn settings(settings: &Values) -> String {
+pub fn settings(settings: &Values) -> Unlogged<String> {
     line(&json!({ "type": "settings", "settings": settings }))
 }
 
 /// Asks a program for something, on behalf of a tile. It replies with the same `id`.
-pub fn action(id: u64, name: &str, payload: &Value) -> String {
+pub fn action(id: u64, name: &str, payload: &Value) -> Unlogged<String> {
     line(&json!({ "type": "action", "id": id, "name": name, "payload": payload, "from": "tile" }))
 }
 
 /// `message` on one line: JSON escapes the line ends of its texts.
-fn line(message: &Value) -> String {
-    format!("{message}\n")
+fn line(message: &Value) -> Unlogged<String> {
+    let inner = format!("{message}\n");
+    let bytes = inner.len();
+    Unlogged { inner, bytes }
 }
 
 #[cfg(test)]

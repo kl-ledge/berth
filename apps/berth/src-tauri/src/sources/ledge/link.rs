@@ -102,17 +102,16 @@ pub fn probe() -> Result<(), LinkError> {
 /// command fails or prints something that is not a token, [`LinkError::Io`] when it cannot
 /// start or runs past its deadline.
 pub fn read_token() -> Result<String, LinkError> {
-    let mut child = Command::new("wsl.exe")
-        .args(["--exec", "sh", "-c", TOKEN_SCRIPT])
+    let mut wsl = Command::new("wsl.exe");
+    wsl.args(["--exec", "sh", "-c", TOKEN_SCRIPT])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-        .map_err(|e| match e.kind() {
-            io::ErrorKind::NotFound => LinkError::NoWsl,
-            _ => LinkError::Io(e),
-        })?;
+        .creation_flags(CREATE_NO_WINDOW);
+    let mut child = berth_shell::spawn(&mut wsl).map_err(|e| match e.kind() {
+        io::ErrorKind::NotFound => LinkError::NoWsl,
+        _ => LinkError::Io(e),
+    })?;
     let deadline = Instant::now() + TOKEN_TIMEOUT;
     let status = loop {
         match child.try_wait() {
