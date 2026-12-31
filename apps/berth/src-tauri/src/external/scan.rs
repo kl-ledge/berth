@@ -12,6 +12,7 @@ use std::path::Path;
 
 use berth_core::core::Found;
 use berth_core::external::{parse_manifest, Manifest, ManifestError, MANIFEST_MAX_BYTES};
+use berth_core::layout::WidgetKind;
 
 /// The file that makes a folder a widget.
 pub const MANIFEST: &str = "widget.json";
@@ -100,6 +101,12 @@ pub(super) fn read_with(
         }
     }
     Ok(Ok(manifest))
+}
+
+/// The manifest of the widget `id` under `root`, if its folder is there and good.
+pub fn manifest_of(root: &Path, id: &WidgetKind) -> Option<Manifest> {
+    let parse = |bytes: &[u8]| parse_manifest(id.as_str(), bytes);
+    read_with(&root.join(id.as_str()), parse).ok()?.ok()
 }
 
 fn has_file(folder: &Path, name: &str) -> io::Result<bool> {

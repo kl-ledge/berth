@@ -332,6 +332,7 @@
       "allowed": true,
       "allowedBefore": false,
       "replaced": false,
+      "keepsSecrets": false,
       "program": null,
       "values": {
         "day": "2027-02-13",
@@ -368,6 +369,7 @@
       "allowed": false,
       "allowedBefore": false,
       "replaced": false,
+      "keepsSecrets": false,
       "program": null,
       "values": {},
       "given": {},

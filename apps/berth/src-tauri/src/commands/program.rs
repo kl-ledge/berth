@@ -16,7 +16,7 @@ use tauri::{AppHandle, State, WebviewWindow};
 use super::external::blocking;
 use crate::app;
 use crate::external::program::{self, Programs};
-use crate::external::{secrets, stop};
+use crate::external::{secrets, stop, withdraw};
 use crate::windows;
 
 /// Shown in a tile whose widget is gone.
@@ -25,16 +25,13 @@ const NO_WIDGET: &str = "Ce widget n’est plus installé.";
 /// Shown when Windows keeps what an earlier widget of that name left: nothing is allowed.
 const NOT_ALLOWED: &str = "Windows n’a pas supprimé les clés d’un ancien widget du même nom. Celui-ci n’est donc pas autorisé. Réessayez.";
 
-/// Shown when the agreement is withdrawn and the secrets are still there.
-const STILL_KEPT: &str = "L’accord est retiré, mais Windows n’a pas supprimé les clés et les comptes de ce widget. Berth réessaiera à son prochain démarrage.";
-
 /// Why an agreement was not given, or not wholly withdrawn: a code, or the French line shown.
 #[derive(Debug, Serialize)]
 #[serde(untagged)]
 pub enum AccessError {
     /// The core refused.
     Refusal(Refusal),
-    /// Windows refused.
+    /// Windows refused something.
     Line(&'static str),
 }
 
@@ -77,24 +74,21 @@ pub async fn external_allow(
 /// # Errors
 ///
 /// [`Refusal::BadKind`] for an id no installed widget can have, or the French line shown when
-/// Windows does not delete all of them; the agreement is withdrawn all the same.
+/// Windows does not delete all of them, or refuses the settings without the agreement; it is
+/// withdrawn all the same.
 #[tauri::command]
 pub async fn external_forbid(app: AppHandle, widget: String) -> Result<(), AccessError> {
     let kind = kind_of(&widget)?;
-    let erase = move || {
-        secrets::erase(&app, &kind, || {
-            app::change(&app, |core| {
-                core.forbid_external(&kind);
-                true
-            })
-        })
+    let withdraw = move || {
+        let mut saved = false;
+        let erased = secrets::erase(&app, &kind, || {
+            let withdrawn = app::change_on_disk(&app, |core| core.forbid_external(&kind));
+            saved = withdrawn.is_ok();
+        });
+        Ok((erased, saved))
     };
-    let erased = blocking(move || Ok(erase())).await;
-    if erased == Ok(true) {
-        Ok(())
-    } else {
-        Err(AccessError::Line(STILL_KEPT))
-    }
+    let (erased, saved) = blocking(withdraw).await.unwrap_or_default();
+    withdraw::line(erased, saved).map_or(Ok(()), |line| Err(AccessError::Line(line)))
 }
 
 /// Keeps the key `value` for the setting `key` of `widget`, in Windows' Credential Manager.
