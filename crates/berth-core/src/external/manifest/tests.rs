@@ -684,14 +684,28 @@ fn a_program_elsewhere_or_that_hides_its_name_is_refused() {
 
 #[test]
 fn only_python_tells_by_a_code_that_it_is_missing() {
-    let missing = "Python n’est pas installé sur ce PC.";
-    // The shell and the Store's stand-in, then `py.exe` with no Python it can start.
-    for code in [9009, 103, 112] {
-        assert_eq!(Launcher::Python.missing(code), Some(missing), "{code}");
+    let missing = Some("Python n’est pas installé sur ce PC.");
+    let python = |exe: &str, code| Launcher::Python.missing(exe, code, false);
+    for exe in ["py.exe", "PY.EXE"] {
+        assert_eq!((python(exe, 103), python(exe, 112)), (missing, missing));
+        assert_eq!((python(exe, 9009), python(exe, 1)), (None, None));
     }
-    assert_eq!(Launcher::Python.missing(1), None);
+    assert_eq!(python("python.exe", 9009), missing);
+    // A script's own codes.
+    for code in [1, 103, 112] {
+        assert_eq!(python("python.exe", code), None, "{code}");
+    }
     for launcher in [Launcher::Direct, Launcher::PowerShell, Launcher::Node] {
-        assert_eq!(launcher.missing(9009), None);
+        for (exe, code) in [("py.exe", 103), ("python.exe", 9009)] {
+            assert_eq!(launcher.missing(exe, code, false), None);
+        }
+    }
+}
+
+#[test]
+fn a_script_that_spoke_had_its_python() {
+    for (exe, code) in [("py.exe", 103), ("py.exe", 112), ("python.exe", 9009)] {
+        assert_eq!(Launcher::Python.missing(exe, code, true), None, "{exe}");
     }
 }
 

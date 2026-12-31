@@ -208,6 +208,8 @@ pub(super) fn follow(
 pub(super) struct Started {
     program: Arc<Program>,
     launcher: Launcher,
+    /// The name of the file that was started.
+    exe: String,
     readers: [thread::JoinHandle<()>; 2],
 }
 
@@ -220,7 +222,9 @@ impl Started {
         for reader in self.readers {
             let _ = reader.join();
         }
-        self.launcher.missing(code?)
+        // The machine reads it after, once it is told that the program is gone.
+        let spoke = talk.heard.load(Ordering::Relaxed);
+        self.launcher.missing(&self.exe, code?, spoke)
     }
 }
 
@@ -243,7 +247,9 @@ pub(super) fn launch(job: &Job) -> Result<(Running, Started), Failed> {
         .path
         .split('/')
         .fold(folder.clone(), |p, n| p.join(n));
+    let mut name = String::new();
     let started = executable(program.launcher, &script).and_then(|exe| {
+        name = exe.file_name().unwrap_or_default().to_string_lossy().into();
         let arguments = program.launcher.arguments(&script.to_string_lossy());
         let arguments: Vec<_> = arguments.into_iter().map(Into::into).collect();
         let start = || Program::start(&exe, &arguments, folder);
@@ -283,6 +289,7 @@ pub(super) fn launch(job: &Job) -> Result<(Running, Started), Failed> {
     let started = Started {
         program: running.clone(),
         launcher: program.launcher,
+        exe: name,
         readers,
     };
     let running = Running {
