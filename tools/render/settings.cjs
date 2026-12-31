@@ -238,6 +238,7 @@ const SHOTS = [
   { name: "program-again", page: "widgets", external: [{ ...GAME, version: "1.1.0", allowedBefore: true }], open: "Mon jeu" },
   { name: "keys-empty", page: "widgets", external: [keyed(false)], open: "Mes clés", bottom: true },
   { name: "keys-kept", page: "widgets", external: [keyed(true)], open: "Mes clés", bottom: true, live: KEYS_LIVE },
+  { name: "keys-forbid", page: "widgets", external: [keyed(true)], open: "Mes clés", press: "Retirer l’accord", live: KEYS_LIVE },
   { name: "place-ask", page: "widgets", external: [{ ...CARS, allowed: false }], open: "Ma voiture", press: "Autoriser…" },
   { name: "windows", page: "windows" },
   { name: "windows-taken", page: "windows", taken: ["leftHalf", "rightHalf"] },
