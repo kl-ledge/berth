@@ -111,12 +111,15 @@ pub enum SettingsPage {
     About,
 }
 
-/// What is meant on the page the settings window goes to; both are on Widgets.
+/// What is meant on the page the settings window goes to; all are on Widgets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SettingsTarget {
     /// The section of this installed widget's settings.
     External(WidgetKind),
+    /// The question whether this installed widget may run its program, on its page. Asking is
+    /// all it does: only the person's answer there allows anything.
+    Allow(WidgetKind),
     /// Installing a widget.
     Install,
 }
@@ -125,7 +128,9 @@ impl SettingsTarget {
     /// Whether the target may be passed on: a widget's id has the shape of a kind.
     pub fn is_valid(&self) -> bool {
         match self {
-            SettingsTarget::External(kind) => WidgetKind::parse(kind.as_str()).is_some(),
+            SettingsTarget::External(kind) | SettingsTarget::Allow(kind) => {
+                WidgetKind::parse(kind.as_str()).is_some()
+            }
             SettingsTarget::Install => true,
         }
     }
@@ -435,9 +440,10 @@ mod tests {
         let kind = WidgetKind::parse("countdown").unwrap();
         for (target, json) in [
             (
-                SettingsTarget::External(kind),
+                SettingsTarget::External(kind.clone()),
                 r#"{"external":"countdown"}"#,
             ),
+            (SettingsTarget::Allow(kind), r#"{"allow":"countdown"}"#),
             (SettingsTarget::Install, r#""install""#),
         ] {
             assert_eq!(serde_json::to_string(&target).unwrap(), json);
@@ -447,7 +453,9 @@ mod tests {
             );
             assert!(target.is_valid());
         }
-        let forged: SettingsTarget = serde_json::from_str(r#"{"external":"a&b"}"#).unwrap();
-        assert!(!forged.is_valid());
+        for json in [r#"{"external":"a&b"}"#, r#"{"allow":"a&b"}"#] {
+            let forged: SettingsTarget = serde_json::from_str(json).unwrap();
+            assert!(!forged.is_valid(), "{json}");
+        }
     }
 }
