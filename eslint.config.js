@@ -8,6 +8,8 @@ export default tseslint.config(
   { ignores: ["**/dist/**", "**/target/**", "**/node_modules/**", ".worktrees/**", "docs/**", "tools/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  // The view of an external widget runs in a page.
+  { files: ["examples/widgets/*/view.js"], languageOptions: { globals: { document: "readonly" } } },
   {
     files: ["**/*.{ts,tsx}"],
     plugins: { tsdoc },
