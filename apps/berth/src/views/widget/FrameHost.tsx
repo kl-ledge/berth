@@ -1,4 +1,4 @@
-import { widgetSizeOf, type ExternalWidget, type TileSize } from "@berth/widgets";
+import { cellsOf, tileDimensions, widgetSizeOf, type ExternalWidget, type TileSize } from "@berth/widgets";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { intents } from "../../lib/ipc";
 import type { FrameEvent, FrameLife } from "./frameLife";
@@ -32,7 +32,19 @@ const TOKENS = [
   "--at-coral",
   "--at-coral-ink",
   "--at-warning-ink",
+  "--info",
+  "--success",
+  "--warning",
 ] as const;
+
+/** What a tile's border and padding take of each side, twice (`#tile` in frame.css). */
+const EDGES = 2 * (1 + 14);
+
+/** A tile's size as its view receives it: the old name that fits, the cells, and the pixels of its content at 100 %. */
+function placeOf(size: TileSize) {
+  const { width, height } = tileDimensions(size);
+  return { size: widgetSizeOf(size), ...cellsOf(size), width: width - EDGES, height: height - EDGES };
+}
 
 /** Where Rust serves the files of widget `id`: an address of its own, so a process of its own. */
 const originOf = (id: string) => `http://berth-widget.${id}-widget.localhost`;
@@ -137,7 +149,7 @@ export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostPr
       // A folder in error has no settings to give.
       if (!ready.current || !shown || widget.error !== null) return;
       const bare = document.documentElement.hasAttribute("data-bare");
-      const message = { type: "render", size: widgetSizeOf(size), now, settings: widget.values, data: {}, tokens: tokens(), bare };
+      const message = { type: "render", ...placeOf(size), now, settings: widget.values, data: {}, tokens: tokens(), bare };
       const state = JSON.stringify(message);
       if (state === drawn.current) return;
       drawn.current = state;

@@ -16,7 +16,8 @@ function start() {
 
 const posted = vi.spyOn(window, "postMessage").mockImplementation(() => undefined);
 const now = new Date(2026, 11, 30, 10, 0);
-const state = { type: "render", size: "wide", now, settings: { titre: "Ski" }, data: null, tokens: { "--at-ink": "#fff" }, bare: true };
+const place = { size: "wide", cols: 3, rows: 1, width: 424, height: 120 };
+const state = { type: "render", ...place, now, settings: { titre: "Ski" }, data: null, tokens: { "--at-ink": "#fff" }, bare: true };
 
 // Each start listens again: the last test's listeners go with its signal.
 let listening;
@@ -49,7 +50,7 @@ test("a render reaches the view with the state, the tokens and the bare mark", a
   await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
   const [tile, props] = render.mock.calls[0];
   expect(tile).toBe(document.getElementById("tile"));
-  expect(props).toEqual({ size: "wide", now, settings: { titre: "Ski" }, data: null, send: expect.any(Function) });
+  expect(props).toEqual({ ...place, now, settings: { titre: "Ski" }, data: null, send: expect.any(Function) });
   await expect(props.send("x")).rejects.toThrow("Ce widget n’a pas de programme.");
   expect(document.documentElement.style.getPropertyValue("--at-ink")).toBe("#fff");
   expect(document.documentElement.hasAttribute("data-bare")).toBe(true);

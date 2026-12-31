@@ -19,13 +19,14 @@ Le nom du dossier est l’`id` du widget. Un dossier sans `widget.json` est igno
 
 ```json
 {
+  "format": 2,
   "id": "mon-widget",
   "name": "Mon widget",
   "description": "Ce qu’il montre, en une ligne.",
   "version": "1.0.0",
   "author": "Votre nom",
   "icon": "M4 4h16v16H4z",
-  "sizes": ["small", "wide", "large"],
+  "sizes": ["1x1", "2x1", "2x2"],
   "settings": []
 }
 ```
@@ -35,13 +36,24 @@ Le nom du dossier est l’`id` du widget. Un dossier sans `widget.json` est igno
 | `id` | obligatoire | 2 à 32 caractères : minuscules sans accent, chiffres, tirets ; commence par une lettre. Le même que le nom du dossier. Ni un widget de Berth (`aircraft`, `calendar`, `clock`, `ledge`, `ledge-missions`, `lol`, `mercedes`, `music`, `network`, `system`, `weather`), ni un nom réservé de Windows (`con`, `nul`, `com1`…). Ne le changez plus ensuite : les tuiles posées et les réglages le retiennent. |
 | `name` | obligatoire | Le nom affiché. |
 | `description` | obligatoire | Une ligne, affichée dans la galerie et les réglages. |
-| `sizes` | obligatoire | Une à trois tailles, sans répétition : `small`, `wide`, `large`. |
+| `sizes` | obligatoire | Les tailles permises, en cases : colonnes puis lignes, de 1 à 8 chacune. Une liste, sans répétition, ou un `min` et un `max` ; voir juste après. |
 | `settings` | facultatif | La liste des réglages, voir plus bas. |
 | `version`, `author` | facultatifs | Du texte. |
 | `icon` | facultatif | Un tracé SVG dans un carré de 24 × 24, dessiné en trait de 1,8 aux bouts et angles ronds, sans remplissage (`h.01` dessine un point). Il commence par `M` majuscule et ne contient que les lettres de tracé `MmLlHhVvCcSsQqTtAaZz`, des chiffres, des espaces, `.`, `,` et `-`. Sinon Berth met une icône neutre. |
-| `format` | facultatif | La version de ce format : `1`. |
+| `format` | facultatif | La version de ce format : `2` pour des tailles en cases. Sans `format`, elle vaut `1`. |
 
 Un champ inconnu est ignoré. Le fichier est en UTF-8, 64 Kio au plus, en JSON strict (ni commentaire, ni virgule en trop).
+
+`sizes` s’écrit de deux façons :
+
+```json
+"sizes": ["1x1", "2x1", "2x2", "1x4"]
+"sizes": { "min": "1x1", "max": "4x4" }
+```
+
+La liste donne les tailles exactes. `min` et `max` permettent toutes celles entre les deux, colonnes et lignes séparément : de `1x1` à `4x4`, `3x2` et `1x4` sont permises. Le `x` est la lettre, sans espace. Une tuile ajoutée prend la plus petite taille permise.
+
+Ces deux écritures demandent `"format": 2`. Berth 0.28 ne lit que le format 1 : il refuse un widget au format 2, avec « Ce widget demande une version plus récente de Berth. ». Les anciens noms `small`, `wide` et `large` valent `1x1`, `2x1` et `2x2`, et se lisent sans `format` : un widget qui les utilise marche sans changement.
 
 ## Les réglages
 
@@ -73,7 +85,7 @@ Une seule entrée fausse et le widget est refusé.
 ## view.js
 
 ```js
-export function render(tile, { size, now, settings, data, send }) {
+export function render(tile, { size, cols, rows, width, height, now, settings, data, send }) {
   tile.textContent = settings.titre;
 }
 ```
@@ -83,18 +95,27 @@ Le module exporte `render`. Berth l’appelle à l’ouverture de la tuile, **à
 Chaque tuile charge sa propre copie de `view.js` : deux tuiles du même widget ne partagent aucune variable. Redimensionner une tuile, changer un réglage ou le thème rappelle seulement `render` ; déplacer une tuile ne l’appelle pas. La vue est **rechargée**, et ses variables perdues, quand un fichier du dossier change (ou que le widget est remplacé), au bouton « Recharger » et au redémarrage de Berth.
 
 - `tile` : l’élément à remplir. Vide au premier appel, il **garde son contenu** ensuite : redessinez tout (`tile.innerHTML = …`) ou mettez à jour, mais n’ajoutez pas à chaque appel.
-- `size` : `"small"`, `"wide"` ou `"large"`, toujours une des tailles déclarées.
+- `cols` et `rows` : la taille de la tuile en cases, colonnes et lignes.
+- `width` et `height` : la place pour le contenu, en pixels à 100 %.
+- `size` : `"small"`, `"wide"` ou `"large"`, le plus grand des trois anciens noms qui tient dans la tuile (`"small"` pour 1×4, `"large"` pour 3×5).
 - `now` : un objet `Date`, l’heure actuelle. Servez-vous en pour l’heure et le jour, sans minuterie.
 - `settings` : un objet avec une valeur par réglage, `{ titre: "Vacances", points: true }`.
 - `data` et `send` : réservés aux widgets avec un programme, que cette version ne gère pas. `data` est un objet vide et `send` échoue toujours.
 
 ### Les tailles
 
-| `size` | Tuile (à 100 %) | Place pour le contenu |
-| --- | --- | --- |
-| `small` | 142 × 150 | 112 × 120 |
-| `wide` | 298 × 150 | 268 × 120 |
-| `large` | 298 × 314 | 268 × 284 |
+Une case mesure 142 × 150 pixels et deux cases sont séparées de 14. La place pour le contenu est donc `width = cols × 156 − 44` et `height = rows × 164 − 44`.
+
+| Tuile | `size` | Tuile (à 100 %) | `width` × `height` |
+| --- | --- | --- | --- |
+| 1×1 | `small` | 142 × 150 | 112 × 120 |
+| 2×1 | `wide` | 298 × 150 | 268 × 120 |
+| 2×2 | `large` | 298 × 314 | 268 × 284 |
+| 1×4 | `small` | 142 × 642 | 112 × 612 |
+| 4×2 | `large` | 610 × 314 | 580 × 284 |
+| 4×4 | `large` | 610 × 642 | 580 × 612 |
+
+Si vous permettez beaucoup de tailles, décidez d’après `width` et `height` plutôt que taille par taille : par exemple, montrer le détail à partir de 200 pixels de large.
 
 La place est la tuile moins son bord de 1 px et la marge intérieure de 14 px de `tile` ; un élément en `height: 100%` la remplit. Pour aller jusqu’aux bords (une image de fond), placez un élément en `position: absolute; inset: 0`. Rien ne défile : ce qui dépasse est coupé. Coupez les textes longs :
 
@@ -102,7 +123,11 @@ La place est la tuile moins son bord de 1 px et la marge intérieure de 14 px de
 overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 ```
 
-L’utilisateur choisit la taille de tuile et une échelle de 75 à 150 % ; vous dessinez en pixels, Berth met à l’échelle.
+L’utilisateur choisit la taille avec la poignée au coin de la tuile, avec la pastille sous la tuile ou au clic droit. La poignée donne toutes les tailles permises. La pastille et le clic droit en montrent six au plus : les plus petites de la liste ou, avec `min` et `max`, celles permises parmi 1×1, 2×1, 2×2, 1×4, 2×4 et 4×2 (s’il n’y en a aucune, `min` et `max`).
+
+Si la grille de l’écran est plus petite que la tuile, Berth la montre à la plus grande taille permise qui tient, ou ne la montre pas s’il n’y en a aucune. La taille choisie revient avec la place. `cols`, `rows`, `width` et `height` disent toujours la taille montrée. De même, si une mise à jour de votre widget retire une taille, les tuiles qui l’avaient restent, à une taille permise.
+
+L’utilisateur choisit aussi une échelle de 75 à 150 % ; vous dessinez en pixels, Berth met à l’échelle : `width` et `height` ne changent pas.
 
 ### L’apparence
 
@@ -118,7 +143,8 @@ Prenez **toutes les couleurs** dans ces variables CSS : elles suivent le thème 
 | `--at-line`, `--at-line2`, `--at-line3` | traits, du plus discret au plus marqué |
 | `--at-raise`, `--at-well` | un fond en relief (bouton) ; un fond en creux |
 | `--at-card`, `--at-field`, `--at-pane`, `--at-side`, `--at-bench` | les autres fonds de Berth |
-| `--at-warning-ink` | texte posé sur un fond d’avertissement |
+| `--info`, `--success`, `--warning` | une information ; un bon état ; un avertissement |
+| `--at-warning-ink` | texte posé sur un fond `--warning` |
 
 En mode « Sans fond », la tuile est posée directement sur le fond d’écran et Berth ombre les textes et les SVG. Donnez ces classes aux éléments concernés :
 
@@ -193,7 +219,7 @@ Autres limites : 10 Mio par fichier ; pas plus de 256 fichiers en cours de charg
 
 1. Créez le dossier `%APPDATA%\Berth\widgets\<id>\` avec les deux fichiers.
 2. En quelques secondes, le widget est dans Réglages, page Widgets, « Widgets installés », et dans la galerie (clic droit sur une tuile, « Ajouter un widget… »). « Ajouter » le pose sur le bureau.
-3. Modifiez et enregistrez : la tuile se recharge d’elle-même en moins de 3 secondes. Changez sa taille par le clic droit et essayez les trois, en clair et en sombre.
+3. Modifiez et enregistrez : la tuile se recharge d’elle-même en moins de 3 secondes. Changez sa taille avec la poignée et essayez la plus petite, la plus grande, une étroite et une large, en clair et en sombre.
 
 Berth n’a pas d’outils de développement. Pour lire une erreur de votre code, affichez-la dans la tuile le temps de la mise au point :
 
@@ -232,10 +258,11 @@ Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si l
 | widget.json n’est pas lisible. | pas un objet JSON valide, ou plus de 64 Kio |
 | widget.json : « x » est absent. | le champ `x` manque |
 | widget.json : « x » n’est pas valide. | la valeur de `x` ne suit pas sa règle ; `settings` désigne n’importe quel réglage de la liste |
+| widget.json : ces tailles demandent « "format": 2 ». | `sizes` est en cases : ajoutez `"format": 2` |
 | widget.json : « id » doit être le nom du dossier. | renommez le dossier ou l’`id` |
 | « x » est un widget de Berth. | choisissez un autre `id` |
 | « x » demande une version plus récente de Berth. | `program`, `web` ou `secret` : retirez-le |
-| Ce widget demande une version plus récente de Berth. | `format` supérieur à 1 |
+| Ce widget demande une version plus récente de Berth. | `format` supérieur à 2 |
 | view.js est absent. | ajoutez `view.js` |
 | view.js n’est pas lisible. | le fichier n’a pas pu être lu ; Berth réessaie |
 
@@ -268,13 +295,14 @@ Les deux fichiers sont aussi dans [`examples/widgets/compte-a-rebours/`](../exam
 
 ```json
 {
+  "format": 2,
   "id": "compte-a-rebours",
   "name": "Compte à rebours",
   "description": "Les jours qui restent avant une date.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Camille",
   "icon": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
-  "sizes": ["small", "wide", "large"],
+  "sizes": { "min": "1x1", "max": "4x4" },
   "settings": [
     { "id": "titre", "label": "Titre", "type": "text", "default": "Vacances" },
     { "id": "date", "label": "Date", "type": "date", "default": "2027-02-13" }
@@ -289,18 +317,18 @@ Les deux fichiers sont aussi dans [`examples/widgets/compte-a-rebours/`](../exam
 // theme changes. Drawing the whole tile again each time is the simplest way.
 
 const STYLE = `<style>
-  .cd { height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+  .cd { height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
   .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .days { font-size: 46px; font-weight: 600; line-height: 1; }
   .weeks { font-size: 18px; font-weight: 600; }
   .soft { color: var(--at-ink2); font-size: 12px; }
   .row { display: flex; justify-content: space-between; align-items: flex-end; }
   .row > :last-child { text-align: right; }
-  .dots { display: grid; grid-template-columns: repeat(14, 1fr); gap: 7px; }
+  .dots { display: grid; gap: 7px; }
   .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--at-coral); }
 </style>`;
 
-export function render(tile, { size, now, settings }) {
+export function render(tile, { width, height, now, settings }) {
   const [year, month, day] = settings.date.split("-").map(Number);
   const target = new Date(year, month - 1, day);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -310,13 +338,17 @@ export function render(tile, { size, now, settings }) {
 
   const count = `<div><div class="days">${days}</div><div class="soft">${days > 1 ? "jours restants" : "jour restant"}</div></div>`;
   const detail = `<div><div class="weeks">${Math.floor(days / 7)} sem. ${days % 7} j</div><div class="soft">${date}</div></div>`;
-  // One dot per day, up to seven rows.
-  const dots = `<div class="dots">${"<i></i>".repeat(Math.min(days, 98))}</div>`;
+
+  // One dot per day, in whole weeks across, and as many rows as the title and the count leave.
+  const across = 7 * Math.max(1, Math.round(width / 134));
+  const pitch = (width + 7) / across;
+  const down = Math.floor((height - 102 + 7) / pitch);
+  const dots = `<div class="dots" style="grid-template-columns: repeat(${across}, 1fr)">${"<i></i>".repeat(Math.min(days, across * down))}</div>`;
 
   tile.innerHTML = `${STYLE}<div class="cd">
     <div class="title"></div>
-    ${size === "large" ? dots : ""}
-    ${size === "small" ? count : `<div class="row">${count}${detail}</div>`}
+    ${height > 200 ? dots : ""}
+    ${width > 200 ? `<div class="row">${count}${detail}</div>` : count}
   </div>`;
   // What a person typed goes in as text, never as HTML.
   tile.querySelector(".title").textContent = settings.titre;

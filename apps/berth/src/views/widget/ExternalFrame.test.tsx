@@ -147,6 +147,26 @@ test("the view is drawn once it is ready, with its settings and the computed the
   expect(message["tokens"]).toMatchObject({ "--at-ink": "#123456" });
 });
 
+test("the view is told its size in cells and the pixels of its content, and the three state colours", () => {
+  for (const name of ["--info", "--success", "--warning"]) root.style.setProperty(name, "#010203");
+  const view = open(widget, "1x4");
+  const posted = listen(view);
+  say(view, { type: "ready" });
+  expect(renders(posted)[0]).toMatchObject({ size: "small", cols: 1, rows: 4, width: 112, height: 612 });
+  expect(renders(posted)[0]).toMatchObject({ tokens: { "--info": "#010203", "--success": "#010203", "--warning": "#010203" } });
+});
+
+test("a new size alone draws again, even one with the same old name", () => {
+  const tile = (size: TileSize) => <ExternalFrame id={3} widget={widget} size={size} now={now} />;
+  const view = render(tile("1x4"));
+  const target = view.container.querySelector("iframe")?.contentWindow as Window;
+  const posted = vi.spyOn(target, "postMessage");
+  post(target, { type: "ready" });
+  view.rerender(tile("1x3"));
+  expect(renders(posted)).toHaveLength(2);
+  expect(renders(posted)[1]).toMatchObject({ size: "small", cols: 1, rows: 3, width: 112, height: 448 });
+});
+
 test("a new value only draws again; an unchanged state draws nothing", () => {
   const view = open();
   const posted = listen(view);
