@@ -105,7 +105,7 @@ function Type-Keys { foreach ($key in 0x41, 0x42, 0x43) { Key @($key); Start-Sle
 # Types "abc" in a field of the settings while the view fights for the focus. Whether the field got
 # them all and the view none. `inert` does not stop focus() in another process: what holds is that a
 # recent Chromium refuses the focus to a framed page without a person's gesture of its own (159 does,
-# 131 did not). So a real click on the view comes first: it must not count as one there.
+# 131 did not), by default as by the preview's `allow`: taking that away alone would change nothing. So a real click on the view comes first: it must not count as one there.
 function Type-Against {
   $b = Preview-Button 'neutral'; Click $b.x $b.y; Start-Sleep -Milliseconds 300
   [void](Eval $settings "globalThis.heard = []; addEventListener('message', (e) => e.data?.heard && heard.push(e.data.heard)); 0")
@@ -113,7 +113,7 @@ function Type-Against {
   $acted = Eval $preview 'navigator.userActivation.hasBeenActive'
   [void](Eval $preview 'hostile.grab(); 0'); Start-Sleep -Milliseconds 500; Type-Keys
   $held = [string](Eval $settings "$word.value"); $seen = [string](Eval $settings "heard.join('')"); $lives = (Frames) -eq 1
-  [pscustomobject]@{ Kept = $held -ceq "${before}abc" -and $seen -eq ''; Lives = $lives
+  [pscustomobject]@{ Kept = $held -ceq "${before}abc" -and $seen -eq ''; Lives = $lives; Seen = $seen; Acted = $acted
     Said = "the field held '$before', then '$held'; the view heard '$seen', had a gesture: $acted, still there: $lives"
   }
 }
@@ -225,7 +225,7 @@ function Phase-PreviewLeave {
 # --- the controls
 
 # Opens the preview's frame to the mouse and the keyboard, as soon as there is one.
-$open = "new MutationObserver(() => { const frame = document.querySelector('.berth-xw-host[inert]'); if (!frame) return; frame.removeAttribute('inert'); frame.style.pointerEvents = 'auto'; }).observe(document.querySelector('.berth-previews'), { childList: true }); 0"
+$open = "globalThis.opener = new MutationObserver(() => { const frame = document.querySelector('.berth-xw-host[inert]'); if (!frame) return; frame.removeAttribute('inert'); frame.style.pointerEvents = 'auto'; }); opener.observe(document.querySelector('.berth-previews'), { childList: true }); 0"
 
 function Phase-PreviewControl {
   $tiles = @(, @('clock', 'small', 0, 0))
@@ -235,10 +235,12 @@ function Phase-PreviewControl {
   if (-not (Open-Preview)) { throw 'no preview' }
   $before = [string](Eval $settings "$word.value"); Click-Word; $b = Preview-Button 'neutral'; Click $b.x $b.y; Start-Sleep 1; Type-Keys
   $held = [string](Eval $settings "$word.value"); $card = Preview-Text; Shot '4-focus-back'
-  Check 'preview-focus-back' ($held -ceq "${before}abc" -and $card -like '*Recharger' -and (Frames) -eq 0) "the field held '$before', then '$held'; the preview says '$card'"
-  Leave-Preview
+  Check 'preview-focus-back' ($held -ceq "${before}abc" -and $card -like '*prendre le clavier.Recharger' -and (Frames) -eq 0) "the field held '$before', then '$held'; the preview says '$card'"
+  Leave-Preview; [void](Eval $settings 'opener.disconnect(); 0')
 
-  # And without that guard, nor the policy the host page adds, the attacks must succeed.
+  # The same view as in `preview-focus`, inert and without a gesture: only the frames' policy is
+  # turned round, and the guard blind. It must hear the keys, or `preview-focus` proves nothing. The
+  # policy the host page adds is off too: the view must leave.
   $said = "$Dest\loosen.txt"
   $loose = Start-Process node -ArgumentList "`"$PSScriptRoot\cdp.mjs`"", 'loosen', $settings -WindowStyle Hidden -PassThru -RedirectStandardOutput $said
   try {
@@ -246,7 +248,7 @@ function Phase-PreviewControl {
     # The guard reads there who has the focus.
     [void](Eval $settings "Object.defineProperty(document, 'activeElement', { get: () => document.body }); 0")
     if (-not (Open-Preview)) { throw 'no preview without its barriers' }
-    $typed = Type-Against; Check 'control-preview-focus' (-not $typed.Kept) $typed.Said
+    $typed = Type-Against; Check 'control-preview-focus' ($typed.Seen -ne '' -and -not $typed.Acted) $typed.Said
     $old = @(Reached).Count; [void](Eval $preview "hostile.push('leave'); 0"); Start-Sleep 4
     Check 'control-preview-navigate' (@(Reached | Select-Object -Skip $old) -contains '/hostile/navigate') 'without the added policy, the server sees it'
   } finally { Stop-Process -Id $loose.Id -Force -ErrorAction SilentlyContinue }
