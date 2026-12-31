@@ -42,6 +42,10 @@ test("the card, its lines and its shadow go with the part's transparency", () =>
   );
 });
 
+test("the bar editor's chips go with the bar, but for the dragged one, which passes over the others", () => {
+  expect(bodyOf(":is(:root, .berth-fade)[data-fade] .berth-chip:not([data-dragging])")).toBe(`background: ${kept("var(--at-card)")};`);
+});
+
 test("the secondary ink goes to the ink, from the root's own", () => {
   // Naming itself would be a cycle, which leaves the variable without a value.
   expect(bodyOf(":root")).toContain("--fade-ink2: var(--at-ink2);");

@@ -7,7 +7,7 @@
 //! application's window geometry, moving it, a low-level keyboard
 //! hook, a hook on windows being moved or sized, whether Ctrl is held, the layer that shows the
 //! drop zones, and Windows' own window arrangement (Snap). For the dock's slide: Windows'
-//! animation setting, DWM's frame pace, and moving the plate with its window in one batch. For
+//! animation setting and DWM's frame pace. For
 //! the dock's previews: a live DWM thumbnail of another window, and the same at that
 //! window's real size and place. For the About page: its web
 //! links, opened in the default browser. For the gallery: the desktop picture of a screen. For the Mercedes widget: its secret in the Credential

@@ -114,9 +114,8 @@ const SHOTS = [
   { name: "dock-screen-3", pct: 100, dock: PER_SCREEN, monitor: "screen-3" },
 ];
 
-/* The surface sheet: the shell at rest and with a name shown, over a sample wallpaper. The plate is a
-   native window with Windows' acrylic, which no browser draws: a CSS blur of the page's
-   wallpaper stands in for it, so these renders judge the shell's dress, not the acrylic. */
+/* The surface sheet: the shell at rest and with a name shown, over a sample wallpaper. Windows
+   blurs nothing behind the shell, so a browser shows it as it is. */
 const GLASS_SHOTS = ["dock-100", "dock-hover-icon"];
 const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%, #1e8449 75%, #f5f5f5 100%)";
 
@@ -135,7 +134,7 @@ const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%,
     const settings = { ...fixture.settings, surface, glassPct: glass ? 100 : 0 };
     const snapshot = { ...fixture, settings, dock: { ...dock, pct: shot.pct, gap, magnify: true } };
     await context.addInitScript(
-      ({ snap, icons, glassOn }) => {
+      ({ snap, icons }) => {
         let callbacks = 0;
         window.__TAURI_INTERNALS__ = {
           transformCallback: () => ++callbacks,
@@ -143,13 +142,12 @@ const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%,
           invoke: async (cmd, args) => {
             if (cmd === "get_snapshot") return snap;
             if (cmd === "dock_icon") return icons[args.id] ?? null;
-            if (cmd === "dock_glass") return glassOn;
             return null;
           },
         };
         window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
       },
-      { snap: snapshot, icons, glassOn: glass },
+      { snap: snapshot, icons },
     );
     const page = await context.newPage();
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
@@ -157,7 +155,6 @@ const WALLPAPER = "linear-gradient(120deg, #2b4c7e 0%, #c0392b 35%, #f4d03f 55%,
     // The window is transparent over the desktop; a wallpaper-like ground stands in for it.
     const ground = sheet ? WALLPAPER : theme === "dark" ? "#191612" : "#e1dcd6";
     await page.addStyleTag({ content: `html{height:100%;background:${ground} !important}` });
-    if (glass) await page.addStyleTag({ content: `.berth-dock-shell{backdrop-filter:blur(30px) saturate(1.25)}` });
     await page.waitForSelector(".berth-dock-shell .dk img");
     await page.evaluate(() => document.fonts.ready);
     if (shot.hover) {

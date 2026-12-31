@@ -38,7 +38,7 @@ fn the_window_lets_clicks_through_only_off_a_reported_shell() {
 
 #[test]
 fn the_icons_a_view_draws_at_another_scale_than_its_window_take_the_clicks() {
-    use crate::dock::glass::{shell_on_screen, ShellRect};
+    use crate::dock::shell::{shell_on_screen, ShellRect};
     // Owner's screen 2 after a wake (2026-12-23): the dock window is on a 125 % screen,
     // its view still draws at 100 %. The shell is drawn on x -2122..-1717, y 2084..2150.
     let window = Rect {

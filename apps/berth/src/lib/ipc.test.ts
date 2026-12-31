@@ -44,7 +44,6 @@ test("every dock command has an intent with its own argument names", async () =>
     [() => intents.dockClick(key, true, "B"), "dock_click", { key, newInstance: true, monitor: "B" }],
     [() => intents.dockIcon("0f"), "dock_icon", { id: "0f" }],
     [() => intents.dockShell(shell, stamp), "dock_shell", { rect: shell, stamp }],
-    [() => intents.dockGlass(), "dock_glass", undefined],
     [() => intents.dockHover({ key, center: 40 }, stamp), "dock_hover", { hover: { key, center: 40 }, stamp }],
     [() => intents.dockHover(null, stamp), "dock_hover", { hover: null, stamp }],
     [() => intents.previewPeek(7), "preview_peek", { id: 7 }],

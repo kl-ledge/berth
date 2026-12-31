@@ -1,7 +1,8 @@
-//! A tile or bar window's surface: Windows' glass on or off as the « Transparence »
-//! slider asks (glass above 0, [`Settings::surface`](berth_core::settings::Settings::surface),
-//! ADR 0004), and the bench's forced theme. Which windows wear glass, and when, is the
-//! caller's decision.
+//! What Windows draws behind the menus, the search and Berth's windows: its glass on or
+//! off as their transparency asks (glass above 0,
+//! [`Settings::surface`](berth_core::settings::Settings::surface), ADR 0004), and the
+//! bench's forced theme. The bar, the tiles and the dock never wear it: their views draw
+//! their own card. When a window wears glass is the caller's decision.
 //!
 //! `BERTH_THEME_TRIAL=dark|light` forces the theme of the tiles and bars, inside Berth
 //! only: a bench tool for captures in both themes without touching Windows' theme.
@@ -142,18 +143,9 @@ pub fn theme_query(theme: Option<&str>) -> String {
     format!("{bench}{set}{accent}")
 }
 
-/// Whether a change of the forced theme must dress again a window wearing `surface`:
-/// the glass is drawn dark or light from the theme it was dressed in, which an opaque
-/// window has none of.
-pub fn theme_change_redresses(surface: Surface) -> bool {
-    dress_of(surface).is_some()
-}
-
-/// Dresses again, in the theme now in force, every tile, bar, search and popup window
+/// Dresses again, in the theme now in force, the search and every popup window
 /// wearing glass, after the Theme setting changed. Main thread only.
 pub fn redress_glass(app: &AppHandle) {
-    crate::windows::redress(app);
-    crate::bar::redress();
     crate::search::window::redress(app);
     crate::popup::redress(app);
 }
@@ -178,7 +170,7 @@ pub fn wear(window: WindowHandle, glass: Option<Corners>, theme: Option<&str>) -
 /// What a glass window wears behind its content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dress {
-    /// user32's accent blur with no tint, as the dock's plate wears it (ADR 0007): a
+    /// user32's accent blur with no tint: a
     /// live blur, whether or not the window is active.
     Accent,
     /// DWM's acrylic system backdrop, kept active (ADR 0004): only the fallback once
@@ -186,8 +178,8 @@ pub enum Dress {
     Acrylic,
 }
 
-/// The dress of a tile or bar window under `surface`: the accent under glass (the
-/// « Transparence » slider above 0), none under opaque (the slider at 0). The acrylic is
+/// The dress of a window under `surface`: the accent under glass (a transparency above
+/// 0), none under opaque (0). The acrylic is
 /// only the fallback once Windows refused the accent ([`popup_dress`], [`dress`]).
 ///
 /// DWM draws the acrylic only while it takes the window for active, and the flat
@@ -195,15 +187,14 @@ pub enum Dress {
 /// `WM_NCACTIVATE` said, and DWM drew the real blur for a frame each time what lay
 /// behind changed: over an animated wallpaper the strip blinked without end. The accent
 /// does not depend on activation: on the bench it held still (2026-12-08, 0 flat frames
-/// out of 300 against 107 to 121 out of 150 with the acrylic). The owner chose it for
-/// the glass bar and tiles, like the dock.
+/// out of 300 against 107 to 121 out of 150 with the acrylic).
 pub fn dress_of(surface: Surface) -> Option<Dress> {
     surface.is_glass().then_some(Dress::Accent)
 }
 
 /// The dress of a popup window (the context menu, the dock's preview) under `surface`:
 /// [`dress_of`], except that the acrylic stands in for the accent once Windows refused it
-/// (`accent_refused`), as a bar's does (`bar::panel::dress_wanted`).
+/// (`accent_refused`).
 pub fn popup_dress(surface: Surface, accent_refused: bool) -> Option<Dress> {
     match dress_of(surface) {
         Some(Dress::Accent) if accent_refused => Some(Dress::Acrylic),
@@ -257,12 +248,6 @@ mod tests {
         assert_eq!(forced_of(ThemeChoice::Light), Some("light"));
         assert_eq!(forced_of(ThemeChoice::Dark), Some("dark"));
         assert_eq!(forced_of(ThemeChoice::Auto), None);
-    }
-
-    #[test]
-    fn a_theme_change_dresses_glass_again_and_opaque_not() {
-        assert!(theme_change_redresses(Surface::Translucent));
-        assert!(!theme_change_redresses(Surface::Opaque));
     }
 
     #[test]

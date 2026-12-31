@@ -1,6 +1,5 @@
-//! The plate: an empty native window that carries Windows' acrylic behind a smaller
-//! surface drawn in another window, such as the dock's shell inside its larger,
-//! transparent window (DWM blurs a whole window rectangle, ADR 0004).
+//! The plate: an empty native window that shows only what Windows draws in it, such as the
+//! live picture of another window ([`crate::Peek`]).
 //!
 //! The plate is built like the tile and bar windows whose acrylic works (tao 0.38, a
 //! transparent undecorated window): a captioned window (`WS_CAPTION | WS_SYSMENU`) whose
@@ -40,7 +39,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 mod blur;
-mod slide;
 
 use crate::appbar::pinned_origin;
 use crate::WindowHandle;

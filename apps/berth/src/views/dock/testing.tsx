@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
-import type { BareParts, DockView, Surface, ThemeChoice } from "../../lib/snapshot";
+import type { DockView, Surface, ThemeChoice, WornTransparency } from "../../lib/snapshot";
 import { DockWindow } from "./DockWindow";
 
 /** The icon the mocked `dock_icon` answers. */
@@ -15,10 +15,8 @@ export const fake = {
   surface: "opaque" as Surface,
   /** The theme the snapshot carries. */
   theme: "auto" as ThemeChoice,
-  /** Which parts the snapshot says are bare. */
-  bare: fixture.settings.bare as BareParts,
-  /** What `dock_glass` answers: whether Rust put the acrylic on the plate. */
-  glass: false,
+  /** The transparency each part wears in the snapshot. */
+  worn: fixture.settings.worn as WornTransparency,
 };
 
 /**
@@ -26,7 +24,7 @@ export const fake = {
  * @returns The snapshot, as Rust would send it.
  */
 export function snapshotNow() {
-  return { ...fixture, dock: fake.dock, settings: { ...fixture.settings, surface: fake.surface, theme: fake.theme, bare: fake.bare } };
+  return { ...fixture, dock: fake.dock, settings: { ...fixture.settings, surface: fake.surface, theme: fake.theme, worn: fake.worn } };
 }
 
 /**
@@ -37,8 +35,7 @@ export function resetFake(invoke: Mock): void {
   fake.dock = fixture.dock as DockView;
   fake.surface = "opaque";
   fake.theme = "auto";
-  fake.bare = fixture.settings.bare;
-  fake.glass = false;
+  fake.worn = fixture.settings.worn;
   invoke.mockReset();
   invoke.mockImplementation((name: string) => {
     switch (name) {
@@ -46,8 +43,6 @@ export function resetFake(invoke: Mock): void {
         return Promise.resolve(snapshotNow());
       case "dock_icon":
         return Promise.resolve(ICON);
-      case "dock_glass":
-        return Promise.resolve(fake.glass);
       default:
         return Promise.resolve(undefined);
     }
@@ -56,14 +51,12 @@ export function resetFake(invoke: Mock): void {
 
 /**
  * The commands sent so far, with their arguments, without the snapshot request, the icon
- * reads, the glass plate's traffic and the preview's (`dock_hover`, `dock_dismiss_preview`).
+ * reads, the shell's reports and the preview's (`dock_hover`, `dock_dismiss_preview`).
  * @param invoke - The mocked `invoke`.
  * @returns The calls, oldest first.
  */
 export const sentBy = (invoke: Mock) =>
-  invoke.mock.calls.filter(
-    (call) => !["get_snapshot", "dock_icon", "dock_glass", "dock_shell", "dock_hover", "dock_dismiss_preview"].includes(call[0] as string),
-  );
+  invoke.mock.calls.filter((call) => !["get_snapshot", "dock_icon", "dock_shell", "dock_hover", "dock_dismiss_preview"].includes(call[0] as string));
 
 /**
  * Renders the dock and waits for its first snapshot.

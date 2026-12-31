@@ -15,8 +15,6 @@
 }
 
 .berth-dock-shell {
-  --dock-tint-base: 30%;
-  --dock-tint: calc(var(--dock-tint-base) + (100% - var(--dock-tint-base)) * var(--glass-k, 0));
   box-sizing: border-box;
   display: flex;
   align-items: flex-end;
@@ -26,30 +24,6 @@
   box-shadow:
     0 0 0 1px var(--at-line2),
     0 14px 34px -12px rgba(0, 0, 0, 0.75);
-}
-
-/* Surfaces (ADR 0004, 0007), as on the tiles (berth.css). Under a glass surface the shell
-   is a card over a glass plate that Rust fits under it: DWM rounds the plate at 8 logical
-   px (`--glass-radius`) and draws its shadow, so the shell takes that radius, drops its
-   own shadow, and keeps its rings inside, on the plate. It is see-through only while Rust
-   reports the plate's acrylic (`data-glass`); without it, it stands on a full base (R19).
-   The tiles' and the bar's tints (70 %, 80 to 94 %) are dense for their text's contrast;
-   the shell holds no text, only icons and the open-app dot, so at those tints the plate
-   read as a flat grey (owner, 2026-12-07). The shell takes its own, `--dock-tint`: the
-   card at that tint. The ring and the plate's DWM shadow set it off a light wallpaper. */
-.berth-dock-shell[data-shape="glass"] {
-  border-radius: var(--glass-radius, 8px);
-  box-shadow: inset 0 0 0 1px var(--at-line2);
-}
-
-:root[data-surface="translucent"] .berth-dock-shell[data-glass="on"] {
-  background: color-mix(in oklab, var(--at-card) var(--dock-tint), transparent);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  :root[data-surface="translucent"] .berth-dock-shell[data-glass="on"] {
-    background: var(--at-card);
-  }
 }
 
 .dk {

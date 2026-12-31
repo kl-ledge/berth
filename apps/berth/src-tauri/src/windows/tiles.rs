@@ -5,17 +5,13 @@ use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use berth_core::layout::{InstanceId, Rect};
-use berth_core::settings::Surface;
 use berth_shell::WindowHandle;
 
-/// An open tile window: its native handle, the surface it wears, the rectangle it was
-/// last asked to stand on.
+/// An open tile window: its native handle, the rectangle it was last asked to stand on.
 #[derive(Debug, Clone, Copy)]
 pub struct OpenTile {
     /// Native handle.
     pub handle: WindowHandle,
-    /// Surface it wears.
-    pub surface: Surface,
     /// Its place, in physical pixels (a glide may still be on its way there).
     pub rect: Rect,
 }
@@ -33,13 +29,9 @@ impl Tiles {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Records tile `id`'s window, the surface it wears and its place.
-    pub(super) fn put(&self, id: InstanceId, handle: WindowHandle, surface: Surface, rect: Rect) {
-        let tile = OpenTile {
-            handle,
-            surface,
-            rect,
-        };
+    /// Records tile `id`'s window and its place.
+    pub(super) fn put(&self, id: InstanceId, handle: WindowHandle, rect: Rect) {
+        let tile = OpenTile { handle, rect };
         self.map().insert(id, tile);
     }
 

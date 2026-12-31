@@ -26,7 +26,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   root.removeAttribute("style");
-  root.removeAttribute("data-bare");
+  for (const name of ["data-bare", "data-fade", "data-theme"]) root.removeAttribute(name);
   vi.useRealTimers();
 });
 
@@ -145,6 +145,26 @@ test("the view is drawn once it is ready, with its settings and the computed the
   expect(target).toBe("*");
   expect(message).toMatchObject({ type: "render", size: "small", now, settings: widget.values, data: {}, bare: true });
   expect(message["tokens"]).toMatchObject({ "--at-ink": "#123456" });
+});
+
+test("the view fades as its tile, with the colours of the root, which the frame mixes itself", async () => {
+  root.dataset.theme = "light";
+  root.dataset["fade"] = "far";
+  root.style.setProperty("--t", "0.6");
+  root.style.setProperty("--at-ink2", "#70685c");
+  const view = open();
+  const posted = listen(view);
+  say(view, { type: "ready" });
+  const last = () => posted.mock.calls.at(-1)?.[0] as unknown as Record<string, unknown>;
+  expect(last()).toMatchObject({ transparency: 60, theme: "light", bare: false });
+  expect(last()["tokens"]).toMatchObject({ "--at-ink2": "#70685c" });
+  // The slider moves, then the theme: each reaches the view without a render of the tile.
+  root.style.setProperty("--t", "0.55");
+  await wait(0);
+  expect(last()).toMatchObject({ transparency: 55, theme: "light" });
+  root.dataset.theme = "dark";
+  await wait(0);
+  expect(last()).toMatchObject({ transparency: 55, theme: "dark" });
 });
 
 test("the view is told its size in cells and the pixels of its content, and the three state colours", () => {
