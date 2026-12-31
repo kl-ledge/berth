@@ -2,7 +2,7 @@
 
 import { isNullableString, isRecord } from "./guardBasics";
 import { isTileSize } from "./sizes";
-import type { ExternalBarTone, ExternalSetting, ExternalWidget } from "./snapshot";
+import type { AccountField, ExternalLive, ExternalSetting, ExternalWidget, Tone } from "./snapshot";
 
 const isOption = (value: unknown) => isRecord(value) && typeof value.value === "string" && typeof value.label === "string";
 
@@ -12,14 +12,18 @@ const isObject = (value: unknown) => isRecord(value) && !Array.isArray(value);
 
 const isString = (value: unknown) => typeof value === "string";
 
+const isOptions = (value: unknown) => Array.isArray(value) && value.every(isOption);
+
+const TONES: readonly unknown[] = ["normal", "soft", "accent", "success", "warning", "error"] satisfies Tone[];
+
+const isInfo = (value: unknown) => isRecord(value) && isString(value.text) && TONES.includes(value.tone);
+
 const isAccess = (value: unknown) =>
   isRecord(value) && isNullableString(value.program) && Array.isArray(value.settings) && value.settings.every(isString);
 
 const isProgram = (value: unknown) =>
   isRecord(value) &&
   (value.state === "stopped" ? isString(value.message) : ["idle", "starting", "running", "waiting"].some((state) => state === value.state));
-
-const TONES: readonly unknown[] = ["normal", "soft", "accent", "success", "warning", "error"] satisfies ExternalBarTone[];
 
 function isBarPart(value: unknown): boolean {
   if (!isRecord(value) || !TONES.includes(value.tone)) return false;
@@ -47,6 +51,8 @@ function isBar(value: unknown): boolean {
 
 const isSizeRange = (value: unknown) => isRecord(value) && isTileSize(value.min) && isTileSize(value.max);
 
+const ACCOUNT_FIELDS: unknown[] = ["email", "username", "password", "code"] satisfies AccountField[];
+
 function isSetting(value: unknown): value is ExternalSetting {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.label !== "string" || typeof value.menu !== "boolean") return false;
   if (!isOptional(value.help, "string") || !(value.when === undefined || isObject(value.when))) return false;
@@ -66,7 +72,18 @@ function isSetting(value: unknown): value is ExternalSetting {
     case "toggle":
       return typeof value.default === "boolean";
     case "choice":
-      return typeof value.default === "string" && Array.isArray(value.options) && value.options.every(isOption);
+      return (
+        (value.optionsFrom === undefined ? isString(value.default) : isString(value.optionsFrom) && value.default === null) &&
+        isOptions(value.options)
+      );
+    case "place":
+      return value.default === null || value.default === "weather";
+    case "info":
+      return isString(value.from);
+    case "secret":
+      return isOptional(value.optional, "boolean");
+    case "account":
+      return Array.isArray(value.fields) && value.fields.length > 0 && value.fields.every((field) => ACCOUNT_FIELDS.includes(field));
     default:
       return false;
   }
@@ -99,7 +116,25 @@ export function isExternalWidget(value: unknown): value is ExternalWidget {
     (value.bar === null || isBar(value.bar)) &&
     isNullableString(value.note) &&
     isObject(value.values) &&
+    isObject(value.given) &&
     isNullableString(value.error) &&
     typeof value.revision === "number"
+  );
+}
+
+/**
+ * Checks what a widget's program gives its settings page.
+ * @param value - Anything received from the Rust side; the event also carries `widget`.
+ * @returns Whether `value` can be used as its lists and lines.
+ */
+export function isExternalLive(value: unknown): value is ExternalLive {
+  return (
+    isRecord(value) &&
+    isRecord(value.options) &&
+    Object.values(value.options).every(isOptions) &&
+    isRecord(value.info) &&
+    Object.values(value.info).every(isInfo) &&
+    isRecord(value.accounts) &&
+    Object.values(value.accounts).every(isString)
   );
 }

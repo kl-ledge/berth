@@ -3,10 +3,13 @@
 //!
 //! None of these intents touches the layout lock: it guards tiles only.
 
+use std::collections::BTreeSet;
+
 use serde_json::Value;
 
 use crate::external::life::State;
-use crate::external::{accept, built_in_sizes, effective, hidden, Access, Manifest, Values};
+use crate::external::live::Names;
+use crate::external::{accept, built_in_sizes, effective, given, hidden, Access, Manifest, Values};
 use crate::layout::{Allowed, InstanceId, MonitorId, Size, WidgetKind};
 use crate::search::normalize;
 use crate::snapshot::{ExternalView, SizeRange};
@@ -37,8 +40,10 @@ pub struct ExternalProgram {
     pub placed: bool,
     /// Changes when the folder's files do.
     pub revision: u32,
-    /// The values of its settings, defaults included.
+    /// The values of its settings, as [`Core::given_values`] gives them.
     pub values: Values,
+    /// The lists and lines its settings wait for.
+    pub names: Names,
 }
 
 impl Core {
@@ -52,7 +57,9 @@ impl Core {
         changed
     }
 
-    /// Stores one setting's value for an installed widget.
+    /// Stores one setting's value for an installed widget. `null` is no place, kept as such even
+    /// when the default is the weather's; for a value of the program's list, it takes the
+    /// choice back.
     ///
     /// # Errors
     ///
@@ -66,12 +73,20 @@ impl Core {
         value: Value,
     ) -> Result<(), Refusal> {
         let manifest = self.manifest(kind).ok_or(Refusal::BadKind)?;
-        manifest
-            .settings
-            .iter()
-            .find(|spec| spec.id == setting)
-            .filter(|spec| accept(spec, &value))
-            .ok_or(Refusal::BadValue)?;
+        let spec = manifest.settings.iter().find(|spec| spec.id == setting);
+        let spec = spec.ok_or(Refusal::BadValue)?;
+        if spec.is_secret() {
+            return Err(Refusal::BadValue);
+        }
+        if value.is_null() && spec.is_from_program() {
+            if let Some(stored) = self.settings.external.get_mut(kind.as_str()) {
+                stored.remove(setting);
+            }
+            return Ok(());
+        }
+        if !accept(spec, &value) {
+            return Err(Refusal::BadValue);
+        }
         self.settings
             .external
             .entry(kind.as_str().to_owned())
@@ -121,6 +136,13 @@ impl Core {
         self.external_states.insert(kind.clone(), state.clone()) != Some(state)
     }
 
+    /// Records for which secrets and accounts of a widget Windows keeps something, and returns
+    /// whether that changed.
+    pub fn set_external_filled(&mut self, kind: &WidgetKind, filled: BTreeSet<String>) -> bool {
+        let former = self.external_filled.insert(kind.clone(), filled.clone());
+        former.unwrap_or_default() != filled
+    }
+
     /// The installed widgets that have a program, in good order only.
     ///
     /// The app reads this again only when it is told that something changed. So whatever
@@ -140,7 +162,8 @@ impl Core {
                 allowed: self.covers(&found.folder, manifest),
                 placed: false,
                 revision: found.revision,
-                values: self.external_values(&found.folder, manifest),
+                values: self.given(&found.folder, manifest),
+                names: Names::of(manifest),
                 access,
                 kind,
             });
@@ -154,11 +177,37 @@ impl Core {
         programs
     }
 
+    /// What the view and the program of `kind` receive as settings: the stored values and the
+    /// defaults, with each place as `{ name, lat, lon }`, or `null` when there is none and
+    /// until the person agrees. Empty when it is not installed without error.
+    pub fn given_values(&self, kind: &WidgetKind) -> Values {
+        let manifest = self.manifest(kind);
+        manifest.map_or_else(Values::new, |m| self.given(kind.as_str(), m))
+    }
+
+    fn given(&self, id: &str, manifest: &Manifest) -> Values {
+        let values = self.external_values(id, manifest);
+        let allowed = self.covers(id, manifest);
+        given(
+            &manifest.settings,
+            values,
+            allowed,
+            self.settings.place.as_ref(),
+        )
+    }
+
     /// The values of a widget's settings, defaults included.
     fn external_values(&self, id: &str, manifest: &Manifest) -> Values {
         let none = Values::new();
         let stored = self.settings.external.get(id).unwrap_or(&none);
-        effective(&manifest.settings, stored)
+        let mut values = effective(&manifest.settings, stored);
+        let mut filled = self.external_filled.iter();
+        let filled = filled.find(|(kind, _)| kind.as_str() == id);
+        for spec in manifest.settings.iter().filter(|spec| spec.is_secret()) {
+            let there = filled.is_some_and(|(_, ids)| ids.contains(&spec.id));
+            values.insert(spec.id.clone(), there.into());
+        }
+        values
     }
 
     /// Whether the widget may run as its folder is now: it is installed without error, and
@@ -252,6 +301,7 @@ impl Core {
                     program: m.program.as_ref().map(|_| self.external_state(&id)),
                     bar: self.external_bar(&id, m),
                     values,
+                    given: self.given(&id, m),
                     error: None,
                     revision: found.revision,
                     id,
@@ -273,6 +323,7 @@ impl Core {
                 program: None,
                 bar: None,
                 values: Values::new(),
+                given: Values::new(),
                 error: Some(error.clone()),
                 revision: found.revision,
                 id,

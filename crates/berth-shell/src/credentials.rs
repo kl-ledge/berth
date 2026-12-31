@@ -9,8 +9,8 @@ use std::io;
 use windows::core::{HSTRING, PWSTR};
 use windows::Win32::Foundation::ERROR_NOT_FOUND;
 use windows::Win32::Security::Credentials::{
-    CredDeleteW, CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE,
-    CRED_TYPE_GENERIC,
+    CredDeleteW, CredEnumerateW, CredFree, CredReadW, CredWriteW, CREDENTIALW,
+    CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
 };
 
 /// Reads the secret stored under `target`; `None` when there is none.
@@ -18,38 +18,98 @@ use windows::Win32::Security::Credentials::{
 /// # Errors
 /// Fails when the Credential Manager refuses, or the stored blob is not UTF-8.
 pub fn read(target: &str) -> io::Result<Option<String>> {
-    let name = HSTRING::from(target);
-    let mut found: *mut CREDENTIALW = std::ptr::null_mut();
-    // SAFETY: `name` is a NUL-terminated UTF-16 string that outlives the call; `found` is a
-    // valid out pointer for the credential the call allocates.
-    let read = unsafe { CredReadW(&name, CRED_TYPE_GENERIC, None, &mut found) };
-    if let Err(error) = read {
-        return if error.code() == ERROR_NOT_FOUND.to_hresult() {
-            Ok(None)
-        } else {
-            Err(error.into())
-        };
-    }
-    // SAFETY: the call succeeded, so `found` points to a credential whose blob holds
-    // `CredentialBlobSize` bytes; both are only read before `CredFree` below.
-    let secret = unsafe {
-        let credential = &*found;
-        let blob = if credential.CredentialBlob.is_null() {
-            &[][..]
-        } else {
+    let Some(blob) = with(target, |credential| {
+        if credential.CredentialBlob.is_null() {
+            return Vec::new();
+        }
+        // SAFETY: Windows gave this credential, whose blob holds `CredentialBlobSize` bytes; it
+        // is freed only after the copy.
+        unsafe {
             std::slice::from_raw_parts(
                 credential.CredentialBlob,
                 credential.CredentialBlobSize as usize,
             )
-        };
-        String::from_utf8(blob.to_vec())
+        }
+        .to_vec()
+    })?
+    else {
+        return Ok(None);
     };
-    // SAFETY: `found` was allocated by `CredReadW` and is freed exactly once; the copy
-    // above no longer borrows it.
-    unsafe { CredFree(found.cast()) };
-    secret
+    String::from_utf8(blob)
         .map(Some)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.utf8_error()))
+}
+
+/// Reads the user name of the credential stored under `target`, empty when it has none;
+/// `None` when there is no credential.
+///
+/// # Errors
+/// Fails when the Credential Manager refuses.
+pub fn read_user(target: &str) -> io::Result<Option<String>> {
+    with(target, |credential| text(credential.UserName))
+}
+
+/// What `take` copies out of the credential stored under `target`; `None` when there is none.
+fn with<T>(target: &str, take: impl FnOnce(&CREDENTIALW) -> T) -> io::Result<Option<T>> {
+    let name = HSTRING::from(target);
+    let mut found: *mut CREDENTIALW = std::ptr::null_mut();
+    // SAFETY: `name` is a NUL-terminated UTF-16 string that outlives the call; `found` is a
+    // valid out pointer for the credential the call allocates.
+    if let Err(error) = unsafe { CredReadW(&name, CRED_TYPE_GENERIC, None, &mut found) } {
+        return none_when_not_found(error);
+    }
+    // SAFETY: the call succeeded, so `found` points to a credential, only read before
+    // `CredFree` below.
+    let taken = take(unsafe { &*found });
+    // SAFETY: `found` was allocated by `CredReadW` and is freed exactly once; what was taken
+    // is a copy.
+    unsafe { CredFree(found.cast()) };
+    Ok(Some(taken))
+}
+
+fn none_when_not_found<T>(error: windows::core::Error) -> io::Result<Option<T>> {
+    if error.code() == ERROR_NOT_FOUND.to_hresult() {
+        Ok(None)
+    } else {
+        Err(error.into())
+    }
+}
+
+/// A text of a credential that Windows gave and that was not freed yet.
+fn text(text: PWSTR) -> String {
+    if text.is_null() {
+        return String::new();
+    }
+    // SAFETY: not null, so a NUL-terminated string within the credential's allocation.
+    String::from_utf16_lossy(unsafe { text.as_wide() })
+}
+
+/// The targets of the generic credentials whose name starts with `prefix`, without case, as
+/// Windows compares them. `prefix` has no `*`.
+///
+/// # Errors
+/// Fails when the Credential Manager refuses.
+pub fn targets(prefix: &str) -> io::Result<Vec<String>> {
+    let filter = HSTRING::from(format!("{prefix}*"));
+    let (mut count, mut found) = (0, std::ptr::null_mut());
+    // SAFETY: `filter` is a NUL-terminated UTF-16 string that outlives the call; `count` and
+    // `found` are valid out pointers.
+    if let Err(error) = unsafe { CredEnumerateW(&filter, None, &mut count, &mut found) } {
+        return none_when_not_found(error).map(Option::unwrap_or_default);
+    }
+    // SAFETY: the call succeeded, so `found` points to `count` pointers to credentials, only
+    // read before `CredFree` below.
+    let all = unsafe { std::slice::from_raw_parts(found, count as usize) };
+    let generic = all.iter().filter_map(|&one| {
+        // SAFETY: as above, each of them points to a credential.
+        let one = unsafe { &*one };
+        (one.Type == CRED_TYPE_GENERIC).then(|| text(one.TargetName))
+    });
+    let targets = generic.collect();
+    // SAFETY: `found` was allocated by `CredEnumerateW` as one block and is freed exactly once;
+    // the names are copies.
+    unsafe { CredFree(found.cast()) };
+    Ok(targets)
 }
 
 /// Stores `secret` under `target`, replacing any earlier one.
@@ -57,20 +117,35 @@ pub fn read(target: &str) -> io::Result<Option<String>> {
 /// # Errors
 /// Fails when the Credential Manager refuses (for example a secret over its size limit).
 pub fn write(target: &str, secret: &str) -> io::Result<()> {
+    store(target, PWSTR::null(), secret)
+}
+
+/// As [`write`], with the user name that [`read_user`] gives back.
+///
+/// # Errors
+/// As [`write`].
+pub fn write_as(target: &str, user: &str, secret: &str) -> io::Result<()> {
+    let user = HSTRING::from(user);
+    store(target, PWSTR(user.as_ptr().cast_mut()), secret)
+}
+
+/// `user` is null, or a NUL-terminated string that outlives the call.
+fn store(target: &str, user: PWSTR, secret: &str) -> io::Result<()> {
     let name = HSTRING::from(target);
     let blob = secret.as_bytes();
     let credential = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
         TargetName: PWSTR(name.as_ptr().cast_mut()),
+        UserName: user,
         CredentialBlobSize: u32::try_from(blob.len())
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "secret too large"))?,
         CredentialBlob: blob.as_ptr().cast_mut(),
         Persist: CRED_PERSIST_LOCAL_MACHINE,
         ..Default::default()
     };
-    // SAFETY: `credential` points to the NUL-terminated target name and a blob of the stated
-    // size, both of which outlive the call; `CredWriteW` copies them and does not write to
-    // them, so the `cast_mut` calls never lead to a mutation.
+    // SAFETY: `credential` points to NUL-terminated names and a blob of the stated size, all of
+    // which outlive the call; `CredWriteW` copies them and does not write to them, so the
+    // `cast_mut` calls never lead to a mutation.
     unsafe { CredWriteW(&credential, 0) }.map_err(io::Error::from)
 }
 
@@ -117,5 +192,35 @@ mod tests {
         delete(&target).unwrap();
         assert_eq!(read(&target).unwrap(), None);
         delete(&target).unwrap();
+    }
+
+    #[test]
+    fn a_user_name_comes_back_and_targets_are_found_by_their_start() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = format!("Berth/test-{}-{nanos}", std::process::id());
+        let names = [
+            format!("{root}/jeu/cle"),
+            format!("{root}/jeu/compte"),
+            format!("{root}/jeu-2/cle"),
+        ];
+        let _cleanup = names.clone().map(Cleanup);
+        let jeu = format!("{root}/jeu/");
+        assert_eq!(targets(&jeu).unwrap(), Vec::<String>::new());
+        assert_eq!(read_user(&names[0]).unwrap(), None);
+
+        write(&names[0], "s3cret").unwrap();
+        write_as(&names[1], "prénom@exemple.be", &"x".repeat(2_560)).unwrap();
+        write(&names[2], "s3cret").unwrap();
+        assert_eq!(read_user(&names[0]).unwrap().as_deref(), Some(""));
+        let user = read_user(&names[1]).unwrap();
+        assert_eq!(user.as_deref(), Some("prénom@exemple.be"));
+        assert_eq!(read(&names[1]).unwrap().unwrap().len(), 2_560);
+
+        let mut found = targets(&jeu).unwrap();
+        found.sort();
+        assert_eq!(found, names[..2]);
     }
 }

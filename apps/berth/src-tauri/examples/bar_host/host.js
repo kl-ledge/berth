@@ -1,7 +1,8 @@
-/* global watch, document, location, performance, parent, addEventListener, setInterval, setTimeout, clearTimeout */
+/* global watch, document, location, performance, parent, addEventListener, setInterval, setTimeout, clearTimeout, URLSearchParams */
 // The host document of one widget: pings its view each second, as `FrameHost.tsx` does.
 const view = document.querySelector("iframe");
-const origin = location.origin.replace("host.localhost", "essai-widget.localhost");
+const widget = `essai${new URLSearchParams(location.search).get("n") ?? ""}-widget`;
+const origin = location.origin.replace("host.localhost", `${widget}.localhost`);
 const seen = watch();
 const pings = { sent: 0, answered: 0, slowest: 0 };
 const waiting = new Map();

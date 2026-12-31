@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::external::Tone;
 
 fn data(value: Value) -> Line {
     Line::Message(FromProgram::Data(Unlogged::of(value)))
@@ -110,13 +111,13 @@ fn a_line_without_end_is_dropped_and_the_next_one_read() {
 fn berth_writes_one_line_per_message() {
     let settings = Values::from([("titre".to_owned(), json!("a\nb"))]);
     let sent = [
-        start(&settings, r"C:\données"),
-        super::settings(&settings),
+        start(&settings, &Secrets::new(), r"C:\données"),
+        super::settings(&settings, &Secrets::new()),
         action(7, "image", &json!({ "n": 1 })),
     ];
     let expected = [
-        json!({ "type": "start", "settings": { "titre": "a\nb" }, "dataDir": r"C:\données" }),
-        json!({ "type": "settings", "settings": { "titre": "a\nb" } }),
+        json!({ "type": "start", "settings": { "titre": "a\nb" }, "secrets": {}, "dataDir": r"C:\données" }),
+        json!({ "type": "settings", "settings": { "titre": "a\nb" }, "secrets": {} }),
         json!({ "type": "action", "id": 7, "name": "image", "payload": { "n": 1 }, "from": "tile" }),
     ];
     for (line, expected) in sent.into_iter().zip(expected) {
@@ -130,7 +131,7 @@ fn berth_writes_one_line_per_message() {
 #[test]
 fn a_log_of_what_was_said_only_tells_sizes() {
     let settings = Values::from([("cle".to_owned(), json!("s3cret"))]);
-    let sent = super::settings(&settings);
+    let sent = super::settings(&settings, &Secrets::new());
     let bytes = sent.clone().into_inner().len();
     assert_eq!(format!("{sent:?}"), format!("({bytes} bytes)"));
     let said = [
@@ -142,7 +143,7 @@ fn a_log_of_what_was_said_only_tells_sizes() {
     for lines in &said {
         assert!(matches!(lines[..], [Line::Message(_)]));
     }
-    let logged = format!("{:?} {said:?}", start(&settings, "C:"));
+    let logged = format!("{:?} {said:?}", start(&settings, &Secrets::new(), "C:"));
     assert!(!logged.contains("s3cret"), "{logged}");
 }
 
@@ -169,4 +170,97 @@ fn a_long_line_is_known_by_its_type_before_it_is_read() {
         assert_eq!(may_be_long(&line), long, "{start}");
     }
     assert!(!may_be_long(b"[]"));
+}
+
+#[test]
+fn lists_and_lines_come_by_name() {
+    let line =
+        r#"{"type":"options","values":{"cars":[{"value":"a","label":"A","later":1}],"trips":[]}}"#;
+    let car = ChoiceOption {
+        value: "a".into(),
+        label: "A".into(),
+    };
+    let lists = [("cars".to_owned(), vec![car]), ("trips".to_owned(), vec![])];
+    let options = FromProgram::Options(Unlogged::of(lists.into()));
+    assert_eq!(
+        read(format!("{line}\n").as_bytes()),
+        [Line::Message(options)]
+    );
+
+    let line = r#"{"type":"info","values":{"last":{"text":"il y a 2 min","tone":"soft"},"b":{"text":"B"}}}"#;
+    let info = |text: &str, tone| InfoLine {
+        text: text.into(),
+        tone,
+    };
+    let lines = [
+        ("last".to_owned(), info("il y a 2 min", Tone::Soft)),
+        ("b".to_owned(), info("B", Tone::Normal)),
+    ];
+    let lines = FromProgram::Info(Unlogged::of(lines.into()));
+    assert_eq!(read(format!("{line}\n").as_bytes()), [Line::Message(lines)]);
+}
+
+#[test]
+fn a_list_or_a_line_of_another_shape_is_not_understood() {
+    for line in [
+        r#"{"type":"options"}"#,
+        r#"{"type":"options","values":{"cars":["a"]}}"#,
+        r#"{"type":"info","values":{"last":"a"}}"#,
+        r#"{"type":"info","values":{"last":{"text":"a","tone":"red"}}}"#,
+    ] {
+        let bytes = line.len();
+        assert_eq!(read(format!("{line}\n").as_bytes()), [Line::Bad { bytes }]);
+    }
+}
+
+#[test]
+fn secrets_are_in_start_and_settings_alone() {
+    let settings = Values::from([("cle".to_owned(), json!(true))]);
+    let secrets = Secrets::from([("cle".to_owned(), Secret::new("s3cret".into()).unwrap())]);
+    let read = |line: Unlogged<String>| {
+        assert!(!format!("{line:?}").contains("s3cret"));
+        serde_json::from_str::<Value>(&line.into_inner()).unwrap()
+    };
+    let start = read(super::start(&settings, &secrets, "C:"));
+    assert_eq!(start["secrets"], json!({ "cle": "s3cret" }));
+    assert_eq!(start["settings"], json!({ "cle": true }));
+    let changed = read(super::settings(&settings, &secrets));
+    assert_eq!(changed["secrets"], json!({ "cle": "s3cret" }));
+    assert_eq!(read(action(1, "a", &json!(null)))["secrets"], json!(null));
+    let typed: Typed = serde_json::from_value(json!({ "password": "s3cret" })).unwrap();
+    assert_eq!(
+        read(sign_in(8, "compte", &typed)),
+        json!({ "type": "signIn", "id": 8, "setting": "compte", "fields": { "password": "s3cret" } })
+    );
+    assert_eq!(
+        read(sign_out("compte")),
+        json!({ "type": "signOut", "setting": "compte" })
+    );
+}
+
+#[test]
+fn a_program_replaces_a_secret_or_gives_it_up() {
+    let take = |line: String| {
+        LineReader::default()
+            .push(format!("{line}\n").as_bytes())
+            .remove(0)
+    };
+    let secret = |value: Value| {
+        take(json!({ "type": "secret", "setting": "compte", "value": value }).to_string())
+    };
+    let said = |value| {
+        Line::Message(FromProgram::Secret {
+            setting: "compte".into(),
+            value,
+        })
+    };
+    let new = secret(json!("s3cret"));
+    assert!(!format!("{new:?}").contains("s3cret"));
+    assert_eq!(new, said(Ok(Some(Secret::new("s3cret".into()).unwrap()))));
+    assert_eq!(secret(json!(null)), said(Ok(None)));
+    assert_eq!(secret(json!("x".repeat(2_561))), said(Err(BadSecret)));
+    assert!(matches!(secret(json!(1)), Line::Bad { .. }));
+    // Forgetting the value is not signing out.
+    let without = r#"{"type":"secret","setting":"compte"}"#;
+    assert!(matches!(take(without.into()), Line::Bad { .. }));
 }

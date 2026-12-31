@@ -228,8 +228,12 @@ pub struct ExternalView {
     pub program: Option<State>,
     /// Its line in the top bar; `None` when it gives none, and in error.
     pub bar: Option<ExternalBar>,
-    /// The value of every setting, defaults filled in.
+    /// The value of every setting, defaults filled in, for the settings page. A line of the
+    /// program has none.
     pub values: Values,
+    /// The values as the widget itself receives them: its places resolved, or `null` until the
+    /// person agrees. A view is never given `values`.
+    pub given: Values,
     /// The French line saying why the folder is not a widget.
     pub error: Option<String>,
     /// Changes when the folder's files do.

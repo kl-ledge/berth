@@ -1,5 +1,5 @@
 import type { BarWidgetProps } from "@berth/widgets";
-import type { ExternalBar, ExternalBarPart, ExternalBarTone } from "../../lib/snapshot";
+import type { ExternalBar, ExternalBarPart, Tone } from "../../lib/snapshot";
 import "./externalLine.css";
 
 /** What an {@link ExternalLine} draws: the widget, and what Rust read of its line. */
@@ -13,7 +13,7 @@ export interface ExternalLineData {
 }
 
 /** An icon of the line. Its path was checked by Rust, and can only be a path here. */
-function Icon({ d, tone }: { d: string; tone: ExternalBarTone }) {
+function Icon({ d, tone }: { d: string; tone: Tone }) {
   return (
     <span className="berth-line-icon" data-part="icon" data-tone={tone}>
       <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">

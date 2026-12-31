@@ -492,8 +492,40 @@ export type ExternalSetting = {
   /** A day, as `YYYY-MM-DD`. */
   | { type: "date"; default: string }
   | { type: "toggle"; default: boolean }
-  | { type: "choice"; default: string; options: ChoiceOption[] }
+  /** With `optionsFrom`, the options are the program's list of that name ({@link ExternalLive}): none here, and `default` is `null`. */
+  | { type: "choice"; default: string | null; options: ChoiceOption[]; optionsFrom?: string }
+  /** Its value is `"weather"`, an {@link ExternalPlace}, or `null` for none. Setting `null` keeps « none », even when the default is the weather's; with `optionsFrom`, it forgets the choice. */
+  | { type: "place"; default: "weather" | null }
+  /** A line of the program, by its name in {@link ExternalLive}. It has no value. */
+  | { type: "info"; from: string }
+  /** A key. Its value only says whether one is kept: `true` or `false`. */
+  | { type: "secret"; optional?: boolean }
+  /** An account the program signs in to. Its value only says whether it is signed in. */
+  | { type: "account"; fields: AccountField[] }
 );
+
+/** What the person types to sign in to an account. */
+export type AccountField = "email" | "username" | "password" | "code";
+
+/** A place of a setting's own, as it is stored and as a widget receives it. Latitude in ±90, longitude in ±180, a name of 1 to 100 characters. */
+export interface ExternalPlace {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+/** The colour of a program's text, by what it means (mirror of the Rust `Tone`). */
+export type Tone = "normal" | "soft" | "accent" | "success" | "warning" | "error";
+
+/** What the program of a widget gives its settings page, by name (mirror of the Rust `LiveView`). A name that is not there did not come yet. */
+export interface ExternalLive {
+  /** The lists, by the `optionsFrom` of the choices. */
+  options: Record<string, ChoiceOption[]>;
+  /** The lines, by the `from` of the `info` settings. */
+  info: Record<string, { text: string; tone: Tone }>;
+  /** The name of each account signed in to, by its setting. Given by Berth, and there while the program does not run. */
+  accounts: Record<string, string>;
+}
 
 /** What an installed widget asks to be allowed (mirror of the Rust `Access`); sent back as shown when the person agrees. */
 export interface ExternalAccess {
@@ -506,14 +538,11 @@ export interface ExternalAccess {
 /** What a widget's program does (mirror of the Rust `State`). `waiting`: it failed and starts again in a while. */
 export type ExternalProgram = { state: "idle" | "starting" | "running" | "waiting" } | { state: "stopped"; message: string };
 
-/** How a part of a line in the top bar is coloured (mirror of the Rust `Tone`). */
-export type ExternalBarTone = "normal" | "soft" | "accent" | "success" | "warning" | "error";
-
 /** One part of a line in the top bar (mirror of the Rust `BarPart`): an icon (an SVG path on a 24 × 24 box), a text or a badge. */
 export type ExternalBarPart =
-  | { icon: string; tone: ExternalBarTone }
-  | { text: string; tone: ExternalBarTone; strong: boolean; /** Whether it gives way before the others. */ shrink: boolean }
-  | { badge: string; tone: ExternalBarTone };
+  | { icon: string; tone: Tone }
+  | { text: string; tone: Tone; strong: boolean; /** Whether it gives way before the others. */ shrink: boolean }
+  | { badge: string; tone: Tone };
 
 /** One entry a line adds to its menu (mirror of the Rust `BarEntry`). */
 export interface ExternalBarEntry {
@@ -575,8 +604,10 @@ export interface ExternalWidget {
   program: ExternalProgram | null;
   /** Its line in the top bar, whether or not it is there; `null` when it declares none, and in error. */
   bar: ExternalBar | null;
-  /** The value of every setting by its id, defaults filled in. */
+  /** The value of every setting by its id, defaults filled in: for the settings page and the menu, never for the widget's view. */
   values: Record<string, unknown>;
+  /** The values as its view receives them: each place an {@link ExternalPlace}, or `null` when there is none and until the person agrees. */
+  given: Record<string, unknown>;
   /** The French line saying why the folder is not a widget. */
   error: string | null;
   /** Changes when the folder's files do. */

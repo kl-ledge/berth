@@ -6,6 +6,15 @@ pub fn is_shown(text: &str) -> bool {
     !text.chars().any(is_hidden) && !text.chars().all(|c| c.is_whitespace() || is_joint(c))
 }
 
+/// `text` on one line, without its hidden characters.
+pub fn cleaned(text: &str) -> String {
+    let seen = |c: char| match c {
+        '\n' | '\r' | '\t' => Some(' '),
+        c => (!is_hidden(c)).then_some(c),
+    };
+    text.chars().filter_map(seen).collect()
+}
+
 /// Whether `c` has no shape of its own, or turns the direction of the text. The joints of
 /// emoji are not among them: see [`is_joint`].
 pub fn is_hidden(c: char) -> bool {

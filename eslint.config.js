@@ -9,7 +9,10 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   // The view of an external widget runs in a page.
-  { files: ["examples/widgets/*/view.js"], languageOptions: { globals: { document: "readonly" } } },
+  {
+    files: ["examples/widgets/*/view.js"],
+    languageOptions: { globals: { document: "readonly", setTimeout: "readonly", clearTimeout: "readonly" } },
+  },
   {
     files: ["**/*.{ts,tsx}"],
     plugins: { tsdoc },

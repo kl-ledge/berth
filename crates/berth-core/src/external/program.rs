@@ -64,13 +64,18 @@ impl Launcher {
         own.iter().chain([&script]).map(|&a| a.to_owned()).collect()
     }
 
-    /// The line that says that the launcher itself is missing, when the exit code `code`
-    /// means it: 9009 is what the shell gives for a command it does not find, and what the
-    /// Microsoft Store's stand-in for Python gives; `py.exe` gives 103 and 112 when it finds
-    /// no Python to start.
+    /// The line that says that Python itself is missing, when the exit code `code` of `exe`, one
+    /// of [`Launcher::files`], means it: `py.exe` gives 103 and 112 when it finds no Python to
+    /// start, and the Microsoft Store's stand-in for `python.exe` gives 9009. A script may end
+    /// with the same codes: one that `spoke`, by a line that was understood, had its Python.
     /// Source: <https://github.com/python/cpython/blob/3.13/PC/launcher2.c>
-    pub fn missing(self, code: u32) -> Option<&'static str> {
-        (self == Self::Python && matches!(code, 9009 | 103 | 112)).then_some(NO_PYTHON)
+    pub fn missing(self, exe: &str, code: u32, spoke: bool) -> Option<&'static str> {
+        let codes: &[u32] = if exe.eq_ignore_ascii_case("py.exe") {
+            &[103, 112]
+        } else {
+            &[9009]
+        };
+        (self == Self::Python && !spoke && codes.contains(&code)).then_some(NO_PYTHON)
     }
 }
 

@@ -8,7 +8,7 @@ $programTiles = @(@('clock', 'small', 0, 0), @('disque', 'large', 0, 1))
 
 $programChecks = 'program-waits', 'program-waits-card', 'program-asked', 'program-data', 'program-action', 'program-changed', 'program-changed-back'
 $programChecks += 'program-killed', 'control-program-killed', 'program-quit', 'program-exe-replaced', 'program-exe-new'
-$programChecks += 'program-flood-child', 'program-flood-data', 'program-flood-memory', 'program-flood-clock', 'program-flood-log', 'program-flood-gone', 'program-uninstalled'
+$programChecks += 'program-flood-child', 'program-flood-data', 'program-flood-memory', 'program-flood-views', 'program-flood-clock', 'program-flood-log', 'program-flood-deaf', 'program-flood-gone', 'program-uninstalled'
 
 # --- what runs, and what is kept
 
@@ -35,9 +35,12 @@ function Phase-Program {
   Remove-Item $widgets -Recurse -Force -ErrorAction SilentlyContinue; [void](New-Item -ItemType Directory -Force $widgets)
   Install-Example; Write-Settings $programTiles; Start-Berth $true; $tile = 'view=widget&id=2'
   [void](Cdp wait $tile); [void](Shows-Text $tile 'attend votre accord' 30)
-  $asked = "$(Call $tile 'external_action' "{ name: 'measure', payload: null }"); $(Call $tile 'external_restart_tile' '{}')"
+  # The very words of a program that is not there (NO_REPLY), told apart in the page: a wrong
+  # argument is refused too. The restart always answers: the processes below judge it.
+  $asked = Eval $tile "window.__TAURI_INTERNALS__.invoke('external_action', { name: 'measure', payload: null }).then(() => 'answered', (e) => (e === 'Le programme n\u2019a pas r\u00e9pondu.' ? 'no program' : 'refused ' + e))"
+  [void](Call $tile 'external_restart_tile' '{}')
   Start-Sleep 4; $running = Programs-Of 'widget-run\\'
-  Check 'program-waits' ($running.Count -eq 0 -and $asked -match '^refused' -and -not (Test-Path "$kept\widget-run\disque\*")) "running: $(Said $running); the tile asked: $asked"
+  Check 'program-waits' ($running.Count -eq 0 -and $asked -eq 'no program' -and -not (Test-Path "$kept\widget-run\disque\*")) "running: $(Said $running); the tile asked: $asked"
   $card = Text-Of $tile; Check 'program-waits-card' ($card -match 'Disques' -and $card -match 'attend votre accord' -and $card -match 'Autoriser') $card
   Shot '5-waits'
 
@@ -108,6 +111,9 @@ function Phase-ProgramExe {
 
 # --- a program that does everything wrong
 
+# The private memory of all WebView2, whose processes are all Berth's on a runner, in MiB.
+function Views-Memory { [math]::Round((Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1) }
+function Data-Count { if ((Text-Of $args[0]) -match 'data (\d+)') { [long]$Matches[1] } else { -1 } }
 # The private memory of Berth itself, in MiB.
 function Berth-Memory { $script:berth.Refresh(); [math]::Round($script:berth.PrivateMemorySize64 / 1MB, 1) }
 # The clock has hands: the angle of the long one, against the minute it is, give or take one.
@@ -124,15 +130,25 @@ function Phase-ProgramHostile {
 
   Allow-In-Settings $tiles @(, @('pirate', 'pirate.ps1')); Start-Berth $true; [void](Cdp wait 'view=widget&id=2')
   $child = Wait-Until { (Programs-Of 'berth-trial-child').Count -gt 0 } 60
-  Check 'program-flood-data' (Shows-Text $view 'data \d+' 30) (Text-Of $view)
-  $most = 0; $right = $true
-  # Over more than a minute: the clock has to change.
+  [void](Shows-Text $view 'data \d+' 30); $first = Data-Count $view
+  # What the views weigh once the page of the widget is loaded: they must not grow from there.
+  Start-Sleep 10; $views = Views-Memory; $mostViews = 0
+  $most = 0; $right = $true; $hand = Minute-Hand
+  # Over more than a minute: a clock that lives has to change.
   $end = (Get-Date).AddSeconds(75)
-  while ((Get-Date) -lt $end) { $most = [math]::Max($most, (Berth-Memory)); if (-not (Clock-Is-Right)) { $right = $false }; Start-Sleep 5 }
+  while ((Get-Date) -lt $end) { $most = [math]::Max($most, (Berth-Memory)); $mostViews = [math]::Max($mostViews, (Views-Memory)); if (-not (Clock-Is-Right)) { $right = $false }; Start-Sleep 5 }
+  $last = Data-Count $view; Check 'program-flood-data' ($first -ge 0 -and $last -gt $first) "data $first at first, $last at the end"
   Shot '5-flood'; $running = Programs-Of $mark
   Check 'program-flood-child' ($child -and $running.Count -ge 2) "running: $(Said $running)"
   Check 'program-flood-memory' ($most - $rest -lt 50) "at rest $rest MiB, at most $most MiB"
-  Check 'program-flood-clock' $right "the long hand is at $(Minute-Hand) degrees, at minute $((Get-Date).Minute)"
+  Check 'program-flood-views' ($mostViews - $views -lt 100) "at first $views MiB, at most $mostViews MiB"
+  Check 'program-flood-clock' ($right -and (Minute-Hand) -ne $hand) "always right $right, the long hand was at $hand, is at $(Minute-Hand) degrees, at minute $((Get-Date).Minute)"
+  # It never reads: asked for more than its pipe and Berth's queue hold, it is ended like one that
+  # fails, and started again.
+  $old = @(Programs-Of $mark | ForEach-Object ProcessId)
+  $deaf = Wait-Until { [void](Eval $view 'askTooMuch(); 0'); Start-Sleep 1; [bool](Select-String -Path "$kept\widget-logs\pirate.log" -Pattern 'ne lit plus' -Quiet) } 60
+  $again = $deaf -and (Wait-Until { $now = @(Programs-Of $mark | ForEach-Object ProcessId); $now.Count -ge 2 -and -not ($now | Where-Object { $old -contains $_ }) } 60)
+  Check 'program-flood-deaf' $again "ended for not reading $deaf, then started again $again; Berth weighs $(Berth-Memory) MiB"
   $own = Get-Item "$kept\widget-logs\pirate.log" -ErrorAction SilentlyContinue
   if ($own) { Copy-Item $own.FullName $Dest }
   Check 'program-flood-log' ($own -and $own.Length -le 300KB) "$($own.Length) bytes"

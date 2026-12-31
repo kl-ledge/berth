@@ -682,7 +682,11 @@ const STYLE = `
   .dq-bar { height: 6px; margin-top: 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 15%, transparent); }
   .dq-bar i { display: block; height: 100%; border-radius: 3px; background: var(--at-coral); }
   .dq-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .dq-said { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .dq-said { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 15px; }
+  /* One column: the message has its own lines, above the button and in place of the bars. */
+  .dq-small .dq-foot { flex-direction: column-reverse; align-items: flex-start; gap: 5px; }
+  .dq-small:has(.dq-foot .dq-said:not(:empty)) .dq-bar { display: none; }
+  .dq-small:has(.dq-foot .dq-said:not(:empty)) .dq-disks { gap: 2px; }
   .dq button { font: inherit; font-size: 12px; color: inherit; padding: 3px 9px; border: 0; border-radius: 7px; background: color-mix(in srgb, currentColor 12%, transparent); }`;
 
 const make = (tag, className, text = "") => {
@@ -700,13 +704,21 @@ const said = make("span", "dq-said");
 const button = make("button", "", "Actualiser");
 let send;
 
+// Says `text` for ten seconds; its tooltip has it whole.
+let clearing;
+function tell(text) {
+  said.textContent = said.title = text;
+  clearTimeout(clearing);
+  if (text) clearing = setTimeout(() => tell(""), 10_000);
+}
+
 button.onclick = async () => {
-  said.textContent = "";
+  tell("");
   try {
     await send("measure");
-    said.textContent = "À jour";
+    tell("À jour");
   } catch (error) {
-    said.textContent = error.message;
+    tell(error.message);
   }
 };
 
@@ -731,6 +743,7 @@ export function render(tile, { width, data, ...berth }) {
     all.append(disks, foot);
     tile.replaceChildren(make("style", "", STYLE), all);
   }
+  tile.lastElementChild.classList.toggle("dq-small", width <= 200);
   // Until the program has spoken, `data` is an empty object.
   const found = data.disks?.map((disk) => line(disk, width > 200));
   disks.replaceChildren(...(found ?? [make("span", "dq-said", "Mesure en cours…")]));

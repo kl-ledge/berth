@@ -157,7 +157,7 @@ export function FrameHost({ id, widget, size, now, data = null, phase, onEvent }
     draw.current = () => {
       // A folder in error has no settings to give.
       if (!ready.current || !shown || widget.error !== null) return;
-      const message = { type: "render", ...placeOf(size), now, settings: widget.values, data: data ?? {}, tokens: tokens(), ...look() };
+      const message = { type: "render", ...placeOf(size), now, settings: widget.given, data: data ?? {}, tokens: tokens(), ...look() };
       const state = JSON.stringify(message);
       if (state === drawn.current) return;
       drawn.current = state;
