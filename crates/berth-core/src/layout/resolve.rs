@@ -64,12 +64,26 @@ pub(crate) fn shown_size(allowed: Option<Allowed>, stored: Size, grid: &Grid) ->
     }
 }
 
+/// The passes of [`resolve`], in order: an earlier one takes its cells first.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pass {
+    /// Tiles at their stored cell and size.
+    Exact,
+    /// Tiles at their stored cell, smaller than stored.
+    Reduced,
+    /// Tiles that find another cell on their monitor.
+    Moved,
+    /// Tiles whose monitor is absent.
+    Orphans,
+}
+
 /// Decides where every instance is shown and at which size, ordered by instance id.
 ///
 /// `allowed` says the sizes of a kind, `None` for a widget that is not there. Tiles that
-/// fit their own monitor at their stored cell stay there, reduced ones included: they stay
-/// inside the cells they own. Then the ones that no longer fit, or are shown larger than
-/// stored, move to the nearest free cell of their monitor.
+/// fit their own monitor at their stored cell and size stay there. Then the reduced ones
+/// that fit at their stored cell stay there too: after, because stored cells may overlap (a
+/// tile can be put on those of a tile not shown). Then the ones that no longer fit, or are
+/// shown larger than stored, move to the nearest free cell of their monitor.
 /// Last, orphans (monitor absent) go to the primary monitor at the nearest
 /// free cell of their stored cell. A tile with no room anywhere is omitted. Grids stop
 /// above `dock`, the dock's strip (see [`grid_of`]).
@@ -91,10 +105,12 @@ pub fn resolve(
     let mut taken: Vec<Instance> = Vec::new();
     let mut out: Vec<Placed> = Vec::new();
 
-    for (orphans, exact) in [(false, true), (false, false), (true, false)] {
+    for pass in [Pass::Exact, Pass::Reduced, Pass::Moved, Pass::Orphans] {
         for inst in &sorted {
             let own = monitor(&inst.monitor);
-            if out.iter().any(|p| p.instance.id == inst.id) || own.is_none() != orphans {
+            if out.iter().any(|p| p.instance.id == inst.id)
+                || own.is_none() != (pass == Pass::Orphans)
+            {
                 continue;
             }
             let mon = own.unwrap_or(primary);
@@ -102,13 +118,17 @@ pub fn resolve(
             let Some(size) = shown_size(allowed(&inst.kind), inst.size, &grid) else {
                 continue;
             };
-            let cell = if exact {
-                (size.within(inst.size)
-                    && fits(&grid, inst.cell, size)
-                    && is_free(&taken, &mon.id, inst.cell, size, None))
-                .then_some(inst.cell)
-            } else {
-                nearest_free(&taken, &mon.id, &grid, inst.cell, size, None)
+            let at_its_cell = || {
+                (fits(&grid, inst.cell, size) && is_free(&taken, &mon.id, inst.cell, size, None))
+                    .then_some(inst.cell)
+            };
+            let cell = match pass {
+                Pass::Exact if size == inst.size => at_its_cell(),
+                Pass::Reduced if size.within(inst.size) => at_its_cell(),
+                Pass::Exact | Pass::Reduced => None,
+                Pass::Moved | Pass::Orphans => {
+                    nearest_free(&taken, &mon.id, &grid, inst.cell, size, None)
+                }
             };
             let Some(cell) = cell else { continue };
             taken.push(Instance {
@@ -257,7 +277,7 @@ mod tests {
     }
 
     #[test]
-    fn resolve_omits_tiles_of_an_unknown_kind_larger_than_the_grid() {
+    fn resolve_omits_tiles_that_no_longer_fit() {
         let mut small = mon("a", 1.0, true);
         small.work.w = 400;
         small.work.h = 200;
@@ -265,7 +285,7 @@ mod tests {
             inst(1, "a", 0, 0, Size::LARGE),
             inst(2, "a", 1, 0, Size::SMALL),
         ];
-        let placed = resolve(&list, &[small], 100, Surface::Opaque, &[], &|_| None);
+        let placed = resolve(&list, &[small], 100, Surface::Opaque, &[], &any);
         assert_eq!(placed.len(), 1);
         assert_eq!(placed[0].instance.id.0, 2);
     }
@@ -329,6 +349,30 @@ mod tests {
         let placed = resolve(&list, &[cells(6, 3)], 100, Surface::Opaque, &[], &any);
         assert_eq!(shown(&placed[0]), (Cell { col: 0, row: 0 }, size(4, 3)));
         assert_eq!(shown(&placed[1]), (Cell { col: 4, row: 0 }, Size::LARGE));
+    }
+
+    #[test]
+    fn a_reduced_tile_never_takes_the_cell_of_one_shown_as_stored() {
+        // Stored cells overlap: tile 2 was put there while tile 1 was not shown.
+        let list = [
+            inst(1, "a", 0, 0, size(4, 4)),
+            inst(2, "a", 1, 0, Size::SMALL),
+        ];
+        let placed = resolve(&list, &[cells(8, 3)], 100, Surface::Opaque, &[], &any);
+        assert_eq!(shown(&placed[0]), (Cell { col: 2, row: 0 }, size(4, 3)));
+        assert_eq!(shown(&placed[1]), (Cell { col: 1, row: 0 }, Size::SMALL));
+    }
+
+    #[test]
+    fn a_reduced_tile_keeps_its_cell_before_a_moved_one_takes_it() {
+        // Tile 1 is past the last column and wants the nearest cell, one tile 2 covers.
+        let list = [
+            inst(1, "a", 9, 0, Size::SMALL),
+            inst(2, "a", 2, 0, size(4, 4)),
+        ];
+        let placed = resolve(&list, &[cells(6, 3)], 100, Surface::Opaque, &[], &any);
+        assert_eq!(shown(&placed[0]), (Cell { col: 1, row: 0 }, Size::SMALL));
+        assert_eq!(shown(&placed[1]), (Cell { col: 2, row: 0 }, size(4, 3)));
     }
 
     #[test]
