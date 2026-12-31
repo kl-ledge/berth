@@ -5,7 +5,7 @@ import { useId, type ReactNode } from "react";
  * @param props - `title`, `subtitle`, `name` (what a jump scrolls to) and the `children`.
  * @returns The section.
  */
-export function Section({ title, subtitle, name, children }: { title: string; subtitle?: string; name?: string; children: ReactNode }) {
+export function Section({ title, subtitle, name, children }: { title: string; subtitle?: string | undefined; name?: string; children: ReactNode }) {
   const id = useId();
   return (
     <section className="berth-wsection" data-section={name} aria-labelledby={id}>

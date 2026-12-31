@@ -39,6 +39,20 @@
 - The widget leaves the bar while its view is frozen: no process stays behind, and the hidden window goes (tasks 3, 4).
 - Two screens, then one is unplugged: still one frame, and the line stays (task 3).
 
+## Corrections after review
+
+They take precedence over the tasks below.
+
+- **Branch.** Lot 4 starts from `feat/widget-programs-rust`, so lot 3 is there and `program` is known: every « if lot 3 is not merged » falls. The Rust side works on `feat/widget-bar-rust`, the views on `feat/widget-bar-vues`; Pim merges both.
+- **Task 1.** The memory is measured with `MemoryUsageTargetLevel` normal and « Low ». Pim gives the numbers to the owner before task 3 starts. The ADR says that a widget in the bar without a tile costs a process of its own.
+- **Tasks 1 and 4, idle.** No ping once a second in `bar` mode. The host sends `bar`, waits 5 s at most for the answer, then nothing until the next minute, setting or data. A view that freezes in between is seen at the next call. If task 1 shows slowed timers, Rust sends the minute and the deadline, never a beat each second. Test: no message between two calls.
+- **Task 2, flash.** `Hidden` then `Shown` with `flash: true` counts; `Waiting` then `Shown` does not.
+- **Task 3, stop.** `stop.rs` ends a widget's process for a tile, for the preview and for the bar. When at least one process ended, it calls `bar_stopped(kind)` at once and tells `bar-host`, which removes its frame. Tests: ended by a tile, ended by the preview.
+- **Task 3, the host page dies.** WebView2 reports that the process of `bar-host` failed: every line goes back to `Waiting` and the window is made again, with a growing delay when it fails again.
+- **Task 3, `external_bar_read`** returns `Result<Option<BarLine>, BadLine>`: `null` and a refused line are not the same for the settings.
+- **Task 5** needs task 2, and the signature of `external_bar_reload` from task 3. The bar keeps the last `flashes` it saw of each widget above what is mounted: it flashes when the count grew since, never for the window's first snapshot. Tests: `Hidden` then `Shown` with `flash` flashes once; a bar opened on a line already shown does not.
+- **Task 8.** The views listen to `berth://external-data` with `lib/listenHere.ts` and check `widget`. The cost of three programs that each change their line every second is measured; if the snapshot weighs, the lines of all widgets leave together, once a second at most.
+
 ## The line, as Berth reads it
 
 `berth-core` alone decides. Unknown fields are ignored.

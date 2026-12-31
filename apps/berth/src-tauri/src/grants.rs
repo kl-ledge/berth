@@ -57,6 +57,13 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_settings_do_not_open_the_gallery() {
+        let mut granting = granted_by("allow-open-widget-gallery");
+        granting.sort();
+        assert_eq!(granting, ["panel.json", "tile-menu.json"]);
+    }
+
     /// The capability files that grant `permission`.
     fn granted_by(permission: &str) -> Vec<String> {
         let files = std::fs::read_dir(root().join("capabilities")).expect("capabilities");

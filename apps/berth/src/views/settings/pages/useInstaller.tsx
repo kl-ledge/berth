@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { intents, type PickedWidget } from "../../../lib/ipc";
 import type { ExternalWidget } from "../../../lib/snapshot";
 import { Dialog } from "../controls/Dialog";
+import { Consent, type ConsentProps } from "./widget/Consent";
 
 /** What the group says under its list, and whether it is a failure. */
 interface Said {
@@ -14,7 +15,10 @@ type Replacement = Extract<PickedWidget, { state: "ready" }> & { replaces: objec
 
 /** The dialog that is open, and what it is about. */
 type Asked =
-  { ask: "invalid"; reason: string } | { ask: "replace"; picked: Replacement } | { ask: "uninstall"; widget: ExternalWidget; tiles: number };
+  | { ask: "invalid"; reason: string }
+  | { ask: "replace"; picked: Replacement }
+  | { ask: "uninstall"; widget: ExternalWidget; tiles: number }
+  | { ask: "allow"; widget: ConsentProps["widget"] };
 
 /** « Mon jeu » 1.1.0, or the name alone without a version. */
 const labelled = (name: string, version: string | null) => (version === null ? `« ${name} »` : `« ${name} » ${version}`);
@@ -45,25 +49,42 @@ export interface Installer {
   pick: () => void;
   /** Asks before uninstalling `widget`, which `tiles` tiles show. */
   uninstall: (widget: ExternalWidget, tiles: number) => void;
+  /** Asks whether `widget` may do what it wants to, unless it needs no agreement or has it. */
+  allow: (widget: ExternalWidget) => void;
+  /** Withdraws the agreement given to `widget`. */
+  forbid: (widget: ExternalWidget) => void;
+  /** Opens the log of the program of `widget`. */
+  openLog: (widget: ExternalWidget) => void;
   /** Opens the widgets folder. */
   openFolder: () => void;
 }
 
+/** Milliseconds before the first words, for the status line to be known to a screen reader. */
+const FIRST_MS = 100;
+/** Milliseconds the snapshot may take to show a widget just installed: past them, nothing is asked of itself. */
+const INSTALLED_MS = 3000;
+
+/** Whether the person has something to answer for `widget`. */
+const asksFor = (widget: ExternalWidget): widget is ConsentProps["widget"] => widget.access !== null && !widget.allowed;
+
 /**
  * Installs and removes widgets: the commands, the dialogs they need and what they say.
- * @param first - What to say at first, if anything.
+ * @param widgets - The installed widgets: one just installed that needs an agreement asks for it once it is there.
+ * @param first - What to say at first, if anything: written a moment later, since a live region only announces what is added to one already there.
  * @returns The state and the actions, for the list and for a widget's page.
  */
-export function useInstaller(first = ""): Installer {
+export function useInstaller(widgets: readonly ExternalWidget[], first = ""): Installer {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
-  const [said, setSaid] = useState<Said>({ text: first, failed: false });
+  const [said, setSaid] = useState<Said>({ text: "", failed: false });
   const [asked, setAsked] = useState<Asked | null>(null);
   /** Counts the dialogs: one that takes the place of another is a new one, which takes the focus. */
   const [dialogs, setDialogs] = useState(0);
   /** The archive that waits for the answer to the open dialog. */
   const waiting = useRef<string | null>(null);
   const left = useRef(false);
+  /** The widget just installed, until the snapshot shows what it asks for. */
+  const [installed, setInstalled] = useState<string | null>(null);
 
   const say = (text: string) => setSaid({ text, failed: false });
   const fail = (error: unknown) => {
@@ -90,6 +111,26 @@ export function useInstaller(first = ""): Installer {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- `dropWaiting` reads refs only
 
+  useEffect(() => {
+    if (first === "") return;
+    const timer = setTimeout(() => !running.current && setSaid({ text: first, failed: false }), FIRST_MS);
+    return () => clearTimeout(timer);
+  }, [first]);
+
+  const arrived = installed === null ? undefined : widgets.find((widget) => widget.id === installed && asksFor(widget));
+  useEffect(() => {
+    if (installed === null) return;
+    const timer = setTimeout(() => setInstalled(null), INSTALLED_MS);
+    return () => clearTimeout(timer);
+  }, [installed]);
+  const asksNow = useEffectEvent((widget: ExternalWidget) => {
+    setInstalled(null);
+    if (asksFor(widget)) ask({ ask: "allow", widget });
+  });
+  useEffect(() => {
+    if (arrived) asksNow(arrived);
+  }, [arrived]);
+
   /** Runs one command at a time; its failure is said, never thrown. */
   const run = async (work: () => Promise<void>) => {
     if (running.current) return;
@@ -105,11 +146,12 @@ export function useInstaller(first = ""): Installer {
     const picked = await intents.externalPick();
     if (picked.state === "cancelled") return;
     if (picked.state === "invalid") return ask({ ask: "invalid", reason: picked.reason });
-    const { token, name, version, replaces } = picked;
+    const { token, id, name, version, replaces } = picked;
     // The page was left while the archive was unpacked.
     if (left.current) return intents.externalDiscard(token);
     if (replaces === null) {
       await intents.externalInstall(token);
+      setInstalled(id);
       say(`« ${name} » est installé.`);
     } else if (version !== null && version === replaces.version && name === replaces.name) {
       await intents.externalDiscard(token);
@@ -120,12 +162,12 @@ export function useInstaller(first = ""): Installer {
     }
   };
 
-  const close = () => {
-    setAsked(null);
-    dropWaiting();
-  };
-
   const dialogOf = (open: Asked) => {
+    const close = () => {
+      // Another question may have taken its place while its button's command ran.
+      setAsked((now) => (now === open ? null : now));
+      dropWaiting();
+    };
     switch (open.ask) {
       case "invalid":
         return (
@@ -134,11 +176,12 @@ export function useInstaller(first = ""): Installer {
           </Dialog>
         );
       case "replace": {
-        const { token, name, version } = open.picked;
+        const { token, id, name, version } = open.picked;
         const install = () => {
           waiting.current = null;
           return run(async () => {
             await intents.externalInstall(token);
+            setInstalled(id);
             say(`${labelled(name, version)} est installé.`);
           });
         };
@@ -152,6 +195,21 @@ export function useInstaller(first = ""): Installer {
             <p className="soft">Ses réglages et ses tuiles sont gardés.</p>
           </Dialog>
         );
+      }
+      case "allow": {
+        const { widget } = open;
+        const allow = () =>
+          run(async () => {
+            try {
+              await intents.externalAllow(widget.id, widget.access);
+              say(`« ${widget.name} » est autorisé.`);
+            } catch (refusal) {
+              // A refusal is a code, not a line to show.
+              if (refusal !== "badValue") throw new Error(String(refusal));
+              setSaid({ text: "Ce widget a changé. Relisez ce qu’il demande.", failed: true });
+            }
+          });
+        return <Consent key={dialogs} widget={widget} onAllow={allow} onRefuse={() => say(`« ${widget.name} » reste inactif.`)} onClose={close} />;
       }
       case "uninstall": {
         const { widget, tiles } = open;
@@ -184,6 +242,15 @@ export function useInstaller(first = ""): Installer {
     uninstall: (widget, tiles) => {
       if (!running.current) ask({ ask: "uninstall", widget, tiles });
     },
+    allow: (widget) => {
+      if (!running.current && asksFor(widget)) ask({ ask: "allow", widget });
+    },
+    forbid: (widget) =>
+      void run(async () => {
+        await intents.externalForbid(widget.id).catch((refusal: unknown) => Promise.reject(new Error(String(refusal))));
+        say(`« ${widget.name} » n’est plus autorisé.`);
+      }),
+    openLog: (widget) => void run(() => intents.externalOpenLog(widget.id)),
     openFolder: () => void run(intents.externalOpenFolder),
   };
 }

@@ -1,13 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "settings",
-  "description": "The settings window alone: it says when it is drawn, hides itself, is minimized and maximized by its title bar, is dragged and maximized by a double click on its header (data-tauri-drag-region), opens the widget gallery, sets Berth's theme, accent, transparency and motion, when the dock hides, the aircraft widget's position and adsb.lol key and the League of Legends widget's queue, adds a tile of a widget, sets an installed widget's own settings, ends its stuck preview, installs and removes such widgets and opens their folder, allows, withdraws and restarts their programs, reads the data of the one whose page is open and opens its log, signs in and out of Mercedes me and chooses the car, chooses the file manager (with its program checks), looks for and installs Berth's update, opens the « Quoi de neuf » window again, and opens the About page's web links, which tiles must not do.",
+  "description": "The settings window alone: it says when it is drawn, hides itself, is minimized and maximized by its title bar, is dragged and maximized by a double click on its header (data-tauri-drag-region), sets Berth's theme, accent, transparency and motion, when the dock hides, the aircraft widget's position and adsb.lol key and the League of Legends widget's queue, adds a tile of a widget, sets an installed widget's own settings, ends its stuck preview, installs and removes such widgets and opens their folder, allows, withdraws and restarts their programs, reads the data of the one whose page is open and opens its log, signs in and out of Mercedes me and chooses the car, chooses the file manager (with its program checks), looks for and installs Berth's update, opens the « Quoi de neuf » window again, and opens the About page's web links, which tiles must not do.",
   "windows": ["settings"],
   "permissions": [
     "allow-close-settings",
     "allow-window-ready",
     "allow-window-painted",
-    "allow-open-widget-gallery",
     "allow-open-whats-new",
     "core:window:allow-start-dragging",
     "core:window:allow-minimize",

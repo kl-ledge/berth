@@ -146,7 +146,8 @@ Chaque tuile charge sa propre copie de `view.js` : deux tuiles du même widget n
 - `size` : `"small"`, `"wide"` ou `"large"`, le plus grand des trois anciens noms qui tient dans la tuile (`"small"` pour 1×4, `"large"` pour 3×5).
 - `now` : un objet `Date`, l’heure actuelle. Servez-vous en pour l’heure et le jour, sans minuterie.
 - `settings` : un objet avec une valeur par réglage, `{ titre: "Vacances", points: true }`.
-- `data` et `send` : réservés aux widgets avec un programme, que cette version ne gère pas. `data` est un objet vide et `send` échoue toujours.
+- `data` : la dernière valeur donnée par le programme du widget ; un objet vide s’il n’a encore rien donné, ou sans programme.
+- `send(nom, contenu)` : demande quelque chose au programme et renvoie une promesse, avec sa réponse ou une erreur dont `message` est la phrase à montrer. « Cette demande est trop grande. » sort au-delà de 64 Kio de contenu, mais aussi quand le nom est vide ou dépasse 64 caractères. Dans l’aperçu des réglages, `send` échoue toujours.
 
 ### Les tailles
 

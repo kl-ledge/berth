@@ -4,12 +4,22 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ExternalWidget, SettingsView, Snapshot, TileView } from "../../../../lib/snapshot";
 import { callsTo, invoke, settingsWith, snapshot } from "../../testing";
 
-vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
 vi.mock("@tauri-apps/api/core", async () => {
   const { invoke } = await import("../../testing");
   return { invoke: (...args: unknown[]) => invoke(...args) };
 });
 
+/** The listeners of Rust's events, by name. */
+const handlers = new Map<string, Set<(event: { payload: unknown }) => void>>();
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (name: string, handler: (event: { payload: unknown }) => void) => {
+    const all = handlers.get(name) ?? new Set();
+    handlers.set(name, all.add(handler));
+    return Promise.resolve(() => all.delete(handler));
+  },
+}));
+
+import { SETTINGS_SHOWN_EVENT } from "../../preview/useWindowShown";
 import { Previews } from "../../preview/InstalledPreview";
 import { WidgetPage } from "./WidgetPage";
 
@@ -23,9 +33,9 @@ const state = (changes: Partial<Snapshot> = {}, settings: Partial<SettingsView> 
 });
 const withWidget = (changes: Partial<ExternalWidget>) => state({ external: [{ ...countdown, ...changes }] });
 const onBack = vi.fn();
-const page = (kind: string, shown: Snapshot, lit = false) => (
+const page = (kind: string, shown: Snapshot, lit = false, allow = 0) => (
   <Previews>
-    <WidgetPage kind={kind} snapshot={shown} lit={lit} onBack={onBack} />
+    <WidgetPage kind={kind} snapshot={shown} lit={lit} allow={allow} onBack={onBack} />
   </Previews>
 );
 const draw = (kind: string, shown = state()) => render(page(kind, shown));
@@ -38,6 +48,8 @@ const answer = (name: string, reply: () => Promise<unknown>) =>
   invoke.mockImplementation((asked: string) => (asked === name ? reply() : Promise.resolve(undefined)));
 
 beforeEach(() => {
+  // jsdom has no layout, so no scrollIntoView.
+  Element.prototype.scrollIntoView = () => undefined;
   onBack.mockClear();
   invoke.mockReset();
   invoke.mockImplementation(() => Promise.resolve(undefined));
@@ -250,4 +262,113 @@ test("a folder named as a widget of Berth is not that widget: no tile of it is c
 test("a widget that is gone draws nothing", () => {
   const { container } = draw("external:gone");
   expect(container.querySelector("h1")).toBeNull();
+});
+
+test("taking a tile away makes room: the refusal to add one goes", async () => {
+  draw(COUNTDOWN, state({ tiles: [tile(4, "countdown")] }));
+  answer("widget_add", () => Promise.reject("noRoom"));
+  await click("Ajouter une tuile");
+  expect(screen.getByText("Pas de place libre sur cet écran.")).toBeTruthy();
+  await click("Retirer la tuile 1×1");
+  expect(screen.queryByText("Pas de place libre sur cet écran.")).toBeNull();
+});
+
+test("one of Berth's widgets runs only while the window is on screen", async () => {
+  const { container } = draw("clock");
+  await act(async () => undefined);
+  const drawn = () => container.querySelector(".berth-wp-zoom svg");
+  const onScreen = (payload: boolean) => act(() => handlers.get(SETTINGS_SHOWN_EVENT)?.forEach((handler) => handler({ payload })));
+  expect(drawn()).not.toBeNull();
+  onScreen(false);
+  expect(drawn()).toBeNull();
+  // Its place stays, so that the page does not move.
+  expect((container.querySelector(".berth-tile") as HTMLElement).style.width).toBe("142px");
+  onScreen(true);
+  expect(drawn()).not.toBeNull();
+});
+
+test("settings are said to be for all the tiles, when there are some", () => {
+  const line = "Ils valent pour toutes ses tuiles.";
+  for (const kind of [COUNTDOWN, "weather", "lol"]) {
+    draw(kind);
+    expect(part("Réglages").textContent, kind).toContain(line);
+    cleanup();
+  }
+  draw("clock");
+  expect(screen.queryByText(line)).toBeNull();
+  cleanup();
+  draw(COUNTDOWN, withWidget({ hidden: countdown.settings.map(({ id }) => id) }));
+  expect(screen.queryByText(line)).toBeNull();
+});
+
+const GAME = { access: { program: "mon-jeu.exe", settings: [] }, program: { state: "idle" } } satisfies Partial<ExternalWidget>;
+const waiting = { ...GAME, allowed: false };
+const question = () => screen.queryByRole("dialog");
+const about = () => part("À propos de ce widget").textContent;
+
+test("before the agreement, the page says what the widget would run, and nothing of it runs", () => {
+  const { container } = draw(COUNTDOWN, withWidget(waiting));
+  expect(about()).toContain("Accès demandé");
+  expect(about()).toContain("Lancer mon-jeu.exe");
+  expect(about()).not.toMatch(/Accès autorisé|Aucun accès|Journal du programme|Retirer/);
+  expect(container.querySelector("iframe")).toBeNull();
+  expect(question()).toBeNull();
+});
+
+test("the question says all the widget may do, and neither Enter, Escape nor « Pas maintenant » allows it", async () => {
+  draw(COUNTDOWN, withWidget({ ...waiting, access: { program: "mon-jeu.exe", settings: ["place:day"] } }));
+  const ask = () => fireEvent.click(screen.getAllByRole("button", { name: "Autoriser…" })[0] as HTMLElement);
+  ask();
+  expect(screen.getByRole("dialog", { name: "Autoriser « Compte à rebours » ?" })).toBeTruthy();
+  const said = question()?.textContent;
+  expect(said).toContain("Il lance un programme sur ce PC : mon-jeu.exe.");
+  expect(said).toContain("Ce programme peut faire tout ce que vous pouvez faire, comme lire vos fichiers ou aller sur Internet.");
+  expect(said).toContain("Il reçoit aussi : Date.");
+  expect(said).toContain("Berth n’a pas vérifié ce widget. N’acceptez que si vous faites confiance à son auteur.");
+  expect(document.activeElement).toBe(button("Pas maintenant"));
+  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+  expect(question()).toBeNull();
+  ask();
+  await click("Pas maintenant");
+  expect(question()).toBeNull();
+  expect(about()).toContain("« Compte à rebours » reste inactif.");
+  expect(callsTo("external_allow")).toEqual([]);
+});
+
+test("agreeing sends the access that was shown, even if the widget asks for something else by then", async () => {
+  const { rerender } = draw(COUNTDOWN, withWidget(waiting));
+  answer("external_allow", () => Promise.reject("badValue"));
+  fireEvent.click(screen.getAllByRole("button", { name: "Autoriser…" })[0] as HTMLElement);
+  rerender(page(COUNTDOWN, withWidget({ ...waiting, access: { program: "autre.exe", settings: [] } })));
+  expect(question()?.textContent).toContain("mon-jeu.exe");
+  await click("Autoriser");
+  expect(callsTo("external_allow")).toEqual([{ widget: "countdown", seen: GAME.access }]);
+  expect(question()).toBeNull();
+  expect(screen.getByText("Ce widget a changé. Relisez ce qu’il demande.")).toBeTruthy();
+});
+
+test("an allowed widget: what it runs, its log, and the agreement withdrawn", async () => {
+  draw(COUNTDOWN, withWidget({ ...GAME, allowed: true, program: { state: "running" } }));
+  expect(about()).toContain("Accès autorisé");
+  expect(about()).toContain("Lance mon-jeu.exe");
+  answer("external_open_log", () => Promise.reject("Le journal est vide."));
+  await click("Ouvrir");
+  expect(callsTo("external_open_log")).toEqual([{ widget: "countdown" }]);
+  expect(screen.getByText("Le journal est vide.")).toBeTruthy();
+  await click("Retirer l’accord");
+  expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
+});
+
+test("a jump asks the question once, and never for a widget that needs no agreement", async () => {
+  const shown = withWidget(waiting);
+  const { rerender } = render(page(COUNTDOWN, shown, false, 1));
+  expect(question()).not.toBeNull();
+  await click("Pas maintenant");
+  rerender(page(COUNTDOWN, withWidget({ ...waiting, revision: 9 }), false, 1));
+  expect(question()).toBeNull();
+  rerender(page(COUNTDOWN, shown, false, 2));
+  expect(question()).not.toBeNull();
+  cleanup();
+  render(page(COUNTDOWN, state(), false, 1));
+  expect(question()).toBeNull();
 });

@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  ExternalAccess,
   AccentChoice,
   AppKey,
   Coords,
@@ -27,7 +28,7 @@ export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "
 export type SearchError = "offline";
 
 /** What a settings page is asked for: an installed widget's page, or installing a widget (on the Widgets page). */
-export type SettingsTarget = { external: WidgetKind } | "install";
+export type SettingsTarget = { external: WidgetKind } | { allow: WidgetKind } | "install";
 
 /**
  * What comes with a settings page: `highlight` lights the page's target card (a widget menu's « Réglages de X… »),
@@ -64,7 +65,14 @@ export interface CardSize {
 export type PickedWidget =
   | { state: "cancelled" }
   | { state: "invalid"; file: string; reason: string }
-  | { state: "ready"; token: string; name: string; version: string | null; replaces: { name: string; version: string | null } | null };
+  | {
+      state: "ready";
+      token: string;
+      id: WidgetKind;
+      name: string;
+      version: string | null;
+      replaces: { name: string; version: string | null } | null;
+    };
 
 /** Where the widget gallery opens: the screen of a tile, or a screen by its id (a bar's). */
 export type GalleryAt = { kind: "tile"; id: number } | { kind: "monitor"; id: string };
@@ -288,6 +296,24 @@ export const intents = {
   externalDiscard: (token: string) => invoke<void>("external_discard", { token }),
   /** Removes the installed widget `id`, its folder and its settings; its tiles stay. */
   externalUninstall: (id: WidgetKind) => invoke<void>("external_uninstall", { id }),
+  /** Allows installed widget `widget` what the person was shown, `seen`; rejects with the {@link Refusal} `badValue` when it asks for something else by now. */
+  externalAllow: (widget: WidgetKind, seen: ExternalAccess) => invoke<void>("external_allow", { widget, seen }),
+  /** Withdraws the agreement given to `widget`; its program ends at once. */
+  externalForbid: (widget: WidgetKind) => invoke<void>("external_forbid", { widget }),
+  /** Starts the program of `widget` again, after it gave up; from the settings. */
+  externalRestart: (widget: WidgetKind) => invoke<void>("external_restart", { widget }),
+  /** Opens the log of the program of `widget`; rejects with the French line to show. */
+  externalOpenLog: (widget: WidgetKind) => invoke<void>("external_open_log", { widget }),
+  /** Says whose page the settings show, `null` for none: its program runs meanwhile. */
+  externalPage: (widget: WidgetKind | null) => invoke<void>("external_page", { widget }),
+  /** The last data of the program of the widget whose page is open; `null` when there is none. */
+  externalPageData: () => invoke<unknown>("external_page_data"),
+  /** The last data of the program of this tile's widget; `null` when there is none. */
+  externalData: () => invoke<unknown>("external_data"),
+  /** Asks the program of this tile's widget for `name`; resolves to its answer, or rejects with the French line for the view. */
+  externalAction: (name: string, payload: unknown) => invoke<unknown>("external_action", { name, payload }),
+  /** Starts the program of this tile's widget again, after it gave up. */
+  externalRestartTile: () => invoke<void>("external_restart_tile"),
   /** Opens the folder of the installed widgets. */
   externalOpenFolder: () => invoke<void>("external_open_folder"),
   /** Changes the size of tile `id`. */

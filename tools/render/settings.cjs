@@ -46,11 +46,23 @@ const installed = (id, name, description, changes = {}) => ({
   settings: [],
   hidden: [],
   note: null,
+  access: null,
+  allowed: true,
+  program: null,
   values: {},
   error: null,
   revision: 1,
   ...changes,
 });
+// A widget with a program, before the person's agreement, with it, and once the program gave up.
+const GAME = installed("mon-jeu", "Mon jeu", "Les parties en cours.", {
+  access: { program: "mon-jeu.exe", settings: [] },
+  allowed: false,
+  program: { state: "idle" },
+});
+// Its view is the countdown's, which needs its settings.
+const ALLOWED = { ...GAME, allowed: true, program: { state: "running" }, values: { titre: "Partie", date: "2027-02-13" } };
+const STOPPED = { ...ALLOWED, program: { state: "stopped", message: "Le programme de ce widget s’est arrêté." } };
 // The fixture's widget, with what it does not show: a number's field with its unit, a slider by tenths, a longer list.
 const [countdown] = fixture.external;
 const EVERY_TYPE = {
@@ -141,6 +153,12 @@ const SHOTS = [
   { name: "widget-clock", page: "widgets", open: "Horloge" },
   { name: "widget-music", page: "widgets", open: "Musique" },
   { name: "widget-types", page: "widgets", external: [EVERY_TYPE], jump: "countdown" },
+  { name: "program-list", page: "widgets", external: [GAME], see: "Widgets installés" },
+  { name: "program-waits", page: "widgets", external: [GAME], open: "Mon jeu" },
+  { name: "program-waits-end", page: "widgets", external: [GAME], open: "Mon jeu", bottom: true },
+  { name: "program-ask", page: "widgets", external: [GAME], open: "Mon jeu", press: "Autoriser…" },
+  { name: "program-allowed", page: "widgets", external: [ALLOWED], open: "Mon jeu", bottom: true },
+  { name: "program-stopped", page: "widgets", external: [STOPPED], open: "Mon jeu" },
   { name: "windows", page: "windows" },
   { name: "windows-taken", page: "windows", taken: ["leftHalf", "rightHalf"] },
   { name: "weather", page: "weather" },
