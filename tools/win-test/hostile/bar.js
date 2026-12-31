@@ -10,7 +10,7 @@ const text = (text) => ({ parts: [{ text }] });
 /** Says without end that the page is new, which asks for a line again, and gives lines nobody asked for, one of 1 MiB among them. */
 function pour() {
   parent.postMessage({ type: "ready" }, "*");
-  for (let n = 1; n <= 100; n++) parent.postMessage({ type: "line", n: calls + n, json: JSON.stringify(text(`force ${n}`)) }, "*");
+  for (let n = 1; n <= 100; n++) parent.postMessage({ type: "line", n: calls + n, json: JSON.stringify(text(`force ${calls} ${n}`)) }, "*");
   parent.postMessage({ type: "line", n: calls, json: JSON.stringify(text(MIB)) }, "*");
 }
 

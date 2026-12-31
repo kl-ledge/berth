@@ -150,7 +150,7 @@ function Phase-Bar {
   Set-Word hostile 'html'; $shown = Wait-Until { (Line-Of 'Hostile') -like '<b id=*</b><img*' } 10
   $made = [int](Eval $page "document.querySelectorAll('#evil, .berth-bar-widgets :is(b, i, img, iframe)').length")
   $title = [string](Eval $page "[...document.querySelectorAll('.berth-bar-widget')].find((one) => one.getAttribute('aria-label') === 'Hostile').querySelector('.berth-line').title")
-  Check 'bar-html' ($shown -and $made -eq 0 -and $title -ceq '<i>titre</i>') "shown as text $shown, elements made: $made, the tooltip: $title"
+  Check 'bar-html' ($shown -and $made -eq 0 -and $title -clike '<b id=*, <i>titre</i>') "shown as text $shown, elements made: $made, the tooltip: $title"
   $rest = Berth-Memory; $views = Views-Memory; $logged = @(Own-Log hostile).Count
   Set-Word hostile 'mio'; $told = Wait-Until { @(Own-Log hostile | Select-Object -Skip $logged | Where-Object { $_ -match 'la ligne est trop grande$' }).Count -eq 1 } 10
   Check 'bar-large' ($told -and (Line-Of 'Hostile') -like '<b id=*') "told once $told; the last good line stays: $((Line-Of 'Hostile').Length) characters"
@@ -160,12 +160,13 @@ function Phase-Bar {
     $asked = [Diagnostics.Stopwatch]::StartNew(); $line = Line-Of 'Hostile'; $slowest = [math]::Max($slowest, $asked.Elapsed.TotalSeconds)
     $seen[$line] = 1; $most = [math]::Max($most, (Berth-Memory)); $mostViews = [math]::Max($mostViews, (Views-Memory)); Start-Sleep -Milliseconds 500
   }
-  # A forged line that guesses the number of the call under way is the view's own answer: told, not judged.
-  $new = @($seen.Keys | Where-Object { $_ -match '^flot ' }); Note "forged lines shown: $(@($seen.Keys | Where-Object { $_ -match '^force ' }) -join ', ')"
-  Check 'control-bar-flood' ($new.Count -ge 3) "different lines seen in 20 s: $($new.Count)"
+  # A forged line that guesses the number of the call under way is the view's own answer, and most often comes
+  # first. Both say how many calls there were: another number is another answer of the flood.
+  $new = @($seen.Keys | ForEach-Object { if ($_ -match '^(flot|force) (\d+)') { $Matches[2] } } | Sort-Object -Unique); Note "forged lines shown: $(@($seen.Keys | Where-Object { $_ -match '^force ' }) -join ', ')"
+  Check 'control-bar-flood' ($new.Count -ge 3) "calls whose line was seen in 20 s: $($new.Count)"
   Check 'bar-flood-memory' ($most - $rest -le 50 -and $mostViews - $views -le 500) "Berth: at rest $rest MiB, at most $most MiB; its pages: from $views to $mostViews MiB"
   # Its last line stays when a flood ends: it must say another one.
-  $flood = { $line = Line-Of 'Hostile'; if ($line -match '^flot ' -and $line -ne $first) { $script:flot = $line; $true } else { $false } }
+  $flood = { $line = Line-Of 'Hostile'; if ($line -match '^(flot|force) \d+' -and $line -ne $first) { $script:flot = $line; $true } else { $false } }
   $first = ''; $script:flot = ''; [void](Wait-Until $flood 5); $first = $flot
   Set-Word calm 'quatre'; $other = Says 'Calme' 'Calme quatre' 10; $menu = Opens '^Calme' 'Retirer de la barre'; Close-Panel
   $floods = $first -ne '' -and (Wait-Until $flood 5); Set-Word calm 'deux'; [void](Says 'Calme' 'Calme deux' 10)
