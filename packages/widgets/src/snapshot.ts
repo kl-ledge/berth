@@ -540,7 +540,7 @@ export interface ExternalBar {
   hint: string;
   /** `waiting`: no line yet; `hidden`: nothing to show; `stopped`: its view froze, « Recharger » loads it again. */
   state: { kind: "shown"; line: ExternalBarLine } | { kind: "waiting" | "hidden" | "stopped" };
-  /** Grows each time a line asks for attention. */
+  /** Grows each time a line asks for attention, never back to zero while Berth runs. */
   flashes: number;
   /** Counts the reloads asked for. */
   attempt: number;
@@ -573,8 +573,8 @@ export interface ExternalWidget {
   allowed: boolean;
   /** What its program does; `null` when it has none, and in error. Its data comes on its own, never here. */
   program: ExternalProgram | null;
-  /** Its line in the top bar, whether or not it is there; `null` when it declares none, and in error. Absent until Rust sends it. */
-  bar?: ExternalBar | null;
+  /** Its line in the top bar, whether or not it is there; `null` when it declares none, and in error. */
+  bar: ExternalBar | null;
   /** The value of every setting by its id, defaults filled in. */
   values: Record<string, unknown>;
   /** The French line saying why the folder is not a widget. */

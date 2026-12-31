@@ -96,8 +96,7 @@ export function isExternalWidget(value: unknown): value is ExternalWidget {
     (value.access === null || isAccess(value.access)) &&
     typeof value.allowed === "boolean" &&
     (value.program === null || isProgram(value.program)) &&
-    // Absent until Rust sends it.
-    (value.bar === undefined || value.bar === null || isBar(value.bar)) &&
+    (value.bar === null || isBar(value.bar)) &&
     isNullableString(value.note) &&
     isObject(value.values) &&
     isNullableString(value.error) &&

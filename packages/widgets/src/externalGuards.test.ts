@@ -18,6 +18,7 @@ const good = {
   access: { program: "jeu.exe", settings: ["place:lieu"] },
   allowed: false,
   program: { state: "stopped", message: "Non." },
+  bar: null,
   error: null,
   revision: 1,
 };
@@ -94,6 +95,7 @@ test("a widget's line in the bar passes with each of its states, and not when ma
   for (const value of [null, bar, ...["waiting", "hidden", "stopped"].map((kind) => ({ ...bar, state: { kind } }))]) expect(passes(value)).toBe(true);
   const withLine = (over: object) => ({ ...bar, state: { kind: "shown", line: { ...line, ...over } } });
   for (const wrong of [
+    undefined,
     "44 j",
     { ...bar, hint: undefined },
     { ...bar, flashes: "1" },

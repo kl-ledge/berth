@@ -142,7 +142,11 @@ test("« Dans la barre du haut » is for the widgets with a bar view, last in th
   fireEvent.click(screen.getByRole("switch", { name: "Dans la barre du haut" }));
   expect(callsTo("set_bar_widgets")).toEqual([{ kinds: ["aircraft", "music"] }, { kinds: ["aircraft"] }]);
   cleanup();
-  draw(COUNTDOWN);
+  draw(COUNTDOWN, state({}, { barWidgets: ["music"] }));
+  fireEvent.click(screen.getByRole("switch", { name: "Dans la barre du haut" }));
+  expect(callsTo("set_bar_widgets").at(-1)).toEqual({ kinds: ["music", "countdown"] });
+  cleanup();
+  draw(COUNTDOWN, withWidget({ bar: null }));
   expect(screen.queryByRole("switch", { name: "Dans la barre du haut" })).toBeNull();
 });
 

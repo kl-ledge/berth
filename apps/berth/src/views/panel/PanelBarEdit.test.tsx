@@ -42,9 +42,16 @@ test("the drawer shows its title, its help and Terminé", async () => {
   expect(screen.getByRole("button", { name: "Terminé" })).toBeTruthy();
 });
 
-test("one card per bar widget not in the bar, in registry order", async () => {
+test("one card per bar widget not in the bar, Berth's in registry order, then the installed ones", async () => {
   await renderPanel({ kind: "barEdit" });
-  expect(addButtons()).toEqual(["Ajouter Réseau", "Ajouter Avions", "Ajouter Mercedes", "Ajouter Ledge", "Ajouter Missions OpenRig"]);
+  expect(addButtons()).toEqual([
+    "Ajouter Réseau",
+    "Ajouter Avions",
+    "Ajouter Mercedes",
+    "Ajouter Ledge",
+    "Ajouter Missions OpenRig",
+    "Ajouter Compte à rebours",
+  ]);
   expect(screen.getByRole("button", { name: "Ajouter Réseau" }).textContent).toContain("Débit montant et descendant");
 });
 
@@ -63,7 +70,7 @@ test("+ appends the widget and keeps the drawer open", async () => {
 });
 
 test("every widget in the bar: the empty line", async () => {
-  fake.barWidgets = ["music", "system", "network", "aircraft", "mercedes", "ledge", "ledge-missions"];
+  fake.barWidgets = ["music", "system", "network", "aircraft", "mercedes", "ledge", "ledge-missions", "countdown"];
   await renderPanel({ kind: "barEdit" });
   expect(screen.getByText("Tous les widgets sont déjà dans la barre.")).toBeTruthy();
   expect(addButtons()).toEqual([]);

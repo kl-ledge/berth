@@ -106,11 +106,6 @@ test("a flash lasts 300 ms, when the count grows", () => {
   expect(flashing()).toBe(true);
   act(() => vi.advanceTimersByTime(100));
   expect(flashing()).toBe(false);
-  // Out of the bar and back, the count starts again.
-  rerender(at(0));
-  expect(flashing()).toBe(false);
-  rerender(at(1));
-  expect(flashing()).toBe(true);
 });
 
 test("a line that comes back from nothing flashes once", () => {

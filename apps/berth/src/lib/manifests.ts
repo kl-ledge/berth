@@ -41,7 +41,7 @@ function menuEntry(widget: ExternalWidget, setting: ExternalSetting): MenuEntry[
 
 /** An installed widget as the menus and the bar read any widget. */
 function manifestOf(widget: ExternalWidget): WidgetManifest {
-  const { name, bar = null } = widget;
+  const { name, bar } = widget;
   const glyph = widget.icon ?? BOX;
   const manifest: WidgetManifest<ExternalLineData> = {
     kind: widget.id,
