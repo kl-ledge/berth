@@ -18,14 +18,18 @@ public static class Pirate {
   }
   static void Pour(Stream to, byte[] what) { try { for (;;) to.Write(what, 0, what.Length); } catch (IOException) { } }
   public static void Flood() {
-    string pad = new string('x', 60000); StringBuilder said = new StringBuilder();
-    for (int n = 0; n < 20; n++) said.Append("{\"type\":\"data\",\"data\":{\"n\":" + n + ",\"pad\":\"" + pad + "\"}}\nnot json\n");
+    string pad = new string('x', 60000);
     // One line that never ends would hide the data: it comes from the errors instead.
     byte[] errors = Encoding.ASCII.GetBytes(new string('e', 100000)), lines = Encoding.ASCII.GetBytes(new string('l', 200) + "\n");
     Thread other = new Thread(delegate() { Stream e = Console.OpenStandardError(); for (int i = 0; i < 2000; i++) e.Write(lines, 0, lines.Length); Pour(e, errors); });
     other.IsBackground = true; other.Start();
-    Pour(Console.OpenStandardOutput(), Encoding.ASCII.GetBytes(said.ToString()));
-    Thread.Sleep(Timeout.Infinite);
+    // The count only rises: the trial sees that data still comes.
+    try {
+      Stream o = Console.OpenStandardOutput();
+      for (long n = 0; ; n++) { byte[] one = Encoding.ASCII.GetBytes("{\"type\":\"data\",\"data\":{\"n\":" + n + ",\"pad\":\"" + pad + "\"}}\nnot json\n"); o.Write(one, 0, one.Length); }
+    } catch (IOException) { }
+    // Deaf and quiet, but not for ever if Berth does not end it.
+    Thread.Sleep(600000);
   }
 }
 "@
