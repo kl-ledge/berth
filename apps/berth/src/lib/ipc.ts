@@ -332,8 +332,11 @@ export const intents = {
   externalBarLine: (given: { widget: WidgetKind; revision: number; attempt: number; line: unknown }) => invoke<void>("external_bar_line", given),
   /** Tells Rust that the bar view of `widget` gave no line, and `why`, for its log. */
   externalBarBad: (given: { widget: WidgetKind; revision: number; attempt: number; why: BadLine }) => invoke<void>("external_bar_bad", given),
-  /** Ends the process of the stuck bar view of `widget`, whose frame must still be in the page; resolves once it is gone, or could not be ended. */
-  externalStopBar: (widget: WidgetKind) => invoke<void>("external_stop_bar", { widget }),
+  /**
+   * Ends the process of the stuck bar view of `widget`, whose frame must still be in the page; resolves once it is gone, or
+   * could not be ended. `attempt` is the one it was loaded with: another may have been asked for since.
+   */
+  externalStopBar: (widget: WidgetKind, attempt: number) => invoke<void>("external_stop_bar", { widget, attempt }),
   /** Has Rust read a `line` as the bar would, for the preview of `widget`: nothing is kept. `null` is nothing to show; rejects a wrong line with the field at fault. */
   externalBarRead: (widget: WidgetKind, line: unknown) => invoke<ExternalBarLine | null>("external_bar_read", { widget, line }),
   /** Tells Rust that the hidden window of the bar has no frame left. */

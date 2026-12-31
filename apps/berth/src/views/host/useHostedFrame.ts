@@ -17,6 +17,8 @@ function rootLook(): HostRoot {
 export interface Hosted {
   /** Whether the view must run now. */
   wanted: boolean;
+  /** Whether the view's process is known to be gone, when it is not `wanted`: its frame then goes at once. */
+  dead?: boolean;
   /** Whether nobody waits for the view any more: `onGone` is told once its frame is gone. */
   released: boolean;
   /** Changes when the view must be loaded anew. */
@@ -39,7 +41,7 @@ export interface Hosted {
  * @returns The life, what tells it an event, and the ref of the frame, which must be there unless the life has `ended`, keyed by its attempt.
  */
 export function useHostedFrame(hosted: Hosted): { life: FrameLife; tell: (event: FrameEvent) => void; frame: RefObject<HTMLIFrameElement | null> } {
-  const { wanted, released, version, show } = hosted;
+  const { wanted, dead = false, released, version, show } = hosted;
   const [life, tell] = useReducer(nextLife, !wanted, firstLife);
   const { phase, attempt } = life;
   const frame = useRef<HTMLIFrameElement>(null);
@@ -60,6 +62,10 @@ export function useHostedFrame(hosted: Hosted): { life: FrameLife; tell: (event:
     if (wanted) tell("reload");
     else if (before.wanted) tell("drop");
   }, [wanted, version]);
+  const over = dead && !wanted;
+  useLayoutEffect(() => {
+    if (over) tell("dead");
+  }, [over]);
   useLayoutEffect(() => {
     greeted.current = false;
     drawn.current = "";

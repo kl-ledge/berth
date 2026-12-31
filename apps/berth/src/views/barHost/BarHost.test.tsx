@@ -100,7 +100,7 @@ test.each<[string, Snapshot]>([
   let ended: (value: null) => void = () => undefined;
   invoke.mockImplementation(() => new Promise((resolve) => (ended = resolve)));
   say(frames()[0], { type: "life", event: "stuck" });
-  expect(callsTo("external_stop_bar")).toEqual([{ widget: one.id }]);
+  expect(callsTo("external_stop_bar")).toEqual([{ widget: one.id, attempt: 0 }]);
   expect(frames()).toHaveLength(1);
   expect(callsTo("external_bar_idle")).toEqual([]);
   await act(async () => ended(null));
@@ -127,7 +127,7 @@ test("a stuck view is ended, and nothing is tried again until it is asked for", 
   await open(state([one, two]));
   say(frames()[0], { type: "life", event: "stuck" });
   await settle();
-  expect(callsTo("external_stop_bar")).toEqual([{ widget: one.id }]);
+  expect(callsTo("external_stop_bar")).toEqual([{ widget: one.id, attempt: 0 }]);
   // The other one goes on.
   expect(frames()).toHaveLength(1);
   const stopped = { ...one, bar: { ...bar, state: { kind: "stopped" as const } } };
@@ -140,13 +140,46 @@ test("a stuck view is ended, and nothing is tried again until it is asked for", 
   expect(callsTo("external_bar_idle")).toEqual([]);
 });
 
-test("a view whose process a tile ended goes the same way", async () => {
+test("a view whose process a tile ended goes at once, and a reload that follows is not taken back", async () => {
   await open(state([one]));
   publish(state([{ ...one, bar: { ...bar, state: { kind: "stopped" } } }]));
-  say(frames()[0], { type: "life", event: "stuck" });
   await settle();
   expect(frames()).toEqual([]);
-  expect(callsTo("external_stop_bar")).toEqual([{ widget: one.id }]);
+  publish(state([{ ...one, bar: { ...bar, attempt: 1 } }]));
+  expect(frames()).toHaveLength(1);
+  await act(() => vi.advanceTimersByTimeAsync(20_000));
+  expect(frames()).toHaveLength(1);
+  expect(callsTo("external_stop_bar")).toEqual([]);
+});
+
+test("a view is ended under the attempt it was loaded with, though another was asked for since", async () => {
+  await open(state([{ ...one, bar: { ...bar, attempt: 2 } }]));
+  publish(state([{ ...one, bar: { ...bar, attempt: 3 } }]));
+  say(frames()[0], { type: "life", event: "stuck" });
+  expect(callsTo("external_stop_bar")).toEqual([{ widget: one.id, attempt: 2 }]);
+  await settle();
+  // The one asked for takes its place.
+  expect(frames()).toHaveLength(1);
+  say(frames()[0], { type: "life", event: "stuck" });
+  expect(callsTo("external_stop_bar").at(-1)).toEqual({ widget: one.id, attempt: 3 });
+});
+
+test("stuck, ended, then taken out of the bar: the page says again that it is idle", async () => {
+  await open(state([one]));
+  say(frames()[0], { type: "life", event: "stuck" });
+  await settle();
+  // Rust does not hear this one: the widget is still in the bar.
+  publish(state([{ ...one, bar: { ...bar, state: { kind: "stopped" } } }]));
+  await settle();
+  const before = callsTo("external_bar_idle").length;
+  publish(state([one], []));
+  expect(callsTo("external_bar_idle")).toHaveLength(before + 1);
+});
+
+test("the page may frame its own origin alone", async () => {
+  document.head.replaceChildren();
+  await open(state([one]));
+  expect(document.head.querySelector("meta")?.content).toBe("frame-src 'self'");
 });
 
 test("a view that failed goes once it answers, and is not loaded again by itself", async () => {

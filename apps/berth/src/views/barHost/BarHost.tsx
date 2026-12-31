@@ -1,5 +1,6 @@
 import type { ExternalWidget } from "@berth/widgets";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { allowFrames } from "../../lib/framePolicy";
 import { intents } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
 import { useNow } from "../../lib/useNow";
@@ -20,28 +21,34 @@ interface BarFrameProps {
   id: string;
   /** The widget, or `undefined` once its view must not run any more. */
   widget: ExternalWidget | undefined;
+  /** Whether Rust said that its process was ended. */
+  stopped: boolean;
   now: Date;
   onGone: (id: string) => void;
 }
 
 /** One widget's host document, until its view is known to be gone. */
-function BarFrame({ id, widget, now, onGone }: BarFrameProps) {
+function BarFrame({ id, widget, stopped, now, onGone }: BarFrameProps) {
   const [last, setLast] = useState(widget);
   if (widget && widget !== last) setLast(widget);
   const shown = widget ?? last;
   const loaded = { widget: id, revision: shown?.revision ?? 0, attempt: shown?.bar?.attempt ?? 0 };
+  const [started, setStarted] = useState({ life: 0, attempt: loaded.attempt });
   const { life, frame } = useHostedFrame({
     wanted: widget !== undefined,
+    dead: stopped,
     released: widget === undefined,
     version: `${loaded.revision}:${loaded.attempt}`,
     show: shown && { widget: shown, size: "bar", now, data: null },
-    stop: () => intents.externalStopBar(id).catch(failed("external_stop_bar")),
+    stop: () => intents.externalStopBar(id, started.attempt).catch(failed("external_stop_bar")),
     onGone: () => onGone(id),
     onSaid: (message) => {
       if (message.type === "line") void intents.externalBarLine({ ...loaded, line: message.line }).catch(failed("external_bar_line"));
       else if (message.type === "bad") void intents.externalBarBad({ ...loaded, why: message.why }).catch(failed("external_bar_bad"));
     },
   });
+  // The frame there now may be of an earlier attempt: it stays until it answers or is ended.
+  if (started.life !== life.attempt) setStarted({ life: life.attempt, attempt: loaded.attempt });
   return life.phase === "ended" ? null : <iframe key={life.attempt} ref={frame} title={id} src={HOST_SRC} />;
 }
 
@@ -52,6 +59,8 @@ function BarFrame({ id, widget, now, onGone }: BarFrameProps) {
  * @returns The frames, which nobody sees.
  */
 export function BarHost() {
+  // Before any frame: the host documents are Berth's own pages, and each frames its widget itself.
+  useState(() => allowFrames("'self'"));
   const snapshot = useSnapshot();
   const now = useNow();
   const wanted = useMemo(() => (snapshot ? viewsOf(snapshot) : []), [snapshot]);
@@ -67,5 +76,8 @@ export function BarHost() {
     if (idle) void intents.externalBarIdle().catch(failed("external_bar_idle"));
   }, [idle, snapshot]);
 
-  return held.map((id) => <BarFrame key={id} id={id} widget={wanted.find((widget) => widget.id === id)} now={now} onGone={onGone} />);
+  const isStopped = (id: string) => snapshot?.external.find((widget) => widget.id === id)?.bar?.state.kind === "stopped";
+  return held.map((id) => (
+    <BarFrame key={id} id={id} widget={wanted.find((widget) => widget.id === id)} stopped={isStopped(id)} now={now} onGone={onGone} />
+  ));
 }

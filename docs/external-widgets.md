@@ -347,7 +347,7 @@ Un champ facultatif à `null` vaut un champ absent, un champ inconnu est ignoré
 | --- | --- |
 | pas encore de ligne, ou l’[accord](#l’accord) manque | l’icône et le nom du widget, en gris |
 | une ligne refusée, ou une erreur dans `bar` | la dernière bonne ligne ; sans aucune, l’icône et le nom |
-| `view.js` n’exporte pas `bar` | l’icône et le nom |
+| `view.js` n’exporte pas `bar`, ou ne se charge pas (une faute de syntaxe, par exemple) | l’icône et le nom, jusqu’à ce que vous changiez le widget |
 | la vue est figée et a été arrêtée | l’icône et le nom, avec « Recharger » dans son menu |
 | le dossier est en erreur, ou le widget désinstallé | rien ; sa place est gardée pour son retour |
 
