@@ -15,6 +15,7 @@ import { sizesOf } from "../../../../lib/manifests";
 import { useNow } from "../../../../lib/useNow";
 import { WidgetBoundary } from "../../../widget/WidgetBoundary";
 import { InstalledPreview } from "../../preview/InstalledPreview";
+import { useWindowShown } from "../../preview/useWindowShown";
 
 /** The room of the tile, in logical px (docs/mockups/berth-widget-page.html). */
 const ROOM = { width: 560, height: 330 };
@@ -44,11 +45,12 @@ export interface PreviewProps {
 
 /**
  * What a tile of the widget looks like now, in the size chosen under it, scaled down when it is
- * larger than the stage. Nothing in it can be used.
+ * larger than the stage. Nothing in it can be used, and nothing runs while the window is hidden.
  * @param props - See {@link PreviewProps}.
  */
 export function Preview({ manifest, external, snapshot }: PreviewProps) {
   const now = useNow();
+  const onScreen = useWindowShown();
   const sizes = sizesOf(snapshot, manifest);
   const [chosen, setChosen] = useState<TileSize | undefined>(undefined);
   const size = chosen !== undefined && sizes.includes(chosen) ? chosen : sizes[0];
@@ -66,9 +68,13 @@ export function Preview({ manifest, external, snapshot }: PreviewProps) {
             <div className="berth-wp-zoom" style={{ zoom }} inert>
               <WidgetActionsContext.Provider value={ACTIONS}>
                 {/* Keyed by its size: a widget that failed at one is tried again at another. */}
-                <WidgetBoundary key={size} fallback={<Tile size={size}>{manifest.name}</Tile>}>
-                  <Own manifest={manifest} snapshot={snapshot} size={size} now={now} />
-                </WidgetBoundary>
+                {onScreen ? (
+                  <WidgetBoundary key={size} fallback={<Tile size={size}>{manifest.name}</Tile>}>
+                    <Own manifest={manifest} snapshot={snapshot} size={size} now={now} />
+                  </WidgetBoundary>
+                ) : (
+                  <Tile size={size}>{null}</Tile>
+                )}
               </WidgetActionsContext.Provider>
             </div>
           </div>

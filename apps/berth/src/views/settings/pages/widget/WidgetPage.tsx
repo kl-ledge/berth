@@ -36,6 +36,15 @@ function Settings({ kind, external, snapshot, lit }: { kind: string; external: E
   }
 }
 
+/** Berth's widgets with a form of their own below. */
+const WITH_FORM: readonly string[] = ["weather", "aircraft", "lol", "mercedes"];
+
+/** Whether the page has something to set now. */
+function hasSettings(kind: string, external: ExternalWidget | undefined): boolean {
+  if (!external) return WITH_FORM.includes(kind);
+  return external.settings.some(({ id }) => !external.hidden.includes(id));
+}
+
 /** Props of {@link WidgetPage}. */
 export interface WidgetPageProps {
   /** One of Berth's kinds, or an installed widget's `externalPage`. */
@@ -86,7 +95,7 @@ export function WidgetPage({ kind, snapshot, lit = false, onBack }: WidgetPagePr
         {usable && (
           <>
             <Display widget={kind} manifest={usable} snapshot={snapshot} />
-            <Section title="Réglages" name="settings">
+            <Section title="Réglages" name="settings" subtitle={hasSettings(kind, external) ? "Ils valent pour toutes ses tuiles." : undefined}>
               <Settings kind={kind} external={external} snapshot={snapshot} lit={lit} />
             </Section>
           </>
