@@ -612,7 +612,7 @@ test("a widget uninstalled while its page is open leaves the list, the focus on 
   await publish({ ...snapshot, external: [] });
   expect(heading()).toBe("Widgets");
   expect(document.activeElement).toBe(row("Installer un widget…"));
-  expect(screen.getByText("« Compte à rebours » est désinstallé.")).toBeTruthy();
+  expect(await screen.findByText("« Compte à rebours » est désinstallé.")).toBeTruthy();
 });
 
 test("a widget whose folder breaks keeps its page, which says why", async () => {
@@ -623,4 +623,33 @@ test("a widget whose folder breaks keeps its page, which says why", async () => 
   await publish({ ...snapshot, external: [{ ...snapshot.external[0]!, error, settings: [], sizes: [] }] });
   expect(heading()).toBe("Compte à rebours");
   expect(screen.getByText(error)).toBeTruthy();
+});
+
+test("back from a page that no row opened, the row takes the focus where it can be seen", async () => {
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  const { container } = render(<SettingsWindow page="widgets" />);
+  await waitFor(() => expect(heading()).toBe("Widgets"));
+  const back = () => fireEvent.click(container.querySelector(".berth-wp-back") as HTMLElement);
+  (container.querySelector(".berth-set-main") as HTMLElement).scrollTop = 420;
+  fireEvent.click(row("Horloge"));
+  back();
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+  // The same place would hide the row of a widget that a jump opened.
+  jumpTo({ page: "mercedes", highlight: false });
+  back();
+  expect(document.activeElement).toBe(row("Mercedes"));
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: false });
+  focus.mockRestore();
+});
+
+test.each([
+  ["musique", "Musique"],
+  ["brouillon", "Brouillon"],
+])("the search finds a widget without any setting: %s", async (query, name) => {
+  render(<SettingsWindow page="dock" />);
+  await waitFor(() => expect(heading()).toBe("Dock"));
+  fireEvent.change(search(), { target: { value: query } });
+  expect(heading()).toBe(name);
+  expect(parts()).toEqual(["Widgets"]);
+  expect(screen.queryByText("Aucun réglage ne correspond.")).toBeNull();
 });

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ExternalWidget } from "../../../lib/snapshot";
 import { callsTo, invoke, snapshot } from "../testing";
@@ -205,7 +205,10 @@ test("a replacement under way is not dropped by leaving the page", async () => {
   expect(callsTo("external_discard")).toEqual([]);
 });
 
-test("it starts with what its caller has to say", () => {
+test("what its caller has to say is written once the status line is there, so that it is read aloud", async () => {
   render(<InstalledWidgets widgets={[]} said="« Compte à rebours » est désinstallé." />);
-  expect(status().textContent).toBe("« Compte à rebours » est désinstallé.");
+  const line = status();
+  expect(line.textContent).toBe("");
+  await waitFor(() => expect(line.textContent).toBe("« Compte à rebours » est désinstallé."));
+  expect(status()).toBe(line);
 });

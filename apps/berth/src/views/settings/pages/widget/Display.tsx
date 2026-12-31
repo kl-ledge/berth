@@ -32,6 +32,8 @@ export function Display({ widget, manifest, snapshot }: { widget: string; manife
     );
   const remove = (tile: TileView) => {
     if (locked) return;
+    // It makes room: the last refusal no longer holds.
+    setRefused("");
     send("widget_remove", intents.remove(tile.id));
     // The chip goes with its tile.
     addButton.current?.focus({ preventScroll: true });

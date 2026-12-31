@@ -49,15 +49,18 @@ export interface Installer {
   openFolder: () => void;
 }
 
+/** Milliseconds before the first words, for the status line to be known to a screen reader. */
+const FIRST_MS = 100;
+
 /**
  * Installs and removes widgets: the commands, the dialogs they need and what they say.
- * @param first - What to say at first, if anything.
+ * @param first - What to say at first, if anything: written a moment later, since a live region only announces what is added to one already there.
  * @returns The state and the actions, for the list and for a widget's page.
  */
 export function useInstaller(first = ""): Installer {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
-  const [said, setSaid] = useState<Said>({ text: first, failed: false });
+  const [said, setSaid] = useState<Said>({ text: "", failed: false });
   const [asked, setAsked] = useState<Asked | null>(null);
   /** Counts the dialogs: one that takes the place of another is a new one, which takes the focus. */
   const [dialogs, setDialogs] = useState(0);
@@ -89,6 +92,12 @@ export function useInstaller(first = ""): Installer {
       dropWaiting();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- `dropWaiting` reads refs only
+
+  useEffect(() => {
+    if (first === "") return;
+    const timer = setTimeout(() => !running.current && setSaid({ text: first, failed: false }), FIRST_MS);
+    return () => clearTimeout(timer);
+  }, [first]);
 
   /** Runs one command at a time; its failure is said, never thrown. */
   const run = async (work: () => Promise<void>) => {
