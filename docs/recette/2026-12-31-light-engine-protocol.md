@@ -95,3 +95,29 @@ La version 0.29.0 installée, relancée depuis peu, prend 757 Mo : le cas A la r
 | S8 | tenu : aucun processus restant, barre de Windows rendue |
 
 Le petit moteur sans le partage (C contre B) ne gagne que 21 Mo par widget. Les deux vont ensemble.
+
+## Résultats du lot 0
+
+Le 2026-12-31, même PC, prototype complété.
+
+**La mémoire dans la durée**, 8 tuiles, sans widget importé :
+
+| Après | 0.29.0 installée | Prototype | dont le moteur partagé |
+| --- | --- | --- | --- |
+| 1 min (0.29.0 : relancée depuis peu) | 757 Mo | 418 Mo | 131 |
+| 5 min | | 562 Mo | 273 |
+| 10 min | | 618 Mo | 329 |
+| 17 min | 1 032 Mo | 633 Mo | 346 |
+| 24 min | 1 045 Mo | 632 Mo | 343 |
+| 30 min | non mesuré | 560 Mo | 271 |
+
+Écart : 399 Mo à 17 min, 413 à 24 min. M7 est donc probable, mais pas prouvé : la 0.29.0 n'a pas été mesurée à 30 min, et le prototype est un build de debug. **La montée existe aussi en mode partagé**, d'environ 215 Mo, soit à peu près la somme des montées d'aujourd'hui ; elle redescend un peu à la fin. Le partage ne la supprime pas. Sa cause est à chercher dans le lot 1.
+
+| Question | Réponse |
+| --- | --- |
+| Reprise après une panne | oui. Recharger les pages suffit : les fenêtres restent, un seul moteur, tout est redessiné 2 s après, deux fois de suite. Avec 3 widgets légers : 3 s |
+| Menus et panneaux partagés | oui : recherche, centre de contrôle et menu d'une tuile dessinés. Leur transparence et leur fluidité n'ont pas été jugées |
+| Droits par fenêtre | gardés : la barre s'est vu refuser une commande de la recherche |
+| Petit moteur enfermé (AppContainer) | oui. Refusés : Internet, réseau local, lecture et liste du dossier de la personne, écriture, lancement d'un programme, 400 Mo de mémoire. Le même programme sans enfermement a tout atteint. Une vue se dessine en 1,3 ms |
+| Ce que l'enfermement demande | un profil Windows à créer une fois (`CreateAppContainerProfile`) et à effacer à la désinstallation de Berth |
+| Heure d'été dans QuickJS | **fausse** : juillet est donné en heure d'hiver. Les fonctions de date et la `Date` donnée aux vues doivent recevoir le décalage de Windows |

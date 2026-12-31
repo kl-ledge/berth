@@ -57,7 +57,7 @@ Une page cachée et presque vide, `host.html`, est chargée en premier. Berth cr
 Aujourd'hui, seule la fenêtre cachée de la barre sait qu'une page est morte. Désormais, toutes le savent.
 
 1. Le moteur meurt. Les fenêtres le signalent presque ensemble ; Berth n'y voit qu'une seule panne.
-2. La page cachée est refaite, puis chaque fenêtre retrouve sa page. Les fenêtres elles-mêmes restent en place si WebView2 le permet, pour que la place réservée à la barre ne bouge pas ; sinon elles sont recréées. Le lot 0 tranche.
+2. La page cachée est refaite, puis chaque fenêtre retrouve sa page. Les fenêtres elles-mêmes restent en place si WebView2 le permet, pour que la place réservée à la barre ne bouge pas ; sinon elles sont recréées. Le lot 0 a tranché : recharger suffit, elles restent en place.
 3. Les fenêtres passagères (menu, panneau, recherche, aperçu) sont fermées, pas rouvertes.
 4. Pendant ce temps, une fenêtre reste vide et transparente : jamais la page d'erreur d'Edge.
 5. Objectif : tout est revenu en moins de 5 secondes.
@@ -150,7 +150,7 @@ Disparaissent : `frame.js`, `FrameHost`, la fenêtre cachée de la barre, l'arr�
 
 ## 5. La mémoire dans la durée
 
-Un Berth 0.29.0 relancé est passé de 757 à 1 032 Mo en 17 minutes, sans qu'on y touche exprès. Presque tous ses moteurs d'affichage ont pris environ 20 Mo chacun ; le GPU et le navigateur, presque rien. La cause n'est pas prouvée. Si chaque moteur grossit de la même façon, n'en avoir qu'un réduit aussi cette montée. Le lot 0 le mesure sur 30 minutes. Si elle reste, sa cause est cherchée avant de publier le lot 1.
+Un Berth 0.29.0 relancé est passé de 757 à 1 032 Mo en 17 minutes, sans qu'on y touche exprès. Presque tous ses moteurs d'affichage ont pris environ 20 Mo chacun ; le GPU et le navigateur, presque rien. La cause n'est pas prouvée. Si chaque moteur grossit de la même façon, n'en avoir qu'un réduit aussi cette montée. Le lot 0 l'a mesuré : la montée reste, environ 215 Mo, dans le moteur partagé. L'écart avec aujourd'hui se maintient autour de 400 Mo. Sa cause est cherchée dans le lot 1, avant de le publier.
 
 ## 6. Valider
 
