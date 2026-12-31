@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import fixture from "../../../../../../crates/berth-core/tests/fixtures/snapshot.json";
+import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
 import { parseHostMessage } from "./hostMessages";
 
 const show = {

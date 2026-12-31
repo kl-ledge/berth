@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useState } from "react";
-import { FrameHost } from "../../widget/FrameHost";
-import type { FrameEvent } from "../../widget/frameLife";
+import { FrameHost } from "../widget/FrameHost";
+import type { FrameEvent } from "../widget/frameLife";
 import { parseHostMessage, type HostMessage, type ShowMessage } from "./hostMessages";
 
 /** Tells the settings page, at this document's own origin. */

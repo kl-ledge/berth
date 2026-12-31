@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import fixture from "../../../../../../crates/berth-core/tests/fixtures/snapshot.json";
-import type { ExternalWidget } from "../../../lib/snapshot";
+import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
+import type { ExternalWidget } from "../../lib/snapshot";
 
 const invoke = vi.fn(() => Promise.resolve());
 vi.mock("@tauri-apps/api/core", () => ({ invoke: () => invoke() }));

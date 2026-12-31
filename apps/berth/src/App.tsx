@@ -9,7 +9,7 @@ import { targetFromParams } from "./views/menu/target";
 import { SizePillWindow } from "./views/pill/SizePillWindow";
 import { PreviewWindow } from "./views/preview/PreviewWindow";
 import { SearchWindow } from "./views/search/SearchWindow";
-import { PreviewHost } from "./views/settings/preview/PreviewHost";
+import { PreviewHost } from "./views/host/PreviewHost";
 import { isSettingsPage } from "./views/settings/jump";
 import { SettingsWindow } from "./views/settings/SettingsWindow";
 import { StatusTipWindow } from "./views/statusTip/StatusTipWindow";

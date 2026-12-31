@@ -1,6 +1,6 @@
 import { isExternalWidget, isTileSize, type ExternalWidget, type TileSize } from "@berth/widgets";
-import { ACCENT_TOKENS } from "../../../lib/accent";
-import type { FrameEvent, FrameLife } from "../../widget/frameLife";
+import { ACCENT_TOKENS } from "../../lib/accent";
+import type { FrameEvent, FrameLife } from "../widget/frameLife";
 
 /** What the preview takes of the settings page's root: its theme, and the accent's custom properties. */
 export interface HostRoot {

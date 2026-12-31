@@ -1,26 +1,12 @@
 import { plainName } from "../../../lib/plainName";
 import { Tile, type ExternalWidget, type TileSize } from "@berth/widgets";
-import {
-  createContext,
-  use,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { createContext, use, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { ACCENT_TOKENS } from "../../../lib/accent";
 import { intents } from "../../../lib/ipc";
 import { ExternalMessage } from "../../widget/ExternalMessage";
-import { firstLife, nextLife } from "../../widget/frameLife";
 import { isHeldBack, ProgramCard } from "../../widget/ProgramCard";
 import type { LiveData } from "../usePageProgram";
-import { parseHostMessage, type HostRoot, type ShowMessage } from "./hostMessages";
+import { HOST_SRC, useHostedFrame } from "../../host/useHostedFrame";
 import { useWindowShown } from "./useWindowShown";
 
 /** Said of a widget whose folder is in error, and of a view that failed or is stuck. */
@@ -50,13 +36,6 @@ interface PreviewsApi {
 
 const PreviewsContext = createContext<PreviewsApi | null>(null);
 
-/** The look of the settings page, for the host document. */
-function rootLook(): HostRoot {
-  const root = document.documentElement;
-  const accent = ACCENT_TOKENS.map((name) => [name, root.style.getPropertyValue(name)] as const).filter(([, color]) => color !== "");
-  return { theme: root.dataset.theme === "dark" ? "dark" : "light", accent: Object.fromEntries(accent) };
-}
-
 /** Where `slot` is in `layer`, by layout alone: the page's entrance moves it by a transform, which a rectangle would count. */
 function placeIn(layer: HTMLElement | null, slot: HTMLElement): { left: number; top: number } {
   let [left, top] = [0, 0];
@@ -83,78 +62,15 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
   const broken = widget.error !== null;
   const held = isHeldBack(widget);
   const wanted = slot !== null && visible && !broken && !held;
-  const [life, tell] = useReducer(nextLife, !wanted, firstLife);
-  const { phase, attempt } = life;
-  const frame = useRef<HTMLIFrameElement>(null);
-  /** Whether the host document of this attempt asked what to show: before that it started no view. */
-  const greeted = useRef(false);
-  /** The last message sent, to send only what changed. */
-  const drawn = useRef("");
-
-  // Every way out is the same: the frame waits, hidden, until its view answered or was ended.
-  const last = useRef({ wanted, revision: widget.revision });
-  useLayoutEffect(() => {
-    const { revision } = widget;
-    const before = last.current;
-    if (before.wanted === wanted && before.revision === revision) return;
-    last.current = { wanted, revision };
-    if (wanted) tell("reload");
-    else if (before.wanted) tell("drop");
-  }, [wanted, widget]);
-  useLayoutEffect(() => {
-    greeted.current = false;
-    drawn.current = "";
-  }, [attempt]);
-  useLayoutEffect(() => {
-    if ((phase === "failed" || phase === "checking") && !greeted.current) tell("answered");
-  }, [phase]);
-  const gone = phase === "ended" && slot === null;
-  useEffect(() => {
-    if (gone) onGone(widget.id);
-  }, [gone, widget.id, onGone]);
-
-  const send = useRef<() => void>(() => undefined);
-  useLayoutEffect(() => {
-    send.current = () => {
-      if (!greeted.current || phase === "ended") return;
-      const message: ShowMessage = { type: "show", widget, size, now, data, phase, root: rootLook() };
-      const state = JSON.stringify(message);
-      if (state === drawn.current) return;
-      drawn.current = state;
-      frame.current?.contentWindow?.postMessage(message, window.location.origin);
-    };
-    send.current();
+  const { life, tell, frame } = useHostedFrame({
+    wanted,
+    released: slot === null,
+    version: widget.revision,
+    show: { widget, size, now, data },
+    stop: () => intents.externalStopPreview(widget.id).catch((error: unknown) => console.error("external_stop_preview failed", error)),
+    onGone: () => onGone(widget.id),
   });
-  useEffect(() => {
-    const observer = new MutationObserver(() => send.current());
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style"] });
-    return () => observer.disconnect();
-  }, []);
-
-  // Listens from the commit that adds the frame: its `hello` comes once.
-  useLayoutEffect(() => {
-    const onMessage = (event: MessageEvent<unknown>) => {
-      const source = frame.current?.contentWindow;
-      if (!source || event.source !== source || event.origin !== window.location.origin) return;
-      const message = parseHostMessage(event.data);
-      if (message?.type === "hello") {
-        greeted.current = true;
-        drawn.current = "";
-        send.current();
-      } else if (message?.type === "life") tell(message.event);
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
-
-  const stopping = phase === "stopping";
-  useEffect(() => {
-    if (!stopping) return;
-    void intents
-      .externalStopPreview(widget.id)
-      .catch((error: unknown) => console.error("external_stop_preview failed", error))
-      .then(() => tell("stopped"));
-  }, [stopping, widget.id]);
+  const { phase, attempt } = life;
 
   // Anything above the preview may change height; the last place is kept once the page is left.
   const [place, setPlace] = useState({ left: 0, top: 0, width: 0, height: 0 });
@@ -186,7 +102,7 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
           key={attempt}
           ref={frame}
           className="berth-xw-host"
-          src="/index.html?view=preview-host"
+          src={HOST_SRC}
           inert
           tabIndex={-1}
           style={{ ...place, transform: zoom === 1 ? undefined : `scale(${zoom})`, visibility: live ? "visible" : "hidden" }}
