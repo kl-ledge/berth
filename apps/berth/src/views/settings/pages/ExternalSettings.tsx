@@ -8,7 +8,7 @@ import { Switch } from "../controls/Switch";
 import { send } from "./send";
 import { InfoRow, ListRow } from "./widget/LiveRows";
 import { PlaceRow } from "./widget/PlaceRow";
-import { AccountRow, SecretRow } from "./widget/SecretRows";
+import { AccountRow, SecretRow, UntilClosed } from "./widget/SecretRows";
 
 /** The lists and lines that the program of the widget whose page is open gives, `null` before any. */
 export const LiveContext = createContext<ExternalLive | null>(null);
@@ -178,9 +178,17 @@ function SettingRow({ widget: { id: widget, values, given, allowed }, setting }:
     case "info":
       return <InfoRow setting={setting} live={live} />;
     case "secret":
-      return <SecretRow widget={widget} setting={setting} kept={value === true} allowed={allowed} />;
+      return (
+        <UntilClosed>
+          <SecretRow widget={widget} setting={setting} kept={value === true} allowed={allowed} />
+        </UntilClosed>
+      );
     case "account":
-      return <AccountRow widget={widget} setting={setting} signed={value === true} allowed={allowed} live={live} />;
+      return (
+        <UntilClosed>
+          <AccountRow widget={widget} setting={setting} signed={value === true} allowed={allowed} live={live} />
+        </UntilClosed>
+      );
     default:
       return <TypedRow widget={widget} setting={setting} value={value} />;
   }
