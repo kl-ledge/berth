@@ -303,6 +303,16 @@ test("a tile at a size it is not offered checks none and keeps its focus stop on
   expect(sizes.filter((size) => size.tabIndex === 0).map((size) => size.textContent)).toEqual(["1×1"]);
 });
 
+test("when the focus stop's size is no longer offered, the first one takes it", () => {
+  const tile = tileOf("countdown", { size: "2x2" });
+  const { rerender } = draw(tile);
+  rerender(<ContextMenu tile={{ ...tile, size: "1x1", sizes: ["1x1", "2x1"] }} snapshot={snapshotWith()} />);
+  const stops = within(screen.getByRole("group", { name: "Taille" }))
+    .getAllByRole("menuitemradio")
+    .filter((size) => size.tabIndex === 0);
+  expect(stops.map((size) => size.textContent)).toEqual(["1×1"]);
+});
+
 /** The body of the first rule whose selector is exactly `selector`. */
 const rule = (selector: string) => {
   const at = menuCss.indexOf(`${selector} {`);

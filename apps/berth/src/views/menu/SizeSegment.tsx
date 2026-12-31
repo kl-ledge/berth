@@ -14,7 +14,9 @@ import { NO_ROOM } from "./sizes";
  */
 export function SizeSegment({ tile }: { tile: TileView }) {
   // A tile may have a size that is not among the choices (a corner dragged to 3×3): the stop starts on the first.
-  const [roving, setRoving] = useState(tile.sizes.includes(tile.size) ? tile.size : tile.sizes[0]);
+  // So does one whose size the widget stops offering while the menu is open.
+  const [focused, setFocused] = useState(tile.size);
+  const roving = tile.sizes.includes(focused) ? focused : tile.sizes[0];
 
   const choose = (size: TileSize) => {
     if (!tile.canGrow.includes(size)) return;
@@ -35,7 +37,7 @@ export function SizeSegment({ tile }: { tile: TileView }) {
             aria-disabled={!room}
             title={room ? undefined : NO_ROOM}
             tabIndex={size === roving ? 0 : -1}
-            onFocus={() => setRoving(size)}
+            onFocus={() => setFocused(size)}
             onClick={() => choose(size)}
           >
             {sizeLabel(size)}
