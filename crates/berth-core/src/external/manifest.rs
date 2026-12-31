@@ -1,7 +1,10 @@
 //! `widget.json`: what a widget declares, and the French line shown when it is wrong.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Map, Value};
 
+use super::live::MAX_NAMES;
 use super::path::is_plain_name;
 use super::program::Program;
 use super::values::{parse_settings, parse_short, SettingKind, SettingSpec};
@@ -152,9 +155,7 @@ fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> 
         .map(|path| path.as_str().and_then(Program::parse))
         .map(|program| program.ok_or(ManifestError::Invalid("program")))
         .transpose()?;
-    if program.is_none() {
-        check_filled(&settings)?;
-    }
+    check_filled(&settings, program.is_some())?;
     let optional = |field: &str| fields.get(field).and_then(Value::as_str).map(str::to_owned);
     Ok(Manifest {
         id,
@@ -248,21 +249,30 @@ fn of_program_format(fields: &Map<String, Value>) -> Option<&'static str> {
     })
 }
 
-/// Refuses a setting that waits for a program, in a widget that has none.
-fn check_filled(settings: &[SettingSpec]) -> Result<(), ManifestError> {
+/// Refuses a setting that waits for a program, in a widget that has none, or for one list or
+/// line more than [`MAX_NAMES`].
+fn check_filled(settings: &[SettingSpec], has_program: bool) -> Result<(), ManifestError> {
+    let (mut lists, mut lines) = (BTreeSet::new(), BTreeSet::new());
     for spec in settings {
-        let field = match &spec.kind {
-            SettingKind::Info { .. } => "type",
+        let (names, name, field) = match &spec.kind {
+            SettingKind::Info { from } => (&mut lines, from, "from"),
             SettingKind::Choice {
-                options_from: Some(_),
+                options_from: Some(name),
                 ..
-            } => "optionsFrom",
+            } => (&mut lists, name, "optionsFrom"),
             _ => continue,
         };
-        return Err(ManifestError::BadSetting {
-            setting: spec.id.clone(),
-            field,
-        });
+        names.insert(name);
+        let field = match field {
+            "from" if !has_program => "type",
+            field => field,
+        };
+        if !has_program || names.len() > MAX_NAMES {
+            return Err(ManifestError::BadSetting {
+                setting: spec.id.clone(),
+                field,
+            });
+        }
     }
     Ok(())
 }

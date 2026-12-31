@@ -118,6 +118,19 @@ pub enum PlaceDefault {
 }
 
 impl SettingSpec {
+    /// Whether the person can go back to having chosen nothing: a place, and a value of the
+    /// program's list. The others always have a value.
+    pub(crate) fn can_be_unset(&self) -> bool {
+        let from_program = matches!(
+            self.kind,
+            SettingKind::Choice {
+                options_from: Some(_),
+                ..
+            }
+        );
+        from_program || self.is_place()
+    }
+
     /// Whether it is a place.
     pub(super) fn is_place(&self) -> bool {
         matches!(self.kind, SettingKind::Place { .. })

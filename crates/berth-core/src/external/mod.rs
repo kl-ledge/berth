@@ -13,6 +13,7 @@ mod manifest;
 pub mod pace;
 mod path;
 mod program;
+mod text;
 mod tone;
 mod values;
 pub mod wire;

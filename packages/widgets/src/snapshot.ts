@@ -494,7 +494,7 @@ export type ExternalSetting = {
   | { type: "toggle"; default: boolean }
   /** With `optionsFrom`, the options are the program's list of that name ({@link ExternalLive}): none here, and `default` is `null`. */
   | { type: "choice"; default: string | null; options: ChoiceOption[]; optionsFrom?: string }
-  /** Its value is `"weather"`, an {@link ExternalPlace}, or `null` while none is chosen; `null` cannot be stored. */
+  /** Its value is `"weather"`, an {@link ExternalPlace}, or `null` while none is chosen. Setting `null` forgets the choice, here and with `optionsFrom`: the default holds again. */
   | { type: "place"; default: "weather" | null }
   /** A line of the program, by its name in {@link ExternalLive}. It has no value. */
   | { type: "info"; from: string }

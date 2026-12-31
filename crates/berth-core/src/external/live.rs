@@ -6,10 +6,14 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use super::text::{cleaned, is_shown};
 use super::{ChoiceOption, Manifest, SettingKind, Tone};
 
 /// Most options of a list.
 const MAX_OPTIONS: usize = 100;
+
+/// Most lists, and most lines, that the settings of a widget may name.
+pub(super) const MAX_NAMES: usize = 20;
 
 /// Longest value or label of an option, and longest line, in characters.
 pub(super) const MAX_CHARS: usize = 200;
@@ -98,7 +102,7 @@ impl Live {
 
     /// Takes the lists that the program sent; those it did not send stay. Returns the names of
     /// those refused, whose former list stays too: too long, with a value twice, or a text
-    /// that is blank or too long.
+    /// that is blank, too long or hides something.
     pub fn options(&mut self, sent: BTreeMap<String, Vec<ChoiceOption>>) -> Vec<String> {
         let mut refused = Vec::new();
         for (name, list) in sent {
@@ -116,13 +120,14 @@ impl Live {
     }
 
     /// Takes the lines that the program sent; those it did not send stay, and a blank one
-    /// removes the former. One that is too long is cut.
+    /// removes the former. One that is too long is cut, and hidden characters are left out.
     pub fn info(&mut self, sent: BTreeMap<String, InfoLine>) {
         for (name, mut line) in sent {
             if !self.names.info.contains(&name) {
                 continue;
             }
-            if line.text.trim().is_empty() {
+            line.text = cleaned(&line.text);
+            if !is_shown(&line.text) {
                 self.changed |= self.view.info.remove(&name).is_some();
                 continue;
             }
@@ -146,16 +151,17 @@ impl Live {
         std::mem::take(&mut self.changed).then(|| self.view.clone())
     }
 
-    /// Forgets all but the names, and returns whether there was something: its program is gone.
+    /// Forgets all but the names: its program is gone. Returns whether the settings may still
+    /// show something, a line whose removal was not said yet included.
     pub fn forget(&mut self) -> bool {
-        self.changed = false;
-        std::mem::take(&mut self.view) != LiveView::default()
+        let pending = std::mem::take(&mut self.changed);
+        std::mem::take(&mut self.view) != LiveView::default() || pending
     }
 }
 
 fn is_good(list: &[ChoiceOption]) -> bool {
     let mut seen = HashSet::new();
-    let fits = |text: &str| !text.trim().is_empty() && text.chars().count() <= MAX_CHARS;
+    let fits = |text: &str| is_shown(text) && text.chars().count() <= MAX_CHARS;
     list.len() <= MAX_OPTIONS
         && list
             .iter()
@@ -324,5 +330,31 @@ mod tests {
             })
         );
         assert!(!format!("{view:?}{live:?}").contains("secret"));
+    }
+
+    #[test]
+    fn what_the_settings_still_show_is_forgotten_too() {
+        let mut live = live();
+        live.info(lines(&[("last", "a")]));
+        live.changed();
+        live.info(lines(&[("last", " ")]));
+        assert!(live.forget(), "the removal was not said yet");
+        assert!(!live.forget());
+    }
+
+    #[test]
+    fn a_text_that_hides_something_is_not_shown_as_it_is() {
+        let mut live = live();
+        for bad in ["a\u{202e}b", "a\u{200b}", "\u{3164}", "a\nb"] {
+            assert_eq!(live.options(lists(&[("cars", list(&[bad]))])), ["cars"]);
+        }
+        live.info(lines(&[("last", "Lu\u{202e} à\n10:30\u{200b}")]));
+        let shown = live.changed().unwrap();
+        assert_eq!(shown.info["last"].text, "Lu à 10:30");
+        live.info(lines(&[("last", "\u{3164}\u{200b}")]));
+        assert!(
+            live.changed().unwrap().info.is_empty(),
+            "nothing is left of it"
+        );
     }
 }

@@ -490,3 +490,39 @@ fn a_place_that_is_not_one_and_a_line_of_the_program_are_not_stored() {
         assert_eq!(refused, Err(Refusal::BadValue));
     }
 }
+
+#[test]
+fn a_place_or_a_value_of_the_programs_list_can_be_taken_back() {
+    let (mut core, ciel) = (core(), kind("ciel"));
+    let mut widget = placed(true, None);
+    let mut manifest = json!({
+        "format": 4, "id": "ciel", "name": "Ciel", "description": "D.", "sizes": ["large"],
+        "program": "a.exe",
+        "settings": [
+            { "id": "lieu", "label": "Lieu", "type": "place" },
+            { "id": "car", "label": "Voiture", "type": "choice", "optionsFrom": "cars" },
+            { "id": "title", "label": "Titre", "type": "text", "default": "Vacances" }
+        ]
+    });
+    widget.manifest = Ok(parse_manifest("ciel", manifest.to_string().as_bytes()).unwrap());
+    core.set_external(vec![widget.clone()]);
+    let own = json!({ "name": "Maison", "lat": 48.1, "lon": 2.2 });
+    for (setting, value) in [("lieu", own.clone()), ("car", json!("zoe"))] {
+        core.set_external_value(&ciel, setting, value).unwrap();
+        core.set_external_value(&ciel, setting, Value::Null)
+            .unwrap();
+        assert_eq!(core.snapshot().external[0].values[setting], Value::Null);
+    }
+    let stored = serde_json::to_string(core.settings()).unwrap();
+    assert!(!stored.contains("Maison") && !stored.contains("zoe"));
+    let refused = core.set_external_value(&ciel, "title", Value::Null);
+    assert_eq!(refused, Err(Refusal::BadValue));
+
+    // With a default, it goes back to it.
+    manifest["settings"][0]["default"] = json!("weather");
+    widget.manifest = Ok(parse_manifest("ciel", manifest.to_string().as_bytes()).unwrap());
+    core.set_external(vec![widget]);
+    core.set_external_value(&ciel, "lieu", own).unwrap();
+    core.set_external_value(&ciel, "lieu", Value::Null).unwrap();
+    assert_eq!(core.snapshot().external[0].values["lieu"], json!("weather"));
+}
