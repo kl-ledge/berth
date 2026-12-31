@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { Snapshot } from "../../../../lib/snapshot";
+import { externalId } from "../../jump";
 import { shownBarKinds } from "../../summaries";
 import { tilesOf } from "./tiles";
 
@@ -7,7 +8,7 @@ import { tilesOf } from "./tiles";
 function whereShown(snapshot: Snapshot, widget: string): string {
   const count = tilesOf(snapshot, widget).length;
   const tiles = count === 0 ? "" : count === 1 ? "1 tuile" : `${count} tuiles`;
-  if (!shownBarKinds(snapshot.settings.barWidgets).includes(widget)) return tiles || "Pas affiché";
+  if (!shownBarKinds(snapshot).includes(externalId(widget) ?? widget)) return tiles || "Pas affiché";
   return tiles ? `${tiles} · dans la barre` : "Dans la barre";
 }
 

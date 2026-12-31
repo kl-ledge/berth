@@ -52,6 +52,7 @@ const installed = (id, name, description, changes = {}) => ({
   values: {},
   error: null,
   revision: 1,
+  bar: null,
   ...changes,
 });
 // A widget with a program, before the person's agreement, with it, and once the program gave up.
@@ -93,6 +94,10 @@ const EVERY_TYPE = {
     },
   ],
   values: { ...countdown.values, far: 12, zoom: 0.3, tone: "a" },
+};
+const READINGS = {
+  network: { link: "wifi", name: "Maison", down: 12_400_000, up: 1_800_000, downHistory: [], upHistory: [] },
+  system: { cpu: 42, cpuHistory: [], gpu: 71, gpuHistory: [], memUsed: 21e9, memTotal: 34e9, disks: [] },
 };
 const setting = (id, label, type, value) => ({ id, label, type, default: value, menu: false });
 const INSTALLED = [
@@ -137,6 +142,7 @@ const frameFile = (name) => {
 
 /** Only these images, by name: `ONLY=widget,widgets`. */
 const only = process.env.ONLY?.split(",");
+const IN_BAR = { ...INSTALLED[0], bar: countdown.bar };
 const SHOTS = [
   { name: "appearance", page: "appearance" },
   { name: "appearance-together", page: "appearance", bottom: true, transparency: { mode: "together", all: 60 } },
@@ -163,6 +169,11 @@ const SHOTS = [
   { name: "widget-error", page: "widgets", external: INSTALLED, open: "mon-essai" },
   { name: "widget-clock", page: "widgets", open: "Horloge" },
   { name: "widget-music", page: "widgets", open: "Musique" },
+  { name: "widget-line", page: "widgets", readings: READINGS, open: "Réseau", press: "Barre" },
+  { name: "widget-line-long", page: "widgets", readings: READINGS, open: "Système", press: "Barre" },
+  { name: "widget-line-none", page: "widgets", readings: READINGS, media: null, open: "Musique", press: "Barre" },
+  { name: "widget-in-bar", page: "widgets", external: [IN_BAR], placed: IN_BAR.id, inBar: true, open: "Compte à rebours" },
+  { name: "list-in-bar", page: "widgets", external: [IN_BAR], placed: IN_BAR.id, inBar: true, see: "Widgets installés" },
   { name: "widget-types", page: "widgets", external: [EVERY_TYPE], jump: "countdown" },
   { name: "program-list", page: "widgets", external: [GAME], see: "Widgets installés" },
   { name: "program-waits", page: "widgets", external: [GAME], open: "Mon jeu" },
@@ -210,7 +221,12 @@ const snapshotWithout = (shot) => {
   if (shot.external) {
     const tiles = shot.placed ? [1, 2, 3].map((id) => ({ ...snapshot.tiles[0], id: 100 + id, kind: shot.placed })) : [];
     const settings = { ...snapshot.settings, locked: shot.locked ?? false };
+    if (shot.inBar) settings.barWidgets = ["music", IN_BAR.id];
     return { ...snapshot, settings, external: shot.external, tiles: [...snapshot.tiles, ...tiles] };
+  }
+  if (shot.readings) {
+    const state = { ...snapshot, widgets: { ...snapshot.widgets, ...shot.readings } };
+    return "media" in shot ? { ...state, media: shot.media } : state;
   }
   if (shot.mercedes)
     return {
@@ -325,7 +341,7 @@ const snapshotWithout = (shot) => {
     if (shot.press) {
       await page.click(`button:is([aria-label="${shot.press}"], :text-is("${shot.press}"))`);
       // A size of the preview only has to be drawn; the other buttons open a dialog or say something.
-      if (shot.press.includes("×")) await page.waitForTimeout(500);
+      if (shot.press.includes("×") || shot.press === "Barre") await page.waitForTimeout(500);
       else await page.waitForSelector(shot.see ? ".berth-xw-said:not(:empty)" : ".berth-dlg");
     }
     if (shot.credits) {

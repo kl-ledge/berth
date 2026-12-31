@@ -1,5 +1,6 @@
-import { barManifests } from "@berth/widgets";
 import { intents } from "../../../lib/ipc";
+import { barManifestsIn } from "../../../lib/manifests";
+import type { Snapshot } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
 import { SwitchButton } from "../controls/Switch";
 import { rowsOf, toggled } from "./barWidgets";
@@ -12,11 +13,12 @@ const update = (kinds: string[]) => send("set_bar_widgets", intents.setBarWidget
  * The bar's widgets on the Top bar page: one row per widget that has a bar view, with a
  * switch that puts it in the middle of the bar. The widgets in the bar come first, in
  * their bar order; the order itself is changed in the bar, as the caption says.
- * @param props - `chosen`, the settings' `barWidgets`.
+ * @param props - `snapshot`, which lists the installed widgets and those in the bar.
  * @returns The group of rows.
  */
-export function BarWidgetsGroup({ chosen }: { chosen: readonly string[] }) {
-  const manifests = barManifests();
+export function BarWidgetsGroup({ snapshot }: { snapshot: Snapshot }) {
+  const chosen = snapshot.settings.barWidgets;
+  const manifests = barManifestsIn(snapshot);
   const rows = rowsOf(
     chosen,
     manifests.map((manifest) => manifest.kind),

@@ -297,3 +297,12 @@ test("a version cannot write in Berth's place, nor a name in the list", async ()
   await click("Remplacer");
   expect(status().textContent).toBe("« Pense-bête » 1.1 ? Berth a vérifi… est installé.");
 });
+
+test("the list says where an installed widget is, the bar included", () => {
+  const settings = { ...snapshot.settings, barWidgets: ["countdown"] };
+  const tile = { ...snapshot.tiles[0]!, kind: "countdown" };
+  const { rerender } = render(<Card snapshot={{ ...snapshot, settings, tiles: [tile], external: [countdown] }} onOpen={() => undefined} />);
+  expect(button("Compte à rebours").textContent).toContain("1 tuile · dans la barre");
+  rerender(<Card snapshot={{ ...snapshot, settings, tiles: [], external: [countdown] }} onOpen={() => undefined} />);
+  expect(button("Compte à rebours").textContent).toContain("Dans la barre");
+});

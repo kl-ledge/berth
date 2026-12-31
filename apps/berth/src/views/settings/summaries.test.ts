@@ -9,7 +9,7 @@ const together = { mode: "together", all: 0, topbar: 0, widgets: 0, dock: 0, win
 describe("summaries", () => {
   it("the fixture's summaries", () => {
     expect(partSummary("appearance", snapshot)).toBe("Auto · Opaque");
-    expect(partSummary("topbar", snapshot)).toBe("100 % · 2 widgets");
+    expect(partSummary("topbar", snapshot)).toBe("100 % · 3 widgets");
     expect(partSummary("dock", snapshot)).toBe("100 %");
     expect(partSummary("widgets", snapshot)).toBe("5 sur le bureau");
     expect(partSummary("windows", snapshot)).toBe("marge 10 px");
@@ -30,8 +30,15 @@ describe("summaries", () => {
     expect(partSummary("topbar", withSettings({ barWidgets: ["music"] }))).toBe("100 % · 1 widget");
     expect(partSummary("topbar", withSettings({ barWidgets: [] }))).toBe("100 % · aucun widget");
     expect(partSummary("topbar", withSettings({ barWidgets: ["music", "nope"] as never }))).toBe("100 % · 1 widget");
-    expect(partSummary("topbar", withSettings({ barPct: 125 }))).toBe("125 % · 2 widgets");
-    expect(shownBarKinds(["music", "nope"])).toEqual(["music"]);
+    expect(partSummary("topbar", withSettings({ barPct: 125 }))).toBe("125 % · 3 widgets");
+    expect(shownBarKinds(withSettings({ barWidgets: ["music", "nope"] as never }))).toEqual(["music"]);
+  });
+
+  it("the top bar counts the installed widgets too, but not one in error", () => {
+    const chosen = withSettings({ barWidgets: ["music", "countdown", snapshot.external[1]!.id] });
+    expect(shownBarKinds(chosen)).toEqual(["music", "countdown"]);
+    expect(partSummary("topbar", chosen)).toBe("100 % · 2 widgets");
+    expect(partSummary("topbar", { ...chosen, external: [] })).toBe("100 % · 1 widget");
   });
 
   it("the dock says masqué only when it always hides", () => {
