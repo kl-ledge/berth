@@ -53,9 +53,7 @@ export function App() {
   }
   if (params.get("view") === "settings") {
     const page = params.get("page");
-    const external = params.get("external");
-    const target = external ? { external } : params.has("install") ? "install" : undefined;
-    return <SettingsWindow page={isSettingsPage(page) ? page : "appearance"} highlight={params.get("highlight") === "1"} target={target} />;
+    return <SettingsWindow page={isSettingsPage(page) ? page : "appearance"} />;
   }
   if (params.get("view") === "search") {
     return <SearchWindow />;

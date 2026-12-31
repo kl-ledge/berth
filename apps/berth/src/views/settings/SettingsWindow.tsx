@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { intents, type SettingsPage, type SettingsTarget } from "../../lib/ipc";
+import { intents, type SettingsPage } from "../../lib/ipc";
 import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
@@ -36,19 +36,12 @@ type Place = ReturnType<typeof resolvePage> & { install: number };
  * the right pane the current page, which enters again at each change. Typing in the search
  * opens its first hit at once. It wears the « Transparence » glass as the popups do: Rust dresses
  * the window (`popup.rs`), and the card is see-through only while that glass is on
- * (`data-glass`), at DWM's 8 px corner. Starts on `page`; Rust switches it with
- * {@link SETTINGS_PAGE_EVENT} when the window is already open.
- * @param props - `page` of the window's URL, `highlight` when it opens with the target card lit, and the URL's `target`.
+ * (`data-glass`), at DWM's 8 px corner. Starts on `page`; the page a
+ * person asks for comes only by {@link SETTINGS_PAGE_EVENT}, at the first opening too: the window
+ * is loaded ahead, and says it is ready once it listens.
+ * @param props - `page` of the window's URL.
  */
-export function SettingsWindow({
-  page: initial,
-  highlight = false,
-  target,
-}: {
-  page: SettingsPage;
-  highlight?: boolean | undefined;
-  target?: SettingsTarget | undefined;
-}) {
+export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
@@ -59,11 +52,11 @@ export function SettingsWindow({
   const glass = useGlassAnswer(POPUP_GLASS_EVENT, intents.popupGlass);
   // A widget's own page id is a section of Widgets: it shows that page and scrolls to the section.
   // `install` counts the jumps in a row that asked to install a widget: each asks for a file, and coming back to the page does not.
-  const [place, setPlace] = useState<Place>(() => ({ ...resolvePage(initial, target), install: target === "install" ? 1 : 0 }));
+  const [place, setPlace] = useState<Place>(() => ({ ...resolvePage(initial), install: 0 }));
   const { page, section, install } = place;
   // The pane is keyed by the lighting too, so that asking again for the same page replays both its entrance and the ring.
   // A plain re-open clears what an earlier lit jump left.
-  const { lit, key, light, clear } = useTargetHighlight(highlight);
+  const { lit, key, light, clear } = useTargetHighlight();
   // Counts the openings on a page, so that About starts over, its credits folded: the
   // window is only hidden between two of them.
   const [opening, setOpening] = useState(0);

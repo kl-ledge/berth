@@ -39,7 +39,8 @@ test("a widget's own page id resolves to Widgets and its section; any other page
 
 test("a lit highlight goes out after 1.2 s and can be lit again", () => {
   expect(HIGHLIGHT_MS).toBe(1200);
-  const { result } = renderHook(() => useTargetHighlight(true));
+  const { result } = renderHook(() => useTargetHighlight());
+  act(() => result.current.light());
   expect(result.current.lit).toBe(true);
   act(() => void vi.advanceTimersByTime(1199));
   expect(result.current.lit).toBe(true);
@@ -54,7 +55,7 @@ test("a lit highlight goes out after 1.2 s and can be lit again", () => {
 });
 
 test("an unlit highlight starts out, and clear puts a lit one out at once", () => {
-  const { result } = renderHook(() => useTargetHighlight(false));
+  const { result } = renderHook(() => useTargetHighlight());
   expect(result.current.lit).toBe(false);
   act(() => result.current.light());
   expect(result.current.lit).toBe(true);
