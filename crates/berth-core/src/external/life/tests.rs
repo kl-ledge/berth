@@ -327,3 +327,17 @@ fn a_program_that_ran_may_say_it_cannot_start() {
     assert_eq!(bench.exited(), []);
     assert_eq!(bench.after(600_000), []);
 }
+
+#[test]
+fn it_is_over_once_the_program_is_gone() {
+    let mut bench = Bench::new();
+    assert!(bench.life.is_over());
+    bench.on(Allowed);
+    bench.on(Wanted);
+    assert!(!bench.life.is_over(), "it starts");
+    bench.started();
+    bench.on(Forbidden);
+    assert!(!bench.life.is_over(), "killed, and not gone yet");
+    bench.exited();
+    assert!(bench.life.is_over());
+}

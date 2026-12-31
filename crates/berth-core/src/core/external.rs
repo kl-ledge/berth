@@ -6,9 +6,7 @@
 use serde_json::Value;
 
 use crate::external::life::State;
-use crate::external::{
-    accept, built_in_sizes, effective, hidden, Access, Manifest, Program, Values,
-};
+use crate::external::{accept, built_in_sizes, effective, hidden, Access, Manifest, Values};
 use crate::layout::{Allowed, InstanceId, MonitorId, Size, WidgetKind};
 use crate::search::normalize;
 use crate::snapshot::{ExternalView, SizeRange};
@@ -24,6 +22,23 @@ pub struct Found {
     pub manifest: Result<Manifest, String>,
     /// Changes when the folder's files do, so a view reloads.
     pub revision: u32,
+}
+
+/// What the app needs to know to run the program of an installed widget.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExternalProgram {
+    /// The widget.
+    pub kind: WidgetKind,
+    /// What it asks for.
+    pub access: Access,
+    /// Whether the person agreed to all of it.
+    pub allowed: bool,
+    /// Whether one of its tiles is on a screen.
+    pub placed: bool,
+    /// Changes when the folder's files do.
+    pub revision: u32,
+    /// The values of its settings, defaults included.
+    pub values: Values,
 }
 
 impl Core {
@@ -103,9 +118,40 @@ impl Core {
         self.external_states.insert(kind.clone(), state.clone()) != Some(state)
     }
 
-    /// The program of an installed widget, when it has one.
-    pub fn external_program(&self, kind: &WidgetKind) -> Option<&Program> {
-        self.manifest(kind)?.program.as_ref()
+    /// The installed widgets that have a program, in good order only.
+    pub fn external_programs(&self) -> Vec<ExternalProgram> {
+        let mut programs = Vec::new();
+        for found in &self.external {
+            let Ok(manifest) = &found.manifest else {
+                continue;
+            };
+            let kind = WidgetKind::parse(&found.folder).filter(|_| manifest.program.is_some());
+            let (Some(kind), Some(access)) = (kind, Access::of(manifest)) else {
+                continue;
+            };
+            programs.push(ExternalProgram {
+                allowed: self.covers(&found.folder, manifest),
+                placed: false,
+                revision: found.revision,
+                values: self.external_values(&found.folder, manifest),
+                access,
+                kind,
+            });
+        }
+        if !programs.is_empty() {
+            let placed = self.placed();
+            for one in &mut programs {
+                one.placed = placed.iter().any(|tile| tile.instance.kind == one.kind);
+            }
+        }
+        programs
+    }
+
+    /// The values of a widget's settings, defaults included.
+    fn external_values(&self, id: &str, manifest: &Manifest) -> Values {
+        let none = Values::new();
+        let stored = self.settings.external.get(id).unwrap_or(&none);
+        effective(&manifest.settings, stored)
     }
 
     /// Whether the widget may run as its folder is now: it is installed without error, and
@@ -179,9 +225,7 @@ impl Core {
         let id = found.folder.clone();
         match &found.manifest {
             Ok(m) => {
-                let none = Values::new();
-                let stored = self.settings.external.get(&id).unwrap_or(&none);
-                let values = effective(&m.settings, stored);
+                let values = self.external_values(&id, m);
                 ExternalView {
                     name: m.name.clone(),
                     description: m.description.clone(),

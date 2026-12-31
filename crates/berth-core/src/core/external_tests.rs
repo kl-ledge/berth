@@ -367,3 +367,25 @@ fn the_views_know_the_state_of_a_program() {
     core.set_external(vec![broken("jeu")]);
     assert_eq!(state(&core, "jeu"), None);
 }
+
+#[test]
+fn the_app_reads_what_each_program_needs() {
+    let mut core = core();
+    core.set_external(vec![
+        runs("jeu", "a.exe"),
+        found("alpha", "A"),
+        broken("zed"),
+    ]);
+    let programs = core.external_programs();
+    assert_eq!(programs.len(), 1);
+    let game = &programs[0];
+    assert_eq!((&game.kind, game.revision), (&kind("jeu"), 1));
+    assert_eq!(game.access.program.as_deref(), Some("a.exe"));
+    assert!(!game.allowed && !game.placed);
+
+    core.allow_external(&kind("jeu"), &programs[0].access)
+        .unwrap();
+    core.add(kind("jeu"), Size::SMALL, None).unwrap();
+    let game = core.external_programs().remove(0);
+    assert!(game.allowed && game.placed);
+}

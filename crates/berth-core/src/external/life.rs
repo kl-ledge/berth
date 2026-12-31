@@ -204,6 +204,14 @@ impl Life {
         effects
     }
 
+    /// Whether nothing of the program runs, nor is about to.
+    pub fn is_over(&self) -> bool {
+        !matches!(
+            self.phase,
+            Phase::Starting | Phase::Running { .. } | Phase::Closing { .. }
+        )
+    }
+
     fn may_run(&self) -> bool {
         self.wanted && self.allowed && !self.quitting
     }
