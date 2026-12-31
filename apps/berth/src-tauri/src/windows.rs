@@ -31,8 +31,7 @@ mod whats_new;
 use birth::Born;
 pub use pending::TileMotion;
 pub use settings::{
-    close_settings, open_settings, open_settings_later, prepare_settings_later, SettingsJump,
-    SettingsPage, SettingsTarget,
+    close_settings, open_settings, open_settings_later, SettingsJump, SettingsPage, SettingsTarget,
 };
 pub(crate) use settings::{placeable, settings_handle, SETTINGS_LABEL};
 pub use tiles::Tiles;
@@ -177,24 +176,24 @@ pub fn view_ready(app: &AppHandle, label: &str) {
     }
 }
 
-/// The view of the window `label` has painted since it heard [`WINDOW_SHOWN_EVENT`]: the
-/// user may see the window. Main thread only.
-pub fn view_painted(app: &AppHandle, label: &str) {
+/// The view of the window `label` has painted since it heard [`WINDOW_SHOWN_EVENT`] with
+/// this `turn`: the user may see the window. Main thread only.
+pub fn view_painted(app: &AppHandle, label: &str, turn: u32) {
     match label {
-        SETTINGS_LABEL => settings::settings_painted(app),
-        WHATS_NEW_LABEL => whats_new::whats_new_painted(app),
+        SETTINGS_LABEL => settings::settings_painted(app, turn),
+        WHATS_NEW_LABEL => whats_new::whats_new_painted(app, turn),
         _ => {}
     }
 }
 
-/// Tells a view that its window is on screen, cloaked, and may paint; it answers with the
-/// command `window_painted`.
+/// Tells a view that its window is on screen, cloaked, and may paint. Its payload is
+/// the number of this painting, which the view gives back with the command `window_painted`.
 const WINDOW_SHOWN_EVENT: &str = "berth://window-shown";
 
-/// Shows `window` cloaked, without activating it, and has its view paint. Windows still
+/// Shows `window` cloaked, without activating it, and has its view paint for `turn`. Windows still
 /// composes a cloaked window, and the dock and Alt+Tab skip it. One that Windows refuses to
 /// cloak is seen a moment before its content, which is better than not at all.
-fn show_cloaked(window: &WebviewWindow) {
+fn show_cloaked(window: &WebviewWindow, turn: u32) {
     match native_handle(window) {
         Ok(handle) => {
             cloak(window, true);
@@ -202,7 +201,7 @@ fn show_cloaked(window: &WebviewWindow) {
         }
         Err(e) => crate::log::line(&format!("window {}: {e}", window.label())),
     }
-    if let Err(e) = window.emit_to(window.label(), WINDOW_SHOWN_EVENT, ()) {
+    if let Err(e) = window.emit_to(window.label(), WINDOW_SHOWN_EVENT, turn) {
         crate::log::line(&format!("window {}: {e}", window.label()));
     }
 }

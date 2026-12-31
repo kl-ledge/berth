@@ -116,13 +116,13 @@ pub async fn window_ready(window: tauri::WebviewWindow) {
     });
 }
 
-/// The calling window's view has painted since it heard `berth://window-shown`: the user may
-/// see the window.
+/// The calling window's view has painted since it heard `berth://window-shown` with this
+/// `turn`: the user may see the window.
 #[tauri::command]
-pub async fn window_painted(window: tauri::WebviewWindow) {
+pub async fn window_painted(window: tauri::WebviewWindow, turn: u32) {
     let label = window.label().to_owned();
     windows::later(window.app_handle(), "window painted", move |app| {
-        windows::view_painted(app, &label);
+        windows::view_painted(app, &label, turn);
     });
 }
 

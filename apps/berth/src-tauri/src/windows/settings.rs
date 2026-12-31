@@ -1,13 +1,11 @@
-//! The settings window: created hidden and loaded ahead, shortly after startup
-//! ([`prepare_settings_later`]), then shown and hidden. It shows once its view is ready
-//! ([`super::reveal`]); an opening switches its page ([`SettingsJump`]) and may light the
-//! page's target card.
+//! The settings window: created hidden the first time it is asked for, then shown and
+//! hidden. It shows once its view is ready and has painted ([`super::reveal`]); an opening
+//! switches its page ([`SettingsJump`]) and may light the page's target card.
 
 mod place;
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicIsize, Ordering};
-use std::time::Duration;
 
 use berth_core::layout::WidgetKind;
 use berth_shell::WindowHandle;
@@ -25,10 +23,6 @@ use place::{first_placement, settings_min_size, settings_size};
 
 /// Label of the settings window.
 pub(crate) const SETTINGS_LABEL: &str = "settings";
-
-/// How long after startup the settings window is created and loaded, hidden: the bar, the
-/// dock and the tiles come first.
-const SETTINGS_PREPARE_DELAY: Duration = Duration::from_secs(5);
 
 thread_local! {
     /// When the window shows. Main thread only.
@@ -140,10 +134,11 @@ pub(super) fn primary_work_size() -> (f64, f64) {
 }
 
 /// Asks for the settings window on `jump`, or on the page it has: it shows, focused, at once
-/// when its view is ready, else as soon as it is ([`Reveal`]). Creates it if startup did
-/// not yet. Main thread only.
+/// when it already painted that page, else as soon as it has ([`Reveal`]). The first request
+/// creates it: kept ready from the start, it would hold its memory for nothing. Main thread
+/// only.
 pub fn open_settings(app: &AppHandle, jump: Option<SettingsJump>) {
-    if !prepare_settings(app) {
+    if !ensure_created(app) {
         return;
     }
     let act = REVEAL.with_borrow_mut(|r| r.ask(jump, now_ms()));
@@ -162,22 +157,14 @@ pub(super) fn settings_ready(app: &AppHandle) {
     perform(app, act);
 }
 
-/// The view has painted. Main thread only.
-pub(super) fn settings_painted(app: &AppHandle) {
-    let act = REVEAL.with_borrow_mut(Reveal::painted);
+/// The view has painted for `turn`. Main thread only.
+pub(super) fn settings_painted(app: &AppHandle, turn: u32) {
+    let act = REVEAL.with_borrow_mut(|r| r.painted(turn));
     perform(app, act);
 }
 
-/// Creates the settings window [`SETTINGS_PREPARE_DELAY`] from now, unless an earlier
-/// request did. Any thread.
-pub fn prepare_settings_later(app: &AppHandle) {
-    after(app, "settings window", SETTINGS_PREPARE_DELAY, |app| {
-        prepare_settings(app);
-    });
-}
-
 /// Creates the settings window, hidden, unless it exists; `false` when it cannot (logged).
-fn prepare_settings(app: &AppHandle) -> bool {
+fn ensure_created(app: &AppHandle) -> bool {
     if app.get_webview_window(SETTINGS_LABEL).is_some() {
         return true;
     }
@@ -192,18 +179,18 @@ fn perform(app: &AppHandle, act: Act<SettingsJump>) {
         return;
     };
     match act {
-        Act::Paint { jump, first } => {
+        Act::Paint { jump, first, turn } => {
             if first {
                 place_first(&window);
             }
             if let Some(jump) = jump {
                 send(&window, jump);
             }
-            super::show_cloaked(&window);
+            super::show_cloaked(&window, turn);
         }
         Act::Show { first, late } => {
-            if late {
-                crate::log::line("settings window: its view is not ready, shown anyway");
+            if let Some(late) = late {
+                crate::log::line(&format!("settings window: {}", late.line()));
             }
             if first {
                 place_first(&window);
@@ -290,9 +277,7 @@ fn create_settings(app: &AppHandle) -> tauri::Result<()> {
     window.on_window_event(move |event| match event {
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
-            let _ = hidden.hide();
-            crate::dock::running::refresh(&handle);
-            crate::placement::own_hidden(&handle);
+            hide(&handle, &hidden);
         }
         // The shell's events skip Berth's own windows.
         WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
@@ -309,10 +294,17 @@ fn create_settings(app: &AppHandle) -> tauri::Result<()> {
 /// Hides the settings window. Main thread only.
 pub fn close_settings(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(SETTINGS_LABEL) {
-        let _ = window.hide();
-        crate::dock::running::refresh(app);
-        crate::placement::own_hidden(app);
+        hide(app, &window);
     }
+}
+
+/// Hides `window`, the settings window, cloaked or not, and drops the request under way: it
+/// would open again by itself.
+fn hide(app: &AppHandle, window: &WebviewWindow) {
+    REVEAL.with_borrow_mut(Reveal::hidden);
+    super::conceal(window);
+    crate::dock::running::refresh(app);
+    crate::placement::own_hidden(app);
 }
 
 /// Posts [`open_settings`] to the main thread.
