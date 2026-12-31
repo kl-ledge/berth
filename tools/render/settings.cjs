@@ -160,7 +160,22 @@ const CARS = {
   given: { maison: { name: "Paris", lat: 48.85, lon: 2.35 }, voiture: "a" },
 };
 const ELSEWHERE = { name: "Lyon, Auvergne-Rhône-Alpes", lat: 45.75, lon: 4.85 };
+/** A widget with a key and an account, both `kept` or none. */
+const keyed = (kept) => ({
+  ...GAME,
+  name: "Mes clés",
+  allowed: true,
+  program: { state: "running" },
+  settings: [
+    { id: "key", label: "Clé Tankerkönig", menu: false, type: "secret", optional: true, help: "Pour les prix en Allemagne." },
+    { id: "account", label: "Compte Renault", menu: false, type: "account", fields: ["email", "password"] },
+  ],
+  values: { key: kept, account: kept },
+});
+const KEYS_LIVE = { accounts: { account: "prenom@exemple.be" }, options: {}, info: {} };
+
 const CARS_LIVE = {
+  accounts: {},
   options: { cars: [{ value: "a", label: "Clio" }] },
   info: { last: { text: "Vérifié par Berth il y a 2 min", tone: "success" } },
 };
@@ -213,6 +228,16 @@ const SHOTS = [
   },
   { name: "place-search", page: "widgets", external: [CARS], open: "Ma voiture", another: true, bottom: true },
   { name: "place-waits", page: "widgets", external: [{ ...CARS, values: { maison: null, voiture: null } }], open: "Ma voiture", bottom: true },
+  {
+    name: "program-ask-again",
+    page: "widgets",
+    external: [{ ...GAME, version: "1.1.0", allowedBefore: true }],
+    open: "Mon jeu",
+    press: "Autoriser…",
+  },
+  { name: "program-again", page: "widgets", external: [{ ...GAME, version: "1.1.0", allowedBefore: true }], open: "Mon jeu" },
+  { name: "keys-empty", page: "widgets", external: [keyed(false)], open: "Mes clés", bottom: true },
+  { name: "keys-kept", page: "widgets", external: [keyed(true)], open: "Mes clés", bottom: true, live: KEYS_LIVE },
   { name: "place-ask", page: "widgets", external: [{ ...CARS, allowed: false }], open: "Ma voiture", press: "Autoriser…" },
   { name: "windows", page: "windows" },
   { name: "windows-taken", page: "windows", taken: ["leftHalf", "rightHalf"] },
@@ -304,7 +329,7 @@ const snapshotWithout = (shot) => {
         };
         window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
       },
-      { snap: snapshotFor(shot), results, picked: shot.picked, gameData: GAME_DATA, live: shot.live ?? { options: {}, info: {} } },
+      { snap: snapshotFor(shot), results, picked: shot.picked, gameData: GAME_DATA, live: shot.live ?? { accounts: {}, options: {}, info: {} } },
     );
     // The Mercedes reading's age counts from the fixed clock of mercedes.cjs: Sunday 6 December, 14:32.
     if (shot.mercedes)

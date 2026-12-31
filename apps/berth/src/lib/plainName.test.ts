@@ -15,6 +15,8 @@ test.each([
   "Prix en €",
   "Compte—rebours",
   "Lịch Việt Nam",
+  "မြို့",
+  "བསྒྲུབས",
   "10:30",
   "5 €, 5 £ | ½ × 2",
   "Do ♯ → Ré ♭",
@@ -38,7 +40,7 @@ test.each([
 ])("what would change the sentence around it goes: %j", (name, shown) => expect(plainName(name)).toBe(shown));
 
 test("marks do not pile up over the line, nor stand alone", () => {
-  expect(plainName(`x${"\u0338".repeat(50)}y`)).toBe("x\u0338\u0338y");
+  expect(plainName(`x${"\u0338".repeat(50)}y`)).toBe(`x${"\u0338".repeat(4)}y`);
   expect(plainName("\u0338\u0338jeu")).toBe("jeu");
 });
 

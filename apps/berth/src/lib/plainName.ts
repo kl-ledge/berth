@@ -7,8 +7,8 @@ const EMOJI = String.raw`\p{RI}{2}|\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modi
 const HIDDEN = String.raw`[\p{C}\p{Default_Ignorable_Code_Point}\u2800]`;
 /** The quotes around a name in Berth's sentences, and those that look like them: they would end it before its end. */
 const QUOTE = "[«»≪≫⟪⟫《》]";
-/** Any other character, and two marks at most: a pile of them would cover the lines around. */
-const SEEN = String.raw`[^\p{M}](?:(?!${HIDDEN})\p{M}){0,2}`;
+/** Any other character, and four marks at most, as Burmese has: a higher pile would cover the lines around. */
+const SEEN = String.raw`[^\p{M}](?:(?!${HIDDEN})\p{M}){0,4}`;
 
 /** In this order; what none takes is a mark without its letter, and goes. */
 const PIECES = new RegExp(`(?<emoji>${EMOJI})|(?<hidden>${HIDDEN})|(?<quote>${QUOTE})|(?<seen>${SEEN})`, "gu");

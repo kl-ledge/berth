@@ -563,6 +563,8 @@ export interface ExternalWidget {
   access: ExternalAccess | null;
   /** Whether it may run; `false` in error. */
   allowed: boolean;
+  /** Whether an earlier version was allowed and this one waits to be; absent until the Rust side sends it. */
+  allowedBefore?: boolean;
   /** What its program does; `null` when it has none, and in error. Its data comes on its own, never here. */
   program: ExternalProgram | null;
   /** The value of every setting by its id, defaults filled in: for the settings page and the menu, never for the widget's view. */

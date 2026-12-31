@@ -42,8 +42,7 @@ export interface PlaceRowProps {
 const isPlace = (value: unknown): value is ExternalPlace => typeof value === "object" && value !== null && "name" in value;
 
 /**
- * A place an installed widget asks for: the weather's, another one, or none for a widget that
- * starts without. « Un autre lieu » opens the search; nothing changes until a place is chosen.
+ * A place an installed widget asks for: none, the weather's or another one. « Un autre lieu » opens the search; nothing changes until a place is chosen.
  * @param props - See {@link PlaceRowProps}.
  */
 export function PlaceRow({ setting, value, given, allowed, onChange }: PlaceRowProps) {
@@ -70,7 +69,7 @@ export function PlaceRow({ setting, value, given, allowed, onChange }: PlaceRowP
         label={setting.label}
         description={[setting.help, line].filter(Boolean).join(" ") || undefined}
         options={[
-          ...(setting.default === null ? [{ value: "none", label: "Aucun lieu" }] : []),
+          { value: "none", label: "Aucun lieu" },
           { value: "weather", label: "Comme la météo" },
           { value: "other", label: "Un autre lieu" },
         ]}

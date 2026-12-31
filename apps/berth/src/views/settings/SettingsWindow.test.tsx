@@ -698,7 +698,7 @@ describe("the program of the open page", () => {
 
   test("its page shows the lists and lines its program gives, each time it gives them", async () => {
     const last = { id: "last", label: "Dernier relevé", menu: false, type: "info", from: "lastReading" };
-    const live = (text: string) => ({ options: {}, info: { lastReading: { text, tone: "normal" } }, accounts: {} });
+    const live = (text: string) => ({ accounts: {}, options: {}, info: { lastReading: { text, tone: "normal" } } });
     await start({ ...running, external: [{ ...running.external[0], settings: [last], hidden: [] }] } as unknown as Snapshot);
     const answer = invoke.getMockImplementation() as (name: string) => Promise<unknown>;
     invoke.mockImplementation((name: string) => (name === "external_live" ? Promise.resolve(live("il y a 1 min")) : answer(name)));

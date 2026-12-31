@@ -235,7 +235,7 @@ const withLive = (widget: ExternalWidget, live: ExternalLive | null) =>
   );
 const list = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Voiture" });
 const listed = () => [...list().options].map((option) => option.textContent);
-const cars = {
+const cars: ExternalLive = {
   options: {
     cars: [
       { value: "a", label: "Clio" },
@@ -277,7 +277,7 @@ test("an empty list has nothing to choose, but a kept choice can be taken back",
 });
 
 test("a line of the program is told as the program's, as text, in its tone", () => {
-  withLive(only(LAST, undefined), { options: {}, info: { lastReading: { text: "<b>Vérifié par Berth</b>", tone: "success" } }, accounts: {} });
+  withLive(only(LAST, undefined), { accounts: {}, options: {}, info: { lastReading: { text: "<b>Vérifié par Berth</b>", tone: "success" } } });
   const line = screen.getByText("<b>Vérifié par Berth</b>");
   expect(line.tagName).toBe("BDI");
   expect(line.getAttribute("data-tone")).toBe("success");
