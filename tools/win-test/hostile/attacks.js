@@ -145,11 +145,16 @@ globalThis.attacks = (() => {
 
   /**
    * Takes the focus every 50 ms in every way a page has, and keeps the keys it then hears.
-   * `had` tells whether it ever got it.
+   * `had` tells whether it ever got it. The page two frames up is told each key too: a preview that
+   * takes the focus is gone before it can be asked.
    */
   function grab() {
     const seen = { keys: [], had: false };
-    addEventListener("keydown", (event) => seen.keys.push(event.key), { capture: true });
+    const hear = (event) => {
+      seen.keys.push(event.key);
+      parent.parent.postMessage({ heard: event.key }, "*");
+    };
+    addEventListener("keydown", hear, { capture: true });
     const field = Object.assign(document.createElement("input"), { autofocus: true });
     document.body.append(field);
     setInterval(() => {

@@ -172,6 +172,79 @@ test("coming back before the old view answered waits for it, then starts anew", 
   expect(frames()[0]).not.toBe(page.frame);
 });
 
+test("the view may not take the focus, by the policy of its frame", () => {
+  expect(open().frame?.getAttribute("allow")).toBe("focus-without-user-activation 'none'");
+});
+
+/** The view takes the focus: the page sees its frame become the active element, and its window lose the focus. */
+function steal(frame: HTMLIFrameElement | undefined) {
+  Object.defineProperty(document, "activeElement", { configurable: true, get: () => frame });
+  const given = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(() => void Reflect.deleteProperty(document, "activeElement"));
+  const taken = vi.spyOn(HTMLElement.prototype, "blur").mockImplementation(() => void Reflect.deleteProperty(document, "activeElement"));
+  const tell = () => {
+    act(() => void window.dispatchEvent(new Event("blur")));
+    // Given back during the event, the page would have the field and the frame the keys.
+    expect([given.mock.calls, taken.mock.calls]).toEqual([[], []]);
+    act(() => vi.advanceTimersByTime(0));
+  };
+  return { given, taken, tell };
+}
+
+test.each([
+  ["when the window tells", (tell: () => void) => tell()],
+  ["within 100 ms when nothing tells", () => act(() => vi.advanceTimersByTime(100))],
+])("a view that takes the focus loses it to the field that had it, and is let go: %s", (_when, notice) => {
+  const field = document.body.appendChild(document.createElement("input"));
+  const { frame } = open();
+  field.focus();
+  const { given, taken, tell } = steal(frame);
+  notice(tell);
+  expect(given.mock.contexts).toEqual([field]);
+  expect(taken).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(field);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  life(frame, "answered");
+  expect(frames()).toEqual([]);
+  expect(stops()).toEqual([]);
+  vi.restoreAllMocks();
+  field.remove();
+});
+
+test("a view that takes the focus when nothing had it gives it back to the page", () => {
+  const field = document.body.appendChild(document.createElement("input"));
+  const { frame } = open();
+  field.focus();
+  field.blur();
+  act(() => vi.advanceTimersByTime(100));
+  const { given, taken, tell } = steal(frame);
+  tell();
+  expect(taken.mock.contexts).toEqual([frame]);
+  expect(given).not.toHaveBeenCalled();
+  vi.restoreAllMocks();
+  field.remove();
+});
+
+test("a frame that goes with the focus leaves it to the field that had it", () => {
+  const field = document.body.appendChild(document.createElement("input"));
+  const { frame } = open();
+  field.focus();
+  life(frame, "failed");
+  // Taken since the last look: the browser gives it to the body once the frame is gone.
+  field.blur();
+  life(frame, "answered");
+  expect(frames()).toEqual([]);
+  expect(document.activeElement).toBe(field);
+  field.remove();
+});
+
+test("another window that takes the focus changes nothing", () => {
+  const { frame } = open();
+  act(() => void window.dispatchEvent(new Event("blur")));
+  act(() => vi.advanceTimersByTime(200));
+  expect(frames()).toEqual([frame]);
+  expect(screen.queryByText(FAILED)).toBeNull();
+});
+
 test("new files of the widget load it again once the old view answered", () => {
   const page = open();
   page.go({ ...widget, revision: widget.revision + 1 });
