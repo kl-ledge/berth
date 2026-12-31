@@ -45,6 +45,15 @@ An agreed program can do all the person can do: read their files, use the networ
 - The program prints its password on its error output: the log shows `•••` (task 9).
 - The person signs in, then closes the page or uninstalls the widget before the answer: no secret is kept (tasks 9, 10).
 
+## Corrections after review (they win over the tasks below)
+
+- **Task 1, forgetting:** an agreement is also forgotten as soon as the widget's folder is gone, and when a `.zip` installs an id that was not installed. Another widget can never inherit it.
+- **Task 2, the job:** the process is created inside its job with `PROC_THREAD_ATTRIBUTE_JOB_LIST`, beside the handle list. It is neither suspended nor assigned afterwards: Berth killed between the two would leave it for ever.
+- **Task 2, elevation:** a program is refused only when `TokenElevationType` is `TokenElevationTypeFull`, Berth started as administrator on purpose. With UAC off, as on GitHub's runners, it runs. Checked once on the runner.
+- **Task 3, failing to start:** `FailedToStart(message)` gives `Stopped` with that message at once. Only `Retry`, `FilesChanged` or a new agreement leaves it.
+- **Task 3, one at a time:** a new process starts only once the former is gone, whatever the reason: `Forbidden` then `Allowed`, `Unwanted` then `Wanted`, `Retry`, `FilesChanged`. `Started`, `Heard` and `Exited` carry the number of their start; an event of a former start is dropped.
+- **Task 3, answers:** a reply is an opaque type whose `Debug` writes its size only, turned into a `Value` for an action or a `Secret` for a sign-in. The lines that `start` and `settings` return are of such a type too.
+
 ## What is refused, and what is said
 
 | Case | Line shown |
