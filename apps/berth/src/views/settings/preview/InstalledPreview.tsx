@@ -1,26 +1,13 @@
 import { plainName } from "../../../lib/plainName";
 import { Tile, type ExternalWidget, type TileSize } from "@berth/widgets";
-import {
-  createContext,
-  use,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { createContext, use, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { ACCENT_TOKENS } from "../../../lib/accent";
 import { intents } from "../../../lib/ipc";
 import { ExternalMessage } from "../../widget/ExternalMessage";
-import { firstLife, nextLife } from "../../widget/frameLife";
 import { isHeldBack, ProgramCard } from "../../widget/ProgramCard";
 import type { LiveData } from "../usePageProgram";
-import { parseHostMessage, type HostRoot, type ShowMessage } from "./hostMessages";
+import type { HostMessage } from "../../host/hostMessages";
+import { HOST_ALLOW, HOST_SRC, useHostedFrame } from "../../host/useHostedFrame";
 import { useFocusGuard } from "./useFocusGuard";
 import { useWindowShown } from "./useWindowShown";
 
@@ -32,7 +19,8 @@ const TOOK_FOCUS = "Cet aperçu a voulu prendre le clavier.";
 /** What a page asks to preview, in the element that keeps its place. */
 interface Shown {
   widget: ExternalWidget;
-  size: TileSize;
+  /** `bar` for its line in the top bar: the frame then stays hidden, and the page draws what it says. */
+  size: TileSize | "bar";
   now: Date;
   /** The scale it is drawn at. */
   zoom: number;
@@ -42,6 +30,8 @@ interface Shown {
   box?: HTMLElement | null;
   /** Leads to the question « Autoriser… ». */
   onAllow: () => void;
+  /** Told what a view run for the bar gave. */
+  onSaid?: ((message: HostMessage) => void) | undefined;
 }
 
 /** What {@link InstalledPreview} asks of {@link Previews}. */
@@ -52,13 +42,6 @@ interface PreviewsApi {
 }
 
 const PreviewsContext = createContext<PreviewsApi | null>(null);
-
-/** The look of the settings page, for the host document. */
-function rootLook(): HostRoot {
-  const root = document.documentElement;
-  const accent = ACCENT_TOKENS.map((name) => [name, root.style.getPropertyValue(name)] as const).filter(([, color]) => color !== "");
-  return { theme: root.dataset.theme === "dark" ? "dark" : "light", accent: Object.fromEntries(accent) };
-}
 
 /** Where `slot` is in `layer`, by layout alone: the page's entrance moves it by a transform, which a rectangle would count. */
 function placeIn(layer: HTMLElement | null, slot: HTMLElement): { left: number; top: number } {
@@ -82,35 +65,23 @@ interface PreviewFrameProps {
 
 /** One widget's preview: its host document, from the first page that shows it until its view is known to be gone. */
 function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps) {
-  const { widget, size, now, zoom, slot, box, onAllow } = shown;
+  const { widget, size, now, zoom, slot, box, onAllow, onSaid } = shown;
   const broken = widget.error !== null;
-  const held = isHeldBack(widget);
+  const bar = size === "bar";
+  // As in the bar, a line goes on without the program.
+  const held = bar ? !widget.allowed : isHeldBack(widget);
   const wanted = slot !== null && visible && !broken && !held;
-  const [life, tell] = useReducer(nextLife, !wanted, firstLife);
+  const { life, tell, frame } = useHostedFrame({
+    wanted,
+    released: slot === null,
+    // A document is for a tile or for the bar, never one then the other.
+    version: `${widget.revision}:${bar ? "bar" : "tile"}`,
+    show: { widget, size, now, data },
+    stop: () => intents.externalStopPreview(widget.id).catch((error: unknown) => console.error("external_stop_preview failed", error)),
+    onGone: () => onGone(widget.id),
+    onSaid: (message) => onSaid?.(message),
+  });
   const { phase, attempt } = life;
-  const frame = useRef<HTMLIFrameElement>(null);
-  /** Whether the host document of this attempt asked what to show: before that it started no view. */
-  const greeted = useRef(false);
-  /** The last message sent, to send only what changed. */
-  const drawn = useRef("");
-
-  // Every way out is the same: the frame waits, hidden, until its view answered or was ended.
-  const last = useRef({ wanted, revision: widget.revision });
-  useLayoutEffect(() => {
-    const { revision } = widget;
-    const before = last.current;
-    if (before.wanted === wanted && before.revision === revision) return;
-    last.current = { wanted, revision };
-    if (wanted) tell("reload");
-    else if (before.wanted) tell("drop");
-  }, [wanted, widget]);
-  useLayoutEffect(() => {
-    greeted.current = false;
-    drawn.current = "";
-  }, [attempt]);
-  useLayoutEffect(() => {
-    if ((phase === "failed" || phase === "checking") && !greeted.current) tell("answered");
-  }, [phase]);
   /** The attempt whose view took the focus last. */
   const [thief, setThief] = useState<number | null>(null);
   // The guard gives the focus back, but a key may have reached the view: it is let go at once.
@@ -118,53 +89,6 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
     setThief(attempt);
     tell("stole");
   });
-  const gone = phase === "ended" && slot === null;
-  useEffect(() => {
-    if (gone) onGone(widget.id);
-  }, [gone, widget.id, onGone]);
-
-  const send = useRef<() => void>(() => undefined);
-  useLayoutEffect(() => {
-    send.current = () => {
-      if (!greeted.current || phase === "ended") return;
-      const message: ShowMessage = { type: "show", widget, size, now, data, phase, root: rootLook() };
-      const state = JSON.stringify(message);
-      if (state === drawn.current) return;
-      drawn.current = state;
-      frame.current?.contentWindow?.postMessage(message, window.location.origin);
-    };
-    send.current();
-  });
-  useEffect(() => {
-    const observer = new MutationObserver(() => send.current());
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style"] });
-    return () => observer.disconnect();
-  }, []);
-
-  // Listens from the commit that adds the frame: its `hello` comes once.
-  useLayoutEffect(() => {
-    const onMessage = (event: MessageEvent<unknown>) => {
-      const source = frame.current?.contentWindow;
-      if (!source || event.source !== source || event.origin !== window.location.origin) return;
-      const message = parseHostMessage(event.data);
-      if (message?.type === "hello") {
-        greeted.current = true;
-        drawn.current = "";
-        send.current();
-      } else if (message?.type === "life") tell(message.event);
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
-
-  const stopping = phase === "stopping";
-  useEffect(() => {
-    if (!stopping) return;
-    void intents
-      .externalStopPreview(widget.id)
-      .catch((error: unknown) => console.error("external_stop_preview failed", error))
-      .then(() => tell("stopped"));
-  }, [stopping, widget.id]);
 
   // Anything above the preview may change height; the last place is kept once the page is left.
   const [place, setPlace] = useState({ left: 0, top: 0, width: 0, height: 0 });
@@ -189,6 +113,14 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
   const live = wanted && (phase === "live" || phase === "checking");
   // While a new frame is on its way, the old one's end is not an error to show.
   const failed = slot !== null && !held && (broken || (!live && !life.again));
+  const card = (
+    <ExternalMessage
+      name={widget.name}
+      text={!broken && thief === attempt ? TOOK_FOCUS : FAILED}
+      action="Recharger"
+      onAction={() => !broken && tell("reload")}
+    />
+  );
   return (
     <>
       {phase !== "ended" && (
@@ -196,15 +128,15 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
           key={attempt}
           ref={frame}
           className="berth-xw-host"
-          src="/index.html?view=preview-host"
+          src={HOST_SRC}
           inert
-          // Inherited by the view's own frame. `inert` keeps the person's gestures from it, not the focus it asks for.
-          allow="focus-without-user-activation 'none'"
+          allow={HOST_ALLOW}
           tabIndex={-1}
-          style={{ ...place, transform: zoom === 1 ? undefined : `scale(${zoom})`, visibility: live ? "visible" : "hidden" }}
+          style={{ ...place, transform: zoom === 1 ? undefined : `scale(${zoom})`, visibility: live && !bar ? "visible" : "hidden" }}
         />
       )}
       {held &&
+        !bar &&
         slot &&
         createPortal(
           <ProgramCard
@@ -214,16 +146,7 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
           />,
           slot,
         )}
-      {failed &&
-        createPortal(
-          <ExternalMessage
-            name={widget.name}
-            text={!broken && thief === attempt ? TOOK_FOCUS : FAILED}
-            action="Recharger"
-            onAction={() => !broken && tell("reload")}
-          />,
-          slot,
-        )}
+      {failed && createPortal(bar ? <Tile size="1x1">{card}</Tile> : card, slot)}
     </>
   );
 }
@@ -286,6 +209,35 @@ export interface InstalledPreviewProps {
 
 const nothing = () => undefined;
 
+/** What a page asks of {@link usePreview}. */
+export interface PreviewAsked extends Omit<Shown, "slot" | "box" | "onAllow"> {
+  /** The element that keeps the preview's place. */
+  slot: RefObject<HTMLElement | null>;
+  /** The element of the scaled tile's size. */
+  box?: RefObject<HTMLElement | null>;
+  /** Leads to the question « Autoriser… ». */
+  onAllow?: () => void;
+}
+
+/**
+ * Has {@link Previews} hold the view of a widget for as long as the caller is on the page.
+ * @param asked - See {@link PreviewAsked}.
+ */
+export function usePreview({ widget, size, now, zoom, slot, box, onAllow = nothing, onSaid }: PreviewAsked): void {
+  const previews = use(PreviewsContext);
+  if (!previews) throw new Error("A preview needs a Previews around it");
+  const { id } = widget;
+  useLayoutEffect(() => {
+    if (slot.current) previews.show({ widget, size, now, zoom, slot: slot.current, box: box?.current ?? null, onAllow, onSaid });
+  }, [previews, widget, size, now, zoom, slot, box, onAllow, onSaid]);
+  useLayoutEffect(() => {
+    const kept = slot.current;
+    return () => {
+      if (kept) previews.leave(id, kept);
+    };
+  }, [previews, id, slot]);
+}
+
 /**
  * An installed widget as its tile would show it, on a page of the settings. It is looked at only:
  * no gesture and no key reaches it. This keeps the place; {@link Previews} holds the frame.
@@ -293,20 +245,9 @@ const nothing = () => undefined;
  * @returns The card.
  */
 export function InstalledPreview({ widget, size, now, zoom = 1, onAllow = nothing }: InstalledPreviewProps) {
-  const previews = use(PreviewsContext);
-  if (!previews) throw new Error("InstalledPreview needs a Previews around it");
   const slot = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const { id } = widget;
-  useLayoutEffect(() => {
-    if (slot.current) previews.show({ widget, size, now, zoom, slot: slot.current, box: box.current, onAllow });
-  }, [previews, widget, size, now, zoom, onAllow]);
-  useLayoutEffect(() => {
-    const kept = slot.current;
-    return () => {
-      if (kept) previews.leave(id, kept);
-    };
-  }, [previews, id]);
+  usePreview({ widget, size, now, zoom, slot, box, onAllow });
   return (
     <div role="group" aria-label={`Aperçu de ${plainName(widget.name)}`} ref={box}>
       <div className="berth-wp-zoom" style={{ zoom }}>

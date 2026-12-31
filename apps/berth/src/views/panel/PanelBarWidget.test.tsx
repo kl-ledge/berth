@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { PanelTarget } from "../../lib/snapshot";
+import type { ExternalBarEntry, ExternalWidget, PanelTarget } from "../../lib/snapshot";
+import { line, text, withBar } from "../bar/testingLine";
 import { fake, MONITOR, resetFake, sentBy, snapshotOf } from "../bar/testing";
 import { PanelWindow } from "./PanelWindow";
 import { listeners, openingOf, renderPanel, type Handler } from "./testing";
@@ -54,7 +55,7 @@ const MUSIC: PanelTarget = { kind: "barWidget", widget: "music" };
 test("the aircraft menu shows its header, its settings, Modifier la barre and Retirer, and no left or right", async () => {
   await renderPanel(AIRCRAFT);
   const menu = screen.getByRole("menu", { name: "Avions" });
-  expect(items(menu)).toEqual(["Réglages du widget…", "Modifier la barre…", "Retirer de la barre"]);
+  expect(items(menu)).toEqual(["Réglages de Avions…", "Modifier la barre…", "Retirer de la barre"]);
   expect(menu.textContent).toContain("Avions");
   expect(menu.textContent).toContain("Les avions qui passent au-dessus");
   expect(items(menu).some((label) => /gauche|droite/i.test(label ?? ""))).toBe(false);
@@ -93,7 +94,7 @@ test("Modifier la barre opens the bar editor on the same bar", async () => {
 test("Réglages du widget opens its page, then closes", async () => {
   await renderPanel(AIRCRAFT);
   invoke.mockClear();
-  fireEvent.click(screen.getByRole("menuitem", { name: "Réglages du widget…" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Réglages de Avions…" }));
   await waitFor(() => expect(sent()).toHaveLength(2));
   expect(sent()).toEqual([
     ["open_settings", { page: "aircraft", highlight: true }],
@@ -130,7 +131,7 @@ test("a widget's own entries come first, then a rule, then the usual entries", a
   barMenu.mockReturnValue([{ label: "Préchauffer", action: "preheat", payload: { on: true } }]);
   await renderPanel(FAKE);
   const menu = screen.getByRole("menu", { name: "Faux" });
-  expect(items(menu)).toEqual(["Préchauffer", "Réglages du widget…", "Modifier la barre…", "Retirer de la barre"]);
+  expect(items(menu)).toEqual(["Préchauffer", "Réglages de Faux…", "Modifier la barre…", "Retirer de la barre"]);
   expect(menu.querySelectorAll('[role="separator"]')).toHaveLength(3);
   expect(barMenu).toHaveBeenCalledWith({ seen: true });
 });
@@ -198,6 +199,134 @@ test("a barMenu that throws shows only the usual entries", async () => {
   });
   const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
   await renderPanel(FAKE);
-  expect(items(screen.getByRole("menu", { name: "Faux" }))).toEqual(["Réglages du widget…", "Modifier la barre…", "Retirer de la barre"]);
+  expect(items(screen.getByRole("menu", { name: "Faux" }))).toEqual(["Réglages de Faux…", "Modifier la barre…", "Retirer de la barre"]);
   errors.mockRestore();
+});
+
+const COUNTDOWN: PanelTarget = { kind: "barWidget", widget: "countdown" };
+
+test("the menu of an installed widget: its hint, its page with its settings lit, and the bar", async () => {
+  fake.external = [withBar()];
+  fake.barWidgets = ["countdown", "music"];
+  await renderPanel(COUNTDOWN);
+  const menu = screen.getByRole("menu", { name: "Compte à rebours" });
+  expect(menu.textContent).toContain("Les jours qui restent");
+  expect(items(menu)).toEqual(["Réglages de Compte à rebours…", "Modifier la barre…", "Retirer de la barre"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Réglages de Compte à rebours…" }));
+  expect(sent()[0]).toEqual(["open_settings", { page: "widgets", highlight: true, target: { external: "countdown" } }]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Retirer de la barre" }));
+  expect(sent()).toContainEqual(["set_bar_widgets", { kinds: ["music"] }]);
+});
+
+test("a widget whose view froze can be loaded again from its menu", async () => {
+  fake.external = [withBar({ kind: "stopped" })];
+  fake.barWidgets = ["countdown"];
+  await renderPanel(COUNTDOWN);
+  expect(items(screen.getByRole("menu", { name: "Compte à rebours" }))[0]).toBe("Recharger");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Recharger" }));
+  expect(sent()).toContainEqual(["external_bar_reload", { widget: "countdown" }]);
+  expect(sent().some(([name]) => name === "close_panel")).toBe(true);
+});
+
+test("the open menu of an installed widget closes when it has nothing to show, or goes in error", async () => {
+  for (const next of [withBar({ kind: "hidden" }), withBar(undefined, {}, { error: "widget.json est absent.", bar: null })]) {
+    fake.external = [withBar()];
+    fake.barWidgets = ["countdown"];
+    await renderPanel(COUNTDOWN);
+    invoke.mockClear();
+    fake.external = [next];
+    await act(async () => listeners.get("berth://snapshot")?.({ payload: snapshotOf(fake.bar) }));
+    await waitFor(() => expect(sent().some(([name]) => name === "close_panel")).toBe(true));
+    cleanup();
+  }
+});
+
+const MEASURE: ExternalBarEntry = { label: "Mesurer", action: "measure", payload: { disk: "C:" }, icon: "M4 12h16", disabled: false };
+const OPEN: ExternalBarEntry = { label: "Ouvrir", action: "open", payload: null, icon: null, disabled: true };
+const RUNS: ExternalWidget["program"] = { state: "running" };
+const STOPPED: ExternalWidget["program"] = { state: "stopped", message: "Le programme s’est arrêté." };
+const withMenu = (menu: ExternalBarEntry[], widget: Partial<ExternalWidget> = {}) =>
+  withBar(line([text("120 Go")], { menu }), {}, { program: RUNS, ...widget });
+/** Opens the countdown's menu while the widget is `widget`. */
+async function openInstalled(widget: ExternalWidget) {
+  fake.external = [widget];
+  fake.barWidgets = ["countdown"];
+  await renderPanel(COUNTDOWN);
+  invoke.mockClear();
+  return screen.getByRole("menu", { name: "Compte à rebours" });
+}
+const publish = (widget: ExternalWidget) =>
+  act(() => {
+    fake.external = [widget];
+    listeners.get("berth://snapshot")?.({ payload: snapshotOf(fake.bar) });
+  });
+const USUAL = ["Réglages de Compte à rebours…", "Modifier la barre…", "Retirer de la barre"];
+
+test("the entries of an installed widget's line come first; one closes the menu and asks its program", async () => {
+  const menu = await openInstalled(withMenu([MEASURE, OPEN]));
+  expect(items(menu)).toEqual(["Mesurer", "Ouvrir", ...USUAL]);
+  const measure = screen.getByRole("menuitem", { name: "Mesurer" });
+  expect(measure.lastElementChild?.querySelector("path")?.getAttribute("d")).toBe("M4 12h16");
+  const greyed = screen.getByRole("menuitem", { name: "Ouvrir" });
+  expect(greyed.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(greyed);
+  expect(sent()).toEqual([]);
+  fireEvent.click(measure);
+  expect(sent()).toEqual([
+    ["close_panel", { choice: "dismiss", count: expect.any(Number) }],
+    ["external_bar_action", { widget: "countdown", action: "measure", payload: { disk: "C:" } }],
+  ]);
+});
+
+test("the menu follows a new line, and the focus stays on the entry of the same label and action", async () => {
+  const menu = await openInstalled(withMenu([MEASURE, OPEN]));
+  screen.getByRole("menuitem", { name: "Mesurer" }).focus();
+  publish(withMenu([{ ...OPEN, label: "Nouveau" }, OPEN, { ...MEASURE, payload: { disk: "D:" } }]));
+  expect(items(menu)).toEqual(["Nouveau", "Ouvrir", "Mesurer", ...USUAL]);
+  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Mesurer" }));
+  fireEvent.click(document.activeElement as Element);
+  expect(sent()).toContainEqual(["external_bar_action", { widget: "countdown", action: "measure", payload: { disk: "D:" } }]);
+  publish(withMenu([]));
+  expect(items(menu)).toEqual(USUAL);
+  expect(document.activeElement).toBe(menu);
+});
+
+test("of two entries alike, the focus never passes from the one that goes to the other", async () => {
+  const other = { ...MEASURE, payload: { disk: "D:" } };
+  const menu = await openInstalled(withMenu([MEASURE, other]));
+  screen.getAllByRole("menuitem", { name: "Mesurer" })[0]?.focus();
+  publish(withMenu([other]));
+  expect(items(menu)).toEqual(["Mesurer", ...USUAL]);
+  expect(document.activeElement).toBe(menu);
+});
+
+test("the focus stays on one of two entries alike when their order changes", async () => {
+  const other = { ...MEASURE, payload: { disk: "D:" } };
+  await openInstalled(withMenu([MEASURE, other]));
+  screen.getAllByRole("menuitem", { name: "Mesurer" })[0]?.focus();
+  publish(withMenu([other, MEASURE]));
+  expect(document.activeElement).toBe(screen.getAllByRole("menuitem", { name: "Mesurer" })[1]);
+});
+
+test("a widget that waits for an agreement offers « Autoriser… », which opens the question on its page", async () => {
+  const menu = await openInstalled(withMenu([MEASURE], { allowed: false }));
+  expect(items(menu)).toEqual(["Autoriser…", ...USUAL]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Autoriser…" }));
+  await waitFor(() => expect(sent()).toHaveLength(2));
+  expect(sent()).toEqual([
+    ["open_settings", { page: "widgets", highlight: true, target: { allow: "countdown" } }],
+    ["close_panel", { choice: "dismiss", count: expect.any(Number) }],
+  ]);
+});
+
+test("a program that gave up greys the entries, and « Relancer » starts it again", async () => {
+  const menu = await openInstalled(withMenu([MEASURE], { program: STOPPED }));
+  expect(items(menu)).toEqual(["Mesurer", "Relancer", ...USUAL]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Mesurer" }));
+  expect(sent()).toEqual([]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Relancer" }));
+  expect(sent()).toEqual([
+    ["close_panel", { choice: "dismiss", count: expect.any(Number) }],
+    ["external_restart", { widget: "countdown" }],
+  ]);
 });

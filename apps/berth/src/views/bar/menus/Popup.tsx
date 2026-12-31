@@ -162,7 +162,7 @@ export function MenuItem({ label, shortcut, icon, keys, disabled = false, danger
       data-tone={danger ? "danger" : undefined}
       onClick={disabled ? undefined : onSelect}
     >
-      <span>{label}</span>
+      <span className="berth-mi-label">{label}</span>
       {shortcut ? (
         <span className="berth-mi-key" aria-hidden="true">
           {shortcut}

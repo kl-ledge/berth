@@ -1,3 +1,4 @@
+import { BarHost } from "./views/barHost/BarHost";
 import { BarWindow } from "./views/bar/BarWindow";
 import { DockWindow } from "./views/dock/DockWindow";
 import { GalleryWindow } from "./views/gallery/GalleryWindow";
@@ -9,7 +10,7 @@ import { targetFromParams } from "./views/menu/target";
 import { SizePillWindow } from "./views/pill/SizePillWindow";
 import { PreviewWindow } from "./views/preview/PreviewWindow";
 import { SearchWindow } from "./views/search/SearchWindow";
-import { PreviewHost } from "./views/settings/preview/PreviewHost";
+import { PreviewHost } from "./views/host/PreviewHost";
 import { isSettingsPage } from "./views/settings/jump";
 import { SettingsWindow } from "./views/settings/SettingsWindow";
 import { StatusTipWindow } from "./views/statusTip/StatusTipWindow";
@@ -29,6 +30,9 @@ export function App() {
   }
   if (params.get("view") === "bar") {
     return <BarWindow />;
+  }
+  if (params.get("view") === "bar-host") {
+    return <BarHost />;
   }
   if (params.get("view") === "dock") {
     return <DockWindow />;
@@ -60,7 +64,7 @@ export function App() {
     const page = params.get("page");
     return <SettingsWindow page={isSettingsPage(page) ? page : "appearance"} />;
   }
-  // Not a window: the page inside the settings' preview of an installed widget.
+  // Not a window: the page that frames an installed widget's view, for a preview or for the bar.
   if (params.get("view") === "preview-host") {
     return <PreviewHost />;
   }

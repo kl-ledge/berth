@@ -66,6 +66,68 @@ mod tests {
     }
 
     #[test]
+    fn what_the_views_of_the_bar_say_comes_from_their_window_alone() {
+        let build = std::fs::read_to_string(root().join("build.rs")).expect("build.rs");
+        for (command, file) in [
+            ("external_bar_line", "bar-host.json"),
+            ("external_bar_bad", "bar-host.json"),
+            ("external_bar_data", "bar-host.json"),
+            ("external_stop_bar", "bar-host.json"),
+            ("external_bar_idle", "bar-host.json"),
+            ("external_bar_reload", "panel.json"),
+            ("external_bar_action", "panel.json"),
+            ("external_bar_read", "settings.json"),
+        ] {
+            assert!(commands_listed(&build).contains(&command), "{command}");
+            let permission = format!("allow-{}", command.replace('_', "-"));
+            assert_eq!(granted_by(&permission), [file], "{command}");
+        }
+    }
+
+    #[test]
+    fn a_program_that_gave_up_starts_again_from_the_settings_and_the_bars_menu() {
+        let mut granting = granted_by("allow-external-restart");
+        granting.sort();
+        assert_eq!(granting, ["panel.json", "settings.json"]);
+    }
+
+    #[test]
+    fn the_window_of_the_bars_views_may_do_nothing_else() {
+        let label = crate::external::bar_host::LABEL;
+        let mut permissions = Vec::new();
+        for (name, granted) in capabilities() {
+            // As Tauri reads them: a star stands for anything.
+            let names_it = granted["windows"]
+                .as_array()
+                .expect("windows")
+                .iter()
+                .any(|w| {
+                    let window = w.as_str().expect("a label");
+                    window
+                        .strip_suffix('*')
+                        .map_or(window == label, |start| label.starts_with(start))
+                });
+            if names_it {
+                assert_eq!(name, "bar-host.json");
+                let list = granted["permissions"].as_array().expect("permissions");
+                permissions.extend(list.iter().map(|p| p.as_str().expect("a name").to_owned()));
+            }
+        }
+        permissions.sort();
+        let expected = [
+            "allow-external-bar-bad",
+            "allow-external-bar-data",
+            "allow-external-bar-idle",
+            "allow-external-bar-line",
+            "allow-external-stop-bar",
+            "allow-get-snapshot",
+            "core:event:allow-listen",
+            "core:event:allow-unlisten",
+        ];
+        assert_eq!(permissions, expected);
+    }
+
+    #[test]
     fn the_settings_do_not_open_the_gallery() {
         let mut granting = granted_by("allow-open-widget-gallery");
         granting.sort();
@@ -74,18 +136,27 @@ mod tests {
 
     /// The capability files that grant `permission`.
     fn granted_by(permission: &str) -> Vec<String> {
+        let grants = |granted: &serde_json::Value| {
+            let permissions = granted["permissions"].as_array().expect("permissions");
+            permissions.iter().any(|p| p.as_str() == Some(permission))
+        };
+        let all = capabilities().into_iter();
+        let granting = all.filter(|(_, granted)| grants(granted));
+        granting.map(|(name, _)| name).collect()
+    }
+
+    /// The capability files, by their names.
+    fn capabilities() -> Vec<(String, serde_json::Value)> {
         let files = std::fs::read_dir(root().join("capabilities")).expect("capabilities");
-        let mut granting = Vec::new();
-        for file in files {
+        let read = |file: std::io::Result<std::fs::DirEntry>| {
             let path = file.expect("a capability").path();
             let text = std::fs::read_to_string(&path).expect("a readable capability");
-            let granted: serde_json::Value = serde_json::from_str(&text).expect("json");
-            let permissions = granted["permissions"].as_array().expect("permissions");
-            if permissions.iter().any(|p| p.as_str() == Some(permission)) {
-                let name = path.file_name().expect("a file name");
-                granting.push(name.to_string_lossy().into_owned());
-            }
-        }
-        granting
+            let name = path.file_name().expect("a file name").to_string_lossy();
+            (
+                name.into_owned(),
+                serde_json::from_str(&text).expect("json"),
+            )
+        };
+        files.map(read).collect()
     }
 }

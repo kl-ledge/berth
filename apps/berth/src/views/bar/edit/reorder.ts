@@ -25,6 +25,18 @@ export function slots(order: readonly string[], widths: Readonly<Record<string, 
   return out;
 }
 
+/**
+ * The bar's list once its chips are in the order `next`. A widget without a chip (uninstalled, in
+ * error, or unknown to this build) keeps its place for its return.
+ * @param chosen - The settings' `barWidgets`.
+ * @param next - The chips' kinds, in their new order.
+ * @returns The new list.
+ */
+export function keepPlaces(chosen: readonly string[], next: readonly string[]): string[] {
+  let at = 0;
+  return chosen.map((kind) => (next.includes(kind) ? (next[at++] ?? kind) : kind));
+}
+
 /** The first index whose slot centre is strictly greater than `centre`, else `others.length`. */
 export function dropIndex(others: readonly Slot[], centre: number): number {
   const index = others.findIndex((slot) => slot.left + slot.width / 2 > centre);

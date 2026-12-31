@@ -259,7 +259,7 @@ function listed() {
   const values = Object.fromEntries(settings.map((setting) => [setting.id, setting.default]));
   const withMenu = settings.map((setting) => ({ menu: false, ...setting }));
   const shown = { sizes, sizeRange: null, settings: withMenu, hidden: [], note, values, given: values };
-  return { id, name, description, version, author, icon, ...shown, error: null, revision: 1 };
+  return { id, name, description, version, author, icon, ...shown, error: null, revision: 1, bar: null };
 }
 function frameFile(name) {
   if (name === "/") return path.join(root, "apps/berth/src-tauri/frame/frame.html");

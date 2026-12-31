@@ -18,8 +18,8 @@ use super::scan::MANIFEST;
 pub const SCHEME: &str = "berth-widget";
 
 /// Takes WebRTC away from every frame below a window's own page, before any script of theirs: no
-/// policy covers it, and it reaches the network from a sandboxed frame. For the windows that show
-/// a view, a tile's and the settings.
+/// policy covers it, and it reaches the network from a sandboxed frame. For every window,
+/// whether it frames a view today or not.
 pub const NO_WEBRTC: &str = r#"if (window !== window.top) {
   for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) {
     Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });

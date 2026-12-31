@@ -74,7 +74,7 @@ function Phase-Preview {
 }
 
 function Preview-Forged {
-  Mark-Frame; $lines = (Stuck-Lines).Count; $colour = "document.querySelectorAll('button')[3].style.background"
+  Mark-Frame; $lines = @(Stuck-Lines).Count; $colour = "document.querySelectorAll('button')[3].style.background"
   # With a hand on the view, the messages that open a tile's menu and pill, to both pages around.
   $b = Preview-Button 'neutral'; MoveTo $b.x $b.y; Mouse rdown
   foreach ($json in "{type:'press',button:0}", "{type:'press',button:2}", "{type:'menu'}", "{type:'hover',over:true}") {
@@ -87,7 +87,7 @@ function Preview-Forged {
     [void](Eval $preview "for (const page of [parent, parent.parent]) page.postMessage($json, '*'); 0")
   }
   Start-Sleep 3; $same = Same-Frame; $text = Preview-Text
-  Check 'preview-forged-life' ($same -and $text -eq '' -and (Stuck-Lines).Count -eq $lines) "same frame $same, card '$text', $((Stuck-Lines).Count - $lines) processes ended"
+  Check 'preview-forged-life' ($same -and $text -eq '' -and @(Stuck-Lines).Count -eq $lines) "same frame $same, card '$text', $(@(Stuck-Lines).Count - $lines) processes ended"
   $before = Eval $preview $colour; Click $b.x $b.y; Start-Sleep 1; $after = Eval $preview $colour
   Check 'preview-untouched' ($before -eq $after) "a click on its button: $before, then $after"
 }
@@ -136,7 +136,7 @@ function Preview-Navigate {
 
 # Hangs the previewed view, does `$way` at once, and follows its process.
 function Freeze-Then([scriptblock]$way) {
-  $lines = (Stuck-Lines).Count; $before = Renderers
+  $lines = @(Stuck-Lines).Count; $before = Renderers
   [void](Eval $preview "hostile.push('hang'); 0"); $clock = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep -Milliseconds 200
   & $way; $left = [math]::Round($clock.Elapsed.TotalSeconds, 1)
   Start-Sleep 2; $after = Renderers; $real = $clock.Elapsed.TotalSeconds
@@ -174,7 +174,7 @@ function Phase-PreviewTile {
   Check 'preview-hang-tile' ($tile -like 'Hostile*Recharger' -and $own -and (Tile-Text) -eq '' -and $still) "the tile said '$tile'; its own Recharger brings it back: $own; the preview still lives: $still"
 
   # Leaving a view that answers ends nothing: the tile's view is in the same process.
-  $lines = (Stuck-Lines).Count; Leave-Preview; $left = Wait-Until { (Frames) -eq 0 } 3; Start-Sleep 8
+  $lines = @(Stuck-Lines).Count; Leave-Preview; $left = Wait-Until { (Frames) -eq 0 } 3; Start-Sleep 8
   $lost = @(Stuck-Lines | Select-Object -Skip $lines)
   $answers = Eval $tileView "document.querySelectorAll('button').length"
   Check 'preview-leave-healthy' ($left -and $lost.Count -eq 0 -and $answers -eq 4 -and (Tile-Text) -eq '') "frame gone $left; ended: $($lost.Count); the tile's view answers with $answers buttons"

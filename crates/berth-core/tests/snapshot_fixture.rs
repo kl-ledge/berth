@@ -24,10 +24,11 @@ fn pinned(key: &str, name: &str, target: &str) -> DockEntry {
     }
 }
 
-/// An installed widget with a setting of each type, a slider and one hidden by another, and a folder that could not be read.
+/// An installed widget with a line in the bar, a setting of each type, a slider and one hidden
+/// by another, and a folder that could not be read.
 fn installed() -> Vec<Found> {
     let manifest = br#"{
-        "format": 3, "id": "countdown", "name": "Compte \u00e0 rebours",
+        "format": 5, "id": "countdown", "name": "Compte \u00e0 rebours",
         "description": "Les jours qui restent avant une date.",
         "version": "1.0.0", "author": "Camille", "icon": "M4 4h16v16H4z",
         "sizes": ["small", "wide"],
@@ -43,7 +44,8 @@ fn installed() -> Vec<Found> {
             { "id": "holidays", "label": "F\u00e9ri\u00e9s", "type": "toggle", "default": false,
               "when": { "weekends": false } }
         ],
-        "note": "La date reste sur ce PC."
+        "note": "La date reste sur ce PC.",
+        "bar": { "hint": "Les jours qui restent" }
     }"#;
     let found = |folder: &str, bytes: &[u8], revision| Found {
         folder: folder.into(),
@@ -92,6 +94,7 @@ fn snapshot_matches_fixture() {
     settings.bar_widgets = vec![
         WidgetKind::from_static("music"),
         WidgetKind::from_static("network"),
+        WidgetKind::from_static("countdown"),
     ];
     let mut core = Core::new(settings, vec![monitor], "0.1.0");
     let terminal = AppKey("aumid:microsoft.windowsterminal_8wekyb3d8bbwe!app".into());
@@ -108,6 +111,20 @@ fn snapshot_matches_fixture() {
     }]);
     core.set_active_key(Some(terminal));
     core.set_external(installed());
+    let external = core.snapshot().external;
+    let countdown = external.iter().find(|w| w.id == "countdown");
+    let revision = countdown.expect("it is installed").revision;
+    let line = serde_json::json!({
+        "parts": [
+            { "icon": "M4 4h16v16H4z", "tone": "accent" },
+            { "text": "J-12", "strong": true },
+            { "text": "Vacances", "tone": "soft", "shrink": true },
+            { "badge": "2", "tone": "warning" }
+        ],
+        "title": "Vacances dans 12 jours"
+    });
+    core.set_bar_line(&WidgetKind::from_static("countdown"), revision, 0, &line)
+        .unwrap();
     let got = serde_json::to_string_pretty(&core.snapshot()).unwrap() + "\n";
     let path = fixture_path();
 

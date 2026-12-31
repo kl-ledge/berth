@@ -1,0 +1,27 @@
+{
+  "version": "0.29.0",
+  "video": "0.29.0.webm",
+  "poster": 6.6,
+  "features": [
+    {
+      "title": "Agrandis une tuile par son coin",
+      "text": "Passe la souris sur une tuile, attrape le rond de son coin et tire. Elle grandit case par case, et la taille s'affiche pendant que tu tires. Chaque widget garde ses tailles permises."
+    },
+    {
+      "title": "Une page pour chaque widget",
+      "text": "Dans les réglages, page Widgets, chaque widget a maintenant sa page. Tu y vois un aperçu, ses tuiles et ses réglages : ce que tu changes se voit tout de suite."
+    },
+    {
+      "title": "La transparence, partie par partie",
+      "text": "Barre du haut, widgets, dock, menus et fenêtres : règle chacun à part, dans la page Apparence. La barre, les widgets et le dock peuvent même perdre leur fond. La galerie est neuve aussi : choisis un widget et vois-le avant de l'ajouter."
+    },
+    {
+      "title": "Des widgets qui lancent un programme",
+      "text": "Un widget importé peut maintenant avoir son programme, pour lire ton PC ou aller sur Internet. Rien ne démarre sans ton accord, et Berth te le redemande à chaque nouvelle version. Ses clés et ses comptes sont rangés dans le coffre de Windows."
+    },
+    {
+      "title": "Tes widgets importés dans la barre du haut",
+      "text": "Un widget importé peut aussi montrer une ligne dans la barre du haut, même sans tuile. Clique dessus : son menu peut avoir ses propres actions."
+    }
+  ]
+}

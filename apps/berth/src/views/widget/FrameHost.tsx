@@ -48,8 +48,12 @@ function placeOf(size: TileSize) {
   return { size: widgetSizeOf(size), ...cellsOf(size), width: width - EDGES, height: height - EDGES };
 }
 
-/** Where Rust serves the files of widget `id`: an address of its own, so a process of its own. */
-const originOf = (id: string) => `http://berth-widget.${id}-widget.localhost`;
+/**
+ * Where Rust serves the files of an installed widget: an address of its own, so a process of its own.
+ * @param id - The widget.
+ * @returns The origin.
+ */
+export const originOf = (id: string) => `http://berth-widget.${id}-widget.localhost`;
 
 /** The theme as this page computes it: the view's page has none of its sheets. */
 function tokens(): Record<string, string> {

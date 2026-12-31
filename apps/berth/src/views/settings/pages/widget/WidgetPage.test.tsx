@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ExternalWidget, SettingsView, Snapshot, TileView } from "../../../../lib/snapshot";
 import { callsTo, invoke, settingsWith, snapshot } from "../../testing";
 
@@ -80,7 +80,7 @@ const pressed = () => [...sizes().querySelectorAll('[aria-pressed="true"]')].map
 
 test("the preview offers the widget's sizes, the first one chosen", () => {
   const { container } = draw(COUNTDOWN);
-  expect([...sizes().children].map((el) => el.textContent)).toEqual(["1×1", "2×1"]);
+  expect([...sizes().children].map((el) => el.textContent)).toEqual(["1×1", "2×1", "Barre"]);
   expect(pressed()).toEqual(["1×1"]);
   expect(screen.getByText("Aperçu")).toBeTruthy();
   fireEvent.click(button("2×1"));
@@ -142,7 +142,11 @@ test("« Dans la barre du haut » is for the widgets with a bar view, last in th
   fireEvent.click(screen.getByRole("switch", { name: "Dans la barre du haut" }));
   expect(callsTo("set_bar_widgets")).toEqual([{ kinds: ["aircraft", "music"] }, { kinds: ["aircraft"] }]);
   cleanup();
-  draw(COUNTDOWN);
+  draw(COUNTDOWN, state({}, { barWidgets: ["music"] }));
+  fireEvent.click(screen.getByRole("switch", { name: "Dans la barre du haut" }));
+  expect(callsTo("set_bar_widgets").at(-1)).toEqual({ kinds: ["music", "countdown"] });
+  cleanup();
+  draw(COUNTDOWN, withWidget({ bar: null }));
   expect(screen.queryByRole("switch", { name: "Dans la barre du haut" })).toBeNull();
 });
 
@@ -201,14 +205,14 @@ test("an installed widget draws the settings it declares; without any, says so",
 });
 
 test("« À propos » says what it may do, its version and its author", () => {
-  draw(COUNTDOWN);
+  draw(COUNTDOWN, withWidget({ bar: null }));
   const lines = () => [...part("À propos de ce widget").querySelectorAll(".berth-row-label, .berth-row-desc")].map((el) => el.textContent);
   expect(lines()).toEqual(["Aucun accès", "Ni programme, ni Internet.", "Version 1.0.0", "Par Camille"]);
   cleanup();
-  draw(COUNTDOWN, withWidget({ version: null }));
+  draw(COUNTDOWN, withWidget({ bar: null, version: null }));
   expect(lines()).toEqual(["Aucun accès", "Ni programme, ni Internet.", "Par Camille"]);
   cleanup();
-  draw(COUNTDOWN, withWidget({ author: null, version: null }));
+  draw(COUNTDOWN, withWidget({ bar: null, author: null, version: null }));
   expect(lines()).toEqual(["Aucun accès", "Ni programme, ni Internet."]);
   expect(button("Désinstaller")).toBeTruthy();
 });
@@ -356,6 +360,26 @@ test("agreeing sends the access that was shown, even if the widget asks for some
   expect(screen.getByText("Ce widget a changé. Relisez ce qu’il demande.")).toBeTruthy();
 });
 
+test("Windows that refuses to erase a key is said, whether the agreement is given or withdrawn", async () => {
+  const line = "Windows a refusé d’effacer une clé.";
+  const said = () => part("À propos de ce widget").querySelector('[role="status"]')?.textContent;
+  answer("external_allow", () => Promise.reject(line));
+  draw(COUNTDOWN, withWidget(waiting));
+  fireEvent.click(screen.getAllByRole("button", { name: "Autoriser…" })[0] as HTMLElement);
+  readIt();
+  await click("Autoriser");
+  expect(said()).toBe(line);
+  cleanup();
+  answer("external_forbid", () => Promise.reject(line));
+  draw(COUNTDOWN, withWidget({ ...GAME, allowed: true, program: { state: "running" } }));
+  await click("Retirer l’accord");
+  expect(said()).toBe(line);
+  // A code is for Berth, not for the person.
+  answer("external_forbid", () => Promise.reject("badKind"));
+  await click("Retirer l’accord");
+  expect(said()).toBe("L’opération a échoué.");
+});
+
 test("an allowed widget: what it runs, its log, and the agreement withdrawn", async () => {
   draw(COUNTDOWN, withWidget({ ...GAME, allowed: true, program: { state: "running" } }));
   expect(about()).toContain("Accès autorisé");
@@ -408,7 +432,7 @@ test("what an earlier agreement keeps is said as it is, without a program or a k
   const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
   const before = { ...waiting, allowedBefore: true, replaced: true, settings: [key] };
   draw(COUNTDOWN, withWidget({ ...before, keepsSecrets: true }));
-  expect(screen.getByText("Ses réglages, ses clés et ses comptes sont gardés.")).toBeTruthy();
+  expect(screen.getByText("Ses clés et ses comptes sont gardés. Retirer l’accord les efface.")).toBeTruthy();
   cleanup();
   const access = { program: null, version: null, settings: ["place:ici"] };
   draw(COUNTDOWN, withWidget({ ...before, program: null, access }));
@@ -474,4 +498,80 @@ test("the page shows the name and the version without what would change the line
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(shown);
   expect(screen.getAllByRole("group", { name: `Aperçu de ${shown}` }).length).toBeGreaterThan(0);
   expect(about()).toContain("Version 1.0Par Camille");
+});
+
+test("the switch of the bar says what the widget shows there", () => {
+  draw("network");
+  const line = () => document.getElementById(screen.getByRole("switch", { name: "Dans la barre du haut" }).getAttribute("aria-describedby") ?? "");
+  expect(line()?.textContent).toBe("Débit montant et descendant");
+  cleanup();
+  draw(COUNTDOWN);
+  expect(line()?.textContent).toBe(countdown.bar?.hint);
+});
+
+test("« Barre » shows the line of a widget that has one, and adds nothing to the bar", () => {
+  draw("network");
+  const sizes = () => screen.getByRole("group", { name: "Taille de l’aperçu" });
+  expect([...sizes().querySelectorAll("button")].at(-1)?.textContent).toBe("Barre");
+  fireEvent.click(button("Barre"));
+  expect(button("Barre").getAttribute("aria-pressed")).toBe("true");
+  expect(sizes().querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+  expect(screen.getByRole("group", { name: "Aperçu de Réseau dans la barre" })).toBeTruthy();
+  expect(screen.queryByRole("group", { name: "Aperçu de Réseau" })).toBeNull();
+  expect(callsTo("set_bar_widgets")).toEqual([]);
+  cleanup();
+  draw("clock");
+  expect(screen.queryByRole("button", { name: "Barre" })).toBeNull();
+});
+
+test("a widget with a line in the bar has a log to open, without a program too: its wrong lines are there", async () => {
+  const bar = { hint: "Le temps restant.", state: { kind: "waiting" as const }, flashes: 0, attempt: 0 };
+  const plain = { ...GAME, access: null, allowed: true, program: null };
+  draw(COUNTDOWN, withWidget({ ...plain, bar: null }));
+  expect(about()).not.toContain("Journal");
+  cleanup();
+  draw(COUNTDOWN, withWidget({ ...plain, bar }));
+  expect(about()).toContain("Aucun accès");
+  expect(about()).toContain("Journal du widget");
+  await click("Ouvrir");
+  expect(callsTo("external_open_log")).toEqual([{ widget: "countdown" }]);
+});
+
+describe("once the earlier agreement is taken back, its line goes", () => {
+  const before = { ...waiting, allowedBefore: true, settings: [] };
+  /** Presses the line's button; Rust's state comes before its answer. */
+  const takeBack = (keepsSecrets: boolean, meanwhile: () => void = () => undefined) => {
+    const { rerender } = draw(COUNTDOWN, withWidget({ ...before, keepsSecrets }));
+    answer("external_forbid", () => {
+      meanwhile();
+      rerender(page(COUNTDOWN, withWidget({ ...waiting, settings: [] })));
+      return Promise.resolve();
+    });
+    button("Retirer l’accord").focus();
+    return click("Retirer l’accord");
+  };
+  /** « Autoriser… » of the page, after the tile's. */
+  const ask = () => screen.getAllByRole("button", { name: "Autoriser…" }).at(-1);
+
+  test("the focus goes to « Autoriser… »", async () => {
+    await takeBack(false);
+    expect(screen.queryByRole("button", { name: "Retirer l’accord" })).toBeNull();
+    expect(document.activeElement).toBe(ask());
+  });
+
+  test("the focus goes there too when a question was asked first", async () => {
+    await takeBack(true);
+    fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Retirer l’accord" }));
+    await act(async () => undefined);
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(ask());
+  });
+
+  test("the focus is left where the person put it", async () => {
+    await takeBack(false, () => button("Désinstaller").focus());
+    expect(document.activeElement).toBe(button("Désinstaller"));
+    cleanup();
+    await takeBack(false, () => (document.activeElement as HTMLElement).blur());
+    expect(document.activeElement).toBe(document.body);
+  });
 });

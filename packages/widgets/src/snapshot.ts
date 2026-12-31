@@ -540,6 +540,43 @@ export interface ExternalAccess {
 /** What a widget's program does (mirror of the Rust `State`). `waiting`: it failed and starts again in a while. */
 export type ExternalProgram = { state: "idle" | "starting" | "running" | "waiting" } | { state: "stopped"; message: string };
 
+/** One part of a line in the top bar (mirror of the Rust `BarPart`): an icon (an SVG path on a 24 × 24 box), a text or a badge. */
+export type ExternalBarPart =
+  | { icon: string; tone: Tone }
+  | { text: string; tone: Tone; strong: boolean; /** Whether it gives way before the others. */ shrink: boolean }
+  | { badge: string; tone: Tone };
+
+/** One entry a line adds to its menu (mirror of the Rust `BarEntry`). */
+export interface ExternalBarEntry {
+  label: string;
+  /** What the widget's program is asked for. */
+  action: string;
+  payload: unknown;
+  /** SVG path on a 24 × 24 box. */
+  icon: string | null;
+  disabled: boolean;
+}
+
+/** What an installed widget shows in the top bar, as Rust read it (mirror of the Rust `BarLine`). */
+export interface ExternalBarLine {
+  parts: ExternalBarPart[];
+  /** The tooltip. */
+  title: string | null;
+  menu: ExternalBarEntry[];
+}
+
+/** An installed widget in the top bar (mirror of the Rust `ExternalBar`). */
+export interface ExternalBar {
+  /** One short line for its menu and the bar's editor. */
+  hint: string;
+  /** `waiting`: no line yet; `hidden`: nothing to show; `stopped`: its view froze, « Recharger » loads it again. */
+  state: { kind: "shown"; line: ExternalBarLine } | { kind: "waiting" | "hidden" | "stopped" };
+  /** Grows each time a line asks for attention, never back to zero while Berth runs. */
+  flashes: number;
+  /** Counts the reloads asked for. */
+  attempt: number;
+}
+
 /** An installed widget, or a folder that could not be read as one (mirror of the Rust `ExternalView`). */
 export interface ExternalWidget {
   /** The folder's name, the widget's kind when `error` is `null`. */
@@ -573,6 +610,8 @@ export interface ExternalWidget {
   keepsSecrets: boolean;
   /** What its program does; `null` when it has none, and in error. Its data comes on its own, never here. */
   program: ExternalProgram | null;
+  /** Its line in the top bar, whether or not it is there; `null` when it declares none, and in error. */
+  bar: ExternalBar | null;
   /** The value of every setting by its id, defaults filled in: for the settings page and the menu, never for the widget's view. */
   values: Record<string, unknown>;
   /** The values as its view receives them: each place an {@link ExternalPlace}, or `null` when there is none and until the person agrees. */

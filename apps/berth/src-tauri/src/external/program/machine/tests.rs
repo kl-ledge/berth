@@ -80,7 +80,75 @@ fn a_widget_that_is_held_is_not_allowed() {
 #[test]
 fn nothing_is_said_to_a_program_that_does_not_run() {
     let one = one();
-    assert!(!one.say(wire::action(1, "a", &json!(null))));
+    assert!(!one.say(wire::action(1, "a", &json!(null), Origin::Tile)));
+}
+
+#[test]
+fn a_widget_without_a_program_has_a_log_too() {
+    let (tell, told) = channel();
+    let bench = Bench::idle(tempfile::tempdir().unwrap(), tell.clone());
+    let machine = Machine::new(bench.clone(), tell, channel().0);
+    let other = WidgetKind::parse("autre").unwrap();
+    bench.say(Msg::Note(
+        other,
+        "barre : « title » n’est pas valide".into(),
+    ));
+    // Its folder says nothing of a program: the machine looks at it and leaves it alone.
+    locked(&bench.program).allowed = false;
+    thread::spawn(move || machine.run(&told));
+    let log = bench.base.path().join("jeu.log");
+    bench.wait("the note", |_| {
+        fs::read_to_string(&log)
+            .is_ok_and(|text| text.ends_with(" barre : « title » n’est pas valide\n"))
+    });
+    assert_eq!(bench.states(), []);
+}
+
+#[test]
+fn new_files_never_get_the_data_of_the_former_program() {
+    let (tell, _told) = channel();
+    let bench = Bench::idle(tempfile::tempdir().unwrap(), tell.clone());
+    let mut machine = Machine::new(bench.clone(), tell, channel().0);
+    let kind = kind();
+    let say = |machine: &Machine<Bench>, n: u32| {
+        let mut lines = wire::LineReader::default();
+        let line = format!("{{\"type\":\"data\",\"data\":{n}}}\n");
+        for line in lines.push(line.as_bytes()) {
+            machine.ones[&kind].talk.take(line);
+        }
+    };
+    machine.look();
+    say(&machine, 1);
+    machine.tick();
+    assert_eq!(*locked(&bench.data), Some(json!(1)));
+
+    // It speaks until it is gone, and may have spoken just before.
+    say(&machine, 2);
+    locked(&bench.program).revision = 2;
+    machine.look();
+    assert_eq!(*locked(&bench.data), None);
+    say(&machine, 3);
+    machine.ones.get_mut(&kind).unwrap().pace = Pace::default();
+    machine.tick();
+    assert_eq!(*locked(&bench.data), None);
+
+    // The former start is over: the next program is heard, not what was left of the former.
+    say(&machine, 4);
+    machine.happened(&kind, Event::Exited(1));
+    machine.tick();
+    assert_eq!(*locked(&bench.data), None);
+    say(&machine, 5);
+    machine.tick();
+    assert_eq!(*locked(&bench.data), Some(json!(5)));
+
+    // It waits to be tried again: new files start it at once.
+    machine.happened(&kind, Event::Exited(2));
+    locked(&bench.program).revision = 3;
+    machine.look();
+    assert_eq!(*locked(&bench.data), None);
+    say(&machine, 6);
+    machine.tick();
+    assert_eq!(*locked(&bench.data), Some(json!(6)));
 }
 
 #[test]
@@ -203,6 +271,8 @@ struct Bench {
     states: Arc<Mutex<Vec<State>>>,
     /// What Windows would keep.
     kept: Arc<Mutex<BTreeMap<String, String>>>,
+    /// The data that a view would read now.
+    data: Arc<Mutex<Option<Value>>>,
     tell: Sender<Msg>,
 }
 
@@ -230,9 +300,14 @@ impl World for Bench {
         locked(&self.states).push(state);
     }
 
-    fn publish_data(&self, _: &WidgetKind, _: Value) {}
+    fn publish_data(&self, _: &WidgetKind, revision: u32, data: Value) {
+        assert_eq!(revision, locked(&self.program).revision);
+        *locked(&self.data) = Some(data);
+    }
 
-    fn forget_data(&self, _: &WidgetKind) {}
+    fn forget_data(&self, _: &WidgetKind) {
+        *locked(&self.data) = None;
+    }
 
     fn secrets(&self, _: &WidgetKind, settings: &BTreeSet<String>) -> Option<Told> {
         assert!(settings.contains("cle"));
@@ -299,6 +374,7 @@ impl Bench {
             base: Arc::new(base),
             program: Arc::new(Mutex::new(program)),
             states: Arc::default(),
+            data: Arc::default(),
             kept: Arc::new(Mutex::new([("cle".into(), "cle-s3cret".into())].into())),
             tell,
         }

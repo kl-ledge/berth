@@ -18,7 +18,7 @@ use berth_core::external::calls::NO_REPLY;
 use berth_core::external::life::State;
 use berth_core::external::live::LiveView;
 use berth_core::external::secret::Typed;
-use berth_core::external::wire::action_fits;
+use berth_core::external::wire::{action_fits, Origin};
 use berth_core::layout::{InstanceId, WidgetKind};
 use berth_shell::{cache_dir, widget_secrets, widgets_dir, Launch};
 use serde::Serialize;
@@ -29,18 +29,20 @@ use tokio::sync::oneshot;
 use super::left::Left;
 use super::secrets::Windows;
 use super::vault::{Told, Vault};
-use super::{folders, secrets};
+use super::{bar_host, folders, secrets};
 use crate::app::{publish_snapshot_later, Shared};
 use crate::windows;
 
 mod copy;
 mod gate;
+mod last;
 mod launch;
 mod log;
 mod machine;
 
 pub(super) use launch::Renewed;
 
+use last::Last;
 use launch::Job;
 use machine::{Machine, Msg, Places, World};
 
@@ -72,7 +74,7 @@ const SWEEP: Duration = Duration::from_secs(10);
 pub struct Programs {
     tell: Sender<Msg>,
     /// The last data of each program, for a tile that opens.
-    data: Mutex<BTreeMap<WidgetKind, Value>>,
+    data: Mutex<Last>,
     /// The lists and lines of each program, for a page that opens.
     live: Mutex<BTreeMap<WidgetKind, LiveView>>,
     page: Mutex<Page>,
@@ -107,6 +109,8 @@ impl Page {
 #[derive(Clone, Serialize)]
 struct Data<'a> {
     widget: &'a str,
+    /// Of the files that its program came from: a page may already show others.
+    revision: u32,
     data: &'a Value,
 }
 
@@ -159,8 +163,8 @@ impl World for AppHandle {
         }
     }
 
-    fn publish_data(&self, kind: &WidgetKind, data: Value) {
-        publish_data(self, kind, data);
+    fn publish_data(&self, kind: &WidgetKind, revision: u32, data: Value) {
+        publish_data(self, kind, revision, data);
     }
 
     fn forget_data(&self, kind: &WidgetKind) {
@@ -187,13 +191,19 @@ impl World for AppHandle {
 pub fn start(app: &AppHandle) {
     let (tell, told) = channel();
     let (used, to_delete) = channel();
+    let (change, changed) = channel();
     app.manage(Programs {
         tell: tell.clone(),
         data: Mutex::default(),
         live: Mutex::default(),
         page: Mutex::default(),
-        vault: Vault::new(Windows, widget_secrets(), Left::new(cache_dir(LEFT))),
+        vault: Vault::new(
+            Windows(change),
+            widget_secrets(),
+            Left::new(cache_dir(LEFT)),
+        ),
     });
+    secrets::check(app, changed);
     let machine = Machine::new(app.clone(), tell, used);
     thread::spawn(move || {
         // Listed before anything starts, so that no copy of this run is among them.
@@ -293,25 +303,31 @@ pub fn delete_kept(kind: &WidgetKind) {
     folders::delete_or_log(&log_file(kind));
 }
 
-/// Gives `data` to the views of `kind`: its tiles, and its page when it is open.
-fn publish_data(app: &AppHandle, kind: &WidgetKind, data: Value) {
+/// Gives `data` to the views of `kind`: its tiles, the one of the bar, and its page when it is open.
+/// `revision` is that of the files its program came from.
+fn publish_data(app: &AppHandle, kind: &WidgetKind, revision: u32, data: Value) {
     let programs = app.state::<Programs>();
-    let tiles: Vec<InstanceId> = {
+    let (tiles, in_bar): (Vec<InstanceId>, bool) = {
         let shared = app.state::<Shared>();
         let core = shared.lock();
         let tiles = core.settings().instances.iter();
-        tiles.filter(|t| t.kind == *kind).map(|t| t.id).collect()
+        let tiles = tiles.filter(|t| t.kind == *kind).map(|t| t.id).collect();
+        (tiles, core.bar_view(kind).is_some())
     };
     let mut labels: Vec<_> = tiles.into_iter().map(windows::tile_label).collect();
     if programs.page().as_ref() == Some(kind) {
         labels.push(windows::SETTINGS_LABEL.to_owned());
     }
+    if in_bar {
+        labels.push(bar_host::LABEL.to_owned());
+    }
     let payload = Data {
         widget: kind.as_str(),
+        revision,
         data: &data,
     };
     // Kept first: a tile that opens meanwhile reads it, or hears it.
-    locked(&programs.data).insert(kind.clone(), data.clone());
+    locked(&programs.data).keep(kind, revision, data.clone());
     for label in labels {
         // `emit_to` a window that is not there tells nobody, without an error.
         if let Err(e) = app.emit_to(label.as_str(), DATA_EVENT, &payload) {
@@ -342,9 +358,11 @@ impl Programs {
         let _ = self.tell.send(msg);
     }
 
-    /// The last data of the program of `kind`.
-    pub fn data(&self, kind: &WidgetKind) -> Option<Value> {
-        locked(&self.data).get(kind).cloned()
+    /// The last data of the program of `kind`, if the person still agrees to it and its files
+    /// are the same: `app` knows it before the programs do.
+    pub fn data(&self, app: &AppHandle, kind: &WidgetKind) -> Option<Value> {
+        let revision = app.state::<Shared>().lock().data_revision(kind)?;
+        locked(&self.data).of(kind, revision)
     }
 
     /// The lists and lines of the program of `kind`, none when it does not run, and the names
@@ -392,7 +410,7 @@ impl Programs {
     }
 
     fn forget(&self, kind: &WidgetKind) {
-        locked(&self.data).remove(kind);
+        locked(&self.data).forget(kind);
     }
 
     /// The widget whose page is open in the settings.
@@ -428,7 +446,12 @@ impl Programs {
         self.tell(Msg::Retry(kind));
     }
 
-    /// Asks the program of `kind` for `name`, and waits for its reply, 10 s at most.
+    /// Adds a line of Berth's own to the log of `kind`.
+    pub fn note(&self, kind: WidgetKind, line: String) {
+        self.tell(Msg::Note(kind, line));
+    }
+
+    /// Asks the program of `kind` for `name` on behalf of `from`, and waits for its reply, 10 s at most.
     ///
     /// # Errors
     ///
@@ -436,6 +459,7 @@ impl Programs {
     pub async fn action(
         &self,
         kind: WidgetKind,
+        from: Origin,
         name: String,
         payload: Value,
     ) -> Result<Value, String> {
@@ -445,6 +469,7 @@ impl Programs {
         let (asker, answer) = oneshot::channel();
         self.tell(Msg::Action {
             kind,
+            from,
             name,
             payload,
             asker,

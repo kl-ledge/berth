@@ -53,10 +53,11 @@ const installed = (id, name, description, changes = {}) => ({
   keepsSecrets: false,
   program: null,
   values: {},
-  given: {},
   error: null,
   revision: 1,
+  bar: null,
   ...changes,
+  given: changes.given ?? changes.values ?? {},
 });
 // A widget with a program, before the person's agreement, with it, and once the program gave up.
 const GAME = installed("mon-jeu", "Mon jeu", "Les parties en cours.", {
@@ -97,6 +98,10 @@ const EVERY_TYPE = {
     },
   ],
   values: { ...countdown.values, far: 12, zoom: 0.3, tone: "a" },
+};
+const READINGS = {
+  network: { link: "wifi", name: "Maison", down: 12_400_000, up: 1_800_000, downHistory: [], upHistory: [] },
+  system: { cpu: 42, cpuHistory: [], gpu: 71, gpuHistory: [], memUsed: 21e9, memTotal: 34e9, disks: [] },
 };
 const setting = (id, label, type, value) => ({ id, label, type, default: value, menu: false });
 const INSTALLED = [
@@ -141,6 +146,7 @@ const frameFile = (name) => {
 
 /** Only these images, by name: `ONLY=widget,widgets`. */
 const only = process.env.ONLY?.split(",");
+const IN_BAR = { ...INSTALLED[0], bar: countdown.bar };
 // A widget of a program, with a place, a list and a line; what its program gave, and before it did.
 const CARS = {
   ...ALLOWED,
@@ -193,6 +199,7 @@ const SHOTS = [
     transparency: { mode: "separate", topbar: 20, widgets: 100, dock: 40, windows: 100 },
   },
   { name: "topbar", page: "topbar" },
+  { name: "topbar-installed", page: "topbar", external: [IN_BAR], bottom: true },
   { name: "dock", page: "dock" },
   { name: "dock-apps-all", page: "dock", dock: { dockScreens: "all", dockApps: "all" } },
   { name: "dock-apps-screen", page: "dock", dock: { dockScreens: "all", dockApps: "screen" } },
@@ -209,6 +216,30 @@ const SHOTS = [
   { name: "widget-error", page: "widgets", external: INSTALLED, open: "mon-essai" },
   { name: "widget-clock", page: "widgets", open: "Horloge" },
   { name: "widget-music", page: "widgets", open: "Musique" },
+  { name: "widget-line", page: "widgets", readings: READINGS, open: "Réseau", press: "Barre" },
+  { name: "widget-line-long", page: "widgets", readings: READINGS, open: "Système", press: "Barre" },
+  { name: "widget-line-none", page: "widgets", readings: READINGS, media: null, open: "Musique", press: "Barre" },
+  { name: "widget-line-installed", page: "widgets", external: [IN_BAR], open: "Compte à rebours", press: "Barre" },
+  // Its view fails, or never answers: it is ended after 5 s.
+  {
+    name: "widget-line-failed",
+    page: "widgets",
+    external: [IN_BAR],
+    open: "Compte à rebours",
+    press: "Barre",
+    view: "export function bar() { throw 0; }",
+  },
+  {
+    name: "widget-line-frozen",
+    page: "widgets",
+    external: [IN_BAR],
+    open: "Compte à rebours",
+    press: "Barre",
+    view: "export const bar = () => new Promise(() => {});",
+    wait: ".berth-wp-line-slot button",
+  },
+  { name: "widget-in-bar", page: "widgets", external: [IN_BAR], placed: IN_BAR.id, inBar: true, open: "Compte à rebours" },
+  { name: "list-in-bar", page: "widgets", external: [IN_BAR], placed: IN_BAR.id, inBar: true, see: "Widgets installés" },
   { name: "widget-types", page: "widgets", external: [EVERY_TYPE], jump: "countdown" },
   { name: "program-list", page: "widgets", external: [GAME], see: "Widgets installés" },
   { name: "program-waits", page: "widgets", external: [GAME], open: "Mon jeu" },
@@ -240,6 +271,13 @@ const SHOTS = [
     press: "Autoriser…",
   },
   { name: "program-again", bottom: true, page: "widgets", external: [{ ...GAME, version: "1.1.0", allowedBefore: true }], open: "Mon jeu" },
+  {
+    name: "program-again-keys",
+    bottom: true,
+    page: "widgets",
+    external: [{ ...GAME, version: "1.1.0", allowedBefore: true, keepsSecrets: true }],
+    open: "Mon jeu",
+  },
   { name: "keys-empty", page: "widgets", external: [keyed(false)], open: "Mes clés", bottom: true },
   { name: "keys-kept", page: "widgets", external: [keyed(true)], open: "Mes clés", bottom: true, live: KEYS_LIVE },
   {
@@ -288,7 +326,12 @@ const snapshotWithout = (shot) => {
   if (shot.external) {
     const tiles = shot.placed ? [1, 2, 3].map((id) => ({ ...snapshot.tiles[0], id: 100 + id, kind: shot.placed })) : [];
     const settings = { ...snapshot.settings, locked: shot.locked ?? false };
+    if (shot.inBar) settings.barWidgets = ["music", IN_BAR.id];
     return { ...snapshot, settings, external: shot.external, tiles: [...snapshot.tiles, ...tiles] };
+  }
+  if (shot.readings) {
+    const state = { ...snapshot, widgets: { ...snapshot.widgets, ...shot.readings } };
+    return "media" in shot ? { ...state, media: shot.media } : state;
   }
   if (shot.mercedes)
     return {
@@ -332,6 +375,16 @@ const snapshotWithout = (shot) => {
               window.jumpTo = (payload) => window[`_${args.handler}`]({ event: args.event, id: 0, payload });
             if (cmd === "get_snapshot") return snap;
             if (cmd === "weather_search") return args.query.startsWith("Pa") ? results : [];
+            // What Rust fills in of a line.
+            if (cmd === "external_bar_read")
+              return (
+                args.line && {
+                  title: null,
+                  menu: [],
+                  ...args.line,
+                  parts: args.line.parts.map((part) => ({ tone: "normal", ...("text" in part && { strong: false, shrink: false }), ...part })),
+                }
+              );
             if (cmd === "external_pick") return picked;
             if (cmd === "external_page_data") return gameData;
             if (cmd === "external_live") return live;
@@ -365,6 +418,8 @@ const snapshotWithout = (shot) => {
       const { hostname, pathname } = new URL(route.request().url());
       if (hostname.includes("mon-jeu") && pathname === "/view.js")
         return route.fulfill({ body: GAME_VIEW, contentType: "text/javascript", headers: { "access-control-allow-origin": "*" } });
+      if (shot.view && pathname === "/view.js")
+        return route.fulfill({ body: shot.view, contentType: "text/javascript", headers: { "access-control-allow-origin": "*" } });
       const file = frameFile(pathname);
       return fs.existsSync(file) ? route.fulfill({ path: file, headers: { "access-control-allow-origin": "*" } }) : route.abort();
     });
@@ -409,9 +464,10 @@ const snapshotWithout = (shot) => {
     if (shot.press) {
       await page.click(`button:is([aria-label="${shot.press}"], :text-is("${shot.press}"))`);
       // A size of the preview only has to be drawn; the other buttons open a dialog or say something.
-      if (shot.press.includes("×")) await page.waitForTimeout(500);
+      if (shot.press.includes("×") || shot.press === "Barre") await page.waitForTimeout(500);
       else await page.waitForSelector(shot.see ? ".berth-xw-said:not(:empty)" : ".berth-dlg");
     }
+    if (shot.wait) await page.waitForSelector(shot.wait, { timeout: 10_000 });
     if (shot.credits) {
       await page.click(".berth-fold summary");
       await page.evaluate(() => document.querySelector(".berth-set-main").scrollTo(0, 10000));

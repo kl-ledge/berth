@@ -151,9 +151,17 @@ pub fn clean_exit(undone: &[RestoreAction]) {
 /// decides as before.
 const LONGEST_EXIT: Duration = Duration::from_secs(10);
 
+static QUITTING: AtomicBool = AtomicBool::new(false);
+
+/// Whether this Berth began to quit: it does not come back from there.
+pub fn is_quitting() -> bool {
+    QUITTING.load(Ordering::SeqCst)
+}
+
 /// Tells a Berth that starts now that this one is quitting, so that it waits for the end
 /// of this exit instead of handing its command line to it. First thing of every exit.
 pub fn announce_exit(identifier: &str) {
+    QUITTING.store(true, Ordering::SeqCst);
     if let Err(e) = berth_shell::announce_exit(identifier) {
         log::line(&format!("quit: exit not announced: {e}"));
     }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { clampLeft, dropIndex, previewOrder, reordered, sameOrder, shifts, slots, withLeaving } from "./reorder";
+import { clampLeft, dropIndex, previewOrder, reordered, sameOrder, shifts, slots, withLeaving, keepPlaces } from "./reorder";
 
 const W = { music: 210, system: 150 };
 
@@ -77,4 +77,10 @@ describe("reorder arithmetic", () => {
     expect(sameOrder(["a", "b"], ["b", "a"])).toBe(false);
     expect(sameOrder(["a"], ["a", "b"])).toBe(false);
   });
+});
+
+test("the widgets that are not chips keep their place when the others move", () => {
+  const chosen = ["music", "gone", "system", "network", "later"];
+  expect(keepPlaces(chosen, ["network", "music", "system"])).toEqual(["network", "gone", "music", "system", "later"]);
+  expect(keepPlaces(["a", "b"], ["b", "a"])).toEqual(["b", "a"]);
 });

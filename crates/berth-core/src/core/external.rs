@@ -38,7 +38,7 @@ pub struct ExternalProgram {
     pub access: Access,
     /// Whether the person agreed to all of it.
     pub allowed: bool,
-    /// Whether one of its tiles is on a screen.
+    /// Whether one of its tiles is on a screen, or it has a line in the bar.
     pub placed: bool,
     /// Changes when the folder's files do.
     pub revision: u32,
@@ -58,7 +58,8 @@ impl Core {
     pub fn set_external(&mut self, mut found: Vec<Found>) -> bool {
         found.sort_by_cached_key(order);
         let changed = found != self.external;
-        self.external = found;
+        let former = std::mem::replace(&mut self.external, found);
+        self.forget_former_lines(&former);
         changed
     }
 
@@ -142,6 +143,7 @@ impl Core {
         self.settings
             .external_access
             .insert(kind.as_str().to_owned(), agreement);
+        self.follow_bar_views();
         Ok(())
     }
 
@@ -157,6 +159,7 @@ impl Core {
         if let Some(agreement) = self.settings.external_access.get_mut(kind.as_str()) {
             agreement.confirmed = false;
         }
+        self.follow_bar_views();
         stood
     }
 
@@ -169,11 +172,13 @@ impl Core {
         if let Some(agreement) = self.settings.external_access.get_mut(kind.as_str()) {
             agreement.confirmed = true;
         }
+        self.follow_bar_views();
     }
 
     /// Withdraws the agreement given to a widget.
     pub fn forbid_external(&mut self, kind: &WidgetKind) {
         self.settings.external_access.remove(kind.as_str());
+        self.follow_bar_views();
     }
 
     /// Whether the person gave `kind` an agreement and did not withdraw it, even if it asks
@@ -228,10 +233,17 @@ impl Core {
         if !programs.is_empty() {
             let placed = self.placed();
             for one in &mut programs {
-                one.placed = placed.iter().any(|tile| tile.instance.kind == one.kind);
+                one.placed = placed.iter().any(|tile| tile.instance.kind == one.kind)
+                    || self.is_in_bar(&one.kind);
             }
         }
         programs
+    }
+
+    /// The revision of the files of `kind`, if its views may have the data of its program now.
+    pub fn data_revision(&self, kind: &WidgetKind) -> Option<u32> {
+        let found = self.installed(kind).filter(|_| self.is_allowed(kind));
+        found.map(|found| found.revision)
     }
 
     /// What the view and the program of `kind` receive as settings: the stored values and the
@@ -329,7 +341,7 @@ impl Core {
             .collect()
     }
 
-    fn manifest(&self, kind: &WidgetKind) -> Option<&Manifest> {
+    pub(super) fn manifest(&self, kind: &WidgetKind) -> Option<&Manifest> {
         self.installed(kind)?.manifest.as_ref().ok()
     }
 
@@ -368,6 +380,7 @@ impl Core {
                     replaced: before.is_some_and(|before| before.access.version == m.version),
                     keeps_secrets,
                     program: m.program.as_ref().map(|_| self.external_state(&id)),
+                    bar: self.external_bar(&id, m),
                     values,
                     given: self.given(&id, m),
                     error: None,
@@ -392,6 +405,7 @@ impl Core {
                 replaced: false,
                 keeps_secrets,
                 program: None,
+                bar: None,
                 values: Values::new(),
                 given: Values::new(),
                 error: Some(error.clone()),

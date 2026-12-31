@@ -681,10 +681,10 @@ test("the view gets the last data, then each new one, of its own widget alone", 
   const spy = listen(view);
   await wait(0);
   expect(lastDrawn(spy)).toEqual({ score: 1 });
-  told({ widget: "autre", data: { score: 9 } });
+  told({ widget: "autre", revision: running.revision, data: { score: 9 } });
   told("odd");
   expect(lastDrawn(spy)).toEqual({ score: 1 });
-  told({ widget: widget.id, data: { score: 2 } });
+  told({ widget: widget.id, revision: running.revision, data: { score: 2 } });
   expect(lastDrawn(spy)).toEqual({ score: 2 });
   // It fails and starts again: the view stays, with what it had.
   view.change({ ...running, program: { state: "waiting" } });
@@ -698,7 +698,7 @@ test("data that comes while the last one is read is not replaced by it", async (
   const view = show(running);
   const spy = listen(view);
   await wait(0);
-  told({ widget: widget.id, data: { score: 2 } });
+  told({ widget: widget.id, revision: running.revision, data: { score: 2 } });
   await act(async () => give({ score: 1 }));
   expect(lastDrawn(spy)).toEqual({ score: 2 });
 });
@@ -706,7 +706,7 @@ test("data that comes while the last one is read is not replaced by it", async (
 test("data given before an agreement was withdrawn does not come back with the next one", async () => {
   const view = show(running);
   await wait(0);
-  told({ widget: widget.id, data: { score: 2 } });
+  told({ widget: widget.id, revision: running.revision, data: { score: 2 } });
   view.change(waiting);
   pong(view, 1);
   view.change(running);
@@ -785,4 +785,37 @@ test("the tile of a widget that waits says its name without what would change it
 
 test("the frame is named after the widget, without what would change the name", () => {
   expect(show({ ...widget, name: "Mon jeu\u202E" }).frame()?.title).toBe("Mon jeu");
+});
+
+test("new files get none of the data of the program they replace, which may still speak", async () => {
+  let last: unknown = { score: 1 };
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "external_data" ? last : undefined));
+  const view = open(running);
+  await wait(0);
+  last = null;
+  view.change({ ...running, revision: running.revision + 1 });
+  pong(view, 1);
+  const posted = listen(view);
+  say(view, { type: "ready" });
+  await wait(0);
+  expect(lastDrawn(posted)).toEqual({});
+  told({ widget: widget.id, revision: running.revision, data: { score: 2 } });
+  expect(lastDrawn(posted)).toEqual({});
+  told({ widget: widget.id, revision: running.revision + 1, data: { score: 3 } });
+  expect(lastDrawn(posted)).toEqual({ score: 3 });
+});
+
+test("the data of new files that comes before Berth's state says so is read once it does", async () => {
+  let last: unknown = null;
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "external_data" ? last : undefined));
+  const view = open(running);
+  await wait(0);
+  last = { score: 3 };
+  told({ widget: widget.id, revision: running.revision + 1, data: last });
+  view.change({ ...running, revision: running.revision + 1 });
+  pong(view, 1);
+  const posted = listen(view);
+  say(view, { type: "ready" });
+  await wait(0);
+  expect(lastDrawn(posted)).toEqual({ score: 3 });
 });
