@@ -226,3 +226,27 @@ fn a_hidden_setting_follows_the_others_and_keeps_its_value() {
     assert!(view.hidden.is_empty());
     assert_eq!(view.values["couleur"], json!("bleu"));
 }
+
+#[test]
+fn a_new_tile_takes_the_smallest_size_of_a_widget_that_is_there() {
+    let mut core = core();
+    core.set_external(vec![paged(), found("list", "Liste"), broken("zed")]);
+    let screen = MonitorId("a".into());
+    for (id, size) in [
+        ("countdown", Size::SMALL),
+        ("list", Size::LARGE),
+        ("clock", Size::SMALL),
+    ] {
+        let new = core.add_smallest(&kind(id), &screen).unwrap();
+        let tile = core.settings().instances.iter().find(|i| i.id == new);
+        assert_eq!(tile.map(|t| t.size), Some(size), "{id}");
+    }
+    for id in ["zed", "absent"] {
+        assert_eq!(
+            core.add_smallest(&kind(id), &screen),
+            Err(Refusal::BadKind),
+            "{id}"
+        );
+    }
+    assert_eq!(core.settings().instances.len(), 3);
+}

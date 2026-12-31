@@ -4,9 +4,9 @@
 
 use berth_core::core::Refusal;
 use berth_core::layout::{InstanceId, WidgetKind};
-use tauri::{AppHandle, WebviewWindow};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::app;
+use crate::app::{self, Shared};
 use crate::external::install::{self, Picked};
 use crate::external::{gesture, stop};
 use crate::windows;
@@ -36,6 +36,28 @@ pub async fn external_hover(app: AppHandle, id: InstanceId, over: bool) {
 #[tauri::command]
 pub async fn external_stop(app: AppHandle, window: WebviewWindow, id: InstanceId) {
     stop::stop(&app, &window, id).await;
+}
+
+/// Ends the process of the stuck view of `widget` previewed in the calling `window`; answers
+/// once it is gone or could not be ended, as [`external_stop`] does.
+///
+/// # Errors
+///
+/// [`Refusal::BadKind`] when no such widget is installed. One whose folder is in error is
+/// accepted: its last view may still run.
+#[tauri::command]
+pub async fn external_stop_preview(
+    app: AppHandle,
+    window: WebviewWindow,
+    widget: String,
+) -> Result<(), Refusal> {
+    let kind = WidgetKind::parse(&widget).ok_or(Refusal::BadKind)?;
+    let installed = app.state::<Shared>().lock().installed(&kind).is_some();
+    if !installed {
+        return Err(Refusal::BadKind);
+    }
+    stop::stop_kind(&window, kind.as_str(), "the preview").await;
+    Ok(())
 }
 
 /// Sets the setting `key` of the external widget `widget` to `value`.

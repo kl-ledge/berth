@@ -6,7 +6,7 @@
 use serde_json::Value;
 
 use crate::external::{accept, built_in_sizes, effective, hidden, Manifest, Values};
-use crate::layout::{Allowed, Size, WidgetKind};
+use crate::layout::{Allowed, InstanceId, MonitorId, Size, WidgetKind};
 use crate::search::normalize;
 use crate::snapshot::{ExternalView, SizeRange};
 
@@ -76,6 +76,22 @@ impl Core {
     /// for a widget that is not there.
     pub fn smallest_size(&self, kind: &WidgetKind) -> Size {
         self.allowed(kind).map_or(Size::SMALL, |a| a.smallest())
+    }
+
+    /// Adds a tile of `kind`, at the smallest size its widget allows, at the first free cell
+    /// of `monitor` (an unknown id means the primary). Allowed while locked.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::BadKind`] when the widget is not there or its folder is in error,
+    /// [`Refusal::NoRoom`] when no free cell on that screen can hold the tile.
+    pub fn add_smallest(
+        &mut self,
+        kind: &WidgetKind,
+        monitor: &MonitorId,
+    ) -> Result<InstanceId, Refusal> {
+        let size = self.allowed(kind).ok_or(Refusal::BadKind)?.smallest();
+        self.add_on(kind.clone(), size, monitor)
     }
 
     /// The folder of widget `kind` as last read, good or in error; `None` when there is none.

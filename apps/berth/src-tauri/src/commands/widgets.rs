@@ -3,12 +3,13 @@
 
 use berth_core::appearance::accent::AccentChoice;
 use berth_core::core::Refusal;
-use berth_core::layout::{InstanceId, Size};
+use berth_core::layout::{InstanceId, Size, WidgetKind};
 use berth_core::settings::{Motion, Place, ThemeChoice, TransparencyMode, TransparencySlider};
 use berth_shell::MediaWatcher;
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
+use super::gallery::screen_of;
 use crate::app;
 use crate::drag;
 use crate::log;
@@ -29,6 +30,24 @@ pub enum SearchError {
 #[tauri::command]
 pub async fn widget_grab(app: AppHandle, id: InstanceId) -> Result<(), Refusal> {
     drag::grab(&app, id)
+}
+
+/// Adds a tile of `kind` at the smallest size it has, at the first free cell of the screen
+/// the calling `window` is on, which stays open. Resolves to the new tile's id.
+///
+/// # Errors
+///
+/// [`Refusal::BadKind`] for a widget that is not there or whose folder is in error;
+/// [`Refusal::NoRoom`] when the screen is full.
+#[tauri::command]
+pub async fn widget_add(
+    app: AppHandle,
+    window: WebviewWindow,
+    kind: String,
+) -> Result<InstanceId, Refusal> {
+    let kind = WidgetKind::parse(&kind).ok_or(Refusal::BadKind)?;
+    let monitor = screen_of(&window);
+    app::intent(&app, |core| core.add_smallest(&kind, &monitor))
 }
 
 /// Removes tile `id`.

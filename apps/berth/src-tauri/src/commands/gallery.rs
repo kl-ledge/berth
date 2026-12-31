@@ -30,14 +30,17 @@ pub async fn open_widget_gallery(
                 .monitor
         }
         Some(GalleryAt::Monitor { id }) => id,
-        None => MonitorId(
-            window_center(&window)
-                .and_then(berth_shell::monitor_at)
-                .unwrap_or_default(),
-        ),
+        None => screen_of(&window),
     };
     gallery::later(&app, move |app| gallery::open(app, monitor));
     Ok(())
+}
+
+/// The screen under the centre of `window`; an unknown id, which means the primary, when
+/// Windows cannot tell.
+pub(super) fn screen_of(window: &tauri::WebviewWindow) -> MonitorId {
+    let screen = window_center(window).and_then(berth_shell::monitor_at);
+    MonitorId(screen.unwrap_or_default())
 }
 
 /// The centre of `window`, in physical pixels; `None` when Windows cannot tell.
