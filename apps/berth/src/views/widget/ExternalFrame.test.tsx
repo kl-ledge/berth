@@ -644,6 +644,8 @@ test("a new version of a widget once allowed says which, and asks again", () => 
   expect(screen.getByRole("button", { name: "Autoriser…" })).toBeTruthy();
   view.change({ ...waiting, allowedBefore: true, version: null });
   expect(text()).toBe("Nouvelle version. Autoriser à nouveau ?");
+  view.change({ ...waiting, allowedBefore: true, replaced: true, version: "1.1.0" });
+  expect(text()).toBe("Ce widget a été remplacé. Autoriser à nouveau ?");
 });
 
 test("an agreement withdrawn hides the view at once, and drops it once it answers", () => {

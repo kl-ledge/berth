@@ -391,6 +391,20 @@ test("taking the agreement back asks first when a key or an account is kept, and
   expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
 });
 
+test("while a new version waits, the earlier agreement can be taken back, with the same question", async () => {
+  const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
+  draw(COUNTDOWN, withWidget({ ...waiting, allowedBefore: true, settings: [key], values: { key: true } }));
+  expect(screen.getAllByRole("button", { name: "Autoriser…" }).length).toBeGreaterThan(0);
+  await click("Retirer l’accord");
+  expect(question()?.textContent).toContain("Ses clés et ses comptes seront effacés.");
+  fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Retirer l’accord" }));
+  await act(async () => undefined);
+  expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
+  cleanup();
+  draw(COUNTDOWN, withWidget(waiting));
+  expect(screen.queryByRole("button", { name: "Retirer l’accord" })).toBeNull();
+});
+
 test("a jump asks the question once, and never for a widget that needs no agreement", async () => {
   const shown = withWidget(waiting);
   const { rerender } = render(page(COUNTDOWN, shown, false, 1));
