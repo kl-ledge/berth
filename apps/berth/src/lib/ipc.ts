@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { BadLine } from "../views/host/hostMessages";
 import type {
   ExternalAccess,
+  ExternalBarLine,
   AccentChoice,
   AppKey,
   Coords,
@@ -324,6 +326,21 @@ export const intents = {
   externalAction: (name: string, payload: unknown) => invoke<unknown>("external_action", { name, payload }),
   /** Starts the program of this tile's widget again, after it gave up. */
   externalRestartTile: () => invoke<void>("external_restart_tile"),
+  /** Loads the bar view of `widget` again, after it froze. */
+  externalBarReload: (widget: WidgetKind) => invoke<void>("external_bar_reload", { widget }),
+  /** Hands Rust the `line` that the bar view of `widget` gave, with the revision and the attempt it was loaded with. */
+  externalBarLine: (given: { widget: WidgetKind; revision: number; attempt: number; line: unknown }) => invoke<void>("external_bar_line", given),
+  /** Tells Rust that the bar view of `widget` gave no line, and `why`, for its log. */
+  externalBarBad: (given: { widget: WidgetKind; revision: number; attempt: number; why: BadLine }) => invoke<void>("external_bar_bad", given),
+  /**
+   * Ends the process of the stuck bar view of `widget`, whose frame must still be in the page; resolves once it is gone, or
+   * could not be ended. The revision and the attempt are those it was loaded with: another may have been asked for since.
+   */
+  externalStopBar: (loaded: { widget: WidgetKind; revision: number; attempt: number }) => invoke<void>("external_stop_bar", loaded),
+  /** Has Rust read a `line` as the bar would, for the preview of `widget`: nothing is kept. `null` is nothing to show; rejects a wrong line with the field at fault. */
+  externalBarRead: (widget: WidgetKind, line: unknown) => invoke<ExternalBarLine | null>("external_bar_read", { widget, line }),
+  /** Tells Rust that the hidden window of the bar has no frame left. */
+  externalBarIdle: () => invoke<void>("external_bar_idle"),
   /** Opens the folder of the installed widgets. */
   externalOpenFolder: () => invoke<void>("external_open_folder"),
   /** Changes the size of tile `id`. */

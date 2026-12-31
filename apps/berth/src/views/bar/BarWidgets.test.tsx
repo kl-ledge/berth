@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
 import { barWidgetsOf } from "./BarWidgets";
+import { barSnapshot } from "./testingLine";
 import { fake, MONITOR, panelCalls, renderBar, resetFake, withPanel } from "./testing";
 
 const invoke = vi.fn();
@@ -78,7 +79,7 @@ test("the music in the bar shows the cover the app sends, and no button inside i
 });
 
 test("kinds unknown to this build, or without a bar view, are skipped", () => {
-  expect(barWidgetsOf(["music", "later-widget", "clock", "network"]).map((manifest) => manifest.kind)).toEqual(["music", "network"]);
+  expect(barWidgetsOf(barSnapshot([], ["music", "later-widget", "clock", "network"])).map((manifest) => manifest.kind)).toEqual(["music", "network"]);
 });
 
 /** The bar widgets' menu buttons, in bar order. */

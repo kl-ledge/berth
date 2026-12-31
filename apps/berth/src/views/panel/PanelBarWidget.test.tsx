@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PanelTarget } from "../../lib/snapshot";
+import { withBar } from "../bar/testingLine";
 import { fake, MONITOR, resetFake, sentBy, snapshotOf } from "../bar/testing";
 import { PanelWindow } from "./PanelWindow";
 import { listeners, openingOf, renderPanel, type Handler } from "./testing";
@@ -54,7 +55,7 @@ const MUSIC: PanelTarget = { kind: "barWidget", widget: "music" };
 test("the aircraft menu shows its header, its settings, Modifier la barre and Retirer, and no left or right", async () => {
   await renderPanel(AIRCRAFT);
   const menu = screen.getByRole("menu", { name: "Avions" });
-  expect(items(menu)).toEqual(["Réglages du widget…", "Modifier la barre…", "Retirer de la barre"]);
+  expect(items(menu)).toEqual(["Réglages de Avions…", "Modifier la barre…", "Retirer de la barre"]);
   expect(menu.textContent).toContain("Avions");
   expect(menu.textContent).toContain("Les avions qui passent au-dessus");
   expect(items(menu).some((label) => /gauche|droite/i.test(label ?? ""))).toBe(false);
@@ -93,7 +94,7 @@ test("Modifier la barre opens the bar editor on the same bar", async () => {
 test("Réglages du widget opens its page, then closes", async () => {
   await renderPanel(AIRCRAFT);
   invoke.mockClear();
-  fireEvent.click(screen.getByRole("menuitem", { name: "Réglages du widget…" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Réglages de Avions…" }));
   await waitFor(() => expect(sent()).toHaveLength(2));
   expect(sent()).toEqual([
     ["open_settings", { page: "aircraft", highlight: true }],
@@ -130,7 +131,7 @@ test("a widget's own entries come first, then a rule, then the usual entries", a
   barMenu.mockReturnValue([{ label: "Préchauffer", action: "preheat", payload: { on: true } }]);
   await renderPanel(FAKE);
   const menu = screen.getByRole("menu", { name: "Faux" });
-  expect(items(menu)).toEqual(["Préchauffer", "Réglages du widget…", "Modifier la barre…", "Retirer de la barre"]);
+  expect(items(menu)).toEqual(["Préchauffer", "Réglages de Faux…", "Modifier la barre…", "Retirer de la barre"]);
   expect(menu.querySelectorAll('[role="separator"]')).toHaveLength(3);
   expect(barMenu).toHaveBeenCalledWith({ seen: true });
 });
@@ -198,6 +199,44 @@ test("a barMenu that throws shows only the usual entries", async () => {
   });
   const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
   await renderPanel(FAKE);
-  expect(items(screen.getByRole("menu", { name: "Faux" }))).toEqual(["Réglages du widget…", "Modifier la barre…", "Retirer de la barre"]);
+  expect(items(screen.getByRole("menu", { name: "Faux" }))).toEqual(["Réglages de Faux…", "Modifier la barre…", "Retirer de la barre"]);
   errors.mockRestore();
+});
+
+const COUNTDOWN: PanelTarget = { kind: "barWidget", widget: "countdown" };
+
+test("the menu of an installed widget: its hint, its page with its settings lit, and the bar", async () => {
+  fake.external = [withBar()];
+  fake.barWidgets = ["countdown", "music"];
+  await renderPanel(COUNTDOWN);
+  const menu = screen.getByRole("menu", { name: "Compte à rebours" });
+  expect(menu.textContent).toContain("Les jours qui restent");
+  expect(items(menu)).toEqual(["Réglages de Compte à rebours…", "Modifier la barre…", "Retirer de la barre"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Réglages de Compte à rebours…" }));
+  expect(sent()[0]).toEqual(["open_settings", { page: "widgets", highlight: true, target: { external: "countdown" } }]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Retirer de la barre" }));
+  expect(sent()).toContainEqual(["set_bar_widgets", { kinds: ["music"] }]);
+});
+
+test("a widget whose view froze can be loaded again from its menu", async () => {
+  fake.external = [withBar({ kind: "stopped" })];
+  fake.barWidgets = ["countdown"];
+  await renderPanel(COUNTDOWN);
+  expect(items(screen.getByRole("menu", { name: "Compte à rebours" }))[0]).toBe("Recharger");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Recharger" }));
+  expect(sent()).toContainEqual(["external_bar_reload", { widget: "countdown" }]);
+  expect(sent().some(([name]) => name === "close_panel")).toBe(true);
+});
+
+test("the open menu of an installed widget closes when it has nothing to show, or goes in error", async () => {
+  for (const next of [withBar({ kind: "hidden" }), withBar(undefined, {}, { error: "widget.json est absent.", bar: null })]) {
+    fake.external = [withBar()];
+    fake.barWidgets = ["countdown"];
+    await renderPanel(COUNTDOWN);
+    invoke.mockClear();
+    fake.external = [next];
+    await act(async () => listeners.get("berth://snapshot")?.({ payload: snapshotOf(fake.bar) }));
+    await waitFor(() => expect(sent().some(([name]) => name === "close_panel")).toBe(true));
+    cleanup();
+  }
 });

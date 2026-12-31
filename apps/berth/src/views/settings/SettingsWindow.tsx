@@ -164,7 +164,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
     <div className="berth-settings" data-glass={glass ? "on" : undefined} data-maximized={maximized ? "on" : undefined}>
       <TitleBar maximized={maximized} query={query} onQuery={search} />
       <div className="berth-set-left">
-        {snapshot && <ScreenPreview settings={snapshot.settings} page={page} onSelect={select} />}
+        {snapshot && <ScreenPreview snapshot={snapshot} page={page} onSelect={select} />}
         <p className="berth-set-help">Cliquez une partie de l&apos;écran pour la régler. L&apos;aperçu suit chaque changement.</p>
         <PartList page={page} query={query} snapshot={snapshot ?? undefined} onSelect={select} />
       </div>

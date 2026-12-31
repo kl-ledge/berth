@@ -1,5 +1,6 @@
 import { plainName } from "./plainName";
 import { cellsOf, manifestFor, registry, widgetSizeOf, type MenuEntry, type TileSize, type WidgetManifest } from "@berth/widgets";
+import { ExternalLine, type ExternalLineData } from "../views/bar/ExternalLine";
 import type { ExternalSetting, ExternalWidget, Snapshot, WidgetKind } from "./snapshot";
 
 /** The icon of a widget that brings none: a box (docs/mockups/berth-external-widgets.html). */
@@ -39,20 +40,26 @@ function menuEntry(widget: ExternalWidget, setting: ExternalSetting): MenuEntry[
   }
 }
 
-/** An installed widget as the menus read any widget. */
+/** An installed widget as the menus and the bar read any widget. */
 function manifestOf(widget: ExternalWidget): WidgetManifest {
-  return {
+  const { bar } = widget;
+  const name = plainName(widget.name);
+  const glyph = widget.icon ?? BOX;
+  const manifest: WidgetManifest<ExternalLineData> = {
     kind: widget.id,
-    name: plainName(widget.name),
+    name,
     description: widget.description,
-    glyph: widget.icon ?? BOX,
+    glyph,
     source: () => (widget.author ? `Par ${plainName(widget.author)}` : "Widget installé"),
     // Its tile is drawn at its exact size: these only tell the manifest's readers which named sizes fit.
     sizes: [...new Set(widget.sizes.map(widgetSizeOf))],
     menu: () => widget.settings.flatMap((setting) => menuEntry(widget, setting)),
-    select: () => null,
+    select: (): ExternalLineData => ({ name, glyph, bar }),
     Component: Nothing,
+    ...(bar && { Bar: ExternalLine, barHint: bar.hint, barHidden: (data: ExternalLineData) => data.bar?.state.kind === "hidden" }),
   };
+  // As the registry does: manifests of different data share one list.
+  return manifest as unknown as WidgetManifest;
 }
 
 /**
@@ -85,6 +92,15 @@ export function manifestIn(snapshot: Pick<Snapshot, "external">, kind: WidgetKin
 export function manifestsOf(snapshot: Snapshot): WidgetManifest[] {
   const installed = snapshot.external.filter((widget) => widget.error === null && !manifestFor(widget.id));
   return [...registry, ...installed.map(manifestOf)];
+}
+
+/**
+ * Every widget that has a line for the top bar: Berth's, then the installed ones without error.
+ * @param snapshot - The state, which lists the installed widgets.
+ * @returns Their manifests.
+ */
+export function barManifestsIn(snapshot: Snapshot): WidgetManifest[] {
+  return manifestsOf(snapshot).filter((manifest) => manifest.Bar !== undefined);
 }
 
 /**

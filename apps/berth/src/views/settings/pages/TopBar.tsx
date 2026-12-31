@@ -1,5 +1,5 @@
 import { intents } from "../../../lib/ipc";
-import type { SettingsView } from "../../../lib/snapshot";
+import type { Snapshot } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Page } from "../Page";
@@ -9,9 +9,10 @@ import { send } from "./send";
 /**
  * The Top bar page: the size of the bar and its content, and the widgets shown in its
  * middle, in their order.
- * @param props - `settings` of the snapshot.
+ * @param props - `snapshot`, whose settings are shown.
  */
-export function TopBar({ settings }: { settings: SettingsView }) {
+export function TopBar({ snapshot }: { snapshot: Snapshot }) {
+  const { settings } = snapshot;
   return (
     <Page title="Barre du haut" subtitle="La hauteur de la barre, et les widgets affichés en son centre.">
       <Group>
@@ -25,7 +26,7 @@ export function TopBar({ settings }: { settings: SettingsView }) {
           onCommit={(pct) => send("set_bar_pct", intents.setBarPct(pct))}
         />
       </Group>
-      <BarWidgetsGroup chosen={settings.barWidgets} />
+      <BarWidgetsGroup snapshot={snapshot} />
     </Page>
   );
 }

@@ -41,8 +41,9 @@ Le nom du dossier est l’`id` du widget. Un dossier sans `widget.json` est igno
 | `version`, `author` | facultatifs | Du texte. |
 | `icon` | facultatif | Un tracé SVG dans un carré de 24 × 24, dessiné en trait de 1,8 aux bouts et angles ronds, sans remplissage (`h.01` dessine un point). Il commence par `M` majuscule et ne contient que les lettres de tracé `MmLlHhVvCcSsQqTtAaZz`, des chiffres, des espaces, `.`, `,` et `-`. Sinon Berth met une icône neutre. |
 | `program` | facultatif | Le programme du widget, un fichier du dossier : voir [Un programme](#un-programme). |
+| `bar` | facultatif | Une ligne dans la barre du haut : voir [Dans la barre du haut](#dans-la-barre-du-haut). |
 | `note` | facultatif | Une phrase sous les réglages, 300 caractères au plus. Par exemple, ce que devient ce qu’on y écrit. |
-| `format` | facultatif | La version de ce format : `2` pour des tailles en cases, `3` pour une `note` ou pour un curseur, une aide ou une condition dans les réglages, `4` pour un `program`. Chacune comprend les précédentes. Sans `format`, elle vaut `1`. |
+| `format` | facultatif | La version de ce format : `2` pour des tailles en cases, `3` pour une `note` ou pour un curseur, une aide ou une condition dans les réglages, `4` pour un `program`, `5` pour `bar`. Chacune comprend les précédentes. Sans `format`, elle vaut `1`. |
 
 Un champ inconnu est ignoré. Le fichier est en UTF-8, 64 Kio au plus, en JSON strict (ni commentaire, ni virgule en trop).
 
@@ -297,6 +298,63 @@ Pour lire le PC, aller sur Internet ou enregistrer quelque chose, ajoutez [un pr
 
 Autres limites : 10 Mio par fichier ; pas plus de 256 fichiers en cours de chargement à la fois (les suivants sont refusés). Une vue qui ne rend pas la main pendant 5 secondes (boucle sans fin) est arrêtée.
 
+## Dans la barre du haut
+
+Avec `"format": 5`, un widget peut aussi donner une ligne à la barre du haut, sans tuile posée. Annoncez-la dans `widget.json` :
+
+```json
+"bar": { "hint": "Les jours qui restent" }
+```
+
+`hint` dit en 40 caractères au plus ce que la ligne montre ; on le lit dans les réglages et l’éditeur de la barre. La personne ajoute ensuite le widget à la barre dans Réglages, page « Barre du haut ».
+
+Dans `view.js`, exportez aussi `bar` :
+
+```js
+export function bar({ now, settings }) {
+  return {
+    parts: [{ icon: "M4 12h16M12 4v16" }, { text: "Vacances", shrink: true }, { text: "44 j", strong: true }],
+    title: "Le samedi 13 février",
+  };
+}
+```
+
+`bar` rend des données, jamais du HTML : c’est Berth qui dessine. Elle peut être `async`. **`null` veut dire « rien à dire »** : le widget quitte la barre jusqu’à la prochaine ligne.
+
+| Champ | Règle |
+| --- | --- |
+| `parts` | 1 à 8 éléments, de gauche à droite. Chacun a un seul de ces trois champs : `icon`, `text` ou `badge` |
+| `icon` | un tracé comme l’`icon` de `widget.json`, 2 Kio au plus |
+| `text`, `badge` | 1 à 200 caractères ; `badge` est un petit texte dans une pastille |
+| `tone` | facultatif, sur chaque élément : `normal`, `soft`, `accent`, `success`, `warning` ou `error` |
+| `strong` | facultatif, sur un `text` : `true` pour l’écrire en gras |
+| `shrink` | facultatif, sur un `text` : `true` pour qu’il se coupe en premier |
+| `title` | facultatif, 1 à 200 caractères : le texte au survol |
+| `flash` | facultatif : `true` pour que la ligne clignote une fois si elle est nouvelle |
+| le tout | 16 Kio de JSON au plus |
+
+Un champ facultatif à `null` vaut un champ absent, un champ inconnu est ignoré. **Une seule valeur fausse refuse toute la ligne.** Un texte vide, ou avec un caractère invisible ou qui change le sens d’écriture, est refusé. Un texte collé dans un réglage peut en contenir, comme un trait d’union conditionnel : retirez-les de tout texte venu d’un réglage, et coupez-le à 200 caractères, comme le fait [le compte à rebours](#un-exemple-complet--le-compte-à-rebours).
+
+**Quand elle est appelée.** Au départ, à chaque minute, et quand un réglage change ; pas quand l’apparence change. Jamais deux appels à la fois, et un par seconde au plus : après plusieurs changements rapprochés, seul le dernier état est donné. La réponse doit arriver en moins de 5 secondes, même si `bar` est `async` ; sinon la vue est arrêtée. N’y attendez rien du réseau : les données d’un widget viennent de [son programme](#un-programme).
+
+**À venir :** `bar` recevra aussi `data`, les données du programme, et la ligne pourra ajouter des entrées à son menu, avec `menu`.
+
+**Elle tourne à part.** Une copie de `view.js`, invisible, sert à la barre ; vos tuiles en ont d’autres. Une variable gardée par `render` n’existe donc pas dans `bar`, et `render` n’y est jamais appelée.
+
+**La place.** Une ligne a 360 px de large au plus. Les textes `shrink` se coupent d’abord avec « … », puis les autres ; un élément qui ne tient toujours pas disparaît en entier, le dernier d’abord. Quand la barre est pleine, votre ligne peut descendre à 36 px, la place d’une icône : mettez l’essentiel en premier.
+
+Pour essayer une ligne, choisissez « Barre » sous l’aperçu, dans la page du widget : si elle est refusée, le champ fautif est écrit dessous.
+
+| Ce qui se passe | Ce que la barre montre |
+| --- | --- |
+| pas encore de ligne, ou l’[accord](#l’accord) manque | l’icône et le nom du widget, en gris |
+| une ligne refusée, ou une erreur dans `bar` | la dernière bonne ligne ; sans aucune, l’icône et le nom |
+| `view.js` n’exporte pas `bar`, ou ne se charge pas (une faute de syntaxe, par exemple) | l’icône et le nom, jusqu’à ce que vous changiez le widget |
+| la vue est figée et a été arrêtée | l’icône et le nom, avec « Recharger » dans son menu |
+| le dossier est en erreur, ou le widget désinstallé | rien ; sa place est gardée pour son retour |
+
+**La mémoire.** Le premier widget importé dans la barre prend environ 50 Mo de mémoire, chacun des suivants environ 30 Mo. Un widget lourd peut prendre plus.
+
 ## Un programme
 
 Une vue ne peut ni lire le PC, ni aller sur Internet, ni rien enregistrer. Un programme le peut : il fait le travail et donne ses résultats à la vue, qui les dessine.
@@ -466,8 +524,6 @@ Rien du widget ne tourne, ni le programme ni la vue, avant que la personne ait a
 
 **L’accord porte sur le nom du programme et sur `version`, pas sur son contenu.** Un autre programme, une autre `version`, même plus ancienne, ou un `.zip` installé par-dessus redemandent. En attendant, rien ne tourne, mais les réglages, les clés et les comptes sont gardés. Changez donc `version` à chaque fois que le programme change : Berth ne voit pas un script modifié sous la même version. « Retirer l’accord » efface les clés et les comptes, « Désinstaller » efface tout.
 
-« Retirer l’accord » et « Désinstaller » effacent les clés et les comptes.
-
 **Ce que l’accord ne protège pas :** le programme a les droits de la personne. Il peut lire et effacer ses fichiers, aller sur Internet, et demander à Windows de lancer autre chose plus tard, ce que Berth n’arrêtera pas. Berth n’a rien vérifié. N’acceptez que le widget de quelqu’un en qui vous avez confiance, et lisez le script avant si vous le pouvez. Si vous écrivez le widget, dites dans `description` ou `note` ce que le programme lit et à qui il parle.
 
 Ne mettez jamais un mot de passe ou une clé dans le dossier, ni dans un réglage `text` : ils y sont écrits en clair. Demandez-les par un réglage [`secret` ou `account`](#une-clé-ou-un-compte).
@@ -619,11 +675,12 @@ Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si l
 | widget.json : réglage « r » : « x » n’est pas valide. | dans le réglage `r`, le champ `x` manque ou ne suit pas sa règle. Si c’est son `id`, `r` est sa place dans la liste, à partir de 1 |
 | widget.json : « x » demande « "format": 3 ». | `note`, `help`, `when`, `slider`, `step` ou `unit` : écrivez `"format": 3` |
 | widget.json : « x » demande « "format": 4 ». | `program`, `optionsFrom`, ou un réglage de type `place`, `info`, `secret` ou `account` : écrivez `"format": 4` |
+| widget.json : « bar » demande « "format": 5 ». | écrivez `"format": 5` |
 | widget.json : ces tailles demandent « "format": 2 ». | `sizes` est en cases : ajoutez `"format": 2` |
 | widget.json : « id » doit être le nom du dossier. | renommez le dossier ou l’`id` |
 | « x » est un widget de Berth. | choisissez un autre `id` |
-| « x » demande une version plus récente de Berth. | `web` ou `bar` : retirez-le |
-| Ce widget demande une version plus récente de Berth. | `format` supérieur à 4 |
+| « x » demande une version plus récente de Berth. | `web` : retirez-le |
+| Ce widget demande une version plus récente de Berth. | `format` supérieur à 5 |
 | view.js est absent. | ajoutez `view.js` ; le même message avec le nom de votre programme : le fichier nommé par `program` n’est pas dans le dossier |
 | view.js n’est pas lisible. | le fichier n’a pas pu être lu ; Berth réessaie |
 
@@ -674,14 +731,15 @@ Les deux fichiers sont aussi dans [`examples/widgets/compte-a-rebours/`](../exam
 
 ```json
 {
-  "format": 2,
+  "format": 5,
   "id": "compte-a-rebours",
   "name": "Compte à rebours",
   "description": "Les jours qui restent avant une date.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "Camille",
   "icon": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
   "sizes": { "min": "1x1", "max": "4x4" },
+  "bar": { "hint": "Les jours qui restent" },
   "settings": [
     { "id": "titre", "label": "Titre", "type": "text", "default": "Vacances" },
     { "id": "date", "label": "Date", "type": "date", "default": "2027-02-13" }
@@ -707,13 +765,19 @@ const STYLE = `<style>
   .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--at-coral); }
 </style>`;
 
-export function render(tile, { width, height, now, settings }) {
+/** The day counted to, and the days until it: negative once it is past. */
+function until({ now, settings }) {
   const [year, month, day] = settings.date.split("-").map(Number);
   const target = new Date(year, month - 1, day);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   // Rounded: a day of a clock change lasts 23 or 25 hours.
-  const days = Math.max(0, Math.round((target - today) / 86_400_000));
-  const date = target.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  const days = Math.round((target - today) / 86_400_000);
+  return { days, date: target.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) };
+}
+
+export function render(tile, { width, height, now, settings }) {
+  const { days: left, date } = until({ now, settings });
+  const days = Math.max(0, left);
 
   const count = `<div><div class="days">${days}</div><div class="soft">${days > 1 ? "jours restants" : "jour restant"}</div></div>`;
   const detail = `<div><div class="weeks">${Math.floor(days / 7)} sem. ${days % 7} j</div><div class="soft">${date}</div></div>`;
@@ -731,6 +795,21 @@ export function render(tile, { width, height, now, settings }) {
   </div>`;
   // What a person typed goes in as text, never as HTML.
   tile.querySelector(".title").textContent = settings.titre;
+}
+
+/** What has no shape or turns the writing: Berth refuses a line that holds some, and a pasted title may. */
+const UNSEEN = /(?!\u200D|\uFE0F)[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+
+// For the top bar: Berth calls bar() at the start, at every minute and when a setting changes.
+export function bar({ now, settings }) {
+  const { days, date } = until({ now, settings });
+  if (days < 0) return null;
+  // A text of the line has 200 characters at most, and so may the title that a person typed.
+  const title = [...settings.titre.replace(UNSEEN, "")].slice(0, 150).join("").trim();
+  return {
+    parts: [{ icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2" }, { text: `${days} j`, strong: true }],
+    title: `${title} : ${date}`,
+  };
 }
 ```
 

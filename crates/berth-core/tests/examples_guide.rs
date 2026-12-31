@@ -1,7 +1,7 @@
 //! The manifests written out in `docs/external-widgets.md`: whoever copies one must get a widget
 //! that Berth accepts.
 
-use berth_core::external::{parse_packed, Manifest, SettingKind};
+use berth_core::external::{bar, parse_packed, Manifest, SettingKind};
 
 const GUIDE: &str = include_str!("../../../docs/external-widgets.md");
 
@@ -66,4 +66,14 @@ fn the_examples_are_written_out_as_their_files_are() {
         let block = format!("\n{}\n```", file.trim());
         assert!(guide.contains(&block), "{name} is not as in the guide");
     }
+}
+
+/// The line that the countdown's `bar` returns: `exampleLine.test.ts` checks that it still does.
+#[test]
+fn the_line_of_the_countdown_is_read() {
+    let line = include_str!("fixtures/countdown-line.json");
+    let read = bar::read(&serde_json::from_str(line).unwrap());
+    let line = read.unwrap().expect("a line to show").line;
+    assert_eq!(line.parts.len(), 2);
+    assert_eq!(line.title.as_deref(), Some("Vacances : samedi 13 février"));
 }

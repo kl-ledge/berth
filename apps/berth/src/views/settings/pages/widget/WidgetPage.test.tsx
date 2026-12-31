@@ -80,7 +80,7 @@ const pressed = () => [...sizes().querySelectorAll('[aria-pressed="true"]')].map
 
 test("the preview offers the widget's sizes, the first one chosen", () => {
   const { container } = draw(COUNTDOWN);
-  expect([...sizes().children].map((el) => el.textContent)).toEqual(["1×1", "2×1"]);
+  expect([...sizes().children].map((el) => el.textContent)).toEqual(["1×1", "2×1", "Barre"]);
   expect(pressed()).toEqual(["1×1"]);
   expect(screen.getByText("Aperçu")).toBeTruthy();
   fireEvent.click(button("2×1"));
@@ -142,7 +142,11 @@ test("« Dans la barre du haut » is for the widgets with a bar view, last in th
   fireEvent.click(screen.getByRole("switch", { name: "Dans la barre du haut" }));
   expect(callsTo("set_bar_widgets")).toEqual([{ kinds: ["aircraft", "music"] }, { kinds: ["aircraft"] }]);
   cleanup();
-  draw(COUNTDOWN);
+  draw(COUNTDOWN, state({}, { barWidgets: ["music"] }));
+  fireEvent.click(screen.getByRole("switch", { name: "Dans la barre du haut" }));
+  expect(callsTo("set_bar_widgets").at(-1)).toEqual({ kinds: ["music", "countdown"] });
+  cleanup();
+  draw(COUNTDOWN, withWidget({ bar: null }));
   expect(screen.queryByRole("switch", { name: "Dans la barre du haut" })).toBeNull();
 });
 
@@ -474,4 +478,28 @@ test("the page shows the name and the version without what would change the line
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(shown);
   expect(screen.getAllByRole("group", { name: `Aperçu de ${shown}` }).length).toBeGreaterThan(0);
   expect(about()).toContain("Version 1.0Par Camille");
+});
+
+test("the switch of the bar says what the widget shows there", () => {
+  draw("network");
+  const line = () => document.getElementById(screen.getByRole("switch", { name: "Dans la barre du haut" }).getAttribute("aria-describedby") ?? "");
+  expect(line()?.textContent).toBe("Débit montant et descendant");
+  cleanup();
+  draw(COUNTDOWN);
+  expect(line()?.textContent).toBe(countdown.bar?.hint);
+});
+
+test("« Barre » shows the line of a widget that has one, and adds nothing to the bar", () => {
+  draw("network");
+  const sizes = () => screen.getByRole("group", { name: "Taille de l’aperçu" });
+  expect([...sizes().querySelectorAll("button")].at(-1)?.textContent).toBe("Barre");
+  fireEvent.click(button("Barre"));
+  expect(button("Barre").getAttribute("aria-pressed")).toBe("true");
+  expect(sizes().querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+  expect(screen.getByRole("group", { name: "Aperçu de Réseau dans la barre" })).toBeTruthy();
+  expect(screen.queryByRole("group", { name: "Aperçu de Réseau" })).toBeNull();
+  expect(callsTo("set_bar_widgets")).toEqual([]);
+  cleanup();
+  draw("clock");
+  expect(screen.queryByRole("button", { name: "Barre" })).toBeNull();
 });

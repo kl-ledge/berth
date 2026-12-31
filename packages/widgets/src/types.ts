@@ -76,7 +76,7 @@ export interface WidgetManifest<D = unknown> {
    */
   barHidden?(data: D): boolean;
   /**
-   * Entries shown first in the widget's top-bar menu, before « Réglages du widget… »;
+   * Entries shown first in the widget's top-bar menu, before « Réglages de X… »;
    * each entry's `action` reaches the source's `bar_action`. Absent: none.
    */
   barMenu?: (data: D) => BarMenuEntry[];

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { withBar } from "../bar/testingLine";
 import { fake, resetFake, sentBy } from "../bar/testing";
 import { listeners, renderPanel, type Handler } from "./testing";
 
@@ -41,9 +42,16 @@ test("the drawer shows its title, its help and Terminé", async () => {
   expect(screen.getByRole("button", { name: "Terminé" })).toBeTruthy();
 });
 
-test("one card per bar widget not in the bar, in registry order", async () => {
+test("one card per bar widget not in the bar, Berth's in registry order, then the installed ones", async () => {
   await renderPanel({ kind: "barEdit" });
-  expect(addButtons()).toEqual(["Ajouter Réseau", "Ajouter Avions", "Ajouter Mercedes", "Ajouter Ledge", "Ajouter Missions OpenRig"]);
+  expect(addButtons()).toEqual([
+    "Ajouter Réseau",
+    "Ajouter Avions",
+    "Ajouter Mercedes",
+    "Ajouter Ledge",
+    "Ajouter Missions OpenRig",
+    "Ajouter Compte à rebours",
+  ]);
   expect(screen.getByRole("button", { name: "Ajouter Réseau" }).textContent).toContain("Débit montant et descendant");
 });
 
@@ -62,7 +70,7 @@ test("+ appends the widget and keeps the drawer open", async () => {
 });
 
 test("every widget in the bar: the empty line", async () => {
-  fake.barWidgets = ["music", "system", "network", "aircraft", "mercedes", "ledge", "ledge-missions"];
+  fake.barWidgets = ["music", "system", "network", "aircraft", "mercedes", "ledge", "ledge-missions", "countdown"];
   await renderPanel({ kind: "barEdit" });
   expect(screen.getByText("Tous les widgets sont déjà dans la barre.")).toBeTruthy();
   expect(addButtons()).toEqual([]);
@@ -90,4 +98,14 @@ test("the drawer takes the focus on opening, its first button with focusFirst", 
   cleanup();
   await renderPanel({ kind: "barEdit" }, true);
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Terminé" }));
+});
+
+test("an installed widget with a line is offered after Berth's, with its hint, and added as the others", async () => {
+  fake.external = [withBar(), withBar(undefined, {}, { id: "sans-ligne", name: "Sans ligne", bar: null })];
+  await renderPanel({ kind: "barEdit" });
+  expect(addButtons().at(-1)).toBe("Ajouter Compte à rebours");
+  const card = screen.getByRole("button", { name: "Ajouter Compte à rebours" });
+  expect(card.textContent).toContain("Les jours qui restent");
+  fireEvent.click(card);
+  expect(sent()).toEqual([["set_bar_widgets", { kinds: ["music", "system", "countdown"] }]]);
 });

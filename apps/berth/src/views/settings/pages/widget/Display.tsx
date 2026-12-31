@@ -45,6 +45,7 @@ export function Display({ widget, manifest, snapshot }: { widget: string; manife
         {manifest.Bar && (
           <Switch
             label="Dans la barre du haut"
+            description={manifest.barHint}
             checked={barWidgets.includes(kind)}
             onChange={(on) => send("set_bar_widgets", intents.setBarWidgets(toggled(barWidgets, kind, on)))}
           />

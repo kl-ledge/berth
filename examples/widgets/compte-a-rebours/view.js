@@ -13,13 +13,19 @@ const STYLE = `<style>
   .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--at-coral); }
 </style>`;
 
-export function render(tile, { width, height, now, settings }) {
+/** The day counted to, and the days until it: negative once it is past. */
+function until({ now, settings }) {
   const [year, month, day] = settings.date.split("-").map(Number);
   const target = new Date(year, month - 1, day);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   // Rounded: a day of a clock change lasts 23 or 25 hours.
-  const days = Math.max(0, Math.round((target - today) / 86_400_000));
-  const date = target.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  const days = Math.round((target - today) / 86_400_000);
+  return { days, date: target.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) };
+}
+
+export function render(tile, { width, height, now, settings }) {
+  const { days: left, date } = until({ now, settings });
+  const days = Math.max(0, left);
 
   const count = `<div><div class="days">${days}</div><div class="soft">${days > 1 ? "jours restants" : "jour restant"}</div></div>`;
   const detail = `<div><div class="weeks">${Math.floor(days / 7)} sem. ${days % 7} j</div><div class="soft">${date}</div></div>`;
@@ -37,4 +43,19 @@ export function render(tile, { width, height, now, settings }) {
   </div>`;
   // What a person typed goes in as text, never as HTML.
   tile.querySelector(".title").textContent = settings.titre;
+}
+
+/** What has no shape or turns the writing: Berth refuses a line that holds some, and a pasted title may. */
+const UNSEEN = /(?!\u200D|\uFE0F)[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+
+// For the top bar: Berth calls bar() at the start, at every minute and when a setting changes.
+export function bar({ now, settings }) {
+  const { days, date } = until({ now, settings });
+  if (days < 0) return null;
+  // A text of the line has 200 characters at most, and so may the title that a person typed.
+  const title = [...settings.titre.replace(UNSEEN, "")].slice(0, 150).join("").trim();
+  return {
+    parts: [{ icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2" }, { text: `${days} j`, strong: true }],
+    title: `${title} : ${date}`,
+  };
 }

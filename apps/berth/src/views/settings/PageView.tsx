@@ -43,7 +43,7 @@ export function PageView({
       {page === "appearance" && (
         <Appearance settings={settings} accent={snapshot.appearance.accent} systemAccent={snapshot.appearance.systemAccent} />
       )}
-      {page === "topbar" && <TopBar settings={settings} />}
+      {page === "topbar" && <TopBar snapshot={snapshot} />}
       {page === "dock" && <Dock settings={settings} />}
       {page === "widgets" && widget === undefined && <Widgets snapshot={snapshot} install={install} said={said} onOpen={onWidget} />}
       {page === "widgets" && widget !== undefined && (
