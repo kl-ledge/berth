@@ -136,7 +136,7 @@ function TypedRow({ widget, setting, value }: { widget: string; setting: Typed; 
 }
 
 /** The control of one setting, by its type. */
-function SettingRow({ widget: { id: widget, values, given }, setting }: { widget: ExternalWidget; setting: ExternalSetting }) {
+function SettingRow({ widget: { id: widget, values, given, allowed }, setting }: { widget: ExternalWidget; setting: ExternalSetting }) {
   const id = useId();
   const live = useContext(LiveContext);
   const value = values[setting.id];
@@ -173,7 +173,7 @@ function SettingRow({ widget: { id: widget, values, given }, setting }: { widget
       }
       return <TypedRow widget={widget} setting={setting} value={value} />;
     case "place":
-      return <PlaceRow setting={setting} value={value} given={given[setting.id]} onChange={set} />;
+      return <PlaceRow setting={setting} value={value} given={given[setting.id]} allowed={allowed} onChange={set} />;
     case "info":
       return <InfoRow setting={setting} live={live} />;
     default:

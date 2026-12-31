@@ -46,6 +46,7 @@ export function PlaceSearch({ id, name, placeholder, read, onChoose }: PlaceSear
   const [query, setQuery] = useState("");
   const [outcome, setOutcome] = useState<Outcome>({ kind: "idle" });
   const generation = useRef(0);
+  const field = useRef<HTMLInputElement>(null);
   const text = query.trim();
   const direct = text ? read?.(text) : undefined;
   const looked = direct ? "" : text;
@@ -74,12 +75,15 @@ export function PlaceSearch({ id, name, placeholder, read, onChoose }: PlaceSear
   const choose = (chosen: Place) => {
     onChoose(chosen);
     setQuery("");
+    // The button pressed goes away with the results.
+    field.current?.focus();
   };
   const found = direct ? ("place" in direct ? [direct.place] : []) : outcome.kind === "places" ? outcome.places : [];
 
   return (
     <>
       <input
+        ref={field}
         id={id}
         aria-label={name}
         className="berth-field"
@@ -103,6 +107,7 @@ export function PlaceSearch({ id, name, placeholder, read, onChoose }: PlaceSear
       )}
       <p className="berth-row-desc" role="status">
         {direct && "refused" in direct && direct.refused}
+        {!direct && outcome.kind === "places" && (found.length === 1 ? "1 ville trouvée" : `${found.length} villes trouvées`)}
         {!direct && outcome.kind === "none" && "Aucune ville trouvée"}
         {!direct && outcome.kind === "offline" && "Recherche impossible hors ligne"}
       </p>

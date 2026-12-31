@@ -211,6 +211,7 @@ const SHOTS = [
     find: "Pa",
     bottom: true,
   },
+  { name: "place-search", page: "widgets", external: [CARS], open: "Ma voiture", another: true, bottom: true },
   { name: "place-waits", page: "widgets", external: [{ ...CARS, values: { maison: null, voiture: null } }], open: "Ma voiture", bottom: true },
   { name: "place-ask", page: "widgets", external: [{ ...CARS, allowed: false }], open: "Ma voiture", press: "Autoriser…" },
   { name: "windows", page: "windows" },
@@ -339,6 +340,7 @@ const snapshotWithout = (shot) => {
     await page.addStyleTag({ content: "html{background:#191612 !important}" });
     await page.waitForSelector(".berth-set-pane h1");
     if (shot.open) await page.click(`.berth-lw:has-text("${shot.open}")`);
+    if (shot.another) await page.click('[role="radio"]:has-text("Un autre lieu")');
     if (shot.find) {
       await page.fill('[aria-label="Autre lieu"]', shot.find);
       await page.waitForSelector(".berth-city-results button");
