@@ -25,9 +25,10 @@ use super::launch::{self, Asker, Failed, Job, Running, Talk};
 use super::{locked, log_file, DATA};
 use crate::app::{publish_snapshot_later, Shared};
 
-/// Between two looks while a widget with a program is installed, and while none is.
-const BUSY: Duration = Duration::from_millis(250);
-const IDLE: Duration = Duration::from_secs(1);
+/// Between two looks while a widget with a program is installed. While none is, the machine
+/// sleeps until it is told something: [`Msg::Look`] when the folders, an agreement or the open
+/// page change.
+const PERIOD: Duration = Duration::from_millis(250);
 
 /// What the machine is told.
 pub enum Msg {
@@ -122,6 +123,15 @@ impl One {
     }
 }
 
+/// The next message; none after [`PERIOD`], unless there is `nothing` to look after.
+fn next(told: &Receiver<Msg>, nothing: bool) -> Result<Msg, RecvTimeoutError> {
+    if nothing {
+        told.recv().map_err(|_| RecvTimeoutError::Disconnected)
+    } else {
+        told.recv_timeout(PERIOD)
+    }
+}
+
 /// The machine, on its thread.
 pub struct Machine {
     app: AppHandle,
@@ -147,8 +157,7 @@ impl Machine {
     /// Runs until Berth ends.
     pub fn run(mut self, told: &Receiver<Msg>) {
         loop {
-            let pause = if self.ones.is_empty() { IDLE } else { BUSY };
-            match told.recv_timeout(pause) {
+            match next(told, self.ones.is_empty()) {
                 Ok(msg) => self.take(msg),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,

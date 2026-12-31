@@ -63,3 +63,21 @@ fn nothing_is_said_to_a_program_that_does_not_run() {
     let one = One::new(&kind());
     assert!(!one.say(wire::action(1, "a", &json!(null))));
 }
+
+#[test]
+fn it_sleeps_until_it_is_told_something_when_no_program_is_installed() {
+    let (tell, told) = std::sync::mpsc::channel();
+    assert!(matches!(next(&told, false), Err(RecvTimeoutError::Timeout)));
+    let late = std::thread::spawn(move || {
+        std::thread::sleep(3 * PERIOD);
+        tell.send(Msg::Look).unwrap();
+    });
+    let begun = Instant::now();
+    assert!(matches!(next(&told, true), Ok(Msg::Look)));
+    assert!(begun.elapsed() >= 2 * PERIOD, "it woke up by itself");
+    late.join().unwrap();
+    assert!(matches!(
+        next(&told, true),
+        Err(RecvTimeoutError::Disconnected)
+    ));
+}

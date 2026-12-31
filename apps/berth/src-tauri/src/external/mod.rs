@@ -95,6 +95,8 @@ pub fn rescan(app: &AppHandle) {
     let changed = app.state::<Shared>().lock().set_external(scan.found);
     if changed {
         publish_snapshot_later(app);
+        // It sleeps while no widget with a program is installed.
+        app.state::<program::Programs>().look();
     }
     // Another widget that takes the name of one that left does not get its agreement.
     let mut gone = app.state::<Shared>().lock().external_agreements();
