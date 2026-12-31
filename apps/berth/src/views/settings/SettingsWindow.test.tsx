@@ -696,6 +696,25 @@ describe("the program of the open page", () => {
     expect(pages()).toEqual(["countdown", "countdown", null]);
   });
 
+  test("its page shows the lists and lines its program gives, each time it gives them", async () => {
+    const last = { id: "last", label: "Dernier relevé", menu: false, type: "info", from: "lastReading" };
+    const live = (text: string) => ({ options: {}, info: { lastReading: { text, tone: "normal" } } });
+    await start({ ...running, external: [{ ...running.external[0], settings: [last], hidden: [] }] } as unknown as Snapshot);
+    const answer = invoke.getMockImplementation() as (name: string) => Promise<unknown>;
+    invoke.mockImplementation((name: string) => (name === "external_live" ? Promise.resolve(live("il y a 1 min")) : answer(name)));
+    fireEvent.click(row("Compte à rebours"));
+    await settle();
+    expect(screen.getByText("il y a 1 min")).toBeTruthy();
+    const names = invoke.mock.calls.map(([name]) => name as string);
+    expect(names.indexOf("external_live")).toBeGreaterThan(names.indexOf("external_page"));
+    const tell = (payload: unknown) => act(() => handlers.get("berth://external-live")?.({ payload }));
+    tell({ widget: "scores", ...live("d’un autre") });
+    tell({ widget: "countdown", options: [], info: null });
+    expect(screen.getByText("il y a 1 min")).toBeTruthy();
+    tell({ widget: "countdown", ...live("à l’instant") });
+    expect(screen.getByText("à l’instant")).toBeTruthy();
+  });
+
   test("a widget without an agreement is not said to be open", async () => {
     await start({ ...running, external: running.external.map((one) => ({ ...one, allowed: false })) });
     fireEvent.click(row("Compte à rebours"));

@@ -123,6 +123,36 @@ Un `widget.json` qui les utilise tous :
 - **Condition :** `when` nomme un ou plusieurs réglages placés **avant** celui-ci dans la liste, chacun avec une valeur qu’il accepte. S’il y en a plusieurs, toutes doivent être vraies. Un réglage caché disparaît aussi du clic droit. Il garde sa valeur, et votre vue la reçoit toujours : c’est à elle de regarder si `message` est vrai.
 - **Changer `min` ou `max` dans une nouvelle version :** une valeur gardée qui n’est plus permise est remplacée par `default`. Une valeur gardée entre deux pas reste telle quelle.
 
+### Un lieu, une liste ou une ligne du programme
+
+Avec `"format": 4`, trois autres types, sans `"menu"` :
+
+```json
+{
+  "format": 4,
+  "id": "ma-voiture",
+  "name": "Ma voiture",
+  "description": "La batterie de la voiture, et la distance de la maison.",
+  "version": "1.0.0",
+  "author": "Camille",
+  "sizes": ["1x1", "2x1"],
+  "program": "voiture.ps1",
+  "settings": [
+    { "id": "maison", "label": "Maison", "type": "place", "default": "weather" },
+    { "id": "voiture", "label": "Voiture", "type": "choice", "optionsFrom": "voitures" },
+    { "id": "releve", "label": "Dernier relevé", "type": "info", "from": "releve" }
+  ]
+}
+```
+
+| Réglage | Ce que la personne voit | Valeur reçue par la vue et le programme |
+| --- | --- | --- |
+| `place` | « Comme la météo », ou « Un autre lieu » : une ville ou des coordonnées, pas une adresse. Sans `default`, aussi « Aucun lieu », choisi au départ | `{ "name": "Paris", "lat": 48.85, "lon": 2.35 }`, ou `null` sans lieu |
+| `choice` avec `optionsFrom` | la liste de ce nom donnée par le [programme](#un-programme) ; « En attente du programme… » avant elle | le `value` choisi, ou `null` ; il reste gardé même s’il quitte la liste |
+| `info` | la ligne de ce nom donnée par le programme, après « Le programme dit : » ; « Rien pour le moment. » avant elle | aucune |
+
+`optionsFrom` et `from` demandent un `program`, et n’ont pas de `default`. Un widget a au plus 20 listes et 20 lignes. Un `place` demande l’[accord](#l’accord) de la personne, même sans programme : jusque-là, la vue reçoit `null`. « Comme la météo » suit la ville de la météo quand elle change.
+
 ## La page du widget
 
 Réglages, page Widgets : chaque widget a une ligne, qui ouvre sa page. On y trouve un aperçu, ses tuiles (en ajouter une, en retirer une), ses réglages, puis sa version, son auteur et « Désinstaller ».
@@ -309,10 +339,14 @@ Le programme écrit :
 {"type":"data","data":{"libre":42}}
 {"type":"reply","id":7,"result":{"libre":41}}
 {"type":"reply","id":8,"error":"Ce disque est absent."}
+{"type":"options","values":{"voitures":[{"value":"a1","label":"Clio"}]}}
+{"type":"info","values":{"releve":{"text":"il y a 2 min","tone":"soft"}}}
 ```
 
 - `data` : ce que toutes les tuiles du widget montrent maintenant. La vue le reçoit dans `data`, et `render` est rappelé. Envoyez l’état entier à chaque fois : le nouveau remplace l’ancien.
 - `reply` : la réponse à une `action`, avec le même `id`. `result` devient la valeur rendue par `send` ; `error`, une phrase en français, devient son erreur.
+- `options` : les listes des réglages `optionsFrom`, par leur nom. Une liste vide veut dire qu’il n’y a rien à choisir. Une liste trop longue, ou avec deux fois le même `value`, est refusée et l’ancienne reste.
+- `info` : les lignes des réglages `info`, par leur nom. `tone`, facultatif : `normal`, `soft`, `accent`, `success`, `warning` ou `error`. Un `text` vide retire la ligne. Listes et lignes s’oublient quand le programme s’arrête : renvoyez-les à chaque démarrage.
 
 Dans la vue :
 
@@ -352,6 +386,7 @@ export function render(tile, { data, send }) {
 | Le contenu d’un `send` | 64 Kio |
 | Une ligne `reply` | 4 Mio |
 | `data` transmis à la vue | un par seconde ; entre deux, Berth garde le dernier. Une `reply` n’attend pas : `send` peut finir avant que la tuile ait le nouveau `data`. Mettez dans `result` ce que le clic doit montrer aussitôt |
+| Une liste `options` | 100 choix ; `value`, `label` et le texte d’une ligne `info` : 200 caractères |
 | Demandes en attente | 32 à la fois, 10 secondes chacune |
 | Lignes de Berth que le programme n’a pas encore lues | 64 ; au-delà, il est arrêté. Lisez toujours votre entrée |
 | Le dossier | 100 Mio |
@@ -378,6 +413,7 @@ Réglages, page du widget, « Journal du programme », « Ouvrir ». C’est le 
 | ne lit plus ce que Berth écrit : arrêté | 64 lignes attendaient d’être lues |
 | démarrage impossible : … | la raison donnée par Windows |
 | ligne non comprise (42 octets) | une ligne mal formée ou trop longue |
+| liste « voitures » refusée | trop longue, un `value` en double, ou un texte vide ou qui contient un caractère invisible |
 
 Pour vos essais, écrivez-y : `[Console]::Error.WriteLine("…")`, `print("…", file=sys.stderr)`, `console.error("…")`. N’y mettez rien de secret. Ce que Berth et le programme se disent n’y est jamais. Il garde 256 Kio au plus, et 100 lignes par seconde.
 
@@ -511,11 +547,11 @@ Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si l
 | widget.json : « x » n’est pas valide. | la valeur de `x` ne suit pas sa règle ; pour `settings`, ce n’est pas une liste ou deux réglages ont le même `id` |
 | widget.json : réglage « r » : « x » n’est pas valide. | dans le réglage `r`, le champ `x` manque ou ne suit pas sa règle. Si c’est son `id`, `r` est sa place dans la liste, à partir de 1 |
 | widget.json : « x » demande « "format": 3 ». | `note`, `help`, `when`, `slider`, `step` ou `unit` : écrivez `"format": 3` |
-| widget.json : « program » demande « "format": 4 ». | écrivez `"format": 4` |
+| widget.json : « x » demande « "format": 4 ». | `program`, `optionsFrom`, ou un réglage de type `place` ou `info` : écrivez `"format": 4` |
 | widget.json : ces tailles demandent « "format": 2 ». | `sizes` est en cases : ajoutez `"format": 2` |
 | widget.json : « id » doit être le nom du dossier. | renommez le dossier ou l’`id` |
 | « x » est un widget de Berth. | choisissez un autre `id` |
-| « x » demande une version plus récente de Berth. | `web`, `bar`, `optionsFrom`, ou un réglage de type `place`, `secret`, `account` ou `info` : retirez-le |
+| « x » demande une version plus récente de Berth. | `web`, `bar`, ou un réglage de type `secret` ou `account` : retirez-le |
 | Ce widget demande une version plus récente de Berth. | `format` supérieur à 4 |
 | view.js est absent. | ajoutez `view.js` ; le même message avec le nom de votre programme : le fichier nommé par `program` n’est pas dans le dossier |
 | view.js n’est pas lisible. | le fichier n’a pas pu être lu ; Berth réessaie |

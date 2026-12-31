@@ -331,7 +331,7 @@ test("the question says all the widget may do, and neither Enter, Escape nor « 
   const said = question()?.textContent;
   expect(said).toContain("Il lance un programme sur ce PC : mon-jeu.exe.");
   expect(said).toContain("Ce programme peut faire tout ce que vous pouvez faire, comme lire vos fichiers ou aller sur Internet.");
-  expect(said).toContain("Il reçoit aussi : un lieu (« Date »).");
+  expect(said).toContain("Il connaît le lieu choisi (« Date »).");
   expect(said).toContain("Berth n’a pas vérifié ce widget. N’acceptez que si vous faites confiance à son auteur.");
   expect(document.activeElement).toBe(button("Pas maintenant"));
   fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });

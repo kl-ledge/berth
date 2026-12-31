@@ -89,7 +89,7 @@ test("Berth's word for what is given comes before the author's", () => {
     access: { ...access, settings: ["place:ici", "secret:cle", "account:qui:name,mail"] },
     settings: [named("ici", "Ville"), named("cle", "Couleur\u202E »"), named("qui", "Joueur")],
   });
-  expect(screen.getByRole("dialog").textContent).toContain("Il reçoit aussi : un lieu (« Ville »), une clé (« Couleur »), un compte (« Joueur »).");
+  expect(screen.getByRole("dialog").textContent).toContain("Il reçoit aussi : une clé (« Couleur »), un compte (« Joueur »).");
 });
 
 test("« Autoriser » looks as if it did not answer while it does not", async () => {
@@ -112,4 +112,14 @@ test("someone who clicked too soon and clicks again is heard, though the system 
   await wait(200);
   await press(2);
   expect(onAllow).toHaveBeenCalledTimes(1);
+});
+
+test("a place is known to the widget, and can leave the PC even without a program", () => {
+  const settings = [{ ...game.settings[0], id: "ici", label: "Maison" } as ExternalSetting];
+  ask({ access: { program: null, settings: ["place:ici"] }, settings });
+  const said = screen.getByRole("dialog").textContent;
+  expect(said).toContain("Il connaît le lieu choisi (« Maison »).");
+  expect(said).toContain("Ce lieu peut sortir de ce PC, même sans programme.");
+  expect(said).toContain("« Comme la météo » suit la ville de la météo quand elle change.");
+  expect(said).not.toContain("Il reçoit");
 });

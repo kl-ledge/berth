@@ -20,27 +20,44 @@ export function placeLabel(place: Place): string {
   return place.region ? `${place.name}, ${place.region}` : place.name;
 }
 
+/** Where a search that is not one for a city leads: a place, or the line saying why not. */
+export type Read = { place: Place } | { refused: string };
+
+/** Props of {@link PlaceSearch}. */
+export interface PlaceSearchProps {
+  /** The id of the field, for its label. */
+  id?: string;
+  /** The field's accessible name, without a label. */
+  name?: string;
+  /** The field's placeholder. */
+  placeholder: string;
+  /** Reads what is typed before it is looked for; `undefined` looks for a city. */
+  read?: (query: string) => Read | undefined;
+  /** Told the place chosen. */
+  onChoose: (place: Place) => void;
+}
+
 /**
- * The weather city: the current one with « Retirer », a search field (300 ms
- * after the last key) and up to five results. An answer to an older query is
- * dropped. Choosing a result sets the place.
- * @param props - `place`, the snapshot's weather place.
+ * A search field for a city (300 ms after the last key), up to five results, and what came of it.
+ * An answer to an older query is dropped.
+ * @param props - See {@link PlaceSearchProps}.
  */
-export function CitySearch({ place }: { place: Place | null }) {
-  const inputId = useId();
+export function PlaceSearch({ id, name, placeholder, read, onChoose }: PlaceSearchProps) {
   const [query, setQuery] = useState("");
   const [outcome, setOutcome] = useState<Outcome>({ kind: "idle" });
   const generation = useRef(0);
+  const text = query.trim();
+  const direct = text ? read?.(text) : undefined;
+  const looked = direct ? "" : text;
 
   useEffect(() => {
     const mine = ++generation.current;
-    const text = query.trim();
-    if (!text) {
+    if (!looked) {
       setOutcome({ kind: "idle" });
       return;
     }
     const timer = setTimeout(() => {
-      intents.weatherSearch(text).then(
+      intents.weatherSearch(looked).then(
         (places) => {
           if (generation.current !== mine) return;
           setOutcome(places.length ? { kind: "places", places: places.slice(0, MAX_RESULTS) } : { kind: "none" });
@@ -52,39 +69,30 @@ export function CitySearch({ place }: { place: Place | null }) {
       );
     }, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [looked]);
 
   const choose = (chosen: Place) => {
-    send("weather_set_place", intents.weatherSetPlace(chosen));
+    onChoose(chosen);
     setQuery("");
   };
+  const found = direct ? ("place" in direct ? [direct.place] : []) : outcome.kind === "places" ? outcome.places : [];
 
   return (
-    <div className="berth-row berth-city">
-      <div className="berth-city-head">
-        <label htmlFor={inputId}>Ville de la météo</label>
-        {place && (
-          <span className="berth-city-current">
-            <span>{placeLabel(place)}</span>
-            <button type="button" className="berth-small" onClick={() => send("weather_set_place", intents.weatherSetPlace(null))}>
-              Retirer
-            </button>
-          </span>
-        )}
-      </div>
+    <>
       <input
-        id={inputId}
+        id={id}
+        aria-label={name}
         className="berth-field"
         type="text"
         autoComplete="off"
         spellCheck={false}
-        placeholder="Rechercher une ville"
+        placeholder={placeholder}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
-      {outcome.kind === "places" && (
+      {found.length > 0 && (
         <ul className="berth-city-results">
-          {outcome.places.map((result, index) => (
+          {found.map((result, index) => (
             <li key={index}>
               <button type="button" onClick={() => choose(result)}>
                 {placeLabel(result)}
@@ -94,9 +102,35 @@ export function CitySearch({ place }: { place: Place | null }) {
         </ul>
       )}
       <p className="berth-row-desc" role="status">
-        {outcome.kind === "none" && "Aucune ville trouvée"}
-        {outcome.kind === "offline" && "Recherche impossible hors ligne"}
+        {direct && "refused" in direct && direct.refused}
+        {!direct && outcome.kind === "none" && "Aucune ville trouvée"}
+        {!direct && outcome.kind === "offline" && "Recherche impossible hors ligne"}
       </p>
+    </>
+  );
+}
+
+/**
+ * The weather city: the current one with « Retirer », and the search that sets another.
+ * @param props - `place`, the snapshot's weather place.
+ */
+export function CitySearch({ place }: { place: Place | null }) {
+  const inputId = useId();
+  const set = (next: Place | null) => send("weather_set_place", intents.weatherSetPlace(next));
+  return (
+    <div className="berth-row berth-city">
+      <div className="berth-city-head">
+        <label htmlFor={inputId}>Ville de la météo</label>
+        {place && (
+          <span className="berth-city-current">
+            <span>{placeLabel(place)}</span>
+            <button type="button" className="berth-small" onClick={() => set(null)}>
+              Retirer
+            </button>
+          </span>
+        )}
+      </div>
+      <PlaceSearch id={inputId} placeholder="Rechercher une ville" onChoose={set} />
     </div>
   );
 }

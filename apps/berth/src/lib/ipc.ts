@@ -308,6 +308,8 @@ export const intents = {
   externalPage: (widget: WidgetKind | null) => invoke<void>("external_page", { widget }),
   /** The last data of the program of the widget whose page is open; `null` when there is none. */
   externalPageData: () => invoke<unknown>("external_page_data"),
+  /** The lists and lines that the program of `widget` gives its page, by name; none while it does not run. */
+  externalLive: (widget: WidgetKind) => invoke<unknown>("external_live", { widget }),
   /** The last data of the program of this tile's widget; `null` when there is none. */
   externalData: () => invoke<unknown>("external_data"),
   /** Asks the program of this tile's widget for `name`; resolves to its answer, or rejects with the French line for the view. */

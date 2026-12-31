@@ -16,7 +16,20 @@ export interface ConsentProps {
 }
 
 /** Berth's word for what a widget is given: the author's label alone could call a key « Couleur ». */
-const KINDS: Readonly<Record<string, string>> = { place: "un lieu", secret: "une clé", account: "un compte" };
+const KINDS: Readonly<Record<string, string>> = { secret: "une clé", account: "un compte" };
+
+/** The author's names for settings, each kept apart from Berth's words. */
+function Names({ of }: { of: { key: string; label: string }[] }) {
+  return of.map(({ key, label }, index) => (
+    <Fragment key={key}>
+      {index > 0 && ", "}«{" "}
+      <b>
+        <bdi>{label}</bdi>
+      </b>{" "}
+      »
+    </Fragment>
+  ));
+}
 
 /**
  * The question before an installed widget may run (docs/mockups/berth-external-widgets.html): all
@@ -27,11 +40,13 @@ const KINDS: Readonly<Record<string, string>> = { place: "un lieu", secret: "une
 export function Consent({ widget, onAllow, onRefuse, onClose }: ConsentProps) {
   const { program, settings } = widget.access;
   // A setting is named `kind:id`, or `kind:id:fields`.
-  const given = settings.map((key) => {
+  const asked = settings.map((key) => {
     const [kind = "", id = ""] = key.split(":");
     const label = widget.settings.find((setting) => setting.id === id)?.label ?? id;
-    return { key, word: KINDS[kind] ?? "un réglage", label: plainName(label) };
+    return { key, kind, word: KINDS[kind] ?? "un réglage", label: plainName(label) };
   });
+  const places = asked.filter(({ kind }) => kind === "place");
+  const given = asked.filter(({ kind }) => kind !== "place");
   return (
     <Dialog
       title={
@@ -52,9 +67,15 @@ export function Consent({ widget, onAllow, onRefuse, onClose }: ConsentProps) {
             aller sur Internet.
           </p>
         )}
+        {places.length > 0 && (
+          <p>
+            Il connaît le lieu choisi (<Names of={places} />
+            ). Ce lieu peut sortir de ce PC, même sans programme. « Comme la météo » suit la ville de la météo quand elle change.
+          </p>
+        )}
         {given.length > 0 && (
           <p>
-            Il reçoit aussi :{" "}
+            Il reçoit{program !== null || places.length > 0 ? " aussi" : ""} :{" "}
             {given.map(({ key, word, label }, index) => (
               <Fragment key={key}>
                 {index > 0 && ", "}

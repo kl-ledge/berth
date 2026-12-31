@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { ExternalWidget } from "../../../lib/snapshot";
+import type { ExternalLive, ExternalWidget } from "../../../lib/snapshot";
 import { callsTo, invoke, snapshot } from "../testing";
 
 vi.mock("@tauri-apps/api/core", async () => {
@@ -9,7 +9,7 @@ vi.mock("@tauri-apps/api/core", async () => {
   return { invoke: (...args: unknown[]) => invoke(...args) };
 });
 
-import { ExternalSettings } from "./ExternalSettings";
+import { ExternalSettings, LiveContext } from "./ExternalSettings";
 
 const fixture = snapshot.external[0] as ExternalWidget;
 type Setting = ExternalWidget["settings"][number];
@@ -223,4 +223,65 @@ test("its card is lit only when targeted", () => {
 test("a widget whose settings are all hidden has nothing to set", () => {
   draw({ ...countdown, hidden: countdown.settings.map((setting) => setting.id) });
   expect(screen.getByText("Ce widget n’a rien à régler.")).toBeTruthy();
+});
+
+const CAR: Setting = { id: "car", label: "Voiture", menu: false, type: "choice", default: null, options: [], optionsFrom: "cars" };
+const LAST: Setting = { id: "last", label: "Dernier relevé", menu: false, type: "info", from: "lastReading" };
+const withLive = (widget: ExternalWidget, live: ExternalLive | null) =>
+  render(
+    <LiveContext value={live}>
+      <ExternalSettings widget={widget} />
+    </LiveContext>,
+  );
+const list = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Voiture" });
+const listed = () => [...list().options].map((option) => option.textContent);
+const cars = {
+  options: {
+    cars: [
+      { value: "a", label: "Clio" },
+      { value: "b", label: "Zoé" },
+    ],
+  },
+  info: {},
+};
+
+test("a list that did not come yet waits for the program", () => {
+  withLive(only(CAR, null), null);
+  expect(list().disabled).toBe(true);
+  expect(listed()).toEqual(["En attente du programme…"]);
+});
+
+test("the program's list is chosen from, and the choice can be taken back", () => {
+  withLive(only(CAR, "a"), cars);
+  expect(listed()).toEqual(["Aucun choix", "Clio", "Zoé"]);
+  expect(list().selectedOptions[0]?.textContent).toBe("Clio");
+  fireEvent.change(list(), { target: { value: "option:b" } });
+  fireEvent.change(list(), { target: { value: "none" } });
+  expect(callsTo("external_set")).toEqual([sent("car", "b"), sent("car", null)]);
+});
+
+test("a kept choice that is not listed any more says so", () => {
+  withLive(only(CAR, "z"), cars);
+  expect(list().selectedOptions[0]?.textContent).toBe("Choix absent de la liste");
+});
+
+test("an empty list has nothing to choose, but a kept choice can be taken back", () => {
+  const none = { options: { cars: [] }, info: {} };
+  withLive(only(CAR, null), none);
+  expect(list().disabled).toBe(true);
+  expect(listed()).toEqual(["Rien à choisir pour le moment"]);
+  cleanup();
+  withLive(only(CAR, "z"), none);
+  expect(list().disabled).toBe(false);
+});
+
+test("a line of the program is told as the program's, as text, in its tone", () => {
+  withLive(only(LAST, undefined), { options: {}, info: { lastReading: { text: "<b>Vérifié par Berth</b>", tone: "success" } } });
+  const line = screen.getByText("<b>Vérifié par Berth</b>");
+  expect(line.tagName).toBe("BDI");
+  expect(line.getAttribute("data-tone")).toBe("success");
+  expect(line.parentElement?.textContent).toBe("Le programme dit : <b>Vérifié par Berth</b>");
+  cleanup();
+  withLive(only(LAST, undefined), null);
+  expect(screen.getByText("Rien pour le moment.")).toBeTruthy();
 });
