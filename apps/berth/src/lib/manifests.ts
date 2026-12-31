@@ -16,9 +16,9 @@ export function isWidgetId(id: string): boolean {
 /** An external view is not a component: its tile hosts it in a frame (`ExternalFrame`). */
 const Nothing = () => null;
 
-/** The menu row of `setting`, if the widget asks for one: a toggle or a choice, never another type. */
+/** The menu row of `setting`, if the widget asks for one and shows it now: a toggle or a choice, never another type. */
 function menuEntry(widget: ExternalWidget, setting: ExternalSetting): MenuEntry[] {
-  if (!setting.menu) return [];
+  if (!setting.menu || widget.hidden.includes(setting.id)) return [];
   const value = widget.values[setting.id];
   const run = (next: unknown) => ({ intent: "setExternal", widget: widget.id, key: setting.id, value: next }) as const;
   switch (setting.type) {

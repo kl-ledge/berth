@@ -67,3 +67,13 @@ test("the settings marked for the menu become its rows, with their value", () =>
     { type: "toggle", label: "Alerte", on: true, run: set("on", false) },
   ]);
 });
+
+test("a hidden setting has no row, and returns with the value it had", () => {
+  const settings: ExternalWidget["settings"] = [{ id: "on", label: "Alerte", menu: true, type: "toggle", default: false }];
+  const rows = (hidden: string[]) => {
+    const state = withExternal({ ...countdown, settings, values: { on: true }, hidden });
+    return manifestIn(state, "countdown")?.menu?.(state);
+  };
+  expect(rows(["on"])).toEqual([]);
+  expect(rows([])).toMatchObject([{ label: "Alerte", on: true }]);
+});

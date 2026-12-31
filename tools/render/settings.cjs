@@ -41,12 +41,35 @@ const installed = (id, name, description, changes = {}) => ({
   author: "Camille",
   icon: null,
   sizes: ["1x1", "2x1"],
+  sizeRange: null,
   settings: [],
+  hidden: [],
+  note: null,
   values: {},
   error: null,
   revision: 1,
   ...changes,
 });
+// The fixture's widget, with what it does not show: a number's field with its unit, a slider by tenths, a longer list.
+const [countdown] = fixture.external;
+const EVERY_TYPE = {
+  ...countdown,
+  settings: [
+    ...countdown.settings,
+    { id: "far", label: "Distance", type: "number", default: 12, menu: false, unit: "km", help: "Jusqu’à la destination." },
+    { id: "zoom", label: "Zoom", type: "number", default: 0.3, menu: false, min: 0, max: 1, step: 0.1, slider: true },
+    {
+      id: "tone",
+      label: "Ton",
+      type: "choice",
+      default: "a",
+      menu: false,
+      help: "La couleur du nombre.",
+      options: ["Corail", "Bleu", "Vert", "Jaune"].map((label, i) => ({ value: "abcd"[i], label })),
+    },
+  ],
+  values: { ...countdown.values, far: 12, zoom: 0.3, tone: "a" },
+};
 const setting = (id, label, type, value) => ({ id, label, type, default: value, menu: false });
 const INSTALLED = [
   installed("compte-a-rebours", "Compte à rebours", "Les jours qui restent avant une date.", {
@@ -99,7 +122,7 @@ const SHOTS = [
   { name: "widgets-refused", page: "widgets", external: INSTALLED, picked: REFUSED, press: "Installer un widget…" },
   { name: "widgets-said", page: "widgets", external: [], picked: NEW, press: "Installer un widget…", see: "Widgets installés" },
   { name: "widgets-section", page: "widgets", external: INSTALLED, settingsOf: "Compte à rebours" },
-  { name: "widgets-section-types", page: "widgets", jump: "countdown" },
+  { name: "widgets-section-types", page: "widgets", external: [EVERY_TYPE], jump: "countdown" },
   { name: "windows", page: "windows" },
   { name: "windows-taken", page: "windows", taken: ["leftHalf", "rightHalf"] },
   { name: "weather", page: "weather" },
