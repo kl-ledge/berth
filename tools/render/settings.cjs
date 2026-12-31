@@ -160,6 +160,20 @@ const CARS = {
   given: { maison: { name: "Paris", lat: 48.85, lon: 2.35 }, voiture: "a" },
 };
 const ELSEWHERE = { name: "Lyon, Auvergne-Rhône-Alpes", lat: 45.75, lon: 4.85 };
+/** A widget with a key and an account, both `kept` or none. */
+const keyed = (kept) => ({
+  ...GAME,
+  name: "Mes clés",
+  allowed: true,
+  program: { state: "running" },
+  settings: [
+    { id: "key", label: "Clé Tankerkönig", menu: false, type: "secret", optional: true, help: "Pour les prix en Allemagne." },
+    { id: "account", label: "Compte Renault", menu: false, type: "account", fields: ["email", "password"] },
+  ],
+  values: { key: kept, account: kept },
+});
+const KEYS_LIVE = { accounts: { account: "prenom@exemple.be" }, options: {}, info: {} };
+
 const CARS_LIVE = {
   accounts: {},
   options: { cars: [{ value: "a", label: "Clio" }] },
@@ -222,6 +236,8 @@ const SHOTS = [
     press: "Autoriser…",
   },
   { name: "program-again", page: "widgets", external: [{ ...GAME, version: "1.1.0", allowedBefore: true }], open: "Mon jeu" },
+  { name: "keys-empty", page: "widgets", external: [keyed(false)], open: "Mes clés", bottom: true },
+  { name: "keys-kept", page: "widgets", external: [keyed(true)], open: "Mes clés", bottom: true, live: KEYS_LIVE },
   { name: "place-ask", page: "widgets", external: [{ ...CARS, allowed: false }], open: "Ma voiture", press: "Autoriser…" },
   { name: "windows", page: "windows" },
   { name: "windows-taken", page: "windows", taken: ["leftHalf", "rightHalf"] },

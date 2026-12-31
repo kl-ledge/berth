@@ -368,6 +368,16 @@ test("an allowed widget: what it runs, its log, and the agreement withdrawn", as
   expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
 });
 
+test("taking the agreement back is said to erase keys and accounts, for a widget that has some", () => {
+  const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
+  const allowed = { ...GAME, allowed: true, program: { state: "running" as const } };
+  draw(COUNTDOWN, withWidget({ ...allowed, settings: [key], values: { key: true } }));
+  expect(about()).toContain("Retirer l’accord efface aussi ses clés et ses comptes.");
+  cleanup();
+  draw(COUNTDOWN, withWidget(allowed));
+  expect(about()).not.toContain("efface");
+});
+
 test("a jump asks the question once, and never for a widget that needs no agreement", async () => {
   const shown = withWidget(waiting);
   const { rerender } = render(page(COUNTDOWN, shown, false, 1));

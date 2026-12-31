@@ -21,6 +21,22 @@
 }
 
 /* A line of a widget's program. */
+.berth-key {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.berth-key .berth-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.berth-account-field {
+  display: grid;
+  gap: 4px;
+}
+
 .berth-live {
   margin: 0;
   overflow-wrap: anywhere;

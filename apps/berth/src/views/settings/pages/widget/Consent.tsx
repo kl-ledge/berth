@@ -48,6 +48,7 @@ export function Consent({ widget, onAllow, onRefuse, onClose }: ConsentProps) {
   });
   const places = asked.filter(({ kind }) => kind === "place");
   const given = asked.filter(({ kind }) => kind !== "place");
+  const password = widget.settings.some((setting) => setting.type === "account" && setting.fields.includes("password"));
   return (
     <Dialog
       title={
@@ -92,7 +93,7 @@ export function Consent({ widget, onAllow, onRefuse, onClose }: ConsentProps) {
                 »)
               </Fragment>
             ))}
-            .
+            .{password && " Il reçoit le mot de passe que vous tapez."}
           </p>
         )}
       </div>

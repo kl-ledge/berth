@@ -133,3 +133,12 @@ test("a new version says which it is and what is kept, with the title for a scre
   ask();
   expect(screen.getByRole("dialog").textContent).not.toContain("Nouvelle version");
 });
+
+test("an account with a password says that the widget receives it", () => {
+  const account = { id: "account", label: "Compte", menu: false, type: "account" as const, fields: ["email" as const, "password" as const] };
+  ask({ access: { program: "voiture.exe", settings: ["account:account:email,password"] }, settings: [account] });
+  expect(screen.getByRole("dialog").textContent).toContain("Il reçoit le mot de passe que vous tapez.");
+  cleanup();
+  ask({ access: { program: "voiture.exe", settings: ["account:account:code"] }, settings: [{ ...account, fields: ["code"] }] });
+  expect(screen.getByRole("dialog").textContent).not.toContain("mot de passe");
+});
