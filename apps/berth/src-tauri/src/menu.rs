@@ -82,6 +82,7 @@ fn create(app: &AppHandle, target: &MenuTarget) -> tauri::Result<WebviewWindow> 
     let url = WebviewUrl::App(url(target, crate::surface::bench_theme()).into());
     let window = WebviewWindowBuilder::new(app, MENU_LABEL, url)
         .general_autofill_enabled(false)
+        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
         .title("Berth")
         .transparent(true)
         .decorations(false)

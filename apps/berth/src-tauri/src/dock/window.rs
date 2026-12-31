@@ -33,6 +33,7 @@ pub fn create(app: &AppHandle, label: &str, monitor: &MonitorId) -> tauri::Resul
     let url = url(monitor, crate::surface::bench_theme());
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
         .general_autofill_enabled(false)
+        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
         .title("Berth")
         .owner(&owner)?
         .transparent(true)

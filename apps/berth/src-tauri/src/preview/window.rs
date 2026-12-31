@@ -27,6 +27,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<WindowHandle> {
     let url = url(crate::surface::bench_theme());
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(url.into()))
         .general_autofill_enabled(false)
+        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
         .title("Berth")
         .owner(&owner)?
         .transparent(true)
