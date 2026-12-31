@@ -90,3 +90,10 @@ fn each_external_command_is_granted_only_where_it_is_used() {
     settings.sort();
     assert_eq!(settings, ["settings.json", "tile-menu.json"]);
 }
+
+#[test]
+fn only_the_windows_shown_once_ready_may_say_they_are() {
+    let mut files = granting("allow-window-ready");
+    files.sort();
+    assert_eq!(files, ["settings.json", "whats-new.json"]);
+}

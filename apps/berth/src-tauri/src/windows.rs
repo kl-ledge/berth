@@ -1,5 +1,5 @@
 //! Berth's windows: one tile window per placed widget, and the settings and « Quoi de
-//! neuf » windows, created once and then hidden and shown (the tile menu's window lives
+//! neuf » windows, created hidden and shown once their view is ready (the tile menu's window lives
 //! in `menu`).
 //!
 //! [`sync`] makes the tile windows match `Core::placed()`; it decides no
@@ -8,6 +8,7 @@
 //! (`app::sync_and_publish_later`, [`open_settings_later`]).
 
 use std::collections::HashSet;
+use std::time::Duration;
 
 use berth_core::layout::{InstanceId, Placed, Rect};
 use berth_core::motion::MotionLevel;
@@ -21,6 +22,7 @@ pub(crate) mod birth;
 pub(crate) mod glide;
 mod leaving;
 mod pending;
+mod reveal;
 mod settings;
 mod tiles;
 mod tween;
@@ -29,7 +31,8 @@ mod whats_new;
 use birth::Born;
 pub use pending::TileMotion;
 pub use settings::{
-    close_settings, open_settings, open_settings_later, SettingsJump, SettingsPage, SettingsTarget,
+    close_settings, open_settings, open_settings_later, prepare_settings_later, SettingsJump,
+    SettingsPage, SettingsTarget,
 };
 pub(crate) use settings::{placeable, settings_handle, SETTINGS_LABEL};
 pub use tiles::Tiles;
@@ -162,6 +165,36 @@ fn dress_tile(handle: WindowHandle, surface: Surface, theme: Option<&str>) {
 /// The native handle of a Tauri window.
 pub(crate) fn native_handle(window: &WebviewWindow) -> tauri::Result<WindowHandle> {
     Ok(WindowHandle(window.hwnd()?.0 as isize))
+}
+
+/// The view of the window `label` has drawn and listens: the window shows if it was asked
+/// for. Main thread only.
+pub fn view_ready(app: &AppHandle, label: &str) {
+    match label {
+        SETTINGS_LABEL => settings::settings_ready(app),
+        WHATS_NEW_LABEL => whats_new::whats_new_ready(app),
+        _ => {}
+    }
+}
+
+/// Posts `f` to the main thread `delay` from now, from a thread that only waits; a failure
+/// is logged after `prefix`.
+fn after(
+    app: &AppHandle,
+    prefix: &'static str,
+    delay: Duration,
+    f: impl FnOnce(&AppHandle) + Send + 'static,
+) {
+    let handle = app.clone();
+    let spawned = std::thread::Builder::new()
+        .name("window-timer".into())
+        .spawn(move || {
+            std::thread::sleep(delay);
+            later(&handle, prefix, f);
+        });
+    if let Err(e) = spawned {
+        crate::log::line(&format!("{prefix}: {e}"));
+    }
 }
 
 /// Posts `f` to the main thread; a failure to post is logged after `prefix`, the

@@ -67,8 +67,8 @@ pub async fn set_autostart(app: AppHandle, on: bool) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// Shows and focuses the settings window; on `page` when given, its target card lit when
-/// `highlight`, else a new window opens on Appearance and an open one keeps its page.
+/// Shows and focuses the settings window once its view is ready; on `page` when given, its
+/// target card lit when `highlight`, else on the page it has, Appearance at first.
 /// `target` says what is meant on the page; a malformed one is dropped.
 #[tauri::command]
 pub async fn open_settings(
@@ -103,6 +103,16 @@ pub async fn open_whats_new(app: AppHandle) {
 #[tauri::command]
 pub async fn close_whats_new(app: AppHandle) {
     windows::later(&app, "whats new", whats_new::close);
+}
+
+/// The calling window's view has drawn and listens for its events: the window shows if it
+/// was asked for. Called once by the settings and « Quoi de neuf » views, at each address.
+#[tauri::command]
+pub async fn window_ready(window: tauri::WebviewWindow) {
+    let label = window.label().to_owned();
+    windows::later(window.app_handle(), "window ready", move |app| {
+        windows::view_ready(app, &label);
+    });
 }
 
 /// Looks for a newer Berth now and downloads it; returns at once, the snapshot's update
