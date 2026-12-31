@@ -846,3 +846,24 @@ fn a_condition_names_neither_a_place_nor_a_line() {
     let (place, info) = (but(&place, "when", when.clone()), but(&info, "when", when));
     assert!(live(true, json!([list, place, info])).is_ok());
 }
+
+#[test]
+fn a_widget_has_twenty_lists_and_twenty_lines_at_most() {
+    let of = |count: usize, setting: &dyn Fn(usize) -> Value| {
+        live(true, (0..count).map(setting).collect())
+    };
+    let list = |n: usize| {
+        let (id, name) = (format!("c{n}"), format!("l{n}"));
+        json!({ "id": id, "label": "C", "type": "choice", "optionsFrom": name })
+    };
+    let info = |n: usize| {
+        let (id, name) = (format!("i{n}"), format!("l{n}"));
+        json!({ "id": id, "label": "I", "type": "info", "from": name })
+    };
+    assert!(of(20, &list).is_ok() && of(20, &info).is_ok());
+    assert_eq!(wrong(of(21, &list)), "optionsFrom");
+    assert_eq!(wrong(of(21, &info)), "from");
+    // Several settings may share one.
+    let shared = |n: usize| but(&list(n), "optionsFrom", json!("cars"));
+    assert!(of(30, &shared).is_ok());
+}

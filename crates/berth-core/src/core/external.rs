@@ -54,7 +54,8 @@ impl Core {
         changed
     }
 
-    /// Stores one setting's value for an installed widget.
+    /// Stores one setting's value for an installed widget. `null` takes back a place, or a
+    /// value of the program's list: nothing of it stays, and the default holds again.
     ///
     /// # Errors
     ///
@@ -68,12 +69,17 @@ impl Core {
         value: Value,
     ) -> Result<(), Refusal> {
         let manifest = self.manifest(kind).ok_or(Refusal::BadKind)?;
-        manifest
-            .settings
-            .iter()
-            .find(|spec| spec.id == setting)
-            .filter(|spec| accept(spec, &value))
-            .ok_or(Refusal::BadValue)?;
+        let spec = manifest.settings.iter().find(|spec| spec.id == setting);
+        let spec = spec.ok_or(Refusal::BadValue)?;
+        if value.is_null() && spec.can_be_unset() {
+            if let Some(stored) = self.settings.external.get_mut(kind.as_str()) {
+                stored.remove(setting);
+            }
+            return Ok(());
+        }
+        if !accept(spec, &value) {
+            return Err(Refusal::BadValue);
+        }
         self.settings
             .external
             .entry(kind.as_str().to_owned())
