@@ -37,6 +37,9 @@ const TOKENS: readonly (readonly [string, keyof AccentPair])[] = [
   ["--sidebar-ring", "accent"],
 ];
 
+/** The names of those custom properties. */
+export const ACCENT_TOKENS: readonly string[] = TOKENS.map(([name]) => name);
+
 /**
  * Puts the accent on the document root for the theme the root wears now, and again when
  * `data-theme` changes. With no `view`, the window URL's `accentset` stands in; with neither,

@@ -274,6 +274,8 @@ export const intents = {
   externalHover: (id: number, over: boolean) => invoke<void>("external_hover", { id, over }),
   /** Ends the process of the stuck view of tile `id`, whose frame must still be in the page; resolves once it is gone, or could not be ended. */
   externalStop: (id: number) => invoke<void>("external_stop", { id }),
+  /** Ends the process of the stuck view that previews `widget` in the settings, whose frame must still be in the page; resolves once it is gone, or could not be ended. */
+  externalStopPreview: (widget: WidgetKind) => invoke<void>("external_stop_preview", { widget }),
   /** Sets the setting `key` of the external widget `widget`; rejects with a {@link Refusal}. */
   setExternal: (widget: WidgetKind, key: string, value: unknown) => invoke<void>("external_set", { widget, key, value }),
   /** Has the person choose the `.zip` of a widget in Windows' dialog and unpacks it; rejects, as the four below, with the French line to show. */

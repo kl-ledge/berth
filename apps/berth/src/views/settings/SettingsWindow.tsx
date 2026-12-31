@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { allowFrames } from "../../lib/framePolicy";
 import { intents, type SettingsPage } from "../../lib/ipc";
 import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
@@ -12,6 +13,7 @@ import { externalSection, parseSettingsJump, resolvePage, useTargetHighlight } f
 import { PageView } from "./PageView";
 import { PartList } from "./PartList";
 import { searchExternal, searchParts } from "./parts";
+import { Previews } from "./preview/InstalledPreview";
 import { ScreenPreview } from "./preview/ScreenPreview";
 import { TitleBar } from "./TitleBar";
 import { useMaximized } from "./useMaximized";
@@ -42,6 +44,8 @@ type Place = ReturnType<typeof resolvePage> & { install: number };
  * @param props - `page` of the window's URL.
  */
 export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
+  // Before any preview: its host document is one of Berth's own pages, and frames the widget itself.
+  useState(() => allowFrames("'self'"));
   const snapshot = useSnapshot();
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
@@ -116,9 +120,11 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
         <PartList page={page} query={query} snapshot={snapshot ?? undefined} onSelect={select} />
       </div>
       <main className="berth-set-main" ref={main}>
-        <div className="berth-set-pane" key={`${page}:${section ?? ""}:${key}`} data-highlight={lit ? "on" : undefined}>
-          <PageView page={page} section={section} install={install} snapshot={snapshot ?? undefined} opening={opening} />
-        </div>
+        <Previews>
+          <div className="berth-set-pane" key={`${page}:${section ?? ""}:${key}`} data-highlight={lit ? "on" : undefined}>
+            <PageView page={page} section={section} install={install} snapshot={snapshot ?? undefined} opening={opening} />
+          </div>
+        </Previews>
       </main>
     </div>
   );
