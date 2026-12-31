@@ -48,6 +48,10 @@ pub struct ExternalProgram {
     pub names: Names,
 }
 
+/// The version of a widget that was allowed until it was asked about again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stood(Option<String>);
+
 impl Core {
     /// Replaces the installed widgets and returns whether the list changed. Stored
     /// values and tiles stay, even for a widget that left or no longer parses.
@@ -143,9 +147,27 @@ impl Core {
 
     /// Has the person asked again before a program of `kind` runs, whatever its version: the
     /// widget was installed anew. Its agreement is not withdrawn: what it was given stays.
-    pub fn ask_external_again(&mut self, kind: &WidgetKind) {
+    /// Returns what [`Core::undo_asking`] needs, if the widget was allowed until then.
+    pub fn ask_external_again(&mut self, kind: &WidgetKind) -> Option<Stood> {
+        let confirmed = |given: &Agreement| given.confirmed;
+        let given = self.settings.external_access.get(kind.as_str());
+        let stood = given.is_some_and(confirmed) && self.is_allowed(kind);
+        let version = self.manifest(kind).map(|manifest| manifest.version.clone());
+        let stood = version.filter(|_| stood).map(Stood);
         if let Some(agreement) = self.settings.external_access.get_mut(kind.as_str()) {
             agreement.confirmed = false;
+        }
+        stood
+    }
+
+    /// The widget was not installed anew after all: it is allowed again as it was, when its
+    /// `folder` is back in the version that was. An agreement withdrawn meanwhile stays so.
+    pub fn undo_asking(&mut self, kind: &WidgetKind, stood: &Stood, folder: Option<&Manifest>) {
+        if folder.is_none_or(|folder| folder.version != stood.0) {
+            return;
+        }
+        if let Some(agreement) = self.settings.external_access.get_mut(kind.as_str()) {
+            agreement.confirmed = true;
         }
     }
 
