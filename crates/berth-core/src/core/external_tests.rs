@@ -94,7 +94,7 @@ fn a_folder_in_error_is_listed_under_its_name() {
 fn an_error_keeps_the_tiles_and_the_stored_values() {
     let mut core = core();
     core.set_external(vec![found("alpha", "A")]);
-    core.add(kind("alpha"), Size::Large, None).unwrap();
+    core.add(kind("alpha"), Size::LARGE, None).unwrap();
     core.set_external_value(&kind("alpha"), "on", json!(true))
         .unwrap();
     let before = core.settings().clone();
@@ -143,7 +143,7 @@ fn a_value_is_refused_or_stored() {
 fn forgetting_drops_the_values_and_leaves_the_tiles() {
     let mut core = core();
     core.set_external(vec![found("alpha", "A")]);
-    core.add(kind("alpha"), Size::Large, None).unwrap();
+    core.add(kind("alpha"), Size::LARGE, None).unwrap();
     core.set_external_value(&kind("alpha"), "on", json!(true))
         .unwrap();
     core.forget_external(&kind("alpha"));
@@ -155,9 +155,9 @@ fn forgetting_drops_the_values_and_leaves_the_tiles() {
 fn the_smallest_size_comes_from_the_manifest() {
     let mut core = core();
     core.set_external(vec![found("alpha", "A"), broken("beta")]);
-    assert_eq!(core.smallest_size(&kind("clock")), Size::Small);
-    assert_eq!(core.smallest_size(&kind("beta")), Size::Small);
-    assert_eq!(core.smallest_size(&kind("alpha")), Size::Large);
+    assert_eq!(core.smallest_size(&kind("clock")), Size::SMALL);
+    assert_eq!(core.smallest_size(&kind("beta")), Size::SMALL);
+    assert_eq!(core.smallest_size(&kind("alpha")), Size::LARGE);
 }
 
 #[test]

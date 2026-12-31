@@ -8,7 +8,7 @@ mod grid;
 mod place;
 mod resolve;
 
-pub use grid::{window_margin, Cell, Grid, Rect, Size, SHADOW_MARGIN};
+pub use grid::{window_margin, BadSize, Cell, Grid, Rect, Size, SHADOW_MARGIN};
 pub use place::{
     first_free, fits, is_free, nearest_free, Instance, InstanceId, MonitorId, WidgetKind,
 };

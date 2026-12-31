@@ -167,27 +167,27 @@ mod tests {
     #[test]
     fn nearest_free_returns_wanted_when_free() {
         assert_eq!(
-            nearest_free(&[], &mon("a"), &grid(), c(3, 2), Size::Small, None),
+            nearest_free(&[], &mon("a"), &grid(), c(3, 2), Size::SMALL, None),
             Some(c(3, 2))
         );
     }
 
     #[test]
     fn nearest_free_skips_cells_covered_by_a_wide_tile() {
-        let items = [at(1, "a", 0, 2, Size::Wide)];
-        let got = nearest_free(&items, &mon("a"), &grid(), c(1, 2), Size::Small, None);
+        let items = [at(1, "a", 0, 2, Size::WIDE)];
+        let got = nearest_free(&items, &mon("a"), &grid(), c(1, 2), Size::SMALL, None);
         assert_eq!(got, Some(c(1, 1)));
     }
 
     #[test]
     fn nearest_free_ignores_the_moving_instance() {
-        let items = [at(1, "a", 2, 1, Size::Small)];
+        let items = [at(1, "a", 2, 1, Size::SMALL)];
         let got = nearest_free(
             &items,
             &mon("a"),
             &grid(),
             c(2, 1),
-            Size::Small,
+            Size::SMALL,
             Some(InstanceId(1)),
         );
         assert_eq!(got, Some(c(2, 1)));
@@ -195,23 +195,23 @@ mod tests {
 
     #[test]
     fn nearest_free_ties_break_top_then_left() {
-        let items = [at(1, "a", 2, 1, Size::Small)];
-        let got = nearest_free(&items, &mon("a"), &grid(), c(2, 1), Size::Small, None);
+        let items = [at(1, "a", 2, 1, Size::SMALL)];
+        let got = nearest_free(&items, &mon("a"), &grid(), c(2, 1), Size::SMALL, None);
         assert_eq!(got, Some(c(2, 0)));
-        let items = [at(1, "a", 2, 1, Size::Small), at(2, "a", 2, 0, Size::Small)];
-        let got = nearest_free(&items, &mon("a"), &grid(), c(2, 1), Size::Small, None);
+        let items = [at(1, "a", 2, 1, Size::SMALL), at(2, "a", 2, 0, Size::SMALL)];
+        let got = nearest_free(&items, &mon("a"), &grid(), c(2, 1), Size::SMALL, None);
         assert_eq!(got, Some(c(1, 1)));
     }
 
     #[test]
     fn large_tile_needs_two_rows_and_two_columns() {
         let g = grid();
-        assert!(fits(&g, c(4, 2), Size::Large));
-        assert!(!fits(&g, c(5, 0), Size::Large));
-        assert!(!fits(&g, c(0, 3), Size::Large));
-        assert!(!fits(&g, c(5, 0), Size::Wide));
+        assert!(fits(&g, c(4, 2), Size::LARGE));
+        assert!(!fits(&g, c(5, 0), Size::LARGE));
+        assert!(!fits(&g, c(0, 3), Size::LARGE));
+        assert!(!fits(&g, c(5, 0), Size::WIDE));
         assert_eq!(
-            nearest_free(&[], &mon("a"), &g, c(5, 3), Size::Large, None),
+            nearest_free(&[], &mon("a"), &g, c(5, 3), Size::LARGE, None),
             Some(c(4, 2))
         );
     }
@@ -223,40 +223,40 @@ mod tests {
             rows: 1,
             ..grid()
         };
-        let items = [at(1, "a", 0, 0, Size::Small), at(2, "a", 1, 0, Size::Small)];
+        let items = [at(1, "a", 0, 0, Size::SMALL), at(2, "a", 1, 0, Size::SMALL)];
         assert_eq!(
-            nearest_free(&items, &mon("a"), &g, c(0, 0), Size::Small, None),
+            nearest_free(&items, &mon("a"), &g, c(0, 0), Size::SMALL, None),
             None
         );
-        assert_eq!(first_free(&items, &mon("a"), &g, Size::Small), None);
+        assert_eq!(first_free(&items, &mon("a"), &g, Size::SMALL), None);
     }
 
     #[test]
     fn first_free_scans_rows_then_columns() {
-        let items = [at(1, "a", 0, 0, Size::Wide), at(2, "a", 2, 0, Size::Large)];
+        let items = [at(1, "a", 0, 0, Size::WIDE), at(2, "a", 2, 0, Size::LARGE)];
         assert_eq!(
-            first_free(&items, &mon("a"), &grid(), Size::Small),
+            first_free(&items, &mon("a"), &grid(), Size::SMALL),
             Some(c(4, 0))
         );
         assert_eq!(
-            first_free(&items, &mon("a"), &grid(), Size::Large),
+            first_free(&items, &mon("a"), &grid(), Size::LARGE),
             Some(c(4, 0))
         );
         assert_eq!(
-            first_free(&items, &mon("a"), &grid(), Size::Wide),
+            first_free(&items, &mon("a"), &grid(), Size::WIDE),
             Some(c(4, 0))
         );
     }
 
     #[test]
     fn instances_on_other_monitors_do_not_block() {
-        let items = [at(1, "b", 0, 0, Size::Large)];
+        let items = [at(1, "b", 0, 0, Size::LARGE)];
         assert_eq!(
-            first_free(&items, &mon("a"), &grid(), Size::Small),
+            first_free(&items, &mon("a"), &grid(), Size::SMALL),
             Some(c(0, 0))
         );
-        assert!(is_free(&items, &mon("a"), c(0, 0), Size::Large, None));
-        assert!(!is_free(&items, &mon("b"), c(1, 1), Size::Small, None));
+        assert!(is_free(&items, &mon("a"), c(0, 0), Size::LARGE, None));
+        assert!(!is_free(&items, &mon("b"), c(1, 1), Size::SMALL, None));
     }
 
     #[test]

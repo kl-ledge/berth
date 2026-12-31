@@ -53,7 +53,7 @@ fn the_countdown_manifest_parses() {
     assert_eq!(manifest.version.as_deref(), Some("1.0.0"));
     assert_eq!(manifest.author.as_deref(), Some("Camille"));
     assert_eq!(manifest.icon, None);
-    assert_eq!(manifest.sizes, [Size::Small, Size::Wide, Size::Large]);
+    assert_eq!(manifest.sizes, [Size::SMALL, Size::WIDE, Size::LARGE]);
     let ids: Vec<_> = manifest.settings.iter().map(|s| s.id.as_str()).collect();
     assert_eq!(ids, ["titre", "date"]);
     assert_eq!(

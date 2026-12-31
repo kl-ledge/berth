@@ -67,11 +67,11 @@ impl Core {
     }
 
     /// The smallest size a tile of `kind` can take: the smallest its manifest lists,
-    /// [`Size::Small`] for any other kind.
+    /// [`Size::SMALL`] for any other kind.
     pub fn smallest_size(&self, kind: &WidgetKind) -> Size {
         self.manifest(kind)
             .and_then(|m| super::SIZES.into_iter().find(|s| m.sizes.contains(s)))
-            .unwrap_or(Size::Small)
+            .unwrap_or(Size::SMALL)
     }
 
     /// The folder of widget `kind` as last read, good or in error; `None` when there is none.

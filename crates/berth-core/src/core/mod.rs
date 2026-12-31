@@ -91,7 +91,7 @@ pub enum WidgetDataError {
     },
 }
 
-const SIZES: [Size; 3] = [Size::Small, Size::Wide, Size::Large];
+const SIZES: [Size; 3] = [Size::SMALL, Size::WIDE, Size::LARGE];
 
 /// Why an intent was refused. Nothing changes when one is returned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]

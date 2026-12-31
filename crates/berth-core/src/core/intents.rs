@@ -169,9 +169,9 @@ impl Core {
     ) -> Result<Cell, Refusal> {
         let grid = self.grid(self.monitor_or_primary(monitor));
         let origin = Cell { col: 0, row: 0 };
-        let tile = grid.tile_rect(origin, Size::Small);
+        let tile = grid.tile_rect(origin, Size::SMALL);
         let surface = self.settings.surface_of(SurfacePart::Widgets);
-        let window = grid.window_rect(origin, Size::Small, surface);
+        let window = grid.window_rect(origin, Size::SMALL, surface);
         let tile_top_left = (
             window_top_left.0 + tile.x - window.x,
             window_top_left.1 + tile.y - window.y,
