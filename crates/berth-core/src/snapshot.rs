@@ -14,34 +14,10 @@ use crate::external::{SettingSpec, Values};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
 use crate::settings::{
-    DockHide, Motion, Place, Surface, SurfacePart, ThemeChoice, Transparency, WornTransparency,
+    DockHide, Motion, Place, Surface, ThemeChoice, Transparency, WornTransparency,
 };
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
-
-/// Which parts have no background: those at 100.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct BareParts {
-    /// The top bar is bare.
-    pub topbar: bool,
-    /// The widgets are bare.
-    pub widgets: bool,
-    /// The dock is bare.
-    pub dock: bool,
-}
-
-impl BareParts {
-    /// The parts `transparency` leaves without a background.
-    pub fn of(transparency: &Transparency) -> BareParts {
-        let bare = |part| transparency.of(part) == 100;
-        BareParts {
-            topbar: bare(SurfacePart::Topbar),
-            widgets: bare(SurfacePart::Widgets),
-            dock: bare(SurfacePart::Dock),
-        }
-    }
-}
 
 /// The user settings the views may display.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -59,10 +35,6 @@ pub struct SettingsView {
     pub transparency: Transparency,
     /// The transparency each part wears, the mode applied.
     pub worn: WornTransparency,
-    /// The same as `worn.windows`, for the views that do not read `worn` yet.
-    pub glass_pct: u16,
-    /// The parts at 100, for the views that do not read `worn` yet.
-    pub bare: BareParts,
     /// How much Berth's windows move.
     pub motion: Motion,
     /// Widget scale in percent.

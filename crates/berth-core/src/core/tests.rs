@@ -408,7 +408,7 @@ fn set_accent_custom_rejects_bad_hex() {
 fn the_common_transparency_is_clamped_and_worn_by_every_part() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
     let before = c.snapshot().settings;
-    assert_eq!((before.worn.windows, before.glass_pct), (0, 0));
+    assert_eq!(before.worn.windows, 0);
     assert_eq!(before.surface, Surface::Opaque);
     c.set_transparency(TransparencySlider::All, 40);
     let s = c.snapshot().settings;
@@ -417,14 +417,14 @@ fn the_common_transparency_is_clamped_and_worn_by_every_part() {
         [worn.topbar, worn.widgets, worn.dock, worn.windows],
         [40; 4]
     );
-    assert_eq!((s.transparency.all, s.glass_pct), (40, 40));
+    assert_eq!(s.transparency.all, 40);
     assert_eq!(s.surface, Surface::Translucent);
     c.set_transparency(TransparencySlider::All, 500);
     assert_eq!(c.snapshot().settings.transparency.all, 100);
 }
 
 #[test]
-fn a_part_of_its_own_reaches_the_snapshot_and_is_bare_at_100() {
+fn a_part_of_its_own_reaches_the_snapshot() {
     let mut c = core_with(vec![monitor("a", 3840, 2025, 1.25, true)]);
     c.set_transparency(TransparencySlider::Dock, 100);
     assert_eq!(c.snapshot().settings.worn.dock, 0);
@@ -432,7 +432,6 @@ fn a_part_of_its_own_reaches_the_snapshot_and_is_bare_at_100() {
     c.set_transparency(TransparencySlider::Topbar, 95);
     let s = c.snapshot().settings;
     assert_eq!((s.worn.dock, s.worn.topbar, s.worn.widgets), (100, 95, 0));
-    assert!(s.bare.dock && !s.bare.topbar && !s.bare.widgets);
     // The windows alone say what Windows blurs behind them.
     assert_eq!(s.surface, Surface::Opaque);
 }

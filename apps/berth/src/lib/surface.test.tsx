@@ -79,27 +79,16 @@ test("useRootFade marks the root before the paint", () => {
   expect(seen).toBe("far");
 });
 
-test("useRootGlass puts the density on the root as --glass-k", () => {
+test("useRootGlass puts the windows' transparency on the root as --glass-t", () => {
   const root = document.documentElement;
   const { rerender } = renderHook(({ pct }) => useRootGlass(pct), { initialProps: { pct: 40 as number | undefined } });
-  expect(root.style.getPropertyValue("--glass-k")).toBe("0.6");
+  expect(root.style.getPropertyValue("--glass-t")).toBe("0.4");
   rerender({ pct: 100 });
-  expect(root.style.getPropertyValue("--glass-k")).toBe("0");
+  expect(root.style.getPropertyValue("--glass-t")).toBe("1");
   rerender({ pct: 0 });
-  expect(root.style.getPropertyValue("--glass-k")).toBe("1");
+  expect(root.style.getPropertyValue("--glass-t")).toBe("0");
   rerender({ pct: undefined });
-  expect(root.style.getPropertyValue("--glass-k")).toBe("0");
-});
-
-/** Every glass tint, with the stylesheet that computes it. */
-const TINTS: readonly (readonly [string, string, string])[] = [["berth.css", berthCss, "--translucent-tint"]];
-
-test.each(TINTS)("%s computes %s from its base and --glass-k, and no rule sets it bare", (_file, css, name) => {
-  const declarations = [...css.matchAll(new RegExp(`(?<![\\w-])${name}:\\s*([^;]+);`, "g"))].map((m) => m[1]);
-  expect(declarations).toHaveLength(1);
-  expect(declarations[0]).toContain(`var(${name}-base)`);
-  expect(declarations[0]).toContain("var(--glass-k, 0)");
-  expect(css).toMatch(new RegExp(`${name}-base:`));
+  expect(root.style.getPropertyValue("--glass-t")).toBe("0");
 });
 
 test("without a bench theme nothing changes and the system theme is followed", () => {
@@ -139,7 +128,7 @@ function backgroundsOf(css: string, selector: string): string[] {
     .flatMap(([, , body = ""]) => [...body.matchAll(/background:\s*([^;]+);/g)].map((m) => m[1] ?? ""));
 }
 
-test("the popups seen through wear the tiles' fill, at the same slider value", () => {
+test("the popups seen through wear one fill, at the same slider value", () => {
   for (const card of ['[data-glass="on"] .berth-menu', '.berth-panel[data-glass="on"]', '[data-glass="on"] .berth-panel']) {
     const translucent = backgroundsOf(berthCss, `:root[data-surface="translucent"] ${card}`);
     // The fill, then the full base the reduced-transparency rule puts back.
@@ -153,21 +142,22 @@ test("no stylesheet keeps a popup or search tint of its own", () => {
   }
 });
 
-test("the search card seen through wears the tiles' fill", () => {
+test("the search card seen through wears the popups' fill", () => {
   expect(backgroundsOf(searchCss, ':root[data-surface="translucent"] .berth-search[data-glass="on"]')).toEqual([
     "var(--translucent-fill)",
     "var(--at-card)",
   ]);
 });
 
-test("the settings card seen through wears the tiles' fill, its title bar, left column, search and groups washes over it", () => {
+test("the settings card seen through wears the popups' fill, its title bar, left column, search and groups washes over it", () => {
   const glass = ':root[data-surface="translucent"] .berth-settings[data-glass="on"]';
   // The fill, then the pane's opaque base the reduced-transparency rule puts back.
   expect(backgroundsOf(settingsCss, glass)).toEqual(["var(--translucent-fill)", "var(--at-pane)"]);
   for (const part of [".berth-set-title", ".berth-set-left"]) {
     expect(backgroundsOf(settingsCss, `${glass} ${part}`)).toEqual(["color-mix(in oklab, var(--at-ink) 4%, transparent)"]);
   }
-  expect(backgroundsOf(settingsCss, `${glass} .berth-set-search`)).toEqual(["color-mix(in oklab, var(--at-ink) 6%, transparent)"]);
+  // The search is a field: berth.css thins it with the others.
+  expect(backgroundsOf(settingsCss, `${glass} .berth-set-search`)).toEqual([]);
   // The groups are opaque cards, and an ink wash under the glass, never a solid card there.
   expect(backgroundsOf(settingsPageCss, ".berth-group")).toEqual(["var(--at-card)"]);
   expect(backgroundsOf(settingsPageCss, `${glass} .berth-group`)).toEqual(["var(--set-group)"]);

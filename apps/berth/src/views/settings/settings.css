@@ -27,9 +27,9 @@
 
 /* Surfaces (ADR 0004): the settings window wears the « Transparence » glass as the popups
    do (Rust's `popup.rs`). While Rust reports it on (`data-glass`), the window is the card
-   alone at DWM's 8 px corner, and the card wears the tiles' fill; the title bar, the left column
-   and the search become washes of the ink over it instead of solid fills, and the groups
-   (page.css) wear `--set-group`. Without the glass the card stays as it was. */
+   alone at DWM's 8 px corner, and the card wears the popups' fill; the title bar and the left
+   column become washes of the ink over it instead of solid fills, the groups (page.css) wear
+   `--set-group`, and the search thins as a field (berth.css). Without the glass the card stays as it was. */
 .berth-settings[data-glass="on"] {
   border-radius: var(--glass-radius, 8px);
 }
@@ -41,10 +41,6 @@
 :root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-set-title,
 :root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-set-left {
   background: color-mix(in oklab, var(--at-ink) 4%, transparent);
-}
-
-:root[data-surface="translucent"] .berth-settings[data-glass="on"] .berth-set-search {
-  background: color-mix(in oklab, var(--at-ink) 6%, transparent);
 }
 
 /* Maximized: the card fills the work area to its edges. */

@@ -175,7 +175,7 @@ const PANEL_SHOTS = [
 ];
 
 /** The snapshot's surface and slider for `surface`: translucent at Transparence 100, else the fixture's. */
-const surfaceSettings = (surface) => (surface === "translucent" ? { surface, glassPct: 100 } : surface ? { surface, glassPct: 0 } : {});
+const surfaceSettings = (surface) => (surface ? { surface, worn: { ...fixture.settings.worn, windows: surface === "translucent" ? 100 : 0 } } : {});
 const SURFACE_SHOTS = ["bar-100", "menu-berth", "menu-app", "menu-window", "tray-list", "cc"];
 const pick = (list) => (surface ? list.filter((shot) => SURFACE_SHOTS.includes(shot.name)) : list);
 // A soft stand-in for a blurred wallpaper: bright and dark zones side by side, so that the
