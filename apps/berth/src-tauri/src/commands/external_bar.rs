@@ -75,8 +75,9 @@ pub async fn external_bar_bad(
     Ok(())
 }
 
-/// Ends the process of the stuck view of `widget` in the calling `window`; answers once it is
-/// gone or could not be ended. The view's frame must still be there.
+/// Ends the process of the stuck view of `widget`, loaded with `revision` and `attempt`, in the
+/// calling `window`; answers once it is gone or could not be ended. The view's frame must still
+/// be there. The widget is shown as stopped only if the bar still runs that view of it.
 ///
 /// # Errors
 ///
@@ -87,8 +88,10 @@ pub async fn external_stop_bar(
     app: AppHandle,
     window: WebviewWindow,
     widget: String,
+    revision: u32,
+    attempt: u32,
 ) -> Result<(), Refusal> {
-    bar_host::stop(&app, &window, &kind_of(&widget)?).await;
+    bar_host::stop(&app, &window, &kind_of(&widget)?, (revision, attempt)).await;
     Ok(())
 }
 

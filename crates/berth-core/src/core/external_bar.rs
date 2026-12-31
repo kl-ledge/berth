@@ -52,11 +52,7 @@ impl Core {
 
     /// Whether the bar runs the view of `kind` that was loaded with `revision` and `attempt`.
     pub fn is_bar_view(&self, kind: &WidgetKind, revision: u32, attempt: u32) -> bool {
-        let found = self.external.iter().find(|f| f.folder == kind.as_str());
-        let loaded = self.external_bars.get(kind).map_or(0, |kept| kept.attempt);
-        self.runs_in_bar(kind)
-            && found.is_some_and(|found| found.revision == revision)
-            && loaded == attempt
+        self.bar_view(kind) == Some((revision, attempt))
     }
 
     /// Reads a line as [`Core::set_bar_line`] does, for the settings to show; nothing is kept.
@@ -132,9 +128,26 @@ impl Core {
         Ok(true)
     }
 
-    /// Records that the view of `kind` was ended; returns whether the snapshot changed.
-    pub fn bar_stopped(&mut self, kind: &WidgetKind) -> bool {
-        if !self.runs_in_bar(kind) {
+    /// The revision and the attempt of the view that the bar runs for `kind` now, if any.
+    pub fn bar_view(&self, kind: &WidgetKind) -> Option<(u32, u32)> {
+        let mut found = self.external.iter().filter(|_| self.runs_in_bar(kind));
+        let found = found.find(|found| found.folder == kind.as_str())?;
+        let attempt = self.external_bars.get(kind).map_or(0, |kept| kept.attempt);
+        Some((found.revision, attempt))
+    }
+
+    /// As [`Core::bar_view`], only for a view that answered since it was loaded: another may
+    /// have no frame yet.
+    pub fn bar_running(&self, kind: &WidgetKind) -> Option<(u32, u32)> {
+        let kept = self.external_bars.get(kind)?;
+        self.bar_view(kind)
+            .filter(|_| kept.state != BarState::Waiting)
+    }
+
+    /// Records that the view of `kind` loaded with `revision` and `attempt` was ended; returns
+    /// whether the snapshot changed. Not when another took its place meanwhile.
+    pub fn bar_stopped(&mut self, kind: &WidgetKind, revision: u32, attempt: u32) -> bool {
+        if !self.is_bar_view(kind, revision, attempt) {
             return false;
         }
         let kept = self.external_bars.entry(kind.clone()).or_default();
