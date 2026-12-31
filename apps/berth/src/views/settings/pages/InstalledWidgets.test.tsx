@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { ExternalWidget, TileView } from "../../../lib/snapshot";
+import type { ExternalWidget } from "../../../lib/snapshot";
 import { callsTo, invoke, snapshot } from "../testing";
 
 vi.mock("@tauri-apps/api/core", async () => {
@@ -9,12 +9,13 @@ vi.mock("@tauri-apps/api/core", async () => {
   return { invoke: (...args: unknown[]) => invoke(...args) };
 });
 
-import { InstalledWidgets } from "./InstalledWidgets";
+import { InstalledWidgets as Card } from "./InstalledWidgets";
 
+/** The card as the list draws it, without a tile. */
+const InstalledWidgets = (props: { widgets: ExternalWidget[]; install?: number; said?: string }) => (
+  <Card snapshot={{ ...snapshot, tiles: [], external: props.widgets }} install={props.install} said={props.said} onOpen={() => undefined} />
+);
 const countdown = snapshot.external[0] as ExternalWidget;
-const broken = snapshot.external[1] as ExternalWidget;
-const bare = (changes: Partial<ExternalWidget>): ExternalWidget => ({ ...countdown, settings: [], ...changes });
-const lines = () => [...document.querySelectorAll(".berth-xw .berth-row-desc")].map((el) => el.textContent);
 const scrollIntoView = vi.fn();
 
 beforeEach(() => {
@@ -24,46 +25,6 @@ beforeEach(() => {
   invoke.mockImplementation(() => Promise.resolve(undefined));
 });
 afterEach(cleanup);
-
-test("each widget shows its name, its version and author, or its error", () => {
-  render(<InstalledWidgets widgets={[countdown, broken]} />);
-  expect(screen.getByText("Widgets installés")).toBeTruthy();
-  expect(screen.getByText("Faits par d’autres que Berth. Un dossier par widget.")).toBeTruthy();
-  expect(screen.getByText("Compte à rebours")).toBeTruthy();
-  expect(lines()).toEqual(["1.0.0 · Camille", "widget.json n’est pas lisible."]);
-  expect(screen.getByText("widget.json n’est pas lisible.").classList).toContain("berth-error");
-});
-
-test("only the parts that exist are shown", () => {
-  render(
-    <InstalledWidgets
-      widgets={[bare({ id: "a", author: null }), bare({ id: "b", version: null }), bare({ id: "c", version: null, author: null })]}
-    />,
-  );
-  expect(lines()).toEqual(["1.0.0", "Camille"]);
-});
-
-test("the icon is the widget's, a box when it brings none", () => {
-  render(<InstalledWidgets widgets={[countdown, broken]} />);
-  const paths = [...document.querySelectorAll(".berth-xw-chip path")].map((el) => el.getAttribute("d"));
-  expect(paths).toEqual([countdown.icon, "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"]);
-});
-
-test("« Réglages » only for a widget with settings, and it goes to its section", () => {
-  render(
-    <div className="berth-set-body">
-      <InstalledWidgets widgets={[countdown, broken]} />
-      <section data-section="external:countdown">
-        <input aria-label="Titre" />
-      </section>
-    </div>,
-  );
-  const buttons = screen.getAllByRole("button", { name: /^Réglages/ });
-  expect(buttons).toHaveLength(1);
-  fireEvent.click(buttons[0] as HTMLElement);
-  expect(scrollIntoView.mock.instances[0]).toBe(document.querySelector("[data-section]"));
-  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Titre" }));
-});
 
 test("an empty group says so and keeps its two buttons", () => {
   render(<InstalledWidgets widgets={[]} />);
@@ -161,56 +122,16 @@ test("the version already there is not installed again", async () => {
   expect(callsTo("external_install")).toEqual([]);
 });
 
-test("a widget is uninstalled after a dialog that says what stays", async () => {
-  const tile = (id: number, kind: string) => ({ ...snapshot.tiles[0], id, kind }) as TileView;
-  const { rerender } = render(<InstalledWidgets widgets={[countdown]} tiles={[tile(1, "countdown")]} />);
-  await click("Désinstaller Compte à rebours");
-  const dialog = () => screen.getByRole("dialog", { name: "Désinstaller « Compte à rebours » ?" });
-  expect(dialog().textContent).toContain("Son dossier, ses réglages et ses données sont supprimés.");
-  expect(dialog().textContent).toContain("Sa tuile reste posée et affiche « Widget indisponible ».");
-  await click("Annuler");
-  expect(callsTo("external_uninstall")).toEqual([]);
-
-  rerender(<InstalledWidgets widgets={[countdown]} tiles={[tile(1, "countdown"), tile(2, "countdown"), tile(3, "clock")]} />);
-  let end: (value: unknown) => void = () => undefined;
-  answer("external_uninstall", () => new Promise((resolve) => (end = resolve)));
-  await click("Désinstaller Compte à rebours");
-  expect(dialog().textContent).toContain("Ses 2 tuiles restent posées et affichent « Widget indisponible ».");
-  button("Désinstaller").focus();
-  await click("Désinstaller");
-  expect(callsTo("external_uninstall")).toEqual([{ id: "countdown" }]);
-  expect(isDisabled("Désinstaller")).toBe(true);
-  expect(dialog().contains(document.activeElement)).toBe(true);
-  await act(async () => end(undefined));
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(status().textContent).toBe("« Compte à rebours » est désinstallé.");
-  // Its row is about to go.
-  expect(document.activeElement).toBe(button(PICK));
-});
-
 test("a refusal is said under the list", async () => {
   const line = "Un fichier de ce widget est utilisé par un autre programme.";
-  answer("external_uninstall", () => Promise.reject(line));
+  answer("external_pick", () => Promise.reject(line));
   render(<InstalledWidgets widgets={[countdown]} />);
-  await click("Désinstaller Compte à rebours");
-  await click("Désinstaller");
+  await click(PICK);
   expect(status().textContent).toBe(line);
   expect(status().classList).toContain("berth-error");
   answer("external_open_folder", () => Promise.reject(new Error("ipc")));
   await click("Ouvrir le dossier");
   expect(status().textContent).toBe("L’opération a échoué.");
-});
-
-test("a widget in error can be uninstalled, unless its folder has no widget's name", async () => {
-  render(<InstalledWidgets widgets={[{ ...broken, id: "mon-essai", name: "mon-essai" }, broken]} />);
-  expect(screen.getAllByRole("button", { name: /^Désinstaller/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Désinstaller mon-essai"]);
-});
-
-test("the tiles of Berth's own widget are not those of a folder with its name", async () => {
-  const clock = { ...broken, id: "clock", name: "clock" };
-  render(<InstalledWidgets widgets={[clock]} tiles={[{ ...snapshot.tiles[0], kind: "clock" } as TileView]} />);
-  await click("Désinstaller clock");
-  expect(screen.getByRole("dialog").textContent).not.toContain("Widget indisponible");
 });
 
 test("« Ouvrir le dossier » asks for it", async () => {
@@ -284,12 +205,7 @@ test("a replacement under way is not dropped by leaving the page", async () => {
   expect(callsTo("external_discard")).toEqual([]);
 });
 
-test("a dialog that takes the place of another takes the focus too", async () => {
-  const reason = "« photos.zip » ne contient pas de widget.json.";
-  const { rerender } = render(<InstalledWidgets widgets={[countdown]} />);
-  await click("Désinstaller Compte à rebours");
-  expect(document.activeElement).toBe(button("Annuler"));
-  answer("external_pick", () => Promise.resolve({ state: "invalid", file: "photos.zip", reason }));
-  await act(async () => rerender(<InstalledWidgets widgets={[countdown]} install={1} />));
-  expect(document.activeElement).toBe(button("Fermer"));
+test("it starts with what its caller has to say", () => {
+  render(<InstalledWidgets widgets={[]} said="« Compte à rebours » est désinstallé." />);
+  expect(status().textContent).toBe("« Compte à rebours » est désinstallé.");
 });

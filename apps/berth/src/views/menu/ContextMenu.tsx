@@ -45,7 +45,7 @@ export function ContextMenu({ tile, snapshot }: { tile: TileView; snapshot: Snap
   const duplicating = useRef(false);
   const manifest = manifestIn(snapshot, tile.kind);
   const { locked } = snapshot.settings;
-  // An installed widget's settings are a section of the Widgets page.
+  // An installed widget's settings are on its page, under Widgets.
   const external = externalIn(snapshot, tile.kind);
   const page = manifest?.settingsPage;
   const openSettings = external?.settings.length

@@ -4,7 +4,6 @@ import { intents } from "../../../lib/ipc";
 import type { MercedesSettingsView, SettingsView } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
 import { send } from "./send";
-import { WidgetSection } from "./WidgetSection";
 
 /** The message of a rejected sign-in: the French text Rust sent, or a generic one. */
 function messageOf(error: unknown): string {
@@ -153,17 +152,17 @@ function Account({
 }
 
 /**
- * The Mercedes section of the Widgets page: sign in to Mercedes me, or the account, the age of the last
+ * The settings of the Mercedes widget: sign in to Mercedes me, or the account, the age of the last
  * reading and the choice of car once signed in.
  * @param props - `settings` of the snapshot, `widget` (the raw `mercedes` widget data, for the reading's age) and
- * `target` when a widget menu asked for this section (its card is the one lit).
+ * `target` when a jump asked for these settings (their card is the one lit).
  */
 export function Mercedes({ settings, widget, target = false }: { settings: SettingsView; widget: unknown; target?: boolean }) {
   const mercedes = settings.mercedes;
   // A failed sign-out still signs out, so its message is shown above the sign-in form that replaces the account.
   const [signOutError, setSignOutError] = useState<string | null>(null);
   return (
-    <WidgetSection kind="mercedes" title="Mercedes" subtitle="La batterie et la charge de ta voiture, lues sur le service Mercedes me.">
+    <>
       <Group target={target}>
         {mercedes.session === "active" ? (
           <Account mercedes={mercedes} widget={widget} onSignOutError={setSignOutError} />
@@ -175,6 +174,6 @@ export function Mercedes({ settings, widget, target = false }: { settings: Setti
         Le mot de passe n'est pas gardé. Seule une clé de connexion reste, dans le Gestionnaire d'identifiants de Windows. Seul le préchauffage est
         envoyé à la voiture, quand tu cliques dessus.
       </p>
-    </WidgetSection>
+    </>
   );
 }

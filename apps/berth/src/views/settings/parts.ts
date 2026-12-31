@@ -1,7 +1,7 @@
 import type { SettingsPage } from "../../lib/ipc";
 import type { ExternalWidget } from "../../lib/snapshot";
 
-/** One entry of the part list: page, label, the 24 × 24 icon path, search keywords, and whether it is a widget's options (a section of the Widgets page: searchable, not a row of the list). */
+/** One entry of the part list: page, label, the 24 × 24 icon path, search keywords, and whether it is a widget's page (under Widgets: searchable, not a row of the list). */
 export interface Part {
   page: SettingsPage;
   label: string;
@@ -90,7 +90,7 @@ export function normalize(text: string): string {
 const wordsOf = (query: string) => normalize(query).split(/\s+/).filter(Boolean);
 
 /**
- * The installed widgets with a settings section whose name contains every word of `query`.
+ * The installed widgets with settings whose name contains every word of `query`.
  * @param query - What the user typed.
  * @param widgets - The snapshot's `external`.
  * @returns Their ids, in order; none for a blank query.

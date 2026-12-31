@@ -1,0 +1,237 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { ExternalWidget, SettingsView, Snapshot, TileView } from "../../../../lib/snapshot";
+import { callsTo, invoke, settingsWith, snapshot } from "../../testing";
+
+vi.mock("@tauri-apps/api/core", async () => {
+  const { invoke } = await import("../../testing");
+  return { invoke: (...args: unknown[]) => invoke(...args) };
+});
+
+import { Previews } from "../../preview/InstalledPreview";
+import { WidgetPage } from "./WidgetPage";
+
+const [countdown, broken] = snapshot.external as [ExternalWidget, ExternalWidget];
+const COUNTDOWN = "external:countdown";
+const tile = (id: number, kind: string, size = "1x1") => ({ ...snapshot.tiles[0], id, kind, size }) as TileView;
+const state = (changes: Partial<Snapshot> = {}, settings: Partial<SettingsView> = {}): Snapshot => ({
+  ...snapshot,
+  ...changes,
+  settings: settingsWith(settings),
+});
+const withWidget = (changes: Partial<ExternalWidget>) => state({ external: [{ ...countdown, ...changes }] });
+const onBack = vi.fn();
+const page = (kind: string, shown: Snapshot, lit = false) => (
+  <Previews>
+    <WidgetPage kind={kind} snapshot={shown} lit={lit} onBack={onBack} />
+  </Previews>
+);
+const draw = (kind: string, shown = state()) => render(page(kind, shown));
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const click = (name: string) => act(async () => void fireEvent.click(button(name)));
+const titles = () => screen.queryAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+/** The card under the heading `title`. */
+const part = (title: string) => screen.getByRole("region", { name: title });
+const answer = (name: string, reply: () => Promise<unknown>) =>
+  invoke.mockImplementation((asked: string) => (asked === name ? reply() : Promise.resolve(undefined)));
+
+beforeEach(() => {
+  onBack.mockClear();
+  invoke.mockReset();
+  invoke.mockImplementation(() => Promise.resolve(undefined));
+});
+afterEach(cleanup);
+
+test("the page says which widget it is, and goes back to the list", () => {
+  draw(COUNTDOWN);
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Compte à rebours");
+  expect(screen.getByText("Les jours qui restent avant une date.")).toBeTruthy();
+  expect(titles()).toEqual(["Affichage", "Réglages", "À propos de ce widget"]);
+  fireEvent.click(button("Widgets"));
+  expect(onBack).toHaveBeenCalledOnce();
+});
+
+test("one of Berth's widgets has no « À propos »", () => {
+  draw("clock");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Horloge");
+  expect(titles()).toEqual(["Affichage", "Réglages"]);
+  expect(screen.getByText("Ce widget n’a rien à régler.")).toBeTruthy();
+});
+
+const sizes = () => screen.getByRole("group", { name: "Taille de l’aperçu" });
+const pressed = () => [...sizes().querySelectorAll('[aria-pressed="true"]')].map((el) => el.textContent);
+
+test("the preview offers the widget's sizes, the first one chosen", () => {
+  const { container } = draw(COUNTDOWN);
+  expect([...sizes().children].map((el) => el.textContent)).toEqual(["1×1", "2×1"]);
+  expect(pressed()).toEqual(["1×1"]);
+  expect(screen.getByText("Aperçu")).toBeTruthy();
+  fireEvent.click(button("2×1"));
+  expect(pressed()).toEqual(["2×1"]);
+  expect((container.querySelector(".berth-tile") as HTMLElement).style.width).toBe("298px");
+});
+
+test("a widget with a range of sizes says so, and one that loses the chosen size goes back to the first", () => {
+  const range = (offered: ExternalWidget["sizes"]) => withWidget({ sizes: offered, sizeRange: { min: "1x1", max: "4x4" } });
+  const { rerender } = draw(COUNTDOWN, range(["1x1", "4x4"]));
+  expect(screen.getByText("Aperçu · de 1×1 à 4×4")).toBeTruthy();
+  fireEvent.click(button("4×4"));
+  rerender(page(COUNTDOWN, range(["2x1", "2x2"])));
+  expect(pressed()).toEqual(["2×1"]);
+});
+
+test("the preview is scaled down to 560 × 330, never up", () => {
+  const { container } = draw(COUNTDOWN, withWidget({ sizes: ["1x1", "4x1", "4x4"] }));
+  const zoom = () => Number((container.querySelector(".berth-wp-zoom") as HTMLElement).style.zoom);
+  expect(zoom()).toBe(1);
+  fireEvent.click(button("4×1"));
+  expect(zoom()).toBeCloseTo(560 / 610);
+  fireEvent.click(button("4×4"));
+  expect(zoom()).toBeCloseTo(330 / 642);
+});
+
+test("one of Berth's widgets shows what its tile would, out of reach, and asks for nothing", () => {
+  const { container } = draw("mercedes");
+  const preview = screen.getByRole("group", { name: "Aperçu de Mercedes" });
+  expect(preview.querySelector("[inert] .berth-tile")).not.toBeNull();
+  for (const el of preview.querySelectorAll("button")) fireEvent.click(el);
+  expect(invoke).not.toHaveBeenCalled();
+  expect(container.querySelector("iframe")).toBeNull();
+});
+
+test("« Dans la barre du haut » is for the widgets with a bar view, last in the bar when turned on", () => {
+  draw("clock", state({}, { barWidgets: ["aircraft"] }));
+  const bar = screen.queryByRole("switch", { name: "Dans la barre du haut" });
+  expect(bar).toBeNull();
+  cleanup();
+  const { rerender } = draw("music", state({}, { barWidgets: ["aircraft"] }));
+  fireEvent.click(screen.getByRole("switch", { name: "Dans la barre du haut" }));
+  rerender(page("music", state({}, { barWidgets: ["music", "aircraft"] })));
+  fireEvent.click(screen.getByRole("switch", { name: "Dans la barre du haut" }));
+  expect(callsTo("set_bar_widgets")).toEqual([{ kinds: ["aircraft", "music"] }, { kinds: ["aircraft"] }]);
+  cleanup();
+  draw(COUNTDOWN);
+  expect(screen.queryByRole("switch", { name: "Dans la barre du haut" })).toBeNull();
+});
+
+test("each tile has a chip that takes it away, and the focus stays on the page", async () => {
+  const { rerender } = draw(COUNTDOWN, state({ tiles: [tile(4, "countdown"), tile(5, "clock"), tile(6, "countdown", "2x1")] }));
+  expect([...part("Affichage").querySelectorAll("li")].map((el) => el.textContent)).toEqual(["1×1", "2×1"]);
+  await click("Retirer la tuile 2×1");
+  expect(callsTo("widget_remove")).toEqual([{ id: 6 }]);
+  expect(document.activeElement).toBe(button("Ajouter une tuile"));
+  rerender(page(COUNTDOWN, state({ tiles: [] })));
+  expect(part("Affichage").textContent).toContain("Aucune tuile");
+});
+
+test("a tile is added, and a full screen is said until it works", async () => {
+  draw("clock");
+  answer("widget_add", () => Promise.reject("noRoom"));
+  await click("Ajouter une tuile");
+  expect(callsTo("widget_add")).toEqual([{ kind: "clock" }]);
+  expect(screen.getByText("Pas de place libre sur cet écran.")).toBeTruthy();
+  answer("widget_add", () => Promise.resolve(7));
+  await click("Ajouter une tuile");
+  expect(screen.queryByText("Pas de place libre sur cet écran.")).toBeNull();
+});
+
+test("under a locked layout a tile stays, and one can still be added", async () => {
+  draw(COUNTDOWN, state({ tiles: [tile(4, "countdown")] }, { locked: true }));
+  expect(button("Retirer la tuile 1×1").getAttribute("aria-disabled")).toBe("true");
+  await click("Retirer la tuile 1×1");
+  expect(callsTo("widget_remove")).toEqual([]);
+  expect(screen.getByText("La disposition est verrouillée.")).toBeTruthy();
+  await click("Ajouter une tuile");
+  expect(callsTo("widget_add")).toEqual([{ kind: "countdown" }]);
+});
+
+test("each of Berth's widgets with options has its form, lit only when asked for", () => {
+  for (const [kind, label] of [
+    ["weather", "Rechercher une ville"],
+    ["aircraft", "Rayon"],
+    ["mercedes", "E-mail"],
+  ] as const) {
+    const { container } = draw(kind);
+    const found = screen.queryByLabelText(label) ?? screen.queryByPlaceholderText(label);
+    expect(part("Réglages").contains(found), kind).toBe(true);
+    expect(container.querySelector("[data-target]")).toBeNull();
+    cleanup();
+  }
+  const { container } = render(page("lol", state(), true));
+  expect(container.querySelector("[data-target]")?.contains(screen.getByRole("group", { name: "File classée" }))).toBe(true);
+});
+
+test("an installed widget draws the settings it declares; without any, says so", () => {
+  const { rerender } = draw(COUNTDOWN);
+  expect(part("Réglages").contains(screen.getByRole("textbox", { name: "Titre" }))).toBe(true);
+  rerender(page(COUNTDOWN, withWidget({ settings: [], note: null })));
+  expect(part("Réglages").textContent).toContain("Ce widget n’a rien à régler.");
+});
+
+test("« À propos » says what it may do, its version and its author", () => {
+  draw(COUNTDOWN);
+  const lines = () => [...part("À propos de ce widget").querySelectorAll(".berth-row-label, .berth-row-desc")].map((el) => el.textContent);
+  expect(lines()).toEqual(["Aucun accès", "Ni programme, ni Internet.", "Version 1.0.0", "Par Camille"]);
+  cleanup();
+  draw(COUNTDOWN, withWidget({ version: null }));
+  expect(lines()).toEqual(["Aucun accès", "Ni programme, ni Internet.", "Par Camille"]);
+  cleanup();
+  draw(COUNTDOWN, withWidget({ author: null, version: null }));
+  expect(lines()).toEqual(["Aucun accès", "Ni programme, ni Internet."]);
+  expect(button("Désinstaller")).toBeTruthy();
+});
+
+const dialog = () => screen.getByRole("dialog", { name: "Désinstaller « Compte à rebours » ?" });
+const inDialog = (name: string) =>
+  act(async () => void fireEvent.click([...dialog().querySelectorAll("button")].find((el) => el.textContent === name) as HTMLElement));
+
+test("a widget is uninstalled after a dialog that says what stays", async () => {
+  const { rerender } = draw(COUNTDOWN, state({ tiles: [tile(1, "countdown")] }));
+  await click("Désinstaller");
+  expect(dialog().textContent).toContain("Son dossier, ses réglages et ses données sont supprimés.");
+  expect(dialog().textContent).toContain("Sa tuile reste posée et affiche « Widget indisponible ».");
+  await inDialog("Annuler");
+  expect(callsTo("external_uninstall")).toEqual([]);
+
+  rerender(page(COUNTDOWN, state({ tiles: [tile(1, "countdown"), tile(2, "countdown"), tile(3, "clock")] })));
+  await click("Désinstaller");
+  expect(dialog().textContent).toContain("Ses 2 tuiles restent posées et affichent « Widget indisponible ».");
+  await inDialog("Désinstaller");
+  expect(callsTo("external_uninstall")).toEqual([{ id: "countdown" }]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a refusal to uninstall is said", async () => {
+  const line = "Un fichier de ce widget est utilisé par un autre programme.";
+  answer("external_uninstall", () => Promise.reject(line));
+  draw(COUNTDOWN);
+  await click("Désinstaller");
+  await inDialog("Désinstaller");
+  expect(part("À propos de ce widget").querySelector('[role="status"]')?.textContent).toBe(line);
+});
+
+test("a widget in error says why, and can only be uninstalled", async () => {
+  const essai = { ...broken, id: "mon-essai", name: "mon-essai" };
+  const { container } = draw("external:mon-essai", state({ external: [essai] }));
+  expect(screen.getByText("widget.json n’est pas lisible.").classList).toContain("berth-error");
+  expect(titles()).toEqual([]);
+  expect(container.querySelector(".berth-wp-stage")).toBeNull();
+  expect(screen.getAllByRole("button").map((el) => el.textContent)).toEqual(["Widgets", "Désinstaller"]);
+  cleanup();
+  // A folder whose name cannot be a widget's: Rust would refuse it.
+  draw("external:Brouillon");
+  expect(screen.queryByRole("button", { name: "Désinstaller" })).toBeNull();
+});
+
+test("a folder named as a widget of Berth is not that widget: no tile of it is counted", async () => {
+  draw("external:clock", state({ external: [{ ...broken, id: "clock", name: "clock" }], tiles: [tile(1, "clock")] }));
+  expect(screen.getByText("widget.json n’est pas lisible.")).toBeTruthy();
+  await click("Désinstaller");
+  expect(screen.getByRole("dialog").textContent).not.toContain("Widget indisponible");
+});
+
+test("a widget that is gone draws nothing", () => {
+  const { container } = draw("external:gone");
+  expect(container.querySelector("h1")).toBeNull();
+});

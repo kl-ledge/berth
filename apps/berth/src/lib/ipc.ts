@@ -26,7 +26,7 @@ export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "
 /** Why a place search failed: the request or its answer did not go through. */
 export type SearchError = "offline";
 
-/** What a settings page is asked for: an installed widget's section, or installing a widget (both on the Widgets page). */
+/** What a settings page is asked for: an installed widget's page, or installing a widget (on the Widgets page). */
 export type SettingsTarget = { external: WidgetKind } | "install";
 
 /**
@@ -274,6 +274,8 @@ export const intents = {
   externalHover: (id: number, over: boolean) => invoke<void>("external_hover", { id, over }),
   /** Ends the process of the stuck view of tile `id`, whose frame must still be in the page; resolves once it is gone, or could not be ended. */
   externalStop: (id: number) => invoke<void>("external_stop", { id }),
+  /** Adds a tile of `kind` at its smallest size on the screen of the settings window; resolves to its id, or rejects with a {@link Refusal}: `noRoom` when that screen is full. */
+  addWidget: (kind: WidgetKind) => invoke<number>("widget_add", { kind }),
   /** Ends the process of the stuck view that previews `widget` in the settings, whose frame must still be in the page; resolves once it is gone, or could not be ended. */
   externalStopPreview: (widget: WidgetKind) => invoke<void>("external_stop_preview", { widget }),
   /** Sets the setting `key` of the external widget `widget`; rejects with a {@link Refusal}. */
