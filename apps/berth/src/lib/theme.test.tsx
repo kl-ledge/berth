@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { applyTheme, bootTheme, initialTheme, useRootTheme } from "./theme";
+import { applyTheme, bootTheme, initialTheme, useRootTheme, useWornTheme } from "./theme";
 import type { ThemeChoice } from "./snapshot";
 
 type Listener = () => void;
@@ -135,4 +135,17 @@ test("a window booted under Auto keeps a theme forced later when Windows' theme 
   act(() => media.set(true));
   expect(theme()).toBe("dark");
   expect(media.listeners.size).toBe(0);
+});
+
+test("useWornTheme gives the theme the root wears under Auto, and follows it", async () => {
+  const media = mockMedia(true);
+  function Preview() {
+    useRootTheme("auto");
+    return <i data-theme={useWornTheme()} />;
+  }
+  const { container } = render(<Preview />);
+  const worn = () => (container.firstElementChild as HTMLElement).dataset.theme;
+  expect(worn()).toBe("light");
+  await act(async () => media.set(false));
+  expect(worn()).toBe("dark");
 });

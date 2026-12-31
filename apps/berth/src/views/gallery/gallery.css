@@ -1,5 +1,6 @@
 /*
- * The widget gallery (spec lot C « La galerie », mockup motion-menus/Main.dc.html:148-160).
+ * The widget gallery (docs/mockups/berth-transparence.html, « Galerie B »): the search and the
+ * list on the left, the chosen widget on the right.
  * The card also carries `.berth-panel`: lot A's popup rules (motion.css) give its entrance,
  * exit and the glass switch, and berth.css its glass fill and drop shadow. The card
  * fills its window, which Rust sizes, but for 8 px on each side and 28 px below for the shadow;
@@ -12,10 +13,10 @@
   box-sizing: border-box;
   width: calc(100vw - 16px);
   height: calc(100vh - 28px);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 18px;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
   border-radius: 18px;
   background: var(--at-card);
   border: 1px solid var(--at-line2);
@@ -30,99 +31,310 @@
   border-radius: var(--glass-radius, 8px);
 }
 
-.berth-gallery-head {
+.berth-gallery-side {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--at-line);
+  background: color-mix(in oklab, var(--at-ink) 4%, transparent);
 }
 
-.berth-gallery-head h2 {
+.berth-gallery-side h2 {
   margin: 0;
+  padding: 18px 18px 10px;
   font-size: 14px;
   font-weight: 600;
 }
 
-.berth-gallery-head span {
-  font-size: 12px;
+.berth-gallery-search {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 32px;
+  margin: 0 14px 8px;
+  padding: 0 10px;
+  border: 1px solid var(--at-line2);
+  border-radius: 8px;
+  background: var(--at-field);
+  color: var(--at-ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.berth-gallery-search::placeholder {
   color: var(--at-ink2);
 }
 
-.berth-gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  /* Any number of widgets may be installed: past the window's height it scrolls. */
+.berth-gallery-search:focus-visible,
+.berth-gallery button:focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: -1px;
+}
+
+/* The only part that scrolls: any number of widgets may be installed. */
+.berth-gallery-scroll {
   flex: 1;
   min-height: 0;
-  /* Rows as tall as their cards: a definite height would squeeze them to `min-height`. */
-  grid-auto-rows: max-content;
-  align-content: start;
   overflow-y: auto;
+  padding: 2px 8px 8px;
+  scroll-padding-block: 2px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--at-line3) transparent;
 }
 
-.berth-gallery-card {
+.berth-gallery-row {
   box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-height: 136px;
-  padding: 12px;
-  border-radius: 14px;
-  background: var(--at-pane);
-  border: 1px solid var(--at-line);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--at-ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: default;
 }
 
-.berth-gallery-name {
-  margin: 0;
-  font-size: 13px;
+.berth-gallery-row:hover {
+  background: color-mix(in oklab, var(--at-ink) 6%, transparent);
+}
+
+.berth-gallery-row[aria-selected="true"] {
+  background: var(--at-wash);
   font-weight: 600;
 }
 
-.berth-gallery-text {
-  flex: 1;
-  font-size: 12px;
-}
-
-.berth-gallery-name,
-.berth-gallery-desc {
-  overflow-wrap: anywhere;
-}
-
-.berth-gallery-desc {
-  margin: 0;
+.berth-gallery-row svg,
+.berth-gallery-named svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   color: var(--at-ink2);
 }
 
+.berth-gallery-row[aria-selected="true"] svg {
+  color: var(--at-coral);
+}
+
+.berth-gallery-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.berth-gallery-placed {
+  flex: none;
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--at-ink2);
+}
+
+.berth-gallery-none {
+  margin: 0;
+  padding: 10px;
+  color: var(--at-ink2);
+}
+
+.berth-gallery-none:empty {
+  display: none;
+}
+
+.berth-gallery-foot {
+  flex: none;
+  padding: 8px;
+  border-top: 1px solid var(--at-line);
+}
+
+.berth-gallery-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The desktop behind the tile. It takes the height the information leaves, so it gives way first. */
+.berth-gallery-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--at-bench);
+  /* The tile is the desktop's, not this window's: berth.css would give it the glass fill and
+     corner of a translucent root. To remove with that rule (transparency plan). */
+  --translucent-fill: var(--at-card);
+  --glass-radius: 20px;
+}
+
+.berth-gallery-wall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.berth-gallery-tile {
+  position: relative;
+}
+
+/* An installed widget, by its icon and name. */
+.berth-gallery-named {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  text-align: center;
+}
+
+.berth-gallery-named svg {
+  width: 32px;
+  height: 32px;
+  color: var(--at-ink);
+}
+
+.berth-gallery-named span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.berth-gallery-info {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px 20px;
+  border-top: 1px solid var(--at-line);
+}
+
+.berth-gallery-info h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Two lines are kept, so that the stage keeps its height from one widget to the next. An
+   installed widget's texts have no limit: they are cut, so that the buttons stay in the card. */
+.berth-gallery-about {
+  min-height: 36px;
+  line-height: 18px;
+  color: var(--at-ink2);
+}
+
+.berth-gallery-about p {
+  margin: 0;
+}
+
+.berth-gallery-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.berth-gallery-info h3,
+.berth-gallery-author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.berth-gallery-acts {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.berth-gallery-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--at-raise);
+}
+
+.berth-gallery-sizes button {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--at-ink2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 28px;
+  cursor: default;
+}
+
+.berth-gallery-sizes button:hover {
+  color: var(--at-ink);
+}
+
+.berth-gallery-sizes button[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--at-coral) 18%, transparent);
+  color: var(--at-coral);
+  font-weight: 500;
+}
+
 .berth-gallery-no-room {
-  display: block;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  text-align: right;
   color: var(--at-coral);
 }
 
 .berth-gallery-add {
-  height: 30px;
+  flex: none;
+  height: 34px;
+  padding: 0 22px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--at-coral);
   color: var(--at-coral-ink);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
-/* « Un autre widget »: not one of the widgets. */
-.berth-gallery-more {
-  border-style: dashed;
-  background: none;
-}
-
-.berth-gallery-more .berth-gallery-add {
-  background: var(--at-raise);
-  color: var(--at-ink);
-}
-
-.berth-gallery-add:focus-visible {
-  outline: 2px solid var(--at-ink);
+/* Inside the button the accent would not show on itself. */
+.berth-gallery .berth-gallery-add:focus-visible {
+  outline-color: var(--at-ink);
   outline-offset: 2px;
+}
+
+/* A widget just chosen settles on the stage; under the other levels it is there at once. */
+@keyframes berth-gallery-settle {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+[data-motion="full"] .berth-gallery-tile {
+  animation: berth-gallery-settle 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* Full: the gallery rises from the dock in 260 ms (spec: --dur-rise; lot A's rise uses
