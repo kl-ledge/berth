@@ -17,8 +17,9 @@ use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, HICON, ICONINFO};
 const ICON_MAX_PX: i32 = 256;
 
 /// A shell bitmap larger than this on a side is left out: the dock asks for 128 px with
-/// `SIIGBF_BIGGERSIZEOK`, so the shell may hand over a larger image.
-const BITMAP_MAX_PX: i32 = 1024;
+/// `SIIGBF_BIGGERSIZEOK`, so the shell may hand over a larger image; the desktop picture is
+/// asked for at this very size.
+pub(crate) const BITMAP_MAX_PX: i32 = 1024;
 
 /// Encodes straight-alpha RGBA pixels, `width` × `height`, row after row from the top, as
 /// PNG. `None` when `rgba` does not hold exactly that many pixels or WIC fails.

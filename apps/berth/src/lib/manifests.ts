@@ -1,4 +1,4 @@
-import { manifestFor, registry, widgetSizeOf, type MenuEntry, type WidgetManifest } from "@berth/widgets";
+import { cellsOf, manifestFor, registry, widgetSizeOf, type MenuEntry, type TileSize, type WidgetManifest } from "@berth/widgets";
 import type { ExternalSetting, ExternalWidget, Snapshot, WidgetKind } from "./snapshot";
 
 /** The icon of a widget that brings none: a box (docs/mockups/berth-external-widgets.html). */
@@ -84,4 +84,20 @@ export function manifestIn(snapshot: Pick<Snapshot, "external">, kind: WidgetKin
 export function manifestsOf(snapshot: Snapshot): WidgetManifest[] {
   const installed = snapshot.external.filter((widget) => widget.error === null && !manifestFor(widget.id));
   return [...registry, ...installed.map(manifestOf)];
+}
+
+/**
+ * The sizes a new tile of a widget may take, smallest first, as the size pill offers them. An
+ * installed widget's are its own: its manifest only names the closest of the three drawn ones.
+ * @param snapshot - The state, which lists the installed widgets.
+ * @param manifest - The widget's manifest.
+ * @returns The sizes, in cells.
+ */
+export function sizesOf(snapshot: Pick<Snapshot, "external">, manifest: WidgetManifest): TileSize[] {
+  const external = externalIn(snapshot, manifest.kind);
+  if (external) return external.sizes;
+  return manifest.sizes.map((size) => {
+    const { cols, rows } = cellsOf(size);
+    return `${cols}x${rows}` as const;
+  });
 }

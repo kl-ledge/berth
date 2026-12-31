@@ -354,8 +354,8 @@ export const intents = {
    * `"unknownInstance"` for a tile that is not shown.
    */
   openWidgetGallery: (at?: GalleryAt) => invoke<void>("open_widget_gallery", at ? { at } : {}),
-  /** Fits the gallery window to `card` above the dock and shows it, once the view has drawn opening `count`. */
-  showGallery: (count: number, card: CardSize) => invoke<void>("show_gallery", { count, card }),
+  /** Shows the gallery window above the dock, once the view has drawn opening `count`. */
+  showGallery: (count: number) => invoke<void>("show_gallery", { count }),
   /** Closes the gallery, handing the foreground back to the window that had it. */
   closeGallery: () => invoke<void>("close_gallery"),
   /** The pointer entered (`over`) or left tile `id`: its size pill shows 300 ms after an entry, and hides 250 ms after the pointer left the tile and the pill. */
@@ -371,11 +371,13 @@ export const intents = {
   /** The handle of tile `id` was pressed: Rust follows the pointer and, on release, gives the tile the size shown if it can take it. */
   resizeGrab: (id: number) => invoke<void>("widget_resize_grab", { id }),
   /**
-   * Adds a widget of `kind` at its smallest size on the gallery's screen, flying from `card` (its card in
+   * Adds a widget of `kind` at `size` on the gallery's screen, flying from `card` (its place in
    * the gallery); the gallery then closes. Rejects with {@link Refusal} `"noRoom"` when the
-   * screen is full, and the gallery stays.
+   * screen is full, `"badValue"` when the widget does not allow `size`, and the gallery stays.
    */
-  galleryAdd: (kind: WidgetKind, card: CardRect) => invoke<number>("gallery_add", { kind, card }),
+  galleryAdd: (kind: WidgetKind, size: TileSize, card: CardRect) => invoke<number>("gallery_add", { kind, size, card }),
+  /** The desktop picture of the gallery's screen as a PNG data URL; `null` when there is none to read. */
+  galleryWallpaper: () => invoke<string | null>("gallery_wallpaper"),
   /**
    * Opens the panel window on `target` under the bar of `monitor`, its card's left edge
    * `anchorX` logical px from the bar's left edge (the strip's zoom included, as

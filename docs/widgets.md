@@ -16,7 +16,7 @@ pnpm new-widget world-clock            # a widget with no data of its own
 pnpm new-widget world-clock --source   # the same, plus a Rust source
 ```
 
-The command refuses an invalid or taken id, creates `packages/widgets/src/world-clock/` (manifest, component, a render test for every declared size), and adds one line to `packages/widgets/src/registry.ts`. With `--source` it also creates `sources/world_clock.rs` and registers it in `sources/mod.rs`. Then fill in the French `name` and `description` in the manifest and build the component.
+The command refuses an invalid or taken id, creates `packages/widgets/src/world-clock/` (manifest, component, a render test for every declared size; with a source, a sample to fill in), and adds one line to `packages/widgets/src/registry.ts`. With `--source` it also creates `sources/world_clock.rs` and registers it in `sources/mod.rs`. Then fill in the French `name` and `description` in the manifest and build the component.
 
 ## Anatomy
 
@@ -24,6 +24,7 @@ The command refuses an invalid or taken id, creates `packages/widgets/src/world-
 packages/widgets/src/<id>/
   manifest.ts      the WidgetManifest
   <Name>.tsx       the component
+  sample.ts        made-up data for the gallery's preview, when the widget has data
   <Name>.test.tsx  render tests
 ```
 
@@ -40,6 +41,7 @@ The manifest (`WidgetManifest<D>` in `src/types.ts`):
 | `sizes` | A non-empty subset of `small`, `wide`, `large`. Berth offers only these sizes everywhere. |
 | `select(snapshot)` | Picks the data your component renders from the snapshot. |
 | `parse(raw)` | Optional. Validates the raw JSON of your entry of `snapshot.widgets`; returns `null` when it does not fit. |
+| `sample(now)` | Required for Berth's own widgets (`src/samples.test.tsx`). Made-up data for the gallery's preview, as `select` would give it: it fills every size, names no real person, holds no address, and is the same for the same `now`, from which its times count back. The preview starts no source and sends no action. `() => null` for a widget without data. |
 | `Component` | A React component taking `{ size, data, now }`. |
 | `Bar` | Optional. A one-line view for the middle of the top bar (24 px high), taking `{ data, now }` from the same `select`. Only widgets with a `Bar` are offered on the « Barre du haut » settings page. Frame it with `BarItem` (`src/BarItem.tsx`) and cut long text with `BarText`. A source keeps running while its widget is in the bar, tile or not (`Core::wants`). |
 | `barHidden(data)` | Optional. `true` when the bar view has nothing to show: the bar leaves the widget out, separator included (music without a media session). |
@@ -59,6 +61,7 @@ export const clockManifest: WidgetManifest<null> = {
   description: "L’heure à aiguilles ; en large et en grand, l’heure en chiffres et la date.",
   sizes: ["small", "wide", "large"],
   select: () => null,
+  sample: () => null,
   Component: Clock,
 };
 ```
@@ -128,7 +131,7 @@ A widget in the top bar has no tile, so `send` is refused there. Its entries in 
 
 ## Rules
 
-- A tile may be drawn without its card, straight on the wallpaper (« Sans fond », ADR 0021). Take every colour from the `--at-*` tokens, and give these elements their class, which only that look reads (`apps/berth/src/styles/bare.css`): `berth-inset` on a filled card inside the tile, `berth-track` on a gauge's track, `berth-filled` on a control filled with the accent, `berth-backdrop` on a picture under the whole tile.
+- A tile fades with its transparency, down to no card at all, straight on the wallpaper (« Sans fond », ADR 0024), in both themes. Take every colour from the `--at-*` tokens, and give these elements their class, which `fade.css` and `bare.css` (`apps/berth/src/styles/`) read: `berth-inset` on a filled card inside the tile, `berth-track` on a gauge's track, `berth-filled` on a control filled with the accent, `berth-backdrop` on a picture under the whole tile.
 - No network and no Tauri in the widgets package: nothing under `packages/widgets/src` imports `@tauri-apps/*` or calls `fetch`. Anything that talks to the system or the network lives in a Rust source.
 - Time comes from `now`, not from `Date.now()` on a timer of your own.
 - Every clickable element is a real `<button>`: Berth never turns those into a tile drag.
@@ -143,7 +146,7 @@ A widget in the top bar has no tile, so `send` is refused there. Its entries in 
 pnpm --filter @berth/widgets test
 ```
 
-`src/registry.test.tsx` runs a contract check over every registered widget: valid unique id, valid `sizes`, and a render in every declared size with `data = select(fixture)`. The fixture has no widget data, so a widget with data must render its empty state without throwing. Add your own tests for each state (loading, normal, error).
+`src/registry.test.tsx` runs a contract check over every registered widget: valid unique id, valid `sizes`, and a render in every declared size with `data = select(fixture)`. The fixture has no widget data, so a widget with data must render its empty state without throwing. `src/samples.test.tsx` renders each widget's `sample` in every declared size: no empty or loading text, no action but `image`. Add your own tests for each state (loading, normal, error).
 
 To see the real render, build the app and use `node tools/render/shot.cjs <outDir> [dark|light] [pct] [kind] [state]` (it needs Playwright, see `tools/render`). The script injects `snapshot.widgets` for the aircraft widget (states `ready`, `empty`, `unset`, `loading`, `unavailable`), the system widget (`ready`, `loading`) and the League widget (`profile`, `apex`, `unset`; fake data, champions as initials since `image` answers `null`), the Mercedes widget and the Ledge widget (`waiting`, `calm`, `long`, `one`, `crowd`, `resting`, `empty`, `offline`, `absent`; fake sessions from `tools/render/ledge.cjs`, "4 min" and "12 min" counted from the tools' fixed clock; `bar.cjs` draws it in the top bar and its menu); any other widget with data is rendered in its empty state. Add your own states the same way.
 

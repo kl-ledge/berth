@@ -10,7 +10,7 @@ Public interface (`src/index.ts`):
 
 - `registry`, `manifestFor(kind)`: the list of widget manifests and the lookup by kind.
 - `Tile`, `tileDimensions`, `CELL_W`, `CELL_H`, `GUTTER`: the card every widget is drawn on and the grid metrics.
-- `WidgetManifest`, `WidgetProps`: the types a widget implements.
+- `WidgetManifest`, `WidgetProps`: the types a widget implements. `sample(now)` (each widget's `sample.ts`) gives the made-up data the gallery's preview shows; `samples.test.tsx` renders it at every size. `SAMPLE_COVER` is the cover of the music sample, which the preview's `mediaArt` answers.
 - `WidgetActionsContext`, `WidgetActions`, `MediaCommand` (`"playPause" | "next" | "previous"`): the app actions a widget may call (no-op without a provider); `send(name, payload)` reaches the widget's own Rust source.
 - `SkyIcon`, `SKY_LABEL`: the weather pictogram of a `Sky` and its French label.
 - `isoWeek(date)`: the ISO 8601 week number of a local date, shared with the bar's clock panel.

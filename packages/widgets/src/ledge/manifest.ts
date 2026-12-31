@@ -2,6 +2,7 @@ import type { WidgetManifest } from "../types";
 import { Ledge } from "./Ledge";
 import { ledgeBarMenu, LedgeBar } from "./LedgeBar";
 import { parseLedge, type LedgeData } from "./parse";
+import { ledgeSample } from "./sample";
 
 /** The Ledge widget: the agent sessions Ledge knows, from the `ledge` source. */
 export const ledgeManifest: WidgetManifest<LedgeData | null> = {
@@ -13,6 +14,7 @@ export const ledgeManifest: WidgetManifest<LedgeData | null> = {
   source: () => "Daemon Ledge (WSL)",
   select: (snapshot) => parseLedge(snapshot.widgets.ledge),
   parse: parseLedge,
+  sample: ledgeSample,
   Component: Ledge,
   Bar: LedgeBar,
   barHint: "Sessions d'agents",
