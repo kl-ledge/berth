@@ -692,7 +692,10 @@ fn a_program_elsewhere_or_that_hides_its_name_is_refused() {
 #[test]
 fn only_python_tells_by_a_code_that_it_is_missing() {
     let missing = "Python n’est pas installé sur ce PC.";
-    assert_eq!(Launcher::Python.missing(9009), Some(missing));
+    // The shell and the Store's stand-in, then `py.exe` with no Python it can start.
+    for code in [9009, 103, 112] {
+        assert_eq!(Launcher::Python.missing(code), Some(missing), "{code}");
+    }
     assert_eq!(Launcher::Python.missing(1), None);
     for launcher in [Launcher::Direct, Launcher::PowerShell, Launcher::Node] {
         assert_eq!(launcher.missing(9009), None);
