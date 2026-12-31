@@ -51,7 +51,6 @@ test("a render reaches the view with the state, the tokens and the bare mark", a
   const [tile, props] = render.mock.calls[0];
   expect(tile).toBe(document.getElementById("tile"));
   expect(props).toEqual({ ...place, now, settings: { titre: "Ski" }, data: null, send: expect.any(Function) });
-  await expect(props.send("x")).rejects.toThrow("Ce widget n’a pas de programme.");
   expect(document.documentElement.style.getPropertyValue("--at-ink")).toBe("#fff");
   expect(document.documentElement.hasAttribute("data-bare")).toBe(true);
   receive({ ...state, bare: false });
@@ -141,4 +140,32 @@ test("presses outside a button, right clicks and the pointer are handed over", (
   document.documentElement.dispatchEvent(new Event("pointerenter"));
   document.documentElement.dispatchEvent(new Event("pointerleave"));
   expect(sent("hover").map((message) => message.over)).toEqual([true, false]);
+});
+
+test("send asks the tile under a number, and settles with the answer that carries it", async () => {
+  start();
+  receive(state);
+  await vi.waitFor(() => expect(render).toHaveBeenCalled());
+  const { send } = render.mock.calls[0][1];
+  const [first, second] = [send("image", { id: 4 }), send("vider")];
+  expect(sent("send")).toEqual([
+    { type: "send", n: 1, name: "image", payload: { id: 4 } },
+    { type: "send", n: 2, name: "vider", payload: undefined },
+  ]);
+  receive({ type: "reply", n: 2, error: "Refusé." });
+  receive({ type: "reply", n: 1, result: "ok" }, null);
+  receive({ type: "reply", n: 1, result: "png" });
+  receive({ type: "reply", n: 1, result: "late" });
+  await expect(first).resolves.toBe("png");
+  await expect(second).rejects.toThrow("Refusé.");
+});
+
+test("a payload that cannot be sent rejects", async () => {
+  start();
+  receive(state);
+  await vi.waitFor(() => expect(render).toHaveBeenCalled());
+  posted.mockImplementationOnce(() => {
+    throw new Error("could not be cloned");
+  });
+  await expect(render.mock.calls[0][1].send("x", () => undefined)).rejects.toThrow("could not be cloned");
 });

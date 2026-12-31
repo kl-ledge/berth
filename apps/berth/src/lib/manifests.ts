@@ -1,3 +1,4 @@
+import { plainName } from "./plainName";
 import { cellsOf, manifestFor, registry, widgetSizeOf, type MenuEntry, type TileSize, type WidgetManifest } from "@berth/widgets";
 import type { ExternalSetting, ExternalWidget, Snapshot, WidgetKind } from "./snapshot";
 
@@ -42,10 +43,10 @@ function menuEntry(widget: ExternalWidget, setting: ExternalSetting): MenuEntry[
 function manifestOf(widget: ExternalWidget): WidgetManifest {
   return {
     kind: widget.id,
-    name: widget.name,
+    name: plainName(widget.name),
     description: widget.description,
     glyph: widget.icon ?? BOX,
-    source: () => (widget.author ? `Par ${widget.author}` : "Widget installé"),
+    source: () => (widget.author ? `Par ${plainName(widget.author)}` : "Widget installé"),
     // Its tile is drawn at its exact size: these only tell the manifest's readers which named sizes fit.
     sizes: [...new Set(widget.sizes.map(widgetSizeOf))],
     menu: () => widget.settings.flatMap((setting) => menuEntry(widget, setting)),

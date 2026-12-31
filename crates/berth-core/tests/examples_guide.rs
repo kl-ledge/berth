@@ -41,3 +41,29 @@ fn one_of_them_uses_every_field_of_format_3() {
     };
     assert!(manifests().iter().any(full));
 }
+
+#[test]
+fn one_of_them_runs_a_program() {
+    assert!(manifests()
+        .iter()
+        .any(|manifest| manifest.program.is_some()));
+}
+
+/// Whoever copies an example from the guide gets the one that was tried.
+#[test]
+fn the_examples_are_written_out_as_their_files_are() {
+    let examples = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/widgets");
+    for name in [
+        "compte-a-rebours/widget.json",
+        "compte-a-rebours/view.js",
+        "disque/widget.json",
+        "disque/disque.ps1",
+        "disque/view.js",
+    ] {
+        let file = std::fs::read_to_string(format!("{examples}/{name}")).unwrap();
+        // Git may have written the files with Windows' line ends, the guide too.
+        let [file, guide] = [&file, GUIDE].map(|text| text.replace("\r\n", "\n"));
+        let block = format!("\n{}\n```", file.trim());
+        assert!(guide.contains(&block), "{name} is not as in the guide");
+    }
+}

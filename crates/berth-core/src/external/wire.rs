@@ -3,10 +3,14 @@
 //! What a program writes is not trusted: every line has a largest size, and one that is not
 //! understood is told by its size alone, since it may hold a secret.
 
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::Values;
+use super::live::InfoLine;
+use super::secret::{BadSecret, Secret, Secrets, Typed};
+use super::{ChoiceOption, Values};
 
 /// Longest line, a reply's, in bytes.
 const MAX_LINE: usize = 4 * 1024 * 1024;
@@ -50,11 +54,22 @@ impl<T> std::fmt::Debug for Unlogged<T> {
 }
 
 /// What a program says.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub enum FromProgram {
     /// What its views show from now on.
     Data(Unlogged<Value>),
-    /// The answer to an action.
+    /// Lists for the choices of its settings, by name.
+    Options(Unlogged<BTreeMap<String, Vec<ChoiceOption>>>),
+    /// Lines for its settings page, by name.
+    Info(Unlogged<BTreeMap<String, InfoLine>>),
+    /// Another secret for an account.
+    Secret {
+        /// The account's setting.
+        setting: String,
+        /// The new one; `None` when the service no longer takes the former.
+        value: Result<Option<Secret>, BadSecret>,
+    },
+    /// The answer to an action or a sign-in.
     Reply {
         /// The action's number.
         id: u64,
@@ -64,7 +79,7 @@ pub enum FromProgram {
 }
 
 /// A line of a program's output.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub enum Line {
     /// One that was understood.
     Message(FromProgram),
@@ -137,6 +152,16 @@ enum Written {
     Data {
         data: Value,
     },
+    Options {
+        values: BTreeMap<String, Vec<ChoiceOption>>,
+    },
+    Info {
+        values: BTreeMap<String, InfoLine>,
+    },
+    Secret {
+        setting: String,
+        value: Value,
+    },
     Reply {
         id: u64,
         #[serde(default)]
@@ -165,6 +190,22 @@ fn parse(text: &[u8]) -> Option<FromProgram> {
     let bytes = text.len();
     match serde_json::from_slice(text).ok()? {
         Written::Data { data } => Some(FromProgram::Data(Unlogged { inner: data, bytes })),
+        Written::Options { values } => Some(FromProgram::Options(Unlogged {
+            inner: values,
+            bytes,
+        })),
+        Written::Info { values } => Some(FromProgram::Info(Unlogged {
+            inner: values,
+            bytes,
+        })),
+        Written::Secret { setting, value } => {
+            let value = match value {
+                Value::Null => Ok(None),
+                Value::String(text) => Secret::new(text).map(Some),
+                _ => return None,
+            };
+            Some(FromProgram::Secret { setting, value })
+        }
         Written::Reply { id, result, error } => Some(FromProgram::Reply {
             id,
             result: match error {
@@ -178,14 +219,35 @@ fn parse(text: &[u8]) -> Option<FromProgram> {
     }
 }
 
-/// The first line a program reads: its settings, and the folder it may keep files in.
-pub fn start(settings: &Values, data_dir: &str) -> Unlogged<String> {
-    line(&json!({ "type": "start", "settings": settings, "dataDir": data_dir }))
+/// The first line a program reads: its settings, its secrets, and the folder it may keep
+/// files in.
+pub fn start(settings: &Values, secrets: &Secrets, data_dir: &str) -> Unlogged<String> {
+    let secrets = exposed(secrets);
+    line(&json!({ "type": "start", "settings": settings, "secrets": secrets, "dataDir": data_dir }))
 }
 
-/// Tells a program that its settings changed.
-pub fn settings(settings: &Values) -> Unlogged<String> {
-    line(&json!({ "type": "settings", "settings": settings }))
+/// Tells a program that its settings or its secrets changed.
+pub fn settings(settings: &Values, secrets: &Secrets) -> Unlogged<String> {
+    line(&json!({ "type": "settings", "settings": settings, "secrets": exposed(secrets) }))
+}
+
+fn exposed(secrets: &Secrets) -> BTreeMap<&str, &str> {
+    let secrets = secrets.iter();
+    secrets
+        .map(|(id, one)| (id.as_str(), one.expose()))
+        .collect()
+}
+
+/// Asks a program to sign in to the account `setting` with what the person typed. It replies
+/// with the same `id`.
+pub fn sign_in(id: u64, setting: &str, typed: &Typed) -> Unlogged<String> {
+    let fields: BTreeMap<_, _> = typed.expose().map(|(f, text)| (f.name(), text)).collect();
+    line(&json!({ "type": "signIn", "id": id, "setting": setting, "fields": fields }))
+}
+
+/// Tells a program that the person signed out of the account `setting`.
+pub fn sign_out(setting: &str) -> Unlogged<String> {
+    line(&json!({ "type": "signOut", "setting": setting }))
 }
 
 /// Whether a tile may ask for the action `name` with this `payload`.

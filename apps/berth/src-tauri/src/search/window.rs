@@ -51,6 +51,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     );
     let url = WebviewUrl::App(url.into());
     let window = WebviewWindowBuilder::new(app, SEARCH_LABEL, url)
+        .general_autofill_enabled(false)
         .title("Berth")
         .transparent(true)
         .decorations(false)

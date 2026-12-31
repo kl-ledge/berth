@@ -50,7 +50,7 @@ mod whats_new;
 mod whats_new_tests;
 mod windows;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 
@@ -181,6 +181,9 @@ pub struct Core {
     external_states: BTreeMap<WidgetKind, State>,
     /// The lines the widgets gave the bar; not stored.
     external_bars: BTreeMap<WidgetKind, external_bar::Kept>,
+    /// The secrets and accounts that Windows keeps for each widget, by setting id: only that
+    /// they are there. Not stored.
+    external_filled: BTreeMap<WidgetKind, BTreeSet<String>>,
     /// The notes files that ship with the app, as the app listed them.
     releases: Vec<Release>,
     /// The « Quoi de neuf » window waiting to open; cleared when it closes.
@@ -238,6 +241,7 @@ impl Core {
             external: Vec::new(),
             external_states: BTreeMap::new(),
             external_bars: BTreeMap::new(),
+            external_filled: BTreeMap::new(),
             releases: Vec::new(),
             whats_new_pending: None,
         };

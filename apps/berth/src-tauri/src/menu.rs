@@ -81,6 +81,7 @@ fn resend(app: &AppHandle, target: &MenuTarget) {
 fn create(app: &AppHandle, target: &MenuTarget) -> tauri::Result<WebviewWindow> {
     let url = WebviewUrl::App(url(target, crate::surface::bench_theme()).into());
     let window = WebviewWindowBuilder::new(app, MENU_LABEL, url)
+        .general_autofill_enabled(false)
         .title("Berth")
         .transparent(true)
         .decorations(false)

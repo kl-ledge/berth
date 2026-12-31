@@ -20,6 +20,8 @@ export interface ShowMessage {
   size: TileSize;
   /** The current time. */
   now: Date;
+  /** The last data of the widget's program; `null` for none. */
+  data: unknown;
   /** Where the view is in its life, which the settings page alone decides. */
   phase: FrameLife["phase"];
   /** The look of the settings page. */
@@ -51,12 +53,12 @@ function isRoot(value: unknown): value is HostRoot {
  */
 export function parseHostMessage(data: unknown): HostMessage | null {
   if (!isRecord(data)) return null;
-  const { type, event, widget, size, now, phase, root } = data;
+  const { type, event, widget, size, now, phase, root, data: live = null } = data;
   if (type === "hello") return { type };
   if (type === "life") {
     const told = TOLD.find((name) => name === event);
     return told ? { type, event: told } : null;
   }
   if (type !== "show" || !isExternalWidget(widget) || !isTileSize(size) || !(now instanceof Date)) return null;
-  return PHASES.includes(phase) && isRoot(root) ? { type, widget, size, now, phase: phase as FrameLife["phase"], root } : null;
+  return PHASES.includes(phase) && isRoot(root) ? { type, widget, size, now, data: live, phase: phase as FrameLife["phase"], root } : null;
 }

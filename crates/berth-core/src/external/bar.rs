@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 use super::manifest::is_svg_path;
 use super::text::is_shown;
+use super::Tone;
 
 /// Largest line, in bytes of JSON.
 const MAX_BYTES: usize = 16 * 1024;
@@ -22,25 +23,6 @@ const MAX_ACTION: usize = 64;
 
 /// Longest path of an icon, in bytes.
 const MAX_ICON: usize = 2 * 1024;
-
-/// The colour of a part, by what it means.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Tone {
-    /// The bar's own ink.
-    #[default]
-    Normal,
-    /// The secondary ink.
-    Soft,
-    /// The accent the person chose.
-    Accent,
-    /// Something went well.
-    Success,
-    /// Something to look at.
-    Warning,
-    /// Something went wrong.
-    Error,
-}
 
 /// One part of a line. Like all that a view gives, its `Debug` does not write what it holds.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]

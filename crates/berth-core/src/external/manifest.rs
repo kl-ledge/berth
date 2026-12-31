@@ -1,11 +1,14 @@
 //! `widget.json`: what a widget declares, and the French line shown when it is wrong.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Map, Value};
 
+use super::live::MAX_NAMES;
 use super::path::is_plain_name;
 use super::program::Program;
 use super::text::is_shown;
-use super::values::{parse_settings, parse_short, SettingSpec};
+use super::values::{parse_settings, parse_short, SettingKind, SettingSpec};
 use super::BUILT_IN_KINDS;
 use crate::layout::{Allowed, Size, WidgetKind};
 
@@ -21,7 +24,7 @@ const CELL_SIZES_FORMAT: u64 = 2;
 /// The format that brought a note, and settings with a slider, a help line or a condition.
 const PAGE_FORMAT: u64 = 3;
 
-/// The format that brought programs.
+/// The format that brought programs, places, and the settings a program fills.
 const PROGRAM_FORMAT: u64 = 4;
 
 /// The format that brought a line in the top bar.
@@ -30,8 +33,8 @@ const BAR_FORMAT: u64 = 5;
 /// What [`PAGE_FORMAT`] brought to a setting.
 const PAGE_FIELDS: [&str; 5] = ["help", "when", "slider", "step", "unit"];
 
-/// The types of setting a later Berth reads.
-const LATER_TYPES: [&str; 4] = ["place", "secret", "account", "info"];
+/// The types of setting that [`PROGRAM_FORMAT`] brought.
+const PROGRAM_TYPES: [&str; 4] = ["place", "info", "secret", "account"];
 
 /// Longest `note`, in characters.
 const MAX_NOTE: usize = 300;
@@ -166,6 +169,7 @@ fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> 
         .map(|program| program.ok_or(ManifestError::Invalid("program")))
         .transpose()?;
     let bar = fields.get("bar").map(parse_bar).transpose()?;
+    check_filled(&settings, program.is_some())?;
     let optional = |field: &str| fields.get(field).and_then(Value::as_str).map(str::to_owned);
     Ok(Manifest {
         id,
@@ -216,25 +220,18 @@ fn check_supported(fields: &Map<String, Value>) -> Result<(), ManifestError> {
     if fields.contains_key("web") {
         return Err(ManifestError::Unsupported("web"));
     }
-    for setting in declared(fields) {
-        if let Some(kind) = LATER_TYPES
-            .into_iter()
-            .find(|kind| setting["type"] == *kind)
-        {
-            return Err(ManifestError::Unsupported(kind));
-        }
-        if setting.get("optionsFrom").is_some() {
-            return Err(ManifestError::Unsupported("optionsFrom"));
-        }
-    }
     Ok(())
 }
 
 /// Refuses the fields of a format newer than `format`, so that the author sees it before the
 /// people whose Berth would leave them out.
 fn check_newer_fields(fields: &Map<String, Value>, format: u64) -> Result<(), ManifestError> {
-    for (field, needed) in [("program", PROGRAM_FORMAT), ("bar", BAR_FORMAT)] {
-        if format < needed && fields.contains_key(field) {
+    let newer = [
+        (PROGRAM_FORMAT, of_program_format(fields)),
+        (BAR_FORMAT, fields.contains_key("bar").then_some("bar")),
+    ];
+    for (needed, field) in newer {
+        if let Some(field) = field.filter(|_| format < needed) {
             return Err(ManifestError::NeedsFormat {
                 field,
                 format: needed,
@@ -256,6 +253,61 @@ fn check_newer_fields(fields: &Map<String, Value>, format: u64) -> Result<(), Ma
         .iter()
         .find_map(used)
         .map_or(Ok(()), |field| Err(needs(field)))
+}
+
+/// The first thing in `fields` that [`PROGRAM_FORMAT`] brought.
+fn of_program_format(fields: &Map<String, Value>) -> Option<&'static str> {
+    if fields.contains_key("program") {
+        return Some("program");
+    }
+    declared(fields).iter().find_map(|setting| {
+        let kind = PROGRAM_TYPES
+            .into_iter()
+            .find(|kind| setting["type"] == *kind);
+        kind.or_else(|| setting.get("optionsFrom").map(|_| "optionsFrom"))
+    })
+}
+
+/// Refuses a setting that waits for a program, in a widget that has none, or for one list or
+/// line more than [`MAX_NAMES`].
+fn check_filled(settings: &[SettingSpec], has_program: bool) -> Result<(), ManifestError> {
+    let (mut lists, mut lines) = (BTreeSet::new(), BTreeSet::new());
+    // Windows does not tell the names of two secrets apart by their case.
+    let mut secrets = BTreeSet::new();
+    for spec in settings {
+        if spec.is_secret() {
+            let bad = |field| ManifestError::BadSetting {
+                setting: spec.id.clone(),
+                field,
+            };
+            if !has_program {
+                return Err(bad("type"));
+            }
+            if !secrets.insert(spec.id.to_ascii_lowercase()) {
+                return Err(bad("id"));
+            }
+        }
+        let (names, name, field) = match &spec.kind {
+            SettingKind::Info { from } => (&mut lines, from, "from"),
+            SettingKind::Choice {
+                options_from: Some(name),
+                ..
+            } => (&mut lists, name, "optionsFrom"),
+            _ => continue,
+        };
+        names.insert(name);
+        let field = match field {
+            "from" if !has_program => "type",
+            field => field,
+        };
+        if !has_program || names.len() > MAX_NAMES {
+            return Err(ManifestError::BadSetting {
+                setting: spec.id.clone(),
+                field,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// The entries of `settings`, none when it is not a list.

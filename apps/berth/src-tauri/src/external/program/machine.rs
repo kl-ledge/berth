@@ -5,30 +5,32 @@
 //! installed. Never does it wait for a program nor for the disk. To give a start up, it waits for Windows to
 //! be done with it when it is under way ([`Gate`]).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use berth_core::core::ExternalProgram;
 use berth_core::external::calls::NO_REPLY;
-use berth_core::external::life::{Effect, Event, Life};
+use berth_core::external::life::{Effect, Event, Life, State};
+use berth_core::external::live::LiveView;
 use berth_core::external::pace::Pace;
+use berth_core::external::secret::{Secret, Secrets, Typed};
 use berth_core::external::wire::{self, Unlogged};
 use berth_core::external::{Access, Values};
 use berth_core::layout::WidgetKind;
-use berth_shell::{cache_dir, widgets_dir};
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
 
 use super::gate::Gate;
-use super::launch::{self, Asker, Failed, Job, Running, Talk};
-use super::{data_dir, locked, log_file, COPIES};
-use crate::app::{publish_snapshot_later, Shared};
+use super::launch::{Asker, Failed, Job, Running, Talk};
+use super::locked;
 use crate::external::folders;
+
+/// How long a program has to sign in.
+const SIGN_IN: Duration = Duration::from_secs(60);
 
 /// What the machine is told.
 pub enum Msg {
@@ -55,6 +57,17 @@ pub enum Msg {
         payload: Value,
         asker: Asker,
     },
+    /// The person signs in to an account of a widget.
+    SignIn {
+        kind: WidgetKind,
+        setting: String,
+        typed: Typed,
+        asker: Asker,
+    },
+    /// The person signed out of an account of a widget.
+    SignOut(WidgetKind, String),
+    /// The person changed a secret of a widget.
+    Secrets(WidgetKind),
     /// The person asks to start a program again.
     Retry(WidgetKind),
     /// Ends a program and keeps it from starting until [`Msg::Release`]; answers once it is
@@ -66,6 +79,42 @@ pub enum Msg {
     Quit(Sender<()>),
 }
 
+/// What the machine reads and changes around it: Berth, or a test's own.
+pub trait World: Send + 'static {
+    /// The installed widgets that have a program, and whether each is shown, by a tile or by
+    /// its page.
+    fn programs(&self) -> Vec<(ExternalProgram, bool)>;
+    /// Where the program of `kind` lives.
+    fn places(&self, kind: &WidgetKind) -> Places;
+    /// Starts a program and has the machine told of it through `tell` ([`super::launch::start`]).
+    fn start(&self, job: Job, tell: Sender<Msg>);
+    /// Tells the views how the program of `kind` is.
+    fn publish_state(&self, kind: &WidgetKind, state: State);
+    /// Gives the views its data.
+    fn publish_data(&self, kind: &WidgetKind, data: Value);
+    /// Forgets the data it gave.
+    fn forget_data(&self, kind: &WidgetKind);
+    /// The secrets kept for `settings`. Asked on the machine's thread: Windows answers at once,
+    /// without the disk.
+    fn secrets(&self, kind: &WidgetKind, settings: &BTreeSet<String>) -> Secrets;
+    /// Keeps the secret that its program gives for the account `setting`, or signs out.
+    fn renew(&self, kind: &WidgetKind, setting: &str, secret: Option<&Secret>);
+    /// Gives its page in the settings the lists and lines of its program, all of them.
+    fn publish_live(&self, kind: &WidgetKind, live: LiveView);
+}
+
+/// Folders and files of one widget's program.
+pub struct Places {
+    /// The widget's folder.
+    pub from: PathBuf,
+    /// The folder of its copies, one for each start.
+    pub copies: PathBuf,
+    /// Where it may keep files.
+    pub data: PathBuf,
+    /// Its log.
+    pub log: PathBuf,
+}
+
 /// One widget that has, or had, a program.
 struct One {
     life: Life,
@@ -74,6 +123,14 @@ struct One {
     running: Option<Running>,
     talk: Arc<Talk>,
     pace: Pace,
+    /// Of the lists and lines.
+    live_pace: Pace,
+    /// Of the secrets it gives.
+    secret_pace: Pace,
+    /// Its settings that are a secret or an account.
+    secrets: BTreeSet<String>,
+    /// Whether the program does not know its settings or its secrets as they are.
+    stale: bool,
     /// What the core said last.
     wanted: bool,
     allowed: bool,
@@ -86,13 +143,17 @@ struct One {
 }
 
 impl One {
-    fn new(kind: &WidgetKind, machine: Sender<Msg>) -> Self {
+    fn new(log: PathBuf, machine: Sender<Msg>) -> Self {
         Self {
             life: Life::default(),
             gate: Arc::default(),
             running: None,
-            talk: Arc::new(Talk::new(log_file(kind), machine)),
+            talk: Arc::new(Talk::new(log, machine)),
             pace: Pace::default(),
+            live_pace: Pace::default(),
+            secret_pace: Pace::default(),
+            secrets: BTreeSet::new(),
+            stale: false,
             wanted: false,
             allowed: false,
             revision: None,
@@ -101,6 +162,24 @@ impl One {
             holds: 0,
             waiting: Vec::new(),
         }
+    }
+
+    /// Whether a program runs and may be told something.
+    fn listens(&self) -> bool {
+        self.running.as_ref().is_some_and(|r| r.input.is_some())
+    }
+
+    /// The secrets the program gave, once they may be kept: as [`One::data`], but `last` once
+    /// it is gone, since a service may take only the newest from then on.
+    fn renewed(&mut self, now: Instant, last: bool) -> BTreeMap<String, Option<Secret>> {
+        if !self.allowed || (!last && self.secret_pace.closed_until(now).is_some()) {
+            return BTreeMap::new();
+        }
+        let renewed = std::mem::take(&mut *locked(&self.talk.renewed));
+        if !renewed.is_empty() {
+            self.secret_pace.passed(now);
+        }
+        renewed
     }
 
     /// Gives the program a line to read. One that lets too many pile up is ended: that is a
@@ -136,12 +215,34 @@ impl One {
         Some(ready.into_inner())
     }
 
+    /// The lists and lines that go to the settings at `now`, if they changed: as [`One::data`].
+    fn live(&mut self, now: Instant) -> Option<LiveView> {
+        if !self.allowed || self.live_pace.closed_until(now).is_some() {
+            return None;
+        }
+        let view = locked(&self.talk.live).changed()?;
+        self.live_pace.passed(now);
+        Some(view)
+    }
+
+    /// Forgets the lists and lines; returns whether the settings may show some.
+    fn forget_live(&mut self) -> bool {
+        self.live_pace = Pace::default();
+        locked(&self.talk.live).forget()
+    }
+
     /// When there is something to do without being told, if ever.
     fn deadline(&self, now: Instant) -> Option<Instant> {
         let waits = locked(&self.talk.data).is_some();
         let data = waits.then(|| self.pace.closed_until(now).unwrap_or(now));
+        let waits = self.allowed && locked(&self.talk.live).waits();
+        let live = waits.then(|| self.live_pace.closed_until(now).unwrap_or(now));
+        let waits = self.allowed && !locked(&self.talk.renewed).is_empty();
+        let renewed = waits.then(|| self.secret_pace.closed_until(now).unwrap_or(now));
         let calls = locked(&self.talk.calls).deadline();
-        [self.life.deadline(), calls, data]
+        let typed = locked(&self.talk.typed);
+        let typed = typed.values().map(|(_, until)| *until).min();
+        [self.life.deadline(), calls, data, live, renewed, typed]
             .into_iter()
             .flatten()
             .min()
@@ -163,8 +264,8 @@ fn next(told: &Receiver<Msg>, deadline: Option<Instant>) -> Result<Msg, RecvTime
 }
 
 /// The machine, on its thread.
-pub struct Machine {
-    app: AppHandle,
+pub struct Machine<W> {
+    world: W,
     /// Given to the threads of each program, which answer through it.
     tell: Sender<Msg>,
     /// Takes the copies that nothing runs from any more.
@@ -173,10 +274,10 @@ pub struct Machine {
     quitting: Option<Sender<()>>,
 }
 
-impl Machine {
-    pub fn new(app: AppHandle, tell: Sender<Msg>, used: Sender<PathBuf>) -> Self {
+impl<W: World> Machine<W> {
+    pub fn new(world: W, tell: Sender<Msg>, used: Sender<PathBuf>) -> Self {
         Self {
-            app,
+            world,
             tell,
             used,
             ones: BTreeMap::new(),
@@ -216,6 +317,13 @@ impl Machine {
                         let _ = self.used.send(gone.folder);
                     }
                     one.nobody_answers();
+                    for (setting, secret) in one.renewed(Instant::now(), true) {
+                        self.world.renew(&kind, &setting, secret.as_ref());
+                    }
+                    one.talk.forget_secrets();
+                    if one.forget_live() {
+                        self.world.publish_live(&kind, LiveView::default());
+                    }
                     // All it wrote was read by now.
                     if one.talk.heard.swap(false, Ordering::Relaxed) {
                         self.happened(&kind, Event::Heard(run));
@@ -232,7 +340,25 @@ impl Machine {
                 name,
                 payload,
                 asker,
-            } => self.action(&kind, &name, &payload, asker),
+            } => self.ask(&kind, asker, None, |id| wire::action(id, &name, &payload)),
+            Msg::SignIn {
+                kind,
+                setting,
+                typed,
+                asker,
+            } => self.ask(&kind, asker, Some(&typed), |id| {
+                wire::sign_in(id, &setting, &typed)
+            }),
+            Msg::SignOut(kind, setting) => {
+                if let Some(one) = self.ones.get(&kind) {
+                    one.say(wire::sign_out(&setting));
+                }
+            }
+            Msg::Secrets(kind) => {
+                if let Some(one) = self.ones.get_mut(&kind) {
+                    one.stale = true;
+                }
+            }
             Msg::Retry(kind) => self.happened(&kind, Event::Retry),
             Msg::Hold(kind, done) => {
                 let one = self.one(&kind);
@@ -253,7 +379,7 @@ impl Machine {
     }
 
     fn one(&mut self, kind: &WidgetKind) -> &mut One {
-        let new = || One::new(kind, self.tell.clone());
+        let new = || One::new(self.world.places(kind).log, self.tell.clone());
         self.ones.entry(kind.clone()).or_insert_with(new)
     }
 
@@ -270,25 +396,58 @@ impl Machine {
         // Closes or kills it at once when it is no longer wanted.
         self.happened(kind, event);
         if started {
-            let data = data_dir(kind);
+            let data = self.world.places(kind).data;
+            let secrets = self.told_secrets(kind);
             let one = self.one(kind);
-            one.say(wire::start(&one.values, &data.to_string_lossy()));
+            one.stale = false;
+            one.say(wire::start(&one.values, &secrets, &data.to_string_lossy()));
         }
     }
 
-    fn action(&mut self, kind: &WidgetKind, name: &str, payload: &Value, asker: Asker) {
+    /// The secrets to tell the program of `kind`, which its log hides from now on; none when
+    /// it is not to be told anything.
+    fn told_secrets(&self, kind: &WidgetKind) -> Secrets {
+        let Some(one) = self
+            .ones
+            .get(kind)
+            .filter(|one| one.allowed && one.listens())
+        else {
+            return Secrets::new();
+        };
+        let secrets = self.world.secrets(kind, &one.secrets);
+        let mut hidden = locked(&one.talk.hidden);
+        secrets.values().for_each(|one| hidden.add(one.expose()));
+        secrets
+    }
+
+    /// Asks the program of `kind` what `line` says, on behalf of `asker`. A sign-in, with what
+    /// was `typed`, has a minute.
+    fn ask(
+        &mut self,
+        kind: &WidgetKind,
+        asker: Asker,
+        typed: Option<&Typed>,
+        line: impl FnOnce(u64) -> Unlogged<String>,
+    ) {
         let refused = |asker: Asker| {
             let _ = asker.send(Err(NO_REPLY.into()));
         };
         let one = self.ones.get(kind);
-        let Some(one) = one.filter(|one| one.running.as_ref().is_some_and(|r| r.input.is_some()))
-        else {
+        let Some(one) = one.filter(|one| one.listens()) else {
             return refused(asker);
         };
-        let opened = locked(&one.talk.calls).open(asker, Instant::now());
+        let now = Instant::now();
+        let opened = match typed {
+            Some(_) => locked(&one.talk.calls).open_for(asker, now, SIGN_IN),
+            None => locked(&one.talk.calls).open(asker, now),
+        };
         match opened {
             Ok(id) => {
-                if !one.say(wire::action(id, name, payload)) {
+                if let Some(typed) = typed {
+                    // As long as it may be late.
+                    one.talk.hide_typed(id, typed, now + 2 * SIGN_IN);
+                }
+                if !one.say(line(id)) {
                     let asker = locked(&one.talk.calls).close(id);
                     if let Some(asker) = asker {
                         refused(asker);
@@ -301,22 +460,29 @@ impl Machine {
 
     /// Compares what the core says with what it said last.
     fn look(&mut self) {
-        let programs = self.app.state::<Shared>().lock().external_programs();
-        let page = self.app.state::<super::Programs>().page();
+        let programs = self.world.programs();
         let mut changes = Vec::new();
         for (kind, one) in &mut self.ones {
-            if !programs.iter().any(|program| program.kind == *kind) {
+            if !programs.iter().any(|(program, _)| program.kind == *kind) {
                 changes.extend(one.gone().into_iter().map(|event| (kind.clone(), event)));
             }
         }
-        for program in programs {
+        for (program, shown) in programs {
             let kind = program.kind.clone();
-            let shown = program.placed || page.as_ref() == Some(&kind);
             let events = self.one(&kind).follow(program, shown);
             changes.extend(events.into_iter().map(|event| (kind.clone(), event)));
         }
         for (kind, event) in changes {
             self.happened(&kind, event);
+        }
+        let stale = self.ones.iter_mut().filter(|(_, one)| one.stale);
+        let stale: Vec<_> = stale.map(|(kind, _)| kind.clone()).collect();
+        for kind in stale {
+            let secrets = self.told_secrets(&kind);
+            let one = self.one(&kind);
+            // One that does not run yet is told all of it as it starts.
+            one.stale = false;
+            one.say(wire::settings(&one.values, &secrets));
         }
     }
 
@@ -337,18 +503,18 @@ impl Machine {
             match effect {
                 Effect::Start(run) => {
                     one.gate = Arc::default();
-                    let id = kind.as_str();
+                    let places = self.world.places(kind);
                     let job = Job {
                         kind: kind.clone(),
                         run,
                         agreed: one.access.clone(),
                         gate: one.gate.clone(),
-                        from: widgets_dir().join(id),
-                        copy: cache_dir(COPIES).join(id).join(folders::new_token()),
-                        data: data_dir(kind),
+                        from: places.from,
+                        copy: places.copies.join(folders::new_token()),
+                        data: places.data,
                         talk: one.talk.clone(),
                     };
-                    launch::start(job, self.tell.clone());
+                    self.world.start(job, self.tell.clone());
                 }
                 Effect::CloseInput => {
                     one.gate.withdraw();
@@ -365,19 +531,18 @@ impl Machine {
                         }
                     }
                 }
-                Effect::Publish(state) => {
-                    let shared = self.app.state::<Shared>();
-                    if shared.lock().set_external_state(kind, state) {
-                        publish_snapshot_later(&self.app);
-                    }
-                }
+                Effect::Publish(state) => self.world.publish_state(kind, state),
             }
         }
         if forbidden {
             one.nobody_answers();
             one.pace = Pace::default();
             *locked(&one.talk.data) = None;
-            self.app.state::<super::Programs>().forget(kind);
+            locked(&one.talk.renewed).clear();
+            self.world.forget_data(kind);
+            if one.forget_live() {
+                self.world.publish_live(kind, LiveView::default());
+            }
         }
     }
 
@@ -387,8 +552,15 @@ impl Machine {
             for asker in locked(&one.talk.calls).late(now) {
                 let _ = asker.send(Err(NO_REPLY.into()));
             }
+            locked(&one.talk.typed).retain(|_, (_, until)| now < *until);
+            for (setting, secret) in one.renewed(now, false) {
+                self.world.renew(kind, &setting, secret.as_ref());
+            }
             if let Some(data) = one.data(now) {
-                super::publish_data(&self.app, kind, data);
+                self.world.publish_data(kind, data);
+            }
+            if let Some(live) = one.live(now) {
+                self.world.publish_live(kind, live);
             }
         }
         self.all_happened(&Event::Tick);
@@ -422,13 +594,15 @@ impl One {
         let changed = former.is_some_and(|former| former != program.revision);
         let settled = std::mem::replace(&mut self.values, program.values);
         self.access = program.access;
+        self.secrets = program.names.secrets.clone();
+        locked(&self.talk.live).know(program.names);
         if allowed != self.allowed && !allowed {
             events.push(Event::Forbidden);
         }
         if changed {
             events.push(Event::FilesChanged);
         } else if former.is_some() && settled != self.values {
-            self.say(wire::settings(&self.values));
+            self.stale = true;
         }
         if shown != self.wanted {
             events.push(if shown {

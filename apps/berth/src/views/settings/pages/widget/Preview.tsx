@@ -41,6 +41,8 @@ export interface PreviewProps {
   external: ExternalWidget | undefined;
   /** The state: one of Berth's widgets shows the data its tile would. */
   snapshot: Snapshot;
+  /** Leads to the question « Autoriser… », for a widget that waits for it. */
+  onAllow: () => void;
 }
 
 /**
@@ -48,7 +50,7 @@ export interface PreviewProps {
  * larger than the stage. Nothing in it can be used, and nothing runs while the window is hidden.
  * @param props - See {@link PreviewProps}.
  */
-export function Preview({ manifest, external, snapshot }: PreviewProps) {
+export function Preview({ manifest, external, snapshot, onAllow }: PreviewProps) {
   const now = useNow();
   const onScreen = useWindowShown();
   const sizes = sizesOf(snapshot, manifest);
@@ -62,7 +64,7 @@ export function Preview({ manifest, external, snapshot }: PreviewProps) {
     <div>
       <div className="berth-wp-stage">
         {external ? (
-          <InstalledPreview widget={external} size={size} now={now} zoom={zoom} />
+          <InstalledPreview widget={external} size={size} now={now} zoom={zoom} onAllow={onAllow} />
         ) : (
           <div role="group" aria-label={`Aperçu de ${manifest.name}`}>
             <div className="berth-wp-zoom" style={{ zoom }} inert>
