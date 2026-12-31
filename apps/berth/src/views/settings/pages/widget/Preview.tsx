@@ -5,6 +5,7 @@ import { sizesOf } from "../../../../lib/manifests";
 import { useNow } from "../../../../lib/useNow";
 import { WidgetBoundary } from "../../../widget/WidgetBoundary";
 import { ACTIONS, BarPreview } from "./BarPreview";
+import { InstalledBar } from "./InstalledBar";
 import { InstalledPreview } from "../../preview/InstalledPreview";
 import { useWindowShown } from "../../preview/useWindowShown";
 
@@ -38,8 +39,7 @@ export function Preview({ manifest, external, snapshot, onAllow }: PreviewProps)
   const onScreen = useWindowShown();
   const sizes = sizesOf(snapshot, manifest);
   const [chosen, setChosen] = useState<TileSize | "bar" | undefined>(undefined);
-  // An installed widget's line needs a frame of its own for the bar: only Berth's are offered for now.
-  const hasBar = manifest.Bar !== undefined && !external;
+  const hasBar = manifest.Bar !== undefined;
   const bar = chosen === "bar" && hasBar;
   const size = chosen !== undefined && chosen !== "bar" && sizes.includes(chosen) ? chosen : sizes[0];
   if (size === undefined) return null;
@@ -49,7 +49,9 @@ export function Preview({ manifest, external, snapshot, onAllow }: PreviewProps)
   return (
     <div>
       <div className="berth-wp-stage">
-        {bar ? (
+        {bar && external ? (
+          <InstalledBar widget={external} snapshot={snapshot} now={now} />
+        ) : bar ? (
           onScreen && <BarPreview manifest={manifest} snapshot={snapshot} now={now} />
         ) : external ? (
           <InstalledPreview widget={external} size={size} now={now} zoom={zoom} onAllow={onAllow} />

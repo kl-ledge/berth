@@ -217,6 +217,7 @@ const SHOTS = [
   { name: "widget-line", page: "widgets", readings: READINGS, open: "Réseau", press: "Barre" },
   { name: "widget-line-long", page: "widgets", readings: READINGS, open: "Système", press: "Barre" },
   { name: "widget-line-none", page: "widgets", readings: READINGS, media: null, open: "Musique", press: "Barre" },
+  { name: "widget-line-installed", page: "widgets", external: [IN_BAR], open: "Compte à rebours", press: "Barre" },
   { name: "widget-in-bar", page: "widgets", external: [IN_BAR], placed: IN_BAR.id, inBar: true, open: "Compte à rebours" },
   { name: "list-in-bar", page: "widgets", external: [IN_BAR], placed: IN_BAR.id, inBar: true, see: "Widgets installés" },
   { name: "widget-types", page: "widgets", external: [EVERY_TYPE], jump: "countdown" },
@@ -347,6 +348,16 @@ const snapshotWithout = (shot) => {
               window.jumpTo = (payload) => window[`_${args.handler}`]({ event: args.event, id: 0, payload });
             if (cmd === "get_snapshot") return snap;
             if (cmd === "weather_search") return args.query.startsWith("Pa") ? results : [];
+            // What Rust fills in of a line.
+            if (cmd === "external_bar_read")
+              return (
+                args.line && {
+                  title: null,
+                  menu: [],
+                  ...args.line,
+                  parts: args.line.parts.map((part) => ({ tone: "normal", ...("text" in part && { strong: false, shrink: false }), ...part })),
+                }
+              );
             if (cmd === "external_pick") return picked;
             if (cmd === "external_page_data") return gameData;
             if (cmd === "external_live") return live;

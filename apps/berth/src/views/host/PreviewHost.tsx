@@ -22,8 +22,13 @@ export function PreviewHost() {
       if (event.source !== window.parent || event.origin !== window.location.origin) return;
       const message = parseHostMessage(event.data);
       if (message?.type !== "show") return;
-      // This document may frame its first widget alone.
-      setShown((last) => (last && last.widget.id !== message.widget.id ? last : message));
+      setShown((last) => {
+        if (!last) return message;
+        // This document may frame its first widget alone.
+        if (last.widget.id !== message.widget.id) return last;
+        // And for one use: its view is still to answer when the page goes from a tile to the bar.
+        return (last.size === "bar") === (message.size === "bar") ? message : { ...message, size: last.size };
+      });
     };
     window.addEventListener("message", onMessage);
     tell({ type: "hello" });

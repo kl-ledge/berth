@@ -80,7 +80,7 @@ const pressed = () => [...sizes().querySelectorAll('[aria-pressed="true"]')].map
 
 test("the preview offers the widget's sizes, the first one chosen", () => {
   const { container } = draw(COUNTDOWN);
-  expect([...sizes().children].map((el) => el.textContent)).toEqual(["1×1", "2×1"]);
+  expect([...sizes().children].map((el) => el.textContent)).toEqual(["1×1", "2×1", "Barre"]);
   expect(pressed()).toEqual(["1×1"]);
   expect(screen.getByText("Aperçu")).toBeTruthy();
   fireEvent.click(button("2×1"));

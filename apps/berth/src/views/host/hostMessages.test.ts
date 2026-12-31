@@ -42,5 +42,6 @@ test("a bar's messages are read, whatever the line; an unknown reason is not", (
   ])
     expect(parseHostMessage(message)).toEqual(message);
   expect(parseHostMessage({ type: "line" })).toBeNull();
+  expect(parseHostMessage({ type: "line", line: undefined })).toBeNull();
   expect(parseHostMessage({ type: "bad", why: "odd" })).toBeNull();
 });

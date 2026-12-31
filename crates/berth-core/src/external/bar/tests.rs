@@ -72,7 +72,7 @@ fn a_whole_line_is_read_with_its_defaults() {
 #[test]
 fn null_is_nothing_to_show_and_what_is_no_object_is_refused() {
     assert_eq!(read(&Value::Null), Ok(None));
-    for value in [json!("J-3"), json!([]), json!(1), json!(true)] {
+    for value in [json!("J-3"), json!([]), json!(1), json!(true), json!(false)] {
         assert_eq!(refused(&value), "bar");
     }
 }

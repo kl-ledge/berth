@@ -137,3 +137,11 @@ test("before it goes, the view is asked once whether it answers", async () => {
   await wait(5000);
   expect(onEvent.mock.calls).toEqual([["stuck"]]);
 });
+
+test("a bar that returned nothing is not one that has nothing to show", () => {
+  open();
+  say({ type: "ready" });
+  answer("false");
+  // Rust refuses it, and says so in the log.
+  expect(onSaid.mock.calls).toEqual([[{ type: "line", line: false }]]);
+});

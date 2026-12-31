@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { ExternalWidget } from "../../../../lib/snapshot";
+import { callsTo, invoke, snapshot } from "../../testing";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) as unknown }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
+
+import { manifestIn } from "../../../../lib/manifests";
+import { Previews } from "../../preview/InstalledPreview";
+import { Preview } from "./Preview";
+
+const bar = { hint: "Le temps restant.", state: { kind: "waiting" as const }, flashes: 0, attempt: 0 };
+const widget: ExternalWidget = { ...(snapshot.external[0] as ExternalWidget), error: null, allowed: true, bar };
+const LINE = { parts: [{ text: "44 j", tone: "normal", strong: true, shrink: false }], title: null, menu: [] };
+const page = (shown: ExternalWidget | null) => {
+  const manifest = shown && manifestIn({ external: [shown] }, shown.id);
+  return (
+    <Previews>
+      {shown && manifest && <Preview manifest={manifest} external={shown} snapshot={{ ...snapshot, external: [shown] }} onAllow={() => undefined} />}
+    </Previews>
+  );
+};
+const frames = () => [...document.querySelectorAll("iframe")];
+const say = (frame: HTMLIFrameElement | undefined, data: unknown) =>
+  act(
+    async () =>
+      void window.dispatchEvent(new MessageEvent("message", { data, source: frame?.contentWindow ?? null, origin: window.location.origin })),
+  );
+const strip = () => screen.getByRole("group", { name: "Aperçu de Compte à rebours dans la barre" }).textContent;
+/** Opens the page of `shown` on « Barre », the tile's view answered and gone. */
+async function open(shown = widget) {
+  const view = render(page(shown));
+  await say(frames()[0], { type: "hello" });
+  fireEvent.click(screen.getByRole("button", { name: "Barre" }));
+  await say(frames()[0], { type: "life", event: "answered" });
+  const posted = frames()[0] && vi.spyOn(frames()[0]?.contentWindow as Window, "postMessage").mockImplementation(() => undefined);
+  await say(frames()[0], { type: "hello" });
+  return { posted, go: (next: ExternalWidget | null) => view.rerender(page(next)) };
+}
+
+beforeEach(() => {
+  invoke.mockReset();
+  invoke.mockImplementation(() => Promise.resolve(null));
+});
+afterEach(cleanup);
+
+test("« Barre » asks the view for its line, and shows it as Rust read it, in the strip alone", async () => {
+  const { posted } = await open();
+  expect(posted?.mock.calls[0]?.[0]).toMatchObject({ type: "show", size: "bar", phase: "live" });
+  expect(strip()).toBe("Compte à rebours");
+  expect(frames()[0]?.style.visibility).toBe("hidden");
+  invoke.mockImplementation(() => Promise.resolve(LINE));
+  await say(frames()[0], { type: "line", line: { parts: [{ text: "44 j", strong: true }] } });
+  expect(strip()).toBe("44 j");
+  expect(callsTo("external_bar_read")).toEqual([{ widget: widget.id, line: { parts: [{ text: "44 j", strong: true }] } }]);
+  invoke.mockImplementation(() => Promise.resolve(null));
+  await say(frames()[0], { type: "line", line: null });
+  expect(strip()).toBe("Rien à montrer pour le moment.");
+  expect(callsTo("external_bar_line")).toEqual([]);
+  expect(callsTo("set_bar_widgets")).toEqual([]);
+});
+
+test("a line that is refused, or a bar that failed, leaves what was shown", async () => {
+  await open();
+  invoke.mockImplementation(() => Promise.reject({ field: "bar" }));
+  await say(frames()[0], { type: "line", line: false });
+  expect(strip()).toBe("Compte à rebours");
+  invoke.mockImplementation(() => Promise.resolve(LINE));
+  await say(frames()[0], { type: "line", line: {} });
+  invoke.mockImplementation(() => Promise.reject({ field: "text" }));
+  await say(frames()[0], { type: "line", line: { parts: [{ text: "" }] } });
+  await say(frames()[0], { type: "bad", why: "threw" });
+  expect(strip()).toBe("44 j");
+});
+
+test("the last line given is the one shown, whatever the order Rust answers in", async () => {
+  await open();
+  const answers: ((line: unknown) => void)[] = [];
+  invoke.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+  await say(frames()[0], { type: "line", line: { a: 1 } });
+  await say(frames()[0], { type: "line", line: null });
+  await act(async () => answers[1]?.(null));
+  await act(async () => answers[0]?.(LINE));
+  expect(strip()).toBe("Rien à montrer pour le moment.");
+});
+
+test("new files forget the line of the old ones", async () => {
+  const { go } = await open();
+  invoke.mockImplementation(() => Promise.resolve(LINE));
+  await say(frames()[0], { type: "line", line: {} });
+  go({ ...widget, revision: widget.revision + 1 });
+  expect(strip()).toBe("Compte à rebours");
+});
+
+test("leaving the page ends a view that does not answer, then its frame goes", async () => {
+  const { go } = await open();
+  go(null);
+  expect(frames()).toHaveLength(1);
+  await say(frames()[0], { type: "life", event: "stuck" });
+  expect(callsTo("external_stop_preview")).toEqual([{ widget: widget.id }]);
+  expect(frames()).toEqual([]);
+});
+
+test("without the agreement nothing runs, and the strip keeps the icon and the name", async () => {
+  await open({ ...widget, allowed: false });
+  expect(frames()).toEqual([]);
+  expect(strip()).toBe("Compte à rebours");
+  expect(screen.queryByRole("button", { name: "Autoriser…" })).toBeNull();
+});

@@ -115,3 +115,16 @@ test("for the bar it asks the view for its line, never for a tile, and passes th
   send({ type: "line", n: 1, json: "null" }, view());
   expect(page.postMessage).toHaveBeenLastCalledWith({ type: "line", line: null }, window.location.origin);
 });
+
+test("a tile's view is not swapped for the bar's while it is still asked whether it answers", () => {
+  render(<PreviewHost />);
+  send(show);
+  const [frame] = frames();
+  const posted = vi.spyOn(view() as Window, "postMessage").mockImplementation(() => undefined);
+  send({ type: "ready" }, view());
+  send({ ...show, size: "bar", phase: "checking" });
+  expect(frames()).toEqual([frame]);
+  const types = posted.mock.calls.map(([message]) => (message as unknown as { type: string }).type);
+  expect(types).toContain("ping");
+  expect(types).not.toContain("bar");
+});

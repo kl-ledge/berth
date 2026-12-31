@@ -65,7 +65,7 @@ export function parseHostMessage(data: unknown): HostMessage | null {
     const told = TOLD.find((name) => name === event);
     return told ? { type, event: told } : null;
   }
-  if (type === "line") return "line" in data ? { type, line: data["line"] } : null;
+  if (type === "line") return data["line"] === undefined ? null : { type, line: data["line"] };
   if (type === "bad") {
     const why = BAD_LINES.find((name) => name === data["why"]);
     return why ? { type, why } : null;
