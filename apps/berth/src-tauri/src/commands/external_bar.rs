@@ -90,7 +90,7 @@ pub async fn external_bar_data(
 ) -> Result<Option<Value>, Refusal> {
     let kind = kind_of(&widget)?;
     let runs = app.state::<Shared>().lock().bar_view(&kind).is_some();
-    Ok(programs.data(&kind).filter(|_| runs))
+    Ok(programs.data(&app, &kind).filter(|_| runs))
 }
 
 /// Asks the program of `widget` for `action`, which the menu of its line offers with `payload`.
@@ -185,13 +185,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_page_says_why_in_three_words() {
+    fn the_page_says_why_in_three_words_and_the_log_in_french() {
         let said = ["threw", "noBar", "tooLarge"].map(|why| {
             let why: Why = serde_json::from_value(why.into()).unwrap();
             why.line()
         });
-        assert!(said[0].contains("failed") && said[1].contains("no bar"));
-        assert!(said[2].contains("too large"));
+        let expected = [
+            "la fonction « bar » a échoué",
+            "« view.js » n’exporte pas « bar »",
+            "la ligne est trop grande",
+        ];
+        assert_eq!(said, expected);
         assert!(serde_json::from_value::<Why>("J-3".into()).is_err());
     }
 }

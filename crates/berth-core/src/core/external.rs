@@ -240,6 +240,12 @@ impl Core {
         programs
     }
 
+    /// The revision of the files of `kind`, if its views may have the data of its program now.
+    pub fn data_revision(&self, kind: &WidgetKind) -> Option<u32> {
+        let found = self.installed(kind).filter(|_| self.is_allowed(kind));
+        found.map(|found| found.revision)
+    }
+
     /// What the view and the program of `kind` receive as settings: the stored values and the
     /// defaults, with each place as `{ name, lat, lon }`, or `null` when there is none and
     /// until the person agrees. Empty when it is not installed without error.

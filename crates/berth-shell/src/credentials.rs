@@ -2,37 +2,41 @@
 //! kept for the current user on this machine only (`CRED_PERSIST_LOCAL_MACHINE`).
 //!
 //! The secret goes in and out as a UTF-8 blob and is never logged here.
+//!
+//! Just after a write, Windows may still give the former credential, or none: measured on
+//! 2026-12-31, once in 384 runs of `round_trip` with six processes at a time. Worse, a deleted
+//! credential may come back after it was seen gone, when another process changes others at that
+//! moment: with two at a time, 30 runs of these tests, all green, left 5 credentials; with six,
+//! 24 runs left 10; with one, 25 runs left none. The cause is not known; a write may be lost the
+//! same way, which was not measured. No wait here covers that: whoever needs it looks again
+//! later, as the widgets' vault of the app does.
+//!
+//! [`write`] and [`delete`] return only once the change is read back, a second later at most:
+//! never on the main thread. [`write_as`] and [`delete_now`] do not wait: their caller sees to
+//! it.
+//!
 //! Source: <https://learn.microsoft.com/windows/win32/api/wincred/nf-wincred-credwritew>
 
 use std::io;
+use std::thread::sleep;
 
 use windows::core::{HSTRING, PWSTR};
-use windows::Win32::Foundation::ERROR_NOT_FOUND;
+use windows::Win32::Foundation::{ERROR_NOT_ENOUGH_MEMORY, ERROR_NOT_FOUND};
 use windows::Win32::Security::Credentials::{
     CredDeleteW, CredEnumerateW, CredFree, CredReadW, CredWriteW, CREDENTIALW,
     CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
 };
+
+mod settled;
+
+use settled::settled;
 
 /// Reads the secret stored under `target`; `None` when there is none.
 ///
 /// # Errors
 /// Fails when the Credential Manager refuses, or the stored blob is not UTF-8.
 pub fn read(target: &str) -> io::Result<Option<String>> {
-    let Some(blob) = with(target, |credential| {
-        if credential.CredentialBlob.is_null() {
-            return Vec::new();
-        }
-        // SAFETY: Windows gave this credential, whose blob holds `CredentialBlobSize` bytes; it
-        // is freed only after the copy.
-        unsafe {
-            std::slice::from_raw_parts(
-                credential.CredentialBlob,
-                credential.CredentialBlobSize as usize,
-            )
-        }
-        .to_vec()
-    })?
-    else {
+    let Some(blob) = with(target, |credential| blob(credential).to_vec())? else {
         return Ok(None);
     };
     String::from_utf8(blob)
@@ -47,6 +51,21 @@ pub fn read(target: &str) -> io::Result<Option<String>> {
 /// Fails when the Credential Manager refuses.
 pub fn read_user(target: &str) -> io::Result<Option<String>> {
     with(target, |credential| text(credential.UserName))
+}
+
+/// The secret of a credential that Windows gave and that was not freed yet.
+fn blob(credential: &CREDENTIALW) -> &[u8] {
+    if credential.CredentialBlob.is_null() {
+        return &[];
+    }
+    // SAFETY: Windows gave this credential, whose blob holds `CredentialBlobSize` bytes and is
+    // freed with it, after this borrow.
+    unsafe {
+        std::slice::from_raw_parts(
+            credential.CredentialBlob,
+            credential.CredentialBlobSize as usize,
+        )
+    }
 }
 
 /// What `take` copies out of the credential stored under `target`; `None` when there is none.
@@ -112,48 +131,70 @@ pub fn targets(prefix: &str) -> io::Result<Vec<String>> {
     Ok(targets)
 }
 
-/// Stores `secret` under `target`, replacing any earlier one.
+/// Stores `secret` under `target`, replacing any earlier one. May wait, see the module.
 ///
 /// # Errors
-/// Fails when the Credential Manager refuses (for example a secret over its size limit).
+/// Fails when the Credential Manager refuses (for example a secret over its size limit). With
+/// [`io::ErrorKind::TimedOut`], it took the secret, but did not give it back within a second.
 pub fn write(target: &str, secret: &str) -> io::Result<()> {
-    store(target, PWSTR::null(), secret)
+    store(target, PWSTR::null(), secret)?;
+    settled(|| Ok(read(target)?.as_deref() == Some(secret)), sleep)
 }
 
-/// As [`write`], with the user name that [`read_user`] gives back.
+/// Stores `secret` under `target` with the user name that [`read_user`] gives back, replacing
+/// any earlier one. Does not wait: see the module.
 ///
 /// # Errors
-/// As [`write`].
+/// Fails when the Credential Manager refuses, with [`io::ErrorKind::StorageFull`] when it is
+/// full.
 pub fn write_as(target: &str, user: &str, secret: &str) -> io::Result<()> {
-    let user = HSTRING::from(user);
-    store(target, PWSTR(user.as_ptr().cast_mut()), secret)
+    let name = HSTRING::from(user);
+    store(target, PWSTR(name.as_ptr().cast_mut()), secret)
 }
 
 /// `user` is null, or a NUL-terminated string that outlives the call.
 fn store(target: &str, user: PWSTR, secret: &str) -> io::Result<()> {
     let name = HSTRING::from(target);
-    let blob = secret.as_bytes();
+    let bytes = secret.as_bytes();
     let credential = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
         TargetName: PWSTR(name.as_ptr().cast_mut()),
         UserName: user,
-        CredentialBlobSize: u32::try_from(blob.len())
+        CredentialBlobSize: u32::try_from(bytes.len())
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "secret too large"))?,
-        CredentialBlob: blob.as_ptr().cast_mut(),
+        CredentialBlob: bytes.as_ptr().cast_mut(),
         Persist: CRED_PERSIST_LOCAL_MACHINE,
         ..Default::default()
     };
     // SAFETY: `credential` points to NUL-terminated names and a blob of the stated size, all of
     // which outlive the call; `CredWriteW` copies them and does not write to them, so the
     // `cast_mut` calls never lead to a mutation.
-    unsafe { CredWriteW(&credential, 0) }.map_err(io::Error::from)
+    unsafe { CredWriteW(&credential, 0) }.map_err(|error| {
+        // What a full Credential Manager answers: seen on 2026-12-31, with 427 credentials more.
+        if error.code() == ERROR_NOT_ENOUGH_MEMORY.to_hresult() {
+            io::Error::new(io::ErrorKind::StorageFull, error)
+        } else {
+            error.into()
+        }
+    })
 }
 
-/// Deletes the secret stored under `target`; deleting a missing one succeeds.
+/// Deletes the secret stored under `target`; deleting a missing one succeeds. May wait, see the
+/// module.
+///
+/// # Errors
+/// Fails when the Credential Manager refuses. With [`io::ErrorKind::TimedOut`], it took the
+/// change, but still gave the secret after a second.
+pub fn delete(target: &str) -> io::Result<()> {
+    delete_now(target)?;
+    settled(|| Ok(with(target, |_| ())?.is_none()), sleep)
+}
+
+/// As [`delete`], without the wait: see the module.
 ///
 /// # Errors
 /// Fails when the Credential Manager refuses.
-pub fn delete(target: &str) -> io::Result<()> {
+pub fn delete_now(target: &str) -> io::Result<()> {
     let name = HSTRING::from(target);
     // SAFETY: `name` is a NUL-terminated UTF-16 string that outlives the call.
     match unsafe { CredDeleteW(&name, CRED_TYPE_GENERIC, None) } {
@@ -214,6 +255,8 @@ mod tests {
         write(&names[0], "s3cret").unwrap();
         write_as(&names[1], "prénom@exemple.be", &"x".repeat(2_560)).unwrap();
         write(&names[2], "s3cret").unwrap();
+        // `write_as` does not wait.
+        settled(|| Ok(read_user(&names[1])?.is_some()), sleep).unwrap();
         assert_eq!(read_user(&names[0]).unwrap().as_deref(), Some(""));
         let user = read_user(&names[1]).unwrap();
         assert_eq!(user.as_deref(), Some("prénom@exemple.be"));

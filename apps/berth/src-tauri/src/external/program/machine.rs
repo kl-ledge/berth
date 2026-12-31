@@ -100,7 +100,7 @@ pub trait World: Send + 'static {
     /// Tells the views how the program of `kind` is.
     fn publish_state(&self, kind: &WidgetKind, state: State);
     /// Gives the views its data.
-    fn publish_data(&self, kind: &WidgetKind, data: Value);
+    fn publish_data(&self, kind: &WidgetKind, revision: u32, data: Value);
     /// Forgets the data it gave.
     fn forget_data(&self, kind: &WidgetKind);
     /// The secrets kept for `settings`, `None` when Windows refuses. Asked on the machine's
@@ -641,8 +641,8 @@ impl<W: World> Machine<W> {
             }
             locked(&one.talk.sign_ins).retain(|_, one| now < one.until);
             one.renew(&self.world, kind, false);
-            if let Some(data) = one.data(now) {
-                self.world.publish_data(kind, data);
+            if let Some((revision, data)) = one.revision.zip(one.data(now)) {
+                self.world.publish_data(kind, revision, data);
             }
             if let Some(live) = one.live(now) {
                 self.world.publish_live(kind, live);

@@ -194,8 +194,12 @@ pub async fn external_page(
 
 /// The last data of the program of the widget whose page is open.
 #[tauri::command]
-pub async fn external_page_data(programs: State<'_, Programs>) -> Result<Option<Value>, ()> {
-    Ok(programs.page().and_then(|kind| programs.data(&kind)))
+pub async fn external_page_data(
+    app: AppHandle,
+    programs: State<'_, Programs>,
+) -> Result<Option<Value>, ()> {
+    let page = programs.page();
+    Ok(page.and_then(|kind| programs.data(&app, &kind)))
 }
 
 /// The lists and lines that the program of `widget` gives its page, by name, none while it
@@ -219,7 +223,7 @@ pub async fn external_data(
     window: WebviewWindow,
     programs: State<'_, Programs>,
 ) -> Result<Option<Value>, ()> {
-    Ok(shown_by(&app, &window).and_then(|kind| programs.data(&kind)))
+    Ok(shown_by(&app, &window).and_then(|kind| programs.data(&app, &kind)))
 }
 
 /// Asks the program of the calling tile's widget for `name`, and gives its reply.

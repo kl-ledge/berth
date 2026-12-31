@@ -59,9 +59,13 @@ pub async fn mercedes_sign_in(
         log::line("mercedes: sign-in -> no login key");
         return Err(SignInError::Unavailable.message().to_owned());
     };
-    if let Err(e) = credentials::write(TARGET, &refresh) {
+    let written = credentials::write(TARGET, &refresh);
+    if let Err(e) = &written {
         log::line(&format!("mercedes: sign-in -> login key not saved: {e}"));
-        return Err(SignInError::Unavailable.message().to_owned());
+        // Late, Windows took it all the same.
+        if e.kind() != std::io::ErrorKind::TimedOut {
+            return Err(SignInError::Unavailable.message().to_owned());
+        }
     }
     app::intent(&app, |core| {
         core.set_mercedes_account(email, cars);

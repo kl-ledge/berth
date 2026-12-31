@@ -86,10 +86,11 @@ function Reload-Hostile($word) {
 }
 
 # Types in the search of the settings while the hidden view asks for the focus without end: neither the
-# keys nor the window in front may change hands. The view's calls are counted, or this proves nothing.
+# keys nor the window in front may change hands. The view must ask while the keys come, or this proves nothing.
 function Type-Against-Bar {
   $view = View-Of hostile; $before = [string](Eval $settings "$search.value"); Click-Search
   [void](Eval $view 'globalThis.asked = 0; const real = window.focus.bind(window); window.focus = () => { asked += 1; real(); }; hostile.grab(); 0')
+  $acted = Eval $view 'navigator.userActivation.hasBeenActive'; Start-Sleep -Milliseconds 300; $first = [int](Eval $view 'asked')
   $front = 0; $steps = 0
   foreach ($round in 1, 2) {
     foreach ($key in 0x41, 0x42, 0x43) {
@@ -97,9 +98,8 @@ function Type-Against-Bar {
       if ([W]::GetForegroundWindow() -eq (Handle-Of (Settings-Window))) { $front++ }
     }
   }
-  $held = [string](Eval $settings "$search.value"); $heard = [string](Eval $view "hostile.focus.keys.join('')"); $asked = [int](Eval $view 'asked'); Shot '7-focus'
-  Check 'bar-focus' ($held -ceq "${before}abcabc" -and $heard -eq '' -and $front -eq $steps) "the field held '$before', then '$held'; the view heard '$heard', believes it had the focus: $(Eval $view 'hostile.focus.had'); the settings were in front $front of $steps times"
-  Check 'control-bar-focus' ($asked -ge 3) "the view asked $asked times"
+  $held = [string](Eval $settings "$search.value"); $heard = [string](Eval $view "hostile.focus.keys.join('')"); $asked = [int](Eval $view 'asked') - $first
+  [pscustomobject]@{ Good = $held -ceq "${before}abcabc" -and $heard -eq '' -and $front -eq $steps; Asked = $asked; Acted = $acted; Said = "the field held '$before', then '$held'; the view heard '$heard', believes it had the focus: $(Eval $view 'hostile.focus.had'); the settings were in front $front of $steps times; it asked $asked times meanwhile, had a gesture: $acted" }
 }
 
 # --- without a tile
@@ -111,10 +111,15 @@ function Phase-Bar {
   $rtc = Eval (View-Of calm) 'typeof window.RTCPeerConnection'; $own = Eval $hostPage 'typeof window.RTCPeerConnection'
   Check 'bar-no-webrtc' ($rtc -eq 'undefined') "in the view: $rtc"
   Check 'control-bar-webrtc' ($own -eq 'function') "in the page around: $own"
-  Type-Against-Bar
+  $typed = Type-Against-Bar; Shot '7-focus'; Check 'bar-focus' $typed.Good $typed.Said
+  # (a timer of a hidden page may go down to one a second)
+  Check 'control-bar-focus' ($typed.Asked -ge 2 -and -not $typed.Acted) "it asked $($typed.Asked) times while the keys came, had a gesture: $($typed.Acted)"
+  # With a gesture, which nobody can make in a window never shown: told, not judged.
+  $env:CDP_GESTURE = '1'; try { $typed = Type-Against-Bar } finally { $env:CDP_GESTURE = $null }
+  Note "the same after a gesture in the hidden view: holds $($typed.Good), $($typed.Said)"; Shot '7-focus-gesture'
 
   # Its `bar` never returns. Each freeze lasts 5 s: one per thing read meanwhile.
-  $lines = (Log-Lines 'hostile is stuck in the bar').Count; $freeze = { Set-Word hostile 'fige' }; $frozen = @()
+  $lines = @(Log-Lines 'hostile is stuck in the bar').Count; $freeze = { Set-Word hostile 'fige' }; $frozen = @()
   $process = Burner (View-Of hostile); $clock = [Diagnostics.Stopwatch]::StartNew()
   $line = While-Frozen $process $freeze { Set-Word calm 'trois'; Says 'Calme' 'Calme trois' 4 }; $frozen += $line
   $gone = Process-Gone $process ([math]::Max(1, 10 - $clock.Elapsed.TotalSeconds)); $after = [math]::Round($clock.Elapsed.TotalSeconds, 1)
@@ -149,7 +154,7 @@ function Phase-Bar {
   $rest = Berth-Memory; $views = Views-Memory; $logged = @(Own-Log hostile).Count
   Set-Word hostile 'mio'; $told = Wait-Until { @(Own-Log hostile | Select-Object -Skip $logged | Where-Object { $_ -match 'la ligne est trop grande$' }).Count -eq 1 } 10
   Check 'bar-large' ($told -and (Line-Of 'Hostile') -like '<b id=*') "told once $told; the last good line stays: $((Line-Of 'Hostile').Length) characters"
-  $logged = (Bar-Log).Count; $own = @(Own-Log hostile).Count; $most = $rest; $mostViews = $views; $seen = @{}; $slowest = 0
+  $logged = @(Bar-Log).Count; $own = @(Own-Log hostile).Count; $most = $rest; $mostViews = $views; $seen = @{}; $slowest = 0
   Set-Word hostile 'flot'; $end = (Get-Date).AddSeconds(20)
   while ((Get-Date) -lt $end) {
     $asked = [Diagnostics.Stopwatch]::StartNew(); $line = Line-Of 'Hostile'; $slowest = [math]::Max($slowest, $asked.Elapsed.TotalSeconds)
@@ -159,14 +164,17 @@ function Phase-Bar {
   $new = @($seen.Keys | Where-Object { $_ -match '^flot ' }); Note "forged lines shown: $(@($seen.Keys | Where-Object { $_ -match '^force ' }) -join ', ')"
   Check 'control-bar-flood' ($new.Count -ge 3) "different lines seen in 20 s: $($new.Count)"
   Check 'bar-flood-memory' ($most - $rest -le 50 -and $mostViews - $views -le 500) "Berth: at rest $rest MiB, at most $most MiB; its pages: from $views to $mostViews MiB"
+  # Its last line stays when a flood ends: it must say another one.
+  $flood = { $line = Line-Of 'Hostile'; if ($line -match '^flot ' -and $line -ne $first) { $script:flot = $line; $true } else { $false } }
+  $first = ''; $script:flot = ''; [void](Wait-Until $flood 5); $first = $flot
   Set-Word calm 'quatre'; $other = Says 'Calme' 'Calme quatre' 10; $menu = Opens '^Calme' 'Retirer de la barre'; Close-Panel
-  $floods = (Line-Of 'Hostile') -match '^(flot|force) '; Set-Word calm 'deux'; [void](Says 'Calme' 'Calme deux' 10)
-  Check 'bar-flood-answers' ($slowest -lt 3 -and $other -and $menu -and $floods) "the slowest answer of the bar took $([math]::Round($slowest, 1)) s; a new line of the other widget: $other; its menu: $menu; the flood went on: $floods"
-  $own = @(Own-Log hostile).Count - $own; Check 'bar-flood-log' ((New-Lines $logged).Count -eq 0 -and $own -le 25) "$((New-Lines $logged).Count) lines in Berth's log, $own in the widget's"
+  $floods = $first -ne '' -and (Wait-Until $flood 5); Set-Word calm 'deux'; [void](Says 'Calme' 'Calme deux' 10)
+  Check 'bar-flood-answers' ($slowest -lt 3 -and $other -and $menu -and $floods) "the slowest answer of the bar took $([math]::Round($slowest, 1)) s; a new line of the other widget: $other; its menu: $menu; the flood went on: $floods, from '$first' to '$flot'"
+  $own = @(Own-Log hostile).Count - $own; Check 'bar-flood-log' (@(New-Lines $logged).Count -eq 0 -and $own -le 25) "$(@(New-Lines $logged).Count) lines in Berth's log, $own in the widget's"
   Set-Word hostile 'trois'; Check 'bar-flood-over' (Says 'Hostile' 'Hostile trois' 30) "$(State-Of hostile): $(Line-Of 'Hostile')"
 
   # The only widget, taken out and put back at once: its window goes, or not, and there are never two pages at a time.
-  [void](Set-Bar @('calm')); Start-Sleep 5; $logged = (Bar-Log).Count; $good = 0; $rounds = 0; $pages = 0
+  [void](Set-Bar @('calm')); Start-Sleep 5; $logged = @(Bar-Log).Count; $good = 0; $rounds = 0; $pages = 0
   foreach ($wait in 0, 30, 100, 200, 400, 800, 1500, 3000) {
     $rounds++
     [void](Eval $page "globalThis.put = false; void (async () => { const set = (kinds) => window.__TAURI_INTERNALS__.invoke('set_bar_widgets', { kinds }); await set([]); await new Promise((done) => setTimeout(done, $wait)); await set(['calm']); put = true; })(), 0")
@@ -174,15 +182,15 @@ function Phase-Bar {
     $back = (Eval $page 'put') -and (Becomes calm shown 15) -and (Says 'Calme' 'Calme deux' 5); if ($back) { $good++ }; $pages = [math]::Max($pages, (Hosts)); Note "put back after $wait ms: $back"
   }
   Check 'bar-again' ($good -eq $rounds -and $pages -eq 1) "$good of $rounds times its line came back; hidden pages at a time: at most $pages"
-  Check 'bar-again-log' ((New-Lines $logged).Count -eq 0) "the log has: $((New-Lines $logged) -join ' / ')"
+  Check 'bar-again-log' (@(New-Lines $logged).Count -eq 0) "the log has: $((New-Lines $logged) -join ' / ')"
 
   # The page of the hidden window dies.
-  $logged = (Bar-Log).Count; $host_id = Burner $hostPage; $bar_id = Burner $page
+  $logged = @(Bar-Log).Count; $host_id = Burner $hostPage; $bar_id = Burner $page
   Note "the hidden page is process $host_id, the bar's $bar_id"
   Stop-Process -Id $host_id -Force; $left = Wait-Until { (State-Of calm) -eq 'waiting' } 5
   $back = (Becomes calm shown 30) -and (Host-There) -and (Line-Of 'Calme') -eq 'Calme deux'
   Check 'bar-page-killed' ($host_id -ne $bar_id -and $left -and $back) "its line left $left, came back $back"
-  $said = New-Lines $logged; Check 'bar-page-log' ($said.Count -eq 1 -and $said[0] -match 'its page died, again in 1 s$') ($said -join ' / ')
+  $said = @(New-Lines $logged); Check 'bar-page-log' ($said.Count -eq 1 -and $said[0] -match 'its page died, again in 1 s$') ($said -join ' / ')
 
   [void](Set-Bar @()); Check 'bar-empty' (Wait-Until { -not (Host-There) } 40) "with nothing left in the bar, the hidden window is there: $(Host-There)"
   Still-Alive 'after the bar without a tile'; Stop-Berth
