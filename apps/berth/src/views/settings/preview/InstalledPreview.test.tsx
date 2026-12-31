@@ -1,0 +1,169 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import fixture from "../../../../../../crates/berth-core/tests/fixtures/snapshot.json";
+import type { ExternalWidget } from "../../../lib/snapshot";
+
+/** How `external_stop_preview` answers; a test replaces it to hold the answer back. */
+let stopped: () => Promise<void> = () => Promise.resolve();
+const invoke = vi.fn((name: string) => (name === "external_stop_preview" ? stopped() : Promise.resolve()));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: [string]) => invoke(...args) }));
+
+import { InstalledPreview, Previews } from "./InstalledPreview";
+
+const FAILED = "Ce widget a rencontré une erreur.";
+const widget = fixture.external[0] as ExternalWidget;
+const other = { ...widget, id: "meteo", name: "Météo" };
+const broken = { ...widget, error: "widget.json : « name » manque." };
+const now = new Date(2026, 11, 31);
+const root = document.documentElement;
+let visible = "visible";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  invoke.mockClear();
+  stopped = () => Promise.resolve();
+  visible = "visible";
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visible });
+});
+afterEach(() => {
+  cleanup();
+  root.removeAttribute("data-theme");
+  vi.useRealTimers();
+});
+
+/** The settings window on the page of `shown`, or on the list. */
+const at = (shown: ExternalWidget | null) => <Previews>{shown && <InstalledPreview key={shown.id} widget={shown} size="2x1" now={now} />}</Previews>;
+const frames = () => [...document.querySelectorAll("iframe")];
+const windowOf = (frame: HTMLIFrameElement | undefined) => frame?.contentWindow as Window;
+function say(frame: HTMLIFrameElement | undefined, data: unknown, { source = windowOf(frame), origin = window.location.origin } = {}) {
+  act(() => void window.dispatchEvent(new MessageEvent("message", { data, source, origin })));
+}
+const life = (frame: HTMLIFrameElement | undefined, event: string) => say(frame, { type: "life", event });
+const stops = () => (invoke.mock.calls as unknown[][]).filter(([name]) => name === "external_stop_preview");
+const turn = (state: string) =>
+  act(() => {
+    visible = state;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
+/** Opens the page of `shown`, its host document loaded. */
+function open(shown = widget) {
+  const page = render(at(shown));
+  const [frame] = frames();
+  const posted = frame ? vi.spyOn(windowOf(frame), "postMessage") : undefined;
+  if (frame) say(frame, { type: "hello" });
+  return { ...page, frame, posted, go: (next: ExternalWidget | null) => page.rerender(at(next)) };
+}
+
+test("the preview is a page of its own, out of reach of the keyboard, named after the widget", () => {
+  const { frame, posted, container } = open();
+  expect(frame?.getAttribute("src")).toBe("/index.html?view=preview-host");
+  expect([frame?.hasAttribute("inert"), frame?.tabIndex, frame?.hasAttribute("title")]).toEqual([true, -1, false]);
+  expect(screen.getByRole("group", { name: `Aperçu de ${widget.name}` })).toBeTruthy();
+  expect(container.querySelectorAll("button, a, input, [tabindex='0']")).toHaveLength(0);
+  expect(posted).toHaveBeenCalledWith(expect.objectContaining({ type: "show", widget, size: "2x1", now, phase: "live" }), window.location.origin);
+});
+
+test("it follows the page's theme", async () => {
+  root.dataset.theme = "light";
+  const { posted } = open();
+  expect(posted).toHaveBeenLastCalledWith(expect.objectContaining({ root: expect.objectContaining({ theme: "light" }) }), expect.anything());
+  root.dataset.theme = "dark";
+  await settle();
+  expect(posted).toHaveBeenLastCalledWith(expect.objectContaining({ root: expect.objectContaining({ theme: "dark" }) }), expect.anything());
+});
+
+test("only its own host document is heard", () => {
+  const { frame } = open();
+  say(frame, { type: "life", event: "failed" }, { source: window });
+  say(frame, { type: "life", event: "failed" }, { origin: "http://berth-widget.countdown-widget.localhost" });
+  say(frame, { type: "life", event: "drop" });
+  expect(screen.queryByText(FAILED)).toBeNull();
+  life(frame, "failed");
+  expect(screen.getByText(FAILED)).toBeTruthy();
+});
+
+test("a stuck view has its process ended before « Recharger » makes a new frame", async () => {
+  let release = () => {};
+  stopped = () => new Promise((resolve) => (release = resolve));
+  const { frame } = open();
+  life(frame, "stuck");
+  expect(stops()).toEqual([["external_stop_preview", { widget: widget.id }]]);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Recharger" }));
+  expect(frames()).toEqual([frame]);
+  release();
+  await settle();
+  expect(frames()).toHaveLength(1);
+  expect(frames()[0]).not.toBe(frame);
+  expect(screen.queryByText(FAILED)).toBeNull();
+});
+
+/** Every way out of a preview, from the page of `widget`. */
+const WAYS: readonly (readonly [string, (page: ReturnType<typeof open>) => void])[] = [
+  ["back to the list", (page) => page.go(null)],
+  ["another widget", (page) => page.go(other)],
+  ["the window hidden", () => turn("hidden")],
+  ["the widget in error", (page) => page.go(broken)],
+];
+
+test.each(WAYS)("%s: the frame stays, hidden, until its view answers, and nothing is ended", (_way, leave) => {
+  const page = open();
+  leave(page);
+  expect(frames()).toContain(page.frame);
+  expect(page.frame?.style.visibility).toBe("hidden");
+  expect(page.posted).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "failed" }), expect.anything());
+  life(page.frame, "answered");
+  expect(frames()).not.toContain(page.frame);
+  expect(stops()).toEqual([]);
+});
+
+test.each(WAYS)("%s, with a view that does not answer: its process is ended, then the frame goes", async (_way, leave) => {
+  const page = open();
+  leave(page);
+  life(page.frame, "stuck");
+  expect(stops()).toEqual([["external_stop_preview", { widget: widget.id }]]);
+  await settle();
+  expect(frames()).not.toContain(page.frame);
+});
+
+test("no frame while the window is hidden, and a new one when it shows again", () => {
+  visible = "hidden";
+  render(at(widget));
+  expect(frames()).toEqual([]);
+  turn("visible");
+  expect(frames()).toHaveLength(1);
+});
+
+test("a widget in error has no frame, and says so", () => {
+  open(broken);
+  expect(frames()).toEqual([]);
+  expect(screen.getByText(FAILED)).toBeTruthy();
+});
+
+test("a page left before its host document loaded leaves nothing behind: no view was started", () => {
+  const page = render(at(widget));
+  page.rerender(at(null));
+  expect(frames()).toEqual([]);
+  expect(stops()).toEqual([]);
+});
+
+test("coming back before the old view answered waits for it, then starts anew", () => {
+  const page = open();
+  page.go(null);
+  page.go(widget);
+  expect(frames()).toEqual([page.frame]);
+  expect(screen.queryByText(FAILED)).toBeNull();
+  life(page.frame, "answered");
+  expect(frames()).toHaveLength(1);
+  expect(frames()[0]).not.toBe(page.frame);
+});
+
+test("new files of the widget load it again once the old view answered", () => {
+  const page = open();
+  page.go({ ...widget, revision: widget.revision + 1 });
+  expect(frames()).toEqual([page.frame]);
+  life(page.frame, "answered");
+  expect(frames()[0]).not.toBe(page.frame);
+});

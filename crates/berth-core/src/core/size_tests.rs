@@ -90,6 +90,21 @@ fn a_new_tile_takes_the_smallest_size_allowed() {
 }
 
 #[test]
+fn a_new_tile_takes_the_size_asked_if_the_widget_allows_it() {
+    let mut c = core_on(6, 4, json!(["3x3"]));
+    let id = c.add_on_sized(demo(), size(3, 3), &mid("a")).unwrap();
+    assert_eq!(stored(&c, id), size(3, 3));
+    let before = c.settings().clone();
+    let refused = c.add_on_sized(demo(), Size::SMALL, &mid("a"));
+    assert_eq!(refused, Err(Refusal::BadValue));
+    // Not installed any more: no size is allowed.
+    c.set_external(Vec::new());
+    let refused = c.add_on_sized(demo(), size(3, 3), &mid("a"));
+    assert_eq!(refused, Err(Refusal::BadValue));
+    assert_eq!(c.settings(), &before);
+}
+
+#[test]
 fn a_size_the_widget_does_not_allow_is_refused() {
     let mut c = core_on(6, 4, json!(["1x1", "2x2"]));
     let id = c.add(demo(), Size::SMALL, None).unwrap();

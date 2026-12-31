@@ -138,6 +138,7 @@ fn main() {
             commands::gallery::show_gallery,
             commands::gallery::close_gallery,
             commands::gallery::gallery_add,
+            commands::gallery::gallery_wallpaper,
             commands::pill::size_pill_hover,
             commands::pill::size_pill_pointer,
             commands::pill::show_size_pill,

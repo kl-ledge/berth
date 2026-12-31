@@ -2,6 +2,7 @@ import type { MediaState } from "../snapshot";
 import type { WidgetManifest } from "../types";
 import { Music } from "./Music";
 import { MusicBar } from "./MusicBar";
+import { musicSample } from "./sample";
 
 /** The music widget: renders the snapshot's media state, `null` when nothing plays. */
 export const musicManifest: WidgetManifest<MediaState | null> = {
@@ -32,6 +33,7 @@ export const musicManifest: WidgetManifest<MediaState | null> = {
     },
   ],
   select: (snapshot) => snapshot.media,
+  sample: musicSample,
   Component: Music,
   Bar: MusicBar,
   barHint: "Ce qui joue, masqué sinon",

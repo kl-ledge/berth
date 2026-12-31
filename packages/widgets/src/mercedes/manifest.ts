@@ -3,6 +3,7 @@ import { Mercedes } from "./Mercedes";
 import { MercedesBar } from "./MercedesBar";
 import { parseMercedes, type MercedesData } from "./parse";
 import { HEAT } from "./PreheatButton";
+import { mercedesSample } from "./sample";
 
 /**
  * The preheat entry of the bar menu, in its four looks, with the heat icon at its end except while
@@ -36,6 +37,7 @@ export const mercedesManifest: WidgetManifest<MercedesData | null> = {
   settingsPage: "mercedes",
   select: (snapshot) => parseMercedes(snapshot.widgets.mercedes),
   parse: parseMercedes,
+  sample: mercedesSample,
   Component: Mercedes,
   Bar: MercedesBar,
   barHidden: () => false,

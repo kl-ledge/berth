@@ -1,0 +1,62 @@
+import { isExternalWidget, isTileSize, type ExternalWidget, type TileSize } from "@berth/widgets";
+import { ACCENT_TOKENS } from "../../../lib/accent";
+import type { FrameEvent, FrameLife } from "../../widget/frameLife";
+
+/** What the preview takes of the settings page's root: its theme, and the accent's custom properties. */
+export interface HostRoot {
+  /** The root's `data-theme`. */
+  theme: "light" | "dark";
+  /** The properties {@link ACCENT_TOKENS} names, those the root sets. */
+  accent: Record<string, string>;
+}
+
+/** From the settings page to the host document: what to draw, sent again at each change. */
+export interface ShowMessage {
+  /** Which message it is. */
+  type: "show";
+  /** The installed widget; the same one for the document's whole life. */
+  widget: ExternalWidget;
+  /** The size drawn. */
+  size: TileSize;
+  /** The current time. */
+  now: Date;
+  /** Where the view is in its life, which the settings page alone decides. */
+  phase: FrameLife["phase"];
+  /** The look of the settings page. */
+  root: HostRoot;
+}
+
+/** What a view's frame says of itself; the other events are the settings page's own. */
+const TOLD = ["failed", "answered", "stuck"] as const satisfies readonly FrameEvent[];
+const PHASES: readonly unknown[] = ["live", "checking", "failed", "stopping", "ended"] satisfies FrameLife["phase"][];
+
+/** What the settings page and the preview's host document say to each other. */
+export type HostMessage = ShowMessage | { type: "hello" } | { type: "life"; event: (typeof TOLD)[number] };
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+function isRoot(value: unknown): value is HostRoot {
+  if (!isRecord(value) || !isRecord(value["accent"])) return false;
+  const known: readonly string[] = ACCENT_TOKENS;
+  return (
+    (value["theme"] === "light" || value["theme"] === "dark") &&
+    Object.entries(value["accent"]).every(([name, color]) => known.includes(name) && typeof color === "string")
+  );
+}
+
+/**
+ * Reads a message between the two pages.
+ * @param data - What came in.
+ * @returns The message, or `null` for anything else.
+ */
+export function parseHostMessage(data: unknown): HostMessage | null {
+  if (!isRecord(data)) return null;
+  const { type, event, widget, size, now, phase, root } = data;
+  if (type === "hello") return { type };
+  if (type === "life") {
+    const told = TOLD.find((name) => name === event);
+    return told ? { type, event: told } : null;
+  }
+  if (type !== "show" || !isExternalWidget(widget) || !isTileSize(size) || !(now instanceof Date)) return null;
+  return PHASES.includes(phase) && isRoot(root) ? { type, widget, size, now, phase: phase as FrameLife["phase"], root } : null;
+}

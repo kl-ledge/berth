@@ -1,4 +1,4 @@
-import { manifestFor, registry, widgetSizeOf, type MenuEntry, type WidgetManifest } from "@berth/widgets";
+import { cellsOf, manifestFor, registry, widgetSizeOf, type MenuEntry, type TileSize, type WidgetManifest } from "@berth/widgets";
 import type { ExternalSetting, ExternalWidget, Snapshot, WidgetKind } from "./snapshot";
 
 /** The icon of a widget that brings none: a box (docs/mockups/berth-external-widgets.html). */
@@ -16,9 +16,9 @@ export function isWidgetId(id: string): boolean {
 /** An external view is not a component: its tile hosts it in a frame (`ExternalFrame`). */
 const Nothing = () => null;
 
-/** The menu row of `setting`, if the widget asks for one: a toggle or a choice, never another type. */
+/** The menu row of `setting`, if the widget asks for one and shows it now: a toggle or a choice, never another type. */
 function menuEntry(widget: ExternalWidget, setting: ExternalSetting): MenuEntry[] {
-  if (!setting.menu) return [];
+  if (!setting.menu || widget.hidden.includes(setting.id)) return [];
   const value = widget.values[setting.id];
   const run = (next: unknown) => ({ intent: "setExternal", widget: widget.id, key: setting.id, value: next }) as const;
   switch (setting.type) {
@@ -84,4 +84,20 @@ export function manifestIn(snapshot: Pick<Snapshot, "external">, kind: WidgetKin
 export function manifestsOf(snapshot: Snapshot): WidgetManifest[] {
   const installed = snapshot.external.filter((widget) => widget.error === null && !manifestFor(widget.id));
   return [...registry, ...installed.map(manifestOf)];
+}
+
+/**
+ * The sizes a new tile of a widget may take, smallest first, as the size pill offers them. An
+ * installed widget's are its own: its manifest only names the closest of the three drawn ones.
+ * @param snapshot - The state, which lists the installed widgets.
+ * @param manifest - The widget's manifest.
+ * @returns The sizes, in cells.
+ */
+export function sizesOf(snapshot: Pick<Snapshot, "external">, manifest: WidgetManifest): TileSize[] {
+  const external = externalIn(snapshot, manifest.kind);
+  if (external) return external.sizes;
+  return manifest.sizes.map((size) => {
+    const { cols, rows } = cellsOf(size);
+    return `${cols}x${rows}` as const;
+  });
 }

@@ -28,7 +28,7 @@
 - **A program runs from a copy**, never from the person's folder.
 - **A secret is only in the Credential Manager and in memory.** Never in `settings.json`, the snapshot, an event, an error, a log or a command line. Its Rust type has no `Serialize`, and its `Debug` writes `Secret(…)`.
 - What Berth sends to a program is never logged, nor are the lines it answers.
-- If Berth itself runs as administrator, no program starts: « Berth est lancé en administrateur : ce programme ne démarre pas. »
+- If Berth was started as administrator (`TokenElevationTypeFull`), no program starts: « Berth est lancé en administrateur : ce programme ne démarre pas. »
 - A widget of format 1 to 3 works unchanged. A widget's program can neither block Berth, another widget, nor the main thread.
 - `berth-core`: no Windows, no Tauri. `unsafe` and Win32 only in `berth-shell`. A command validates, calls, returns.
 - French on screen, English in code. Commits: Conventional Commits, no scope, ending with the `Co-Authored-By` line your session gives you. No push, merge or release. No company name, host or e-mail.
@@ -44,6 +44,25 @@ An agreed program can do all the person can do: read their files, use the networ
 - A program writes without end, never reads, or never ends its line: Berth keeps a bounded memory and other widgets go on (tasks 3, 4).
 - The program prints its password on its error output: the log shows `•••` (task 9).
 - The person signs in, then closes the page or uninstalls the widget before the answer: no secret is kept (tasks 9, 10).
+
+## Corrections after review (they win over the tasks below)
+
+- **Task 1, forgetting:** an agreement is also forgotten as soon as the widget's folder is gone, and when a `.zip` installs an id that was not installed. Its keys and accounts go with it, so another widget does not receive them. Only when the folder is really absent, not when the disk could not be read.
+- **Task 2, the job:** the process is created inside its job with `PROC_THREAD_ATTRIBUTE_JOB_LIST`, beside the handle list. It is neither suspended nor assigned afterwards: Berth killed between the two would leave it for ever.
+- **Task 2, elevation:** a program is refused only when `TokenElevationType` is `TokenElevationTypeFull`, Berth started as administrator on purpose. With UAC off, as on GitHub's runners, it runs. Checked once on the runner.
+- **Task 3, failing to start:** `FailedToStart(message)` gives `Stopped` with that message at once. Only `Retry`, `FilesChanged` or a new agreement leaves it. Python's exit code 9009 (absent, or the Microsoft Store's stand-in) is such a failure, not one to try again.
+- **Task 3, one at a time:** a new process starts only once the former is gone, whatever the reason: `Forbidden` then `Allowed`, `Unwanted` then `Wanted`, `Retry`, `FilesChanged`. `Started`, `Heard`, `Exited` and `FailedToStart` carry the number of their start; an event of a former start is dropped.
+- **Task 3, answers:** a reply is an opaque type whose `Debug` writes its size only, turned into a `Value` for an action or a `Secret` for a sign-in. The lines that `start` and `settings` return are of such a type too.
+- **Task 2, inherited pipes:** the inheritable ends are closed right after the creation, under a lock shared with Berth's other process launches (`sources/ledge/link.rs` starts `wsl.exe`, `guard/mod.rs` starts the guard, which lives as long as Berth); the lock lives in `berth-shell`: otherwise another child could hold a widget's pipe open.
+- **Tasks 3 and 4, a child left behind:** when the main process ends alone, the rest of its job is killed before the end of the reads is awaited.
+- **Tasks 4 and 5, whose data:** `external-data` and `external-live` are heard with `listenHere` only (a plain `listen()` hears events sent to other windows), carry the widget's id, and are dropped when it is not the listener's. Tested with two widgets that each run a program.
+- **Tasks 4 and 5, the preview's data:** the settings window has its own command, `external_page_data()`, for the widget whose page Rust knows to be open, and receives that widget's `external-data`.
+- **Task 4, `external_page`:** Rust itself sets it back to `None` when the settings window is hidden or reloaded.
+- **Task 4, PowerShell:** try early on Windows that a script reads its input line by line, in UTF-8, in the chosen form (`-File` or `-Command`).
+- **Task 9, the account's label:** it goes in `external_live`, for the settings only, not in the snapshot. Test that Windows gives the credential's user name back.
+- **Task 9, the log:** the ADR says that a transformed secret (base64, URL, JSON) is not masked. A secret under 4 characters is not masked either. A program answering a secret over 2,560 bytes gets a message of its own, without the value.
+- **Tasks 9 to 11, WebView2:** `general_autofill_enabled(false)` on every window, since the setting belongs to the shared profile. The trial searches the disk for the e-mail and the key too, not only the password.
+- **What this does not protect from:** WMI (`Win32_Process.Create`) joins the scheduled task. A folder replaced while Berth is closed, or between two looks, is never seen absent: its agreement stays, as long as it declares the same access.
 
 ## What is refused, and what is said
 
@@ -119,7 +138,7 @@ An agreed program can do all the person can do: read their files, use the networ
   - a child asking for `CREATE_BREAKAWAY_FROM_JOB` is refused or stays in the job;
   - the child inherits its three pipes and nothing else (an inheritable handle opened by the test is not valid in it);
   - no window appears; the folder is its current one; arguments with spaces, quotes and a final backslash arrive whole.
-- [ ] **Step 2: Implement** with `CreateProcessW`: `CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT`, `PROC_THREAD_ATTRIBUTE_HANDLE_LIST`, assign to the job, then resume. A failure at any step ends the process before returning. `std::process::Command` does not fit: it cannot resume the process it suspended.
+- [ ] **Step 2: Implement** with `CreateProcessW`: `CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT`, `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` and `PROC_THREAD_ATTRIBUTE_JOB_LIST`.
 - [ ] **Step 3: Pim runs** `cargo test -p berth-shell` on Windows. Expected: PASS. **Commit** `feat: start a program that dies with berth`.
 
 ### Task 3: The messages and the life of a program
@@ -133,7 +152,7 @@ An agreed program can do all the person can do: read their files, use the networ
   - `enum FromProgram { Data(Value), Reply { id: u64, result: Result<Value, String> } }`; parts B and C add `Options`, `Info`, `Secret`
   - `wire::{start, settings, action}(…) -> String`: one line each, ending in `\n`; `action` carries `from: "tile"`
   - `life::Life::on(&mut self, event: Event, now: Instant) -> Vec<Effect>`
-  - `Event { Wanted, Unwanted, Allowed, Forbidden, FilesChanged, Started, Heard, Exited, FailedToStart(String), Retry, Quit, Tick }`; `Effect { Start, CloseInput, Kill, Publish(State) }`
+  - `Event { Wanted, Unwanted, Allowed, Forbidden, FilesChanged, Started(u64), Heard(u64), Exited(u64), FailedToStart(u64, String), Retry, Quit, Tick }`; `Effect { Start, CloseInput, Kill, Publish(State) }`
   - `enum State { Idle, Starting, Running, Waiting, Stopped { message: String } }`, in JSON `{ "state": "stopped", "message": "…" }`
 
 - [ ] **Step 1: Write the failing tests,** messages: a line cut anywhere, `\r\n`, a UTF-8 mark at the start, invalid UTF-8, an unknown `type`; `data` over 64 KiB and `reply` over 4 MiB are `Bad`; a line that never ends is dropped past 4 MiB, its memory freed, and the next line is read; `Bad` tells the size, never the text.
@@ -250,7 +269,7 @@ Runs on a GitHub runner only, by Pim. A check that did not run fails the trial.
   - in `credentials`: `write_as(target: &str, user: &str, secret: &str)`, `read_user(target: &str) -> io::Result<Option<String>>`, `targets(prefix: &str) -> io::Result<Vec<String>>`. The account's label is the credential's user name, so an e-mail is not in `settings.json`
   - targets: `Berth/widget/<id>/<setting>`
   - `settings` window alone: `external_secret_set(widget, key, value)`, `external_secret_clear(widget, key)`, `external_sign_in(widget, key, fields: BTreeMap<AccountField, String>) -> Result<(), String>`, `external_sign_out(widget, key)`
-  - in `values`, a `secret` or an `account` is `true` or `false`; `ExternalView.accounts: BTreeMap<String, String>`, the labels, for the settings page
+  - in `values`, a `secret` or an `account` is `true` or `false`; the accounts' labels in `external_live`, for the settings page alone
   - `FromProgram::Secret { setting, value: Option<Secret> }`, accepted for an `account` only
 - [ ] **Step 1: Write the failing tests:**
   - « secret » and « account » are refused when two ids differ only by case: Windows does not tell their targets apart;

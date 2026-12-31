@@ -1,7 +1,7 @@
 import { manifestFor, registry, type ExternalWidget } from "@berth/widgets";
 import { expect, test } from "vitest";
 import fixture from "../../../../crates/berth-core/tests/fixtures/snapshot.json";
-import { externalIn, manifestIn, manifestsOf } from "./manifests";
+import { externalIn, manifestIn, manifestsOf, sizesOf } from "./manifests";
 import type { Snapshot } from "./snapshot";
 
 const snapshot = fixture as Snapshot;
@@ -28,6 +28,12 @@ test("a folder named as a widget of Berth never takes its place", () => {
 
 test("the list holds Berth's widgets, then the installed ones without error", () => {
   expect(manifestsOf(snapshot).map((manifest) => manifest.kind)).toEqual([...registry.map((manifest) => manifest.kind), "countdown"]);
+});
+
+test("the sizes are in cells, an installed widget's its own", () => {
+  const only = withExternal({ ...countdown, sizes: ["3x3", "4x3"] });
+  expect(sizesOf(only, manifestFor("clock")!)).toEqual(["1x1", "2x1", "2x2"]);
+  expect(sizesOf(only, manifestIn(only, "countdown")!)).toEqual(["3x3", "4x3"]);
 });
 
 test("a widget without icon nor author still has both lines of its menu header", () => {
@@ -66,4 +72,14 @@ test("the settings marked for the menu become its rows, with their value", () =>
     },
     { type: "toggle", label: "Alerte", on: true, run: set("on", false) },
   ]);
+});
+
+test("a hidden setting has no row, and returns with the value it had", () => {
+  const settings: ExternalWidget["settings"] = [{ id: "on", label: "Alerte", menu: true, type: "toggle", default: false }];
+  const rows = (hidden: string[]) => {
+    const state = withExternal({ ...countdown, settings, values: { on: true }, hidden });
+    return manifestIn(state, "countdown")?.menu?.(state);
+  };
+  expect(rows(["on"])).toEqual([]);
+  expect(rows([])).toMatchObject([{ label: "Alerte", on: true }]);
 });

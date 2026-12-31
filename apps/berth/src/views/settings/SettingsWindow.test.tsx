@@ -568,3 +568,10 @@ test("a failed question about the glass does not hold the window back", async ()
   await settle();
   expect(callsTo("window_ready")).toHaveLength(1);
 });
+
+test("the window may frame its own pages only, before its first render ends", () => {
+  document.head.replaceChildren();
+  render(<SettingsWindow page="appearance" />);
+  const policies = [...document.head.querySelectorAll<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy"]')].map((meta) => meta.content);
+  expect(policies).toEqual(["frame-src 'self'"]);
+});

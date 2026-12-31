@@ -6,6 +6,8 @@ Status: accepted. The owner saw the trial sheet (`docs/screens/surfaces/planche-
 
 > Amended on 2026-12-28: the bar, the widgets and the dock can each be drawn with no surface at all, see [0021](0021-bare-surfaces.md).
 
+> Amended on 2026-12-31: the bar, the widgets and the dock no longer have Windows' blur, and each part has its own transparency, see [0024](0024-transparency-per-part.md). Menus and windows keep the blur.
+
 > Captures cited here (`docs/screens/`, `docs/recette/captures/`) stay on the owner's machine, out of git.
 
 ## Context
