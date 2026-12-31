@@ -20,7 +20,7 @@ mod lines;
 
 pub use lines::Given;
 
-use life::Life;
+use life::{End, Life};
 use lines::{Lines, Turn};
 
 /// The window's label, which `capabilities/bar-host.json` names. Not `bar-host`, as its view is
@@ -83,7 +83,7 @@ fn create(app: &AppHandle, number: u32) -> tauri::Result<()> {
         // Tauri has forgotten its label by now. Not another window from within the event.
         WindowEvent::Destroyed => {
             after(&handle, PREFIX, Duration::ZERO, move |app| {
-                gone(app, number)
+                destroyed(app, number);
             });
         }
         _ => {}
@@ -129,6 +129,18 @@ fn remove(app: &AppHandle, number: u32) {
             gone(app, number);
         }
         None => gone(app, number),
+    }
+}
+
+/// Windows says that the window `number` is gone. One that Berth did not remove would leave its
+/// last lines in the bars for good.
+fn destroyed(app: &AppHandle, number: u32) {
+    let quitting = crate::lifecycle::is_quitting();
+    let end = locked(&app.state::<BarHost>().life).destroyed(number, quitting);
+    match end {
+        End::Asked => follow(app),
+        End::Lost => failed(app, number, "its window is gone"),
+        End::Nothing => {}
     }
 }
 
