@@ -132,7 +132,8 @@ fn own(name: &str) -> Option<(&'static str, &'static [u8])> {
     Some(match name {
         "frame.js" => (JS, include_bytes!("../../frame/frame.js")),
         "frame.css" => (CSS, include_bytes!("../../frame/frame.css")),
-        // The very sheet of the tiles, so that « Sans fond » looks the same in a view.
+        // The very sheets of the tiles, so that a view fades as they do, down to « Sans fond ».
+        "fade.css" => (CSS, include_bytes!("../../../src/styles/fade.css")),
         "bare.css" => (CSS, include_bytes!("../../../src/styles/bare.css")),
         "geist-latin-400-normal.woff2" => (
             WOFF2,

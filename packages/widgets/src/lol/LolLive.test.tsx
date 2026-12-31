@@ -154,3 +154,11 @@ test("the splash is marked as a backdrop, which a tile without a background leav
   await act(async () => undefined);
   expect(screen.getByTestId("lol-splash").className).toBe("berth-backdrop");
 });
+
+test("the text over the splash takes the ink the window's sheet gives it, light by default", async () => {
+  show(baseView({ state: "inGame", inGame: inGameState() }), "wide", IMG);
+  await act(async () => undefined);
+  const texts = [...document.querySelectorAll<HTMLElement>(".berth-tile *")].filter((e) => e.style.color.startsWith("var(--splash-ink,"));
+  expect(texts.length).toBeGreaterThan(0);
+  expect(texts[0]?.style.color).toBe("var(--splash-ink, #f3eee6)");
+});

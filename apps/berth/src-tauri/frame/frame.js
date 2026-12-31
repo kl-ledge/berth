@@ -8,10 +8,23 @@ const tile = document.getElementById("tile");
 const post = (message) => parent.postMessage(message, "*");
 const send = () => Promise.reject(new Error("Ce widget n’a pas de programme."));
 
-/** Draws the view with the tile's last state; a view that throws or rejects has failed. */
-async function draw({ size, cols, rows, width, height, now, settings, data, tokens, bare }) {
-  for (const [name, value] of Object.entries(tokens)) root.style.setProperty(name, value);
+/**
+ * Fades the page as `useRootFade` (lib/surface.ts) does the tile's, for the same sheets, in the
+ * tile's theme. A message without `transparency` or `theme` is « Sans fond » as it was, always dark.
+ */
+function fade({ transparency, bare, theme = "dark" }) {
+  root.dataset.theme = theme;
   root.toggleAttribute("data-bare", bare);
+  if (transparency === undefined) root.style.removeProperty("--t");
+  else root.style.setProperty("--t", String(transparency / 100));
+  if (transparency > 0 && transparency < 100) root.dataset.fade = transparency > 50 ? "far" : "near";
+  else delete root.dataset.fade;
+}
+
+/** Draws the view with the tile's last state; a view that throws or rejects has failed. */
+async function draw({ size, cols, rows, width, height, now, settings, data, tokens, ...look }) {
+  for (const [name, value] of Object.entries(tokens)) root.style.setProperty(name, value);
+  fade(look);
   try {
     const { render } = await view;
     await render(tile, { size, cols, rows, width, height, now, settings, data, send });

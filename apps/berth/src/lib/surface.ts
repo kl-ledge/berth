@@ -39,6 +39,25 @@ export function useRootBare(bare: boolean | undefined): void {
 }
 
 /**
+ * Fades the window's part, the bar, a tile or the dock, as its transparency asks. Puts on the
+ * root `--t` (0 to 1) and, between the two ends, `data-fade`, which `fade.css` keys off: `near` up
+ * to 50 %, `far` above, where a picture under a tile is more than half gone. At 100 it is
+ * `data-bare` instead (`bare.css`); at 0 neither, so the part is the opaque one. Runs before the
+ * paint, with the theme, so that no frame shows a card at the wrong strength.
+ * @param pct - The part's transparency, 0 to 100, or `undefined` until the first snapshot.
+ */
+export function useRootFade(pct: number | undefined): void {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (pct === undefined) root.style.removeProperty("--t");
+    else root.style.setProperty("--t", String(pct / 100));
+    if (pct === undefined || pct <= 0 || pct >= 100) delete root.dataset["fade"];
+    else root.dataset["fade"] = pct > 50 ? "far" : "near";
+    root.toggleAttribute("data-bare", pct === 100);
+  }, [pct]);
+}
+
+/**
  * Puts the glass density on the root as `--glass-k` (0 = the full glass at slider 100, 1 = every
  * tint at full strength), which `berth.css` and the dock and search sheets push each tint by. At
  * slider 0 the surface is opaque and no tint is read. Runs before the paint, like the theme and the

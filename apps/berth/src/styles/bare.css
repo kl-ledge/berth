@@ -1,7 +1,8 @@
 /*
  * « Sans fond » (ADR 0021): a bar, tile or dock window drawn straight on the wallpaper. Its root
- * wears `data-bare` over the dark theme and the opaque surface, whatever the settings say
- * (lib/surface.ts). Values from docs/mockups/berth-sans-fond-reglages.html. Every rule starts at
+ * wears `data-bare` over the opaque surface, whatever the « Transparence » of the windows
+ * (lib/surface.ts), and the Theme setting's theme: light text wears a thin dark shadow, black text
+ * a faint halo of the card's colour, and no dark shadow. Values from docs/mockups/berth-sans-fond-reglages.html. Every rule starts at
  * the bare root, which also outweighs the windows' own base rules whatever the import order. Their
  * glass rules (`:root[data-surface="translucent"] .berth-bar[data-glass="on"]`) are not outweighed:
  * they do not match, since `partSurface` sets `data-surface="opaque"` on a bare root.
@@ -16,6 +17,7 @@
   --at-line3: color-mix(in srgb, var(--at-ink) 60%, transparent);
   --at-raise: color-mix(in srgb, var(--at-ink) 22%, transparent);
   --at-well: color-mix(in srgb, var(--at-ink) 14%, transparent);
+  --splash-ink: var(--at-ink);
   --splash-ink2: var(--at-ink2);
   --splash-line: var(--at-line2);
   --splash-raise: var(--at-raise);
@@ -25,9 +27,16 @@
   background: none;
   border-color: transparent;
   box-shadow: none;
+}
+
+:root[data-bare][data-theme="dark"] :is(.berth-bar, .berth-tile, .berth-dock-shell) {
   text-shadow:
     0 0 1px rgba(0, 0, 0, 0.5),
     0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-bare][data-theme="light"] :is(.berth-bar, .berth-tile, .berth-dock-shell) {
+  text-shadow: 0 0 2px color-mix(in srgb, var(--at-card) 30%, transparent);
 }
 
 /* Chromium's own sheet takes the shadow off buttons. The dock's keep it off: they hold no text
@@ -36,7 +45,7 @@
   text-shadow: inherit;
 }
 
-:root[data-bare] :is(.berth-bar, .berth-tile) svg {
+:root[data-bare][data-theme="dark"] :is(.berth-bar, .berth-tile) svg {
   filter: drop-shadow(0 0.5px 1px rgba(0, 0, 0, 0.45));
   /* The filter already shades the text inside (the aircraft radar): two shadows blurred it. */
   text-shadow: none;
@@ -47,7 +56,7 @@
   text-shadow: none;
 }
 
-:root[data-bare] :is(.berth-bar, .berth-tile) .berth-filled svg {
+:root[data-bare][data-theme="dark"] :is(.berth-bar, .berth-tile) .berth-filled svg {
   filter: none;
 }
 
@@ -66,7 +75,7 @@
   box-shadow: inset 0 0 0 1px var(--at-line2);
 }
 
-:root[data-bare] .berth-track {
+:root[data-bare][data-theme="dark"] .berth-track {
   box-shadow: 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
@@ -89,6 +98,6 @@
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
 }
 
-:root[data-bare] .dk .dot {
+:root[data-bare][data-theme="dark"] .dk .dot {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8);
 }

@@ -28,9 +28,9 @@ const DEFAULT_PALETTE: SurfacePalette = {
   overSplash: false,
 };
 
-/** The variables are set only on a tile without a background, which hides the splash and gives its own inks back. */
+/** The variables are set only on a tile whose splash is more than half faded, or left out: it gives its own inks back. */
 const SPLASH_PALETTE: SurfacePalette = {
-  ink: "#f3eee6",
+  ink: "var(--splash-ink, #f3eee6)",
   ink2: "var(--splash-ink2, rgba(243, 238, 230, 0.78))",
   line: "var(--splash-line, rgba(243, 238, 230, 0.22))",
   raise: "var(--splash-raise, rgba(243, 238, 230, 0.14))",

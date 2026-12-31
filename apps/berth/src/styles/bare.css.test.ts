@@ -14,6 +14,9 @@ function bodyOf(selector: string): string {
 }
 
 const PARTS = ":root[data-bare] :is(.berth-bar, .berth-tile, .berth-dock-shell)";
+const DARK = ':root[data-bare][data-theme="dark"]';
+const DARK_PARTS = `${DARK} :is(.berth-bar, .berth-tile, .berth-dock-shell)`;
+const LIGHT_PARTS = ':root[data-bare][data-theme="light"] :is(.berth-bar, .berth-tile, .berth-dock-shell)';
 
 test("nothing applies outside a bare window", () => {
   expect(RULES.length).toBeGreaterThan(5);
@@ -29,11 +32,23 @@ test("the bar, the tiles and the dock's shell lose their fill, border colour and
   expect(body).toMatch(/box-shadow: none;/);
 });
 
-test("the text and the icons wear the thin dark shadow of the mockup, buttons included", () => {
-  expect(bodyOf(PARTS)).toContain("text-shadow: 0 0 1px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);");
+test("the light theme gets no dark shadow under its text, icons, gauges nor dots", () => {
+  expect(bodyOf(LIGHT_PARTS)).toBe(" text-shadow: 0 0 2px color-mix(in srgb, var(--at-card) 30%, transparent); ");
+  for (const { selector, body } of RULES) {
+    if (selector === LIGHT_PARTS) continue;
+    const shades =
+      /text-shadow: (?!none|inherit)/.test(body) ||
+      (/drop-shadow/.test(body) && / svg$/.test(selector)) ||
+      (/box-shadow: [^;]*rgba\(0, 0, 0/.test(body) && /(track|dot)$/.test(selector));
+    if (shades) expect(selector).toMatch(/^:root\[data-bare\]\[data-theme="dark"\] /);
+  }
+});
+
+test("in dark, the text and the icons wear the thin dark shadow of the mockup, buttons included", () => {
+  expect(bodyOf(DARK_PARTS)).toContain("text-shadow: 0 0 1px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);");
   // Not the dock's buttons: they hold no text but the initial (shaded by its filter) and the name pill.
   expect(bodyOf(":root[data-bare] :is(.berth-bar, .berth-tile) button")).toContain("text-shadow: inherit;");
-  const icon = bodyOf(":root[data-bare] :is(.berth-bar, .berth-tile) svg");
+  const icon = bodyOf(`${DARK} :is(.berth-bar, .berth-tile) svg`);
   expect(icon).toContain("filter: drop-shadow(0 0.5px 1px rgba(0, 0, 0, 0.45));");
   // One shadow, not two, on the text drawn inside a picture.
   expect(icon).toContain("text-shadow: none;");
@@ -41,7 +56,7 @@ test("the text and the icons wear the thin dark shadow of the mockup, buttons in
 
 test("accent-filled controls have no shadow, and the dock's name pill keeps its own look", () => {
   expect(bodyOf(`${PARTS} .berth-filled`)).toContain("text-shadow: none;");
-  expect(bodyOf(":root[data-bare] :is(.berth-bar, .berth-tile) .berth-filled svg")).toContain("filter: none;");
+  expect(bodyOf(`${DARK} :is(.berth-bar, .berth-tile) .berth-filled svg`)).toContain("filter: none;");
   // The pill sits in a button, which Chromium's sheet leaves unshaded: nothing to undo.
   for (const { selector } of RULES) expect(selector).not.toContain(".tip");
 });
@@ -63,7 +78,7 @@ test("the inks and lines follow the text's ink", () => {
 test("a card inside a widget keeps a hairline alone, a track gets an edge", () => {
   // The widgets write their fill inline: only `!important` takes it off.
   expect(bodyOf(":root[data-bare] .berth-inset")).toMatch(/background: none !important; box-shadow: inset 0 0 0 1px var\(--at-line2\);/);
-  expect(bodyOf(":root[data-bare] .berth-track")).toContain("box-shadow: 0 0 1px rgba(0, 0, 0, 0.45);");
+  expect(bodyOf(`${DARK} .berth-track`)).toContain("box-shadow: 0 0 1px rgba(0, 0, 0, 0.45);");
 });
 
 test("a tile shows a hairline under the pointer", () => {
@@ -74,6 +89,7 @@ test("a picture behind a whole tile is left out, and its texts take the tile's i
   expect(bodyOf(":root[data-bare] .berth-backdrop")).toContain("display: none;");
   const tokens = RULES[0]?.body ?? "";
   for (const [name, from] of [
+    ["--splash-ink", "--at-ink"],
     ["--splash-ink2", "--at-ink2"],
     ["--splash-line", "--at-line2"],
     ["--splash-raise", "--at-raise"],
@@ -90,5 +106,5 @@ test("a chip of the bar's editor keeps a hairline, and its card only while it is
 
 test("the dock's icons, initials and dots stand off the wallpaper", () => {
   expect(bodyOf(":root[data-bare] .berth-dock-shell :is(img, .dk-initial)")).toContain("filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));");
-  expect(bodyOf(":root[data-bare] .dk .dot")).toContain("box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8);");
+  expect(bodyOf(`${DARK} .dk .dot`)).toContain("box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8);");
 });

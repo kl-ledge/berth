@@ -14,7 +14,17 @@ import settingsCss from "../views/settings/settings.css?inline";
 import settingsPageCss from "../views/settings/page.css?inline";
 import { expect, test } from "vitest";
 import fixture from "../../../../crates/berth-core/tests/fixtures/snapshot.json";
-import { applyBenchTheme, glassRadius, partSurface, shellShape, useRootBare, useRootGlass, useRootSurface, windowMargin } from "./surface";
+import {
+  applyBenchTheme,
+  glassRadius,
+  partSurface,
+  shellShape,
+  useRootBare,
+  useRootFade,
+  useRootGlass,
+  useRootSurface,
+  windowMargin,
+} from "./surface";
 import type { SettingsView, SurfacePart } from "./snapshot";
 
 test("useRootSurface marks the root before the paint, so the first frame is never solid", () => {
@@ -65,6 +75,39 @@ test("useRootBare marks the root before the paint, and unmarks it", () => {
   expect(root.hasAttribute("data-bare")).toBe(true);
   rerender({ bare: false });
   expect(root.hasAttribute("data-bare")).toBe(false);
+});
+
+test("useRootFade marks how far the part has faded, and « Sans fond » apart", () => {
+  const root = document.documentElement;
+  const seen = () => [root.style.getPropertyValue("--t"), root.dataset["fade"], root.hasAttribute("data-bare")];
+  const { rerender } = renderHook(({ pct }) => useRootFade(pct), { initialProps: { pct: undefined as number | undefined } });
+  expect(seen()).toEqual(["", undefined, false]);
+  for (const [pct, t, fade, bare] of [
+    [0, "0", undefined, false],
+    [5, "0.05", "near", false],
+    [50, "0.5", "near", false],
+    [55, "0.55", "far", false],
+    [95, "0.95", "far", false],
+    [100, "1", undefined, true],
+    [0, "0", undefined, false],
+  ] as const) {
+    rerender({ pct });
+    expect(seen(), `${pct} %`).toEqual([t, fade, bare]);
+  }
+});
+
+test("useRootFade marks the root before the paint", () => {
+  let seen: string | undefined;
+  function Window() {
+    useRootFade(60);
+    // Runs after the hook's own layout effect, and before any passive one.
+    useLayoutEffect(() => {
+      seen = document.documentElement.dataset["fade"];
+    }, []);
+    return null;
+  }
+  render(<Window />);
+  expect(seen).toBe("far");
 });
 
 test("useRootGlass puts the density on the root as --glass-k", () => {
