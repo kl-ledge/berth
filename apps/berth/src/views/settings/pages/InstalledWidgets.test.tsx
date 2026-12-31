@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ExternalWidget } from "../../../lib/snapshot";
 import { callsTo, invoke, snapshot } from "../testing";
@@ -205,7 +205,53 @@ test("a replacement under way is not dropped by leaving the page", async () => {
   expect(callsTo("external_discard")).toEqual([]);
 });
 
-test("it starts with what its caller has to say", () => {
+test("what its caller has to say is written once the status line is there, so that it is read aloud", async () => {
   render(<InstalledWidgets widgets={[]} said="« Compte à rebours » est désinstallé." />);
-  expect(status().textContent).toBe("« Compte à rebours » est désinstallé.");
+  const line = status();
+  expect(line.textContent).toBe("");
+  await waitFor(() => expect(line.textContent).toBe("« Compte à rebours » est désinstallé."));
+  expect(status()).toBe(line);
+});
+
+test("a widget just installed that needs an agreement asks for it, once; one already there does not", async () => {
+  const asking: ExternalWidget = {
+    ...countdown,
+    id: "mon-jeu",
+    name: "Mon jeu",
+    access: { program: "mon-jeu.exe", settings: [] },
+    allowed: false,
+    program: { state: "idle" },
+  };
+  const picked = { state: "ready", token: "t1", id: "mon-jeu", name: "Mon jeu", version: null, replaces: null };
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "external_pick" ? picked : undefined));
+  const { rerender } = render(<InstalledWidgets widgets={[]} />);
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Installer un widget…" })));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await act(async () => rerender(<InstalledWidgets widgets={[asking]} />));
+  expect(screen.getByRole("dialog", { name: "Autoriser « Mon jeu » ?" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Pas maintenant" }));
+  await act(async () => rerender(<InstalledWidgets widgets={[{ ...asking, revision: 9 }]} />));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: "Mon jeu" }).textContent).toContain("attend votre accord");
+});
+
+test("a replacement that asks for more puts its question in the place of the first", async () => {
+  const before: ExternalWidget = { ...countdown, access: { program: "a.exe", settings: [] }, allowed: true, program: { state: "running" } };
+  const picked = {
+    state: "ready",
+    token: "t1",
+    id: countdown.id,
+    name: countdown.name,
+    version: "2.0.0",
+    replaces: { name: countdown.name, version: "1.0.0" },
+  };
+  const { rerender } = render(<InstalledWidgets widgets={[before]} />);
+  const after: ExternalWidget = { ...before, access: { program: "b.exe", settings: [] }, allowed: false };
+  invoke.mockImplementation((name: string) => {
+    if (name === "external_install") rerender(<InstalledWidgets widgets={[after]} />);
+    return Promise.resolve(name === "external_pick" ? picked : undefined);
+  });
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Installer un widget…" })));
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Remplacer" })));
+  expect(screen.getByRole("dialog").textContent).toContain("b.exe");
 });

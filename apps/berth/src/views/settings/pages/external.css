@@ -126,3 +126,24 @@
 .berth-installed {
   scroll-margin-top: 20px;
 }
+
+/* What a widget may do, in the question before it runs. */
+.berth-dlg-what {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--at-well);
+}
+
+.berth-dlg-what b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.berth-settings .berth-xw-go {
+  border-color: transparent;
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+  font-weight: 600;
+}

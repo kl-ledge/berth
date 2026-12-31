@@ -7,6 +7,7 @@ const show = {
   widget: fixture.external[0],
   size: "2x1",
   now: new Date(2026, 11, 31),
+  data: { score: 1 },
   phase: "live",
   root: { theme: "dark", accent: { "--at-coral": "#d6543d" } },
 };

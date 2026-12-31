@@ -86,6 +86,18 @@ function passOn(id: number, message: Record<string, unknown>): void {
   else if (type === "hover" && typeof over === "boolean") void intents.externalHover(id, over).catch(log);
 }
 
+/** What a program answered, or the French line saying why it did not. */
+type Answer = { result: unknown } | { error: string };
+
+/** Asks the program of the tile's widget for `name`. Neither the payload nor the answer is ever logged. */
+async function askProgram(name: string, payload: unknown): Promise<Answer> {
+  try {
+    return { result: await intents.externalAction(name, payload ?? null) };
+  } catch (error) {
+    return { error: typeof error === "string" ? error : "La demande a échoué." };
+  }
+}
+
 /** Props of {@link FrameHost}. */
 export interface FrameHostProps {
   /** The tile, or `null` in a preview, which passes no gesture on. */
@@ -96,6 +108,8 @@ export interface FrameHostProps {
   size: TileSize;
   /** The current time, refreshed at every exact minute. */
   now: Date;
+  /** The last data of the widget's program; `null` for none. */
+  data?: unknown;
   /** Where the view is in its life; hidden, it is only watched. */
   phase: FrameLife["phase"];
   /** Told that the view failed, answered a ping sent in this phase, or is stuck. The same function at every render. */
@@ -110,7 +124,7 @@ export interface FrameHostProps {
  * @param props - The tile, its widget, and whom to tell of the view's life.
  * @returns The frame, over the whole tile.
  */
-export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostProps) {
+export function FrameHost({ id, widget, size, now, data = null, phase, onEvent }: FrameHostProps) {
   // During the first render: React has made no element of it yet.
   useState(() => allowFrames(originOf(widget.id)));
   const [mayAct] = useState(budget);
@@ -122,6 +136,8 @@ export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostPr
   const since = useRef(0);
   /** Whether the frame was ever ready. Never taken back: a view that loads its page again gets no more time. */
   const ready = useRef(false);
+  /** Counts the pages the frame loaded: an answer goes to the page that asked, since each numbers from 1. */
+  const pages = useRef(0);
   const [mounted] = useState(() => performance.now());
   /** The last state sent, to send only what changed. */
   const drawn = useRef("");
@@ -140,7 +156,7 @@ export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostPr
     draw.current = () => {
       // A folder in error has no settings to give.
       if (!ready.current || !shown || widget.error !== null) return;
-      const message = { type: "render", ...placeOf(size), now, settings: widget.values, data: {}, tokens: tokens(), ...look() };
+      const message = { type: "render", ...placeOf(size), now, settings: widget.values, data: data ?? {}, tokens: tokens(), ...look() };
       const state = JSON.stringify(message);
       if (state === drawn.current) return;
       drawn.current = state;
@@ -154,12 +170,33 @@ export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostPr
     return () => observer.disconnect();
   }, []);
 
+  const program = widget.program !== null;
+  const answer = useCallback(
+    async ({ n, name, payload }: Record<string, unknown>, allowed: boolean) => {
+      if (typeof n !== "number" || typeof name !== "string") return;
+      const page = pages.current;
+      const refusal =
+        id === null
+          ? "Un aperçu ne demande rien au programme."
+          : !program
+            ? "Ce widget n’a pas de programme."
+            : allowed
+              ? null
+              : "Ce widget envoie trop de demandes.";
+      const said = refusal === null ? await askProgram(name, payload) : { error: refusal };
+      // A frame that was replaced is no longer there to post to.
+      if (pages.current === page) post({ type: "reply", n, ...said });
+    },
+    [id, program, post],
+  );
+
   // Listens from the commit that adds the frame: its first `ready` comes once.
   useLayoutEffect(() => {
     const onMessage = (event: MessageEvent<unknown>) => {
       const source = frame.current?.contentWindow;
       if (!source || event.source !== source || typeof event.data !== "object" || event.data === null) return;
       const message = event.data as Record<string, unknown>;
+      if (message["type"] === "ready") pages.current += 1;
       if (message["type"] === "pong") {
         const n = message["n"];
         // A number never sent is forged.
@@ -174,6 +211,8 @@ export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostPr
         draw.current();
       } else if (message["type"] === "failed") {
         onEvent("failed");
+      } else if (shown && message["type"] === "send") {
+        void answer(message, mayAct());
       } else if (shown && mayAct()) {
         if (message["type"] === "ready") {
           // A page that loaded itself again has nothing drawn.
@@ -184,7 +223,7 @@ export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostPr
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [id, widget.id, mounted, shown, mayAct, onEvent]);
+  }, [id, widget.id, mounted, shown, mayAct, onEvent, answer]);
 
   // Before the answer to an older ping can come in, and again for each new revision.
   useLayoutEffect(() => {
