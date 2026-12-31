@@ -27,33 +27,35 @@
 | 7 | Tirez le rond au-dessus et à gauche de la tuile. | Le cadre s’arrête à 1×1. | |
 | 8 | Avec deux écrans, tirez le rond jusque sur l’autre écran. | Le cadre s’arrête au bord de l’écran de la tuile. | |
 | 9 | Cliquez sur le rond sans bouger la souris. | Rien ne change. | |
+| 10 | Ouvrez le Gestionnaire des tâches en administrateur et laissez-le au premier plan. Tirez alors le rond d’une tuile, puis relâchez. | La taille change comme d’habitude. Si rien ne se passe, notez-le : Windows peut cacher l’état du bouton de la souris à Berth dans ce cas. | |
 
 ## Les refus
 
 | N° | Le geste | Ce que vous devez voir | Oui / non |
 | --- | --- | --- | --- |
-| 10 | Tirez le rond par-dessus une autre tuile, puis relâchez. | Le cadre devient pointillé et dit « pas la place ». Au relâchement, aucune tuile ne change. | |
-| 11 | Tirez le rond du compte à rebours jusqu’à 5 colonnes, là où il y a la place, puis relâchez. | Le cadre devient pointillé et dit « non prévue ». La tuile ne change pas. | |
-| 12 | Sur l’horloge, tirez le rond jusqu’à 1×2. | « 1×2 · non prévue », en pointillé. | |
-| 13 | Pendant que vous tirez, appuyez sur Échap. | Le cadre disparaît et la tuile garde sa taille, même quand vous relâchez ensuite. | |
-| 14 | Verrouillez la disposition (clic droit), puis passez la souris sur une tuile. | Ni pastille, ni rond. Déverrouillez ensuite. | |
+| 11 | Tirez le rond par-dessus une autre tuile, puis relâchez. | Le cadre devient pointillé et dit « pas la place ». Au relâchement, aucune tuile ne change. | |
+| 12 | Tirez le rond du compte à rebours jusqu’à 5 colonnes, là où il y a la place, puis relâchez. | Le cadre devient pointillé et dit « non prévue ». La tuile ne change pas. | |
+| 13 | Sur l’horloge, tirez le rond jusqu’à 1×2. | « 1×2 · non prévue », en pointillé. | |
+| 14 | Pendant que vous tirez, appuyez sur Échap. | Le cadre disparaît et la tuile garde sa taille, même quand vous relâchez ensuite. | |
+| 15 | Pendant que vous tirez, appuyez sur Win+L, puis déverrouillez l’ordinateur. | La tuile a gardé sa taille. Il ne reste ni cadre, ni étiquette. | |
+| 16 | Verrouillez la disposition (clic droit), puis passez la souris sur une tuile. | Ni pastille, ni rond. Déverrouillez ensuite. | |
 
 ## Ce qui ne doit pas avoir changé
 
 | N° | Le geste | Ce que vous devez voir | Oui / non |
 | --- | --- | --- | --- |
-| 15 | Sur un widget qui a un bouton en bas à droite, cliquez ce bouton, près du coin. | Le bouton marche. Le rond ne prend que les clics faits sur lui. | |
-| 16 | Changez la taille avec la pastille. | Un clic suffit. La taille actuelle est colorée. Une taille sans place est pâle et ne fait rien. | |
-| 17 | Faites un clic droit sur le compte à rebours. | Six tailles sur une ligne, sans rien qui dépasse du menu. Un clic change la taille. | |
-| 18 | Dans ce menu, utilisez les flèches ← et →, puis Entrée. | Le choix se déplace d’une taille à l’autre, et Entrée l’applique. | |
-| 19 | Choisissez une grande taille à la pastille, là où une autre tuile gêne. | La tuile va à la place libre la plus proche. C’est la règle d’avant. | |
+| 17 | Sur un widget qui a un bouton en bas à droite, cliquez ce bouton, près du coin. | Le bouton marche. Le rond ne prend que les clics faits sur lui. | |
+| 18 | Changez la taille avec la pastille. | Un clic suffit. La taille actuelle est colorée. Une taille sans place est pâle et ne fait rien. | |
+| 19 | Faites un clic droit sur le compte à rebours. | Six tailles sur une ligne, sans rien qui dépasse du menu. Un clic change la taille. | |
+| 20 | Dans ce menu, utilisez les flèches ← et →, puis Entrée. | Le choix se déplace d’une taille à l’autre, et Entrée l’applique. | |
+| 21 | Choisissez une grande taille à la pastille, là où une autre tuile gêne. | La tuile va à la place libre la plus proche. C’est la règle d’avant. | |
 
 ## Les échelles
 
 | N° | Le geste | Ce que vous devez voir | Oui / non |
 | --- | --- | --- | --- |
-| 20 | Sur un écran réglé à 125 % dans Windows, refaites les essais 4 et 5. | Le cadre tombe exactement sur les cases. La tuile prend exactement sa place. | |
-| 21 | Réglez la taille des widgets à 75 %, puis à 150 % (Réglages, page Widgets), et refaites les essais 2, 4 et 5. | Pareil. À 75 %, la pastille et le rond ne se touchent toujours pas. | |
-| 22 | À 150 %, regardez une tuile 4×4 trop grande pour l’écran, puis revenez à 100 %. | Elle est montrée plus petite, ou pas du tout s’il n’y a pas de place, puis elle retrouve sa taille à 100 %. | |
+| 22 | Sur un écran réglé à 125 % dans Windows, refaites les essais 4 et 5. | Le cadre tombe exactement sur les cases. La tuile prend exactement sa place. | |
+| 23 | Réglez la taille des widgets à 75 %, puis à 150 % (Réglages, page Widgets), et refaites les essais 2, 4 et 5. | Pareil. À 75 %, la pastille et le rond ne se touchent toujours pas. | |
+| 24 | À 150 %, regardez une tuile 4×4 trop grande pour l’écran, puis revenez à 100 %. | Elle est montrée plus petite, ou pas du tout s’il n’y a pas de place, puis elle retrouve sa taille à 100 %. | |
 
 Remettez à la fin votre taille de widgets et vos tuiles comme avant.
