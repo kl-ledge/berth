@@ -109,7 +109,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
   const openId = widget === undefined ? undefined : externalId(widget);
   const opened = snapshot?.external.find(({ id }) => id === openId);
   // Without an agreement, or a program, there is nothing to run for the page.
-  const { data, live } = usePageProgram(opened?.allowed && opened.program !== null ? openId : undefined);
+  const { data, live } = usePageProgram(opened?.allowed && opened.program !== null ? openId : undefined, opened?.revision);
 
   const goToWidget = (next: string | undefined) => {
     clear();

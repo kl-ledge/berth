@@ -338,7 +338,7 @@ Un champ facultatif à `null` vaut un champ absent, un champ inconnu est ignoré
 
 **Quand elle est appelée.** Au départ, à chaque minute, et quand un réglage change ; pas quand l’apparence change. Jamais deux appels à la fois, et un par seconde au plus : après plusieurs changements rapprochés, seul le dernier état est donné. La réponse doit arriver en moins de 5 secondes, même si `bar` est `async` ; sinon la vue est arrêtée. N’y attendez rien du réseau : les données d’un widget viennent de [son programme](#un-programme).
 
-**Avec un [programme](#un-programme).** `bar` reçoit aussi `data`, comme `render` : la dernière donnée du programme, un objet vide avant elle. Elle est rappelée à chaque nouvelle donnée. Le programme tourne tant que le widget est dans la barre, même sans tuile. S’il s’arrête après cinq échecs, la dernière donnée reste, et le menu propose « Relancer ».
+**Avec un [programme](#un-programme).** `bar` reçoit aussi `data`, comme `render` : la dernière donnée du programme, un objet vide avant elle. Elle est rappelée à chaque nouvelle donnée. Le programme tourne tant que le widget est dans la barre, même sans tuile. S’il s’arrête après cinq échecs, la dernière donnée reste, le menu propose « Relancer », et les entrées de votre `menu` sont grisées jusque-là : ce n’est pas une erreur de votre ligne.
 
 `bar` n’a pas `send` : c’est la personne qui demande, par le menu du widget dans la barre. Ajoutez-y des entrées avec `menu` :
 
@@ -552,7 +552,7 @@ Ne mettez jamais un mot de passe ou une clé dans le dossier, ni dans un réglag
 
 ### Le journal
 
-Réglages, page du widget, « Journal du programme », « Ouvrir ». C’est le fichier `%LOCALAPPDATA%\Berth\widget-logs\<id>.log`. On y trouve ce que le programme écrit sur sa **sortie d’erreur**, et ce que Berth en a fait :
+Réglages, page du widget, « Journal du programme » (« Journal du widget » sans programme, s’il a une ligne dans la barre), « Ouvrir ». C’est le fichier `%LOCALAPPDATA%\Berth\widget-logs\<id>.log`. On y trouve ce que le programme écrit sur sa **sortie d’erreur**, et ce que Berth en a fait. Une erreur de la barre n’y est écrite qu’une fois, jusqu’à la prochaine bonne ligne :
 
 | Ligne | Sens |
 | --- | --- |
@@ -563,6 +563,11 @@ Réglages, page du widget, « Journal du programme », « Ouvrir ». C’est le 
 | démarrage impossible : … | la raison donnée par Windows |
 | ligne non comprise (42 octets) | une ligne mal formée ou trop longue |
 | liste « voitures » refusée | trop longue, un `value` en double, ou un texte vide ou qui contient un caractère invisible |
+| barre : « parts » n’est pas valide | la ligne donnée par `bar` est refusée, à cause du champ nommé ; la dernière bonne reste |
+| barre : la fonction « bar » a échoué | `bar` a levé une erreur, ou ce qu’elle rend ne s’écrit pas en JSON |
+| barre : « view.js » n’exporte pas « bar » | `widget.json` annonce `bar`, mais la vue n’a pas `export function bar` |
+| barre : la ligne est trop grande | ce que `bar` rend dépasse 16 Kio de JSON |
+| barre : l’action « mesurer » : … | une entrée du menu de la barre a échoué ; la suite est l’erreur du programme |
 
 Pour vos essais, écrivez-y : `[Console]::Error.WriteLine("…")`, `print("…", file=sys.stderr)`, `console.error("…")`. N’y mettez rien de secret : Berth y remplace par `•••` les secrets qu’il connaît, mais [pas dans tous les cas](#une-clé-ou-un-compte). Ce que Berth et le programme se disent n’y est jamais. Il garde 256 Kio au plus, et 100 lignes par seconde.
 

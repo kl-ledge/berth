@@ -205,14 +205,14 @@ test("an installed widget draws the settings it declares; without any, says so",
 });
 
 test("« À propos » says what it may do, its version and its author", () => {
-  draw(COUNTDOWN);
+  draw(COUNTDOWN, withWidget({ bar: null }));
   const lines = () => [...part("À propos de ce widget").querySelectorAll(".berth-row-label, .berth-row-desc")].map((el) => el.textContent);
   expect(lines()).toEqual(["Aucun accès", "Ni programme, ni Internet.", "Version 1.0.0", "Par Camille"]);
   cleanup();
-  draw(COUNTDOWN, withWidget({ version: null }));
+  draw(COUNTDOWN, withWidget({ bar: null, version: null }));
   expect(lines()).toEqual(["Aucun accès", "Ni programme, ni Internet.", "Par Camille"]);
   cleanup();
-  draw(COUNTDOWN, withWidget({ author: null, version: null }));
+  draw(COUNTDOWN, withWidget({ bar: null, author: null, version: null }));
   expect(lines()).toEqual(["Aucun accès", "Ni programme, ni Internet."]);
   expect(button("Désinstaller")).toBeTruthy();
 });
@@ -522,4 +522,17 @@ test("« Barre » shows the line of a widget that has one, and adds nothing to t
   cleanup();
   draw("clock");
   expect(screen.queryByRole("button", { name: "Barre" })).toBeNull();
+});
+
+test("a widget with a line in the bar has a log to open, without a program too: its wrong lines are there", async () => {
+  const bar = { hint: "Le temps restant.", state: { kind: "waiting" as const }, flashes: 0, attempt: 0 };
+  const plain = { ...GAME, access: null, allowed: true, program: null };
+  draw(COUNTDOWN, withWidget({ ...plain, bar: null }));
+  expect(about()).not.toContain("Journal");
+  cleanup();
+  draw(COUNTDOWN, withWidget({ ...plain, bar }));
+  expect(about()).toContain("Aucun accès");
+  expect(about()).toContain("Journal du widget");
+  await click("Ouvrir");
+  expect(callsTo("external_open_log")).toEqual([{ widget: "countdown" }]);
 });
