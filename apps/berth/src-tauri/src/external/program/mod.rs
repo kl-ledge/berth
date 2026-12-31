@@ -118,6 +118,14 @@ fn sweep(mut left: Vec<PathBuf>, used: &Receiver<PathBuf>) {
     }
 }
 
+/// Has the machine look at the core again: something it follows may have changed.
+pub fn look(app: &AppHandle) {
+    // Not there yet while Berth starts; its first look comes after.
+    if let Some(programs) = app.try_state::<Programs>() {
+        programs.tell(Msg::Look);
+    }
+}
+
 /// Ends every program, for a second and a half at most.
 pub fn quit(app: &AppHandle) {
     let (done, gone) = channel();
@@ -219,11 +227,6 @@ impl Programs {
     /// Says whose page is open; its program runs as for a tile.
     pub fn set_page(&self, kind: Option<WidgetKind>) {
         *locked(&self.page) = kind;
-        self.tell(Msg::Look);
-    }
-
-    /// Has the machine see at once what the person just allowed or withdrew.
-    pub fn look(&self) {
         self.tell(Msg::Look);
     }
 

@@ -281,7 +281,9 @@ pub(crate) fn change(app: &AppHandle, f: impl FnOnce(&mut Core) -> bool) {
 
 /// Posts to the main thread: read the core's current placement, bar and dock layouts
 /// and snapshot, then sync the bar, dock and tile windows and publish. Nothing is saved.
+/// The widgets' programs follow the tiles, the settings and the agreements from here too.
 pub(crate) fn sync_and_publish_later(app: &AppHandle) {
+    crate::external::program::look(app);
     let handle = app.clone();
     let posted = app.run_on_main_thread(move || {
         let shared = handle.state::<Shared>();

@@ -210,9 +210,15 @@ impl Life {
         effects
     }
 
-    /// The number of the start that runs, if any.
-    pub fn run(&self) -> Option<u64> {
-        matches!(self.phase, Phase::Running { .. }).then_some(self.run)
+    /// When [`Event::Tick`] will change something, if nothing else happens before. Without it,
+    /// time alone changes nothing.
+    pub fn deadline(&self) -> Option<Instant> {
+        match self.phase {
+            Phase::Running { .. } => self.unwanted_since.map(|left| left + LINGER),
+            Phase::Closing { kill_at } => kill_at,
+            Phase::Waiting { until } => Some(until),
+            Phase::Off | Phase::Starting | Phase::Stopped { .. } => None,
+        }
     }
 
     /// Whether nothing of the program runs, nor is about to.

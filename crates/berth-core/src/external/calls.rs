@@ -55,6 +55,13 @@ impl<T> Calls<T> {
         self.take(late)
     }
 
+    /// When the first of them will have waited too long.
+    pub fn deadline(&self) -> Option<Instant> {
+        // The numbers follow the time.
+        let (since, _) = self.waiting.values().next()?;
+        Some(*since + PATIENCE)
+    }
+
     /// All who wait: the program stopped.
     pub fn all(&mut self) -> Vec<T> {
         self.take(|_| true)
@@ -110,6 +117,19 @@ mod tests {
         assert_eq!(calls.late(now + seconds(10)), ["late"]);
         assert_eq!(calls.close(late), None);
         assert_eq!(calls.close(other), Some("other"));
+    }
+
+    #[test]
+    fn the_deadline_is_that_of_the_first_who_still_waits() {
+        let (mut calls, now) = (Calls::default(), Instant::now());
+        assert_eq!(calls.deadline(), None);
+        let first = calls.open("a", now).unwrap();
+        calls.open("b", now + seconds(4)).unwrap();
+        assert_eq!(calls.deadline(), Some(now + seconds(10)));
+        calls.close(first);
+        assert_eq!(calls.deadline(), Some(now + seconds(14)));
+        assert_eq!(calls.late(now + seconds(14)), ["b"]);
+        assert_eq!(calls.deadline(), None);
     }
 
     #[test]

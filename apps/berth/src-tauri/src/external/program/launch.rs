@@ -45,21 +45,24 @@ pub type Asker = oneshot::Sender<Result<Value, String>>;
 pub struct Talk {
     /// The last data, until the machine takes it.
     pub data: Mutex<Option<Unlogged<Value>>>,
-    /// Whether a line was understood since the machine last looked.
+    /// Whether the program under way wrote a line that was understood.
     pub heard: AtomicBool,
     /// The actions that wait for a reply.
     pub calls: Mutex<Calls<Asker>>,
     log: Mutex<Log>,
+    machine: Sender<Msg>,
 }
 
 impl Talk {
-    /// Nothing said yet; the log is at `log`.
-    pub fn new(log: PathBuf) -> Self {
+    /// Nothing said yet; the log is at `log`. `machine` is woken for the first data that waits,
+    /// not for the next ones.
+    pub fn new(log: PathBuf, machine: Sender<Msg>) -> Self {
         Self {
             data: Mutex::default(),
             heard: AtomicBool::new(false),
             calls: Mutex::default(),
             log: Mutex::new(Log::new(log)),
+            machine,
         }
     }
 
@@ -68,7 +71,8 @@ impl Talk {
         locked(&self.log).write(line, &local_date_time(), Instant::now());
     }
 
-    fn take(&self, line: Line) {
+    /// Takes in a line that the program wrote.
+    pub fn take(&self, line: Line) {
         let message = match line {
             Line::Message(message) => message,
             Line::Bad { bytes } => {
@@ -78,7 +82,12 @@ impl Talk {
         };
         self.heard.store(true, Ordering::Relaxed);
         match message {
-            FromProgram::Data(data) => *locked(&self.data) = Some(data),
+            FromProgram::Data(data) => {
+                let first = locked(&self.data).replace(data).is_none();
+                if first {
+                    let _ = self.machine.send(Msg::Look);
+                }
+            }
             FromProgram::Reply { id, result } => {
                 // A late reply, or one that nobody asked for, has no one to go to.
                 if let Some(asker) = locked(&self.calls).close(id) {

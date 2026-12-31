@@ -33,7 +33,7 @@ fn job(base: &Path, script: &str) -> Job {
         from,
         copy: base.join("l'été").join("run"),
         data: base.join("l'été").join("données"),
-        talk: Arc::new(Talk::new(base.join("jeu.log"))),
+        talk: Arc::new(Talk::new(base.join("jeu.log"), channel().0)),
     }
 }
 
