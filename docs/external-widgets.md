@@ -40,7 +40,8 @@ Le nom du dossier est l’`id` du widget. Un dossier sans `widget.json` est igno
 | `settings` | facultatif | La liste des réglages, voir plus bas. |
 | `version`, `author` | facultatifs | Du texte. |
 | `icon` | facultatif | Un tracé SVG dans un carré de 24 × 24, dessiné en trait de 1,8 aux bouts et angles ronds, sans remplissage (`h.01` dessine un point). Il commence par `M` majuscule et ne contient que les lettres de tracé `MmLlHhVvCcSsQqTtAaZz`, des chiffres, des espaces, `.`, `,` et `-`. Sinon Berth met une icône neutre. |
-| `format` | facultatif | La version de ce format : `2` pour des tailles en cases. Sans `format`, elle vaut `1`. |
+| `note` | facultatif | Une phrase sous les réglages, 300 caractères au plus. Par exemple, ce que devient ce qu’on y écrit. |
+| `format` | facultatif | La version de ce format : `2` pour des tailles en cases, `3` pour une `note` ou pour un curseur, une aide ou une condition dans les réglages. `3` comprend `2`. Sans `format`, elle vaut `1`. |
 
 Un champ inconnu est ignoré. Le fichier est en UTF-8, 64 Kio au plus, en JSON strict (ni commentaire, ni virgule en trop).
 
@@ -53,11 +54,11 @@ Un champ inconnu est ignoré. Le fichier est en UTF-8, 64 Kio au plus, en JSON s
 
 La liste donne les tailles exactes. `min` et `max` permettent toutes celles entre les deux, colonnes et lignes séparément : de `1x1` à `4x4`, `3x2` et `1x4` sont permises. Le `x` est la lettre, sans espace. Une tuile ajoutée prend la plus petite taille permise.
 
-Ces deux écritures demandent `"format": 2`. Berth 0.28 ne lit que le format 1 : il refuse un widget au format 2, avec « Ce widget demande une version plus récente de Berth. ». Les anciens noms `small`, `wide` et `large` valent `1x1`, `2x1` et `2x2`, et se lisent sans `format` : un widget qui les utilise marche sans changement.
+Ces deux écritures demandent `"format": 2` ou plus. Berth 0.28 ne lit que le format 1 : il refuse un widget au format 2 ou 3, avec « Ce widget demande une version plus récente de Berth. ». Les anciens noms `small`, `wide` et `large` valent `1x1`, `2x1` et `2x2`, et se lisent sans `format` : un widget qui les utilise marche sans changement.
 
 ## Les réglages
 
-Berth les affiche dans ses réglages (page Widgets, une section au nom du widget) et garde leurs valeurs. Vous n’écrivez aucun formulaire. Une valeur vaut pour toutes les tuiles du widget.
+Berth les affiche dans ses réglages (page Widgets, puis la page du widget, « Réglages ») et garde leurs valeurs. Vous n’écrivez aucun formulaire. Une valeur vaut pour toutes les tuiles du widget.
 
 ```json
 "settings": [
@@ -73,14 +74,59 @@ Berth les affiche dans ses réglages (page Widgets, une section au nom du widget
 | `type` | `default`, et valeur reçue par la vue | En plus |
 | --- | --- | --- |
 | `text` | texte, 500 caractères au plus (peut être vide) | |
-| `number` | nombre | `min` et `max`, facultatifs |
+| `number` | nombre | `min` et `max`, facultatifs ; `slider`, `step` et `unit`, voir plus bas |
 | `date` | texte `AAAA-MM-JJ`, une date qui existe (jamais vide) | |
 | `toggle` | `true` ou `false` | |
-| `choice` | le `value` d’une des options | `options` : au moins une, chacune avec `value` et `label`, des textes non vides (`"5"`, pas `5`), `value` sans doublon |
+| `choice` | le `value` d’une des options | deux ou trois options s’affichent côte à côte, davantage en liste ; `options` : au moins une, chacune avec `value` et `label`, des textes non vides (`"5"`, pas `5`), `value` sans doublon |
 
 Chaque réglage a un `id` (commence par une minuscule ; puis lettres sans accent, chiffres, `_`, `-` ; 32 caractères au plus ; unique), un `label`, un `type` et un `default` valable. `"menu": true`, permis pour `toggle` et `choice` seulement, ajoute le réglage au clic droit de la tuile.
 
 Une seule entrée fausse et le widget est refusé.
+
+### Curseur, aide, condition et note
+
+Avec `"format": 3`, un réglage peut aussi avoir :
+
+| Champ | Pour | Effet et règle |
+| --- | --- | --- |
+| `help` | tous les types | une ligne d’explication sous le nom du réglage, 200 caractères au plus |
+| `when` | tous les types | le réglage ne s’affiche que si d’autres réglages ont les valeurs données |
+| `unit` | `number` | l’unité, affichée à côté du nombre, 8 caractères au plus |
+| `slider` | `number` | `true` affiche un curseur ; `min` et `max` deviennent obligatoires, `max` plus grand que `min` |
+| `step` | `number` | le pas, plus grand que 0. Un curseur sans `step` avance de 1 |
+
+Un `widget.json` qui les utilise tous :
+
+```json
+{
+  "format": 3,
+  "id": "pause",
+  "name": "Pause",
+  "description": "Le temps avant la prochaine pause.",
+  "version": "1.0.0",
+  "author": "Camille",
+  "sizes": ["1x1", "2x1"],
+  "settings": [
+    { "id": "travail", "label": "Travail", "type": "number", "default": 50,
+      "slider": true, "min": 10, "max": 90, "step": 5, "unit": "min",
+      "help": "La durée entre deux pauses." },
+    { "id": "message", "label": "Afficher un message", "type": "toggle", "default": false, "menu": true },
+    { "id": "texte", "label": "Message", "type": "text", "default": "On respire",
+      "when": { "message": true } }
+  ],
+  "note": "Rien ne sort de ce PC."
+}
+```
+
+- **Curseur :** `max` et `default` doivent tomber sur un pas compté depuis `min`. De 10 à 90 par pas de 5, 50 convient, 52 non.
+- **Condition :** `when` nomme un ou plusieurs réglages placés **avant** celui-ci dans la liste, chacun avec une valeur qu’il accepte. S’il y en a plusieurs, toutes doivent être vraies. Un réglage caché disparaît aussi du clic droit. Il garde sa valeur, et votre vue la reçoit toujours : c’est à elle de regarder si `message` est vrai.
+- **Changer `min` ou `max` dans une nouvelle version :** une valeur gardée qui n’est plus permise est remplacée par `default`. Une valeur gardée entre deux pas reste telle quelle.
+
+## La page du widget
+
+Réglages, page Widgets : chaque widget a une ligne, qui ouvre sa page. On y trouve un aperçu, ses tuiles (en ajouter une, en retirer une), ses réglages, puis sa version, son auteur et « Désinstaller ».
+
+L’aperçu est votre vraie vue, avec les réglages en cours, dans une taille permise. Elle est réduite si elle ne tient pas, mais `width` et `height` ne changent pas. Ni la souris ni le clavier ne l’atteignent. C’est une copie de plus, qui a ses propres variables et qui s’arrête quand on quitte la page ou que la fenêtre est cachée. Si elle se fige, les tuiles du même widget s’arrêtent avec elle ; « Recharger » les relance.
 
 ## view.js
 
@@ -251,26 +297,28 @@ Compress-Archive -Path .\mon-widget -DestinationPath .\mon-widget-1.0.0.zip
 
 Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si le widget est déjà là, Berth demande avant de le remplacer et garde ses réglages et ses tuiles. La même `version` du même nom n’est pas réinstallée : augmentez-la à chaque envoi.
 
-« Désinstaller » supprime le dossier et oublie les réglages. Supprimer le dossier à la main garde les réglages : ils reviennent si le widget est remis.
+« Désinstaller », en bas de la page du widget, supprime le dossier et oublie les réglages. Supprimer le dossier à la main garde les réglages : ils reviennent si le widget est remis.
 
 ## Les messages
 
-**Sous le nom du widget, dans « Widgets installés »** (le widget n’est alors pas dans la galerie) :
+**Sous le nom du widget, dans « Widgets installés », et sur sa page** (le widget n’est alors pas dans la galerie) :
 
 | Message | À corriger |
 | --- | --- |
 | widget.json n’est pas lisible. | pas un objet JSON valide, ou plus de 64 Kio |
 | widget.json : « x » est absent. | le champ `x` manque |
-| widget.json : « x » n’est pas valide. | la valeur de `x` ne suit pas sa règle ; `settings` désigne n’importe quel réglage de la liste |
+| widget.json : « x » n’est pas valide. | la valeur de `x` ne suit pas sa règle ; pour `settings`, ce n’est pas une liste ou deux réglages ont le même `id` |
+| widget.json : réglage « r » : « x » n’est pas valide. | dans le réglage `r`, le champ `x` manque ou ne suit pas sa règle. Si c’est son `id`, `r` est sa place dans la liste, à partir de 1 |
+| widget.json : « x » demande « "format": 3 ». | `note`, `help`, `when`, `slider`, `step` ou `unit` : écrivez `"format": 3` |
 | widget.json : ces tailles demandent « "format": 2 ». | `sizes` est en cases : ajoutez `"format": 2` |
 | widget.json : « id » doit être le nom du dossier. | renommez le dossier ou l’`id` |
 | « x » est un widget de Berth. | choisissez un autre `id` |
-| « x » demande une version plus récente de Berth. | `program`, `web` ou `secret` : retirez-le |
-| Ce widget demande une version plus récente de Berth. | `format` supérieur à 2 |
+| « x » demande une version plus récente de Berth. | `program`, `web`, `bar`, `optionsFrom`, ou un réglage de type `place`, `secret`, `account` ou `info` : retirez-le |
+| Ce widget demande une version plus récente de Berth. | `format` supérieur à 3 |
 | view.js est absent. | ajoutez `view.js` |
 | view.js n’est pas lisible. | le fichier n’a pas pu être lu ; Berth réessaie |
 
-**Sur la tuile :**
+**Sur la tuile, et le premier aussi à la place de l’aperçu :**
 
 | Message | Pourquoi |
 | --- | --- |
