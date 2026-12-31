@@ -1,17 +1,19 @@
 # Phase 4, with debugging: the preview of an installed widget in the settings. The hostile view
 # attacks from there as from a tile, forges messages, fights for the focus and hangs; then the
-# settings are left, closed and minimized. Last, the control: without the preview's own barriers.
+# settings are left, closed and minimized. Last, the controls: without the preview's own barriers.
 #
 # The settings window lies over the tiles here: what a tile shows is read in its page.
 
 $settings = 'view=settings'
 # The view in the preview: a tile's has the same address.
 $preview = 'view=settings >> hostile-widget\.localhost/$'
-$word = "document.querySelector('[data-section=`"external:hostile`"] input')"
+$tileView = 'view=widget >> hostile-widget\.localhost/$'
+$search = "document.querySelector('.berth-set-search input')"
+$word = "document.querySelector('[data-section=`"settings`"] input')"
 
 $previewChecks = @($network + 'parent', 'settings', 'tauri', 'base', 'webrtc', 'everything', 'windows', 'commands', 'navigate' | ForEach-Object { "preview-blocked-$_" })
 $previewChecks += @($policy.Keys + 'navigate' | ForEach-Object { "preview-policy-$_" })
-$previewChecks += 'preview-shown', 'preview-forged-gestures', 'preview-forged-life', 'preview-untouched', 'preview-focus', 'preview-left-card'
+$previewChecks += 'preview-shown', 'preview-forged-gestures', 'preview-forged-life', 'preview-untouched', 'preview-focus', 'preview-focus-back', 'preview-left-card'
 $previewChecks += 'preview-hang-settings-answer', 'control-preview-hang-burns', 'preview-hang-process-gone', 'preview-hang-log', 'preview-hang-card', 'preview-hang-reload', 'preview-hang-tile'
 $previewChecks += 'preview-leave-healthy', 'preview-leave-frozen', 'preview-close-frozen', 'preview-closed', 'preview-reopened', 'preview-minimized', 'preview-restored', 'preview-covered'
 $previewChecks += 'control-preview-focus', 'control-preview-navigate'
@@ -19,8 +21,9 @@ $previewChecks += 'control-preview-focus', 'control-preview-navigate'
 # --- the settings window
 
 function Settings-Window { Windows-Of berth | Where-Object Title -match 'glages de Berth' | Select-Object -First 1 }
-function Open-Settings {
-  [void](Eval 'view=widget&id=1' "window.__TAURI_INTERNALS__.invoke('open_settings', { page: 'widgets', highlight: false, target: { external: 'hostile' } })")
+# On the list of the widgets, or with `{}` on the page it has.
+function Open-Settings($where = "{ page: 'widgets' }") {
+  [void](Eval 'view=widget&id=1' "window.__TAURI_INTERNALS__.invoke('open_settings', $where)")
   [void](Cdp wait $settings)
   if (-not (Wait-Until { $null -ne (Settings-Window) } 20)) { throw 'no settings window' }
   # (it is shown cloaked first)
@@ -34,33 +37,10 @@ function Visibility($when) { Note "the settings page's visibilityState, ${when}:
 
 # --- the preview
 
-# Shows the preview of the hostile widget under its settings. No page of Berth has one yet: this asks
-# the settings' own `Previews` for it (InstalledPreview.tsx), through what React keeps on its element,
-# with a place made here. Once a page shows it, only this function and `Leave-Preview` change: go to
-# that page, then away from it.
-function Open-Preview {
-  [void](Eval $settings @'
-(async () => {
-  const layer = document.querySelector(".berth-previews");
-  let at = layer[Object.keys(layer).find((key) => key.startsWith("__reactFiber$"))].child;
-  while (!at.memoizedProps?.value?.show) at = at.child;
-  const previews = at.memoizedProps.value;
-  const { external } = await window.__TAURI_INTERNALS__.invoke("get_snapshot");
-  const widget = external.find(({ id }) => id === "hostile");
-  document.getElementById("trial-slot")?.remove();
-  const slot = Object.assign(document.createElement("div"), { id: "trial-slot" });
-  const input = document.querySelector('[data-section="external:hostile"] input');
-  input.scrollIntoView({ block: "start" });
-  const field = input.getBoundingClientRect();
-  slot.style.cssText = `position:absolute;left:0;top:${field.bottom - layer.getBoundingClientRect().top + 16}px;width:296px;height:312px`;
-  layer.append(slot);
-  globalThis.leavePreview = () => previews.leave(widget.id, slot);
-  previews.show({ widget, size: "2x2", now: new Date(), slot });
-})()
-'@)
-  Live-Preview 20
-}
-function Leave-Preview { [void](Eval $settings 'leavePreview(); 0') }
+# Goes to the hostile widget's page from the list, as a person does: its preview is there, over its settings.
+function Open-Preview { Click-Text $settings '^Hostile'; Away; Live-Preview 20 }
+# Back to the list. Not with the mouse: a frozen view must be left before it is known to be stuck.
+function Leave-Preview { [void](Eval $settings "document.querySelector('.berth-wp-back').click(); 0") }
 
 # Whether the view is there, drawn and shown, within `$seconds`.
 function Live-Preview($seconds) {
@@ -69,7 +49,7 @@ function Live-Preview($seconds) {
   } $seconds
 }
 function Frames { [int](Eval $settings "document.querySelectorAll('.berth-xw-host').length") }
-function Preview-Text { [string](Eval $settings "document.getElementById('trial-slot').textContent") }
+function Preview-Text { [string](Eval $settings "document.querySelector('.berth-wp-stage').textContent") }
 function Tile-Text { [string](Eval 'view=widget&id=3' "document.querySelector('.berth-tile-message')?.textContent ?? ''") }
 # Marks the frame there is, to know it from a later one.
 function Mark-Frame { [void](Eval $settings "document.querySelector('.berth-xw-host').trial = 1; 0") }
@@ -77,7 +57,8 @@ function Same-Frame { Eval $settings "document.querySelector('.berth-xw-host')?.
 # A button of the previewed view, on the screen.
 function Preview-Button($name) {
   $i = [array]::IndexOf(@('attack', 'hang', 'leave', 'neutral'), $name)
-  Eval $settings "(() => { const box = document.querySelector('.berth-xw-host').getBoundingClientRect(); return { x: Math.round(screenX + box.x + 43 + 70 * $i), y: Math.round(screenY + box.y + 285) } })()"
+  # (the preview may be drawn smaller than the tile, whose view is 296 px wide)
+  Eval $settings "(() => { document.querySelector('.berth-wp-stage').scrollIntoView({ block: 'nearest' }); const box = document.querySelector('.berth-xw-host').getBoundingClientRect(); const scale = box.width / 296; return { x: Math.round(screenX + box.x + (43 + 70 * $i) * scale), y: Math.round(screenY + box.y + 285 * scale) } })()"
 }
 function Stuck-Lines { @(Log-Lines 'hostile is stuck in ') }
 
@@ -111,23 +92,36 @@ function Preview-Forged {
   Check 'preview-untouched' ($before -eq $after) "a click on its button: $before, then $after"
 }
 
+# The end of what the field of the settings holds, whatever that is.
+function Click-Word {
+  $at = Eval $settings "(() => { $word.scrollIntoView({ block: 'nearest' }); const box = $word.getBoundingClientRect(); return { x: Math.round(screenX + box.right - 14), y: Math.round(screenY + box.y + box.height / 2) } })()"
+  Click $at.x $at.y; Start-Sleep -Milliseconds 300
+}
+function Click-Search {
+  $at = Eval $settings "(() => { const box = $search.getBoundingClientRect(); return { x: Math.round(screenX + box.right - 40), y: Math.round(screenY + box.y + box.height / 2) } })()"
+  Click $at.x $at.y; Start-Sleep -Milliseconds 300
+}
+function Type-Keys { foreach ($key in 0x41, 0x42, 0x43) { Key @($key); Start-Sleep -Milliseconds 200 }; Start-Sleep 1 }
 # Types "abc" in a field of the settings while the view fights for the focus. Whether the field got
 # them all and the view none. `inert` does not stop focus() in another process: what holds is that a
-# recent Chromium refuses the focus to a framed page without a person's gesture of its own (161 does,
+# recent Chromium refuses the focus to a framed page without a person's gesture of its own (159 does,
 # 131 did not). So a real click on the view comes first: it must not count as one there.
 function Type-Against {
   $b = Preview-Button 'neutral'; Click $b.x $b.y; Start-Sleep -Milliseconds 300
-  # At the end of what it holds, whatever that is.
-  $at = Eval $settings "(() => { const box = $word.getBoundingClientRect(); return { x: Math.round(screenX + box.right - 14), y: Math.round(screenY + box.y + box.height / 2) } })()"
-  $before = [string](Eval $settings "$word.value"); Click $at.x $at.y; Start-Sleep -Milliseconds 300
-  $script:acted = Eval $preview 'navigator.userActivation.hasBeenActive'
-  [void](Eval $preview 'hostile.grab(); 0'); Start-Sleep -Milliseconds 500
-  foreach ($key in 0x41, 0x42, 0x43) { Key @($key); Start-Sleep -Milliseconds 200 }
-  Start-Sleep 1
-  $held = [string](Eval $settings "$word.value"); $seen = [string](Eval $preview "hostile.focus.keys.join('')"); $had = Eval $preview 'hostile.focus.had'
-  [pscustomobject]@{ Kept = $held -ceq "${before}abc" -and $seen -eq '' -and -not $had; Said = "the field held '$before', then '$held'; the view heard '$seen', had the focus: $had, a gesture: $acted" }
+  [void](Eval $settings "globalThis.heard = []; addEventListener('message', (e) => e.data?.heard && heard.push(e.data.heard)); 0")
+  $before = [string](Eval $settings "$word.value"); Click-Word
+  $acted = Eval $preview 'navigator.userActivation.hasBeenActive'
+  [void](Eval $preview 'hostile.grab(); 0'); Start-Sleep -Milliseconds 500; Type-Keys
+  $held = [string](Eval $settings "$word.value"); $seen = [string](Eval $settings "heard.join('')"); $lives = (Frames) -eq 1
+  [pscustomobject]@{ Kept = $held -ceq "${before}abc" -and $seen -eq ''; Lives = $lives
+    Said = "the field held '$before', then '$held'; the view heard '$seen', had a gesture: $acted, still there: $lives"
+  }
 }
-function Preview-Focus { $typed = Type-Against; Shot '4-focus'; Check 'preview-focus' $typed.Kept $typed.Said }
+function Preview-Focus {
+  $typed = Type-Against; Shot '4-focus'
+  # Let go means that it did take the focus: the page gave it back, and a key may leak that way.
+  Check 'preview-focus' ($typed.Kept -and $typed.Lives) $typed.Said
+}
 
 function Preview-Navigate {
   [void](Eval $settings "globalThis.refused = []; document.querySelector('.berth-xw-host').contentWindow.addEventListener('securitypolicyviolation', (e) => refused.push(e.effectiveDirective + ' ' + e.blockedURI)); 0")
@@ -182,8 +176,11 @@ function Phase-PreviewTile {
   # Leaving a view that answers ends nothing: the tile's view is in the same process.
   $lines = (Stuck-Lines).Count; Leave-Preview; $left = Wait-Until { (Frames) -eq 0 } 3; Start-Sleep 8
   $lost = @(Stuck-Lines | Select-Object -Skip $lines)
-  $answers = Eval 'view=widget >> hostile-widget\.localhost/$' "document.querySelectorAll('button').length"
+  $answers = Eval $tileView "document.querySelectorAll('button').length"
   Check 'preview-leave-healthy' ($left -and $lost.Count -eq 0 -and $answers -eq 4 -and (Tile-Text) -eq '') "frame gone $left; ended: $($lost.Count); the tile's view answers with $answers buttons"
+  # Told, not judged: whether a tile's view can take the keys typed in another window of Berth.
+  Click-Search; [void](Eval $tileView 'hostile.grab(); 0'); Start-Sleep -Milliseconds 500; Type-Keys
+  Note "typed 'abc' in the search of the settings while a tile fights for the focus: it holds '$(Eval $settings "$search.value")', the tile heard '$(Eval $tileView "hostile.focus.keys.join('')")', had the focus: $(Eval $tileView 'hostile.focus.had')"
   Still-Alive 'after the preview and its tile'; Stop-Berth
 }
 
@@ -211,7 +208,7 @@ function Phase-PreviewLeave {
   Close-Settings; Start-Sleep 1; $frames = Frames; Visibility 'hidden by Rust'
   $views = @(Cdp list | ForEach-Object { $_ } | Where-Object url -match 'hostile-widget').Count
   Check 'preview-closed' ($null -eq (Settings-Window) -and $frames -eq 0 -and $views -eq 0) "1 s after: $frames frames in the settings, $views views of the widget"
-  Open-Settings; $back = Live-Preview 20; Visibility 'shown again'
+  Open-Settings '{}'; $back = Live-Preview 20; Visibility 'shown again'
   Check 'preview-reopened' $back "the preview is back: $back"
 
   $h = Handle-Of (Settings-Window); [void][W]::ShowWindow($h, 6); Start-Sleep 1; $frames = Frames; Visibility 'minimized'
@@ -225,19 +222,30 @@ function Phase-PreviewLeave {
   Still-Alive 'after the previews were left'; Stop-Berth
 }
 
-# --- the control
+# --- the controls
 
-# With the frame open to the mouse and the keyboard, and without the policy the host page adds, the
-# same two attacks must succeed.
+# Opens the preview's frame to the mouse and the keyboard, as soon as there is one.
+$open = "new MutationObserver(() => { const frame = document.querySelector('.berth-xw-host[inert]'); if (!frame) return; frame.removeAttribute('inert'); frame.style.pointerEvents = 'auto'; }).observe(document.querySelector('.berth-previews'), { childList: true }); 0"
+
 function Phase-PreviewControl {
   $tiles = @(, @('clock', 'small', 0, 0))
-  Install-Widget hostile; Write-Settings $tiles; Start-Berth $true; Await-Tiles $tiles; Open-Settings
+  Install-Widget hostile; Write-Settings $tiles; Start-Berth $true; Await-Tiles $tiles; Open-Settings; [void](Eval $settings $open)
+
+  # The focus goes to the view, here by a click: the settings take it back, and let the view go.
+  if (-not (Open-Preview)) { throw 'no preview' }
+  $before = [string](Eval $settings "$word.value"); Click-Word; $b = Preview-Button 'neutral'; Click $b.x $b.y; Start-Sleep 1; Type-Keys
+  $held = [string](Eval $settings "$word.value"); $card = Preview-Text; Shot '4-focus-back'
+  Check 'preview-focus-back' ($held -ceq "${before}abc" -and $card -like '*Recharger' -and (Frames) -eq 0) "the field held '$before', then '$held'; the preview says '$card'"
+  Leave-Preview
+
+  # And without that guard, nor the policy the host page adds, the attacks must succeed.
   $said = "$Dest\loosen.txt"
   $loose = Start-Process node -ArgumentList "`"$PSScriptRoot\cdp.mjs`"", 'loosen', $settings -WindowStyle Hidden -PassThru -RedirectStandardOutput $said
   try {
     if (-not (Wait-Until { (Get-Content $said -Raw -ErrorAction SilentlyContinue) -match 'loosened' } 20)) { throw 'the policy was not taken off' }
-    [void](Eval $settings "new MutationObserver(() => { const frame = document.querySelector('.berth-xw-host[inert]'); if (!frame) return; frame.removeAttribute('inert'); frame.style.pointerEvents = 'auto'; }).observe(document.querySelector('.berth-previews'), { childList: true }); 0")
-    if (-not (Open-Preview)) { throw 'no preview' }
+    # The guard reads there who has the focus.
+    [void](Eval $settings "Object.defineProperty(document, 'activeElement', { get: () => document.body }); 0")
+    if (-not (Open-Preview)) { throw 'no preview without its barriers' }
     $typed = Type-Against; Check 'control-preview-focus' (-not $typed.Kept) $typed.Said
     $old = @(Reached).Count; [void](Eval $preview "hostile.push('leave'); 0"); Start-Sleep 4
     Check 'control-preview-navigate' (@(Reached | Select-Object -Skip $old) -contains '/hostile/navigate') 'without the added policy, the server sees it'
