@@ -331,6 +331,8 @@
       "note": "La date reste sur ce PC.",
       "access": null,
       "allowed": true,
+      "allowedBefore": false,
+      "replaced": false,
       "program": null,
       "bar": {
         "hint": "Les jours qui restent",
@@ -399,6 +401,8 @@
       "note": null,
       "access": null,
       "allowed": false,
+      "allowedBefore": false,
+      "replaced": false,
       "program": null,
       "bar": null,
       "values": {},

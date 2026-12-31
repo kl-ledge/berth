@@ -17,17 +17,18 @@ use berth_core::core::ExternalProgram;
 use berth_core::external::calls::NO_REPLY;
 use berth_core::external::life::State;
 use berth_core::external::live::LiveView;
-use berth_core::external::secret::{Secret, Secrets, Typed};
+use berth_core::external::secret::Typed;
 use berth_core::external::wire::action_fits;
 use berth_core::layout::{InstanceId, WidgetKind};
-use berth_shell::{cache_dir, widgets_dir, Launch};
+use berth_shell::{cache_dir, widget_secrets, widgets_dir, Launch};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 
+use super::left::Left;
 use super::secrets::Windows;
-use super::vault::Vault;
+use super::vault::{Told, Vault};
 use super::{folders, secrets};
 use crate::app::{publish_snapshot_later, Shared};
 use crate::windows;
@@ -38,6 +39,8 @@ mod launch;
 mod log;
 mod machine;
 
+pub(super) use launch::Renewed;
+
 use launch::Job;
 use machine::{Machine, Msg, Places, World};
 
@@ -46,6 +49,9 @@ use machine::{Machine, Msg, Places, World};
 const COPIES: &str = "widget-run";
 const DATA: &str = "widget-data";
 const LOGS: &str = "widget-logs";
+
+/// The file beside them that lists the widgets whose secrets Windows refused to delete.
+const LEFT: &str = "widget-secrets-left.json";
 
 /// Tells the tiles of a widget, and its page in the settings, its program's new data.
 const DATA_EVENT: &str = "berth://external-data";
@@ -161,12 +167,12 @@ impl World for AppHandle {
         self.state::<Programs>().forget(kind);
     }
 
-    fn secrets(&self, kind: &WidgetKind, settings: &BTreeSet<String>) -> Secrets {
-        self.state::<Programs>().vault.secrets(kind, settings)
+    fn secrets(&self, kind: &WidgetKind, settings: &BTreeSet<String>) -> Option<Told> {
+        secrets::told(self, kind, settings)
     }
 
-    fn renew(&self, kind: &WidgetKind, setting: &str, secret: Option<&Secret>) {
-        secrets::renew(self, kind, setting, secret);
+    fn renew(&self, kind: &WidgetKind, one: Renewed) -> Option<Renewed> {
+        secrets::renew(self, kind, one)
     }
 
     fn publish_live(&self, kind: &WidgetKind, live: LiveView) {
@@ -186,7 +192,7 @@ pub fn start(app: &AppHandle) {
         data: Mutex::default(),
         live: Mutex::default(),
         page: Mutex::default(),
-        vault: Vault::new(Windows),
+        vault: Vault::new(Windows, widget_secrets(), Left::new(cache_dir(LEFT))),
     });
     let machine = Machine::new(app.clone(), tell, used);
     thread::spawn(move || {
@@ -361,8 +367,8 @@ impl Programs {
         self.tell(Msg::SignOut(kind, setting));
     }
 
-    /// Asks the program of `kind` to sign in to the account `setting`, and waits for its
-    /// reply, a minute at most.
+    /// Asks the program of `kind` for the sign-in `number` to the account `setting`, and waits
+    /// for its reply, a minute at most.
     ///
     /// # Errors
     ///
@@ -371,12 +377,14 @@ impl Programs {
         &self,
         kind: WidgetKind,
         setting: String,
+        number: u64,
         typed: Typed,
     ) -> Result<Value, String> {
         let (asker, answer) = oneshot::channel();
         self.tell(Msg::SignIn {
             kind,
             setting,
+            number,
             typed,
             asker,
         });

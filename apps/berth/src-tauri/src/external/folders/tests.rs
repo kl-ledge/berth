@@ -401,6 +401,33 @@ fn a_widget_is_gone_only_when_its_folder_is_really_absent() {
     assert!(!is_gone(&away, &kind("alpha")));
 }
 
+/// As a junction to a drive that was unplugged.
+#[cfg(unix)]
+#[test]
+fn nothing_is_gone_when_the_widgets_folder_leads_nowhere() {
+    let base = tempfile::tempdir().unwrap();
+    let root = base.path().join("widgets");
+    std::os::unix::fs::symlink(base.path().join("unplugged"), &root).unwrap();
+    assert!(!is_gone(&root, &kind("alpha")));
+}
+
+/// As above, with a real junction.
+#[cfg(windows)]
+#[test]
+fn nothing_is_gone_when_the_widgets_folder_leads_nowhere() {
+    let base = tempfile::tempdir().unwrap();
+    let (root, drive) = (base.path().join("widgets"), base.path().join("unplugged"));
+    fs::create_dir(&drive).unwrap();
+    let made = std::process::Command::new("cmd")
+        .args(["/c", "mklink", "/J"])
+        .args([&root, &drive])
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+    fs::remove_dir(&drive).unwrap();
+    assert!(!is_gone(&root, &kind("alpha")));
+}
+
 #[test]
 fn an_agreement_stays_for_a_widget_replaced_and_not_for_a_new_one() {
     let base = tempfile::tempdir().unwrap();

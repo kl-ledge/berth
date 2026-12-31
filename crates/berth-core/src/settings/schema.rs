@@ -10,7 +10,7 @@ use crate::aircraft::AircraftSettings;
 use crate::appearance::accent::{parse_hex, AccentChoice};
 use crate::bar::TrayKey;
 use crate::dock::{default_dock, DockApps, DockEntry, DockScreens};
-use crate::external::{Access, Values};
+use crate::external::{Agreement, Values};
 use crate::files::FileManager;
 use crate::layout::{Cell, Instance, InstanceId, MonitorId, Size, WidgetKind};
 use crate::lol::LolSettings;
@@ -212,7 +212,7 @@ pub struct Settings {
     /// Setting values of installed widgets, by widget id; kept while a widget is in error.
     pub external: BTreeMap<String, Values>,
     /// What the person allowed installed widgets to do, by widget id.
-    pub external_access: BTreeMap<String, Access>,
+    pub external_access: BTreeMap<String, Agreement>,
 }
 
 impl Default for Settings {

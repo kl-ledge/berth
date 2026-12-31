@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use berth_core::core::Found;
 
 use super::*;
@@ -80,4 +78,31 @@ fn a_first_reading_that_blocks_does_not_hold_the_caller() {
 #[test]
 fn a_quick_first_reading_is_waited_for() {
     assert!(spawn(Duration::from_secs(5), || (), || ()).unwrap());
+}
+
+#[test]
+fn a_widget_has_left_only_after_two_looks() {
+    let kind = |id| WidgetKind::parse(id).unwrap();
+    let (jeu, other) = (kind("jeu"), kind("autre"));
+    let mut last = Last::new();
+    last.follow(&scan(1, &[]));
+    let start = Instant::now();
+    let at = |ms| start + Duration::from_millis(ms);
+    let wait = Duration::from_secs(2);
+    let mut left = |gone: &[&WidgetKind], ms| {
+        let gone = gone.iter().map(|&kind| kind.clone()).collect();
+        let left = last.left(gone, at(ms), wait);
+        (left, last.is_stale(&seen(1)))
+    };
+    assert_eq!(left(&[&jeu], 0), (vec![], true), "it looks again by itself");
+    assert_eq!(
+        left(&[&jeu], 100),
+        (vec![], true),
+        "too soon to be another look"
+    );
+    // Copied back by hand meanwhile.
+    assert_eq!(left(&[], 2000), (vec![], false));
+    assert_eq!(left(&[&jeu], 4000), (vec![], true));
+    assert_eq!(left(&[&jeu, &other], 6000), (vec![jeu.clone()], true));
+    assert_eq!(left(&[&other], 8000), (vec![other.clone()], false));
 }

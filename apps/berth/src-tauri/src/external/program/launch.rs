@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use berth_core::external::calls::Calls;
 use berth_core::external::live::Live;
-use berth_core::external::secret::{BadSecret, Hidden, Secret, Typed};
+use berth_core::external::secret::{BadSecret, Hidden, Secret, SignedIn, Typed};
 use berth_core::external::wire::{FromProgram, Line, LineReader, Unlogged};
 use berth_core::external::{Access, Launcher};
 use berth_core::layout::WidgetKind;
@@ -46,6 +46,65 @@ const LONG_WAIT: Duration = Duration::from_secs(3600);
 /// Whom to give the result of an action.
 pub type Asker = oneshot::Sender<Result<Value, String>>;
 
+/// A secret that the program gave for an account, `None` for one the service refused.
+pub struct Renewed {
+    /// The account's setting.
+    pub setting: String,
+    /// The number of the sign-in it belongs to, as the vault gave it.
+    pub number: u64,
+    /// The secret.
+    pub secret: Option<Secret>,
+}
+
+/// The accounts as the program knows them, and what it gave for them.
+#[derive(Default)]
+pub struct Accounts {
+    /// The number of the sign-in whose secret it has, by setting.
+    numbers: BTreeMap<String, u64>,
+    /// The last it gave for each, until the machine takes them.
+    renewed: BTreeMap<String, Renewed>,
+}
+
+impl Accounts {
+    /// The program is told its secrets, those of the sign-ins `numbers`.
+    pub fn told(&mut self, numbers: BTreeMap<String, u64>) {
+        self.numbers = numbers;
+    }
+
+    /// The program answered the sign-in `number`. What it gave before for that account was
+    /// another sign-in's.
+    fn signed_in(&mut self, setting: String, number: u64) {
+        self.renewed.remove(&setting);
+        self.numbers.insert(setting, number);
+    }
+
+    /// What the program gave since last taken.
+    pub fn take(&mut self) -> Vec<Renewed> {
+        std::mem::take(&mut self.renewed).into_values().collect()
+    }
+
+    /// Has one that could not be kept wait again, unless a newer came.
+    pub fn put_back(&mut self, one: Renewed) {
+        self.renewed.entry(one.setting.clone()).or_insert(one);
+    }
+
+    /// Whether nothing waits to be taken.
+    pub fn is_empty(&self) -> bool {
+        self.renewed.is_empty()
+    }
+}
+
+/// A sign-in that the program was asked for.
+pub struct SignIn {
+    setting: String,
+    number: u64,
+    /// What the person typed, hidden until then: the error output is read beside the answers,
+    /// and may come after.
+    typed: Hidden,
+    /// When it is forgotten.
+    pub until: Instant,
+}
+
 /// What the threads of a widget's program leave for the machine. It takes it at its own pace,
 /// so that a program that floods its output holds up nobody, and fills no memory.
 pub struct Talk {
@@ -53,14 +112,12 @@ pub struct Talk {
     pub data: Mutex<Option<Unlogged<Value>>>,
     /// The last lists and lines for the settings page.
     pub live: Mutex<Live>,
-    /// The secrets the program gave for its accounts, `None` for one the service refused,
-    /// until the machine takes them.
-    pub renewed: Mutex<BTreeMap<String, Option<Secret>>>,
+    /// Its accounts, and the secrets it gives for them.
+    pub accounts: Mutex<Accounts>,
     /// The secrets that the program under way knows, which its log does not show.
     pub hidden: Mutex<Hidden>,
-    /// What the person typed for each sign-in, by its number, hidden until then: the error
-    /// output is read beside the answers, and may come after.
-    pub typed: Mutex<BTreeMap<u64, (Hidden, Instant)>>,
+    /// The sign-ins it was asked for, by the number of the call.
+    pub sign_ins: Mutex<BTreeMap<u64, SignIn>>,
     /// Whether the program under way wrote a line that was understood.
     pub heard: AtomicBool,
     /// The actions that wait for a reply.
@@ -76,9 +133,9 @@ impl Talk {
         Self {
             data: Mutex::default(),
             live: Mutex::default(),
-            renewed: Mutex::default(),
+            accounts: Mutex::default(),
             hidden: Mutex::default(),
-            typed: Mutex::default(),
+            sign_ins: Mutex::default(),
             heard: AtomicBool::new(false),
             calls: Mutex::default(),
             log: Mutex::new(Log::new(log)),
@@ -94,23 +151,45 @@ impl Talk {
     /// `text`, which the program wrote, without the secrets it knows.
     fn masked(&self, text: &str) -> String {
         let text = locked(&self.hidden).mask(text);
-        let typed = locked(&self.typed);
-        typed
+        let sign_ins = locked(&self.sign_ins);
+        sign_ins
             .values()
-            .fold(text, |text, (hidden, _)| hidden.mask(&text))
+            .fold(text, |text, one| one.typed.mask(&text))
     }
 
-    /// Hides what is typed for the sign-in `id` until `until`.
-    pub fn hide_typed(&self, id: u64, typed: &Typed, until: Instant) {
+    /// The program is asked, by the call `id`, for the sign-in `number` to the account
+    /// `setting`: what is `typed` is hidden until `until`.
+    pub fn signs_in(&self, id: u64, setting: &str, number: u64, typed: &Typed, until: Instant) {
         let mut hidden = Hidden::default();
         typed.expose().for_each(|(_, text)| hidden.add(text));
-        locked(&self.typed).insert(id, (hidden, until));
+        let one = SignIn {
+            setting: setting.to_owned(),
+            number,
+            typed: hidden,
+            until,
+        };
+        locked(&self.sign_ins).insert(id, one);
+    }
+
+    /// Takes in what the program answers to the sign-in of the call `id`, if it is one. The
+    /// secret is hidden before anyone keeps it, and even if nobody does. Returns the account
+    /// and the number of the sign-in that worked.
+    fn answered(&self, id: u64, result: Result<&Value, &String>) -> Option<(String, u64)> {
+        let mut sign_ins = locked(&self.sign_ins);
+        let one = sign_ins.get_mut(&id)?;
+        one.until = Instant::now() + STILL_HIDDEN;
+        let answer = result.ok()?;
+        if let Some(secret) = answer.get("secret").and_then(Value::as_str) {
+            locked(&self.hidden).add(secret);
+        }
+        SignedIn::read(answer).ok()?;
+        Some((one.setting.clone(), one.number))
     }
 
     /// Forgets what this run was told.
     pub fn forget_secrets(&self) {
         locked(&self.hidden).clear();
-        locked(&self.typed).clear();
+        locked(&self.sign_ins).clear();
     }
 
     /// Adds a line that the program caused, unless it causes too many.
@@ -146,9 +225,21 @@ impl Talk {
         if let Some(secret) = &secret {
             locked(&self.hidden).add(secret.expose());
         }
-        let mut renewed = locked(&self.renewed);
-        let first = renewed.is_empty();
-        renewed.insert(setting, secret);
+        let mut accounts = locked(&self.accounts);
+        let Some(&number) = accounts.numbers.get(&setting) else {
+            drop(accounts);
+            self.log(&format!(
+                "secret de « {setting} » refusé : compte déconnecté"
+            ));
+            return;
+        };
+        let first = accounts.is_empty();
+        let one = Renewed {
+            setting: setting.clone(),
+            number,
+            secret,
+        };
+        accounts.renewed.insert(setting, one);
         if first {
             let _ = self.machine.send(Msg::Look);
         }
@@ -181,14 +272,18 @@ impl Talk {
             FromProgram::Info(lines) => self.fill(|live| live.info(lines.into_inner())),
             FromProgram::Secret { setting, value } => self.renew(setting, value),
             FromProgram::Reply { id, result } => {
-                if let Some((_, until)) = locked(&self.typed).get_mut(&id) {
-                    *until = Instant::now() + STILL_HIDDEN;
-                }
+                let result = result
+                    .map(Unlogged::into_inner)
+                    .map_err(Unlogged::into_inner);
+                let signed_in = self.answered(id, result.as_ref());
                 // A late reply, or one that nobody asked for, has no one to go to.
-                if let Some(asker) = locked(&self.calls).close(id) {
+                let asker = locked(&self.calls).close(id);
+                if let Some(asker) = asker {
+                    if let Some((setting, number)) = signed_in {
+                        locked(&self.accounts).signed_in(setting, number);
+                    }
                     let result = result
-                        .map(Unlogged::into_inner)
-                        .map_err(|e| self.masked(&e.into_inner()))
+                        .map_err(|e| self.masked(&e))
                         .map_err(|e| e.chars().take(MAX_ERROR).collect());
                     let _ = asker.send(result);
                 }

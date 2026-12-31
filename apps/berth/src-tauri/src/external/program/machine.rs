@@ -18,19 +18,23 @@ use berth_core::external::calls::NO_REPLY;
 use berth_core::external::life::{Effect, Event, Life, State};
 use berth_core::external::live::LiveView;
 use berth_core::external::pace::Pace;
-use berth_core::external::secret::{Secret, Secrets, Typed};
+use berth_core::external::secret::{Secrets, Typed};
 use berth_core::external::wire::{self, Unlogged};
 use berth_core::external::{Access, Values};
 use berth_core::layout::WidgetKind;
 use serde_json::Value;
 
 use super::gate::Gate;
-use super::launch::{Asker, Failed, Job, Running, Talk};
+use super::launch::{Asker, Failed, Job, Renewed, Running, Talk};
 use super::locked;
 use crate::external::folders;
+use crate::external::vault::Told;
 
 /// How long a program has to sign in.
 const SIGN_IN: Duration = Duration::from_secs(60);
+
+/// How long until Windows is asked again for secrets it did not give.
+const RETRY: Duration = Duration::from_secs(10);
 
 /// What the machine is told.
 pub enum Msg {
@@ -61,6 +65,8 @@ pub enum Msg {
     SignIn {
         kind: WidgetKind,
         setting: String,
+        /// As the vault gave it.
+        number: u64,
         typed: Typed,
         asker: Asker,
     },
@@ -94,11 +100,12 @@ pub trait World: Send + 'static {
     fn publish_data(&self, kind: &WidgetKind, data: Value);
     /// Forgets the data it gave.
     fn forget_data(&self, kind: &WidgetKind);
-    /// The secrets kept for `settings`. Asked on the machine's thread: Windows answers at once,
-    /// without the disk.
-    fn secrets(&self, kind: &WidgetKind, settings: &BTreeSet<String>) -> Secrets;
-    /// Keeps the secret that its program gives for the account `setting`, or signs out.
-    fn renew(&self, kind: &WidgetKind, setting: &str, secret: Option<&Secret>);
+    /// The secrets kept for `settings`, `None` when Windows refuses. Asked on the machine's
+    /// thread: Windows answers at once, without the disk.
+    fn secrets(&self, kind: &WidgetKind, settings: &BTreeSet<String>) -> Option<Told>;
+    /// Keeps the secret that its program gives for an account, or signs out, if the person's
+    /// agreement still stands. Gives it back when Windows refuses.
+    fn renew(&self, kind: &WidgetKind, one: Renewed) -> Option<Renewed>;
     /// Gives its page in the settings the lists and lines of its program, all of them.
     fn publish_live(&self, kind: &WidgetKind, live: LiveView);
 }
@@ -127,10 +134,14 @@ struct One {
     live_pace: Pace,
     /// Of the secrets it gives.
     secret_pace: Pace,
+    /// When to give Windows again those it refused.
+    renew_again: Option<Instant>,
     /// Its settings that are a secret or an account.
     secrets: BTreeSet<String>,
     /// Whether the program does not know its settings or its secrets as they are.
     stale: bool,
+    /// When to ask Windows for them again, after it refused.
+    retry: Option<Instant>,
     /// What the core said last.
     wanted: bool,
     allowed: bool,
@@ -152,8 +163,10 @@ impl One {
             pace: Pace::default(),
             live_pace: Pace::default(),
             secret_pace: Pace::default(),
+            renew_again: None,
             secrets: BTreeSet::new(),
             stale: false,
+            retry: None,
             wanted: false,
             allowed: false,
             revision: None,
@@ -170,16 +183,40 @@ impl One {
     }
 
     /// The secrets the program gave, once they may be kept: as [`One::data`], but `last` once
-    /// it is gone, since a service may take only the newest from then on.
-    fn renewed(&mut self, now: Instant, last: bool) -> BTreeMap<String, Option<Secret>> {
-        if !self.allowed || (!last && self.secret_pace.closed_until(now).is_some()) {
-            return BTreeMap::new();
+    /// it is gone or ended, held for an update for instance, since a service may take only the
+    /// newest from then on.
+    fn renewed(&mut self, now: Instant, last: bool) -> Vec<Renewed> {
+        let again = self.renew_again.is_some_and(|at| now < at);
+        if !last && (!self.allowed || again || self.secret_pace.closed_until(now).is_some()) {
+            return Vec::new();
         }
-        let renewed = std::mem::take(&mut *locked(&self.talk.renewed));
+        self.renew_again = None;
+        let renewed = locked(&self.talk.accounts).take();
         if !renewed.is_empty() {
             self.secret_pace.passed(now);
         }
         renewed
+    }
+
+    /// Has `one`, which Windows refused, wait to be given again.
+    fn put_back(&mut self, one: Renewed, now: Instant) {
+        locked(&self.talk.accounts).put_back(one);
+        self.renew_again = Some(now + RETRY);
+    }
+
+    /// Has `world` keep what [`One::renewed`] gives.
+    fn renew(&mut self, world: &impl World, kind: &WidgetKind, last: bool) {
+        let now = Instant::now();
+        for one in self.renewed(now, last) {
+            if let Some(refused) = world.renew(kind, one) {
+                self.put_back(refused, now);
+            }
+        }
+    }
+
+    /// Whether the program is to be told its settings and secrets again at `now`.
+    fn is_to_be_told(&self, now: Instant) -> bool {
+        self.stale && self.retry.is_none_or(|at| now >= at)
     }
 
     /// Gives the program a line to read. One that lets too many pile up is ended: that is a
@@ -237,12 +274,17 @@ impl One {
         let data = waits.then(|| self.pace.closed_until(now).unwrap_or(now));
         let waits = self.allowed && locked(&self.talk.live).waits();
         let live = waits.then(|| self.live_pace.closed_until(now).unwrap_or(now));
-        let waits = self.allowed && !locked(&self.talk.renewed).is_empty();
-        let renewed = waits.then(|| self.secret_pace.closed_until(now).unwrap_or(now));
+        let waits = self.allowed && !locked(&self.talk.accounts).is_empty();
+        let renewed = waits.then(|| {
+            let pace = self.secret_pace.closed_until(now).unwrap_or(now);
+            self.renew_again.map_or(pace, |again| again.max(pace))
+        });
         let calls = locked(&self.talk.calls).deadline();
-        let typed = locked(&self.talk.typed);
-        let typed = typed.values().map(|(_, until)| *until).min();
-        [self.life.deadline(), calls, data, live, renewed, typed]
+        let sign_ins = locked(&self.talk.sign_ins);
+        let sign_ins = sign_ins.values().map(|one| one.until).min();
+        let retry = self.retry.filter(|_| self.stale);
+        let life = self.life.deadline();
+        [life, calls, data, live, renewed, sign_ins, retry]
             .into_iter()
             .flatten()
             .min()
@@ -317,9 +359,7 @@ impl<W: World> Machine<W> {
                         let _ = self.used.send(gone.folder);
                     }
                     one.nobody_answers();
-                    for (setting, secret) in one.renewed(Instant::now(), true) {
-                        self.world.renew(&kind, &setting, secret.as_ref());
-                    }
+                    one.renew(&self.world, &kind, true);
                     one.talk.forget_secrets();
                     if one.forget_live() {
                         self.world.publish_live(&kind, LiveView::default());
@@ -344,9 +384,10 @@ impl<W: World> Machine<W> {
             Msg::SignIn {
                 kind,
                 setting,
+                number,
                 typed,
                 asker,
-            } => self.ask(&kind, asker, Some(&typed), |id| {
+            } => self.ask(&kind, asker, Some((&setting, number, &typed)), |id| {
                 wire::sign_in(id, &setting, &typed)
             }),
             Msg::SignOut(kind, setting) => {
@@ -356,7 +397,7 @@ impl<W: World> Machine<W> {
             }
             Msg::Secrets(kind) => {
                 if let Some(one) = self.ones.get_mut(&kind) {
-                    one.stale = true;
+                    (one.stale, one.retry) = (true, None);
                 }
             }
             Msg::Retry(kind) => self.happened(&kind, Event::Retry),
@@ -373,6 +414,8 @@ impl<W: World> Machine<W> {
             }
             Msg::Quit(done) => {
                 self.quitting = Some(done);
+                // Nothing is told any more.
+                self.ones.values_mut().for_each(|one| one.stale = false);
                 self.all_happened(&Event::Quit);
             }
         }
@@ -397,36 +440,45 @@ impl<W: World> Machine<W> {
         self.happened(kind, event);
         if started {
             let data = self.world.places(kind).data;
-            let secrets = self.told_secrets(kind);
+            // Without what Windows refuses for now, and without a number: whatever it says of
+            // these accounts meanwhile is not kept.
+            let secrets = self.told_secrets(kind).unwrap_or_else(|| {
+                locked(&self.one(kind).talk.accounts).told(BTreeMap::new());
+                Secrets::new()
+            });
             let one = self.one(kind);
-            one.stale = false;
             one.say(wire::start(&one.values, &secrets, &data.to_string_lossy()));
         }
     }
 
-    /// The secrets to tell the program of `kind`, which its log hides from now on; none when
-    /// it is not to be told anything.
-    fn told_secrets(&self, kind: &WidgetKind) -> Secrets {
-        let Some(one) = self
-            .ones
-            .get(kind)
-            .filter(|one| one.allowed && one.listens())
-        else {
-            return Secrets::new();
+    /// The secrets to tell the program of `kind`, which its log hides from now on; empty when
+    /// it is not to be told anything. `None` when Windows refuses: it is asked again later.
+    fn told_secrets(&mut self, kind: &WidgetKind) -> Option<Secrets> {
+        let one = self.ones.get_mut(kind)?;
+        (one.stale, one.retry) = (false, None);
+        if !one.allowed || !one.listens() {
+            return Some(Secrets::new());
+        }
+        // It would be told one that is no longer good.
+        one.renew(&self.world, kind, true);
+        let Some(told) = self.world.secrets(kind, &one.secrets) else {
+            (one.stale, one.retry) = (true, Some(Instant::now() + RETRY));
+            return None;
         };
-        let secrets = self.world.secrets(kind, &one.secrets);
         let mut hidden = locked(&one.talk.hidden);
-        secrets.values().for_each(|one| hidden.add(one.expose()));
-        secrets
+        let secrets = told.secrets.values();
+        secrets.for_each(|secret| hidden.add(secret.expose()));
+        locked(&one.talk.accounts).told(told.numbers);
+        Some(told.secrets)
     }
 
-    /// Asks the program of `kind` what `line` says, on behalf of `asker`. A sign-in, with what
-    /// was `typed`, has a minute.
+    /// Asks the program of `kind` what `line` says, on behalf of `asker`. A sign-in, with its
+    /// account, its number and what was typed, has a minute.
     fn ask(
         &mut self,
         kind: &WidgetKind,
         asker: Asker,
-        typed: Option<&Typed>,
+        sign_in: Option<(&str, u64, &Typed)>,
         line: impl FnOnce(u64) -> Unlogged<String>,
     ) {
         let refused = |asker: Asker| {
@@ -437,15 +489,16 @@ impl<W: World> Machine<W> {
             return refused(asker);
         };
         let now = Instant::now();
-        let opened = match typed {
+        let opened = match sign_in {
             Some(_) => locked(&one.talk.calls).open_for(asker, now, SIGN_IN),
             None => locked(&one.talk.calls).open(asker, now),
         };
         match opened {
             Ok(id) => {
-                if let Some(typed) = typed {
+                if let Some((setting, number, typed)) = sign_in {
                     // As long as it may be late.
-                    one.talk.hide_typed(id, typed, now + 2 * SIGN_IN);
+                    let until = now + 2 * SIGN_IN;
+                    one.talk.signs_in(id, setting, number, typed, until);
                 }
                 if !one.say(line(id)) {
                     let asker = locked(&one.talk.calls).close(id);
@@ -475,14 +528,15 @@ impl<W: World> Machine<W> {
         for (kind, event) in changes {
             self.happened(&kind, event);
         }
-        let stale = self.ones.iter_mut().filter(|(_, one)| one.stale);
+        let now = Instant::now();
+        let stale = self.ones.iter().filter(|(_, one)| one.is_to_be_told(now));
         let stale: Vec<_> = stale.map(|(kind, _)| kind.clone()).collect();
         for kind in stale {
-            let secrets = self.told_secrets(&kind);
-            let one = self.one(&kind);
             // One that does not run yet is told all of it as it starts.
-            one.stale = false;
-            one.say(wire::settings(&one.values, &secrets));
+            if let Some(secrets) = self.told_secrets(&kind) {
+                let one = self.one(&kind);
+                one.say(wire::settings(&one.values, &secrets));
+            }
         }
     }
 
@@ -538,7 +592,8 @@ impl<W: World> Machine<W> {
             one.nobody_answers();
             one.pace = Pace::default();
             *locked(&one.talk.data) = None;
-            locked(&one.talk.renewed).clear();
+            // Before an update, they are the ones the next program needs.
+            one.renew(&self.world, kind, true);
             self.world.forget_data(kind);
             if one.forget_live() {
                 self.world.publish_live(kind, LiveView::default());
@@ -552,10 +607,8 @@ impl<W: World> Machine<W> {
             for asker in locked(&one.talk.calls).late(now) {
                 let _ = asker.send(Err(NO_REPLY.into()));
             }
-            locked(&one.talk.typed).retain(|_, (_, until)| now < *until);
-            for (setting, secret) in one.renewed(now, false) {
-                self.world.renew(kind, &setting, secret.as_ref());
-            }
+            locked(&one.talk.sign_ins).retain(|_, one| now < one.until);
+            one.renew(&self.world, kind, false);
             if let Some(data) = one.data(now) {
                 self.world.publish_data(kind, data);
             }

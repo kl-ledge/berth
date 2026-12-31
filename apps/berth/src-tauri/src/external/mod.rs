@@ -9,17 +9,18 @@
 //! bounds the wait at the start, [`limit`] what one widget can hold.
 
 use std::sync::{mpsc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::http::Request;
 use tauri::{AppHandle, Manager, UriSchemeResponder};
 
-use crate::app::{publish_snapshot_later, Shared};
+use crate::app::{self, publish_snapshot_later, Shared};
 
 mod archive;
 mod folders;
 pub mod gesture;
 pub mod install;
+mod left;
 mod limit;
 pub mod program;
 pub mod scan;
@@ -59,6 +60,7 @@ pub fn start(app: &AppHandle) {
         for folder in leftovers.iter().flatten() {
             folders::delete_or_log(&folder);
         }
+        secrets::sweep(&app);
         watch_folders(&app);
     };
     match watch::spawn(FIRST_LOOK, first_look, look_again) {
@@ -94,16 +96,21 @@ pub fn rescan(app: &AppHandle) {
     for line in last.follow(&scan) {
         crate::log::line(&line);
     }
+    secrets::load(app, &scan.found);
     let changed = app.state::<Shared>().lock().set_external(scan.found);
     if changed {
         publish_snapshot_later(app);
         program::look(app);
     }
-    secrets::load(app);
+    let dropped = app.state::<Shared>().lock().drop_former_texts();
+    if dropped {
+        app::change(app, |_| true);
+    }
     // Another widget that takes the name of one that left gets neither its agreement nor its secrets.
     let mut gone = app.state::<Shared>().lock().external_agreements();
     gone.retain(|kind| folders::is_gone(&root, kind));
-    install::forbid(app, &gone);
+    let left = last.left(gone, Instant::now(), PERIOD);
+    install::forbid(app, &left);
 }
 
 /// Answers a frame's request off the main thread, where WebView2 asks: a file may be large.

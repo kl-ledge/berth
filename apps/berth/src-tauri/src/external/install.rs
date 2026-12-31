@@ -180,7 +180,7 @@ fn stage(
 }
 
 /// Installs the archive that waits under `token`, in place of the widget it replaces, whose
-/// settings and tiles stay.
+/// settings, secrets and tiles stay. The person is asked again before its program runs.
 ///
 /// # Errors
 ///
@@ -201,7 +201,15 @@ pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
             // Before the new folder is there: it never has what another widget was allowed.
             forbid(app, std::slice::from_ref(&one.id));
         }
-        folders::install(&root, &one.id, &one.folder, one.replaces)
+        let swapped = folders::install(&root, &one.id, &one.folder, one.replaces);
+        if swapped.is_ok() {
+            // Before anyone looks at the new folder, even in the same version.
+            app::change(app, |core| {
+                core.ask_external_again(&one.id);
+                true
+            });
+        }
+        swapped
     };
     match swapped {
         Ok(old) => {
@@ -264,7 +272,7 @@ pub fn uninstall(app: &AppHandle, id: &str) -> Result<(), String> {
     if erased {
         Ok(())
     } else {
-        Err(SECRETS_LEFT.into())
+        Err(secrets_left())
     }
 }
 
@@ -281,7 +289,11 @@ pub fn open_folder() -> Result<(), String> {
 }
 
 /// Shown when the widget is gone and its secrets are not.
-const SECRETS_LEFT: &str = "Le widget est désinstallé, mais Windows n’a pas supprimé ses clés et ses comptes. Ils sont dans le Gestionnaire d’identification, sous « Berth/widget ».";
+fn secrets_left() -> String {
+    let root = berth_shell::widget_secrets();
+    let place = root.trim_end_matches('/');
+    format!("Le widget est désinstallé, mais Windows n’a pas supprimé ses clés et ses comptes. Berth réessaiera à son prochain démarrage. Ils sont dans le Gestionnaire d’identification, sous « {place} ».")
+}
 
 const NO_FOLDER: &str = "Le dossier des widgets n’a pas pu être ouvert.";
 

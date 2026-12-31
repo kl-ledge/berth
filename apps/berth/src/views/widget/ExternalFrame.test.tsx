@@ -616,7 +616,12 @@ test("the card takes the exact tile size, failed or not, and the view the old na
   expect(drawn()).toEqual(["142px", "642px"]);
 });
 
-const running: ExternalWidget = { ...widget, access: { program: "mon-jeu.exe", settings: [] }, allowed: true, program: { state: "running" } };
+const running: ExternalWidget = {
+  ...widget,
+  access: { program: "mon-jeu.exe", settings: [], version: null },
+  allowed: true,
+  program: { state: "running" },
+};
 const waiting: ExternalWidget = { ...running, allowed: false, program: { state: "idle" } };
 const dead: ExternalWidget = { ...running, program: { state: "stopped", message: "Le programme de ce widget s’est arrêté." } };
 /** Rust tells this window the program's data. */

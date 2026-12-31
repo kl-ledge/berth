@@ -3,10 +3,21 @@ use std::cell::Cell;
 use super::*;
 
 /// A Credential Manager in memory, without case as Windows'.
-#[derive(Default)]
 struct Memory {
     kept: Mutex<BTreeMap<String, (String, String, String)>>,
     refuses: Mutex<Vec<&'static str>>,
+    /// Where the list of what it refused to delete is.
+    folder: tempfile::TempDir,
+}
+
+impl Default for Memory {
+    fn default() -> Self {
+        Self {
+            kept: Mutex::default(),
+            refuses: Mutex::default(),
+            folder: tempfile::tempdir().unwrap(),
+        }
+    }
 }
 
 impl Memory {
@@ -83,7 +94,20 @@ impl Vault<Memory> {
 }
 
 fn vault() -> Vault<Memory> {
-    Vault::new(Memory::default())
+    again(Memory::default())
+}
+
+/// The vault of the next start of Berth, on what `store` holds.
+fn again(store: Memory) -> Vault<Memory> {
+    let left = Left::new(store.folder.path().join("left.json"));
+    Vault::new(store, "Berth/widget/".into(), left)
+}
+
+/// The account's secret, as its program is told, and the number of its sign-in.
+fn told(vault: &Vault<Memory>, kind: &WidgetKind) -> (String, u64) {
+    let told = vault.secrets(kind, &ids(&["compte"])).unwrap();
+    let secret = told.secrets["compte"].expose().to_owned();
+    (secret, told.numbers["compte"])
 }
 
 #[test]
@@ -92,11 +116,15 @@ fn a_key_is_kept_under_its_widgets_name_and_read_back() {
     assert!(vault.set(&jeu, "cle", &secret("s3cret"), || true).unwrap());
     assert_eq!(vault.store.names(), ["Berth/widget/jeu/cle"]);
     assert_eq!(vault.filled(&jeu), ids(&["cle"]));
-    let read = vault.secrets(&jeu, &ids(&["cle", "compte"]));
+    let read = vault
+        .secrets(&jeu, &ids(&["cle", "compte"]))
+        .unwrap()
+        .secrets;
     assert_eq!(read.len(), 1);
     assert_eq!(read["cle"].expose(), "s3cret");
     // Only its own.
-    assert!(vault.secrets(&kind("autre"), &ids(&["cle"])).is_empty());
+    let other = vault.secrets(&kind("autre"), &ids(&["cle"])).unwrap();
+    assert!(other.secrets.is_empty());
     vault.remove(&jeu, "cle").unwrap();
     assert!(vault.store.names().is_empty() && vault.filled(&jeu).is_empty());
 }
@@ -105,7 +133,7 @@ fn a_key_is_kept_under_its_widgets_name_and_read_back() {
 fn nothing_is_kept_without_the_agreement() {
     let (vault, jeu) = (vault(), kind("jeu"));
     assert!(!vault.set(&jeu, "cle", &secret("s3cret"), || false).unwrap());
-    let one = vault.begin(&jeu).unwrap();
+    let one = vault.begin(&jeu, "compte").unwrap();
     assert!(!vault
         .keep(&jeu, one, "compte", &signed("s3cret"), || false)
         .unwrap());
@@ -120,7 +148,7 @@ fn what_an_earlier_berth_kept_is_found() {
         .write("Berth/widget/jeu/compte", "moi", "s")
         .unwrap();
     assert!(vault.filled(&jeu).is_empty());
-    vault.load(&jeu, &ids(&["cle", "compte"]));
+    vault.load(&jeu, &ids(&["cle", "compte"])).unwrap();
     assert_eq!(vault.filled(&jeu), ids(&["compte"]));
     assert_eq!(vault.accounts(&jeu)["compte"], "moi");
     // A key has no name to show.
@@ -131,33 +159,36 @@ fn what_an_earlier_berth_kept_is_found() {
 #[test]
 fn a_sign_in_is_kept_only_if_nothing_ended_it() {
     let (vault, jeu) = (vault(), kind("jeu"));
-    let one = vault.begin(&jeu).unwrap();
-    assert!(vault.begin(&jeu).is_none(), "one at a time");
-    assert!(vault.begin(&kind("autre")).is_some());
+    let one = vault.begin(&jeu, "compte").unwrap();
+    assert!(vault.begin(&jeu, "compte").is_none(), "one at a time");
+    assert!(vault.begin(&kind("autre"), "compte").is_some());
     // The page is closed, then opened again.
     vault.give_up(&jeu);
-    let two = vault.begin(&jeu).unwrap();
+    let two = vault.begin(&jeu, "compte").unwrap();
     assert!(!vault
         .keep(&jeu, one, "compte", &signed("one"), || true)
         .unwrap());
     assert!(vault.store.names().is_empty());
-    assert!(vault.begin(&jeu).is_none(), "the second still waits");
+    assert!(
+        vault.begin(&jeu, "compte").is_none(),
+        "the second still waits"
+    );
     assert!(vault
         .keep(&jeu, two, "compte", &signed("two"), || true)
         .unwrap());
     assert_eq!(vault.accounts(&jeu)["compte"], "moi@exemple.be");
     // One that failed leaves the place to the next, and only its own.
-    let three = vault.begin(&jeu).unwrap();
+    let three = vault.begin(&jeu, "compte").unwrap();
     vault.end(&jeu, two);
-    assert!(vault.begin(&jeu).is_none());
+    assert!(vault.begin(&jeu, "compte").is_none());
     vault.end(&jeu, three);
-    assert!(vault.begin(&jeu).is_some());
+    assert!(vault.begin(&jeu, "compte").is_some());
 }
 
 #[test]
 fn an_answer_after_the_widget_was_erased_is_not_kept() {
     let (vault, jeu) = (vault(), kind("jeu"));
-    let one = vault.begin(&jeu).unwrap();
+    let one = vault.begin(&jeu, "compte").unwrap();
     vault.erase(&jeu).unwrap();
     assert!(!vault
         .keep(&jeu, one, "compte", &signed("s"), || true)
@@ -168,26 +199,30 @@ fn an_answer_after_the_widget_was_erased_is_not_kept() {
 #[test]
 fn the_program_only_replaces_the_secret_of_an_account_signed_in() {
     let (vault, jeu) = (vault(), kind("jeu"));
-    let renew = |text: Option<&str>| {
+    let renew = |number: u64, text: Option<&str>| {
         let new = text.map(secret);
-        vault.renew(&jeu, "compte", new.as_ref(), || true).unwrap()
+        vault
+            .renew(&jeu, "compte", number, new.as_ref(), || true)
+            .unwrap()
     };
     assert!(
-        !renew(Some("late")),
+        !renew(0, Some("late")),
         "not signed in, or signed out meanwhile"
     );
     assert!(vault.store.names().is_empty());
-    let one = vault.begin(&jeu).unwrap();
+    let one = vault.begin(&jeu, "compte").unwrap();
     vault
         .keep(&jeu, one, "compte", &signed("old"), || true)
         .unwrap();
-    assert!(!renew(Some("new")), "what the settings show is the same");
-    let read = vault.secrets(&jeu, &ids(&["compte"]));
-    assert_eq!(read["compte"].expose(), "new");
+    assert!(
+        !renew(one, Some("new")),
+        "what the settings show is the same"
+    );
+    assert_eq!(told(&vault, &jeu), ("new".to_owned(), one));
     assert_eq!(vault.accounts(&jeu)["compte"], "moi@exemple.be");
-    let forbidden = vault.renew(&jeu, "compte", None, || false).unwrap();
+    let forbidden = vault.renew(&jeu, "compte", one, None, || false).unwrap();
     assert!(!forbidden && vault.filled(&jeu).len() == 1);
-    assert!(renew(None), "signed out");
+    assert!(renew(one, None), "signed out");
     assert!(vault.store.names().is_empty() && vault.filled(&jeu).is_empty());
 }
 
@@ -222,4 +257,191 @@ fn a_refusal_of_windows_changes_nothing_shown() {
     assert!(vault.set(&jeu, "cle", &secret("t"), || true).is_err());
     assert!(vault.remove(&jeu, "cle").is_err());
     assert_eq!(vault.filled(&jeu), ids(&["cle"]));
+}
+
+#[test]
+fn a_secret_of_a_former_sign_in_never_replaces_the_new_one() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    let sign_in = |text: &str| {
+        let one = vault.begin(&jeu, "compte").unwrap();
+        assert!(vault
+            .keep(&jeu, one, "compte", &signed(text), || true)
+            .unwrap());
+        one
+    };
+    let renew = |number: u64, text: Option<&str>| {
+        let new = text.map(secret);
+        vault
+            .renew(&jeu, "compte", number, new.as_ref(), || true)
+            .unwrap()
+    };
+    let former = sign_in("A");
+    let now = sign_in("B");
+    assert!(!renew(former, Some("A2")) && !renew(former, None));
+    assert_eq!(told(&vault, &jeu), ("B".to_owned(), now));
+    // A look at the folders changes nothing of it.
+    vault.load(&jeu, &ids(&["compte"])).unwrap();
+    assert_eq!(told(&vault, &jeu), ("B".to_owned(), now));
+    // Nor signing out, then in at once.
+    vault.remove(&jeu, "compte").unwrap();
+    let again = sign_in("C");
+    assert!(!renew(now, None) && !renew(now, Some("B2")));
+    assert_eq!(told(&vault, &jeu), ("C".to_owned(), again));
+}
+
+#[test]
+fn a_secret_renewed_before_its_sign_in_is_kept_is_the_one_kept() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    let renewed = |text: Option<&str>| {
+        let one = vault.begin(&jeu, "compte").unwrap();
+        let new = text.map(secret);
+        assert!(!vault
+            .renew(&jeu, "compte", one, new.as_ref(), || true)
+            .unwrap());
+        assert!(vault
+            .keep(&jeu, one, "compte", &signed("first"), || true)
+            .unwrap());
+        one
+    };
+    let one = renewed(Some("second"));
+    assert_eq!(told(&vault, &jeu), ("second".to_owned(), one));
+    renewed(None);
+    assert!(vault.store.names().is_empty() && vault.filled(&jeu).is_empty());
+}
+
+#[test]
+fn signing_out_gives_up_the_sign_in_of_that_account_only() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    let one = vault.begin(&jeu, "compte").unwrap();
+    vault.remove(&jeu, "cle").unwrap();
+    assert!(vault.begin(&jeu, "compte").is_none(), "it still waits");
+    vault.remove(&jeu, "compte").unwrap();
+    assert!(!vault
+        .keep(&jeu, one, "compte", &signed("s"), || true)
+        .unwrap());
+    assert!(vault.store.names().is_empty());
+}
+
+#[test]
+fn what_windows_does_not_give_is_not_taken_for_absent() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    let both = ids(&["cle", "compte"]);
+    vault.set(&jeu, "cle", &secret("s"), || true).unwrap();
+    locked(&vault.store.refuses).push("jeu/cle");
+    let one = vault.begin(&jeu, "compte").unwrap();
+    vault
+        .keep(&jeu, one, "compte", &signed("s"), || true)
+        .unwrap();
+    assert!(vault.load(&jeu, &both).is_err());
+    assert_eq!(vault.filled(&jeu), both);
+    assert!(vault.secrets(&jeu, &both).is_err());
+}
+
+#[test]
+fn nothing_is_allowed_while_a_former_secret_is_left() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.store.write("Berth/widget/jeu/cle", "", "s").unwrap();
+    locked(&vault.store.refuses).push("jeu/cle");
+    let asked = Cell::new(false);
+    let admitted = vault.admit(&jeu, || false, || asked.set(true));
+    assert!(admitted.is_err());
+    assert!(!asked.get() && vault.store.names().len() == 1);
+    // Its own, already allowed: they stay.
+    vault.admit(&jeu, || true, || asked.set(true)).unwrap();
+    assert!(asked.get() && vault.store.names().len() == 1);
+    locked(&vault.store.refuses).clear();
+    vault.admit(&jeu, || false, || ()).unwrap();
+    assert!(vault.store.names().is_empty());
+}
+
+#[test]
+fn two_agreements_at_once_never_lose_a_key_typed_between_them() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    let agreed = Mutex::new(false);
+    let is_agreed = || *locked(&agreed);
+    std::thread::scope(|scope| {
+        let second = vault.admit(&jeu, is_agreed, || {
+            // The second begins while the first is being given.
+            let second = scope.spawn(|| vault.admit(&jeu, is_agreed, || ()));
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            assert!(!second.is_finished(), "it waits for the first");
+            *locked(&agreed) = true;
+            second
+        });
+        second.unwrap().join().unwrap().unwrap();
+        vault.set(&jeu, "cle", &secret("s"), is_agreed).unwrap();
+        vault.admit(&jeu, is_agreed, || ()).unwrap();
+    });
+    assert_eq!(vault.filled(&jeu), ids(&["cle"]));
+}
+
+#[test]
+fn a_start_deletes_only_what_windows_refused_to_delete() {
+    let (vault, jeu, other) = (vault(), kind("jeu"), kind("autre"));
+    for kind in [&jeu, &other] {
+        vault.set(kind, "cle", &secret("s"), || true).unwrap();
+    }
+    locked(&vault.store.refuses).push("jeu/cle");
+    vault.erase(&jeu).unwrap_err();
+    // The settings were unreadable, or put back later: no widget has its agreement, twice.
+    let vault = again(vault.store);
+    let swept = vault.sweep(|_| false);
+    assert!(swept.len() == 1 && swept[0].0 == jeu && swept[0].1.is_err());
+    locked(&vault.store.refuses).clear();
+    let vault = again(vault.store);
+    let swept = vault.sweep(|_| false);
+    assert!(swept.len() == 1 && swept[0].0 == jeu && swept[0].1.is_ok());
+    assert_eq!(vault.store.names(), ["Berth/widget/autre/cle"]);
+    assert!(again(vault.store).sweep(|_| false).is_empty(), "once");
+}
+
+#[test]
+fn a_widget_with_an_agreement_keeps_what_was_refused() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.set(&jeu, "cle", &secret("s"), || true).unwrap();
+    locked(&vault.store.refuses).push("jeu/cle");
+    vault.erase(&jeu).unwrap_err();
+    locked(&vault.store.refuses).clear();
+    // The person put back settings where it is allowed.
+    let vault = again(vault.store);
+    assert!(vault.sweep(|_| true).is_empty());
+    assert!(
+        vault.sweep(|_| false).is_empty(),
+        "it is its own from then on"
+    );
+    assert_eq!(vault.store.names(), ["Berth/widget/jeu/cle"]);
+}
+
+/// Gives every name it holds, whatever it is asked for.
+struct Loose(Memory);
+
+impl Store for Loose {
+    fn read(&self, target: &str) -> io::Result<Option<(String, String)>> {
+        self.0.read(target)
+    }
+
+    fn write(&self, target: &str, user: &str, secret: &str) -> io::Result<()> {
+        self.0.write(target, user, secret)
+    }
+
+    fn delete(&self, target: &str) -> io::Result<()> {
+        self.0.delete(target)
+    }
+
+    fn targets(&self, _: &str) -> io::Result<Vec<String>> {
+        self.0.targets("")
+    }
+}
+
+#[test]
+fn only_what_starts_with_the_widgets_name_is_deleted() {
+    let store = Loose(Memory::default());
+    let left = Left::new(store.0.folder.path().join("left.json"));
+    let vault = Vault::new(store, "Berth/widget/".into(), left);
+    let others = ["Berth/mercedes", "Berth/widget/jeu-2/cle"];
+    for target in others.iter().chain(&["berth/widget/JEU/cle"]) {
+        vault.store.write(target, "", "s").unwrap();
+    }
+    vault.erase(&kind("jeu")).unwrap();
+    assert_eq!(vault.store.0.names(), others);
 }

@@ -608,3 +608,159 @@ fn a_secret_is_only_known_to_be_there() {
     assert!(core.set_external_filled(&coffre, [].into()));
     assert_eq!(filled(&core).1, json!(false));
 }
+
+#[test]
+fn a_text_that_became_a_secret_leaves_the_settings() {
+    let with = |mut key: Value| {
+        key["id"] = json!("cle");
+        key["label"] = json!("Clé");
+        let manifest = json!({
+            "format": 4, "id": "jeu", "name": "Jeu", "description": "D.", "sizes": ["small"],
+            "program": "a.ps1",
+            "settings": [
+                key,
+                { "id": "ville", "label": "Ville", "type": "text", "default": "" },
+            ],
+        });
+        let manifest = parse_manifest("jeu", manifest.to_string().as_bytes());
+        vec![Found {
+            folder: "jeu".into(),
+            manifest: Ok(manifest.unwrap()),
+            revision: 1,
+        }]
+    };
+    let (mut core, jeu) = (core(), WidgetKind::parse("jeu").unwrap());
+    core.set_external(with(json!({ "type": "text", "default": "" })));
+    for id in ["cle", "ville"] {
+        core.set_external_value(&jeu, id, json!("s3cret")).unwrap();
+    }
+    assert!(!core.drop_former_texts());
+    core.set_external(with(json!({ "type": "secret" })));
+    assert!(core.drop_former_texts());
+    let stored = core.settings().external.get("jeu").unwrap();
+    assert_eq!(stored.keys().collect::<Vec<_>>(), ["ville"]);
+    assert!(!core.drop_former_texts(), "once");
+}
+
+/// The widget « jeu », with a program and a place, in `version`.
+fn in_version(version: Value, revision: u32) -> Vec<Found> {
+    let mut manifest = json!({
+        "format": 4, "id": "jeu", "name": "Jeu", "description": "D.", "sizes": ["small"],
+        "program": "a.ps1",
+        "settings": [
+            { "id": "cle", "label": "Clé", "type": "secret" },
+            { "id": "lieu", "label": "Lieu", "type": "place" },
+        ],
+    });
+    if !version.is_null() {
+        manifest["version"] = version;
+    }
+    let manifest = parse_manifest("jeu", manifest.to_string().as_bytes());
+    vec![Found {
+        folder: "jeu".into(),
+        manifest: Ok(manifest.unwrap()),
+        revision,
+    }]
+}
+
+/// Whether « jeu » runs, and whether it did in another version.
+fn stands(core: &Core) -> (bool, bool) {
+    let view = &core.snapshot().external[0];
+    assert_eq!(view.allowed, core.external_programs()[0].allowed);
+    (view.allowed, view.allowed_before)
+}
+
+#[test]
+fn another_version_of_a_program_asks_again_and_keeps_what_it_had() {
+    let (mut core, jeu) = (core(), kind("jeu"));
+    core.set_external(in_version(json!("1.1"), 1));
+    assert_eq!(stands(&core), (false, false));
+    agree(&mut core, "jeu");
+    assert_eq!(stands(&core), (true, false));
+    let home = json!({ "name": "Maison", "lat": 50.0, "lon": 4.0 });
+    core.set_external_value(&jeu, "lieu", home.clone()).unwrap();
+    core.set_external_filled(&jeu, ["cle".to_owned()].into());
+    // Newer, older, or none any more.
+    for (n, version) in [json!("1.2"), json!("1.0"), Value::Null].iter().enumerate() {
+        let seen = core.snapshot().external[0].access.clone().unwrap();
+        core.set_external(in_version(version.clone(), 2 + n as u32));
+        assert_eq!(stands(&core), (false, true), "{version}");
+        let view = &core.snapshot().external[0];
+        assert!(!view.replaced, "another version");
+        assert_eq!(view.values["lieu"], home);
+        assert_eq!(view.values["cle"], json!(true));
+        assert_eq!(
+            view.given["lieu"],
+            Value::Null,
+            "nothing is given meanwhile"
+        );
+        assert!(core.has_agreement(&jeu), "waiting is not withdrawing");
+        let old = core.allow_external(&jeu, &seen);
+        assert_eq!(old, Err(Refusal::BadValue), "the question was for another");
+        agree(&mut core, "jeu");
+        assert_eq!(stands(&core), (true, false));
+        assert_eq!(core.snapshot().external[0].given["lieu"], home);
+    }
+    core.set_external(in_version(json!("2"), 9));
+    core.forbid_external(&jeu);
+    assert_eq!(stands(&core), (false, false), "withdrawn by the person");
+}
+
+#[test]
+fn a_program_installed_again_asks_again_even_in_the_same_version() {
+    let (mut core, jeu) = (core(), kind("jeu"));
+    core.ask_external_again(&jeu);
+    assert!(!core.has_agreement(&jeu));
+    core.set_external(in_version(json!("1"), 1));
+    agree(&mut core, "jeu");
+    assert!(!core.snapshot().external[0].replaced);
+    core.ask_external_again(&jeu);
+    assert_eq!(stands(&core), (false, true));
+    assert!(core.snapshot().external[0].replaced);
+    core.forbid_external(&jeu);
+    assert_eq!(stands(&core), (false, false));
+    assert!(!core.snapshot().external[0].replaced);
+    agree(&mut core, "jeu");
+    assert_eq!(stands(&core), (true, false));
+}
+
+#[test]
+fn an_agreement_kept_without_its_version_is_asked_once() {
+    let mut core = core();
+    let kept = json!({ "jeu": { "program": "a.ps1", "settings": ["place:lieu", "secret:cle"] } });
+    core.settings.external_access = serde_json::from_value(kept).unwrap();
+    // A widget that says no version is asked too.
+    core.set_external(in_version(Value::Null, 1));
+    assert_eq!(stands(&core), (false, true));
+    agree(&mut core, "jeu");
+    let kept = serde_json::to_value(&core.settings.external_access).unwrap();
+    core.settings.external_access = serde_json::from_value(kept).unwrap();
+    assert_eq!(stands(&core), (true, false));
+}
+
+#[test]
+fn a_widget_without_a_program_is_asked_only_for_something_new() {
+    let mut core = core();
+    let without = |version: &str, settings: Value| {
+        let manifest = json!({
+            "format": 4, "id": "jeu", "name": "Jeu", "description": "D.", "sizes": ["small"],
+            "version": version, "settings": settings,
+        });
+        let manifest = parse_manifest("jeu", manifest.to_string().as_bytes());
+        vec![Found {
+            folder: "jeu".into(),
+            manifest: Ok(manifest.unwrap()),
+            revision: 1,
+        }]
+    };
+    let place = |id: &str| json!({ "id": id, "label": "Lieu", "type": "place" });
+    core.set_external(without("1", json!([place("a")])));
+    agree(&mut core, "jeu");
+    core.ask_external_again(&kind("jeu"));
+    core.set_external(without("2", json!([place("a")])));
+    let view = &core.snapshot().external[0];
+    assert_eq!((view.allowed, view.allowed_before), (true, false));
+    core.set_external(without("2", json!([place("a"), place("b")])));
+    let view = &core.snapshot().external[0];
+    assert_eq!((view.allowed, view.allowed_before), (false, true));
+}

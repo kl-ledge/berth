@@ -319,3 +319,21 @@ fn a_line_from_before_the_agreement_came_back_is_refused() {
     core.allow_external(&jours, &seen).unwrap();
     assert_eq!(loaded(&core, &jours), now);
 }
+
+#[test]
+fn a_program_installed_again_gives_no_line_before_the_new_agreement() {
+    let (mut core, jours) = (core(), kind("jours"));
+    core.set_external(vec![found("jours", 1, json!({ "program": "a.ps1" }))]);
+    let access = core.snapshot().external[0].access.clone().unwrap();
+    core.allow_external(&jours, &access).unwrap();
+    give(&mut core, &jours, &text("J-3")).unwrap();
+    core.ask_external_again(&jours);
+    assert_eq!(bar(&core).state, BarState::Waiting);
+    assert_eq!(
+        give(&mut core, &jours, &text("J-2")),
+        Err(BarError::NotWanted)
+    );
+    core.allow_external(&jours, &access).unwrap();
+    give(&mut core, &jours, &text("J-1")).unwrap();
+    assert_eq!(shown(&core), "J-1");
+}
