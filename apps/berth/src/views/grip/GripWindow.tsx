@@ -42,7 +42,7 @@ function isTarget(payload: unknown): payload is Target {
   return isTileSize(size) && typeof fit === "string" && Object.hasOwn(FITS, fit);
 }
 
-/** Reports the pointer entering (`over`) or leaving the handle. */
+/** Reports the pointer entering (`over`) or leaving the window, which outlives the handle the label replaces. */
 function report(over: boolean) {
   void intents.sizeGripPointer(over).catch((error: unknown) => console.error("size_grip_pointer failed", error));
 }
@@ -55,7 +55,7 @@ function Handle({ id }: { id: number }) {
     void intents.resizeGrab(id).catch((error: unknown) => console.error("widget_resize_grab failed", error));
   };
   return (
-    <div className="berth-grip" onMouseDown={grab} onPointerEnter={() => report(true)} onPointerLeave={() => report(false)}>
+    <div className="berth-grip" onMouseDown={grab}>
       <svg width="14" height="14" viewBox="0 0 24 24">
         <path d="M20 10v10H10M20 20L6 6" />
       </svg>
@@ -109,7 +109,7 @@ export function GripWindow({ id, count }: { id: number; count: number }) {
 
   if (!drawn) return null;
   return (
-    <div className="berth-grip-window" aria-hidden="true">
+    <div className="berth-grip-window" aria-hidden="true" onPointerEnter={() => report(true)} onPointerLeave={() => report(false)}>
       {target ? (
         <span className="berth-grip-label">{sizeLabel(target.size) + FITS[target.fit]}</span>
       ) : (

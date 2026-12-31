@@ -99,6 +99,15 @@ test("during the gesture the window is the size's label, then the handle again",
   expect(handle()).not.toBeNull();
 });
 
+test("the pointer leaving once the label has replaced the handle is reported", async () => {
+  await open();
+  fireEvent.pointerEnter(handle());
+  emit(TARGET_EVENT, { size: "2x4", fit: "ok" });
+  invoke.mockClear();
+  fireEvent.pointerLeave(document.querySelector(".berth-grip-window") as Element);
+  expect(sent()).toEqual([["size_grip_pointer", { over: false }]]);
+});
+
 test("a malformed target changes nothing", async () => {
   await open();
   for (const payload of [{ size: "wide", fit: "ok" }, { size: "2x4", fit: "maybe" }, "2x4", undefined]) {
