@@ -1,6 +1,7 @@
 import type { WidgetManifest } from "../types";
 import { Lol } from "./Lol";
 import { parseLol, type LolView } from "./parse";
+import { lolSample } from "./sample";
 
 /** What the League tile reads: the published view and the queue chosen in the settings. */
 export interface LolData {
@@ -31,5 +32,6 @@ export const lolManifest: WidgetManifest<LolData> = {
     },
   ],
   select: (snapshot) => ({ view: parseLol(snapshot.widgets.lol), queue: snapshot.settings.lol.queue }),
+  sample: lolSample,
   Component: Lol,
 };

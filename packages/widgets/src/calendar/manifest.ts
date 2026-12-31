@@ -10,5 +10,6 @@ export const calendarManifest: WidgetManifest<null> = {
   glyph: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   source: () => "Date de ce PC",
   select: () => null,
+  sample: () => null,
   Component: Calendar,
 };

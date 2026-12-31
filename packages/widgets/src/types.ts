@@ -55,6 +55,12 @@ export interface WidgetManifest<D = unknown> {
   select(snapshot: Snapshot): D;
   /** Validates this widget's raw entry of `snapshot.widgets`; `null` when it does not fit. */
   parse?(raw: unknown): D | null;
+  /**
+   * Made-up data for the gallery's preview, the same for the same `now`: it fills every size,
+   * names no real person and holds no address. Every widget of Berth has one (`samples.test.tsx`);
+   * an installed widget has none.
+   */
+  sample?(now: Date): D;
   Component: ComponentType<WidgetProps<D>>;
   /**
    * A one-line view for the middle of the top bar, 24 px high; absent when the widget
