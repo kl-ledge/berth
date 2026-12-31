@@ -9,7 +9,7 @@
 //! bounds the wait at the start, [`limit`] what one widget can hold.
 
 use std::sync::{mpsc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::http::Request;
 use tauri::{AppHandle, Manager, UriSchemeResponder};
@@ -20,6 +20,7 @@ mod archive;
 mod folders;
 pub mod gesture;
 pub mod install;
+mod left;
 mod limit;
 pub mod program;
 pub mod scan;
@@ -42,10 +43,7 @@ static LAST: Mutex<watch::Last> = Mutex::new(watch::Last::new());
 /// Finds the installed widgets, then watches their folders, on a thread that lives as long as
 /// Berth. The first look normally ends before the first tile asks for its widget; when the
 /// disk is slow, the start goes on without it and [`rescan`] publishes it later.
-///
-/// `same_settings` says that the settings are those of the last run, and not new ones: the
-/// secrets of the widgets that have no agreement there are deleted.
-pub fn start(app: &AppHandle, same_settings: bool) {
+pub fn start(app: &AppHandle) {
     app.manage(limit::Limits::default());
     app.manage(gesture::RightPress::default());
     program::start(app);
@@ -62,9 +60,7 @@ pub fn start(app: &AppHandle, same_settings: bool) {
         for folder in leftovers.iter().flatten() {
             folders::delete_or_log(&folder);
         }
-        if same_settings {
-            secrets::sweep(&app);
-        }
+        secrets::sweep(&app);
         watch_folders(&app);
     };
     match watch::spawn(FIRST_LOOK, first_look, look_again) {
@@ -113,7 +109,8 @@ pub fn rescan(app: &AppHandle) {
     // Another widget that takes the name of one that left gets neither its agreement nor its secrets.
     let mut gone = app.state::<Shared>().lock().external_agreements();
     gone.retain(|kind| folders::is_gone(&root, kind));
-    install::forbid(app, &gone);
+    let left = last.left(gone, Instant::now(), PERIOD);
+    install::forbid(app, &left);
 }
 
 /// Answers a frame's request off the main thread, where WebView2 asks: a file may be large.

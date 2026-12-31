@@ -308,7 +308,7 @@ test("settings are said to be for all the tiles, when there are some", () => {
   expect(screen.queryByText(line)).toBeNull();
 });
 
-const GAME = { access: { program: "mon-jeu.exe", settings: [] }, program: { state: "idle" } } satisfies Partial<ExternalWidget>;
+const GAME = { access: { program: "mon-jeu.exe", settings: [], version: null }, program: { state: "idle" } } satisfies Partial<ExternalWidget>;
 const waiting = { ...GAME, allowed: false };
 const question = () => screen.queryByRole("dialog");
 /** Lets the time pass that « Autoriser » waits before it answers. */
@@ -328,7 +328,7 @@ test("before the agreement, the page says what the widget would run, and nothing
 });
 
 test("the question says all the widget may do, and neither Enter, Escape nor « Pas maintenant » allows it", async () => {
-  draw(COUNTDOWN, withWidget({ ...waiting, access: { program: "mon-jeu.exe", settings: ["place:day"] } }));
+  draw(COUNTDOWN, withWidget({ ...waiting, access: { program: "mon-jeu.exe", settings: ["place:day"], version: null } }));
   const ask = () => fireEvent.click(screen.getAllByRole("button", { name: "Autoriser…" })[0] as HTMLElement);
   ask();
   expect(screen.getByRole("dialog", { name: "Autoriser « Compte à rebours » ?" })).toBeTruthy();
@@ -351,7 +351,7 @@ test("agreeing sends the access that was shown, even if the widget asks for some
   const { rerender } = draw(COUNTDOWN, withWidget(waiting));
   answer("external_allow", () => Promise.reject("badValue"));
   fireEvent.click(screen.getAllByRole("button", { name: "Autoriser…" })[0] as HTMLElement);
-  rerender(page(COUNTDOWN, withWidget({ ...waiting, access: { program: "autre.exe", settings: [] } })));
+  rerender(page(COUNTDOWN, withWidget({ ...waiting, access: { program: "autre.exe", settings: [], version: null } })));
   expect(question()?.textContent).toContain("mon-jeu.exe");
   readIt();
   await click("Autoriser");

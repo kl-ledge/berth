@@ -16,6 +16,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use berth_core::external::secret::{Secret, Secrets, SignedIn};
 use berth_core::layout::WidgetKind;
 
+use super::left::Left;
+
 /// Where secrets are kept: Windows, or a test's own.
 pub trait Store {
     /// The user name and the secret under `target`.
@@ -62,6 +64,8 @@ pub struct Vault<S> {
     store: S,
     /// What the name of all it keeps starts with.
     root: String,
+    /// The widgets it refused to delete something of.
+    left: Left,
     /// Held for the whole of a change in the store.
     names: Mutex<Names>,
     /// The sign-ins under way, one for a widget at most, and the last number given. Never held
@@ -80,11 +84,12 @@ fn is_under(target: &str, start: &str) -> bool {
 }
 
 impl<S: Store> Vault<S> {
-    /// Nothing known yet of what `store` holds under `root`.
-    pub fn new(store: S, root: String) -> Self {
+    /// Nothing known yet of what `store` holds under `root`; `left` is what a former run left.
+    pub fn new(store: S, root: String, left: Left) -> Self {
         Self {
             store,
             root,
+            left,
             names: Mutex::default(),
             signing: Mutex::default(),
         }
@@ -296,7 +301,7 @@ impl<S: Store> Vault<S> {
         kind: &WidgetKind,
         setting: &str,
         number: u64,
-        secret: Option<Secret>,
+        secret: Option<&Secret>,
         agreed: impl FnOnce() -> bool,
     ) -> io::Result<bool> {
         let mut names = locked(&self.names);
@@ -305,7 +310,7 @@ impl<S: Store> Vault<S> {
         }
         if let Some(one) = locked(&self.signing).1.get_mut(kind) {
             if one.number == number && one.setting == setting {
-                one.newer = Some(secret);
+                one.newer = Some(secret.cloned());
                 return Ok(false);
             }
         }
@@ -314,7 +319,7 @@ impl<S: Store> Vault<S> {
             return Ok(false);
         };
         if let Some(secret) = secret {
-            self.write(&mut names, kind, setting, known, &secret)?;
+            self.write(&mut names, kind, setting, known, secret)?;
             return Ok(false);
         }
         self.delete(&mut names, kind, setting)?;
@@ -322,18 +327,20 @@ impl<S: Store> Vault<S> {
     }
 
     /// Has `allow` give `kind` its agreement. One that has none yet, not `agreed`, first loses
-    /// what is left under its name: it may be another widget's.
+    /// what is left under its name: it may be another widget's. Both are one change: `agreed`
+    /// is asked, and `allow` runs, before anything else is kept or deleted.
     ///
     /// # Errors
     /// When Windows refuses to delete it; nothing is allowed.
     pub fn admit<T>(
         &self,
         kind: &WidgetKind,
-        agreed: bool,
+        agreed: impl FnOnce() -> bool,
         allow: impl FnOnce() -> T,
     ) -> io::Result<T> {
-        if !agreed {
-            self.erase(kind)?;
+        let mut names = locked(&self.names);
+        if !agreed() {
+            self.erase_in(&mut names, kind)?;
         }
         Ok(allow())
     }
@@ -341,17 +348,23 @@ impl<S: Store> Vault<S> {
     /// Deletes all there is for `kind`, whatever its `widget.json` says, and ends its sign-in.
     ///
     /// # Errors
-    /// The first refusal of Windows; the rest is deleted all the same.
+    /// The first refusal of Windows; the rest is deleted all the same, and [`Vault::sweep`]
+    /// tries again at the next start.
     pub fn erase(&self, kind: &WidgetKind) -> io::Result<()> {
         self.erase_in(&mut locked(&self.names), kind)
     }
 
     fn erase_in(&self, names: &mut Names, kind: &WidgetKind) -> io::Result<()> {
         self.give_up(kind);
+        let start = self.prefix(kind);
+        let targets = self.store.targets(&start);
+        // Listed first: Berth may be ended in the middle.
+        if targets.as_ref().map_or(true, |targets| !targets.is_empty()) {
+            self.left.set(kind, true);
+        }
+        let targets = targets?;
         let mut result = Ok(());
         let mut kept = BTreeSet::new();
-        let start = self.prefix(kind);
-        let targets = self.store.targets(&start)?;
         // Checked again: other secrets of Berth's are beside these.
         for target in targets.iter().filter(|target| is_under(target, &start)) {
             if let Err(e) = self.store.delete(target) {
@@ -362,31 +375,26 @@ impl<S: Store> Vault<S> {
         if let Some(known) = names.get_mut(kind) {
             known.retain(|setting, _| kept.contains(&setting.to_lowercase()));
         }
+        if result.is_ok() {
+            self.left.set(kind, false);
+        }
         result
     }
 
-    /// Deletes what is left of the widgets that are not `agreed` to, and returns them, each
-    /// with what Windows answered.
-    ///
-    /// # Errors
-    /// When Windows does not list what it keeps; nothing is deleted.
-    pub fn sweep(
-        &self,
-        agreed: impl Fn(&WidgetKind) -> bool,
-    ) -> io::Result<Vec<(WidgetKind, io::Result<()>)>> {
+    /// Tries again to delete what Windows refused to, and returns the widgets concerned, each
+    /// with what it answered. One that is `agreed` to by now keeps its own.
+    pub fn sweep(&self, agreed: impl Fn(&WidgetKind) -> bool) -> Vec<(WidgetKind, io::Result<()>)> {
         let mut names = locked(&self.names);
-        let targets = self.store.targets(&self.root)?;
-        let kinds = targets.iter().filter_map(|target| {
-            let rest = is_under(target, &self.root).then(|| &target[self.root.len()..])?;
-            WidgetKind::parse(&rest.split_once('/')?.0.to_lowercase())
-        });
-        let mut left: BTreeSet<_> = kinds.collect();
-        left.retain(|kind| !agreed(kind));
-        let swept = left.into_iter().map(|kind| {
-            let erased = self.erase_in(&mut names, &kind);
-            (kind, erased)
-        });
-        Ok(swept.collect())
+        let mut swept = Vec::new();
+        for kind in self.left.all() {
+            if agreed(&kind) {
+                self.left.set(&kind, false);
+            } else {
+                let erased = self.erase_in(&mut names, &kind);
+                swept.push((kind, erased));
+            }
+        }
+        swept
     }
 }
 

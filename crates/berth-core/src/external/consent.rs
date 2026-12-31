@@ -14,6 +14,29 @@ pub struct Access {
     /// The settings that give something away: `place:<id>`, `secret:<id>` and
     /// `account:<id>:<fields>`, whatever the order of the fields.
     pub settings: BTreeSet<String>,
+    /// The version of the widget, as its manifest writes it.
+    #[serde(default)]
+    pub version: Option<String>,
+}
+
+/// The agreement that the person gave a widget, until they withdraw it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Agreement {
+    /// What they were shown.
+    #[serde(flatten)]
+    pub access: Access,
+    /// Whether it still stands for a program. Not once the widget was installed again, nor for
+    /// one given before versions were kept: it is asked again, and nothing of the widget's is
+    /// lost meanwhile.
+    #[serde(default)]
+    pub confirmed: bool,
+}
+
+impl Agreement {
+    /// Whether the widget may run with this agreement, now that it asks for `wanted`.
+    pub fn covers(&self, wanted: &Access) -> bool {
+        (self.confirmed || wanted.program.is_none()) && self.access.covers(wanted)
+    }
 }
 
 impl Access {
@@ -34,15 +57,16 @@ impl Access {
         let access = Self {
             program: manifest.program.as_ref().map(|p| p.path.clone()),
             settings: manifest.settings.iter().filter_map(given_away).collect(),
+            version: manifest.version.clone(),
         };
-        (access != Self::default()).then_some(access)
+        (access.program.is_some() || !access.settings.is_empty()).then_some(access)
     }
 
-    /// Whether this agreement holds for `wanted`: the same program or none, and no setting
-    /// it did not name.
+    /// Whether an agreement to this holds for `wanted`: no program, or the same in the same
+    /// version, and no setting it did not name.
     pub fn covers(&self, wanted: &Self) -> bool {
-        (wanted.program.is_none() || wanted.program == self.program)
-            && wanted.settings.is_subset(&self.settings)
+        let same = || wanted.program == self.program && wanted.version == self.version;
+        (wanted.program.is_none() || same()) && wanted.settings.is_subset(&self.settings)
     }
 }
 
@@ -55,6 +79,7 @@ mod tests {
         Access {
             program: program.map(str::to_owned),
             settings: settings.iter().map(|&s| s.to_owned()).collect(),
+            version: Some("1.0".into()),
         }
     }
 
@@ -63,7 +88,7 @@ mod tests {
         let asked = |settings: serde_json::Value| {
             let manifest = serde_json::json!({
                 "format": 4, "id": "meteo", "name": "M", "description": "D.", "sizes": ["small"],
-                "settings": settings
+                "version": "1.0", "settings": settings
             });
             Access::of(&parse_manifest("meteo", manifest.to_string().as_bytes()).unwrap())
         };
@@ -97,9 +122,12 @@ mod tests {
 
     #[test]
     fn an_agreement_is_written_in_one_way() {
-        let given = access(Some("a.exe"), &["secret:cle", "place:lieu"]);
-        let written = r#"{"program":"a.exe","settings":["place:lieu","secret:cle"]}"#;
+        let given = Agreement {
+            access: access(Some("a.exe"), &["secret:cle", "place:lieu"]),
+            confirmed: true,
+        };
+        let written = r#"{"program":"a.exe","settings":["place:lieu","secret:cle"],"version":"1.0","confirmed":true}"#;
         assert_eq!(serde_json::to_string(&given).unwrap(), written);
-        assert_eq!(serde_json::from_str::<Access>(written).unwrap(), given);
+        assert_eq!(serde_json::from_str::<Agreement>(written).unwrap(), given);
     }
 }

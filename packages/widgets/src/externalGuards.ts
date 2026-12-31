@@ -19,7 +19,11 @@ const TONES: readonly unknown[] = ["normal", "soft", "accent", "success", "warni
 const isInfo = (value: unknown) => isRecord(value) && isString(value.text) && TONES.includes(value.tone);
 
 const isAccess = (value: unknown) =>
-  isRecord(value) && isNullableString(value.program) && Array.isArray(value.settings) && value.settings.every(isString);
+  isRecord(value) &&
+  isNullableString(value.program) &&
+  Array.isArray(value.settings) &&
+  value.settings.every(isString) &&
+  isNullableString(value.version);
 
 const isProgram = (value: unknown) =>
   isRecord(value) &&
@@ -112,6 +116,8 @@ export function isExternalWidget(value: unknown): value is ExternalWidget {
     value.hidden.every(isString) &&
     (value.access === null || isAccess(value.access)) &&
     typeof value.allowed === "boolean" &&
+    typeof value.allowedBefore === "boolean" &&
+    typeof value.replaced === "boolean" &&
     (value.program === null || isProgram(value.program)) &&
     (value.bar === null || isBar(value.bar)) &&
     isNullableString(value.note) &&

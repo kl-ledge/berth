@@ -249,12 +249,13 @@ impl World for Bench {
         })
     }
 
-    fn renew(&self, _: &WidgetKind, one: Renewed) {
+    fn renew(&self, _: &WidgetKind, one: Renewed) -> Option<Renewed> {
         let mut kept = locked(&self.kept);
         match one.secret {
             Some(secret) => kept.insert(one.setting, secret.expose().into()),
             None => kept.remove(&one.setting),
         };
+        None
     }
 
     fn publish_live(&self, _: &WidgetKind, _: LiveView) {}
@@ -494,6 +495,35 @@ fn a_refusal_of_windows_is_asked_again_later() {
     assert!(one.is_to_be_told(now + RETRY));
     one.stale = false;
     assert_eq!(one.deadline(now), None);
+}
+
+#[test]
+fn a_secret_that_windows_refuses_is_given_again_unless_a_newer_came() {
+    let mut one = one();
+    one.follow(program(true, 1), true);
+    let start = Instant::now();
+    locked(&one.talk.accounts).told([("compte".to_owned(), 3)].into());
+    let give = |one: &One, value: &str| {
+        heard(
+            one,
+            &json!({ "type": "secret", "setting": "compte", "value": value }),
+        );
+    };
+    let expect = |text: &str| vec![("compte".to_owned(), 3, Some(text.to_owned()))];
+    give(&one, "one");
+    let refused = one.renewed(start, false).remove(0);
+    one.put_back(refused, start);
+    assert!(one
+        .renewed(start + 2 * Duration::from_secs(1), false)
+        .is_empty());
+    assert_eq!(one.deadline(start), Some(start + RETRY));
+    let refused = one.renewed(start + RETRY, false).remove(0);
+    assert_eq!(refused.secret.as_ref().unwrap().expose(), "one");
+    give(&one, "two");
+    one.put_back(refused, start + RETRY);
+    // Before the next program is told its secrets, for instance.
+    assert_eq!(texts(one.renewed(start + RETRY, true)), expect("two"));
+    assert_eq!(one.deadline(start + RETRY), None);
 }
 
 /// Writes all it is told in its log.
