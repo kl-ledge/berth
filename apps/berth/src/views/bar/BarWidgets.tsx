@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEv
 import { intents } from "../../lib/ipc";
 import { externalIn, manifestIn } from "../../lib/manifests";
 import { motionLevel } from "../../lib/motion";
-import type { PanelTarget } from "../../lib/snapshot";
+import type { ExternalWidget, PanelTarget } from "../../lib/snapshot";
 import { useNow } from "../../lib/useNow";
 import { WidgetBoundary } from "../widget/WidgetBoundary";
 import { BarChips } from "./edit/BarChips";
@@ -83,7 +83,8 @@ function useFlashes({ external }: Snapshot): ReadonlySet<string> {
   }, []);
   useEffect(() => {
     const before = seen.current;
-    seen.current = new Map(external.map(({ id, bar }) => [id, bar?.flashes ?? 0]));
+    // A widget in error has no count, but Rust keeps it: the last one stays for its return.
+    seen.current = new Map([...before, ...external.flatMap(({ id, bar }) => (bar ? [[id, bar.flashes] as const] : []))]);
     if (motionLevel() !== "full") return;
     const grown = [...seen.current].filter(([id, count]) => count > (before.get(id) ?? Infinity)).map(([id]) => id);
     if (grown.length === 0) return;
@@ -124,19 +125,19 @@ export function BarWidgets({ snapshot, editing, zoom, panel }: { snapshot: Snaps
  * One widget of the bar as a menu button: a click opens its menu under the button's left
  * edge, or closes it when it is the open one; ↓ opens it with the first item focused, as
  * the clock does. Pressed while its menu is open.
- * @param props - `manifest`, the widget's; `panel`, the bar's panel; `words`, what an installed widget's line says; `flash`, whether it flashes; `children`, its bar view.
+ * @param props - `manifest`, the widget's; `panel`, the bar's panel; `external`, the same when it is an installed one; `flash`, whether its line flashes; `children`, its bar view.
  * @returns The button.
  */
 function BarWidgetButton({
   manifest,
   panel,
-  words,
+  external,
   flash,
   children,
 }: {
   manifest: WidgetManifest;
   panel: BarPanelState;
-  words: string | undefined;
+  external: ExternalWidget | undefined;
   flash: boolean;
   children: ReactNode;
 }) {
@@ -157,7 +158,8 @@ function BarWidgetButton({
       aria-haspopup="menu"
       aria-expanded={sameTarget(panel.open, target)}
       aria-label={manifest.name}
-      aria-description={words}
+      aria-description={lineWords(external?.bar)}
+      data-external={external ? "" : undefined}
       data-flash={flash ? "" : undefined}
       onClick={toggle}
       onKeyDown={onKeyDown}
@@ -185,12 +187,7 @@ function ShownWidgets({ snapshot, panel, flashing }: { snapshot: Snapshot; panel
             <Fragment key={manifest.kind}>
               {index > 0 ? <span className="berth-bar-rule" aria-hidden="true" /> : null}
               <WidgetBoundary fallback={null}>
-                <BarWidgetButton
-                  manifest={manifest}
-                  panel={panel}
-                  words={lineWords(externalIn(snapshot, manifest.kind)?.bar)}
-                  flash={flashing.has(manifest.kind)}
-                >
+                <BarWidgetButton manifest={manifest} panel={panel} external={externalIn(snapshot, manifest.kind)} flash={flashing.has(manifest.kind)}>
                   {Bar ? <Bar data={data} now={now} /> : null}
                 </BarWidgetButton>
               </WidgetBoundary>

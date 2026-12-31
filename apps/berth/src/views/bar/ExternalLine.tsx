@@ -50,12 +50,14 @@ function Part({ part }: { part: ExternalBarPart }) {
 /**
  * What a line says in words, for assistive technology.
  * @param bar - A widget's line, if it declares one.
- * @returns The texts and badges, or `undefined` when no line is shown.
+ * @returns The texts and badges, then the tooltip, or `undefined` when no line is shown.
  */
 export function lineWords(bar: ExternalBar | null | undefined): string | undefined {
   if (bar?.state.kind !== "shown") return undefined;
-  const words = bar.state.line.parts.flatMap((part) => ("text" in part ? [part.text] : "badge" in part ? [part.badge] : []));
-  return words.length > 0 ? words.join(" ") : undefined;
+  const { parts, title } = bar.state.line;
+  const words = parts.flatMap((part) => ("text" in part ? [part.text] : "badge" in part ? [part.badge] : [])).join(" ");
+  // The tooltip comes to the pointer alone.
+  return [words, title].filter(Boolean).join(", ") || undefined;
 }
 
 /**

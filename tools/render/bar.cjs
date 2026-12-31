@@ -143,6 +143,11 @@ const LINES = {
   }),
   longer: shown({ icon: CLOCK, tone: "accent" }, text(LONG), text(LONG, "soft", { shrink: true }), { badge: "+12", tone: "accent" }),
   stopped: { kind: "stopped" },
+  signs: shown(...Array(4).fill({ icon: CLOCK, tone: "soft" }), ...Array(4).fill({ badge: "+12", tone: "accent" })),
+};
+const READINGS = {
+  network: { link: "wifi", name: "Réseau", down: 12_400_000, up: 1_800_000, downHistory: [], upHistory: [] },
+  system: { cpu: 42, cpuHistory: [], gpu: 71, gpuHistory: [], memUsed: 21e9, memTotal: 34e9, disks: [] },
 };
 const installed = (state) => ({ ...fixture.external[0], icon: CLOCK, bar: { hint: "Les jours qui restent", state, flashes: 0, attempt: 0 } });
 
@@ -161,6 +166,8 @@ const BAR_SHOTS = [
     missions: state,
   })),
   ...Object.keys(LINES).map((line) => ({ name: `bar-line-${line}`, pct: 100, line })),
+  // As a screen of 1920 px at 150 %: three long lines beside two of Berth's widgets.
+  ...["longer", "signs"].map((line) => ({ name: `bar-crowd-${line}`, pct: 100, line, crowd: true, width: 1280 })),
   { name: "bar-line-flash", pct: 100, line: "mockup", flash: true },
   { name: "bar-line-editor", pct: 100, line: "mockup", editing: true },
 ];
@@ -239,7 +246,8 @@ function snapshotOf(shot) {
       brightness: [{ monitor: "primary", brightness: cc.brightness ?? LEVEL }],
       ...(shot.editing && { panel: { monitor: "primary", target: { kind: "barEdit" } } }),
     },
-    ...(shot.line && { external: [installed(LINES[shot.line])] }),
+    ...(shot.crowd && { widgets: { ...fixture.widgets, ...READINGS } }),
+    ...(shot.line && { external: (shot.crowd ? ["a", "b", "c"] : ["countdown"]).map((id) => ({ ...installed(LINES[shot.line]), id })) }),
     // No motion: a panel shows at once, without its opening animation.
     settings: {
       ...fixture.settings,
@@ -248,7 +256,7 @@ function snapshotOf(shot) {
       ...transparency,
       ...(shot.mercedes && { barWidgets: ["mercedes"] }),
       ...(shot.ledge && { barWidgets: ["ledge"] }),
-      ...(shot.line && { barWidgets: shot.offered ? ["system"] : ["countdown", "system"] }),
+      ...(shot.line && { barWidgets: shot.offered ? ["system"] : shot.crowd ? ["a", "network", "b", "system", "c"] : ["countdown", "system"] }),
       ...(shot.missions && { barWidgets: ["ledge", "ledge-missions"] }),
     },
     ...(shot.mercedes && { widgets: { ...fixture.widgets, mercedes: MERCEDES[shot.mercedes] } }),
@@ -312,7 +320,7 @@ const fileOf = (shot) => path.join(outDir, `${shot.name}${pct ? `-${pct}` : ""}-
       snap: snapshotOf(shot),
       label: "bar-1",
       url: `${base}/index.html?view=bar&monitor=primary`,
-      width: 1100,
+      width: shot.width ?? 1100,
       height: Math.round((32 * shot.pct) / 100) + 8,
       popupGlass: false,
     });
@@ -323,7 +331,10 @@ const fileOf = (shot) => path.join(outDir, `${shot.name}${pct ? `-${pct}` : ""}-
       await page.evaluate(() => (document.querySelector(".berth-bar-widget").dataset.flash = ""));
       await page.waitForTimeout(350);
     }
-    if (shot.line?.startsWith("long")) {
+    if (shot.crowd) {
+      const rooms = await page.$$eval(".berth-bar-widget", (all) => all.map((el) => [el.clientWidth, el.firstElementChild.scrollWidth]));
+      console.log(`${shot.name}: room and need of each widget`, JSON.stringify(rooms));
+    } else if (shot.line?.startsWith("long")) {
       const cut = await page.$$eval(".berth-line > *", (parts) => parts.map((part) => part.scrollWidth - part.clientWidth));
       const wide = await page.$eval(".berth-line", (line) => line.getBoundingClientRect().width);
       console.log(`${shot.name}: ${wide} px wide, cut by ${cut.join(", ")} px`);

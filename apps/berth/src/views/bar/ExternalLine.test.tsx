@@ -58,8 +58,11 @@ test("what a view writes is text, never HTML", () => {
 
 test("the button is named after the widget and described by the line; its title is the tooltip", () => {
   show(line([{ icon: "M0 0z", tone: "normal" }, text("44 j"), { badge: "2", tone: "normal" }], { title: "Avant les vacances" }));
-  expect(button().getAttribute("aria-description")).toBe("44 j 2");
+  expect(button().getAttribute("aria-description")).toBe("44 j 2, Avant les vacances");
   expect(button().querySelector("[title]")?.getAttribute("title")).toBe("Avant les vacances");
+  cleanup();
+  show(line([{ icon: "M0 0z", tone: "normal" }], { title: "Tout va bien" }));
+  expect(button().getAttribute("aria-description")).toBe("Tout va bien");
   cleanup();
   show({ kind: "waiting" });
   expect(button().hasAttribute("aria-description")).toBe(false);
@@ -71,6 +74,11 @@ test.each(["waiting", "stopped"] as const)("%s: the widget's icon and name, in t
     ["icon", "soft", ""],
     ["text", "soft", "Compte à rebours"],
   ]);
+});
+
+test("only an installed widget is marked as the one that gives way", () => {
+  show(VACATION);
+  expect(screen.getAllByRole("button").map((one) => one.hasAttribute("data-external"))).toEqual([false, true, false]);
 });
 
 test("nothing to show: the widget leaves the bar with its separator", () => {
@@ -106,6 +114,17 @@ test("a flash lasts 300 ms, when the count grows", () => {
   expect(flashing()).toBe(true);
   act(() => vi.advanceTimersByTime(100));
   expect(flashing()).toBe(false);
+});
+
+test("a widget repaired after an error does not flash for what it said before", () => {
+  const at = (widget: ExternalWidget) => bar(barSnapshot([widget], ["countdown"]));
+  const { rerender } = render(at(withBar(VACATION, { flashes: 3 })));
+  rerender(at(withBar(VACATION, {}, { error: "widget.json est absent.", bar: null })));
+  expect(names()).toEqual([]);
+  rerender(at(withBar({ kind: "waiting" }, { flashes: 3 })));
+  expect(button().hasAttribute("data-flash")).toBe(false);
+  rerender(at(withBar(VACATION, { flashes: 4 })));
+  expect(button().hasAttribute("data-flash")).toBe(true);
 });
 
 test("a line that comes back from nothing flashes once", () => {

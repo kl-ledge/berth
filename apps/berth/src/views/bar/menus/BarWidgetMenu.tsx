@@ -1,6 +1,5 @@
 import type { BarMenuEntry, WidgetManifest } from "@berth/widgets";
 import { intents } from "../../../lib/ipc";
-import { plainName } from "../../../lib/plainName";
 import type { ExternalWidget } from "../../../lib/snapshot";
 import { MenuHeader } from "../../menu/MenuHeader";
 import { toggled } from "../../settings/pages/barWidgets";
@@ -95,7 +94,7 @@ export function BarWidgetMenu({ manifest, external, chosen, data, monitor, ...pr
         </>
       ) : null}
       {external?.bar?.state.kind === "stopped" ? <MenuItem label="Recharger" onSelect={reload} /> : null}
-      {page !== undefined ? <MenuItem label={`Réglages de ${plainName(manifest.name)}…`} onSelect={openSettings} /> : null}
+      {page !== undefined ? <MenuItem label={`Réglages de ${manifest.name}…`} onSelect={openSettings} /> : null}
       <MenuItem label="Modifier la barre…" onSelect={editBar} />
       <MenuRule />
       <MenuItem label="Retirer de la barre" danger onSelect={remove} />
