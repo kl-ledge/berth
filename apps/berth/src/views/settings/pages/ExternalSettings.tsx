@@ -178,9 +178,9 @@ function SettingRow({ widget: { id: widget, values, given, allowed }, setting }:
     case "info":
       return <InfoRow setting={setting} live={live} />;
     case "secret":
-      return <SecretRow widget={widget} setting={setting} kept={value === true} />;
+      return <SecretRow widget={widget} setting={setting} kept={value === true} allowed={allowed} />;
     case "account":
-      return <AccountRow widget={widget} setting={setting} signed={value === true} live={live} />;
+      return <AccountRow widget={widget} setting={setting} signed={value === true} allowed={allowed} live={live} />;
     default:
       return <TypedRow widget={widget} setting={setting} value={value} />;
   }
@@ -198,7 +198,7 @@ export function ExternalSettings({ widget, target = false }: { widget: ExternalW
       <Group target={target}>
         {shown.length === 0 && <NothingToSet />}
         {shown.map((setting) => (
-          <SettingRow key={setting.id} widget={widget} setting={setting} />
+          <SettingRow key={`${widget.id}:${setting.id}`} widget={widget} setting={setting} />
         ))}
       </Group>
       {widget.note && <p className="berth-caption">{widget.note}</p>}

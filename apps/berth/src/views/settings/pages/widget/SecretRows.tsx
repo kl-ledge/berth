@@ -5,7 +5,7 @@ import type { AccountField, ExternalLive, ExternalSetting } from "../../../../li
 type Secret = Extract<ExternalSetting, { type: "secret" }>;
 type Account = Extract<ExternalSetting, { type: "account" }>;
 
-/** Most characters of what is typed here, as on the Rust side. */
+/** Most characters of a field of a sign-in, as on the Rust side; a longer one is told, never cut. */
 const MAX_TYPED = 500;
 
 const FIELDS: Readonly<Record<AccountField, { label: string; type: string }>> = {
@@ -15,30 +15,38 @@ const FIELDS: Readonly<Record<AccountField, { label: string; type: string }>> = 
   code: { label: "Code", type: "text" },
 };
 
+/** What a row says in place of its fields while its widget may not run. */
+const NOT_ALLOWED = "Autorisez d’abord ce widget.";
+
 /**
  * One request at a time, and the French line of the one that failed. What was typed goes through
  * without being kept or logged.
+ * @param kept - What the requests change. The control used goes away with it: the focus then goes to `next`, unless it changed by itself.
+ * @param next - The control that takes its place.
  */
-function useRequest() {
+function useRequest(kept: boolean, next: RefObject<HTMLElement | null>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const run = (request: () => Promise<void>) => {
+  const before = useRef(kept);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (before.current === kept) return;
+    before.current = kept;
+    if (asked.current && document.activeElement === document.body) next.current?.focus();
+    asked.current = false;
+  }, [kept, next]);
+  const run = (request: () => Promise<void>, done?: () => void) => {
+    asked.current = true;
     setBusy(true);
     setError("");
     void request()
-      .catch((refusal: unknown) => setError(String(refusal)))
+      .then(done, (refusal: unknown) => {
+        asked.current = false;
+        setError(String(refusal));
+      })
       .finally(() => setBusy(false));
   };
   return { busy, error, setError, run };
-}
-
-/** Gives the focus to `next` when the control used went away with the change of `kept`. */
-function useFocusAfter(kept: boolean, next: RefObject<HTMLElement | null>) {
-  const before = useRef(kept);
-  useEffect(() => {
-    if (before.current !== kept && document.activeElement === document.body) next.current?.focus();
-    before.current = kept;
-  }, [kept, next]);
 }
 
 /** Why the last request failed, as text: it can come from the widget's program. */
@@ -53,28 +61,34 @@ function Refusal({ error }: { error: string }) {
 /**
  * A key for an installed widget. The field is not controlled: what is typed is never in React's
  * state, and goes from the field as it is sent. A key that is kept is never read back.
- * @param props - The `widget`'s id, the `setting`, and whether a key is `kept`.
+ * @param props - The `widget`'s id, the `setting`, whether a key is `kept`, and whether the widget is `allowed`.
  */
-export function SecretRow({ widget, setting, kept }: { widget: string; setting: Secret; kept: boolean }) {
+export function SecretRow(props: { widget: string; setting: Secret; kept: boolean; allowed: boolean }) {
+  const { widget, setting, kept, allowed } = props;
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
-  const { busy, error, run } = useRequest();
-  useFocusAfter(kept, field);
+  const { busy, error, run } = useRequest(kept, field);
+  const [renewed, setRenewed] = useState(false);
   const save = (event: FormEvent) => {
     event.preventDefault();
     const input = field.current;
     if (busy || input === null) return;
-    const { value } = input;
+    // Copied with a blank or a line end, a key would be refused by its service.
+    const value = input.value.trim();
     input.focus();
-    if (value.trim() === "") return;
+    if (value === "") return;
     input.value = "";
-    run(() => intents.externalSecretSet(widget, setting.id, value));
+    setRenewed(false);
+    run(
+      () => intents.externalSecretSet(widget, setting.id, value),
+      () => setRenewed(kept),
+    );
   };
   return (
     <form className="berth-row berth-city" autoComplete="off" onSubmit={save}>
       <div className="berth-city-head">
         <span>
-          <label htmlFor={id}>{setting.label}</label>
+          {allowed ? <label htmlFor={id}>{setting.label}</label> : setting.label}
           {setting.optional && <span className="berth-caption"> · facultative</span>}
         </span>
         {kept && (
@@ -93,23 +107,25 @@ export function SecretRow({ widget, setting, kept }: { widget: string; setting: 
           {setting.help}
         </span>
       )}
-      <div className="berth-key">
-        <input
-          ref={field}
-          id={id}
-          className="berth-field"
-          type="password"
-          autoComplete="off"
-          maxLength={MAX_TYPED}
-          aria-describedby={setting.help ? `${id}-help ${id}-kept` : `${id}-kept`}
-        />
-        <button type="submit" className="berth-small" aria-disabled={busy}>
-          Enregistrer
-        </button>
-      </div>
+      {allowed && (
+        <div className="berth-key">
+          <input
+            ref={field}
+            id={id}
+            className="berth-field"
+            type="password"
+            autoComplete="off"
+            aria-describedby={setting.help ? `${id}-help ${id}-kept` : `${id}-kept`}
+          />
+          <button type="submit" className="berth-small" aria-disabled={busy}>
+            Enregistrer
+          </button>
+        </div>
+      )}
       <span id={`${id}-kept`} className="berth-row-desc" role="status">
-        {kept ? "Clé enregistrée" : "Aucune clé"}
+        {!kept ? "Aucune clé" : renewed ? "Nouvelle clé enregistrée" : "Clé enregistrée"}
       </span>
+      {!allowed && <span className="berth-row-desc">{NOT_ALLOWED}</span>}
       <Refusal error={error} />
     </form>
   );
@@ -117,22 +133,33 @@ export function SecretRow({ widget, setting, kept }: { widget: string; setting: 
 
 /**
  * The account a widget's program signs in to: its fields, as {@link SecretRow}'s, then its name.
- * @param props - The `widget`'s id, the `setting`, whether it is `signed` in, and the page's `live` names.
+ * @param props - The `widget`'s id, the `setting`, whether it is `signed` in and the widget `allowed`, and the page's `live` names.
  */
-export function AccountRow(props: { widget: string; setting: Account; signed: boolean; live: ExternalLive | null }) {
-  const { widget, setting, signed, live } = props;
+export function AccountRow(props: { widget: string; setting: Account; signed: boolean; allowed: boolean; live: ExternalLive | null }) {
+  const { widget, setting, signed, allowed, live } = props;
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const first = useRef<HTMLElement>(null);
-  const { busy, error, setError, run } = useRequest();
-  useFocusAfter(signed, first);
+  const { busy, error, setError, run } = useRequest(signed, first);
+  const name = live?.accounts[setting.id];
   const label = (
     <div>
       <span id={id} className="berth-row-label">
         {setting.label}
       </span>
       {setting.help && <span className="berth-row-desc">{setting.help}</span>}
-      {signed && <span className="berth-row-desc">{live?.accounts[setting.id] ? <bdi>{live.accounts[setting.id]}</bdi> : "Connecté"}</span>}
+      {signed && (
+        <span className="berth-row-desc">
+          Connecté
+          {name !== undefined && (
+            <>
+              {" "}
+              : <bdi>{name}</bdi>
+            </>
+          )}
+        </span>
+      )}
+      {!allowed && <span className="berth-row-desc">{NOT_ALLOWED}</span>}
     </div>
   );
   if (signed) {
@@ -154,6 +181,13 @@ export function AccountRow(props: { widget: string; setting: Account; signed: bo
       </div>
     );
   }
+  if (!allowed) {
+    return (
+      <div className="berth-row berth-city" role="group" aria-labelledby={id}>
+        {label}
+      </div>
+    );
+  }
   const signIn = (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -162,6 +196,12 @@ export function AccountRow(props: { widget: string; setting: Account; signed: bo
     if (empty) {
       setError("Remplissez tous les champs.");
       empty.focus();
+      return;
+    }
+    const long = inputs.find(({ value }) => [...value].length > MAX_TYPED);
+    if (long) {
+      setError(`${FIELDS[long.name as AccountField].label} : ${MAX_TYPED} caractères au plus.`);
+      long.focus();
       return;
     }
     const typed = Object.fromEntries(inputs.map(({ name, value }) => [name, value]));
@@ -182,13 +222,15 @@ export function AccountRow(props: { widget: string; setting: Account; signed: bo
             type={FIELDS[name].type}
             autoComplete="off"
             spellCheck={false}
-            maxLength={MAX_TYPED}
           />
         </div>
       ))}
       <button type="submit" className="berth-accent-button" aria-disabled={busy}>
         {busy ? "Connexion…" : "Se connecter"}
       </button>
+      <span className="berth-row-desc" role="status">
+        {busy && "Connexion en cours, une minute au plus."}
+      </span>
       <Refusal error={error} />
     </form>
   );
