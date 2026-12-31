@@ -10,6 +10,17 @@ vi.mock("@tauri-apps/api/core", async () => {
   return { invoke: (...args: unknown[]) => invoke(...args) };
 });
 
+/** The listeners of Rust's events, by name. */
+const handlers = new Map<string, Set<(event: { payload: unknown }) => void>>();
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (name: string, handler: (event: { payload: unknown }) => void) => {
+    const all = handlers.get(name) ?? new Set();
+    handlers.set(name, all.add(handler));
+    return Promise.resolve(() => all.delete(handler));
+  },
+}));
+
+import { SETTINGS_SHOWN_EVENT } from "../../preview/useWindowShown";
 import { Previews } from "../../preview/InstalledPreview";
 import { WidgetPage } from "./WidgetPage";
 
@@ -250,4 +261,41 @@ test("a folder named as a widget of Berth is not that widget: no tile of it is c
 test("a widget that is gone draws nothing", () => {
   const { container } = draw("external:gone");
   expect(container.querySelector("h1")).toBeNull();
+});
+
+test("taking a tile away makes room: the refusal to add one goes", async () => {
+  draw(COUNTDOWN, state({ tiles: [tile(4, "countdown")] }));
+  answer("widget_add", () => Promise.reject("noRoom"));
+  await click("Ajouter une tuile");
+  expect(screen.getByText("Pas de place libre sur cet écran.")).toBeTruthy();
+  await click("Retirer la tuile 1×1");
+  expect(screen.queryByText("Pas de place libre sur cet écran.")).toBeNull();
+});
+
+test("one of Berth's widgets runs only while the window is on screen", async () => {
+  const { container } = draw("clock");
+  await act(async () => undefined);
+  const drawn = () => container.querySelector(".berth-wp-zoom svg");
+  const onScreen = (payload: boolean) => act(() => handlers.get(SETTINGS_SHOWN_EVENT)?.forEach((handler) => handler({ payload })));
+  expect(drawn()).not.toBeNull();
+  onScreen(false);
+  expect(drawn()).toBeNull();
+  // Its place stays, so that the page does not move.
+  expect((container.querySelector(".berth-tile") as HTMLElement).style.width).toBe("142px");
+  onScreen(true);
+  expect(drawn()).not.toBeNull();
+});
+
+test("settings are said to be for all the tiles, when there are some", () => {
+  const line = "Ils valent pour toutes ses tuiles.";
+  for (const kind of [COUNTDOWN, "weather", "lol"]) {
+    draw(kind);
+    expect(part("Réglages").textContent, kind).toContain(line);
+    cleanup();
+  }
+  draw("clock");
+  expect(screen.queryByText(line)).toBeNull();
+  cleanup();
+  draw(COUNTDOWN, withWidget({ hidden: countdown.settings.map(({ id }) => id) }));
+  expect(screen.queryByText(line)).toBeNull();
 });
