@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Motion } from "../../lib/snapshot";
 import { callsTo, invoke, snapshot } from "../settings/testing";
@@ -17,6 +17,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
 const { loadNotes } = vi.hoisted(() => ({ loadNotes: vi.fn<(version: string) => Promise<Notes | null>>() }));
 vi.mock("./notes", async (importOriginal) => ({ ...(await importOriginal<typeof import("./notes")>()), loadNotes }));
 
+import { App } from "../../App";
 import { WhatsNewWindow } from "./WhatsNewWindow";
 
 const NOTES: Record<string, Notes> = {
@@ -152,4 +153,33 @@ it("skips a notes file that fails to load", async () => {
   expect(screen.queryByText("Le widget Mercedes")).toBeNull();
   expect(container.querySelector("video")).toBeNull();
   expect(screen.getByRole("button", { name: "Continuer" })).toBeTruthy();
+});
+
+const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 0))));
+
+it("is ready once its notes are there", async () => {
+  let give: (notes: Notes | null) => void = () => {};
+  loadNotes.mockReturnValue(new Promise((done) => (give = done)));
+  render(<WhatsNewWindow installed="0.18.0" versions={["0.18.0"]} video={null} />);
+  await settle();
+  expect(callsTo("window_ready")).toHaveLength(0);
+  give(NOTES["0.18.0"] ?? null);
+  await settle();
+  expect(callsTo("window_ready")).toHaveLength(1);
+});
+
+it("is ready even when its notes fail to load", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  loadNotes.mockRejectedValue(new Error("no notes"));
+  render(<WhatsNewWindow installed="0.18.0" versions={["0.18.0"]} video={null} />);
+  await settle();
+  expect(callsTo("window_ready")).toHaveLength(1);
+});
+
+it("never says it is ready at its closed address, without parameters", async () => {
+  window.history.replaceState(null, "", "?view=whats-new");
+  render(<App />);
+  await settle();
+  expect(callsTo("window_ready")).toHaveLength(0);
+  window.history.replaceState(null, "", "/");
 });

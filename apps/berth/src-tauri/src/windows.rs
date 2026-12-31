@@ -1,5 +1,5 @@
 //! Berth's windows: one tile window per placed widget, and the settings and « Quoi de
-//! neuf » windows, created once and then hidden and shown (the tile menu's window lives
+//! neuf » windows, created hidden and shown once their view is ready (the tile menu's window lives
 //! in `menu`).
 //!
 //! [`sync`] makes the tile windows match `Core::placed()`; it decides no
@@ -8,6 +8,7 @@
 //! (`app::sync_and_publish_later`, [`open_settings_later`]).
 
 use std::collections::HashSet;
+use std::time::Duration;
 
 use berth_core::layout::{InstanceId, Placed, Rect};
 use berth_core::motion::MotionLevel;
@@ -15,12 +16,13 @@ use berth_core::settings::Surface;
 use berth_shell::{Corners, WindowHandle};
 
 use crate::surface;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 pub(crate) mod birth;
 pub(crate) mod glide;
 mod leaving;
 mod pending;
+mod reveal;
 mod settings;
 mod tiles;
 mod tween;
@@ -162,6 +164,94 @@ fn dress_tile(handle: WindowHandle, surface: Surface, theme: Option<&str>) {
 /// The native handle of a Tauri window.
 pub(crate) fn native_handle(window: &WebviewWindow) -> tauri::Result<WindowHandle> {
     Ok(WindowHandle(window.hwnd()?.0 as isize))
+}
+
+/// The view of the window `label` has drawn and listens: the window shows if it was asked
+/// for. Main thread only.
+pub fn view_ready(app: &AppHandle, label: &str) {
+    match label {
+        SETTINGS_LABEL => settings::settings_ready(app),
+        WHATS_NEW_LABEL => whats_new::whats_new_ready(app),
+        _ => {}
+    }
+}
+
+/// The view of the window `label` has painted since it heard [`WINDOW_SHOWN_EVENT`] with
+/// this `turn`: the user may see the window. Main thread only.
+pub fn view_painted(app: &AppHandle, label: &str, turn: u32) {
+    match label {
+        SETTINGS_LABEL => settings::settings_painted(app, turn),
+        WHATS_NEW_LABEL => whats_new::whats_new_painted(app, turn),
+        _ => {}
+    }
+}
+
+/// Tells a view that its window is on screen, cloaked, and may paint. Its payload is
+/// the number of this painting, which the view gives back with the command `window_painted`.
+const WINDOW_SHOWN_EVENT: &str = "berth://window-shown";
+
+/// Shows `window` cloaked, without activating it, and has its view paint for `turn`. Windows still
+/// composes a cloaked window, and the dock and Alt+Tab skip it. One that Windows refuses to
+/// cloak is seen a moment before its content, which is better than not at all.
+fn show_cloaked(window: &WebviewWindow, turn: u32) {
+    match native_handle(window) {
+        Ok(handle) => {
+            cloak(window, true);
+            berth_shell::show(handle);
+        }
+        Err(e) => crate::log::line(&format!("window {}: {e}", window.label())),
+    }
+    if let Err(e) = window.emit_to(window.label(), WINDOW_SHOWN_EVENT, turn) {
+        crate::log::line(&format!("window {}: {e}", window.label()));
+    }
+}
+
+/// Shows `window` to the user, focused, cloaked until now or not.
+fn show_focused(window: &WebviewWindow) {
+    // First: the rest gives it the focus, which nothing unseen may have.
+    cloak(window, false);
+    let _ = window.unminimize();
+    // Tauri did not hear of `show_cloaked`: told now, it can hide the window later.
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+/// Hides `window`, cloaked or not, even one Tauri does not know is shown.
+fn conceal(window: &WebviewWindow) {
+    let _ = window.hide();
+    if let Ok(handle) = native_handle(window) {
+        berth_shell::hide(handle);
+    }
+}
+
+/// Cloaks `window` or takes the cloak off; a failure is logged.
+fn cloak(window: &WebviewWindow, on: bool) {
+    let done = native_handle(window)
+        .map_err(|e| e.to_string())
+        .and_then(|handle| berth_shell::set_cloaked(handle, on).map_err(|e| e.to_string()));
+    if let Err(e) = done {
+        crate::log::line(&format!("window {}: cloak {on}: {e}", window.label()));
+    }
+}
+
+/// Posts `f` to the main thread `delay` from now, from a thread that only waits; a failure
+/// is logged after `prefix`.
+fn after(
+    app: &AppHandle,
+    prefix: &'static str,
+    delay: Duration,
+    f: impl FnOnce(&AppHandle) + Send + 'static,
+) {
+    let handle = app.clone();
+    let spawned = std::thread::Builder::new()
+        .name("window-timer".into())
+        .spawn(move || {
+            std::thread::sleep(delay);
+            later(&handle, prefix, f);
+        });
+    if let Err(e) = spawned {
+        crate::log::line(&format!("{prefix}: {e}"));
+    }
 }
 
 /// Posts `f` to the main thread; a failure to post is logged after `prefix`, the

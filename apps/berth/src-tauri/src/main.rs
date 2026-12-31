@@ -96,6 +96,8 @@ fn main() {
             commands::install_update,
             commands::open_whats_new,
             commands::close_whats_new,
+            commands::window_ready,
+            commands::window_painted,
             commands::widgets::widget_grab,
             commands::widgets::widget_remove,
             commands::widgets::widget_resize,
