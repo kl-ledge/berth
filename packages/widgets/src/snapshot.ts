@@ -481,9 +481,14 @@ export type ExternalSetting = {
   label: string;
   /** Whether the tile's right click offers it too. */
   menu: boolean;
+  /** A line that explains it. */
+  help?: string;
+  /** The values other settings must have for it to be shown; Rust applies it ({@link ExternalWidget.hidden}). */
+  when?: Record<string, unknown>;
 } & (
   | { type: "text"; default: string }
-  | { type: "number"; default: number; min?: number; max?: number }
+  /** With `slider`, `min` and `max` are there; `step` is 1 when absent, and a stored value may be between two. */
+  | { type: "number"; default: number; min?: number; max?: number; slider?: boolean; step?: number; unit?: string }
   /** A day, as `YYYY-MM-DD`. */
   | { type: "date"; default: string }
   | { type: "toggle"; default: boolean }
@@ -504,7 +509,13 @@ export interface ExternalWidget {
   icon: string | null;
   /** The sizes offered in one click; empty in error. */
   sizes: TileSize[];
+  /** The ends of its sizes; `null` when it lists them, and in error. */
+  sizeRange: { min: TileSize; max: TileSize } | null;
   settings: ExternalSetting[];
+  /** Ids of the settings not to show now, for the value of another. */
+  hidden: string[];
+  /** A sentence shown under the settings, plain text. */
+  note: string | null;
   /** The value of every setting by its id, defaults filled in. */
   values: Record<string, unknown>;
   /** The French line saying why the folder is not a widget. */
