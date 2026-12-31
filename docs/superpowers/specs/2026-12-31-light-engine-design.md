@@ -1,6 +1,6 @@
 # Berth : un moteur plus léger pour les fenêtres et les widgets importés
 
-Date : 2026-12-31 · État : à valider par le propriétaire.
+Date : 2026-12-31 · État : validé par le propriétaire le 2026-12-31, seuil de 15 Mo, pertes du format et refus des anciens formats compris.
 
 « Propriétaire » marque ce qu'il a décidé. Le reste est proposé, à corriger à la relecture. Ce document s'appuie sur un prototype essayé sur un vrai PC ; ses mesures et le protocole sont dans [`docs/recette/2026-12-31-light-engine-protocol.md`](../../recette/2026-12-31-light-engine-protocol.md) (« le protocole »). Il change les conceptions du [30 décembre](2026-12-30-external-widgets-design.md) et du [31 décembre](2026-12-31-widget-surfaces-design.md) sur la façon dont une vue tourne. Tailles, réglages, programmes, accord, secrets et installation ne changent pas.
 
@@ -156,7 +156,7 @@ Un Berth 0.29.0 relancé est passé de 757 à 1 032 Mo en 17 minutes, sans qu'on
 
 Le protocole fait foi. Il change sur trois points :
 
-- **M2 passe de 10 à 15 Mo par tuile importée.** Le prototype donne 13 Mo, et c'est la fenêtre qui coûte. Descendre plus bas demanderait une fenêtre commune à plusieurs tuiles. **Ce seuil est relevé après la mesure : au propriétaire de l'accepter.**
+- **M2 passe de 10 à 15 Mo par tuile importée.** Le prototype donne 13 Mo, et c'est la fenêtre qui coûte. Descendre plus bas demanderait une fenêtre commune à plusieurs tuiles. Seuil relevé après la mesure, accepté par le propriétaire.
 - **M7, nouveau** : 30 minutes après le démarrage, au moins 400 Mo de moins que la 0.29.0 dans le même état.
 - **V6, nouveau** : le dock et ses animations restent fluides. Même geste enregistré sur la 0.29.0 et sur la nouvelle version : le dock est survolé pendant que la recherche puis un panneau s'ouvrent, dix fois. 95 % des images arrivent dans un délai au plus 20 % plus long qu'avant, et aucune n'attend 100 ms si ce n'était pas déjà le cas.
 - **S9, nouveau** : un widget dont le dessin fait tomber l'affichage est écarté à la deuxième panne, et l'est encore après un redémarrage.
