@@ -13,8 +13,8 @@ use berth_core::layout::WidgetKind;
 use berth_shell::WindowHandle;
 use serde::{Deserialize, Serialize};
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, WebviewUrl,
-    WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
 };
 
 use crate::surface;
@@ -217,16 +217,16 @@ fn send(window: &WebviewWindow, jump: SettingsJump) {
 }
 
 /// Lays the window out for the primary screen as it is now: it may have changed since the
-/// window was created. The minimum first, which would hold back a smaller size; the
-/// position next, so that the size is the last word after a change of scale.
+/// window was created. The minimum first, which would hold back a smaller size; then the
+/// whole rectangle by [`super::place`], which holds through a change of scale.
 fn place_first(window: &WebviewWindow) -> tauri::Result<()> {
     let Some(screen) = berth_shell::monitors().into_iter().find(|m| m.primary) else {
         return Ok(());
     };
     let at = first_placement(screen.work, screen.dpi_scale);
     window.set_min_size(Some(LogicalSize::new(at.min.0, at.min.1)))?;
-    window.set_position(PhysicalPosition::new(at.x, at.y))?;
-    window.set_size(PhysicalSize::new(at.width, at.height))
+    super::place(super::native_handle(window)?, at.rect);
+    Ok(())
 }
 
 /// Creates the settings window, hidden, on Appearance: the page asked for is sent once its

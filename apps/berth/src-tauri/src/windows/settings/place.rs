@@ -23,14 +23,8 @@ pub(super) fn settings_min_size(work_width: f64, work_height: f64) -> (f64, f64)
 /// The settings window's place at its first showing.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Placement {
-    /// Left edge, in physical pixels.
-    pub x: i32,
-    /// Top edge, in physical pixels.
-    pub y: i32,
-    /// Width, in physical pixels.
-    pub width: u32,
-    /// Height, in physical pixels.
-    pub height: u32,
+    /// Its rectangle (x, y, width, height), in physical pixels.
+    pub rect: (i32, i32, i32, i32),
     /// The smallest size, logical: Tauri scales it to the screen the window is on.
     pub min: (f64, f64),
 }
@@ -42,10 +36,12 @@ pub(super) fn first_placement(work: (i32, i32, i32, i32), dpi: f64) -> Placement
     let (width, height) = settings_size(work_width, work_height);
     let (width, height) = ((width * dpi).round() as i32, (height * dpi).round() as i32);
     Placement {
-        x: work.0 + (work.2 - width) / 2,
-        y: work.1 + (work.3 - height) / 2,
-        width: width.max(0) as u32,
-        height: height.max(0) as u32,
+        rect: (
+            work.0 + (work.2 - width) / 2,
+            work.1 + (work.3 - height) / 2,
+            width,
+            height,
+        ),
         min: settings_min_size(work_width, work_height),
     }
 }
@@ -57,28 +53,28 @@ mod tests {
     #[test]
     fn the_window_is_centred_on_the_work_area() {
         let at = first_placement((0, 32, 1920, 1000), 1.0);
-        assert_eq!((at.x, at.y, at.width, at.height), (360, 132, 1200, 800));
+        assert_eq!(at.rect, (360, 132, 1200, 800));
         assert_eq!(at.min, (940.0, 560.0));
     }
 
     #[test]
     fn it_shrinks_with_its_minimum_on_a_screen_900_px_wide() {
         let at = first_placement((0, 0, 900, 1600), 1.0);
-        assert_eq!((at.x, at.y, at.width, at.height), (24, 400, 852, 800));
+        assert_eq!(at.rect, (24, 400, 852, 800));
         assert_eq!(at.min, (852.0, 560.0));
     }
 
     #[test]
     fn at_150_percent_its_physical_size_follows_and_its_minimum_stays_logical() {
         let at = first_placement((0, 0, 2880, 1560), 1.5);
-        assert_eq!((at.x, at.y, at.width, at.height), (540, 180, 1800, 1200));
+        assert_eq!(at.rect, (540, 180, 1800, 1200));
         assert_eq!(at.min, (940.0, 560.0));
     }
 
     #[test]
     fn it_stays_on_a_screen_left_of_the_origin() {
         let at = first_placement((-1920, -200, 1920, 1040), 1.0);
-        assert_eq!((at.x, at.y, at.width, at.height), (-1560, -80, 1200, 800));
+        assert_eq!(at.rect, (-1560, -80, 1200, 800));
     }
 
     #[test]
