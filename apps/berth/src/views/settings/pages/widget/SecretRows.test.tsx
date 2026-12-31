@@ -9,6 +9,15 @@ vi.mock("@tauri-apps/api/core", async () => {
   return { invoke: (...args: unknown[]) => invoke(...args) };
 });
 
+const handlers = new Map<string, Set<(event: { payload: unknown }) => void>>();
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (name: string, handler: (event: { payload: unknown }) => void) => {
+    const all = handlers.get(name) ?? new Set();
+    handlers.set(name, all.add(handler));
+    return Promise.resolve(() => all.delete(handler));
+  },
+}));
+
 import { ExternalSettings, LiveContext } from "../ExternalSettings";
 
 const KEY: ExternalSetting = { id: "key", label: "Clé Tankerkönig", menu: false, type: "secret", optional: true, help: "Pour les prix." };
@@ -207,4 +216,42 @@ test("what is typed for a widget does not stay for the next one", () => {
   type("Clé Tankerkönig", "s3cret");
   rerender(of("autre"));
   expect(field("Clé Tankerkönig").value).toBe("");
+});
+
+/** Rust tells the window what became of it. */
+const told = (name: string, payload: unknown) => act(() => handlers.get(name)?.forEach((handler) => handler({ payload })));
+
+test("closing the window empties what was typed and its error; minimizing it keeps both", async () => {
+  for (const [setting, name, send] of [
+    [KEY, "Clé Tankerkönig", "Enregistrer"],
+    [ACCOUNT, "E-mail", "Se connecter"],
+  ] as const) {
+    render(page(setting, false));
+    invoke.mockImplementation(() => Promise.reject("Refusé."));
+    type(name, "a@exemple.be");
+    if (setting === KEY) {
+      await click(send);
+      type(name, "a@exemple.be");
+    } else await click(send);
+    told("berth://settings-shown", false);
+    expect(field(name).value).toBe("a@exemple.be");
+    expect(screen.getByRole("alert")).toBeTruthy();
+    told("berth://settings-closed", null);
+    expect(field(name).value).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+    cleanup();
+  }
+});
+
+test("a sign-in under way when the window closes is forgotten, its answer too", async () => {
+  render(page(ACCOUNT, false));
+  let refuse: (line: string) => void = () => undefined;
+  invoke.mockImplementation(() => new Promise((_, reject) => (refuse = reject)));
+  type("E-mail", "a@exemple.be");
+  type("Mot de passe", "s3cret");
+  await click("Se connecter");
+  told("berth://settings-closed", null);
+  expect(button("Se connecter").getAttribute("aria-disabled")).toBe("false");
+  await act(async () => refuse("Ce widget a changé. Rouvrez sa page et réessayez."));
+  expect(screen.queryByRole("alert")).toBeNull();
 });
