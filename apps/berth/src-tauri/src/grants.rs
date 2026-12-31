@@ -48,9 +48,17 @@ mod tests {
     }
 
     #[test]
-    fn only_the_settings_may_add_a_tile_stop_a_preview_and_read_a_programs_lists() {
+    fn only_the_settings_may_add_a_tile_stop_a_preview_and_handle_a_widgets_secrets() {
         let build = std::fs::read_to_string(root().join("build.rs")).expect("build.rs");
-        for command in ["widget_add", "external_stop_preview", "external_live"] {
+        for command in [
+            "widget_add",
+            "external_stop_preview",
+            "external_live",
+            "external_secret_set",
+            "external_secret_clear",
+            "external_sign_in",
+            "external_sign_out",
+        ] {
             assert!(commands_listed(&build).contains(&command), "{command}");
             let permission = format!("allow-{}", command.replace('_', "-"));
             assert_eq!(granted_by(&permission), ["settings.json"], "{command}");

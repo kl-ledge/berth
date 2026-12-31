@@ -1,6 +1,7 @@
 //! Starts one program from a fresh copy, and the threads that wait for it and move what is
 //! said to and by it.
 
+use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use berth_core::external::calls::Calls;
 use berth_core::external::live::Live;
+use berth_core::external::secret::{BadSecret, Hidden, Secret, Typed};
 use berth_core::external::wire::{FromProgram, Line, LineReader, Unlogged};
 use berth_core::external::{Access, Launcher};
 use berth_core::layout::WidgetKind;
@@ -35,6 +37,9 @@ const QUEUE: usize = 64;
 /// Longest error of a program that is shown, in characters.
 const MAX_ERROR: usize = 300;
 
+/// How long what was typed stays hidden after the answer.
+const STILL_HIDDEN: Duration = Duration::from_secs(10);
+
 /// One look of the waiting thread; the next follows at once.
 const LONG_WAIT: Duration = Duration::from_secs(3600);
 
@@ -48,6 +53,14 @@ pub struct Talk {
     pub data: Mutex<Option<Unlogged<Value>>>,
     /// The last lists and lines for the settings page.
     pub live: Mutex<Live>,
+    /// The secrets the program gave for its accounts, `None` for one the service refused,
+    /// until the machine takes them.
+    pub renewed: Mutex<BTreeMap<String, Option<Secret>>>,
+    /// The secrets that the program under way knows, which its log does not show.
+    pub hidden: Mutex<Hidden>,
+    /// What the person typed for each sign-in, by its number, hidden until then: the error
+    /// output is read beside the answers, and may come after.
+    pub typed: Mutex<BTreeMap<u64, (Hidden, Instant)>>,
     /// Whether the program under way wrote a line that was understood.
     pub heard: AtomicBool,
     /// The actions that wait for a reply.
@@ -63,6 +76,9 @@ impl Talk {
         Self {
             data: Mutex::default(),
             live: Mutex::default(),
+            renewed: Mutex::default(),
+            hidden: Mutex::default(),
+            typed: Mutex::default(),
             heard: AtomicBool::new(false),
             calls: Mutex::default(),
             log: Mutex::new(Log::new(log)),
@@ -75,8 +91,31 @@ impl Talk {
         locked(&self.log).note(line, &local_date_time());
     }
 
+    /// `text`, which the program wrote, without the secrets it knows.
+    fn masked(&self, text: &str) -> String {
+        let text = locked(&self.hidden).mask(text);
+        let typed = locked(&self.typed);
+        typed
+            .values()
+            .fold(text, |text, (hidden, _)| hidden.mask(&text))
+    }
+
+    /// Hides what is typed for the sign-in `id` until `until`.
+    pub fn hide_typed(&self, id: u64, typed: &Typed, until: Instant) {
+        let mut hidden = Hidden::default();
+        typed.expose().for_each(|(_, text)| hidden.add(text));
+        locked(&self.typed).insert(id, (hidden, until));
+    }
+
+    /// Forgets what this run was told.
+    pub fn forget_secrets(&self) {
+        locked(&self.hidden).clear();
+        locked(&self.typed).clear();
+    }
+
     /// Adds a line that the program caused, unless it causes too many.
     fn log(&self, line: &str) {
+        let line = &self.masked(line);
         locked(&self.log).write(line, &local_date_time(), Instant::now());
     }
 
@@ -90,6 +129,29 @@ impl Talk {
             let _ = self.machine.send(Msg::Look);
         }
         result
+    }
+
+    fn renew(&self, setting: String, value: Result<Option<Secret>, BadSecret>) {
+        // A name that is not in `widget.json` could be anything, the secret included.
+        if !locked(&self.live).is_account(&setting) {
+            self.log("secret pour un compte inconnu, refusé");
+            return;
+        }
+        let Ok(secret) = value else {
+            self.log(&format!(
+                "secret de « {setting} » refusé : vide ou trop long"
+            ));
+            return;
+        };
+        if let Some(secret) = &secret {
+            locked(&self.hidden).add(secret.expose());
+        }
+        let mut renewed = locked(&self.renewed);
+        let first = renewed.is_empty();
+        renewed.insert(setting, secret);
+        if first {
+            let _ = self.machine.send(Msg::Look);
+        }
     }
 
     /// Takes in a line that the program wrote.
@@ -117,12 +179,17 @@ impl Talk {
                 }
             }
             FromProgram::Info(lines) => self.fill(|live| live.info(lines.into_inner())),
+            FromProgram::Secret { setting, value } => self.renew(setting, value),
             FromProgram::Reply { id, result } => {
+                if let Some((_, until)) = locked(&self.typed).get_mut(&id) {
+                    *until = Instant::now() + STILL_HIDDEN;
+                }
                 // A late reply, or one that nobody asked for, has no one to go to.
                 if let Some(asker) = locked(&self.calls).close(id) {
                     let result = result
                         .map(Unlogged::into_inner)
-                        .map_err(|e| e.into_inner().chars().take(MAX_ERROR).collect());
+                        .map_err(|e| self.masked(&e.into_inner()))
+                        .map_err(|e| e.chars().take(MAX_ERROR).collect());
                     let _ = asker.send(result);
                 }
             }

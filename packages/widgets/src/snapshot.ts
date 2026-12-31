@@ -498,7 +498,14 @@ export type ExternalSetting = {
   | { type: "place"; default: "weather" | null }
   /** A line of the program, by its name in {@link ExternalLive}. It has no value. */
   | { type: "info"; from: string }
+  /** A key. Its value only says whether one is kept: `true` or `false`. */
+  | { type: "secret"; optional?: boolean }
+  /** An account the program signs in to. Its value only says whether it is signed in. */
+  | { type: "account"; fields: AccountField[] }
 );
+
+/** What the person types to sign in to an account. */
+export type AccountField = "email" | "username" | "password" | "code";
 
 /** A place of a setting's own, as it is stored and as a widget receives it. Latitude in ±90, longitude in ±180, a name of 1 to 100 characters. */
 export interface ExternalPlace {
@@ -516,6 +523,8 @@ export interface ExternalLive {
   options: Record<string, ChoiceOption[]>;
   /** The lines, by the `from` of the `info` settings. */
   info: Record<string, { text: string; tone: Tone }>;
+  /** The name of each account signed in to, by its setting. Given by Berth, and there while the program does not run. */
+  accounts: Record<string, string>;
 }
 
 /** What an installed widget asks to be allowed (mirror of the Rust `Access`); sent back as shown when the person agrees. */

@@ -18,6 +18,7 @@ use tauri::{AppHandle, Manager};
 use super::archive::{self, Refused};
 use super::folders::{self, Problem};
 use super::program;
+use super::secrets;
 use super::{rescan, LAST};
 use crate::app::{self, Shared};
 use crate::log;
@@ -217,7 +218,7 @@ pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
     }
 }
 
-/// Withdraws the agreements given to `widgets`, if any.
+/// Withdraws the agreements given to `widgets`, if any, and deletes their secrets.
 pub(super) fn forbid(app: &AppHandle, widgets: &[WidgetKind]) {
     if widgets.is_empty() {
         return;
@@ -226,6 +227,9 @@ pub(super) fn forbid(app: &AppHandle, widgets: &[WidgetKind]) {
         widgets.iter().for_each(|kind| core.forbid_external(kind));
         true
     });
+    for kind in widgets {
+        secrets::erase(app, kind);
+    }
 }
 
 /// Drops the archive that waits under `token`: the person does not install it.
@@ -233,14 +237,15 @@ pub fn discard(token: &str) {
     drop_waiting(Some(token));
 }
 
-/// Removes the widget `id`: its folder, then its settings. Its tiles stay.
+/// Removes the widget `id`: its folder, then its settings and its secrets. Its tiles stay.
 ///
 /// # Errors
 ///
-/// The French line shown; nothing changed.
+/// The French line shown. Nothing changed, unless it says that only its secrets are left.
 pub fn uninstall(app: &AppHandle, id: &str) -> Result<(), String> {
     let kind = installable(id).ok_or_else(|| kept(id, &Problem::Unknown))?;
     let _held = program::hold(app, &kind).ok_or_else(|| kept(id, &Problem::Busy))?;
+    let mut erased = true;
     folders::remove(
         &berth_shell::widgets_dir(),
         id,
@@ -251,10 +256,16 @@ pub fn uninstall(app: &AppHandle, id: &str) -> Result<(), String> {
                 core.forget_external(kind);
                 true
             });
+            erased = secrets::erase(app, kind);
             program::delete_kept(kind);
         },
     )
-    .map_err(|problem| kept(id, &problem))
+    .map_err(|problem| kept(id, &problem))?;
+    if erased {
+        Ok(())
+    } else {
+        Err(SECRETS_LEFT.into())
+    }
 }
 
 /// Opens the widgets folder in Windows' file explorer, making it if there is none yet.
@@ -268,6 +279,9 @@ pub fn open_folder() -> Result<(), String> {
         .and_then(|()| berth_shell::launch(&Launch::File(root.display().to_string())))
         .map_err(|e| told("widgets folder", &e, NO_FOLDER))
 }
+
+/// Shown when the widget is gone and its secrets are not.
+const SECRETS_LEFT: &str = "Le widget est désinstallé, mais Windows n’a pas supprimé ses clés et ses comptes. Ils sont dans le Gestionnaire d’identification, sous « Berth/widget ».";
 
 const NO_FOLDER: &str = "Le dossier des widgets n’a pas pu être ouvert.";
 

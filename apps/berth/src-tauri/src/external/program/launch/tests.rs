@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::mpsc::channel;
 
+use berth_core::external::secret::Secrets;
 use berth_core::external::{wire, Values};
 
 use super::*;
@@ -107,7 +108,9 @@ fn a_script_hears_and_answers_with_accents_and_ends_with_its_input() {
     let (mut running, told) = started(job);
     let input = running.input.take().unwrap();
     let dir = data.to_string_lossy();
-    input.send(wire::start(&Values::new(), &dir)).unwrap();
+    input
+        .send(wire::start(&Values::new(), &Secrets::new(), &dir))
+        .unwrap();
     let said = until(|| locked(&talk.data).take()).into_inner();
     assert_eq!(said, serde_json::json!({ "dir": dir, "there": true }));
     assert!(copy.join("a.ps1").is_file(), "it runs from its copy");

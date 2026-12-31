@@ -29,11 +29,8 @@ const PROGRAM_FORMAT: u64 = 4;
 /// What [`PAGE_FORMAT`] brought to a setting.
 const PAGE_FIELDS: [&str; 5] = ["help", "when", "slider", "step", "unit"];
 
-/// The types of setting a later Berth reads.
-const LATER_TYPES: [&str; 2] = ["secret", "account"];
-
 /// The types of setting that [`PROGRAM_FORMAT`] brought.
-const PROGRAM_TYPES: [&str; 2] = ["place", "info"];
+const PROGRAM_TYPES: [&str; 4] = ["place", "info", "secret", "account"];
 
 /// Longest `note`, in characters.
 const MAX_NOTE: usize = 300;
@@ -197,14 +194,6 @@ fn check_supported(fields: &Map<String, Value>) -> Result<(), ManifestError> {
     if let Some(field) = ["web", "bar"].into_iter().find(has) {
         return Err(ManifestError::Unsupported(field));
     }
-    for setting in declared(fields) {
-        if let Some(kind) = LATER_TYPES
-            .into_iter()
-            .find(|kind| setting["type"] == *kind)
-        {
-            return Err(ManifestError::Unsupported(kind));
-        }
-    }
     Ok(())
 }
 
@@ -253,7 +242,21 @@ fn of_program_format(fields: &Map<String, Value>) -> Option<&'static str> {
 /// line more than [`MAX_NAMES`].
 fn check_filled(settings: &[SettingSpec], has_program: bool) -> Result<(), ManifestError> {
     let (mut lists, mut lines) = (BTreeSet::new(), BTreeSet::new());
+    // Windows does not tell the names of two secrets apart by their case.
+    let mut secrets = BTreeSet::new();
     for spec in settings {
+        if spec.is_secret() {
+            let bad = |field| ManifestError::BadSetting {
+                setting: spec.id.clone(),
+                field,
+            };
+            if !has_program {
+                return Err(bad("type"));
+            }
+            if !secrets.insert(spec.id.to_ascii_lowercase()) {
+                return Err(bad("id"));
+            }
+        }
         let (names, name, field) = match &spec.kind {
             SettingKind::Info { from } => (&mut lines, from, "from"),
             SettingKind::Choice {

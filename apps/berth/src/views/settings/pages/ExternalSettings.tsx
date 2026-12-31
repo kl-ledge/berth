@@ -176,6 +176,10 @@ function SettingRow({ widget: { id: widget, values, given }, setting }: { widget
       return <PlaceRow setting={setting} value={value} given={given[setting.id]} onChange={set} />;
     case "info":
       return <InfoRow setting={setting} live={live} />;
+    // Not drawn yet: a key and an account.
+    case "secret":
+    case "account":
+      return null;
     default:
       return <TypedRow widget={widget} setting={setting} value={value} />;
   }

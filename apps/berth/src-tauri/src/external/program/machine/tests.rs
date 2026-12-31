@@ -28,6 +28,8 @@ fn program(allowed: bool, revision: u32) -> ExternalProgram {
         names: Names {
             options: ["cars".to_owned()].into(),
             info: ["last".to_owned()].into(),
+            accounts: ["compte".to_owned()].into(),
+            secrets: ["cle".to_owned(), "compte".to_owned()].into(),
         },
     }
 }
@@ -198,6 +200,8 @@ struct Bench {
     base: Arc<tempfile::TempDir>,
     program: Arc<Mutex<ExternalProgram>>,
     states: Arc<Mutex<Vec<State>>>,
+    /// What Windows would keep.
+    kept: Arc<Mutex<BTreeMap<String, String>>>,
     tell: Sender<Msg>,
 }
 
@@ -229,6 +233,21 @@ impl World for Bench {
 
     fn forget_data(&self, _: &WidgetKind) {}
 
+    fn secrets(&self, _: &WidgetKind, settings: &BTreeSet<String>) -> Secrets {
+        assert!(settings.contains("cle"));
+        let kept = locked(&self.kept).clone().into_iter();
+        kept.map(|(id, one)| (id, Secret::new(one).unwrap()))
+            .collect()
+    }
+
+    fn renew(&self, _: &WidgetKind, setting: &str, secret: Option<&Secret>) {
+        let mut kept = locked(&self.kept);
+        match secret {
+            Some(one) => kept.insert(setting.into(), one.expose().into()),
+            None => kept.remove(setting),
+        };
+    }
+
     fn publish_live(&self, _: &WidgetKind, _: LiveView) {}
 }
 
@@ -257,6 +276,7 @@ impl Bench {
             base: Arc::new(base),
             program: Arc::new(Mutex::new(program)),
             states: Arc::default(),
+            kept: Arc::new(Mutex::new([("cle".into(), "cle-s3cret".into())].into())),
             tell: tell.clone(),
         };
         // The copies that are given back stay, for the test to look at.
@@ -358,4 +378,99 @@ fn quitting_ends_a_program_that_is_deaf_after_a_second() {
         log.lines().any(|line| line.contains("arrêté (code ")),
         "{log}"
     );
+}
+
+/// One JSON object per line, without waiting for more than a line.
+fn heard(one: &One, line: &Value) {
+    for line in wire::LineReader::default().push(format!("{line}\n").as_bytes()) {
+        one.talk.take(line);
+    }
+}
+
+#[test]
+fn the_secrets_a_program_gives_are_kept_once_a_second_and_the_last_as_it_ends() {
+    let mut one = one();
+    one.follow(program(true, 1), true);
+    let start = Instant::now();
+    let at = |ms| start + Duration::from_millis(ms);
+    let give = |one: &One, setting: &str, value: Value| {
+        heard(
+            one,
+            &json!({ "type": "secret", "setting": setting, "value": value }),
+        );
+    };
+    let texts = |renewed: BTreeMap<String, Option<Secret>>| -> Vec<_> {
+        let one = |(id, s): (String, Option<Secret>)| (id, s.map(|s| s.expose().to_owned()));
+        renewed.into_iter().map(one).collect()
+    };
+    give(&one, "compte", json!("one"));
+    // A key is the person's, and the other is not in `widget.json`.
+    give(&one, "cle", json!("no"));
+    give(&one, "autre", json!("no"));
+    let first = texts(one.renewed(start, false));
+    assert_eq!(first, [("compte".to_owned(), Some("one".to_owned()))]);
+    give(&one, "compte", json!("two"));
+    assert!(one.renewed(at(10), false).is_empty());
+    assert_eq!(one.deadline(at(10)), Some(at(1000)));
+    let last = texts(one.renewed(at(10), true));
+    assert_eq!(last, [("compte".to_owned(), Some("two".to_owned()))]);
+    give(&one, "compte", json!(null));
+    assert_eq!(
+        texts(one.renewed(at(2000), false)),
+        [("compte".to_owned(), None)]
+    );
+    give(&one, "compte", json!("late"));
+    one.allowed = false;
+    assert!(one.renewed(at(9000), true).is_empty());
+}
+
+/// Signs in as asked, tells its error output all it was given, and answers.
+const SIGNS_IN: &str = r#"
+$reader = New-Object IO.StreamReader ([Console]::OpenStandardInput()), (New-Object Text.UTF8Encoding $false)
+function Say($message) { [Console]::Out.WriteLine((ConvertTo-Json $message -Compress)) }
+while ($null -ne ($line = $reader.ReadLine())) {
+  [Console]::Error.WriteLine("lu $line")
+  $message = $line | ConvertFrom-Json
+  if ($message.type -ne 'signIn') { continue }
+  if ($message.fields.password -eq 'bon-passe') {
+    Say @{ type = 'reply'; id = $message.id; result = @{ secret = 'jeton-s3cret'; label = 'moi' } }
+  } else {
+    Say @{ type = 'reply'; id = $message.id; error = "refus de $($message.fields.password)" }
+  }
+}
+"#;
+
+#[test]
+fn a_sign_in_is_answered_and_its_log_shows_no_secret() {
+    let bench = Bench::new(SIGNS_IN, 0);
+    bench.wait("it does not run", |b| b.states().contains(&State::Running));
+    let sign_in = |password: &str| {
+        let typed = json!({ "password": password });
+        let (asker, answer) = tokio::sync::oneshot::channel();
+        bench.say(Msg::SignIn {
+            kind: kind(),
+            setting: "compte".into(),
+            typed: serde_json::from_value(typed).unwrap(),
+            asker,
+        });
+        answer.blocking_recv().unwrap()
+    };
+    assert_eq!(sign_in("faux-passe"), Err("refus de •••".into()));
+    let good = sign_in("bon-passe").unwrap();
+    assert_eq!(good, json!({ "secret": "jeton-s3cret", "label": "moi" }));
+    // As the app does once it is kept.
+    locked(&bench.kept).insert("compte".into(), "jeton-s3cret".into());
+    bench.say(Msg::Secrets(kind()));
+    bench.say(Msg::SignOut(kind(), "compte".into()));
+    let log = || fs::read_to_string(bench.base.path().join("jeu.log")).unwrap_or_default();
+    let told = ["\"type\":\"settings\"", "\"type\":\"signOut\""];
+    bench.wait("not told", |_| told.iter().all(|line| log().contains(line)));
+    let log = log();
+    for told in ["\"type\":\"start\"", "\"type\":\"signIn\"", "•••"] {
+        assert!(log.contains(told), "{told}: {log}");
+    }
+    for secret in ["cle-s3cret", "faux-passe", "bon-passe", "jeton-s3cret"] {
+        assert!(!log.contains(secret), "{log}");
+    }
+    bench.say(Msg::Quit(channel().0));
 }

@@ -303,6 +303,7 @@ fn create_settings(app: &AppHandle) -> tauri::Result<()> {
     let (width, height) = settings_size(work_width, work_height);
     let (min_width, min_height) = settings_min_size(work_width, work_height);
     let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, url)
+        .general_autofill_enabled(false)
         .title("Réglages de Berth")
         .on_page_load(|window, load| {
             // A view that is reloaded cannot say that it left a widget's page.
