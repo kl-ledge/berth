@@ -56,7 +56,11 @@
   text-overflow: ellipsis;
 }
 
-/* A line that begins with a text would be empty without it. */
+/* A line that begins with a text would be empty without it: this one keeps room for « … ». */
+.berth-line-text:first-child {
+  flex-basis: 1.2em;
+}
+
 .berth-line-text:first-child > span {
   flex-basis: 1.2em;
 }

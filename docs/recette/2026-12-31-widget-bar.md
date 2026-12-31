@@ -7,8 +7,8 @@
 ## Avant de commencer
 
 - Notez les widgets de votre barre, votre transparence et vos animations : vous les remettrez à la fin.
-- Installez les deux widgets, chacun en ZIP : `examples/widgets/compte-a-rebours` et `docs/recette/essai-barre`. Réglages, page Widgets, « Installer un widget… ».
-- « Essai de la barre » montre l’heure et la ligne choisie dans ses réglages, « Ligne à montrer ». Ne posez aucune tuile de ces deux widgets.
+- Installez les deux fichiers ZIP donnés avec la version d’essai : Réglages, page Widgets, « Installer un widget… ».
+- « Essai de la barre » montre l’heure et la ligne de votre choix. Quand un essai dit de choisir une ligne, c’est dans Réglages, page Widgets, « Essai de la barre », le réglage « Ligne à montrer ». Ne posez aucune tuile de ces deux widgets.
 
 ## Dans la barre
 
@@ -26,16 +26,16 @@
 | N° | Le geste | Ce que vous devez voir | Oui / non |
 | --- | --- | --- | --- |
 | 7 | Mettez Ledge et Musique dans la barre, lancez un morceau, et choisissez « Longue ». | La longue ligne se coupe avec « … ». Ledge et Musique restent entiers, et rien ne se chevauche. | |
-| 8 | Ajoutez d’autres widgets jusqu’à remplir la barre. | Le long texte disparaît d’un coup, jamais une lettre seule. L’infobulle donne toujours la ligne entière. | |
+| 8 | Gardez « Longue » et ajoutez d’autres widgets jusqu’à remplir la barre. S’il en faut trop, mettez aussi l’échelle de l’écran à 150 % dans Windows. | Le long texte disparaît d’un coup, jamais une lettre seule. L’infobulle donne toujours la ligne entière. | |
 | 9 | Réglez l’écran à 125 %, puis à 150 % dans Windows. | La ligne est nette, centrée en hauteur, et rien n’est coupé en haut ni en bas. | |
 
 ## L’aspect
 
 | N° | Le geste | Ce que vous devez voir | Oui / non |
 | --- | --- | --- | --- |
-| 10 | Mettez la barre à « Sans fond » (Réglages, page Apparence), sur un fond d’écran clair, puis sombre. | Les deux lignes se lisent aussi bien que les widgets de Berth. | |
-| 11 | Choisissez « Clignote chaque minute » et attendez deux minutes. | À chaque minute, le fond de la ligne s’allume un court instant, une seule fois. | |
-| 12 | Mettez les animations sur « Réduites », puis sur « Aucune ». | Rien ne bouge. Les lignes continuent de changer. | |
+| 10 | Choisissez « Courte ». Dans Réglages, page Apparence, poussez « Transparence » jusqu’au bout : le curseur affiche « Sans fond ». Regardez la barre sur un fond d’écran clair, puis sombre. | Les deux lignes se lisent aussi bien que les widgets de Berth. | |
+| 11 | Dans Réglages, page Apparence, « Animations » est sur « Comme Windows », et les effets d’animation de Windows sont activés. Choisissez « Clignote chaque minute » et attendez deux minutes. | À chaque minute, le fond de la ligne s’allume un court instant, une seule fois. | |
+| 12 | Gardez « Clignote chaque minute ». Dans Réglages, page Apparence, mettez « Animations » sur « Réduites » et attendez deux minutes ; puis pareil avec « Aucune ». | L’heure change chaque minute, mais le fond de la ligne ne s’allume plus. | |
 
 ## Les écrans et le PC
 
@@ -55,7 +55,7 @@
 | 19 | Choisissez « Erreur ». | Sous l’aperçu : « La fonction « bar » a échoué. » La barre garde la dernière bonne ligne. | |
 | 20 | Choisissez « Figée » et attendez dix secondes. | L’essai montre son icône et son nom en gris. L’horloge, les menus et le compte à rebours marchent toujours. Sous l’aperçu, une carte propose « Recharger ». | |
 | 21 | Choisissez « Courte », puis cliquez l’essai dans la barre et « Recharger ». | L’heure revient. | |
-| 22 | Pendant une minute, tapez du texte dans une autre application. | Aucune lettre ne se perd. | |
+| 22 | Choisissez « Clignote chaque minute ». Tapez du texte dans une autre application pendant deux minutes, sans vous arrêter. | Aucune lettre ne se perd, même quand la ligne change. | |
 | 23 | Désinstallez l’essai pendant qu’il est dans la barre. | Il quitte la barre. Le compte à rebours reste. | |
 
 Remettez à la fin votre barre, votre transparence, vos animations et l’échelle de l’écran, et désinstallez le compte à rebours si vous n’en voulez pas.

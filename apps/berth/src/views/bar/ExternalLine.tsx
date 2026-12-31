@@ -78,7 +78,7 @@ export function ExternalLine({ data }: BarWidgetProps<ExternalLineData>) {
     );
   }
   return (
-    <span className="berth-line">
+    <span className="berth-line" title={name}>
       <Icon d={glyph} tone="soft" />
       <Part part={{ text: name, tone: "soft", strong: false, shrink: false }} />
     </span>

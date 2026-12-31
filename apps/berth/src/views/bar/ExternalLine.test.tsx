@@ -100,6 +100,14 @@ test("a widget in error, uninstalled, or that no longer declares a line is not i
   }
 });
 
+test.each(["waiting", "stopped"] as const)(
+  "a widget without a line (%s) has its name as the tooltip: short of room, its icon alone is left",
+  (kind) => {
+    show({ kind });
+    expect(button().querySelector("[title]")?.getAttribute("title")).toBe("Compte à rebours");
+  },
+);
+
 test("a flash lasts 300 ms, when the count grows", () => {
   const at = (flashes: number, state = VACATION) => bar(barSnapshot([withBar(state, { flashes })]));
   const flashing = () => button().hasAttribute("data-flash");

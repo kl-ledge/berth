@@ -148,6 +148,10 @@ const LINES = {
     ...Array(4).fill({ icon: CLOCK, tone: "soft" }),
     ...Array(3).fill({ badge: "+12", tone: "accent" }),
   ),
+  // No icon nor badge to stay when room is short: the first text has to.
+  "words-2": shown(text("Paris"), text("Bruxelles")),
+  "words-3": shown(text("Paris"), text("Bruxelles"), text("Namur")),
+  "words-shrink": shown(text("Vacances", "soft", { shrink: true }), text("Paris")),
   signs: shown(...Array(4).fill({ icon: CLOCK, tone: "soft" }), ...Array(4).fill({ badge: "+12", tone: "accent" })),
 };
 const READINGS = {
@@ -371,6 +375,27 @@ const fileOf = (shot) => path.join(outDir, `${shot.name}${pct ? `-${pct}` : ""}-
       const cut = await page.$$eval(".berth-line > *", (parts) => parts.map((part) => part.scrollWidth - part.clientWidth));
       const wide = await page.$eval(".berth-line", (line) => line.getBoundingClientRect().width);
       console.log(`${shot.name}: ${wide} px wide, cut by ${cut.join(", ")} px`);
+    }
+    if (shot.line) {
+      // From 20 to 360 px, in which widths the line shows nothing at all.
+      const empty = await page.$eval(".berth-line", (line) => {
+        const widths = [];
+        for (let width = 20; width <= 360; width += 1) {
+          line.style.cssText = `flex: none; width: ${width}px`;
+          const { bottom } = line.getBoundingClientRect();
+          const drawn = [...line.children].some((part) => {
+            const box = (part.querySelector(":scope > span") ?? part).getBoundingClientRect();
+            return box.width > 0 && box.top < bottom - 0.5;
+          });
+          if (!drawn) widths.push(width);
+        }
+        line.style.cssText = "";
+        return widths;
+      });
+      if (empty.length > 0) {
+        console.log(`${shot.name}: EMPTY from ${empty[0]} to ${empty.at(-1)} px`);
+        process.exitCode = 1;
+      }
     }
     await page.screenshot({ path: fileOf(shot) });
     console.log(fileOf(shot));
