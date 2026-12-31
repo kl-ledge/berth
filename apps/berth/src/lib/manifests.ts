@@ -1,5 +1,5 @@
 import { plainName } from "./plainName";
-import { cellsOf, manifestFor, registry, widgetSizeOf, type MenuEntry, type TileSize, type WidgetManifest } from "@berth/widgets";
+import { cellsOf, manifestFor, registry, widgetSizeOf, type BarMenuEntry, type MenuEntry, type TileSize, type WidgetManifest } from "@berth/widgets";
 import { ExternalLine, type ExternalLineData } from "../views/bar/ExternalLine";
 import type { ExternalSetting, ExternalWidget, Snapshot, WidgetKind } from "./snapshot";
 
@@ -40,6 +40,13 @@ function menuEntry(widget: ExternalWidget, setting: ExternalSetting): MenuEntry[
   }
 }
 
+/** The entries of the widget's last line. Those of a program that gave up are greyed: nobody would answer. */
+function barMenuOf({ allowed, program, bar }: ExternalWidget): BarMenuEntry[] {
+  if (!allowed || bar?.state.kind !== "shown") return [];
+  const over = program?.state === "stopped";
+  return bar.state.line.menu.map(({ icon, disabled, ...entry }) => ({ ...entry, disabled: disabled || over, ...(icon !== null && { glyph: icon }) }));
+}
+
 /** An installed widget as the menus and the bar read any widget. */
 function manifestOf(widget: ExternalWidget): WidgetManifest {
   const { bar } = widget;
@@ -56,7 +63,12 @@ function manifestOf(widget: ExternalWidget): WidgetManifest {
     menu: () => widget.settings.flatMap((setting) => menuEntry(widget, setting)),
     select: (): ExternalLineData => ({ name, glyph, bar }),
     Component: Nothing,
-    ...(bar && { Bar: ExternalLine, barHint: bar.hint, barHidden: (data: ExternalLineData) => data.bar?.state.kind === "hidden" }),
+    ...(bar && {
+      Bar: ExternalLine,
+      barMenu: () => barMenuOf(widget),
+      barHint: bar.hint,
+      barHidden: (data: ExternalLineData) => data.bar?.state.kind === "hidden",
+    }),
   };
   // As the registry does: manifests of different data share one list.
   return manifest as unknown as WidgetManifest;

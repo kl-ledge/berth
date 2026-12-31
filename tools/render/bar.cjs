@@ -143,6 +143,22 @@ const LINES = {
   }),
   longer: shown({ icon: CLOCK, tone: "accent" }, text(LONG), text(LONG, "soft", { shrink: true }), { badge: "+12", tone: "accent" }),
   stopped: { kind: "stopped" },
+  // The disks' example, with the entries its line adds to the menu.
+  disks: {
+    kind: "shown",
+    line: {
+      parts: [
+        { icon: "M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6", tone: "soft" },
+        text("C: 40 Go", "error"),
+        text("D: 1\u202f200 Go"),
+      ],
+      title: null,
+      menu: [
+        { label: "Mesurer maintenant", action: "measure", payload: null, icon: "M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6", disabled: false },
+        { label: "Vider la corbeille", action: "empty", payload: null, icon: null, disabled: true },
+      ],
+    },
+  },
   mixed: shown(
     { text: "Un titre", tone: "normal", strong: false, shrink: false },
     ...Array(4).fill({ icon: CLOCK, tone: "soft" }),
@@ -216,6 +232,14 @@ const PANEL_SHOTS = [
     missions: state,
   })),
   { name: "menu-line", target: { kind: "barWidget", widget: "countdown" }, line: "mockup" },
+  { name: "menu-line-disks", target: { kind: "barWidget", widget: "countdown" }, line: "disks" },
+  {
+    name: "menu-line-gave-up",
+    target: { kind: "barWidget", widget: "countdown" },
+    line: "disks",
+    widget: { program: { state: "stopped", message: "Arrêté." } },
+  },
+  { name: "menu-line-not-allowed", target: { kind: "barWidget", widget: "countdown" }, line: "disks", widget: { allowed: false } },
   { name: "menu-line-stopped", target: { kind: "barWidget", widget: "countdown" }, line: "stopped" },
   { name: "editor-line", target: { kind: "barEdit" }, line: "mockup", offered: true },
 ];
@@ -260,7 +284,9 @@ function snapshotOf(shot) {
       ...(shot.editing && { panel: { monitor: "primary", target: { kind: "barEdit" } } }),
     },
     ...(shot.crowd && { widgets: { ...fixture.widgets, ...READINGS } }),
-    ...(shot.line && { external: (shot.crowd ? ["a", "b", "c"] : ["countdown"]).map((id) => ({ ...installed(LINES[shot.line]), id })) }),
+    ...(shot.line && {
+      external: (shot.crowd ? ["a", "b", "c"] : ["countdown"]).map((id) => ({ ...installed(LINES[shot.line]), ...shot.widget, id })),
+    }),
     // No motion: a panel shows at once, without its opening animation.
     settings: {
       ...fixture.settings,

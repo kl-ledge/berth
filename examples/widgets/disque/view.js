@@ -1,4 +1,4 @@
-// The program, disque.ps1, measures the disks; this only draws what it gave last.
+// The program, disque.ps1, measures the disks; this only shows what it gave last.
 
 const STYLE = `
   .dq { height: 100%; display: flex; flex-direction: column; gap: 10px; }
@@ -25,6 +25,9 @@ const make = (tag, className, text = "") => {
 };
 
 const size = (bytes) => `${Math.round(bytes / 1024 ** 3).toLocaleString("fr-FR")} Go`;
+
+// The disks to show; nothing until the program has spoken, as `data` is then an empty object.
+const chosen = ({ data, settings }) => data.disks?.filter(({ name }) => settings.disque === null || name === settings.disque);
 
 const disks = make("div", "dq-disks");
 const said = make("span", "dq-said");
@@ -71,9 +74,21 @@ export function render(tile, { width, data, settings, ...berth }) {
     tile.replaceChildren(make("style", "", STYLE), all);
   }
   tile.lastElementChild.classList.toggle("dq-small", width <= 200);
-  // Until the program has spoken, `data` is an empty object.
-  const found = data.disks?.filter(({ name }) => settings.disque === null || name === settings.disque);
+  const found = chosen({ data, settings });
   const lines = found?.map((disk) => line(disk, width > 200));
   if (lines?.length) disks.replaceChildren(...lines);
   else disks.replaceChildren(make("span", "dq-said", found ? "Ce disque est absent." : "Mesure en cours…"));
+}
+
+// The line of the top bar: three disks at most, and what the program can be asked for in its menu.
+export function bar({ data, settings }) {
+  const found = chosen({ data, settings });
+  const shown = found?.slice(0, 3) ?? [];
+  const texts = shown.map(({ name, free, total }) => ({ text: `${name} ${size(free)}`, tone: free < total / 10 ? "error" : "normal" }));
+  const none = { text: found ? "Disque absent" : "Mesure en cours…", tone: "soft" };
+  return {
+    parts: [{ icon: "M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6", tone: "soft" }, ...(texts.length ? texts : [none])],
+    title: shown.length ? shown.map(({ name, total }) => `${name} ${size(total)} en tout`).join(", ") : null,
+    menu: [{ label: "Mesurer maintenant", action: "measure", icon: "M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" }],
+  };
 }

@@ -190,3 +190,16 @@ test("a view that takes the focus from the strip's page is let go, and says no m
   expect(callsTo("external_bar_read")).toEqual([]);
   field.remove();
 });
+
+test("the view gets the data of its program, and its entries ask the program for nothing", async () => {
+  const live = { widget: widget.id, data: { free: 12 } };
+  render(<Previews live={live}>{page(widget).props.children}</Previews>);
+  await say(frames()[0], { type: "hello" });
+  fireEvent.click(screen.getByRole("button", { name: "Barre" }));
+  await say(frames()[0], { type: "life", event: "answered" });
+  const posted = vi.spyOn(frames()[0]?.contentWindow as Window, "postMessage").mockImplementation(() => undefined);
+  await say(frames()[0], { type: "hello" });
+  expect(posted.mock.calls.at(-1)?.[0]).toMatchObject({ size: "bar", data: { free: 12 } });
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(callsTo("external_bar_action")).toEqual([]);
+});

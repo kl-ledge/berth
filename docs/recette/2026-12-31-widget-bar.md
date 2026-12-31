@@ -58,4 +58,15 @@
 | 22 | Choisissez « Clignote chaque minute ». Tapez du texte dans une autre application pendant deux minutes, sans vous arrêter. | Aucune lettre ne se perd, même quand la ligne change. | |
 | 23 | Désinstallez l’essai pendant qu’il est dans la barre. | Il quitte la barre. Le compte à rebours reste. | |
 
+## Un widget avec un programme
+
+Seulement si la version d’essai a cette partie. Installez « Disques », sans poser de tuile.
+
+| N° | Le geste | Ce que vous devez voir | Oui / non |
+| --- | --- | --- | --- |
+| 24 | Ajoutez « Disques » à la barre avant de l’autoriser, puis cliquez-le. | Son icône et son nom en gris. Son menu commence par « Autoriser… », qui ouvre la question. | |
+| 25 | Autorisez-le. | La place libre de vos disques arrive en quelques secondes. | |
+| 26 | Cliquez-le, puis « Mesurer maintenant ». | Le menu se ferme. Sur sa page, « Dernière mesure » donne l’heure du clic. | |
+| 27 | Retirez l’accord sur sa page. | La place libre quitte la barre ; l’icône et le nom reviennent en gris. | |
+
 Remettez à la fin votre barre, votre transparence, vos animations et l’échelle de l’écran, et désinstallez le compte à rebours si vous n’en voulez pas.

@@ -6,11 +6,19 @@ import { callsTo, invoke, settingsWith, snapshot } from "../settings/testing";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) as unknown }));
 let publish: (snapshot: Snapshot) => void = () => undefined;
-vi.mock("@tauri-apps/api/event", () => ({
-  listen: (_: string, handler: (event: { payload: unknown }) => void) => {
-    publish = (payload) => act(() => handler({ payload }));
-    return Promise.resolve(() => undefined);
-  },
+type Listener = (event: { payload: unknown }) => void;
+const programs = new Set<Listener>();
+const listen = (name: string, handler: Listener) => {
+  if (name === "berth://external-data") {
+    programs.add(handler);
+    return Promise.resolve(() => void programs.delete(handler));
+  }
+  publish = (payload) => act(() => handler({ payload }));
+  return Promise.resolve(() => undefined);
+};
+vi.mock("@tauri-apps/api/event", () => ({ listen: (name: string, handler: Listener) => listen(name, handler) }));
+vi.mock("@tauri-apps/api/webviewWindow", () => ({
+  getCurrentWebviewWindow: () => ({ listen: (name: string, handler: Listener) => listen(name, handler) }),
 }));
 
 import { BarHost } from "./BarHost";
@@ -222,4 +230,51 @@ test("a reload asked while the stuck view is being ended waits for its end", asy
 test("no view may take the focus, by the policy of its frame", async () => {
   await open(state([one]));
   expect(frames()[0]?.getAttribute("allow")).toBe("focus-without-user-activation 'none'");
+});
+
+const program: ExternalWidget["program"] = { state: "running" };
+const gives = (widget: string, data: unknown) => act(() => programs.forEach((handler) => handler({ payload: { widget, data } })));
+/** The data last shown to the host document of `frame`, whose messages are kept from now on. */
+function shownTo(frame: HTMLIFrameElement | undefined) {
+  const posted = vi.spyOn(frame?.contentWindow as Window, "postMessage").mockImplementation(() => undefined);
+  return () => (posted.mock.calls.at(-1)?.[0] as { data: unknown } | undefined)?.data;
+}
+
+test("a view gets the last data of its own program, then each new one, and never another's", async () => {
+  const first = state([
+    { ...one, program },
+    { ...two, program },
+  ]);
+  invoke.mockImplementation((name: string, args?: { widget?: string }) =>
+    Promise.resolve(name === "get_snapshot" ? first : name === "external_bar_data" ? { of: args?.widget } : null),
+  );
+  render(<BarHost />);
+  await settle();
+  const [a, b] = frames().map(shownTo);
+  for (const frame of frames()) say(frame, { type: "hello" });
+  expect([a?.(), b?.()]).toEqual([{ of: one.id }, { of: "meteo" }]);
+  gives("meteo", { temp: 12 });
+  expect([a?.(), b?.()]).toEqual([{ of: one.id }, { temp: 12 }]);
+});
+
+test("a widget without a program has nothing read nor followed", async () => {
+  await open(state([{ ...one, program: null }]));
+  expect(callsTo("external_bar_data")).toEqual([]);
+  expect(programs.size).toBe(0);
+});
+
+test("new files and an agreement withdrawn forget the data, which is read again", async () => {
+  await open(state([{ ...one, program }]));
+  const data = shownTo(frames()[0]);
+  gives(one.id, { old: true });
+  expect(data()).toEqual({ old: true });
+  publish(state([{ ...one, program, revision: 2 }]));
+  await settle();
+  expect(data()).toBeNull();
+  expect(callsTo("external_bar_data")).toHaveLength(2);
+  gives(one.id, { old: true });
+  publish(state([{ ...one, program, revision: 2, allowed: false }]));
+  await settle();
+  expect(data()).toBeNull();
+  expect(programs.size).toBe(0);
 });

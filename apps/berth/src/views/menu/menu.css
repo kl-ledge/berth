@@ -93,7 +93,6 @@ button.berth-mi[data-tone="danger"]:hover {
   color: var(--at-ink2);
 }
 
-/* A row's secondary text, on its right. */
 /* A widget's name in it may be long. */
 .berth-mi-label {
   min-width: 0;
@@ -102,6 +101,7 @@ button.berth-mi[data-tone="danger"]:hover {
   white-space: nowrap;
 }
 
+/* A row's secondary text, on its right. */
 .berth-mi-hint {
   overflow: hidden;
   font-size: 12px;

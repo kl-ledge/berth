@@ -326,6 +326,10 @@ export const intents = {
   externalAction: (name: string, payload: unknown) => invoke<unknown>("external_action", { name, payload }),
   /** Starts the program of this tile's widget again, after it gave up. */
   externalRestartTile: () => invoke<void>("external_restart_tile"),
+  /** Reads the last data of the program of a widget of the bar; `null` for none. For the bar's hidden window alone. */
+  externalBarData: (widget: WidgetKind) => invoke<unknown>("external_bar_data", { widget }),
+  /** Asks the program of a widget of the bar for an action its last line offers. From the bar's menu alone. */
+  externalBarAction: (widget: WidgetKind, action: string, payload: unknown) => invoke<void>("external_bar_action", { widget, action, payload }),
   /** Loads the bar view of `widget` again, after it froze. */
   externalBarReload: (widget: WidgetKind) => invoke<void>("external_bar_reload", { widget }),
   /** Hands Rust the `line` that the bar view of `widget` gave, with the revision and the attempt it was loaded with. */

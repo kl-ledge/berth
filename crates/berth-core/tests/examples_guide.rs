@@ -78,6 +78,16 @@ fn the_line_of_the_countdown_is_read() {
     assert_eq!(line.title.as_deref(), Some("Vacances : samedi 13 février"));
 }
 
+/// The line that the disks' `bar` returns, checked by `exampleLine.test.ts` too.
+#[test]
+fn the_line_of_the_disks_is_read_with_its_menu() {
+    let line = include_str!("fixtures/disks-line.json");
+    let read = bar::read(&serde_json::from_str(line).unwrap());
+    let line = read.unwrap().expect("a line to show").line;
+    assert_eq!(line.parts.len(), 3);
+    assert_eq!(line.menu[0].action, "measure");
+}
+
 #[test]
 fn the_widget_of_the_bar_s_acceptance_list_is_accepted() {
     let manifest = include_str!("../../../docs/recette/essai-barre/widget.json");

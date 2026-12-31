@@ -360,6 +360,26 @@ test("agreeing sends the access that was shown, even if the widget asks for some
   expect(screen.getByText("Ce widget a changé. Relisez ce qu’il demande.")).toBeTruthy();
 });
 
+test("Windows that refuses to erase a key is said, whether the agreement is given or withdrawn", async () => {
+  const line = "Windows a refusé d’effacer une clé.";
+  const said = () => part("À propos de ce widget").querySelector('[role="status"]')?.textContent;
+  answer("external_allow", () => Promise.reject(line));
+  draw(COUNTDOWN, withWidget(waiting));
+  fireEvent.click(screen.getAllByRole("button", { name: "Autoriser…" })[0] as HTMLElement);
+  readIt();
+  await click("Autoriser");
+  expect(said()).toBe(line);
+  cleanup();
+  answer("external_forbid", () => Promise.reject(line));
+  draw(COUNTDOWN, withWidget({ ...GAME, allowed: true, program: { state: "running" } }));
+  await click("Retirer l’accord");
+  expect(said()).toBe(line);
+  // A code is for Berth, not for the person.
+  answer("external_forbid", () => Promise.reject("badKind"));
+  await click("Retirer l’accord");
+  expect(said()).toBe("L’opération a échoué.");
+});
+
 test("an allowed widget: what it runs, its log, and the agreement withdrawn", async () => {
   draw(COUNTDOWN, withWidget({ ...GAME, allowed: true, program: { state: "running" } }));
   expect(about()).toContain("Accès autorisé");

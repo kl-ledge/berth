@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { allowFrames } from "../../lib/framePolicy";
 import { intents } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
+import { followProgram } from "../../lib/programData";
 import { useNow } from "../../lib/useNow";
 import { useSnapshot } from "../../lib/useSnapshot";
 import { HOST_ALLOW, HOST_SRC, useHostedFrame } from "../host/useHostedFrame";
@@ -27,19 +28,42 @@ interface BarFrameProps {
   onGone: (id: string) => void;
 }
 
+/**
+ * Follows the data of the program of `widget` while its view may run. That of other files, or of
+ * an agreement withdrawn since, is never given again.
+ */
+function useProgramData(id: string, widget: ExternalWidget | undefined): unknown {
+  const revision = widget?.program ? widget.revision : null;
+  const [last, setLast] = useState<{ revision: number; data: unknown } | null>(null);
+  useEffect(() => {
+    if (revision === null) return;
+    const { stop } = followProgram(
+      id,
+      () => intents.externalBarData(id),
+      (data) => setLast({ revision, data }),
+    );
+    return () => {
+      stop();
+      setLast(null);
+    };
+  }, [id, revision]);
+  return last !== null && last.revision === revision ? last.data : null;
+}
+
 /** One widget's host document, until its view is known to be gone. */
 function BarFrame({ id, widget, stopped, now, onGone }: BarFrameProps) {
   const [last, setLast] = useState(widget);
   if (widget && widget !== last) setLast(widget);
   const shown = widget ?? last;
   const loaded = { widget: id, revision: shown?.revision ?? 0, attempt: shown?.bar?.attempt ?? 0 };
+  const data = useProgramData(id, widget);
   const [started, setStarted] = useState({ life: 0, loaded });
   const { life, frame } = useHostedFrame({
     wanted: widget !== undefined,
     dead: stopped,
     released: widget === undefined,
     version: `${loaded.revision}:${loaded.attempt}`,
-    show: shown && { widget: shown, size: "bar", now, data: null },
+    show: shown && { widget: shown, size: "bar", now, data },
     stop: () => intents.externalStopBar(started.loaded).catch(failed("external_stop_bar")),
     onGone: () => onGone(id),
     onSaid: (message) => {
