@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Quoi de neuf 0.29.0 : tes widgets, à ta façon</title>
+<!-- One 1280×720 scene of the « Quoi de neuf » video for Berth 0.29.0. `render(t)` draws the frame at t seconds;
+     tools/render/whats-new.cjs steps it at 30 fps. The settings, the gallery, the question and the bar are drawn after the
+     built views (tools/render/settings.cjs, bar.cjs); the two installed widgets after examples/widgets. Fictional data only.
+     The render server provides /fonts.css (Geist from the built app). -->
+<link rel="stylesheet" href="/fonts.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden}
+/* Berth surfaces, dark, as in the 0.28.0 scene. */
+body{font:13px/20px Geist,system-ui,sans-serif;background:#151310;color:var(--i);--c:#2c2924;--raise:#35312d;--i:#f3eee6;--i2:#a09a93;--l:#f3eee617;--l2:#f3eee62b;--coral:#f27a63;--on:#1d1712}
+svg{display:block}
+.stage{position:absolute;inset:0;background:linear-gradient(#0b1330,#3b3a75 60%,#b0627a 88%,#e79a72)}
+.zoom{position:absolute;transform-origin:0 0}
+.win{position:absolute;border-radius:12px;overflow:hidden;background:#1f1c18;box-shadow:0 0 0 1px var(--l2),0 20px 40px -12px #000c}
+.win>header{height:38px;padding:0 16px;display:flex;align-items:center;background:#191714;font-weight:600}
+.group{margin:18px;border:1px solid var(--l2);border-radius:14px;background:var(--c);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--l);overflow:hidden}
+.row:first-child{border-top:0}
+.soft{color:var(--i2);font-size:12px;line-height:16px}
+.chip{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--raise)}
+.chip svg,.ico{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.grow{flex:1}
+.btn{padding:4px 11px;border-radius:8px;background:var(--raise);border:1px solid var(--l2);font-size:12px}
+.btn.main{padding:7px 14px;background:var(--coral);border-color:transparent;color:var(--on);font-weight:600;font-size:13px}
+.tile{position:absolute;padding:14px;border-radius:20px;background:var(--c);box-shadow:0 0 0 1px var(--l2),0 14px 34px -12px #000000bf;overflow:hidden}
+.cd{height:100%;display:flex;flex-direction:column;justify-content:space-between}
+.days{font-size:46px;font-weight:600;line-height:1}
+.weeks{font-size:18px;font-weight:600}
+.ends{display:flex;justify-content:space-between;align-items:flex-end}.ends>:last-child{text-align:right}
+.dots{display:grid;grid-template-columns:repeat(14,1fr);gap:7px;overflow:hidden}
+.dots i{aspect-ratio:1;border-radius:50%;background:var(--coral)}
+.cursor{position:absolute;width:26px;height:26px;z-index:9}
+.ring{position:absolute;width:56px;height:56px;margin:-28px;border-radius:50%;border:3px solid var(--coral);z-index:8}
+.caption{position:absolute;left:0;right:0;top:20px;text-align:center;font-size:26px;line-height:34px;font-weight:500;z-index:7}
+.caption span{display:inline-block;padding:8px 22px;border-radius:14px;background:var(--c);border:1px solid var(--l2)}
+.title{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px}
+.title small{font-size:20px;line-height:26px;color:var(--coral);font-weight:600}
+.title h1{margin:0;font-size:62px;line-height:1.08;font-weight:600;letter-spacing:-.03em}
+.title p{margin:0;font-size:24px;line-height:32px;color:var(--i2)}
+.seg{display:flex;gap:2px;padding:3px;border-radius:9px;background:var(--raise);font-size:12px;line-height:16px;color:var(--i2)}
+.seg span{padding:3px 10px;border-radius:7px}.seg .on{background:color-mix(in srgb,var(--coral) 24%,transparent);color:var(--coral)}
+.grip{position:absolute;width:30px;height:30px;margin:-15px;border-radius:50%;display:grid;place-items:center;background:var(--coral);color:var(--on)}
+.target{position:absolute;border:2px solid var(--coral);border-radius:20px;background:color-mix(in srgb,var(--coral) 14%,transparent);display:grid;place-items:center}
+.target span{padding:2px 10px;border-radius:8px;background:var(--c);font-size:14px;font-weight:600}
+.field{padding:6px 10px;border-radius:8px;background:#191612;border:1px solid var(--l)}
+.bench{position:relative;border-radius:12px;background:radial-gradient(circle at 90% 0,#7a3226,#0000 55%),radial-gradient(circle at 5% 100%,#22425e,#0000 50%),#17141a}
+.slide{height:4px;border-radius:2px;background:#6b665f;position:relative;margin-top:9px}
+.slide i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--coral)}
+.slide b{position:absolute;top:-6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#fff}
+.bar{position:absolute;display:flex;align-items:center;gap:12px;height:32px;padding:0 12px;border-radius:10px}
+.bg{position:absolute;inset:0;border-radius:inherit;background:var(--c);box-shadow:0 0 0 1px var(--l2)}
+.over{position:relative}
+.mi{height:30px;padding:0 9px;border-radius:7px;display:flex;align-items:center;justify-content:space-between}
+.rule{height:1px;margin:6px 4px;background:var(--l2)}
+.bad{color:#ff7b72}
+</style></head><body>
+<div id="screen"></div>
+<script>
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const span=(t,a,b)=>ease((t-a)/(b-a));
+const fade=(t,a,b,f=.45)=>Math.min(clamp((t-a)/f),clamp((b-t)/f));
+
+const mix=(a,b,k)=>a+(b-a)*k;
+
+// Timeline, in seconds.
+const DURATION=41;
+const SIZE=[2.8,9.4],PAGE=[9.4,15.6],CLEAR=[15.6,20.4],GALLERY=[20.4,24.6],ASK=[24.6,31.4],BAR=[31.4,38.4];
+const PULL=4.6,LET=7.6,TWO=11.6,TYPE=13,SLIDE=17,PICK=22,ADD=23.6,ALLOW=28.2,MENU=34,MEASURE=36;
+// Where the pointer goes: [time it leaves, time it arrives, x, y].
+const PATH=[[0,0,1080,640],[3.3,4.3,590,382],[4.8,7.2,811,612],[9.5,9.6,1100,640],[10.6,11.4,780,484],[12,12.8,600,602],[15.6,15.7,1120,650],
+  [16.2,16.9,646,466],[17.1,18.8,1088,466],[20.4,20.5,1080,640],[21.1,21.9,290,294],[22.6,23.4,1043,604],[24.7,24.8,1120,660],[27,28,868,503],
+  [31.4,31.5,1100,660],[33,33.9,640,217],[34.9,35.8,610,364]];
+const CLICKS=[PULL,TWO,TYPE,PICK,ADD,ALLOW,MENU,MEASURE];
+
+const icon=(d,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" class="ico"><path d="${d}"/></svg>`;
+const CLOCK='M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',DISK='M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6',AGAIN='M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6';
+const NOTE='M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',WEB='M4 19V9M10 19V5M16 19v-7M21 19H3';
+
+function pointer(t){
+  let [,,x,y]=PATH[0];
+  for(const [a,b,tx,ty] of PATH.slice(1)){const k=span(t,a,b);x+=(tx-x)*k;y+=(ty-y)*k;}
+  return [x,y];
+}
+function hand(t){
+  const [x,y]=pointer(t),at=CLICKS.find(c=>t>=c&&t<c+.4),ring=at===undefined?0:(t-at)/.4;
+  return `${ring>0?`<div class="ring" style="left:${x}px;top:${y}px;opacity:${1-ring};transform:scale(${.4+ring*.8})"></div>`:''}
+    <svg class="cursor" style="left:${x}px;top:${y}px" viewBox="0 0 24 24"><path d="M2 1l17 12-8 1.200-4 7.300z" fill="#fff" stroke="#151310" stroke-width="1.500"/></svg>`;
+}
+const W=n=>n*156-14,H=n=>n*164-14;
+function countdown(cols,rows,title='Vacances'){
+  const count='<div><div class="days">45</div><div class="soft">jours restants</div></div>';
+  const detail='<div><div class="weeks">6 sem. 3 j</div><div class="soft">samedi 13 février</div></div>';
+  return `<div class="cd"><div>${title}</div>${rows>1?`<div class="dots" style="grid-template-columns:repeat(${cols*7},1fr)">${'<i></i>'.repeat(45)}</div>`:''}${cols<2?count:`<div class="ends">${count}${detail}</div>`}</div>`;
+}
+const disk=(name,free,used)=>`<div style="margin-top:10px"><div style="display:flex;justify-content:space-between"><b style="font-weight:600">${name}</b><span class="soft">${free}</span></div>
+  <div style="height:6px;margin-top:5px;border-radius:3px;background:#f3eee626"><div style="width:${used}%;height:100%;border-radius:3px;background:var(--coral)"></div></div></div>`;
+
+// The desktop: the corner of a tile is pulled, the frame grows by whole cells, the tile takes its size.
+function resize(t){
+  const o=fade(t,...SIZE);if(o<=0)return'';
+  const done=t>=LET,pulling=t>=PULL&&!done,[x,y]=pointer(t);
+  const cols=pulling?Math.min(3,Math.max(1,Math.round((x-392)/1.35/156))):done?3:1,rows=pulling?Math.min(2,Math.max(1,Math.round((y-180)/1.35/164))):done?2:1;
+  const grow=span(t,LET,LET+.35),w=mix(W(1),W(3),grow),h=mix(H(1),H(2),grow);
+  return `<div class="stage" style="opacity:${o}"><div class="zoom" style="left:392px;top:180px;transform:scale(1.35)">
+      <div class="tile" style="left:0;top:0;width:${w}px;height:${h}px">${countdown(grow>.5?3:1,grow>.5?2:1)}</div>
+      ${pulling?`<div class="target" style="left:0;top:0;width:${W(cols)}px;height:${H(rows)}px"><span>${cols}×${rows}</span></div>`:''}
+      ${t>3.8&&(!done||grow===1)?`<div class="grip" style="left:${pulling?(x-392)/1.35:w-2}px;top:${pulling?(y-180)/1.35:h-2}px">${icon('M20 10v10H10M20 20L6 6',16)}</div>`:''}</div>${hand(t)}</div>`;
+}
+// The settings page of one widget, with its preview.
+function page(t){
+  const o=fade(t,...PAGE);if(o<=0)return'';
+  const wide=t>=TWO,from='Vacances',to='Lisbonne',cut=Math.round(clamp((t-TYPE-.2)/.4)*8),put=Math.round(clamp((t-TYPE-.7)/.7)*8),word=put?to.slice(0,put):from.slice(0,8-cut);
+  const size=(name,on)=>`<span class="${on?'on':''}">${name}</span>`;
+  return `<div class="stage" style="opacity:${o}"><div class="zoom" style="left:300px;top:92px;transform:scale(1.25)"><div class="win" style="left:0;top:0;width:544px;height:478px"><header>Réglages</header>
+      <div style="padding:14px 20px"><div style="display:flex;gap:12px;align-items:center;margin-bottom:12px"><span class="chip" style="width:36px;height:36px">${icon(CLOCK)}</span><div><div style="font-size:18px;font-weight:600">Compte à rebours</div><div class="soft">Les jours qui restent avant une date.</div></div></div>
+      <div class="bench" style="height:178px"><div class="tile" style="left:${wide?103:181}px;top:14px;width:${wide?W(2):W(1)}px;height:150px">${countdown(wide?2:1,1,word||'&nbsp;')}</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:9px"><span class="soft">Aperçu · de 1×1 à 4×4</span><div class="seg">${size('1×1',!wide)}${size('2×1',wide)}${size('2×2')}${size('4×1')}${size('4×4')}</div></div>
+      <div style="font-size:15px;font-weight:600;margin:12px 0 8px">Réglages</div><div class="group" style="margin:0;padding:12px 16px"><div>Titre</div><div class="field" style="margin-top:6px;${t>=TYPE?'border-color:var(--coral)':''}">${word}${t>=TYPE&&t%1<.6?'<span style="color:var(--coral)">|</span>':''}</div></div></div></div></div>${hand(t)}</div>`;
+}
+// Each part has its transparency: the widgets go down to no background, the bar stays.
+function clear(t){
+  const o=fade(t,...CLEAR);if(o<=0)return'';
+  const [x]=pointer(t),pct=t<SLIDE?0:Math.round(clamp((x-646)/(1088-646))*100),none=pct===100;
+  const slider=(name,value)=>`<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span>${name}</span><span class="soft">${value===0?'Opaque':value===100?'Sans fond':value+' %'}</span></div><div class="slide"><i style="width:${value}%"></i><b style="left:${value}%"></b></div></div>`;
+  return `<div class="stage" style="opacity:${o}">
+    <div class="zoom" style="left:120px;top:190px;transform:scale(1.35)"><div class="tile" style="left:0;top:0;width:${W(2)}px;height:150px;background:none;box-shadow:none"><div class="bg" style="opacity:${1-pct/100}"></div><div class="over" style="height:100%;--i2:color-mix(in srgb,#f3eee6 ${pct}%,#a09a93);${none?'text-shadow:0 1px 3px #0009':''}">${countdown(2,1)}</div></div></div>
+    <div class="bar" style="left:24px;right:24px;top:84px;height:38px;font-size:15px"><div class="bg" style="opacity:.8"></div><b class="over" style="font-weight:600">Notes</b><span class="over">Fenêtre</span><span class="over grow"></span><span class="over">14:32</span></div>
+    <div class="zoom" style="left:600px;top:200px;transform:scale(1.3)"><div class="win" style="left:0;top:0;width:410px;height:322px"><header>Apparence</header><div class="group" style="margin:14px 18px"><div class="row"><span class="grow">Transparence</span><div class="seg"><span>Ensemble</span><span class="on">Séparément</span></div></div>
+      ${slider('Barre du haut',20)}${slider('Widgets',pct)}${slider('Dock',40)}</div></div></div>${hand(t)}</div>`;
+}
+// The gallery: a widget is seen on the desktop's picture before it is added.
+function gallery(t){
+  const o=fade(t,...GALLERY);if(o<=0)return'';
+  const other=t>=PICK,line=(d,name,on)=>`<div style="height:36px;padding:0 10px;border-radius:9px;display:flex;align-items:center;gap:10px;${on?'background:color-mix(in srgb,var(--coral) 20%,transparent)':''}">${icon(d,16)}${name}</div>`;
+  const music='<div style="display:flex;gap:12px;align-items:center;height:100%"><div style="width:96px;height:96px;border-radius:12px;background:linear-gradient(135deg,#e8b53a,#d6543d 60%,#5a2d6e)"></div><div><div style="font-size:16px;font-weight:600">Marée basse</div><div class="soft">Les Embruns</div></div></div>';
+  return `<div class="stage" style="opacity:${o}"><div class="zoom" style="left:190px;top:120px;transform:scale(1.25)"><div class="win" style="left:0;top:0;width:720px;height:424px;background:var(--c)">
+      <div style="position:absolute;left:0;top:0;bottom:0;width:200px;padding:14px 12px;background:#f3eee60a"><div style="font-size:15px;font-weight:600;margin-bottom:10px">Ajouter un widget</div><div class="field soft" style="margin-bottom:10px">Chercher</div>
+        ${line(CLOCK,'Compte à rebours',!other)}${line(NOTE,'Musique',other)}${line(WEB,'Réseau')}${line(DISK,'Disques')}</div>
+      <div style="position:absolute;left:200px;right:0;top:0;height:300px;background:linear-gradient(#0b1330,#3b3a75 60%,#b0627a 88%,#e79a72)"><div class="tile" style="left:111px;top:75px;width:${W(2)}px;height:150px">${other?music:countdown(2,1)}</div></div>
+      <div style="position:absolute;left:220px;right:20px;top:316px"><div style="font-size:16px;font-weight:600">${other?'Musique':'Compte à rebours'}</div><div class="soft">${other?'Pilote le lecteur en cours ; la pochette grandit avec la tuile.':'Les jours qui restent avant une date.'}</div></div>
+      <div style="position:absolute;left:220px;right:20px;bottom:16px;display:flex;justify-content:space-between;align-items:center"><div class="seg"><span>1×1</span><span class="on">2×1</span><span>2×2</span></div><span class="btn main">Ajouter</span></div></div></div>${hand(t)}</div>`;
+}
+// An installed widget with a program: Berth asks first, then it measures.
+function ask(t){
+  const o=fade(t,...ASK);if(o<=0)return'';
+  const allowed=t>=ALLOW+.3,open=Math.min(span(t,25.2,25.6),1-span(t,ALLOW+.1,ALLOW+.35));
+  const waits='<div class="cd"><div><b style="font-weight:600">Disques</b><div class="soft" style="margin-top:4px">Ce widget attend votre accord.</div></div><div><span class="btn">Autoriser…</span></div></div>';
+  return `<div class="stage" style="opacity:${o}"><div class="zoom" style="left:430px;top:240px;transform:scale(1.4)"><div class="tile" style="left:0;top:0;width:${W(2)}px;height:150px">${allowed?`<div style="margin-top:-12px">${disk('C:','212 Go libres sur 476 Go',55)}${disk('D:','1 204 Go libres sur 1 863 Go',35)}<div style="margin-top:12px"><span class="btn">Actualiser</span></div></div>`:waits}</div></div>
+    ${open>0?`<div style="position:absolute;inset:0;background:#0009;opacity:${open}"></div><div class="zoom" style="left:352px;top:${190+(1-open)*12}px;transform:scale(1.35);opacity:${open}"><div class="win" style="left:0;top:0;width:428px;height:262px;padding:20px;background:var(--c)"><div style="font-size:17px;font-weight:600;margin-bottom:12px">Autoriser « Disques » ?</div>
+      <div style="padding:10px 12px;border-radius:10px;background:#191612">Il lance un programme sur ce PC : <b>disque.ps1</b>. Ce programme peut faire tout ce que vous pouvez faire, comme lire vos fichiers ou aller sur Internet.</div>
+      <div style="margin-top:12px;color:var(--i2)">Berth n’a pas vérifié ce widget. N’acceptez que si vous faites confiance à son auteur.</div>
+      <div style="position:absolute;right:20px;bottom:16px;display:flex;gap:8px"><span class="btn" style="padding:7px 14px;font-size:13px">Pas maintenant</span><span class="btn main">Autoriser</span></div></div></div>`:''}${hand(t)}</div>`;
+}
+// The same widget in the top bar, with its own entry in the menu.
+function bar(t){
+  const o=fade(t,...BAR);if(o<=0)return'';
+  const here=span(t,32.1,32.6),open=Math.min(span(t,MENU+.1,MENU+.3),1-span(t,MEASURE+.15,MEASURE+.35)),free=t>=MEASURE+.9?'215':'212';
+  return `<div class="stage" style="opacity:${o}"><div class="zoom" style="left:40px;top:190px;transform:scale(1.5)">
+      <div class="bar" style="left:0;top:0;width:800px"><div class="bg"></div><span class="over" style="width:12px;height:12px;border-radius:3px;background:var(--coral)"></span><b class="over" style="font-weight:600">Notes</b><span class="over">Fenêtre</span><span class="over">Aide</span>
+        <span class="over grow"></span><span class="over" style="opacity:${here};display:flex;align-items:center;gap:6px;padding:2px 8px;border-radius:8px;background:color-mix(in srgb,var(--coral) ${open>0?16:0}%,transparent)"><span style="color:var(--i2)">${icon(DISK,16)}</span>C: ${free} Go<span>D: 1 204 Go</span></span><span class="over grow"></span><span class="over soft">jeu. 31 déc.</span><b class="over" style="font-weight:600">14:32</b></div>
+      ${open>0?`<div class="win" style="left:290px;top:40px;width:260px;height:222px;padding:8px;background:var(--c);opacity:${open}"><div style="display:flex;gap:10px;align-items:center;padding:4px 6px 2px"><span class="chip">${icon(DISK)}</span><div><b style="font-weight:600">Disques</b><div class="soft">La place libre</div></div></div><div class="rule"></div>
+        <div class="mi" style="${t>35.6?'background:var(--raise)':''}">Mesurer maintenant<span style="color:var(--i2)">${icon(AGAIN,14)}</span></div><div class="rule"></div><div class="mi">Réglages de Disques…</div><div class="mi">Modifier la barre…</div><div class="rule"></div><div class="mi bad">Retirer de la barre</div></div>`:''}</div>${hand(t)}</div>`;
+}
+const caption=t=>[[3.1,5.9,"Attrape le coin d'une tuile et tire."],[6.2,9.1,"Elle grandit case par case."],
+    [9.8,12.5,"Chaque widget a sa page, avec son aperçu."],[12.8,15.3,"Tu changes un réglage, tu vois le résultat."],
+    [15.9,20.1,"Règle la transparence partie par partie."],[20.7,24.3,"Dans la galerie, vois le widget avant de l'ajouter."],
+    [24.9,28.1,"Un widget peut lancer un programme, si tu l'autorises."],[28.6,31.1,"À chaque nouvelle version, Berth te redemande."],
+    [31.7,33.9,"Il a aussi sa place dans la barre du haut."],[34.5,38.1,"Et ses propres actions, d'un clic."]]
+  .map(([a,b,s])=>{const o=fade(t,a,b,.3);return o>0?`<div class="caption" style="opacity:${o}"><span>${s}</span></div>`:'';}).join('');
+
+function render(t){
+  let h=resize(t)+page(t)+clear(t)+gallery(t)+ask(t)+bar(t)+caption(t);
+  if(t<2.9)h+=`<div class="title" style="opacity:${fade(t,-.2,2.9,.5)};transform:translateY(${(1-span(t,0,.9))*12}px)"><small>Nouveau dans Berth 0.29.0</small><h1>Tes widgets,<br>à ta façon</h1><p>Leur taille, leur page, leur place.</p></div>`;
+  if(t>=BAR[1])h+=`<div class="title" style="opacity:${fade(t,BAR[1],DURATION+1,.5)}"><small>Berth 0.29.0</small><h1>À toi de jouer</h1><p>Commence par tirer le coin d’une tuile.</p></div>`;
+  document.getElementById('screen').innerHTML=h;
+}
+window.render=render;window.DURATION=DURATION;
+render(Number(new URLSearchParams(location.search).get('t')??6.6));
+</script>
+</body></html>
