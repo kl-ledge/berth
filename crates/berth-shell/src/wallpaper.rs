@@ -104,8 +104,9 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_screen_has_no_picture_and_a_real_one_fits() {
-        assert_eq!(wallpaper_png(r"\\?\DISPLAY#gone"), None);
+    fn the_picture_of_each_screen_fits() {
+        // An unknown screen is not tried: Windows answers it with the picture all screens
+        // share, when they share one.
         for monitor in crate::monitors() {
             // A plain colour gives none.
             if let Some(png) = wallpaper_png(&monitor.id) {
