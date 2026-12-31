@@ -164,9 +164,11 @@ function SettingRow({ widget, setting, value }: { widget: string; setting: Exter
         return <Range label={label} description={help} value={Number(value)} min={min} max={max} step={step} unit={unit} onCommit={set} />;
       }
       return <TypedRow widget={widget} setting={setting} value={value} />;
-    // Not drawn yet: a place and a line of the program.
+    // Not drawn yet: a place, a line of the program, a key and an account.
     case "place":
     case "info":
+    case "secret":
+    case "account":
       return null;
     default:
       return <TypedRow widget={widget} setting={setting} value={value} />;

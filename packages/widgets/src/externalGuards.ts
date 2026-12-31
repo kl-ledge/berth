@@ -2,7 +2,7 @@
 
 import { isNullableString, isRecord } from "./guardBasics";
 import { isTileSize } from "./sizes";
-import type { ExternalLive, ExternalSetting, ExternalWidget, Tone } from "./snapshot";
+import type { AccountField, ExternalLive, ExternalSetting, ExternalWidget, Tone } from "./snapshot";
 
 const isOption = (value: unknown) => isRecord(value) && typeof value.value === "string" && typeof value.label === "string";
 
@@ -26,6 +26,8 @@ const isProgram = (value: unknown) =>
   (value.state === "stopped" ? isString(value.message) : ["idle", "starting", "running", "waiting"].some((state) => state === value.state));
 
 const isSizeRange = (value: unknown) => isRecord(value) && isTileSize(value.min) && isTileSize(value.max);
+
+const ACCOUNT_FIELDS: unknown[] = ["email", "username", "password", "code"] satisfies AccountField[];
 
 function isSetting(value: unknown): value is ExternalSetting {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.label !== "string" || typeof value.menu !== "boolean") return false;
@@ -54,6 +56,10 @@ function isSetting(value: unknown): value is ExternalSetting {
       return value.default === null || value.default === "weather";
     case "info":
       return isString(value.from);
+    case "secret":
+      return isOptional(value.optional, "boolean");
+    case "account":
+      return Array.isArray(value.fields) && value.fields.length > 0 && value.fields.every((field) => ACCOUNT_FIELDS.includes(field));
     default:
       return false;
   }
@@ -102,6 +108,8 @@ export function isExternalLive(value: unknown): value is ExternalLive {
     isRecord(value.options) &&
     Object.values(value.options).every(isOptions) &&
     isRecord(value.info) &&
-    Object.values(value.info).every(isInfo)
+    Object.values(value.info).every(isInfo) &&
+    isRecord(value.accounts) &&
+    Object.values(value.accounts).every(isString)
   );
 }

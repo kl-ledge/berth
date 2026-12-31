@@ -42,6 +42,10 @@ pub struct Names {
     pub options: BTreeSet<String>,
     /// The lines: `from` of an `info`.
     pub info: BTreeSet<String>,
+    /// The settings that are a secret or an account.
+    pub secrets: BTreeSet<String>,
+    /// Those that are an account, whose secret the program may replace.
+    pub accounts: BTreeSet<String>,
 }
 
 impl Names {
@@ -49,12 +53,16 @@ impl Names {
     pub fn of(manifest: &Manifest) -> Self {
         let mut names = Self::default();
         for spec in &manifest.settings {
+            if spec.is_secret() {
+                names.secrets.insert(spec.id.clone());
+            }
             match &spec.kind {
                 SettingKind::Choice {
                     options_from: Some(name),
                     ..
                 } => names.options.insert(name.clone()),
                 SettingKind::Info { from } => names.info.insert(from.clone()),
+                SettingKind::Account { .. } => names.accounts.insert(spec.id.clone()),
                 _ => false,
             };
         }
@@ -69,6 +77,9 @@ pub struct LiveView {
     pub options: BTreeMap<String, Vec<ChoiceOption>>,
     /// The lines.
     pub info: BTreeMap<String, InfoLine>,
+    /// The name of each account signed in to, by its setting. Berth's own: the program does
+    /// not give it here.
+    pub accounts: BTreeMap<String, String>,
 }
 
 impl fmt::Debug for LiveView {
@@ -198,6 +209,7 @@ mod tests {
         live.know(Names {
             options: ["cars", "trips"].map(str::to_owned).into(),
             info: ["last"].map(str::to_owned).into(),
+            ..Names::default()
         });
         live
     }
@@ -319,17 +331,18 @@ mod tests {
     #[test]
     fn it_is_written_as_the_settings_read_it_and_never_logged() {
         let mut live = live();
-        live.options(lists(&[("cars", list(&["secret"]))]));
-        live.info(lines(&[("last", "secret")]));
+        live.options(lists(&[("cars", list(&["s3cret"]))]));
+        live.info(lines(&[("last", "s3cret")]));
         let view = live.changed().unwrap();
         assert_eq!(
             serde_json::to_value(&view).unwrap(),
             json!({
-                "options": { "cars": [{ "value": "secret", "label": "SECRET" }] },
-                "info": { "last": { "text": "secret", "tone": "normal" } }
+                "options": { "cars": [{ "value": "s3cret", "label": "S3CRET" }] },
+                "info": { "last": { "text": "s3cret", "tone": "normal" } },
+                "accounts": {}
             })
         );
-        assert!(!format!("{view:?}{live:?}").contains("secret"));
+        assert!(!format!("{view:?}{live:?}").contains("s3cret"));
     }
 
     #[test]

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::Manifest;
+use super::{Manifest, SettingKind, SettingSpec};
 
 /// What a widget asks to be allowed, and what the person agreed to.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -12,19 +12,28 @@ pub struct Access {
     /// The program it runs, as its manifest names it.
     pub program: Option<String>,
     /// The settings that give something away: `place:<id>`, `secret:<id>` and
-    /// `account:<id>:<fields>`.
+    /// `account:<id>:<fields>`, whatever the order of the fields.
     pub settings: BTreeSet<String>,
 }
 
 impl Access {
     /// What the widget asks; `None` when it needs no agreement.
     pub fn of(manifest: &Manifest) -> Option<Self> {
+        let given_away = |spec: &SettingSpec| match &spec.kind {
+            SettingKind::Place { .. } => Some(format!("place:{}", spec.id)),
+            SettingKind::Secret { .. } => Some(format!("secret:{}", spec.id)),
+            SettingKind::Account { fields } => {
+                let fields: BTreeSet<_> = fields.iter().map(|field| field.name()).collect();
+                let fields: Vec<_> = fields.into_iter().collect();
+                Some(format!("account:{}:{}", spec.id, fields.join(",")))
+            }
+            _ => None,
+        };
         // A view can leak its settings through the names it has Windows look up (ADR 0022), and
         // a place may be the person's home.
-        let places = manifest.settings.iter().filter(|spec| spec.is_place());
         let access = Self {
             program: manifest.program.as_ref().map(|p| p.path.clone()),
-            settings: places.map(|spec| format!("place:{}", spec.id)).collect(),
+            settings: manifest.settings.iter().filter_map(given_away).collect(),
         };
         (access != Self::default()).then_some(access)
     }

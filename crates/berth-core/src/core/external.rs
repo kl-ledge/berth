@@ -71,6 +71,9 @@ impl Core {
         let manifest = self.manifest(kind).ok_or(Refusal::BadKind)?;
         let spec = manifest.settings.iter().find(|spec| spec.id == setting);
         let spec = spec.ok_or(Refusal::BadValue)?;
+        if spec.is_secret() {
+            return Err(Refusal::BadValue);
+        }
         if value.is_null() && spec.can_be_unset() {
             if let Some(stored) = self.settings.external.get_mut(kind.as_str()) {
                 stored.remove(setting);
@@ -125,6 +128,22 @@ impl Core {
     /// Records the state of a widget's program and returns whether it changed.
     pub fn set_external_state(&mut self, kind: &WidgetKind, state: State) -> bool {
         self.external_states.insert(kind.clone(), state.clone()) != Some(state)
+    }
+
+    /// Records whether Windows keeps something for the secret or account `setting` of a
+    /// widget, and returns whether that changed.
+    pub fn set_external_filled(&mut self, kind: &WidgetKind, setting: &str, there: bool) -> bool {
+        let filled = self.external_filled.entry(kind.clone()).or_default();
+        if there {
+            filled.insert(setting.to_owned())
+        } else {
+            filled.remove(setting)
+        }
+    }
+
+    /// Records that Windows keeps nothing for a widget any more.
+    pub fn forget_external_filled(&mut self, kind: &WidgetKind) {
+        self.external_filled.remove(kind);
     }
 
     /// The installed widgets that have a program, in good order only.
@@ -184,7 +203,14 @@ impl Core {
     fn external_values(&self, id: &str, manifest: &Manifest) -> Values {
         let none = Values::new();
         let stored = self.settings.external.get(id).unwrap_or(&none);
-        effective(&manifest.settings, stored)
+        let mut values = effective(&manifest.settings, stored);
+        let mut filled = self.external_filled.iter();
+        let filled = filled.find(|(kind, _)| kind.as_str() == id);
+        for spec in manifest.settings.iter().filter(|spec| spec.is_secret()) {
+            let there = filled.is_some_and(|(_, ids)| ids.contains(&spec.id));
+            values.insert(spec.id.clone(), there.into());
+        }
+        values
     }
 
     /// Whether the widget may run as its folder is now: it is installed without error, and

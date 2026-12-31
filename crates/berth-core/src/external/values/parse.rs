@@ -1,12 +1,12 @@
 //! Reads the `settings` a manifest declares.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::{accept, ChoiceOption, PlaceDefault, SettingKind, SettingSpec, Values};
-use crate::external::ManifestError;
+use crate::external::{AccountField, ManifestError};
 
 /// Longest `help`, in characters.
 const MAX_HELP: usize = 200;
@@ -89,6 +89,8 @@ fn has_default(kind: &SettingKind) -> bool {
         kind,
         SettingKind::Place { .. }
             | SettingKind::Info { .. }
+            | SettingKind::Secret { .. }
+            | SettingKind::Account { .. }
             | SettingKind::Choice {
                 options_from: Some(_),
                 ..
@@ -105,6 +107,11 @@ fn parse_kind(entry: &Value) -> Result<SettingKind, Field> {
     }
     if kind != "choice" && entry.get("optionsFrom").is_some() {
         return Err("optionsFrom");
+    }
+    for (field, of) in [("optional", "secret"), ("fields", "account")] {
+        if kind != of {
+            absent(entry, field)?;
+        }
     }
     let default = entry.get("default").unwrap_or(&Value::Null);
     let text = || default.as_str().map(str::to_owned).ok_or("default");
@@ -143,8 +150,25 @@ fn parse_kind(entry: &Value) -> Result<SettingKind, Field> {
             let from = name(entry, "from")?;
             Ok(SettingKind::Info { from })
         }
+        "secret" => {
+            absent(entry, "default")?;
+            let optional = flag(entry, "optional")?;
+            Ok(SettingKind::Secret { optional })
+        }
+        "account" => {
+            absent(entry, "default")?;
+            let fields = entry.get("fields").and_then(parse_fields).ok_or("fields")?;
+            Ok(SettingKind::Account { fields })
+        }
         _ => Err("type"),
     }
+}
+
+/// Reads what an account asks: a field or more, each once.
+fn parse_fields(value: &Value) -> Option<Vec<AccountField>> {
+    let fields = Vec::<AccountField>::deserialize(value).ok()?;
+    let mut seen = BTreeSet::new();
+    (!fields.is_empty() && fields.iter().all(|field| seen.insert(*field))).then_some(fields)
 }
 
 fn parse_number(entry: &Value, default: f64) -> Result<SettingKind, Field> {
