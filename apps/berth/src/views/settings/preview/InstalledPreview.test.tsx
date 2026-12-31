@@ -20,6 +20,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 import { InstalledPreview, Previews } from "./InstalledPreview";
 
 const FAILED = "Ce widget a rencontré une erreur.";
+const TOOK = "Cet aperçu a voulu prendre le clavier.";
 const widget = fixture.external[0] as ExternalWidget;
 const other = { ...widget, id: "meteo", name: "Météo" };
 const broken = { ...widget, error: "widget.json : « name » manque." };
@@ -33,6 +34,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  Reflect.deleteProperty(document, "activeElement");
   root.removeAttribute("data-theme");
   vi.useRealTimers();
 });
@@ -202,7 +205,8 @@ test.each([
   expect(given.mock.contexts).toEqual([field]);
   expect(taken).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(field);
-  expect(screen.getByText(FAILED)).toBeTruthy();
+  expect(screen.getByText(TOOK)).toBeTruthy();
+  expect(screen.queryByText(FAILED)).toBeNull();
   life(frame, "answered");
   expect(frames()).toEqual([]);
   expect(stops()).toEqual([]);
@@ -221,6 +225,48 @@ test("a view that takes the focus when nothing had it gives it back to the page"
   expect(taken.mock.contexts).toEqual([frame]);
   expect(given).not.toHaveBeenCalled();
   vi.restoreAllMocks();
+  field.remove();
+});
+
+test("a view that takes the focus while new files wait for its answer is let go too, then replaced", () => {
+  const page = open();
+  page.go({ ...widget, revision: widget.revision + 1 });
+  steal(page.frame).tell();
+  expect(page.frame?.style.visibility).toBe("hidden");
+  expect(page.posted).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "failed" }), expect.anything());
+  life(page.frame, "answered");
+  expect(frames()).toHaveLength(1);
+  expect(frames()[0]).not.toBe(page.frame);
+  expect(stops()).toEqual([]);
+});
+
+test.each<readonly [string, (page: ReturnType<typeof open>) => void]>([
+  ["after a first theft", (page) => steal(page.frame).tell()],
+  ["once its page was left", (page) => page.go(null)],
+])("a view already let go that takes the focus has its process ended, without waiting for its answer: %s", async (_when, letGo) => {
+  const page = open();
+  letGo(page);
+  expect(stops()).toEqual([]);
+  vi.restoreAllMocks();
+  steal(page.frame).tell();
+  expect(stops()).toEqual([["external_stop_preview", { widget: widget.id }]]);
+  await settle();
+  expect(frames()).toEqual([]);
+});
+
+test("the focus is never given to another preview's frame", () => {
+  const field = document.body.appendChild(document.createElement("input"));
+  const page = open();
+  field.focus();
+  page.go(other);
+  const [old, next] = frames();
+  // The new preview's guard sees the old frame with the focus, then its own.
+  Object.defineProperty(document, "activeElement", { configurable: true, get: () => old });
+  act(() => vi.advanceTimersByTime(100));
+  say(next, { type: "hello" });
+  const { given, tell } = steal(next);
+  tell();
+  expect(given.mock.contexts).toEqual([field]);
   field.remove();
 });
 

@@ -23,6 +23,8 @@ import { useWindowShown } from "./useWindowShown";
 
 /** Said of a widget whose folder is in error, and of a view that failed or is stuck. */
 const FAILED = "Ce widget a rencontré une erreur.";
+/** Said of a view that took the focus. */
+const TOOK_FOCUS = "Cet aperçu a voulu prendre le clavier.";
 
 /** What a page asks to preview, in the element that keeps its place. */
 interface Shown {
@@ -101,8 +103,13 @@ function PreviewFrame({ shown, visible, layer, onGone }: PreviewFrameProps) {
   useLayoutEffect(() => {
     if ((phase === "failed" || phase === "checking") && !greeted.current) tell("answered");
   }, [phase]);
+  /** The attempt whose view took the focus last. */
+  const [thief, setThief] = useState<number | null>(null);
   // The guard gives the focus back, but a key may have reached the view: it is let go at once.
-  useFocusGuard(frame, () => tell("failed"));
+  useFocusGuard(frame, () => {
+    setThief(attempt);
+    tell("stole");
+  });
   const gone = phase === "ended" && slot === null;
   useEffect(() => {
     if (gone) onGone(widget.id);
@@ -190,7 +197,15 @@ function PreviewFrame({ shown, visible, layer, onGone }: PreviewFrameProps) {
         />
       )}
       {failed &&
-        createPortal(<ExternalMessage name={widget.name} text={FAILED} action="Recharger" onAction={() => !broken && tell("reload")} />, slot)}
+        createPortal(
+          <ExternalMessage
+            name={widget.name}
+            text={!broken && thief === attempt ? TOOK_FOCUS : FAILED}
+            action="Recharger"
+            onAction={() => !broken && tell("reload")}
+          />,
+          slot,
+        )}
     </>
   );
 }

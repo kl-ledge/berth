@@ -22,7 +22,8 @@ export function useFocusGuard(frame: RefObject<HTMLIFrameElement | null>, onStol
     const dropped = active === body && before.frame !== null && before.frame !== now;
     before.frame = now;
     if (!taken && !dropped) {
-      before.active = active;
+      // Never another preview's: that is the one place the focus must not go back to.
+      if (!active?.matches(".berth-xw-host")) before.active = active;
       return;
     }
     const { active: owner } = before;
