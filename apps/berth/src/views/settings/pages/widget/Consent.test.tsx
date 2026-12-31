@@ -125,7 +125,8 @@ test("a place is known to the widget, and can leave the PC even without a progra
 });
 
 test("a new version says which it is and what is kept, with the title for a screen reader", () => {
-  ask({ allowedBefore: true, version: "1.1.0\u202E" });
+  const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
+  ask({ allowedBefore: true, version: "1.1.0\u202E", settings: [key], values: { key: true } });
   const described = document.getElementById(screen.getByRole("dialog").getAttribute("aria-describedby") ?? "")?.textContent;
   expect(described).toContain("Nouvelle version : 1.1.0. Autoriser à nouveau ?");
   expect(described).toContain("Ses réglages, ses clés et ses comptes sont gardés.");
@@ -141,4 +142,13 @@ test("an account with a password says that the widget receives it", () => {
   cleanup();
   ask({ access: { program: "voiture.exe", version: null, settings: ["account:account:code"] }, settings: [{ ...account, fields: ["code"] }] });
   expect(screen.getByRole("dialog").textContent).not.toContain("mot de passe");
+});
+
+test("a widget without a program that was replaced asks for its place again, and speaks of no key", () => {
+  const settings = [{ ...game.settings[0], id: "ici", label: "Maison" } as ExternalSetting];
+  ask({ allowedBefore: true, replaced: true, program: null, access: { program: null, version: null, settings: ["place:ici"] }, settings });
+  const said = screen.getByRole("dialog").textContent;
+  expect(said).toContain("Ce widget a été remplacé. Autoriser à nouveau ? Ses réglages sont gardés.");
+  expect(said).toContain("Il connaît le lieu choisi (« Maison »).");
+  expect(said).not.toContain("programme sur ce PC");
 });

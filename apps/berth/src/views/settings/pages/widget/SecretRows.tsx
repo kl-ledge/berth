@@ -39,10 +39,11 @@ const NOT_ALLOWED = "Autorisez d’abord ce widget.";
 /**
  * One request at a time, and the French line of the one that failed. What was typed goes through
  * without being kept or logged.
- * @param kept - What the requests change. The control used goes away with it: the focus then goes to `next`, unless it changed by itself.
+ * @param kept - What the requests change. The control used may go away with it: the focus then goes to `next`, unless it changed by itself.
  * @param next - The control that takes its place.
+ * @param row - The row, which takes the focus when nothing takes that place.
  */
-function useRequest(kept: boolean, next: RefObject<HTMLElement | null>) {
+function useRequest(kept: boolean, next: RefObject<HTMLElement | null>, row: RefObject<HTMLElement | null>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const before = useRef(kept);
@@ -50,11 +51,12 @@ function useRequest(kept: boolean, next: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (before.current === kept) return;
     before.current = kept;
-    if (asked.current && document.activeElement === document.body) next.current?.focus();
+    if (asked.current && document.activeElement === document.body) (next.current ?? row.current)?.focus();
     asked.current = false;
-  }, [kept, next]);
-  const run = (request: () => Promise<void>, done?: () => void) => {
-    asked.current = true;
+  }, [kept, next, row]);
+  /** `stays`: the control used does not go away. */
+  const run = (request: () => Promise<void>, { stays = false, done }: { stays?: boolean; done?: () => void } = {}) => {
+    asked.current = !stays;
     setBusy(true);
     setError("");
     void request()
@@ -85,7 +87,8 @@ export function SecretRow(props: { widget: string; setting: Secret; kept: boolea
   const { widget, setting, kept, allowed } = props;
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
-  const { busy, error, run } = useRequest(kept, field);
+  const row = useRef<HTMLFormElement>(null);
+  const { busy, error, run } = useRequest(kept, field, row);
   const [renewed, setRenewed] = useState(false);
   const save = (event: FormEvent) => {
     event.preventDefault();
@@ -97,13 +100,16 @@ export function SecretRow(props: { widget: string; setting: Secret; kept: boolea
     if (value === "") return;
     input.value = "";
     setRenewed(false);
-    run(
-      () => intents.externalSecretSet(widget, setting.id, value),
-      () => setRenewed(kept),
-    );
+    run(() => intents.externalSecretSet(widget, setting.id, value), { stays: true, done: () => setRenewed(kept) });
   };
   return (
-    <form className="berth-row berth-city" autoComplete="off" onSubmit={save}>
+    <form
+      ref={row}
+      className="berth-row berth-city"
+      autoComplete="off"
+      onSubmit={save}
+      {...(!allowed && { role: "group", "aria-label": setting.label, tabIndex: -1 })}
+    >
       <div className="berth-city-head">
         <span>
           {allowed ? <label htmlFor={id}>{setting.label}</label> : setting.label}
@@ -158,7 +164,8 @@ export function AccountRow(props: { widget: string; setting: Account; signed: bo
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const first = useRef<HTMLElement>(null);
-  const { busy, error, setError, run } = useRequest(signed, first);
+  const row = useRef<HTMLDivElement>(null);
+  const { busy, error, setError, run } = useRequest(signed, first, row);
   const name = live?.accounts[setting.id];
   const label = (
     <div>
@@ -201,7 +208,7 @@ export function AccountRow(props: { widget: string; setting: Account; signed: bo
   }
   if (!allowed) {
     return (
-      <div className="berth-row berth-city" role="group" aria-labelledby={id}>
+      <div ref={row} tabIndex={-1} className="berth-row berth-city" role="group" aria-labelledby={id}>
         {label}
       </div>
     );

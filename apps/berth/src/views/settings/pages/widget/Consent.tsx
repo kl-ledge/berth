@@ -3,6 +3,7 @@ import { plainName } from "../../../../lib/plainName";
 import type { ExternalAccess, ExternalWidget } from "../../../../lib/snapshot";
 import { AskedAgain } from "../../../widget/AskedAgain";
 import { Dialog } from "../../controls/Dialog";
+import { keptLine } from "./kept";
 
 /** Props of {@link Consent}. */
 export interface ConsentProps {
@@ -64,7 +65,7 @@ export function Consent({ widget, onAllow, onRefuse, onClose }: ConsentProps) {
     >
       {widget.allowedBefore && (
         <p>
-          <AskedAgain widget={widget} /> Ses réglages, ses clés et ses comptes sont gardés.
+          <AskedAgain widget={widget} /> {keptLine(widget)}
         </p>
       )}
       <div className="berth-dlg-what">

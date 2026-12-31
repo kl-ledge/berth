@@ -1,5 +1,6 @@
 import type { ExternalWidget } from "../../../../lib/snapshot";
 import type { Installer } from "../useInstaller";
+import { keptLine } from "./kept";
 
 interface LineProps {
   label: string;
@@ -62,13 +63,7 @@ export function ProgramRows({ widget, installer }: { widget: ExternalWidget; ins
       {/* One line for both, so that its button keeps the focus when the answer changes. */}
       <Line {...line} busy={busy} />
       {!allowed && widget.allowedBefore && (
-        <Line
-          label="Accord d’avant"
-          text="Ses réglages, ses clés et ses comptes sont gardés."
-          action="Retirer l’accord"
-          busy={busy}
-          onAction={() => installer.forbid(widget)}
-        />
+        <Line label="Accord d’avant" text={keptLine(widget)} action="Retirer l’accord" busy={busy} onAction={() => installer.forbid(widget)} />
       )}
       {allowed && program !== null && (
         <Line
