@@ -29,7 +29,7 @@ impl Log {
         Self { path, second: None }
     }
 
-    /// Adds `line`, dated `date`, unless too many came in this second; how many were left out
+    /// Adds `line`, which the program wrote, dated `date`, unless too many came in this second; how many were left out
     /// is written with the next one.
     pub fn write(&mut self, line: &str, date: &str, now: Instant) {
         let (since, asked) = self.second.unwrap_or((now, 0));
@@ -40,10 +40,28 @@ impl Log {
             }
         } else {
             self.second = Some((now, 1));
-            if let Some(over @ 1..) = asked.checked_sub(MAX_PER_SECOND) {
-                self.append(&format!("{date} {over} lignes de trop, non écrites\n"));
-            }
+            self.tell_left_out(asked, date);
         }
+        self.add(line, date);
+    }
+
+    /// Adds a line of Berth's own, however many the program wrote, after how many of those
+    /// were left out.
+    pub fn note(&mut self, line: &str, date: &str) {
+        if let Some((since, asked)) = self.second {
+            self.tell_left_out(asked, date);
+            self.second = Some((since, asked.min(MAX_PER_SECOND)));
+        }
+        self.add(line, date);
+    }
+
+    fn tell_left_out(&self, asked: usize, date: &str) {
+        if let Some(over @ 1..) = asked.checked_sub(MAX_PER_SECOND) {
+            self.append(&format!("{date} {over} lignes de trop, non écrites\n"));
+        }
+    }
+
+    fn add(&self, line: &str, date: &str) {
         // A line stays one line, and holds no escape sequence of a terminal.
         let line: String = line
             .chars()

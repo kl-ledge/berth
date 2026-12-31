@@ -66,8 +66,13 @@ impl Talk {
         }
     }
 
-    /// Adds a line to the widget's log.
+    /// Adds a line of Berth's own to the widget's log.
     pub fn note(&self, line: &str) {
+        locked(&self.log).note(line, &local_date_time());
+    }
+
+    /// Adds a line that the program caused, unless it causes too many.
+    fn log(&self, line: &str) {
         locked(&self.log).write(line, &local_date_time(), Instant::now());
     }
 
@@ -76,7 +81,7 @@ impl Talk {
         let message = match line {
             Line::Message(message) => message,
             Line::Bad { bytes } => {
-                self.note(&format!("ligne non comprise ({bytes} octets)"));
+                self.log(&format!("ligne non comprise ({bytes} octets)"));
                 return;
             }
         };
@@ -245,9 +250,9 @@ fn launch(job: &Job) -> Result<(Running, Started), Failed> {
         thread::spawn(move || {
             let mut reader = TextLines::default();
             read(pipes.errors, |bytes| {
-                reader.push(bytes).iter().for_each(|l| errors.note(l));
+                reader.push(bytes).iter().for_each(|l| errors.log(l));
             });
-            reader.rest().iter().for_each(|l| errors.note(l));
+            reader.rest().iter().for_each(|l| errors.log(l));
         }),
     ];
     let started = Started {
