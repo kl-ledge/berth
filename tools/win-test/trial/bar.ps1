@@ -84,10 +84,11 @@ function Reload-Hostile($word) {
 }
 
 # Types in the search of the settings while the hidden view asks for the focus without end: neither the
-# keys nor the window in front may change hands. The view's calls are counted, or this proves nothing.
+# keys nor the window in front may change hands. The view must ask while the keys come, or this proves nothing.
 function Type-Against-Bar {
   $view = View-Of hostile; $before = [string](Eval $settings "$search.value"); Click-Search
   [void](Eval $view 'globalThis.asked = 0; const real = window.focus.bind(window); window.focus = () => { asked += 1; real(); }; hostile.grab(); 0')
+  $acted = Eval $view 'navigator.userActivation.hasBeenActive'; Start-Sleep -Milliseconds 300; $first = [int](Eval $view 'asked')
   $front = 0; $steps = 0
   foreach ($round in 1, 2) {
     foreach ($key in 0x41, 0x42, 0x43) {
@@ -95,9 +96,8 @@ function Type-Against-Bar {
       if ([W]::GetForegroundWindow() -eq (Handle-Of (Settings-Window))) { $front++ }
     }
   }
-  $held = [string](Eval $settings "$search.value"); $heard = [string](Eval $view "hostile.focus.keys.join('')"); $asked = [int](Eval $view 'asked'); Shot '7-focus'
-  Check 'bar-focus' ($held -ceq "${before}abcabc" -and $heard -eq '' -and $front -eq $steps) "the field held '$before', then '$held'; the view heard '$heard', believes it had the focus: $(Eval $view 'hostile.focus.had'); the settings were in front $front of $steps times"
-  Check 'control-bar-focus' ($asked -ge 3) "the view asked $asked times"
+  $held = [string](Eval $settings "$search.value"); $heard = [string](Eval $view "hostile.focus.keys.join('')"); $asked = [int](Eval $view 'asked') - $first
+  [pscustomobject]@{ Good = $held -ceq "${before}abcabc" -and $heard -eq '' -and $front -eq $steps; Asked = $asked; Acted = $acted; Said = "the field held '$before', then '$held'; the view heard '$heard', believes it had the focus: $(Eval $view 'hostile.focus.had'); the settings were in front $front of $steps times; it asked $asked times meanwhile, had a gesture: $acted" }
 }
 
 # --- without a tile
@@ -109,7 +109,12 @@ function Phase-Bar {
   $rtc = Eval (View-Of calm) 'typeof window.RTCPeerConnection'; $own = Eval $hostPage 'typeof window.RTCPeerConnection'
   Check 'bar-no-webrtc' ($rtc -eq 'undefined') "in the view: $rtc"
   Check 'control-bar-webrtc' ($own -eq 'function') "in the page around: $own"
-  Type-Against-Bar
+  $typed = Type-Against-Bar; Shot '7-focus'; Check 'bar-focus' $typed.Good $typed.Said
+  # (a timer of a hidden page may go down to one a second)
+  Check 'control-bar-focus' ($typed.Asked -ge 2 -and -not $typed.Acted) "it asked $($typed.Asked) times while the keys came, had a gesture: $($typed.Acted)"
+  # With a gesture, which nobody can make in a window never shown: told, not judged.
+  $env:CDP_GESTURE = '1'; try { $typed = Type-Against-Bar } finally { $env:CDP_GESTURE = $null }
+  Note "the same after a gesture in the hidden view: holds $($typed.Good), $($typed.Said)"; Shot '7-focus-gesture'
 
   # Its `bar` never returns. Each freeze lasts 5 s: one per thing read meanwhile.
   $lines = (Log-Lines 'hostile is stuck in the bar').Count; $freeze = { Set-Word hostile 'fige' }; $frozen = @()
@@ -157,9 +162,12 @@ function Phase-Bar {
   $new = @($seen.Keys | Where-Object { $_ -match '^flot ' }); Note "forged lines shown: $(@($seen.Keys | Where-Object { $_ -match '^force ' }) -join ', ')"
   Check 'control-bar-flood' ($new.Count -ge 3) "different lines seen in 20 s: $($new.Count)"
   Check 'bar-flood-memory' ($most - $rest -le 50 -and $mostViews - $views -le 500) "Berth: at rest $rest MiB, at most $most MiB; its pages: from $views to $mostViews MiB"
+  # Its last line stays when a flood ends: it must say another one.
+  $flood = { $line = Line-Of 'Hostile'; if ($line -match '^flot ' -and $line -ne $first) { $script:flot = $line; $true } else { $false } }
+  $first = ''; $script:flot = ''; [void](Wait-Until $flood 5); $first = $flot
   Set-Word calm 'quatre'; $other = Says 'Calme' 'Calme quatre' 10; $menu = Opens '^Calme' 'Retirer de la barre'; Close-Panel
-  $floods = (Line-Of 'Hostile') -match '^(flot|force) '; Set-Word calm 'deux'; [void](Says 'Calme' 'Calme deux' 10)
-  Check 'bar-flood-answers' ($slowest -lt 3 -and $other -and $menu -and $floods) "the slowest answer of the bar took $([math]::Round($slowest, 1)) s; a new line of the other widget: $other; its menu: $menu; the flood went on: $floods"
+  $floods = $first -ne '' -and (Wait-Until $flood 5); Set-Word calm 'deux'; [void](Says 'Calme' 'Calme deux' 10)
+  Check 'bar-flood-answers' ($slowest -lt 3 -and $other -and $menu -and $floods) "the slowest answer of the bar took $([math]::Round($slowest, 1)) s; a new line of the other widget: $other; its menu: $menu; the flood went on: $floods, from '$first' to '$flot'"
   Check 'bar-flood-log' ((New-Lines $logged).Count -le 25) "$((New-Lines $logged).Count) lines in the log"
   Set-Word hostile 'trois'; Check 'bar-flood-over' (Says 'Hostile' 'Hostile trois' 30) "$(State-Of hostile): $(Line-Of 'Hostile')"
 
