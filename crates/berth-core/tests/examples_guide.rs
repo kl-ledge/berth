@@ -77,3 +77,10 @@ fn the_line_of_the_countdown_is_read() {
     assert_eq!(line.parts.len(), 2);
     assert_eq!(line.title.as_deref(), Some("Vacances : samedi 13 février"));
 }
+
+#[test]
+fn the_widget_of_the_bar_s_acceptance_list_is_accepted() {
+    let manifest = include_str!("../../../docs/recette/essai-barre/widget.json");
+    let read = parse_packed(manifest.as_bytes()).unwrap_or_else(|line| panic!("{line}"));
+    assert!(read.bar.is_some());
+}

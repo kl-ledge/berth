@@ -1,0 +1,28 @@
+{
+  "format": 5,
+  "id": "essai-barre",
+  "name": "Essai de la barre",
+  "description": "Donne à la barre la ligne choisie, pour la recette.",
+  "version": "1.0.0",
+  "author": "Berth",
+  "icon": "M4 12h16M12 4v16",
+  "sizes": { "min": "1x1", "max": "2x2" },
+  "bar": { "hint": "La ligne choisie" },
+  "settings": [
+    {
+      "id": "cas",
+      "label": "Ligne à montrer",
+      "type": "choice",
+      "default": "courte",
+      "options": [
+        { "value": "courte", "label": "Courte" },
+        { "value": "longue", "label": "Longue" },
+        { "value": "clignote", "label": "Clignote chaque minute" },
+        { "value": "rien", "label": "Rien à dire" },
+        { "value": "refusee", "label": "Refusée" },
+        { "value": "erreur", "label": "Erreur" },
+        { "value": "figee", "label": "Figée" }
+      ]
+    }
+  ]
+}
