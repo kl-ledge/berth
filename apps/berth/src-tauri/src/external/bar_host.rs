@@ -64,6 +64,7 @@ fn create(app: &AppHandle, number: u32) -> tauri::Result<()> {
     let url = WebviewUrl::App("index.html?view=bar-host".into());
     let window = WebviewWindowBuilder::new(app, LABEL, url)
         .general_autofill_enabled(false)
+        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
         .title("Berth")
         .owner(&owner)?
         .decorations(false)

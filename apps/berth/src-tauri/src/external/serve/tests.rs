@@ -296,4 +296,4 @@ fn every_window_that_shows_a_view_takes_webrtc_away() {
 }
 
 /// The windows that frame the view of an installed widget.
-const SHOWS_VIEWS: [&str; 2] = ["windows.rs", "windows/settings.rs"];
+const SHOWS_VIEWS: [&str; 3] = ["external/bar_host.rs", "windows.rs", "windows/settings.rs"];

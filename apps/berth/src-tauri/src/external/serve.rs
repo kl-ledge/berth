@@ -19,7 +19,7 @@ pub const SCHEME: &str = "berth-widget";
 
 /// Takes WebRTC away from every frame below a window's own page, before any script of theirs: no
 /// policy covers it, and it reaches the network from a sandboxed frame. For the windows that show
-/// a view, a tile's and the settings.
+/// a view: a tile's, the settings and the bar's hidden one.
 pub const NO_WEBRTC: &str = r#"if (window !== window.top) {
   for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) {
     Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });
