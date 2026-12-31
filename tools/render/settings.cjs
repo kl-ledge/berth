@@ -40,7 +40,7 @@ const installed = (id, name, description, changes = {}) => ({
   version: "1.0.0",
   author: "Camille",
   icon: null,
-  sizes: ["small", "wide"],
+  sizes: ["1x1", "2x1"],
   settings: [],
   values: {},
   error: null,

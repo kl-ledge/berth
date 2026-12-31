@@ -1,6 +1,7 @@
 import { BarWindow } from "./views/bar/BarWindow";
 import { DockWindow } from "./views/dock/DockWindow";
 import { GalleryWindow } from "./views/gallery/GalleryWindow";
+import { GripWindow } from "./views/grip/GripWindow";
 import { MenuWindow } from "./views/menu/MenuWindow";
 import { openingFromParams } from "./views/panel/opening";
 import { PanelWindow } from "./views/panel/PanelWindow";
@@ -44,6 +45,9 @@ export function App() {
   }
   if (params.get("view") === "pill") {
     return <SizePillWindow id={Number(params.get("id"))} count={Number(params.get("count")) || 0} />;
+  }
+  if (params.get("view") === "grip") {
+    return <GripWindow id={Number(params.get("id"))} count={Number(params.get("count")) || 0} />;
   }
   if (params.get("view") === "preview") {
     return <PreviewWindow />;

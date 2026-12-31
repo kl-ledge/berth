@@ -12,6 +12,11 @@ test("isSnapshot rejects a tile with an unknown size", () => {
   expect(isSnapshot(bad)).toBe(false);
 });
 
+test("isSnapshot rejects a tile with an old size name", () => {
+  const bad = { ...fixture, tiles: [{ ...fixture.tiles[0], size: "wide" }] };
+  expect(isSnapshot(bad)).toBe(false);
+});
+
 test("isSnapshot rejects non-objects and missing parts", () => {
   expect(isSnapshot(null)).toBe(false);
   expect(isSnapshot({ ...fixture, settings: undefined })).toBe(false);

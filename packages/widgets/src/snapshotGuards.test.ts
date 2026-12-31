@@ -8,6 +8,23 @@ test("a tile of a kind the registry does not know still passes the check", () =>
   expect(isSnapshot(snap)).toBe(true);
 });
 
+test("a tile needs its sizes in cells and whether it can be resized", () => {
+  const good = { id: 1, kind: "clock", size: "1x4", sizes: ["1x1", "1x4"], canGrow: ["1x1"], resizable: true };
+  const check = (tile: object) => isSnapshot({ ...fixture, external: [], tiles: [tile] });
+  expect(check(good)).toBe(true);
+  for (const over of [
+    { size: "wide" },
+    { size: "9x1" },
+    { sizes: undefined },
+    { sizes: ["small"] },
+    { canGrow: ["wide"] },
+    { resizable: undefined },
+    { resizable: "yes" },
+  ]) {
+    expect(check({ ...good, ...over })).toBe(false);
+  }
+});
+
 test("widgets must be an object; what it holds is each widget's business", () => {
   expect(isSnapshot({ ...fixture, widgets: { system: { cpu: "x" } } })).toBe(true);
   expect(isSnapshot({ ...fixture, widgets: null })).toBe(false);

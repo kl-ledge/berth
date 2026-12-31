@@ -20,8 +20,16 @@ function snapshotWith(settings: Partial<SettingsView> = {}, changes: Partial<Sna
   return { ...base, ...changes, settings: { ...base.settings, ...settings } };
 }
 
-/** A tile of `kind`, id 7, small, with room to grow to 2×1 only unless `changes` say otherwise. */
-const tileOf = (kind: string, changes: Partial<TileView> = {}): TileView => ({ id: 7, kind, size: "small", canGrow: ["small", "wide"], ...changes });
+/** A tile of `kind`, id 7, 1×1 of the three usual sizes, with room to grow to 2×1 only unless `changes` say otherwise. */
+const tileOf = (kind: string, changes: Partial<TileView> = {}): TileView => ({
+  id: 7,
+  kind,
+  size: "1x1",
+  sizes: ["1x1", "2x1", "2x2"],
+  canGrow: ["1x1", "2x1"],
+  resizable: true,
+  ...changes,
+});
 
 /** Draws the menu of `tile` over `snapshot`. */
 const draw = (tile: TileView, snapshot: Snapshot = snapshotWith()) => render(<ContextMenu tile={tile} snapshot={snapshot} />);
@@ -44,7 +52,7 @@ test("the header shows the widget's icon, name and source line", () => {
 });
 
 test("the sizes read 1×1, 2×1, 2×2 and the current one is checked", () => {
-  draw(tileOf("clock", { size: "wide" }));
+  draw(tileOf("clock", { size: "2x1" }));
   const sizes = within(screen.getByRole("group", { name: "Taille" })).getAllByRole("menuitemradio");
   expect(sizes.map((size) => size.textContent)).toEqual(["1×1", "2×1", "2×2"]);
   expect(sizes.map((size) => size.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
@@ -61,15 +69,15 @@ test("a size without room is disabled and says « Pas de place sur cet écran »
   expect(sent()).toEqual([]);
 });
 
-test("only the declared sizes are offered", () => {
-  draw(tileOf("system", { canGrow: ["small", "wide", "large"] }));
-  expect(screen.getAllByRole("menuitemradio").map((size) => size.textContent)).toEqual(["1×1", "2×1"]);
+test("the tile's sizes are offered in the order the core gives them", () => {
+  draw(tileOf("system", { sizes: ["2x4", "1x1", "1x4"] }));
+  expect(screen.getAllByRole("menuitemradio").map((size) => size.textContent)).toEqual(["2×4", "1×1", "1×4"]);
 });
 
 test("choosing a size sends widget_resize, then closes", () => {
   draw(tileOf("clock"));
   fireEvent.click(screen.getByRole("menuitemradio", { name: "2×1" }));
-  expect(invoke.mock.calls).toEqual([["widget_resize", { id: 7, size: "wide" }], ["close_menu"]]);
+  expect(invoke.mock.calls).toEqual([["widget_resize", { id: 7, size: "2x1" }], ["close_menu"]]);
 });
 
 test("choosing the current size only closes", () => {
@@ -247,7 +255,7 @@ test("no « Quitter Berth » and no « Réglages… »", () => {
 });
 
 test("↑ ↓ walk the rows, ← → stay inside a segment, Escape closes", () => {
-  draw(tileOf("lol", { canGrow: ["small", "wide", "large"] }));
+  draw(tileOf("lol", { canGrow: ["1x1", "2x1", "2x2"] }));
   const small = screen.getByRole("menuitemradio", { name: "1×1" });
   expect(document.activeElement).toBe(small);
   fireEvent.keyDown(small, { key: "ArrowDown" });
@@ -282,16 +290,27 @@ test("Enter in the segment chooses the focused size", () => {
 });
 
 test("an unknown kind shows its kind and only its current size", () => {
-  draw(tileOf("notes", { size: "wide", canGrow: ["small", "wide", "large"] }));
+  draw(tileOf("notes", { size: "2x1", sizes: ["2x1"], canGrow: ["2x1"], resizable: false }));
   expect(screen.getByText("notes")).toBeTruthy();
   expect(screen.getByText("Widget indisponible")).toBeTruthy();
   expect(screen.getAllByRole("menuitemradio").map((size) => size.textContent)).toEqual(["2×1"]);
 });
 
-test("a tile stored at an undeclared size keeps one reachable segment stop", () => {
-  draw(tileOf("system", { size: "large", canGrow: ["small", "wide", "large"] }));
-  const stops = screen.getAllByRole("menuitemradio").filter((size) => size.tabIndex === 0);
-  expect(stops.map((size) => size.textContent)).toEqual(["2×1"]);
+test("a tile at a size it is not offered checks none and keeps its focus stop on the first", () => {
+  draw(tileOf("countdown", { size: "3x3" }));
+  const sizes = within(screen.getByRole("group", { name: "Taille" })).getAllByRole("menuitemradio");
+  expect(sizes.map((size) => size.getAttribute("aria-checked"))).toEqual(["false", "false", "false"]);
+  expect(sizes.filter((size) => size.tabIndex === 0).map((size) => size.textContent)).toEqual(["1×1"]);
+});
+
+test("when the focus stop's size is no longer offered, the first one takes it", () => {
+  const tile = tileOf("countdown", { size: "2x2" });
+  const { rerender } = draw(tile);
+  rerender(<ContextMenu tile={{ ...tile, size: "1x1", sizes: ["1x1", "2x1"] }} snapshot={snapshotWith()} />);
+  const stops = within(screen.getByRole("group", { name: "Taille" }))
+    .getAllByRole("menuitemradio")
+    .filter((size) => size.tabIndex === 0);
+  expect(stops.map((size) => size.textContent)).toEqual(["1×1"]);
 });
 
 /** The body of the first rule whose selector is exactly `selector`. */
@@ -312,6 +331,11 @@ test("the card, the own section and the danger row wear the mockup's styles", ()
   expect(menuCss).not.toContain("272px");
   // Lot D draws the header in the bar's panel: it is never scoped to the tile menu.
   expect(menuCss).not.toMatch(/\.berth-tile-menu[^{]*\.berth-menu-head/);
+});
+
+test("six sizes fit the card: their buttons drop the padding the settings' segments have", () => {
+  // `.berth-seg button` of controls.css is in the same bundle, loaded later: only a stronger selector wins.
+  expect(rule(".berth-menu .berth-seg-size button")).toMatch(/padding:\s*0;/);
 });
 
 /** The fixture whose countdown offers its unit in the menu, set to weeks. */
@@ -335,12 +359,6 @@ test("an external widget's choice is in its menu, checked on its value, and sets
   ]);
   fireEvent.click(screen.getByRole("menuitemradio", { name: "Jours" }));
   expect(invoke.mock.calls).toEqual([["external_set", { widget: "countdown", key: "unit", value: "days" }]]);
-});
-
-test("an external widget offers the sizes it declares", () => {
-  draw(tileOf("countdown", { canGrow: ["small", "wide", "large"] }));
-  const sizes = within(screen.getByRole("group", { name: "Taille" })).getAllByRole("menuitemradio");
-  expect(sizes.map((size) => size.textContent)).toEqual(["1×1", "2×1"]);
 });
 
 test("an external widget with settings opens them from its tile menu", async () => {

@@ -1,11 +1,12 @@
 {
+  "format": 2,
   "id": "compte-a-rebours",
   "name": "Compte à rebours",
   "description": "Les jours qui restent avant une date.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Camille",
   "icon": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
-  "sizes": ["small", "wide", "large"],
+  "sizes": { "min": "1x1", "max": "4x4" },
   "settings": [
     { "id": "titre", "label": "Titre", "type": "text", "default": "Vacances" },
     { "id": "date", "label": "Date", "type": "date", "default": "2027-02-13" }

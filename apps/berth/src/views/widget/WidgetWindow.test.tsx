@@ -182,18 +182,18 @@ test("locked: Retirer is aria-disabled and does nothing", async () => {
 });
 
 test("a tile larger than the declared sizes renders at the largest declared one", async () => {
-  snapshot = withTile({ kind: "system", size: "large" });
+  snapshot = withTile({ kind: "system", size: "2x2" });
   render(<WidgetWindow id={1} />);
   await waitFor(() => expect(systemComponent).toHaveBeenCalled());
   expect(systemComponent.mock.calls[0]?.[0].size).toBe("wide");
 });
 
-test("the unavailable tile keeps the stored size", async () => {
-  snapshot = withTile({ kind: "notes", size: "wide" });
+test("the unavailable tile takes the exact tile size", async () => {
+  snapshot = withTile({ kind: "notes", size: "1x4" });
   const { container } = render(<WidgetWindow id={1} />);
   await screen.findByText("Widget indisponible");
   const tile = container.querySelector(".berth-tile") as HTMLElement;
-  expect([tile.style.width, tile.style.height]).toEqual(["298px", "150px"]);
+  expect([tile.style.width, tile.style.height]).toEqual(["142px", "642px"]);
 });
 
 test("send reaches the widget source with the tile's kind and id", async () => {
@@ -344,24 +344,24 @@ test("a removed tile keeps its card for its exit when the snapshot no longer has
   expect((container.firstElementChild as HTMLElement).hasAttribute("data-leaving")).toBe(true);
 });
 
-test("an installed widget is drawn in its frame, at a size it declares", async () => {
-  snapshot = withTile({ kind: "countdown", size: "large" });
+test("an installed widget is drawn in its frame, at the exact tile size", async () => {
+  snapshot = withTile({ kind: "countdown", size: "4x2" });
   const { container } = render(<WidgetWindow id={1} />);
   await waitFor(() => expect(container.querySelector("iframe")).not.toBeNull());
   expect(container.querySelector("iframe")?.getAttribute("src")).toBe("http://berth-widget.countdown-widget.localhost/");
   const tile = container.querySelector(".berth-tile") as HTMLElement;
-  expect([tile.style.width, tile.style.height]).toEqual(["298px", "150px"]);
+  expect([tile.style.width, tile.style.height]).toEqual(["610px", "314px"]);
 });
 
-test("an installed widget that no longer has the tile's size still fits its card in the window", async () => {
-  snapshot = { ...withTile({ kind: "countdown", size: "small" }), external: [{ ...fixture.external[0], sizes: ["large"] }] };
+test("the failure card of an installed widget takes the exact tile size", async () => {
+  snapshot = withTile({ kind: "countdown", size: "1x4" });
   const { container } = render(<WidgetWindow id={1} />);
   await waitFor(() => expect(container.querySelector("iframe")).not.toBeNull());
   const source = container.querySelector("iframe")?.contentWindow ?? null;
   act(() => void window.dispatchEvent(new MessageEvent("message", { data: { type: "failed" }, source })));
   expect(screen.getByRole("button", { name: "Recharger" })).toBeTruthy();
   const tile = container.querySelector(".berth-tile") as HTMLElement;
-  expect([tile.style.width, tile.style.height]).toEqual(["142px", "150px"]);
+  expect([tile.style.width, tile.style.height]).toEqual(["142px", "642px"]);
 });
 
 test("a widget whose folder is in error shows the error card with its folder's name", async () => {
