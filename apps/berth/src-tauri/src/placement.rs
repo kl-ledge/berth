@@ -24,7 +24,7 @@ mod front;
 mod ghost;
 mod glide;
 mod keys;
-mod preview;
+pub mod preview;
 mod win_arrows;
 mod win_hook;
 mod zones;

@@ -37,6 +37,8 @@ pub struct FrameStyle {
     pub radius_px: i32,
     /// Alpha of the fill inside the stroke, 0 to 255.
     pub fill_alpha: u8,
+    /// The stroke in dashes and nothing inside: a place that cannot be taken.
+    pub dashed: bool,
 }
 
 impl FrameStyle {
@@ -49,7 +51,13 @@ impl FrameStyle {
             stroke_px: ((FRAME_STROKE_PX * dpi_scale).round() as i32).max(1),
             radius_px: (FRAME_RADIUS_PX * dpi_scale).round() as i32,
             fill_alpha: (f64::from(FRAME_FILL_PCT) * 255.0 / 100.0).round() as u8,
+            dashed: false,
         }
+    }
+
+    /// This style with its stroke in dashes, unfilled, when `dashed`.
+    pub fn dashed(self, dashed: bool) -> FrameStyle {
+        FrameStyle { dashed, ..self }
     }
 }
 
@@ -160,6 +168,7 @@ mod tests {
         assert!(needs_pixels(last, (41, 30), style, true), "resized");
         let other = FrameStyle::at_scale([0x3d, 0x54, 0xd6], 1.0);
         assert!(needs_pixels(last, (40, 30), other, true), "restyled");
+        assert!(needs_pixels(last, (40, 30), style.dashed(true), true));
     }
 
     #[test]

@@ -7,7 +7,7 @@
 //!
 //! Here: the snapshot, the settings window, the « Quoi de neuf » window, start with
 //! Windows, quitting, and looking for and installing Berth's own update. The tiles are
-//! in [`widgets`], the context menus in [`menu`], the widget gallery in [`gallery`], the size pill in [`pill`], the bar in [`bar`], its panel window in [`panel`], the control center in
+//! in [`widgets`], the context menus in [`menu`], the widget gallery in [`gallery`], the size pill in [`pill`], the resize handle in [`grip`], the bar in [`bar`], its panel window in [`panel`], the control center in
 //! [`control`], the status bubble in [`status_tip`], the dock in [`dock`], its window previews
 //! in [`preview`], the file manager
 //! in [`files`], the notification area and the active application in [`tray`], the session
@@ -25,6 +25,7 @@ pub mod dock;
 pub mod external;
 pub mod files;
 pub mod gallery;
+pub mod grip;
 pub mod links;
 pub mod lol;
 pub mod menu;

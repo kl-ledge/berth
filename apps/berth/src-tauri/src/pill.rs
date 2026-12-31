@@ -14,6 +14,9 @@
 //! is put on the tile's bottom edge ([`place::pill_rect`]). The pill follows a gliding tile
 //! ([`follow`]), goes with a removed one ([`forget_tile`]), and is dismissed by a grab, the
 //! tile menu and the lock ([`dismiss`]); it does not show while a tile menu is open.
+//!
+//! The resize handle ([`crate::grip`]) comes and goes with the pill, on the same [`Hover`],
+//! for a tile that can be resized; the pill makes room for it.
 
 mod hover;
 mod place;
@@ -29,7 +32,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::menu::CardSize;
-use crate::{log, windows};
+use crate::{grip, log, windows};
 use hover::{Act, Hover};
 pub use window::LABEL;
 
@@ -54,6 +57,8 @@ struct Pill {
     count: u32,
     /// The card the view measured, and the opening it measured it for.
     card: Option<(u32, CardSize)>,
+    /// The opening whose handle is shown.
+    grip: Option<u32>,
     /// The timer thread's mailbox, once started.
     timer: Option<Sender<u64>>,
 }
@@ -92,6 +97,11 @@ fn tile_report(hover: &mut Hover, open: bool, id: InstanceId, over: bool, now_ms
 /// The pointer entered (`over`) or left the pill. Any thread.
 pub fn pill_pointer(app: &AppHandle, over: bool) {
     record(app, |hover, now| hover.pill(over, now));
+}
+
+/// The pointer entered (`over`) or left the resize handle. Any thread.
+pub fn grip_pointer(app: &AppHandle, over: bool) {
+    record(app, |hover, now| hover.grip(over, now));
 }
 
 /// Records a report at the current time, then re-arms the timer.
@@ -155,12 +165,12 @@ fn start_timer(app: &AppHandle) -> Option<Sender<u64>> {
 }
 
 /// Acts on the deadline passed: shows the pill of a tile rested on (creating the window
-/// the first time, else telling the view), or hides it. A locked layout or an open tile
-/// menu spends the entry instead. The core's lock is released before any window call.
+/// the first time, else telling the view), or hides it. A locked layout, an open tile
+/// menu or a corner being dragged spends the entry instead. The core's lock is released before any window call.
 /// Main thread only.
 fn tick(app: &AppHandle) {
     let locked = app.state::<crate::app::Shared>().lock().settings().locked;
-    let held = locked || crate::menu::on_tile(app);
+    let held = locked || crate::menu::on_tile(app) || grip::dragging(app);
     let (act, count) = {
         let state = app.state::<PillState>();
         let mut pill = state.pill();
@@ -178,8 +188,12 @@ fn tick(app: &AppHandle) {
     }
 }
 
-/// Has the view draw tile `id` for opening `count`; it then asks to be shown ([`show`]).
+/// Has the views draw tile `id` for opening `count`, the handle's only when the tile can
+/// be resized; each then asks to be shown ([`show`], [`show_grip`]).
 fn open(app: &AppHandle, id: InstanceId, count: u32) {
+    if spot(app, id).is_some_and(|s| s.grip.is_some()) {
+        grip::open(app, id, count);
+    }
     if app.get_webview_window(LABEL).is_some() {
         if let Err(e) = app.emit_to(LABEL, PILL_EVENT, PillOpening { id, count }) {
             log::line(&format!("size pill: {e}"));
@@ -189,8 +203,10 @@ fn open(app: &AppHandle, id: InstanceId, count: u32) {
     }
 }
 
-/// Hides the pill window, if it exists. Main thread only.
+/// Hides the pill window and the handle, those that exist. Main thread only.
 fn hide(app: &AppHandle) {
+    app.state::<PillState>().pill().grip = None;
+    grip::hide(app);
     if let Some(window) = app.get_webview_window(LABEL) {
         match windows::native_handle(&window) {
             Ok(handle) => berth_shell::hide(handle),
@@ -224,12 +240,12 @@ pub fn show(app: &AppHandle, id: InstanceId, count: u32, card: CardSize) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
     };
-    let Some((tile, dpi)) = tile_rect(app, id) else {
+    let Some(spot) = spot(app, id) else {
         return;
     };
     match windows::native_handle(&window) {
         Ok(handle) => {
-            windows::place(handle, place::pill_rect(tile, card, dpi));
+            windows::place(handle, spot.pill(card));
             // Above the tile at every show, like the status tip and the dock preview: tiles
             // brought in front of the desktop are restacked topmost after the pill was made,
             // and a show that keeps the z-order would leave it behind them.
@@ -240,23 +256,45 @@ pub fn show(app: &AppHandle, id: InstanceId, count: u32, card: CardSize) {
     }
 }
 
-/// Puts a shown pill of tile `id` back on the tile's bottom edge, where the tile stands now
-/// (a glide's current rectangle, else its place). Main thread only.
-pub fn follow(app: &AppHandle, id: InstanceId) {
-    let card = {
-        let state = app.state::<PillState>();
-        let pill = state.pill();
-        match pill.card {
-            Some((count, card)) if pill.hover.shown() == Some(id) && count == pill.count => card,
-            _ => return,
-        }
-    };
-    let (Some(window), Some((tile, dpi))) = (app.get_webview_window(LABEL), tile_rect(app, id))
-    else {
+/// Answers the handle's view, which has drawn tile `id` for opening `count`: shows its
+/// window on the tile's corner, on the same conditions as [`show`]. Main thread only.
+pub fn show_grip(app: &AppHandle, id: InstanceId, count: u32) {
+    let Some(rect) = spot(app, id).and_then(|s| s.grip) else {
         return;
     };
-    if let Ok(handle) = windows::native_handle(&window) {
-        windows::place(handle, place::pill_rect(tile, card, dpi));
+    {
+        let state = app.state::<PillState>();
+        let mut pill = state.pill();
+        if pill.hover.shown() != Some(id) || pill.count != count {
+            return;
+        }
+        pill.grip = Some(count);
+    }
+    grip::show_on(app, rect);
+}
+
+/// Puts a shown pill of tile `id` and its handle back on the tile's edge, where the tile
+/// stands now (a glide's current rectangle, else its place). Main thread only.
+pub fn follow(app: &AppHandle, id: InstanceId) {
+    let (card, grip_shown) = {
+        let state = app.state::<PillState>();
+        let pill = state.pill();
+        if pill.hover.shown() != Some(id) {
+            return;
+        }
+        let card = pill.card.filter(|(count, _)| *count == pill.count);
+        (card.map(|(_, card)| card), pill.grip == Some(pill.count))
+    };
+    let Some(spot) = spot(app, id) else {
+        return;
+    };
+    if let Some(rect) = spot.grip.filter(|_| grip_shown) {
+        grip::follow(app, rect);
+    }
+    if let (Some(card), Some(window)) = (card, app.get_webview_window(LABEL)) {
+        if let Ok(handle) = windows::native_handle(&window) {
+            windows::place(handle, spot.pill(card));
+        }
     }
 }
 
@@ -269,17 +307,49 @@ pub fn forget_tile(app: &AppHandle, id: InstanceId) {
     }
 }
 
-/// Where tile `id`'s card stands now, and its screen's scale: a gliding tile's window as
-/// last put, less the margin between its place's window and card
+/// What the pill and the handle of a tile are placed from.
+struct Spot {
+    /// The tile's card, where it stands now.
+    tile: Rect,
+    /// Its screen's scale.
+    dpi: f64,
+    /// Its screen's work area.
+    work: Rect,
+    /// Its resize handle; `None` when it cannot be resized.
+    grip: Option<Rect>,
+}
+
+impl Spot {
+    /// The pill's rectangle for a view's `card`.
+    fn pill(&self, card: CardSize) -> (i32, i32, i32, i32) {
+        place::pill_rect(self.tile, card, self.dpi, self.grip, self.work)
+    }
+}
+
+/// Where tile `id`'s card stands now, and its screen: a gliding tile's window as last put,
+/// less the margin between its place's window and card
 /// ([`berth_core::core::Core::tile_frame`]), else that card. Reads the core's lock, so never
 /// call it holding that lock.
-fn tile_rect(app: &AppHandle, id: InstanceId) -> Option<(Rect, f64)> {
-    let frame = app.state::<crate::app::Shared>().lock().tile_frame(id)?;
+fn spot(app: &AppHandle, id: InstanceId) -> Option<Spot> {
+    let (frame, work, resizable) = {
+        let shared = app.state::<crate::app::Shared>();
+        let core = shared.lock();
+        let frame = core.tile_frame(id)?;
+        let work = core.gallery_anchor(&frame.monitor).work;
+        // There is a size to aim at, wherever the pointer is, when the tile can be resized.
+        (frame, work, core.resize_target(id, (0, 0)).is_some())
+    };
     let tile = match windows::glide::position(id) {
         Some(now) => shrink(now, frame.window, frame.tile),
         None => frame.tile,
     };
-    Some((tile, frame.dpi_scale))
+    let dpi = frame.dpi_scale;
+    Some(Spot {
+        tile,
+        dpi,
+        work,
+        grip: resizable.then(|| grip::place::grip_rect(tile, dpi)),
+    })
 }
 
 /// `window` less the margin between `placed` (a window) and `card` (its card).
