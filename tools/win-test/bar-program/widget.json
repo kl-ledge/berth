@@ -1,0 +1,11 @@
+{
+  "format": 5,
+  "id": "compteur",
+  "name": "Compteur",
+  "description": "Un programme compte, la barre le montre",
+  "version": "1.0.0",
+  "sizes": ["small"],
+  "program": "compteur.ps1",
+  "bar": { "hint": "Essai d’un programme" },
+  "settings": [{ "id": "mot", "label": "Rythme", "type": "text", "default": "calme" }]
+}

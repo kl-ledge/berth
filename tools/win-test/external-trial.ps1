@@ -16,6 +16,7 @@ New-Item -ItemType Directory -Force $Dest | Out-Null; $Dest = (Resolve-Path $Des
 . "$PSScriptRoot\trial\program.ps1"
 . "$PSScriptRoot\trial\secret.ps1"
 . "$PSScriptRoot\trial\bar.ps1"
+. "$PSScriptRoot\trial\bar-program.ps1"
 $notes = @()
 
 # Every check there must be: one that did not run is a failure.
@@ -35,6 +36,7 @@ $expected += $previewChecks
 $expected += $programChecks
 $expected += $secretChecks
 $expected += $barChecks
+$expected += $barProgramChecks
 
 $failures = @()
 function Phase($name) {
@@ -90,6 +92,8 @@ try {
   Phase Phase-Bar
   Phase Phase-BarTile
   Phase Phase-BarLeave
+  Phase Phase-BarProgram
+  Phase Phase-BarPrograms
 } catch {
   Note "stopped: $_ $($_.InvocationInfo.PositionMessage)"; $failures += "stopped: $_"
 } finally {

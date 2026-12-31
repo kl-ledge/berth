@@ -18,11 +18,15 @@ function Glyph({ d }: { d: string }) {
   );
 }
 
-/** Each entry with a key of its label and action: a new line keeps the focus on the same one. Alike, they are numbered. */
+/**
+ * Each entry with a key of its label and action: a new line keeps the focus on the same one. The
+ * payload tells apart those alike: once one goes, the focus leaves it instead of passing to another.
+ */
 function keyed(entries: readonly BarMenuEntry[]): [string, BarMenuEntry][] {
+  const alike = (entry: BarMenuEntry) => entries.filter(({ label, action }) => label === entry.label && action === entry.action).length > 1;
   const seen = new Map<string, number>();
   return entries.map((entry) => {
-    const name = JSON.stringify([entry.label, entry.action]);
+    const name = JSON.stringify(alike(entry) ? [entry.label, entry.action, entry.payload] : [entry.label, entry.action]);
     const count = seen.get(name) ?? 0;
     seen.set(name, count + 1);
     return [`${count}:${name}`, entry];

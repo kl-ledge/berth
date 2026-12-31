@@ -233,7 +233,8 @@ test("no view may take the focus, by the policy of its frame", async () => {
 });
 
 const program: ExternalWidget["program"] = { state: "running" };
-const gives = (widget: string, data: unknown) => act(() => programs.forEach((handler) => handler({ payload: { widget, data } })));
+const gives = (widget: string, data: unknown, revision = 1) =>
+  act(() => programs.forEach((handler) => handler({ payload: { widget, revision, data } })));
 /** The data last shown to the host document of `frame`, whose messages are kept from now on. */
 function shownTo(frame: HTMLIFrameElement | undefined) {
   const posted = vi.spyOn(frame?.contentWindow as Window, "postMessage").mockImplementation(() => undefined);
@@ -273,6 +274,9 @@ test("new files and an agreement withdrawn forget the data, which is read again"
   expect(data()).toBeNull();
   expect(callsTo("external_bar_data")).toHaveLength(2);
   gives(one.id, { old: true });
+  expect(data()).toBeNull();
+  gives(one.id, { fresh: true }, 2);
+  expect(data()).toEqual({ fresh: true });
   publish(state([{ ...one, program, revision: 2, allowed: false }]));
   await settle();
   expect(data()).toBeNull();

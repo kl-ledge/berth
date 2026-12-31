@@ -7,7 +7,7 @@
 ## Avant de commencer
 
 - Notez les widgets de votre barre, votre transparence et vos animations : vous les remettrez à la fin.
-- Installez les deux fichiers ZIP donnés avec la version d’essai : Réglages, page Widgets, « Installer un widget… ».
+- Installez deux des fichiers ZIP donnés avec la version d’essai, le compte à rebours et « Essai de la barre » : Réglages, page Widgets, « Installer un widget… ». Le troisième, « Disques », sert à la dernière partie.
 - « Essai de la barre » montre l’heure et la ligne de votre choix. Quand un essai dit de choisir une ligne, c’est dans Réglages, page Widgets, « Essai de la barre », le réglage « Ligne à montrer ». Ne posez aucune tuile de ces deux widgets.
 
 ## Dans la barre
@@ -60,7 +60,7 @@
 
 ## Un widget avec un programme
 
-Seulement si la version d’essai a cette partie. Installez « Disques », sans poser de tuile.
+Seulement si la version d’essai a cette partie. Installez « Disques », le troisième fichier ZIP donné avec la version d’essai, sans poser de tuile. S’il était déjà installé, retirez d’abord ses tuiles, et retirez-le de la barre.
 
 | N° | Le geste | Ce que vous devez voir | Oui / non |
 | --- | --- | --- | --- |
@@ -69,4 +69,4 @@ Seulement si la version d’essai a cette partie. Installez « Disques », sans 
 | 26 | Cliquez-le, puis « Mesurer maintenant ». | Le menu se ferme. Sur sa page, « Dernière mesure » donne l’heure du clic. | |
 | 27 | Retirez l’accord sur sa page. | La place libre quitte la barre ; l’icône et le nom reviennent en gris. | |
 
-Remettez à la fin votre barre, votre transparence, vos animations et l’échelle de l’écran, et désinstallez le compte à rebours si vous n’en voulez pas.
+Remettez à la fin votre barre, votre transparence, vos animations et l’échelle de l’écran, et désinstallez « Disques » et le compte à rebours si vous n’en voulez pas.

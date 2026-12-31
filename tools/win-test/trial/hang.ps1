@@ -39,7 +39,7 @@ function Phase-Hang {
   Install-Widget hostile; Write-Settings $pair; Start-Berth $false; Await-Tiles $pair
   $open = Test-NetConnection 127.0.0.1 -Port $port -InformationLevel Quiet -WarningAction SilentlyContinue
   Check 'hang-no-debugger' (-not $open) "debugging port open: $open"
-  Close-Dialogs; $rest = @(Usage 5); $stopped = (Log-Lines 'is stuck in tile').Count
+  Close-Dialogs; $rest = @(Usage 5); $stopped = @(Log-Lines 'is stuck in tile').Count
   $hang = Hang 4 1; Note $hang.said; Shot '2-hang'
   Check 'control-hang-burns' ($hang.Core -ge 0.6) "before it is stopped, $($hang.Core) of a core"
   Check 'hang-card' $hang.Card 'the view left the screen'
@@ -52,7 +52,7 @@ function Phase-Hang {
   $lost = @($hang.Before.Keys | Where-Object { -not $now.ContainsKey($_) })
   Check 'hang-only-one' ($lost.Count -eq 1) "$($hang.Before.Count) renderers before, lost: $($lost -join ', ')"
   $line = @(Log-Lines 'is stuck in tile')[-1]
-  Check 'hang-log' ((Log-Lines 'is stuck in tile').Count -eq $stopped + 1 -and $line -match 'hostile is stuck in tile 3, 1 process ended$') $line
+  Check 'hang-log' (@(Log-Lines 'is stuck in tile').Count -eq $stopped + 1 -and $line -match 'hostile is stuck in tile 3, 1 process ended$') $line
   Check 'hang-others-answer' ((Calm-Beats 0 1) -and (Calm-Answers 0 1)) 'the calm widget beats and answers'
   $clock = Card 0 0; RightClick ($clock.X + 70) ($clock.Y + 70); $menu = Wait-Until { Menu-Shown } 3; Shot '2-clock-menu'; Close-Menu
   $c = Card 4 1; RightClick ($c.X + 150) ($c.Y + 200); $own = Wait-Until { Menu-Shown } 3; Close-Menu

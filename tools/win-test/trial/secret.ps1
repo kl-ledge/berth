@@ -91,7 +91,7 @@ function Phase-Secrets {
   $manifest = [IO.File]::ReadAllText("$widgets\$safe\widget.json"); [IO.File]::WriteAllText("$widgets\$safe\widget.json", $manifest.Replace('"coffre"', "`"$safe`""))
   Allow-In-Settings @(@('clock', 'small', 0, 0), @($safe, 'large', 0, 1)) @(, @($safe, 'coffre.ps1', @('account:compte:code,email,password', 'secret:cle'))); Start-Berth $true
   [void](Cdp wait $tile); $ran = Shows-Text $view 'kept \[\]' 40
-  Check 'secret-none-before' ($ran -and (Safe-Targets).Count -eq 0) "ran without secrets $ran, names: $((Safe-Targets) -join ', ')"
+  Check 'secret-none-before' ($ran -and @(Safe-Targets).Count -eq 0) "ran without secrets $ran, names: $((Safe-Targets) -join ', ')"
 
   # By the person's own gestures, so that WebView2 sees a form filled in and sent.
   Open-SafePage; $script:secretsPage = Eval $settings 'location.host'; $typed = [ordered]@{ key = Type-In '.berth-key input' $secrets.key }
@@ -102,7 +102,7 @@ function Phase-Secrets {
   Check 'secret-typed' (@($typed.Values | Where-Object { $_ }).Count -eq 4) (($typed.Keys | ForEach-Object { "$_ $($typed[$_])" }) -join ', ')
   Check 'secret-signed-in' (Shows-Text $settings 'camille' 20) "the page names the account: $((Text-Of $settings) -match 'camille')"
   Check 'secret-program' (Shows-Text $view 'kept \[cle compte\]' 15) (Text-Of $view)
-  $names = Safe-Targets
+  $names = @(Safe-Targets)
   Check 'secret-named' ($names.Count -eq 2 -and $names -contains "${safeNames}cle" -and $names -contains "${safeNames}compte") ($names -join ', ')
 
   # All that the views were given, then what they ask for.
@@ -115,9 +115,9 @@ function Phase-Secrets {
   # A tile is refused by its permissions, for commands that would answer it otherwise. For the view, a
   # name that is not `send`'s is an action for its own program, which answers none.
   $with = [ordered]@{ external_secret_set = "key: 'cle', value: 'x'"; external_secret_clear = "key: 'cle'"; external_sign_in = "key: 'compte', fields: { email: 'x', password: 'x', code: 'x' }"; external_live = '' }
-  $view_asks = @(Eval $view 'asks()'); $tile_asks = @($with.Keys | ForEach-Object { "$_ $(Call $tile $_ "{ widget: '$safe', $($with[$_]) }")" })
+  $view_asks = @(Eval $view 'asks()' | ForEach-Object { $_ }); $tile_asks = @($with.Keys | ForEach-Object { "$_ $(Call $tile $_ "{ widget: '$safe', $($with[$_]) }")" })
   $barred = @($tile_asks | Where-Object { $_ -match ' refused .*not allowed' }); $answered = @($view_asks | Where-Object { $_ -match ' answered ' })
-  Check 'secret-commands' ($view_asks.Count -eq 3 -and $answered.Count -eq 0 -and $barred.Count -eq 4 -and (Safe-Targets).Count -eq 2) (($view_asks + $tile_asks) -join ' | ')
+  Check 'secret-commands' ($view_asks.Count -eq 3 -and $answered.Count -eq 0 -and $barred.Count -eq 4 -and @(Safe-Targets).Count -eq 2) (($view_asks + $tile_asks) -join ' | ')
   $live = Call $settings 'external_live' "{ widget: '$safe' }"
   $told = @($secrets.Keys | Where-Object { "$live".Contains($secrets[$_]) })
   Check 'control-secret-commands' ($live -like 'answered*' -and $live -match 'camille' -and $told.Count -eq 0) "the settings: $(if ($told.Count -eq 0) { $live } else { $told -join ', ' })"
@@ -147,13 +147,13 @@ function Phase-Secrets {
 # What was kept is there at the next start, and goes with the widget.
 function Phase-SecretsGone {
   Start-Berth $true; [void](Cdp wait 'view=widget&id=2'); $view = "view=widget&id=2 >> $safe-widget\.localhost/$"
-  $again = Shows-Text $view 'kept \[cle compte\]' 40; $had = Safe-Targets
+  $again = Shows-Text $view 'kept \[cle compte\]' 40; $had = @(Safe-Targets)
   Check 'secret-again' ($again -and $had.Count -eq 2) "the program: $(Text-Of $view), names: $($had -join ', ')"
   # A browser that is killed writes less than one that closes, which is what happens every day.
   $quit = Quit-Berth; if (-not $quit) { Note 'Berth did not close by itself' }
   Search-Secrets 'secret-files-closed'
   Start-Berth $true; [void](Cdp wait 'view=widget&id=2'); Open-SafePage
-  $said = Call 'view=settings' 'external_uninstall' "{ id: '$safe' }"; $left = Safe-Targets
+  $said = Call 'view=settings' 'external_uninstall' "{ id: '$safe' }"; $left = @(Safe-Targets)
   Check 'secret-gone' ($had.Count -eq 2 -and $said -like 'answered*' -and -not (Test-Path "$widgets\$safe") -and $left.Count -eq 0) "$said, names left: $($left -join ', ')"
   $quitAgain = Quit-Berth; Search-Secrets 'secret-files-gone'
   if (-not ($quit -and $quitAgain)) { throw 'Berth had to be killed: what it writes as it closes was not searched' }
@@ -162,5 +162,5 @@ function Phase-SecretsGone {
 # Whatever happened, nothing of this trial stays in the Credential Manager.
 function Clear-Safe {
   foreach ($target in Safe-Targets) { & cmdkey "/delete:$target" | Out-Null }
-  $left = Safe-Targets; if ($left.Count -gt 0) { Note "left in the Credential Manager: $($left -join ', ')" }
+  $left = @(Safe-Targets); if ($left.Count -gt 0) { Note "left in the Credential Manager: $($left -join ', ')" }
 }
