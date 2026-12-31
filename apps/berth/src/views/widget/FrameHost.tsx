@@ -1,3 +1,4 @@
+import { plainName } from "../../lib/plainName";
 import { cellsOf, tileDimensions, widgetSizeOf, type ExternalWidget, type TileSize } from "@berth/widgets";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { allowFrames } from "../../lib/framePolicy";
@@ -253,7 +254,7 @@ export function FrameHost({ id, widget, size, now, data = null, phase, onEvent }
     <iframe
       ref={frame}
       className="berth-tile-frame"
-      title={widget.name}
+      title={plainName(widget.name)}
       sandbox="allow-scripts"
       src={`${originOf(widget.id)}/`}
       style={{ visibility: shown ? "visible" : "hidden" }}

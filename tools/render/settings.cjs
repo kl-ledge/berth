@@ -169,6 +169,8 @@ const SHOTS = [
   { name: "program-waits-end", page: "widgets", external: [GAME], open: "Mon jeu", bottom: true },
   { name: "program-ask", page: "widgets", external: [GAME], open: "Mon jeu", press: "Autoriser…" },
   { name: "program-ask-name", page: "widgets", external: [LIAR], open: "Mon jeu", press: "Autoriser…" },
+  { name: "program-page-name", page: "widgets", external: [LIAR], open: "Mon jeu" },
+  { name: "program-list-name", page: "widgets", external: [LIAR], see: "Widgets installés" },
   { name: "program-data", page: "widgets", external: [ALLOWED], open: "Mon jeu" },
   { name: "program-allowed", page: "widgets", external: [ALLOWED], open: "Mon jeu", bottom: true },
   { name: "program-stopped", page: "widgets", external: [STOPPED], open: "Mon jeu" },

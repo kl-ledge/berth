@@ -1,3 +1,4 @@
+import { plainName } from "../../../lib/plainName";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { BOX } from "../../../lib/manifests";
 import type { Snapshot } from "../../../lib/snapshot";
@@ -51,7 +52,7 @@ export function InstalledWidgets({ snapshot, install = 0, said: first, onOpen }:
             <WidgetRow
               key={id}
               widget={externalPage(id)}
-              name={name}
+              name={plainName(name)}
               icon={icon ?? BOX}
               error={error}
               waits={!allowed}
