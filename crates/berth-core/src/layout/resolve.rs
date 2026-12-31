@@ -7,7 +7,6 @@ use super::allowed::{held, Allowed};
 use super::grid::{Cell, Grid, Rect, Size};
 use super::place::{fits, is_free, nearest_free, Instance, MonitorId, WidgetKind};
 use crate::placement::free_zone;
-use crate::settings::Surface;
 
 /// A connected monitor as the core sees it.
 #[derive(Debug, Clone, PartialEq)]
@@ -91,7 +90,6 @@ pub fn resolve(
     instances: &[Instance],
     monitors: &[MonitorInfo],
     widget_pct: u16,
-    surface: Surface,
     docks: &[Rect],
     allowed: &dyn Fn(&WidgetKind) -> Option<Allowed>,
 ) -> Vec<Placed> {
@@ -142,7 +140,7 @@ pub fn resolve(
                 shown_on: mon.id.clone(),
                 cell,
                 size,
-                window: grid.window_rect(cell, size, surface),
+                window: grid.window_rect(cell, size),
                 scale: grid.scale,
             });
         }
@@ -216,22 +214,10 @@ mod tests {
             inst(1, "a", 0, 0, Size::SMALL),
             inst(2, "b", 0, 0, Size::SMALL),
         ];
-        let placed = resolve(&list, &monitors, 100, Surface::Opaque, &[], &any);
+        let placed = resolve(&list, &monitors, 100, &[], &any);
         assert_eq!(placed[0].cell, placed[1].cell);
         assert!(placed[1].window.w > placed[0].window.w);
         assert_eq!((placed[0].scale, placed[1].scale), (1.25, 1.5));
-    }
-
-    #[test]
-    fn resolve_gives_glass_tiles_their_card_as_window_and_keeps_cells() {
-        let monitors = [mon("a", 1.5, true)];
-        let list = [inst(1, "a", 2, 1, Size::LARGE)];
-        let opaque = resolve(&list, &monitors, 100, Surface::Opaque, &[], &any);
-        let glass = resolve(&list, &monitors, 100, Surface::Translucent, &[], &any);
-        assert_eq!(glass[0].cell, opaque[0].cell);
-        let grid = grid_of(&monitors[0], 100, &[]);
-        assert_eq!(glass[0].window, grid.tile_rect(opaque[0].cell, Size::LARGE));
-        assert_ne!(glass[0].window, opaque[0].window);
     }
 
     #[test]
@@ -241,7 +227,7 @@ mod tests {
             inst(1, "gone", 0, 0, Size::SMALL),
             inst(2, "a", 0, 0, Size::SMALL),
         ];
-        let placed = resolve(&list, &monitors, 100, Surface::Opaque, &[], &any);
+        let placed = resolve(&list, &monitors, 100, &[], &any);
         assert_eq!(placed.len(), 2);
         assert_eq!(placed[1].cell, Cell { col: 0, row: 0 });
         assert_ne!(placed[0].cell, placed[1].cell);
@@ -252,19 +238,11 @@ mod tests {
     #[test]
     fn resolve_restores_when_monitor_returns() {
         let list = [inst(1, "b", 2, 1, Size::SMALL)];
-        let away = resolve(
-            &list,
-            &[mon("a", 1.0, true)],
-            100,
-            Surface::Opaque,
-            &[],
-            &any,
-        );
+        let away = resolve(&list, &[mon("a", 1.0, true)], 100, &[], &any);
         let back = resolve(
             &list,
             &[mon("a", 1.0, true), mon("b", 1.0, false)],
             100,
-            Surface::Opaque,
             &[],
             &any,
         );
@@ -285,7 +263,7 @@ mod tests {
             inst(1, "a", 0, 0, Size::LARGE),
             inst(2, "a", 1, 0, Size::SMALL),
         ];
-        let placed = resolve(&list, &[small], 100, Surface::Opaque, &[], &any);
+        let placed = resolve(&list, &[small], 100, &[], &any);
         assert_eq!(placed.len(), 1);
         assert_eq!(placed[0].instance.id.0, 2);
     }
@@ -294,14 +272,7 @@ mod tests {
     fn resolve_moves_overflowing_tile_to_nearest_free_cell_of_same_monitor() {
         // At 150 % the 1920-wide grid has 7 columns; column 11 no longer exists.
         let list = [inst(1, "a", 11, 0, Size::SMALL)];
-        let placed = resolve(
-            &list,
-            &[mon("a", 1.0, true)],
-            150,
-            Surface::Opaque,
-            &[],
-            &any,
-        );
+        let placed = resolve(&list, &[mon("a", 1.0, true)], 150, &[], &any);
         assert_eq!(placed[0].cell, Cell { col: 6, row: 0 });
         assert_eq!(list[0].cell, Cell { col: 11, row: 0 });
     }
@@ -312,14 +283,7 @@ mod tests {
             inst(1, "a", 10, 0, Size::SMALL),
             inst(2, "a", 6, 0, Size::SMALL),
         ];
-        let placed = resolve(
-            &list,
-            &[mon("a", 1.0, true)],
-            150,
-            Surface::Opaque,
-            &[],
-            &any,
-        );
+        let placed = resolve(&list, &[mon("a", 1.0, true)], 150, &[], &any);
         assert_eq!(placed[1].cell, Cell { col: 6, row: 0 });
         assert_eq!(placed[0].cell, Cell { col: 5, row: 0 });
     }
@@ -327,15 +291,12 @@ mod tests {
     #[test]
     fn a_tile_larger_than_its_grid_is_shown_reduced_at_its_cell_and_comes_back() {
         let list = [inst(1, "a", 1, 0, size(4, 4))];
-        let at = |m: MonitorInfo| resolve(&list, &[m], 100, Surface::Opaque, &[], &any).remove(0);
+        let at = |m: MonitorInfo| resolve(&list, &[m], 100, &[], &any).remove(0);
         let reduced = at(cells(6, 3));
         assert_eq!(shown(&reduced), (Cell { col: 1, row: 0 }, size(4, 3)));
         assert_eq!(reduced.instance, list[0]);
         let grid = grid_of(&cells(6, 3), 100, &[]);
-        assert_eq!(
-            reduced.window,
-            grid.window_rect(reduced.cell, size(4, 3), Surface::Opaque)
-        );
+        assert_eq!(reduced.window, grid.window_rect(reduced.cell, size(4, 3)));
         let back = at(cells(6, 4));
         assert_eq!(shown(&back), (Cell { col: 1, row: 0 }, size(4, 4)));
     }
@@ -346,7 +307,7 @@ mod tests {
             inst(1, "a", 0, 0, size(4, 4)),
             inst(2, "a", 4, 0, Size::LARGE),
         ];
-        let placed = resolve(&list, &[cells(6, 3)], 100, Surface::Opaque, &[], &any);
+        let placed = resolve(&list, &[cells(6, 3)], 100, &[], &any);
         assert_eq!(shown(&placed[0]), (Cell { col: 0, row: 0 }, size(4, 3)));
         assert_eq!(shown(&placed[1]), (Cell { col: 4, row: 0 }, Size::LARGE));
     }
@@ -358,7 +319,7 @@ mod tests {
             inst(1, "a", 0, 0, size(4, 4)),
             inst(2, "a", 1, 0, Size::SMALL),
         ];
-        let placed = resolve(&list, &[cells(8, 3)], 100, Surface::Opaque, &[], &any);
+        let placed = resolve(&list, &[cells(8, 3)], 100, &[], &any);
         assert_eq!(shown(&placed[0]), (Cell { col: 2, row: 0 }, size(4, 3)));
         assert_eq!(shown(&placed[1]), (Cell { col: 1, row: 0 }, Size::SMALL));
     }
@@ -370,7 +331,7 @@ mod tests {
             inst(1, "a", 0, 0, size(4, 4)),
             inst(2, "a", 3, 0, Size::SMALL),
         ];
-        let placed = resolve(&list, &[cells(6, 3)], 100, Surface::Opaque, &[], &any);
+        let placed = resolve(&list, &[cells(6, 3)], 100, &[], &any);
         assert_eq!(placed.len(), 1);
         assert_eq!(placed[0].instance.id, InstanceId(2));
         assert_eq!(shown(&placed[0]), (Cell { col: 3, row: 0 }, Size::SMALL));
@@ -383,7 +344,7 @@ mod tests {
             inst(1, "a", 9, 0, Size::SMALL),
             inst(2, "a", 2, 0, size(4, 4)),
         ];
-        let placed = resolve(&list, &[cells(6, 3)], 100, Surface::Opaque, &[], &any);
+        let placed = resolve(&list, &[cells(6, 3)], 100, &[], &any);
         assert_eq!(shown(&placed[0]), (Cell { col: 1, row: 0 }, Size::SMALL));
         assert_eq!(shown(&placed[1]), (Cell { col: 2, row: 0 }, size(4, 3)));
     }
@@ -398,11 +359,11 @@ mod tests {
             "grown" => Some(Allowed::List(vec![Size::LARGE])),
             _ => any(kind),
         };
-        let placed = resolve(&list, &[cells(4, 3)], 100, Surface::Opaque, &[], &allowed);
+        let placed = resolve(&list, &[cells(4, 3)], 100, &[], &allowed);
         assert_eq!(shown(&placed[0]), (Cell { col: 0, row: 1 }, Size::LARGE));
         assert_eq!(shown(&placed[1]), (Cell { col: 1, row: 0 }, Size::SMALL));
         // Without a free place it is not shown, and the other one stays.
-        let placed = resolve(&list, &[cells(2, 2)], 100, Surface::Opaque, &[], &allowed);
+        let placed = resolve(&list, &[cells(2, 2)], 100, &[], &allowed);
         assert_eq!(placed.len(), 1);
         assert_eq!(shown(&placed[0]), (Cell { col: 1, row: 0 }, Size::SMALL));
     }
@@ -410,7 +371,7 @@ mod tests {
     #[test]
     fn an_unknown_kind_keeps_its_stored_size() {
         let list = [inst(1, "a", 0, 0, size(3, 2))];
-        let at = |m| resolve(&list, &[m], 100, Surface::Opaque, &[], &|_| None);
+        let at = |m| resolve(&list, &[m], 100, &[], &|_| None);
         assert_eq!(
             shown(&at(cells(6, 3))[0]),
             (Cell { col: 0, row: 0 }, size(3, 2))

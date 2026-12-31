@@ -39,12 +39,10 @@ function sameRect(a: ShellRect, b: ShellRect): boolean {
 }
 
 /**
- * Reports the shell's rectangle to Rust (`dock_shell`) under every surface: Rust lets
- * clicks through the window only off that rectangle, and fits the glass plate under it
- * while the acrylic is on. Reports at rest, while icons magnify and while an app is
+ * Reports the shell's rectangle to Rust (`dock_shell`): Rust lets
+ * clicks through the window only off that rectangle. Reports at rest, while icons magnify and while an app is
  * dragged, as the shell changes size, and when the window grows or shrinks around it;
- * at most once per frame, and only on change. Never gated on the surface, so the
- * rectangle Rust holds stays current across a switch between glass and opaque.
+ * at most once per frame, and only on change.
  * @param shell - The shell element, `null` until it is drawn.
  */
 export function useShellRect(shell: HTMLElement | null): void {

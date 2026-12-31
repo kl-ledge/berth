@@ -41,13 +41,6 @@ impl BareParts {
             dock: bare(SurfacePart::Dock),
         }
     }
-
-    /// Whether some part is bare here that was not in `before`.
-    pub fn newly_bare(self, before: BareParts) -> bool {
-        (self.topbar && !before.topbar)
-            || (self.widgets && !before.widgets)
-            || (self.dock && !before.dock)
-    }
 }
 
 /// The user settings the views may display.
@@ -261,30 +254,4 @@ pub struct Snapshot {
     pub update: UpdateView,
     /// The version « Voir » opens in the « Quoi de neuf » window, when notes exist.
     pub whats_new: Option<String>,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_part_that_gains_bareness_counts_as_newly_bare() {
-        let none = BareParts::default();
-        let bar = BareParts {
-            topbar: true,
-            ..none
-        };
-        let widgets = BareParts {
-            widgets: true,
-            ..none
-        };
-        let dock = BareParts { dock: true, ..none };
-        for one in [bar, widgets, dock] {
-            assert!(one.newly_bare(none));
-            assert!(!none.newly_bare(one));
-            assert!(!one.newly_bare(one));
-        }
-        // One part gains it while another loses it.
-        assert!(dock.newly_bare(bar));
-    }
 }

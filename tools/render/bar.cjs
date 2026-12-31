@@ -185,7 +185,7 @@ const GROUND = {
   light: "linear-gradient(100deg, #101010 0 18%, #d6543d 30%, #8e7cc3 52%, #fff8e7 70%, #2a6f97 88%)",
 };
 const ground = surface ? GROUND[theme] : theme === "dark" ? "#191612" : "#e1dcd6";
-// Rust takes the bar's acrylic off while a panel is open, and puts it behind the panel window.
+// Rust puts the glass behind the panel window, never behind the bar.
 const glass = surface !== undefined && surface !== "opaque";
 
 /** The snapshot of one shot. */
@@ -224,10 +224,10 @@ function snapshotOf(shot) {
 }
 
 /** A page with the mocked bridge for `snap`, at `url`, over the ground. */
-async function pageOf(browser, base, { snap, label, url, width, height, barGlass, popupGlass }) {
+async function pageOf(browser, base, { snap, label, url, width, height, popupGlass }) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
   await context.addInitScript(
-    ({ snap, label, icon, windows, trayImages, barGlass, popupGlass }) => {
+    ({ snap, label, icon, windows, trayImages, popupGlass }) => {
       let callbacks = 0;
       window.__TAURI_INTERNALS__ = {
         metadata: { currentWindow: { label }, currentWebview: { windowLabel: label, label } },
@@ -238,7 +238,6 @@ async function pageOf(browser, base, { snap, label, url, width, height, barGlass
           if (cmd === "tray_image") return trayImages[args.id] ?? null;
           if (cmd === "app_windows") return windows;
           if (cmd === "recycle_bin_is_empty") return false;
-          if (cmd === "bar_glass") return barGlass;
           if (cmd === "popup_glass") return popupGlass;
           return null;
         },
@@ -257,7 +256,7 @@ async function pageOf(browser, base, { snap, label, url, width, height, barGlass
         }
       };
     },
-    { snap, label, icon, windows, trayImages, barGlass, popupGlass },
+    { snap, label, icon, windows, trayImages, popupGlass },
   );
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("pageerror:", e.message));
@@ -281,7 +280,6 @@ const fileOf = (shot) => path.join(outDir, `${shot.name}${surface ? `-${surface}
       url: `${base}/index.html?view=bar&monitor=primary`,
       width: 1100,
       height: Math.round((32 * shot.pct) / 100) + 8,
-      barGlass: glass,
       popupGlass: false,
     });
     await page.waitForSelector(".berth-bar .bb");
@@ -299,7 +297,6 @@ const fileOf = (shot) => path.join(outDir, `${shot.name}${surface ? `-${surface}
       url: `${base}/index.html?view=panel&opening=${encodeURIComponent(JSON.stringify(opening))}`,
       width: 700,
       height: 900,
-      barGlass: false,
       popupGlass: glass,
     });
     await page.waitForSelector(".berth-panel");

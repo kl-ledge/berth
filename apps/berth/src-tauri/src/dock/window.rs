@@ -23,8 +23,7 @@ pub const LABEL_PREFIX: &str = "dock-";
 /// Source: <https://learn.microsoft.com/windows/win32/shell/taskbar#managing-taskbar-buttons>
 ///
 /// Closing it (Alt+F4) does nothing: the dock would be gone until Berth starts again,
-/// while the core still places it. A change of the system theme dresses the
-/// glass plates again (`glass::retheme`).
+/// while the core still places it.
 ///
 /// # Errors
 ///
@@ -46,12 +45,10 @@ pub fn create(app: &AppHandle, label: &str, monitor: &MonitorId) -> tauri::Resul
         .build()?;
     let handle = native_handle(&window)?;
     berth_shell::set_no_activate(handle, true);
-    let themed = app.clone();
-    window.on_window_event(move |event| match event {
-        WindowEvent::CloseRequested { api, .. } => api.prevent_close(),
-        // Posted: the event may arrive while the dock is borrowed.
-        WindowEvent::ThemeChanged(_) => crate::bar::later(&themed, super::retheme),
-        _ => {}
+    window.on_window_event(|event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+        }
     });
     Ok(handle)
 }

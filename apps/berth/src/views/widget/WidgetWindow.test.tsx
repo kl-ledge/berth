@@ -104,13 +104,13 @@ test("an opaque card sits inside its shadow margin and marks the root opaque", a
   expect(document.documentElement.dataset.surface).toBe("opaque");
 });
 
-test("a glass card fills its window and marks the root with its surface", async () => {
+test("a card keeps its shadow margin when the windows turn see-through", async () => {
   snapshot = { ...fixture, settings: { ...fixture.settings, surface: "translucent", glassPct: 100 } };
   const { container } = render(<WidgetWindow id={1} />);
   await waitFor(() => expect(container.firstElementChild).not.toBeNull());
   const card = container.firstElementChild?.firstElementChild as HTMLElement;
-  expect([card.style.left, card.style.top]).toEqual(["0px", "0px"]);
-  expect(document.documentElement.dataset.surface).toBe("translucent");
+  expect([card.style.left, card.style.top]).toEqual(["6px", "2px"]);
+  expect(document.documentElement.dataset.surface).toBe("opaque");
 });
 
 /** The fixture in the light theme at Transparence 100, with the parts of `bare` bare. */
@@ -139,8 +139,8 @@ test("a bare tile is dark, opaque and inside its margin whatever the theme and t
   expect(place()).toEqual(["6px", "2px"]);
   act(() => handlers.get("berth://snapshot")?.({ payload: bareSnapshot({}) }));
   expect(root.hasAttribute("data-bare")).toBe(false);
-  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
-  expect(place()).toEqual(["0px", "0px"]);
+  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "opaque"]);
+  expect(place()).toEqual(["6px", "2px"]);
 });
 
 test("a bare bar leaves the tiles as they are", async () => {
@@ -149,7 +149,7 @@ test("a bare bar leaves the tiles as they are", async () => {
   await waitFor(() => expect(container.firstElementChild).not.toBeNull());
   const root = document.documentElement;
   expect(root.hasAttribute("data-bare")).toBe(false);
-  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "translucent"]);
+  expect([root.dataset.theme, root.dataset.surface]).toEqual(["light", "opaque"]);
 });
 
 test("the frame carries the glass radius for the widget scale", async () => {

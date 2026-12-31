@@ -13,7 +13,6 @@ import {
 import { intents } from "../../lib/ipc";
 import type { DockItemView } from "../../lib/snapshot";
 import { glassRadius, partSurface, shellShape, useRootBare, useRootGlass, useRootSurface } from "../../lib/surface";
-import { useGlass } from "../../lib/useGlass";
 import { useImages } from "../../lib/useImages";
 import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
@@ -36,8 +35,6 @@ const ICON = 32;
 const SHELL_EXTRA = 26;
 /** The items before the first snapshot: one array, so effects keyed on `items` do not rerun each render. */
 const NO_ITEMS: DockItemView[] = [];
-/** Sent by Rust to the dock window each time the plate's acrylic goes on or off. */
-export const DOCK_GLASS_EVENT = "dock-glass";
 /** Sent by Rust when a dock menu is shown (`true`) or hidden (`false`). */
 export const DOCK_MENU_EVENT = "dock-menu";
 
@@ -84,9 +81,7 @@ const MOVES: Record<string, (at: number, count: number) => number> = {
  * shell between the icons; a left press closes an open menu, any press closes the
  * previews' panel, and the focus stays where it was, as the dock never takes it. An app
  * dragged sideways, or moved with Alt+← →, changes place ({@link useDockDrag}).
- * Under a glass surface the shell is a card with DWM's 8 px corners and no drop shadow,
- * over a glass plate that Rust fits under the same reported rectangle; it is see-through
- * only while Rust says the plate's acrylic is on, and stands on a full base otherwise. A bare
+ * The shell is the 22 px pill, with its own shadow; Windows blurs nothing behind it. A bare
  * dock is the pill's layout with no shell drawn, always in the dark theme.
  * @returns The dock window's content.
  */
@@ -114,7 +109,6 @@ export function DockWindow() {
   useRootAccent(snapshot?.appearance.accent);
   useRootGlass(snapshot?.settings.glassPct);
   useRootMotion(snapshot?.settings.motion);
-  const glass = useGlass(DOCK_GLASS_EVENT, intents.dockGlass);
   // The pointer is still over the icon while a menu or the panel is open: hover would keep the name pill visible under it.
   const menuOpen = useFlag(DOCK_MENU_EVENT);
   const panelOpen = useFlag(DOCK_PREVIEW_EVENT);
@@ -203,7 +197,6 @@ export function DockWindow() {
           className="berth-dock-shell"
           data-dragging={drag.offsets !== null}
           data-shape={shellShape(surface)}
-          data-glass={glass ? "on" : undefined}
           style={{ gap: `${gap}px`, height: `${base + SHELL_EXTRA}px`, "--glass-radius": glassRadius(100) } as CSSProperties}
           {...drag.handlers}
           onPointerMove={(event) => {

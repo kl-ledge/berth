@@ -251,7 +251,6 @@ impl Core {
             &self.settings.instances,
             &self.monitors,
             self.settings.widget_pct,
-            self.settings.surface_of(SurfacePart::Widgets),
             &self.dock_strips(),
             &|kind| self.allowed(kind),
         )

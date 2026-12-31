@@ -1,8 +1,6 @@
 // Renders the dock's slide (ADR 0012) as a filmstrip: the built dock view at rest, then the
 // frames of a hide at 100 %, each the bottom of a screen with the dock window lowered as
-// `berth-core::dock::Slide` lowers it. Under glass a stand-in plate (a CSS blur of the
-// wallpaper; the real one is Windows' acrylic) is drawn on the shell and lowered with it, as
-// `Plate::move_with` moves both in one batch.
+// `berth-core::dock::Slide` lowers it.
 // Usage: node tools/render/dock-slide.cjs <outDir> [theme=dark|light] [opaque|translucent]
 // Needs `pnpm --filter @berth/app build`.
 const path = require("path");
@@ -62,7 +60,7 @@ const server = http.createServer((req, res) => {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
 
-  // 1. The dock window alone, transparent around the shell, and where the shell stands in it.
+  // 1. The dock window alone, transparent around the shell.
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
   const snapshot = {
     ...fixture,
@@ -70,7 +68,7 @@ const server = http.createServer((req, res) => {
     dock: { items, screens: [], pct: PCT, gap: GAP, magnify: true },
   };
   await context.addInitScript(
-    ({ snap, icons, glassOn }) => {
+    ({ snap, icons }) => {
       let callbacks = 0;
       window.__TAURI_INTERNALS__ = {
         transformCallback: () => ++callbacks,
@@ -78,13 +76,12 @@ const server = http.createServer((req, res) => {
         invoke: async (cmd, args) => {
           if (cmd === "get_snapshot") return snap;
           if (cmd === "dock_icon") return icons[args.id] ?? null;
-          if (cmd === "dock_glass") return glassOn;
           return null;
         },
       };
       window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
     },
-    { snap: snapshot, icons, glassOn: glass },
+    { snap: snapshot, icons },
   );
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("pageerror:", e.message));
@@ -92,18 +89,14 @@ const server = http.createServer((req, res) => {
   await page.addStyleTag({ content: "html,body{background:transparent !important}" });
   await page.waitForSelector(".berth-dock-shell .dk img");
   await page.evaluate(() => document.fonts.ready);
-  const shell = await page.locator(".berth-dock-shell").boundingBox();
   const dock = (await page.screenshot({ omitBackground: true })).toString("base64");
   await context.close();
 
   // 2. The filmstrip: per frame, the screen's bottom with the window lowered by the slide.
   const cell = (ms) => {
     const y = offset(ms);
-    const plate = glass
-      ? `<div class="plate" style="left:${shell.x}px;top:${shell.y + y}px;width:${shell.width}px;height:${shell.height}px"></div>`
-      : "";
     return (
-      `<figure><div class="screen">${plate}<img src="data:image/png;base64,${dock}" style="top:${y}px"></div>` +
+      `<figure><div class="screen"><img src="data:image/png;base64,${dock}" style="top:${y}px"></div>` +
       `<figcaption>${ms} ms · ${y} px</figcaption></figure>`
     );
   };
@@ -112,7 +105,6 @@ const server = http.createServer((req, res) => {
     figure{margin:0}
     .screen{position:relative;width:${WIDTH}px;height:${HEIGHT}px;overflow:hidden;background:${WALLPAPER};border-bottom:3px solid #000}
     .screen img{position:absolute;left:0;width:${WIDTH}px;height:${HEIGHT}px}
-    .plate{position:absolute;border-radius:8px;backdrop-filter:blur(30px) saturate(1.25);background:rgba(${theme === "dark" ? "32,32,32,.55" : "243,243,243,.55"});box-shadow:0 8px 24px rgba(0,0,0,.35)}
     figcaption{text-align:center;margin-top:6px}
   </style><body>${FRAMES.map(cell).join("")}</body></html>`;
   const strip = await browser.newPage({ viewport: { width: 24 + FRAMES.length * (WIDTH + 10), height: HEIGHT + 50 }, deviceScaleFactor: 2 });

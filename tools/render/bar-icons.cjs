@@ -117,7 +117,6 @@ async function capture(browser, base, cell) {
           if (cmd === "get_snapshot") return snap;
           if (cmd === "tray_image") return trayImage(args.id.slice(4));
           if (cmd === "recycle_bin_is_empty") return false;
-          if (cmd === "bar_glass") return false;
           return null;
         },
       };
