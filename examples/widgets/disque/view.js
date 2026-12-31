@@ -61,7 +61,7 @@ function line({ name, free, total }, wide) {
   return disk;
 }
 
-export function render(tile, { width, data, ...berth }) {
+export function render(tile, { width, data, settings, ...berth }) {
   ({ send } = berth);
   if (!button.isConnected) {
     const foot = make("div", "dq-foot");
@@ -72,6 +72,8 @@ export function render(tile, { width, data, ...berth }) {
   }
   tile.lastElementChild.classList.toggle("dq-small", width <= 200);
   // Until the program has spoken, `data` is an empty object.
-  const found = data.disks?.map((disk) => line(disk, width > 200));
-  disks.replaceChildren(...(found ?? [make("span", "dq-said", "Mesure en cours…")]));
+  const found = data.disks?.filter(({ name }) => settings.disque === null || name === settings.disque);
+  const lines = found?.map((disk) => line(disk, width > 200));
+  if (lines?.length) disks.replaceChildren(...lines);
+  else disks.replaceChildren(make("span", "dq-said", found ? "Ce disque est absent." : "Mesure en cours…"));
 }

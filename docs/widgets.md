@@ -7,7 +7,7 @@ This guide is about the widgets that ship with Berth: fork the repository or ope
 ## Built in or external?
 
 - **Built in** (this guide) if it serves most people: everybody gets it with Berth, it can read the system or the network through a Rust source, and its code is reviewed.
-- **External** otherwise: a folder of a few files that anyone installs into an already compiled Berth, without a pull request. See [external-widgets.md](external-widgets.md) (in French, written for the people who make them), [ADR 0022](adr/0022-external-widgets.md), and the examples in [`examples/widgets/`](../examples/widgets). Its data comes from a program of its own, which the person must allow; there is no web call and no secret yet.
+- **External** otherwise: a folder of a few files that anyone installs into an already compiled Berth, without a pull request. See [external-widgets.md](external-widgets.md) (in French, written for the people who make them), [ADR 0022](adr/0022-external-widgets.md), and the examples in [`examples/widgets/`](../examples/widgets). Its data comes from a program of its own, which the person must allow; Berth keeps that program's keys and accounts in Windows' Credential Manager; there is no web call yet.
 
 ## Quick start
 

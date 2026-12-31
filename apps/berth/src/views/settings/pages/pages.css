@@ -20,6 +20,49 @@
   color: var(--at-ink2);
 }
 
+/* A line of a widget's program. */
+.berth-key {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.berth-key .berth-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.berth-account-field {
+  display: grid;
+  gap: 4px;
+}
+
+.berth-live {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--at-ink2);
+}
+
+.berth-live bdi:not([data-tone="soft"]) {
+  color: var(--at-ink);
+}
+
+.berth-live bdi[data-tone="accent"] {
+  color: var(--at-coral);
+}
+
+.berth-live bdi[data-tone="success"] {
+  color: var(--success);
+}
+
+.berth-live bdi[data-tone="warning"] {
+  color: var(--warning);
+}
+
+.berth-live bdi[data-tone="error"] {
+  color: var(--danger-text);
+}
+
 .berth-city-results {
   display: flex;
   flex-direction: column;

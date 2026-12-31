@@ -10,6 +10,8 @@ export interface SegmentsProps {
   options: readonly { value: string; label: string }[];
   /** The value of the snapshot. */
   value: string;
+  /** Whether the arrow keys only move, and Space or Enter chooses: for a choice that costs something on the way. */
+  manual?: boolean;
   /** Called with the value the user chose. */
   onChange: (value: string) => void;
 }
@@ -19,10 +21,10 @@ const MOVES: Readonly<Record<string, number>> = { ArrowRight: 1, ArrowDown: 1, A
 
 /**
  * A settings row with a choice of two or three segments: a radio group, so Tab reaches it once
- * and the arrow keys move through it, choosing as they go.
+ * and the arrow keys move through it, choosing as they go unless it is `manual`.
  * @param props - See {@link SegmentsProps}.
  */
-export function Segments({ label, description, options, value, onChange }: SegmentsProps) {
+export function Segments({ label, description, options, value, manual = false, onChange }: SegmentsProps) {
   const id = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const current = Math.max(
@@ -39,7 +41,7 @@ export function Segments({ label, description, options, value, onChange }: Segme
     const next = options[to];
     if (!next) return;
     buttons.current[to]?.focus();
-    onChange(next.value);
+    if (!manual) onChange(next.value);
   };
 
   return (

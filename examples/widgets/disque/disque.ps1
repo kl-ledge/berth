@@ -15,6 +15,10 @@ function Send-Disks {
   $drives = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }
   $disks = @($drives | ForEach-Object { @{ name = $_.Name.TrimEnd('\'); free = $_.AvailableFreeSpace; total = $_.TotalSize } })
   Say @{ type = 'data'; data = @{ disks = $disks } }
+  # For its page in the settings: the list 'disks' and the line 'measured'.
+  $names = @($disks | ForEach-Object { @{ value = $_.name; label = $_.name } })
+  Say @{ type = 'options'; values = @{ disks = $names } }
+  Say @{ type = 'info'; values = @{ measured = @{ text = (Get-Date -Format 'HH:mm'); tone = 'soft' } } }
 }
 
 Send-Disks
@@ -27,7 +31,7 @@ while ($true) {
   if ($null -eq $line) { break }
   $next = $reader.ReadLineAsync()
   $message = $line | ConvertFrom-Json
-  # `start` and `settings` bring the settings, which this widget has none of.
+  # `start` and `settings` bring the settings, which only the view needs here.
   if ($message.type -ne 'action') { continue }
   if ($message.name -eq 'measure') {
     Send-Disks

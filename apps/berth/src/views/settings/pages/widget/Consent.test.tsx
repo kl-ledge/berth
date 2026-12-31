@@ -89,7 +89,7 @@ test("Berth's word for what is given comes before the author's", () => {
     access: { ...access, settings: ["place:ici", "secret:cle", "account:qui:name,mail"] },
     settings: [named("ici", "Ville"), named("cle", "Couleur\u202E »"), named("qui", "Joueur")],
   });
-  expect(screen.getByRole("dialog").textContent).toContain("Il reçoit aussi : un lieu (« Ville »), une clé (« Couleur »), un compte (« Joueur »).");
+  expect(screen.getByRole("dialog").textContent).toContain("Il reçoit aussi : une clé (« Couleur »), un compte (« Joueur »).");
 });
 
 test("« Autoriser » looks as if it did not answer while it does not", async () => {
@@ -112,4 +112,43 @@ test("someone who clicked too soon and clicks again is heard, though the system 
   await wait(200);
   await press(2);
   expect(onAllow).toHaveBeenCalledTimes(1);
+});
+
+test("a place is known to the widget, and can leave the PC even without a program", () => {
+  const settings = [{ ...game.settings[0], id: "ici", label: "Maison" } as ExternalSetting];
+  ask({ access: { program: null, version: null, settings: ["place:ici"] }, settings });
+  const said = screen.getByRole("dialog").textContent;
+  expect(said).toContain("Il connaît le lieu choisi (« Maison »).");
+  expect(said).toContain("Ce lieu peut sortir de ce PC, même sans programme.");
+  expect(said).toContain("« Comme la météo » suit la ville de la météo quand elle change.");
+  expect(said).not.toContain("Il reçoit");
+});
+
+test("a new version says which it is and what is kept, with the title for a screen reader", () => {
+  const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
+  ask({ allowedBefore: true, version: "1.1.0\u202E", settings: [key], values: { key: true } });
+  const described = document.getElementById(screen.getByRole("dialog").getAttribute("aria-describedby") ?? "")?.textContent;
+  expect(described).toContain("Nouvelle version : 1.1.0. Autoriser à nouveau ?");
+  expect(described).toContain("Ses réglages, ses clés et ses comptes sont gardés.");
+  cleanup();
+  ask();
+  expect(screen.getByRole("dialog").textContent).not.toContain("Nouvelle version");
+});
+
+test("an account with a password says that the widget receives it", () => {
+  const account = { id: "account", label: "Compte", menu: false, type: "account" as const, fields: ["email" as const, "password" as const] };
+  ask({ access: { program: "voiture.exe", version: null, settings: ["account:account:email,password"] }, settings: [account] });
+  expect(screen.getByRole("dialog").textContent).toContain("Il reçoit le mot de passe que vous tapez.");
+  cleanup();
+  ask({ access: { program: "voiture.exe", version: null, settings: ["account:account:code"] }, settings: [{ ...account, fields: ["code"] }] });
+  expect(screen.getByRole("dialog").textContent).not.toContain("mot de passe");
+});
+
+test("a widget without a program that was replaced asks for its place again, and speaks of no key", () => {
+  const settings = [{ ...game.settings[0], id: "ici", label: "Maison" } as ExternalSetting];
+  ask({ allowedBefore: true, replaced: true, program: null, access: { program: null, version: null, settings: ["place:ici"] }, settings });
+  const said = screen.getByRole("dialog").textContent;
+  expect(said).toContain("Ce widget a été remplacé. Autoriser à nouveau ? Ses réglages sont gardés.");
+  expect(said).toContain("Il connaît le lieu choisi (« Maison »).");
+  expect(said).not.toContain("programme sur ce PC");
 });
