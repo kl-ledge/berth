@@ -30,7 +30,7 @@ fn a_tile_frame_is_the_window_less_its_scaled_shadow_margin() {
 #[test]
 fn a_glass_tile_frame_is_its_window() {
     let (mut c, id) = one_clock(1.25);
-    c.set_glass_pct(40);
+    c.set_transparency(crate::settings::TransparencySlider::All, 40);
     let f = c.tile_frame(id).unwrap();
     assert_eq!(f.tile, f.window);
 }

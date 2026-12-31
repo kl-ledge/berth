@@ -10,6 +10,14 @@
 
 **Spec:** [`2026-12-31-transparency-design.md`](../specs/2026-12-31-transparency-design.md), section 1 (lot 2). The mockup `docs/mockups/berth-transparence.html` rules for looks and texts.
 
+## Corrections after review (they win over the tasks below)
+
+- **Task 1:** bound every value to 100 in `Settings::clamped()` and `glass_pct` to 100 in `from_glass` (150 gives 75 for the windows, not 110). `tools/win-test/trial/lib.ps1` stops writing `glassPct` here, not in task 5.
+- **Task 3:** `partSurface` answers `"opaque"` for the three parts, so that tiles keep the margin Rust gives them. `dock/accent.rs` goes with the plate; `berth_shell::set_accent` stays for the popups.
+- **Task 4:** the frame has a `.berth-tile` (`frame.html`): in `frame.css` it takes no ground, border or shadow of its own. `FrameHost` keeps reading the colours on the root, before the fade, and the frame mixes `--at-ink2` once. The render message also gains `theme: "light" | "dark"`, which `frame.js` puts on its root as `data-theme`: without it no rule per theme applies there. `tools/render/shot.cjs` serves `fade.css`.
+- **Task 4:** the rules start from `:is(:root, .berth-fade)`, for the gallery's preview; `fadeAttributes(pct)` is a pure function that `useRootFade` uses.
+- **Task 6:** `docs/widgets.md` and the README of `berth-core` and of the app describe the new setting.
+
 ## Global Constraints
 
 - Starts from `main` once `feat/widget-sizes` (settings version 23) is merged. Settings version becomes **24**.

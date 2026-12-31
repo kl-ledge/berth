@@ -21,8 +21,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use berth_core::core::{Core, Refusal};
 use berth_core::dock::StripCatchUp;
 use berth_core::layout::{primary_of, MonitorId, MonitorInfo, Rect};
-use berth_core::settings::{self, BareParts, Settings, Surface, SurfacePart};
-use berth_core::snapshot::Snapshot;
+use berth_core::settings::{self, Settings, Surface, SurfacePart};
+use berth_core::snapshot::{BareParts, Snapshot};
 use berth_shell::EventListener;
 use tauri::{App, AppHandle, Manager};
 
@@ -161,7 +161,7 @@ pub fn setup(app: &mut App) {
     let snapping_off = placement::arranging::take_over(guarded);
     lifecycle::align_autostart(settings.autostart);
     let monitor_ids: Vec<MonitorId> = monitors.iter().map(|m| m.id.clone()).collect();
-    let synced_bare = Mutex::new(settings.bare);
+    let synced_bare = Mutex::new(BareParts::of(&settings.transparency));
     let shared = Shared {
         synced_bare,
         core: Mutex::new(Core::new(settings, monitors, env!("CARGO_PKG_VERSION"))),

@@ -126,7 +126,7 @@ mod tests {
     fn save_then_load_round_trips() {
         let (_d, path) = file();
         let mut s = Settings::first_run(&MonitorId("m".into()));
-        s.glass_pct = 40;
+        s.transparency.all = 40;
         s.locked = true;
         save(&path, &s).unwrap();
         match load(&path).unwrap() {
@@ -238,12 +238,12 @@ mod tests {
     }
 
     #[test]
-    fn version_24_is_newer() {
+    fn version_25_is_newer() {
         let (_d, path) = file();
-        fs::write(&path, r#"{"version":24}"#).unwrap();
+        fs::write(&path, r#"{"version":25}"#).unwrap();
         assert!(matches!(
             load(&path).unwrap(),
-            LoadOutcome::Newer { found: 24 }
+            LoadOutcome::Newer { found: 25 }
         ));
     }
 

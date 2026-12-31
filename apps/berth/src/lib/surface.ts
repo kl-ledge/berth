@@ -1,5 +1,5 @@
-import { useLayoutEffect } from "react";
-import type { SettingsView, Surface, SurfacePart } from "./snapshot";
+import { useLayoutEffect, type CSSProperties } from "react";
+import type { BareParts, SettingsView, Surface } from "./snapshot";
 
 /** Event Rust sends a popup window (the menu, the dock's preview) each time its glass goes on or off; the payload is a boolean. */
 export const POPUP_GLASS_EVENT = "popup-glass";
@@ -23,7 +23,7 @@ export function useRootSurface(surface: Surface | undefined): void {
  * @param part - The part the window draws.
  * @returns Its surface, or `undefined` without settings.
  */
-export function partSurface(settings: SettingsView | undefined, part: SurfacePart): Surface | undefined {
+export function partSurface(settings: SettingsView | undefined, part: keyof BareParts): Surface | undefined {
   return settings?.bare[part] ? "opaque" : settings?.surface;
 }
 
@@ -36,6 +36,52 @@ export function useRootBare(bare: boolean | undefined): void {
   useLayoutEffect(() => {
     document.documentElement.toggleAttribute("data-bare", bare === true);
   }, [bare]);
+}
+
+/** What an element wears to fade the part inside it, as React takes it; see {@link fadeAttributes}. */
+export interface FadeAttributes {
+  /** `--t`, the transparency from 0 to 1. */
+  style: CSSProperties & { "--t": string };
+  /** How far the part has faded; absent at 0 and 100. */
+  "data-fade": "near" | "far" | undefined;
+  /** Present at 100, « Sans fond ». */
+  "data-bare": "" | undefined;
+}
+
+/**
+ * What fades the bar, a tile or the dock at `pct`: `--t` and, between the two ends, `data-fade`,
+ * which `fade.css` keys off: `near` up to 50 %, `far` above, where a picture under a tile is more
+ * than half gone. At 100 it is `data-bare` instead (`bare.css`); at 0 neither, so the part is the
+ * opaque one. A window wears them on its root ({@link useRootFade}); a preview, on an element of
+ * class `berth-fade` that also carries `data-theme`.
+ * @param pct - The part's transparency, 0 to 100.
+ * @returns The attributes, to spread on an element.
+ */
+export function fadeAttributes(pct: number): FadeAttributes {
+  return {
+    style: { "--t": String(pct / 100) },
+    "data-fade": pct <= 0 || pct >= 100 ? undefined : pct > 50 ? "far" : "near",
+    "data-bare": pct >= 100 ? "" : undefined,
+  };
+}
+
+/**
+ * Fades the window's part, the bar, a tile or the dock: puts {@link fadeAttributes} on the root.
+ * Runs before the paint, with the theme, so that no frame shows a card at the wrong strength.
+ * @param pct - The part's transparency, 0 to 100, or `undefined` until the first snapshot.
+ */
+export function useRootFade(pct: number | undefined): void {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const worn = pct === undefined ? undefined : fadeAttributes(pct);
+    // An empty value takes the property off.
+    root.style.setProperty("--t", worn?.style["--t"] ?? "");
+    for (const name of ["data-fade", "data-bare"] as const) {
+      const value = worn?.[name];
+      if (value === undefined) root.removeAttribute(name);
+      else root.setAttribute(name, value);
+    }
+  }, [pct]);
 }
 
 /**

@@ -1,4 +1,5 @@
 use berth_core::layout::{MonitorId, MonitorInfo, Rect};
+use berth_core::settings::{TransparencyMode, TransparencySlider};
 
 use super::*;
 
@@ -31,12 +32,15 @@ fn each_part_s_windows_get_their_own_surface() {
     use Surface::{Opaque, Translucent};
     for part in [SurfacePart::Topbar, SurfacePart::Widgets, SurfacePart::Dock] {
         let mut settings = Settings::first_run(&MonitorId("portrait".into()));
-        settings.glass_pct = 100;
-        match part {
-            SurfacePart::Topbar => settings.bare.topbar = true,
-            SurfacePart::Widgets => settings.bare.widgets = true,
-            SurfacePart::Dock => settings.bare.dock = true,
-        }
+        settings.transparency.mode = TransparencyMode::Separate;
+        settings.transparency.windows = 60;
+        let own = match part {
+            SurfacePart::Topbar => TransparencySlider::Topbar,
+            SurfacePart::Widgets => TransparencySlider::Widgets,
+            SurfacePart::Dock => TransparencySlider::Dock,
+            SurfacePart::Windows => TransparencySlider::Windows,
+        };
+        settings.transparency.set(own, 100);
         let surfaces = PartSurfaces::of(&settings);
         let expected = |of| if of == part { Opaque } else { Translucent };
         assert_eq!(surfaces.topbar, expected(SurfacePart::Topbar));

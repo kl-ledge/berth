@@ -13,14 +13,26 @@ export type WidgetKind = string;
 /** The three sizes a widget of Berth is drawn at: 1 cell, 2 × 1 cells, 2 × 2 cells. */
 export type WidgetSize = "small" | "wide" | "large";
 
-/** How Berth's windows are painted, derived by Rust from `glassPct`: opaque at 0, translucent above. */
+/** How Berth's windows are painted, derived by Rust from `worn.windows`: opaque at 0, translucent above. */
 export type Surface = "opaque" | "translucent";
 
-/** A part of the shell that can be drawn bare, straight on the wallpaper. */
-export type SurfacePart = "topbar" | "widgets" | "dock";
+/** A part of Berth with a transparency of its own; `windows` is the menus and Berth's windows. */
+export type SurfacePart = "topbar" | "widgets" | "dock" | "windows";
 
-/** Which parts have no background, whatever the slider says. */
-export type BareParts = Record<SurfacePart, boolean>;
+/** One « Transparence » slider: the common value, or a part's own. */
+export type TransparencySlider = "all" | SurfacePart;
+
+/** Whether one slider drives every part, or each part has its own. */
+export type TransparencyMode = "together" | "separate";
+
+/** The transparency each part wears, 0 (opaque) to 100 (no background), the mode applied. */
+export type WornTransparency = Record<SurfacePart, number>;
+
+/** The transparency as stored: both sets of values are kept, `mode` says which is worn. */
+export type Transparency = { mode: TransparencyMode } & Record<TransparencySlider, number>;
+
+/** Which parts have no background: those at 100. */
+export type BareParts = Record<Exclude<SurfacePart, "windows">, boolean>;
 
 /** The theme of Berth's windows: the system's, or always light or dark. */
 export type ThemeChoice = "auto" | "light" | "dark";
@@ -88,15 +100,19 @@ export interface Place {
 
 /** The persisted settings the views may show. */
 export interface SettingsView {
-  /** Derived from `glassPct` (0 opaque, else translucent); never stored. */
+  /** Derived from `worn.windows` (0 opaque, else translucent); never stored. */
   surface: Surface;
   theme: ThemeChoice;
   accent: AccentChoice;
   /** The free colour of the « Personnalisée » accent, as `#rrggbb`. */
   accentCustom: string;
-  /** The « Transparence » slider, within 0..100: 0 opaque, 100 the full translucent glass. */
+  /** The « Transparence » sliders as stored, for the settings page. */
+  transparency: Transparency;
+  /** What each part wears: read this one to draw. */
+  worn: WornTransparency;
+  /** The same as `worn.windows`; goes away once every view reads `worn`. */
   glassPct: number;
-  /** The parts drawn without a background. */
+  /** The parts at 100; goes away once every view reads `worn`. */
   bare: BareParts;
   /** How much Berth moves. */
   motion: Motion;

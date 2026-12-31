@@ -1,94 +1,103 @@
 /*
  * « Sans fond » (ADR 0021): a bar, tile or dock window drawn straight on the wallpaper. Its root
- * wears `data-bare` over the dark theme and the opaque surface, whatever the settings say
- * (lib/surface.ts). Values from docs/mockups/berth-sans-fond-reglages.html. Every rule starts at
- * the bare root, which also outweighs the windows' own base rules whatever the import order. Their
+ * wears `data-bare` over the opaque surface, whatever the « Transparence » of the windows
+ * (lib/surface.ts), and the Theme setting's theme: light text wears a thin dark shadow, black text
+ * a faint halo of the card's colour, and no dark shadow. Values from docs/mockups/berth-sans-fond-reglages.html. Every rule starts at
+ * the bare root, or at the `.berth-fade` of a preview (fade.css), which also outweighs the windows' own base rules whatever the import order. Their
  * glass rules (`:root[data-surface="translucent"] .berth-bar[data-glass="on"]`) are not outweighed:
  * they do not match, since `partSurface` sets `data-surface="opaque"` on a bare root.
  */
 
 /* `[data-theme]` outweighs the dark theme's own block. The lines and grounds are cut from the
    ink, as there is no card under them to be a shade of. */
-:root[data-bare][data-theme] {
+:is(:root, .berth-fade)[data-bare][data-theme] {
   --at-ink2: color-mix(in srgb, var(--at-ink) 88%, transparent);
   --at-line: color-mix(in srgb, var(--at-ink) 26%, transparent);
   --at-line2: color-mix(in srgb, var(--at-ink) 42%, transparent);
   --at-line3: color-mix(in srgb, var(--at-ink) 60%, transparent);
   --at-raise: color-mix(in srgb, var(--at-ink) 22%, transparent);
   --at-well: color-mix(in srgb, var(--at-ink) 14%, transparent);
+  --splash-ink: var(--at-ink);
   --splash-ink2: var(--at-ink2);
   --splash-line: var(--at-line2);
   --splash-raise: var(--at-raise);
 }
 
-:root[data-bare] :is(.berth-bar, .berth-tile, .berth-dock-shell) {
+:is(:root, .berth-fade)[data-bare] :is(.berth-bar, .berth-tile, .berth-dock-shell) {
   background: none;
   border-color: transparent;
   box-shadow: none;
+}
+
+:is(:root, .berth-fade)[data-bare][data-theme="dark"] :is(.berth-bar, .berth-tile, .berth-dock-shell) {
   text-shadow:
     0 0 1px rgba(0, 0, 0, 0.5),
     0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
+:is(:root, .berth-fade)[data-bare][data-theme="light"] :is(.berth-bar, .berth-tile, .berth-dock-shell) {
+  text-shadow: 0 0 2px color-mix(in srgb, var(--at-card) 30%, transparent);
+}
+
 /* Chromium's own sheet takes the shadow off buttons. The dock's keep it off: they hold no text
    but the initial, shaded by its filter below, and the name pill, which has its own ground. */
-:root[data-bare] :is(.berth-bar, .berth-tile) button {
+:is(:root, .berth-fade)[data-bare] :is(.berth-bar, .berth-tile) button {
   text-shadow: inherit;
 }
 
-:root[data-bare] :is(.berth-bar, .berth-tile) svg {
+:is(:root, .berth-fade)[data-bare][data-theme="dark"] :is(.berth-bar, .berth-tile) svg {
   filter: drop-shadow(0 0.5px 1px rgba(0, 0, 0, 0.45));
   /* The filter already shades the text inside (the aircraft radar): two shadows blurred it. */
   text-shadow: none;
 }
 
 /* The accent is a ground of its own: a shadow would only blur the text on it. */
-:root[data-bare] :is(.berth-bar, .berth-tile, .berth-dock-shell) .berth-filled {
+:is(:root, .berth-fade)[data-bare] :is(.berth-bar, .berth-tile, .berth-dock-shell) .berth-filled {
   text-shadow: none;
 }
 
-:root[data-bare] :is(.berth-bar, .berth-tile) .berth-filled svg {
+:is(:root, .berth-fade)[data-bare][data-theme="dark"] :is(.berth-bar, .berth-tile) .berth-filled svg {
   filter: none;
 }
 
 /* The tile's edges show under the pointer, to find where to drag it from. */
-:root[data-bare] .berth-tile:hover {
+:is(:root, .berth-fade)[data-bare] .berth-tile:hover {
   border-color: var(--at-line2);
 }
 
-:root[data-bare]:not([data-motion="none"]) .berth-tile {
+:is(:root, .berth-fade)[data-bare]:not([data-motion="none"], [data-motion="none"] *) .berth-tile {
   transition: border-color 0.15s;
 }
 
 /* A card inside a widget; its fill is an inline style, hence `!important`. */
-:root[data-bare] .berth-inset {
+:is(:root, .berth-fade)[data-bare] .berth-inset {
   background: none !important;
   box-shadow: inset 0 0 0 1px var(--at-line2);
 }
 
-:root[data-bare] .berth-track {
+:is(:root, .berth-fade)[data-bare][data-theme="dark"] .berth-track {
   box-shadow: 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
 /* A picture under the whole tile (League's splash) is a card by another name. */
-:root[data-bare] .berth-backdrop {
+:is(:root, .berth-fade)[data-bare] .berth-backdrop {
   display: none;
 }
 
 /* A dragged chip passes over the others, so it keeps its card. */
-:root[data-bare] .berth-chip:not([data-dragging]) {
+:is(:root, .berth-fade)[data-bare] .berth-chip:not([data-dragging]) {
   background: none;
 }
 
 /* Astride the chip's hairline, which would show through the see-through ground. */
-:root[data-bare] .berth-chip-x {
+:is(:root, .berth-fade)[data-bare] .berth-chip-x {
   background: var(--at-card);
 }
 
-:root[data-bare] .berth-dock-shell :is(img, .dk-initial) {
+:is(:root, .berth-fade)[data-bare] .berth-dock-shell :is(img, .dk-initial) {
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
 }
 
-:root[data-bare] .dk .dot {
+:is(:root, .berth-fade)[data-bare][data-theme="dark"] .dk .dot {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8);
 }

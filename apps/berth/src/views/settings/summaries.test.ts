@@ -4,6 +4,8 @@ import { settingsWith, snapshot } from "./testing";
 
 const withSettings = (changes: Parameters<typeof settingsWith>[0]) => ({ ...snapshot, settings: settingsWith(changes) });
 
+const together = { mode: "together", all: 0, topbar: 0, widgets: 0, dock: 0, windows: 0 } as const;
+
 describe("summaries", () => {
   it("the fixture's summaries", () => {
     expect(partSummary("appearance", snapshot)).toBe("Auto · Opaque");
@@ -17,8 +19,11 @@ describe("summaries", () => {
   });
 
   it("appearance names the theme and the transparency", () => {
-    expect(partSummary("appearance", withSettings({ theme: "dark", glassPct: 40 }))).toBe("Sombre · Transparence 40 %");
-    expect(partSummary("appearance", withSettings({ theme: "light", glassPct: 100 }))).toBe("Clair · Transparence 100 %");
+    expect(partSummary("appearance", withSettings({ theme: "dark", transparency: { ...together, all: 40 } }))).toBe("Sombre · Transparence 40 %");
+    expect(partSummary("appearance", withSettings({ theme: "light", transparency: { ...together, all: 100 } }))).toBe("Clair · Sans fond");
+    expect(partSummary("appearance", withSettings({ theme: "dark", transparency: { ...together, mode: "separate" } }))).toBe(
+      "Sombre · Transparence par partie",
+    );
   });
 
   it("the top bar counts only the widgets it can show", () => {

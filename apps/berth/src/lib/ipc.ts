@@ -9,13 +9,14 @@ import type {
   FileManager,
   LolQueue,
   MediaCommand,
+  Motion,
   PanelTarget,
   Place,
   Snapshot,
-  SurfacePart,
-  Motion,
   ThemeChoice,
   TileSize,
+  TransparencyMode,
+  TransparencySlider,
   WidgetKind,
 } from "./snapshot";
 
@@ -410,10 +411,10 @@ export const intents = {
   setAccent: (accent: AccentChoice) => invoke<void>("set_accent", { accent }),
   /** Sets the free colour behind the « Personnalisée » accent, as `#rrggbb`; a malformed one is refused (`badColour`). */
   setAccentCustom: (hex: string) => invoke<void>("set_accent_custom", { hex }),
-  /** Sets the « Transparence » slider, 0 to 100: 0 opaque, 100 the full translucent glass. */
-  setGlassPct: (pct: number) => invoke<void>("set_glass_pct", { pct }),
-  /** Draws the top bar, the widgets or the dock without a background, or gives it back the slider's surface. */
-  setBare: (part: SurfacePart, on: boolean) => invoke<void>("set_bare", { part, on }),
+  /** Moves one « Transparence » slider, 0 to 100: 0 opaque, 100 no background. */
+  setTransparency: (slider: TransparencySlider, pct: number) => invoke<void>("set_transparency", { slider, pct }),
+  /** Chooses between one transparency for all of Berth and one per part; both sets of values are kept. */
+  setTransparencyMode: (mode: TransparencyMode) => invoke<void>("set_transparency_mode", { mode }),
   /** Sets how much Berth moves: `system` (as Windows says), `reduced` or `none`. */
   setMotion: (motion: Motion) => invoke<void>("set_motion", { motion }),
   /** Sets the dock scale in percent; the core snaps it to steps of 5 within 75..150. */

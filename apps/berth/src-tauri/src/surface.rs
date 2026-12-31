@@ -268,14 +268,10 @@ mod tests {
     #[test]
     fn the_dress_follows_the_transparency_slider() {
         use berth_core::settings::Settings;
-        let at = |glass_pct| {
-            dress_of(
-                Settings {
-                    glass_pct,
-                    ..Settings::default()
-                }
-                .surface(),
-            )
+        let at = |pct| {
+            let mut settings = Settings::default();
+            settings.transparency.all = pct;
+            dress_of(settings.surface())
         };
         assert_eq!(at(0), None);
         assert_eq!(at(1), Some(Dress::Accent));
