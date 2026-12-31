@@ -5,7 +5,10 @@
 
 use serde_json::Value;
 
-use crate::external::{accept, built_in_sizes, effective, hidden, Access, Manifest, Values};
+use crate::external::life::State;
+use crate::external::{
+    accept, built_in_sizes, effective, hidden, Access, Manifest, Program, Values,
+};
 use crate::layout::{Allowed, InstanceId, MonitorId, Size, WidgetKind};
 use crate::search::normalize;
 use crate::snapshot::{ExternalView, SizeRange};
@@ -95,6 +98,16 @@ impl Core {
         ids.filter_map(|id| WidgetKind::parse(id)).collect()
     }
 
+    /// Records the state of a widget's program and returns whether it changed.
+    pub fn set_external_state(&mut self, kind: &WidgetKind, state: State) -> bool {
+        self.external_states.insert(kind.clone(), state.clone()) != Some(state)
+    }
+
+    /// The program of an installed widget, when it has one.
+    pub fn external_program(&self, kind: &WidgetKind) -> Option<&Program> {
+        self.manifest(kind)?.program.as_ref()
+    }
+
     /// Whether the widget may run as its folder is now: it is installed without error, and
     /// asks nothing or nothing the person did not agree to.
     pub fn is_allowed(&self, kind: &WidgetKind) -> bool {
@@ -156,6 +169,12 @@ impl Core {
         self.installed(kind)?.manifest.as_ref().ok()
     }
 
+    fn external_state(&self, id: &str) -> State {
+        let mut states = self.external_states.iter();
+        let state = states.find(|(kind, _)| kind.as_str() == id);
+        state.map_or(State::Idle, |(_, state)| state.clone())
+    }
+
     fn external_view(&self, found: &Found) -> ExternalView {
         let id = found.folder.clone();
         match &found.manifest {
@@ -179,6 +198,7 @@ impl Core {
                     note: m.note.clone(),
                     access: Access::of(m),
                     allowed: self.covers(&id, m),
+                    program: m.program.as_ref().map(|_| self.external_state(&id)),
                     values,
                     error: None,
                     revision: found.revision,
@@ -198,6 +218,7 @@ impl Core {
                 note: None,
                 access: None,
                 allowed: false,
+                program: None,
                 values: Values::new(),
                 error: Some(error.clone()),
                 revision: found.revision,

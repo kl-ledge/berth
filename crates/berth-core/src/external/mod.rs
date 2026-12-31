@@ -3,11 +3,13 @@
 //!
 //! No disk here: the app reads `widget.json` and passes its bytes.
 
+pub mod calls;
 mod consent;
 pub mod frames;
 pub mod gesture;
 pub mod life;
 mod manifest;
+pub mod pace;
 mod path;
 mod program;
 mod values;

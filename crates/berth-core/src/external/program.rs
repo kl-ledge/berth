@@ -18,12 +18,56 @@ pub enum Launcher {
     Python,
 }
 
+/// Said when the launcher itself is not there.
+const NO_NODE: &str = "Node.js n’est pas installé sur ce PC.";
+const NO_PYTHON: &str = "Python n’est pas installé sur ce PC.";
+
+/// Has Windows PowerShell read and write UTF-8, without a mark, instead of the console's code page.
+const POWERSHELL_UTF8: &str = "$utf8=New-Object Text.UTF8Encoding $false; \
+    [Console]::InputEncoding=$utf8; [Console]::OutputEncoding=$utf8; $OutputEncoding=$utf8;";
+
 impl Launcher {
+    /// The files that can start the script, the best first, to look for in `PATH`. None for a
+    /// program that Windows starts, and for PowerShell, which is in the system folder.
+    pub fn files(self) -> &'static [&'static str] {
+        match self {
+            Self::Direct | Self::PowerShell => &[],
+            Self::Node => &["node.exe"],
+            Self::Python => &["py.exe", "python.exe"],
+        }
+    }
+
+    /// The line that says that none of [`Launcher::files`] is there.
+    pub fn absent(self) -> &'static str {
+        match self {
+            Self::Python => NO_PYTHON,
+            _ => NO_NODE,
+        }
+    }
+
+    /// The arguments that have the launcher run `script`, a whole path.
+    pub fn arguments(self, script: &str) -> Vec<String> {
+        let own: &[&str] = match self {
+            Self::Direct => return Vec::new(),
+            Self::PowerShell => {
+                let options = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command";
+                let script = powershell_text(script);
+                let command = format!("{POWERSHELL_UTF8} & {script}; exit $LASTEXITCODE");
+                let options = options.split(' ').map(str::to_owned);
+                return options.chain([command]).collect();
+            }
+            Self::Node => &[],
+            // Unbuffered: a script that forgets to flush would seem silent.
+            Self::Python => &["-X", "utf8", "-u"],
+        };
+        own.iter().chain([&script]).map(|&a| a.to_owned()).collect()
+    }
+
     /// The line that says that the launcher itself is missing, when the exit code `code`
     /// means it: 9009 is what the shell gives for a command it does not find, and what the
     /// Microsoft Store's stand-in for Python gives.
     pub fn missing(self, code: u32) -> Option<&'static str> {
-        (self == Self::Python && code == 9009).then_some("Python n’est pas installé sur ce PC.")
+        (self == Self::Python && code == 9009).then_some(NO_PYTHON)
     }
 }
 
@@ -62,9 +106,69 @@ impl Program {
     }
 }
 
+/// `text` as PowerShell writes it, quoted. It takes the curly quotes for quotes too.
+/// Source: <https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_quoting_rules>
+fn powershell_text(text: &str) -> String {
+    let mut quoted = String::from("'");
+    for c in text.chars() {
+        quoted.push(c);
+        if matches!(c, '\'' | '‘' | '’' | '‚' | '‛') {
+            quoted.push(c);
+        }
+    }
+    quoted.push('\'');
+    quoted
+}
+
 /// Whether `c` has no shape or turns the text around it: `photo\u{202E}gpj.exe` shows as
 /// `photoexe.jpg`.
 fn is_unseen(c: char) -> bool {
     matches!(c, '\u{AD}' | '\u{61C}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
         | '\u{2060}'..='\u{206F}' | '\u{FEFF}')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_script_is_given_to_its_launcher() {
+        assert_eq!(Launcher::Direct.arguments("a.exe"), [""; 0]);
+        assert_eq!(Launcher::Node.arguments(r"C:\a b\a.js"), [r"C:\a b\a.js"]);
+        let python = Launcher::Python.arguments("a.py");
+        assert_eq!(python, ["-X", "utf8", "-u", "a.py"]);
+    }
+
+    #[test]
+    fn powershell_speaks_utf_8_and_reads_no_profile() {
+        let arguments = Launcher::PowerShell.arguments(r"C:\Joe's\l’été ‘a‚b‛\a.ps1");
+        let (command, options) = arguments.split_last().unwrap();
+        assert_eq!(
+            options,
+            [
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command"
+            ]
+        );
+        for encoding in ["InputEncoding", "OutputEncoding"] {
+            assert!(command.contains(&format!("[Console]::{encoding}=$utf8;")));
+        }
+        // PowerShell ends a text at any of these quotes, unless it is doubled.
+        let call = r"& 'C:\Joe''s\l’’été ‘‘a‚‚b‛‛\a.ps1'; exit $LASTEXITCODE";
+        assert!(command.ends_with(call), "{command}");
+    }
+
+    #[test]
+    fn a_launcher_that_is_looked_for_says_when_it_is_missing() {
+        assert_eq!(Launcher::Node.files(), ["node.exe"]);
+        assert_eq!(Launcher::Python.files(), ["py.exe", "python.exe"]);
+        assert_eq!(
+            Launcher::Node.absent(),
+            "Node.js n’est pas installé sur ce PC."
+        );
+    }
 }

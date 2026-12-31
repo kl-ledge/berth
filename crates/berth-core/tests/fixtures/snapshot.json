@@ -330,6 +330,7 @@
       "note": "La date reste sur ce PC.",
       "access": null,
       "allowed": true,
+      "program": null,
       "values": {
         "day": "2027-02-13",
         "holidays": false,
@@ -355,6 +356,7 @@
       "note": null,
       "access": null,
       "allowed": false,
+      "program": null,
       "values": {},
       "error": "widget.json n’est pas lisible.",
       "revision": 1

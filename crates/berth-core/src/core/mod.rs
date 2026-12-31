@@ -57,6 +57,7 @@ use crate::bar::{
     TrayIcon,
 };
 use crate::dock::{normalize, AppKey, DockEntry, RunningApp};
+use crate::external::life::State;
 use crate::layout::{
     fits, grid_of, is_free, nearest_free, primary_of, resolve, Allowed, Cell, Grid, Instance,
     InstanceId, MonitorId, MonitorInfo, Placed, Rect, Size, WidgetKind,
@@ -172,6 +173,8 @@ pub struct Core {
     update: UpdateView,
     /// The installed widgets, in the order the snapshot lists them.
     external: Vec<Found>,
+    /// The state of the programs that were started once; not stored.
+    external_states: BTreeMap<WidgetKind, State>,
     /// The notes files that ship with the app, as the app listed them.
     releases: Vec<Release>,
     /// The « Quoi de neuf » window waiting to open; cleared when it closes.
@@ -227,6 +230,7 @@ impl Core {
             app_version: app_version.to_owned(),
             update: UpdateView::Idle,
             external: Vec::new(),
+            external_states: BTreeMap::new(),
             releases: Vec::new(),
             whats_new_pending: None,
         };

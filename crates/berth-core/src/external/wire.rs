@@ -11,7 +11,11 @@ use super::Values;
 /// Longest line, a reply's, in bytes.
 const MAX_LINE: usize = 4 * 1024 * 1024;
 
-/// Longest line of data, which goes to every tile of the widget, in bytes.
+/// Longest name of an action, in characters.
+const MAX_NAME: usize = 64;
+
+/// Longest line of data, which goes to every tile of the widget, and longest payload of an
+/// action, in bytes.
 const MAX_DATA: usize = 64 * 1024;
 
 /// The mark some programs, such as Windows PowerShell, write before UTF-8 text.
@@ -170,6 +174,11 @@ pub fn start(settings: &Values, data_dir: &str) -> Unlogged<String> {
 /// Tells a program that its settings changed.
 pub fn settings(settings: &Values) -> Unlogged<String> {
     line(&json!({ "type": "settings", "settings": settings }))
+}
+
+/// Whether a tile may ask for the action `name` with this `payload`.
+pub fn action_fits(name: &str, payload: &Value) -> bool {
+    (1..=MAX_NAME).contains(&name.chars().count()) && payload.to_string().len() <= MAX_DATA
 }
 
 /// Asks a program for something, on behalf of a tile. It replies with the same `id`.

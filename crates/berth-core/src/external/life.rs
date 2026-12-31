@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// How long a program stays after the last tile of its widget left the screen.
 const LINGER: Duration = Duration::from_secs(10);
@@ -76,7 +76,7 @@ pub enum Effect {
 }
 
 /// What the views know of a program.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum State {
     /// Nothing asks for it.

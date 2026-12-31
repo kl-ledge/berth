@@ -145,3 +145,12 @@ fn a_log_of_what_was_said_only_tells_sizes() {
     let logged = format!("{:?} {said:?}", start(&settings, "C:"));
     assert!(!logged.contains("s3cret"), "{logged}");
 }
+
+#[test]
+fn an_action_has_a_largest_size() {
+    let payload = |bytes: usize| json!("a".repeat(bytes - 2));
+    assert!(action_fits("image", &payload(64 * 1024)));
+    assert!(!action_fits("image", &payload(64 * 1024 + 1)));
+    assert!(!action_fits(&"a".repeat(65), &Value::Null));
+    assert!(!action_fits("", &Value::Null));
+}

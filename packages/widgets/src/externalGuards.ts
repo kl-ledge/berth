@@ -15,6 +15,10 @@ const isString = (value: unknown) => typeof value === "string";
 const isAccess = (value: unknown) =>
   isRecord(value) && isNullableString(value.program) && Array.isArray(value.settings) && value.settings.every(isString);
 
+const isProgram = (value: unknown) =>
+  isRecord(value) &&
+  (value.state === "stopped" ? isString(value.message) : ["idle", "starting", "running", "waiting"].some((state) => state === value.state));
+
 const isSizeRange = (value: unknown) => isRecord(value) && isTileSize(value.min) && isTileSize(value.max);
 
 function isSetting(value: unknown): value is ExternalSetting {
@@ -65,6 +69,7 @@ export function isExternalWidget(value: unknown): value is ExternalWidget {
     value.hidden.every(isString) &&
     (value.access === null || isAccess(value.access)) &&
     typeof value.allowed === "boolean" &&
+    (value.program === null || isProgram(value.program)) &&
     isNullableString(value.note) &&
     isObject(value.values) &&
     isNullableString(value.error) &&

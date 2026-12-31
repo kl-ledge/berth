@@ -17,6 +17,7 @@ const good = {
   values: { on: false },
   access: { program: "jeu.exe", settings: ["place:lieu"] },
   allowed: false,
+  program: { state: "stopped", message: "Non." },
   error: null,
   revision: 1,
 };
@@ -62,6 +63,9 @@ test("a malformed installed widget fails the check", () => {
     { settings: [{ ...number, unit: 1 }] },
     { hidden: undefined },
     { allowed: undefined },
+    { program: undefined },
+    { program: { state: "autre" } },
+    { program: { state: "stopped" } },
     { access: undefined },
     { access: { program: 1, settings: [] } },
     { access: { program: null, settings: [1] } },

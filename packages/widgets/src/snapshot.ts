@@ -503,6 +503,9 @@ export interface ExternalAccess {
   settings: string[];
 }
 
+/** What a widget's program does (mirror of the Rust `State`). `waiting`: it failed and starts again in a while. */
+export type ExternalProgram = { state: "idle" | "starting" | "running" | "waiting" } | { state: "stopped"; message: string };
+
 /** An installed widget, or a folder that could not be read as one (mirror of the Rust `ExternalView`). */
 export interface ExternalWidget {
   /** The folder's name, the widget's kind when `error` is `null`. */
@@ -528,6 +531,8 @@ export interface ExternalWidget {
   access: ExternalAccess | null;
   /** Whether it may run; `false` in error. */
   allowed: boolean;
+  /** What its program does; `null` when it has none, and in error. Its data comes on its own, never here. */
+  program: ExternalProgram | null;
   /** The value of every setting by its id, defaults filled in. */
   values: Record<string, unknown>;
   /** The French line saying why the folder is not a widget. */

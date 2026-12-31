@@ -2,6 +2,7 @@ use serde_json::{json, Value};
 
 use super::tests::{core_with, monitor};
 use super::*;
+use crate::external::life::State;
 use crate::external::{parse_manifest, Access, Values};
 
 fn core() -> Core {
@@ -347,4 +348,22 @@ fn the_agreements_given_are_listed_even_for_a_widget_that_left() {
     core.allow_external(&game, &seen).unwrap();
     core.set_external(vec![]);
     assert_eq!(core.external_agreements(), [game]);
+}
+
+#[test]
+fn the_views_know_the_state_of_a_program() {
+    let mut core = core();
+    let game = kind("jeu");
+    core.set_external(vec![runs("jeu", "a.exe"), found("alpha", "A")]);
+    let state = |core: &Core, id: &str| {
+        let views = core.snapshot().external;
+        views.into_iter().find(|v| v.id == id).unwrap().program
+    };
+    assert_eq!(state(&core, "jeu"), Some(State::Idle));
+    assert_eq!(state(&core, "alpha"), None);
+    assert!(core.set_external_state(&game, State::Running));
+    assert!(!core.set_external_state(&game, State::Running));
+    assert_eq!(state(&core, "jeu"), Some(State::Running));
+    core.set_external(vec![broken("jeu")]);
+    assert_eq!(state(&core, "jeu"), None);
 }

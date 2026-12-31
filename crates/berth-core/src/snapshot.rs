@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::appearance::accent::{AccentChoice, AccentView};
 use crate::bar::{BarPanelView, MonitorBrightness, StatusView, TrayView};
 use crate::dock::{DockApps, DockScreens, DockView};
+use crate::external::life::State;
 use crate::external::{Access, SettingSpec, Values};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
@@ -207,6 +208,8 @@ pub struct ExternalView {
     pub access: Option<Access>,
     /// Whether it may run: it asks nothing, or the person agreed to all it asks.
     pub allowed: bool,
+    /// What its program does; `None` when it has none, and in error.
+    pub program: Option<State>,
     /// The value of every setting, defaults filled in.
     pub values: Values,
     /// The French line saying why the folder is not a widget.
