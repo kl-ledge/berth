@@ -573,8 +573,9 @@ fn a_secret_is_only_known_to_be_there() {
         .insert("coffre".into(), [("cle".to_owned(), json!(true))].into());
     assert_eq!(filled(&core).0, json!(false));
 
-    assert!(core.set_external_filled(&coffre, "compte", true));
-    assert!(!core.set_external_filled(&coffre, "compte", true));
+    let compte = std::collections::BTreeSet::from(["compte".to_owned()]);
+    assert!(core.set_external_filled(&coffre, compte.clone()));
+    assert!(!core.set_external_filled(&coffre, compte));
     assert_eq!(filled(&core), (json!(false), json!(true), vec![]));
     let program = &core.external_programs()[0];
     assert_eq!(program.values["compte"], json!(true));
@@ -584,6 +585,6 @@ fn a_secret_is_only_known_to_be_there() {
     );
     assert_eq!(program.names.accounts, ["compte".to_owned()].into());
 
-    core.forget_external_filled(&coffre);
+    assert!(core.set_external_filled(&coffre, [].into()));
     assert_eq!(filled(&core).1, json!(false));
 }

@@ -1,6 +1,6 @@
 # 0022: external widgets
 
-Status: accepted (2026-12-30). Lot 1 (folder, view, settings, gallery, installation) is built, and so are programs and the agreement to run them, on the Rust side; web calls, secrets and accounts are not.
+Status: accepted (2026-12-30). Lot 1 (folder, view, settings, gallery, installation) is built, and so are programs, the agreement to run them, secrets and accounts, on the Rust side; web calls are not.
 
 ## Context
 
@@ -13,7 +13,7 @@ Widgets that serve one person had to ship to everyone (ADR 0010: "Widgets ship w
 - Each widget is served from its own address, `http://berth-widget.<id>-widget.localhost`, so that it has its own process, shared by the tiles of that widget only. The tile's page allows `http:` frames in its static policy and narrows its `frame-src` to that address before the frame exists.
 - The policy of a view allows its own scripts, styles, fonts and images, and `data:` images; `connect-src`, `frame-src`, `form-action` and `base-uri` are `'none'`. A script in all frames removes WebRTC, which no policy covers.
 - A view that misses five pings, one a second, is replaced by an error card. Pings start when its frame first says it is ready, which it does before the view's code runs; it has 30 seconds to say so, since Berth hands over the files on its main thread, busy at logon. This catches a blocked view, not one that answers while it burns processor or memory.
-- The program runs outside any sandbox, with the person's rights, only after their consent. A manifest that declares `web` or a `secret` setting is still refused.
+- The program runs outside any sandbox, with the person's rights, only after their consent. A manifest that declares `web` is still refused.
 - A program runs from a copy of the folder, whose own `widget.json` is compared with the agreement. It is created inside a job that ends it, and all it started, when Berth ends in any way. It does not start when Berth was started as administrator.
 - This does not protect from a program that the person allowed: it can do all they can do. What it asks Windows to start later or elsewhere (a scheduled task, WMI) is not in its job. A folder replaced while Berth is closed, or between two looks, is never seen absent: its agreement stays, as long as it declares the same access.
 - What Berth and a program say to each other is never logged. The program's error output is, in `%LOCALAPPDATA%\Berth\widget-logs`.
@@ -68,3 +68,13 @@ Widgets that serve one person had to ship to everyone (ADR 0010: "Widgets ship w
 - A folder replaced while Berth is closed: with the same declared access, its agreement stays, whatever the new code does.
 
 The trial (`tools/win-test/trial/program.ps1`) runs the example `disque` and a hostile program on a runner. It covers none of these three.
+
+## Amendment 2026-12-31: keys and accounts
+
+- **A secret is only in Windows' Credential Manager and in memory**, under `Berth/widget/<id>/<setting>`. The settings, the snapshot and the views only know whether it is there. The name of an account is the credential's user name; only the settings window receives it.
+- The program gets the secrets of its own widget in `start` and `settings`. It may replace the secret of an account, or give it up with `null`, but only while that account is signed in: a late message does not undo a sign-out.
+- **Signing in** takes a minute at most, one at a time per widget. The answer is kept only if the page is still open, the widget still allowed and nothing was erased meanwhile.
+- **Withdrawing the agreement erases the secrets**, and so do uninstalling the widget and finding its folder gone. All targets under the widget's name are deleted, whatever its `widget.json` says. When Windows refuses, the uninstall says so. An agreement given anew first deletes what was left.
+- **The log shows `•••`** for the secrets the program knows and for what was typed, kept in memory until ten seconds after the answer, since the error output may be read after it. This does not cover a secret that the program transformed (base64, URL, JSON escapes), split over several lines, or shorter than 4 characters. A program's errors are masked the same way and never logged.
+- This does not protect from another program of the same person, which can read the Credential Manager as Berth does.
+- WebView2's own autofill is off in every window, so that it does not offer to keep what is typed.

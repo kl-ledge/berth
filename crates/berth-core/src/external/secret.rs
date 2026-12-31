@@ -20,6 +20,9 @@ const MAX_TYPED: usize = 500;
 /// Shortest text that is hidden in a log, in characters: a shorter one is in many words.
 const MIN_HIDDEN: usize = 4;
 
+/// Most texts hidden at once, so that a program that gives secrets without end fills no memory.
+const MAX_TEXTS: usize = 512;
+
 const MASK: &str = "•••";
 
 /// Shown when the answer to a sign-in is not `{ secret, label }`.
@@ -155,6 +158,9 @@ impl Hidden {
         let lines = text.lines().map(str::trim_end);
         for line in lines.filter(|line| line.chars().count() >= MIN_HIDDEN) {
             if !self.0.iter().any(|known| known == line) {
+                if self.0.len() == MAX_TEXTS {
+                    self.0.remove(0);
+                }
                 self.0.push(line.to_owned());
             }
         }

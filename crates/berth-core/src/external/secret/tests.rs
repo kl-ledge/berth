@@ -97,3 +97,13 @@ fn what_is_typed_answers_the_fields_declared() {
     }
     assert!(serde_json::from_value::<Typed>(json!({ "pin": "1" })).is_err());
 }
+
+#[test]
+fn only_the_last_texts_are_hidden() {
+    let mut hidden = Hidden::default();
+    (0..513).for_each(|n| hidden.add(&format!("text-{n:03}")));
+    assert_eq!(
+        hidden.mask("text-000 text-001 text-512"),
+        "text-000 ••• •••"
+    );
+}

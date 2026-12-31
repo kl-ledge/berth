@@ -3,6 +3,8 @@
 //!
 //! None of these intents touches the layout lock: it guards tiles only.
 
+use std::collections::BTreeSet;
+
 use serde_json::Value;
 
 use crate::external::life::State;
@@ -130,20 +132,11 @@ impl Core {
         self.external_states.insert(kind.clone(), state.clone()) != Some(state)
     }
 
-    /// Records whether Windows keeps something for the secret or account `setting` of a
-    /// widget, and returns whether that changed.
-    pub fn set_external_filled(&mut self, kind: &WidgetKind, setting: &str, there: bool) -> bool {
-        let filled = self.external_filled.entry(kind.clone()).or_default();
-        if there {
-            filled.insert(setting.to_owned())
-        } else {
-            filled.remove(setting)
-        }
-    }
-
-    /// Records that Windows keeps nothing for a widget any more.
-    pub fn forget_external_filled(&mut self, kind: &WidgetKind) {
-        self.external_filled.remove(kind);
+    /// Records for which secrets and accounts of a widget Windows keeps something, and returns
+    /// whether that changed.
+    pub fn set_external_filled(&mut self, kind: &WidgetKind, filled: BTreeSet<String>) -> bool {
+        let former = self.external_filled.insert(kind.clone(), filled.clone());
+        former.unwrap_or_default() != filled
     }
 
     /// The installed widgets that have a program, in good order only.

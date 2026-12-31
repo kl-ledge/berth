@@ -162,6 +162,11 @@ impl Live {
         std::mem::take(&mut self.changed).then(|| self.view.clone())
     }
 
+    /// Whether `setting` is one of the widget's accounts.
+    pub fn is_account(&self, setting: &str) -> bool {
+        self.names.accounts.contains(setting)
+    }
+
     /// Forgets all but the names: its program is gone. Returns whether the settings may still
     /// show something, a line whose removal was not said yet included.
     pub fn forget(&mut self) -> bool {
