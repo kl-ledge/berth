@@ -21,8 +21,9 @@ export interface FrameLife {
  * What happens to a view: it `failed`, `answered` a ping sent since its phase began, got
  * `stuck` (or never loaded); its process was `stopped`; the person or a new revision asks to `reload` it; its
  * folder is in error, so it has to `drop`; its process is known to be `dead`, ended by someone else.
+ * In a preview, it `stole` the focus.
  */
-export type FrameEvent = "failed" | "answered" | "stuck" | "stopped" | "reload" | "drop" | "dead";
+export type FrameEvent = "failed" | "answered" | "stuck" | "stopped" | "reload" | "drop" | "dead" | "stole";
 
 /**
  * The life of a tile that opens.
@@ -60,6 +61,10 @@ export function nextLife(life: FrameLife, event: FrameEvent): FrameLife {
     case "dead":
       // Nothing to ask it, nor to end.
       return life.phase === "stopping" || life.phase === "ended" ? life : end(life);
+    case "stole":
+      if (life.phase === "live" || life.phase === "checking") return { ...life, phase: "failed" };
+      // Already let go, it may keep its answer back and steal key after key meanwhile.
+      return life.phase === "failed" ? { ...life, phase: "stopping" } : life;
     case "drop":
       return { ...life, phase: life.phase === "live" || life.phase === "checking" ? "failed" : life.phase, again: false };
   }

@@ -7,11 +7,14 @@ import { ExternalMessage } from "../../widget/ExternalMessage";
 import { isHeldBack, ProgramCard } from "../../widget/ProgramCard";
 import type { LiveData } from "../usePageProgram";
 import type { HostMessage } from "../../host/hostMessages";
-import { HOST_SRC, useHostedFrame } from "../../host/useHostedFrame";
+import { HOST_ALLOW, HOST_SRC, useHostedFrame } from "../../host/useHostedFrame";
+import { useFocusGuard } from "./useFocusGuard";
 import { useWindowShown } from "./useWindowShown";
 
 /** Said of a widget whose folder is in error, and of a view that failed or is stuck. */
 const FAILED = "Ce widget a rencontré une erreur.";
+/** Said of a view that took the focus. */
+const TOOK_FOCUS = "Cet aperçu a voulu prendre le clavier.";
 
 /** What a page asks to preview, in the element that keeps its place. */
 interface Shown {
@@ -80,6 +83,13 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
     onSaid: (message) => onSaid?.(message),
   });
   const { phase, attempt } = life;
+  /** The attempt whose view took the focus last. */
+  const [thief, setThief] = useState<number | null>(null);
+  // The guard gives the focus back, but a key may have reached the view: it is let go at once.
+  useFocusGuard(frame, () => {
+    setThief(attempt);
+    tell("stole");
+  });
 
   // Anything above the preview may change height; the last place is kept once the page is left.
   const [place, setPlace] = useState({ left: 0, top: 0, width: 0, height: 0 });
@@ -104,7 +114,14 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
   const live = wanted && (phase === "live" || phase === "checking");
   // While a new frame is on its way, the old one's end is not an error to show.
   const failed = slot !== null && !held && (broken || (!live && !life.again));
-  const card = <ExternalMessage name={widget.name} text={FAILED} action="Recharger" onAction={() => !broken && tell("reload")} />;
+  const card = (
+    <ExternalMessage
+      name={widget.name}
+      text={!broken && thief === attempt ? TOOK_FOCUS : FAILED}
+      action="Recharger"
+      onAction={() => !broken && tell("reload")}
+    />
+  );
   return (
     <>
       {phase !== "ended" && (
@@ -114,6 +131,7 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
           className="berth-xw-host"
           src={HOST_SRC}
           inert
+          allow={HOST_ALLOW}
           tabIndex={-1}
           style={{ ...place, transform: zoom === 1 ? undefined : `scale(${zoom})`, visibility: live && !bar ? "visible" : "hidden" }}
         />

@@ -158,7 +158,7 @@ Avec `"format": 4`, trois autres types, sans `"menu"` :
 
 Réglages, page Widgets : chaque widget a une ligne, qui ouvre sa page. On y trouve un aperçu, ses tuiles (en ajouter une, en retirer une), ses réglages, puis sa version, son auteur et « Désinstaller ».
 
-L’aperçu est votre vraie vue, avec les réglages en cours, dans une taille permise. Elle est réduite si elle ne tient pas, mais `width` et `height` ne changent pas. Ni la souris ni le clavier ne l’atteignent. C’est une copie de plus, qui a ses propres variables et qui s’arrête quand on quitte la page ou que la fenêtre est cachée. Si elle se fige, les tuiles du même widget s’arrêtent avec elle ; « Recharger » les relance.
+L’aperçu est votre vraie vue, avec les réglages en cours, dans une taille permise. Elle est réduite si elle ne tient pas, mais `width` et `height` ne changent pas. Ni la souris ni le clavier ne l’atteignent. N’y prenez pas le focus dès l’affichage (`focus()`) : un WebView2 récent le refuse, un ancien arrête l’aperçu, qui dit « Cet aperçu a voulu prendre le clavier. » C’est une copie de plus, qui a ses propres variables et qui s’arrête quand on quitte la page ou que la fenêtre est cachée. Si elle se fige, les tuiles du même widget s’arrêtent avec elle ; « Recharger » les relance.
 
 ## view.js
 

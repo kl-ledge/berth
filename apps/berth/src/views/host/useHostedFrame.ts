@@ -6,6 +6,12 @@ import { parseHostMessage, type HostMessage, type HostRoot, type ShowMessage } f
 /** Where a host document is loaded from: a page of Berth, which frames one widget's view. */
 export const HOST_SRC = "/index.html?view=preview-host";
 
+/**
+ * What a host document's frame may do, inherited by the view's own: it never takes the focus by
+ * itself. `inert` keeps the person's gestures from a frame, not the focus that its page asks for.
+ */
+export const HOST_ALLOW = "focus-without-user-activation 'none'";
+
 /** The look of this page, for the host document. */
 function rootLook(): HostRoot {
   const root = document.documentElement;

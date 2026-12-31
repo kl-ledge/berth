@@ -218,3 +218,8 @@ test("a reload asked while the stuck view is being ended waits for its end", asy
   expect(frames()).toHaveLength(1);
   expect(frames()[0]).not.toBe(old);
 });
+
+test("no view may take the focus, by the policy of its frame", async () => {
+  await open(state([one]));
+  expect(frames()[0]?.getAttribute("allow")).toBe("focus-without-user-activation 'none'");
+});

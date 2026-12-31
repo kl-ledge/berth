@@ -5,7 +5,7 @@ import { intents } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
 import { useNow } from "../../lib/useNow";
 import { useSnapshot } from "../../lib/useSnapshot";
-import { HOST_SRC, useHostedFrame } from "../host/useHostedFrame";
+import { HOST_ALLOW, HOST_SRC, useHostedFrame } from "../host/useHostedFrame";
 
 const failed = (command: string) => (error: unknown) => console.error(`${command} failed`, error);
 
@@ -49,7 +49,7 @@ function BarFrame({ id, widget, stopped, now, onGone }: BarFrameProps) {
   });
   // The frame there now may be of an earlier revision or attempt: it stays until it answers or is ended.
   if (started.life !== life.attempt) setStarted({ life: life.attempt, loaded });
-  return life.phase === "ended" ? null : <iframe key={life.attempt} ref={frame} title={id} src={HOST_SRC} />;
+  return life.phase === "ended" ? null : <iframe key={life.attempt} ref={frame} title={id} src={HOST_SRC} allow={HOST_ALLOW} />;
 }
 
 /**

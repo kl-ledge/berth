@@ -44,7 +44,10 @@ beforeEach(() => {
   invoke.mockReset();
   invoke.mockImplementation(() => Promise.resolve(null));
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(document, "activeElement");
+});
 
 test("« Barre » asks the view for its line, and shows it as Rust read it, in the strip alone", async () => {
   const { posted } = await open();
@@ -169,4 +172,21 @@ test("why there is no line is said, never with what the view gave, until a good 
   invoke.mockImplementation(() => Promise.resolve(LINE));
   await say(frames()[0], { type: "line", line: {} });
   expect(why()).toBe("");
+});
+
+test("a view that takes the focus from the strip's page is let go, and says no more", async () => {
+  const field = document.body.appendChild(document.createElement("input"));
+  await open();
+  const [frame] = frames();
+  expect(frame?.getAttribute("allow")).toBe("focus-without-user-activation 'none'");
+  field.focus();
+  // A view in a process of its own takes it: the page sees its frame become the active element.
+  Object.defineProperty(document, "activeElement", { configurable: true, get: () => frame });
+  const given = vi.spyOn(field, "focus").mockImplementation(() => void Reflect.deleteProperty(document, "activeElement"));
+  act(() => void document.dispatchEvent(new Event("focusin")));
+  expect(given).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("Cet aperçu a voulu prendre le clavier.")).toBeTruthy();
+  await say(frame, { type: "line", line: {} });
+  expect(callsTo("external_bar_read")).toEqual([]);
+  field.remove();
 });
