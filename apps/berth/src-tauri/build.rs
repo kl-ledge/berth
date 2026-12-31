@@ -55,6 +55,7 @@ fn main() {
             "close_settings",
             "open_whats_new",
             "close_whats_new",
+            "window_ready",
             "quit",
             "check_for_update",
             "install_update",

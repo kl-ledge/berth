@@ -72,12 +72,11 @@ export function parseSettingsJump(payload: unknown): SettingsJump | null {
 }
 
 /**
- * Whether the target card is lit now: lit for {@link HIGHLIGHT_MS} from `initial` or from each `light()`.
- * @param initial - Whether it starts lit.
+ * Whether the target card is lit now: unlit at first, then lit for {@link HIGHLIGHT_MS} from each `light()`.
  * @returns `lit`; `key`, which changes at each lighting so that the ring replays; `light` to light it; `clear` to put it out at once.
  */
-export function useTargetHighlight(initial: boolean): { lit: boolean; key: number; light: () => void; clear: () => void } {
-  const [lit, setLit] = useState(initial);
+export function useTargetHighlight(): { lit: boolean; key: number; light: () => void; clear: () => void } {
+  const [lit, setLit] = useState(false);
   const [key, setKey] = useState(0);
   const light = useCallback(() => {
     setLit(true);

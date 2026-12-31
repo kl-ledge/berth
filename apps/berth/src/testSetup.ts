@@ -27,3 +27,8 @@ if (typeof window !== "undefined") {
   tauri.__TAURI_INTERNALS__ ??= {};
   tauri.__TAURI_INTERNALS__.metadata ??= { currentWindow: { label: "test" }, currentWebview: { label: "test" } };
 }
+
+/** jsdom has no `document.fonts`: every font loads at once, unless a test says otherwise. */
+if (typeof document !== "undefined") {
+  Object.defineProperty(document, "fonts", { configurable: true, value: { load: () => Promise.resolve([]) } });
+}

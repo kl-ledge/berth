@@ -561,6 +561,8 @@ export const intents = {
   searchGlass: () => invoke<boolean>("search_glass"),
   /** Whether Windows' glass is behind the calling popup window (the menu, the dock's preview, the bar's panel) now. */
   popupGlass: () => invoke<boolean>("popup_glass"),
+  /** Says the calling window (the settings, « Quoi de neuf ») is drawn: Rust shows it if it was asked for. */
+  windowReady: () => invoke<void>("window_ready"),
   /** Says the popup's exit, asked by `berth://popup-out` with this `token`, is played: Rust hides the window. */
   popupOutDone: (token: number) => invoke<void>("popup_out_done", { token }),
   /** The application icon `id` of a result as a data URL, or `null` when there is none. */

@@ -1,20 +1,39 @@
-//! The settings window: created once on a page, then hidden and shown; an opening
-//! asked while it is open switches its page ([`SettingsJump`]) and may light the
+//! The settings window: created hidden and loaded ahead, shortly after startup
+//! ([`prepare_settings_later`]), then shown and hidden. It shows once its view is ready
+//! ([`super::reveal`]); an opening switches its page ([`SettingsJump`]) and may light the
 //! page's target card.
 
+mod place;
+
+use std::cell::RefCell;
 use std::sync::atomic::{AtomicIsize, Ordering};
+use std::time::Duration;
 
 use berth_core::layout::WidgetKind;
 use berth_shell::WindowHandle;
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+};
 
 use crate::surface;
 
-use super::later;
+use super::reveal::{self, Act, Reveal};
+use super::{after, later};
+use place::{first_placement, settings_min_size, settings_size};
 
 /// Label of the settings window.
 pub(crate) const SETTINGS_LABEL: &str = "settings";
+
+/// How long after startup the settings window is created and loaded, hidden: the bar, the
+/// dock and the tiles come first.
+const SETTINGS_PREPARE_DELAY: Duration = Duration::from_secs(5);
+
+thread_local! {
+    /// When the window shows. Main thread only.
+    static REVEAL: RefCell<Reveal<SettingsJump>> = RefCell::default();
+}
 
 /// The settings window's handle, 0 until it is created. Kept here because reading it
 /// from Tauri off the main thread waits on that thread; the window is hidden, never
@@ -67,24 +86,6 @@ pub enum SettingsPage {
     About,
 }
 
-impl SettingsPage {
-    fn as_str(self) -> &'static str {
-        match self {
-            SettingsPage::Appearance => "appearance",
-            SettingsPage::TopBar => "topbar",
-            SettingsPage::Dock => "dock",
-            SettingsPage::Widgets => "widgets",
-            SettingsPage::Weather => "weather",
-            SettingsPage::Aircraft => "aircraft",
-            SettingsPage::Lol => "lol",
-            SettingsPage::Mercedes => "mercedes",
-            SettingsPage::Windows => "windows",
-            SettingsPage::General => "general",
-            SettingsPage::About => "about",
-        }
-    }
-}
-
 /// What is meant on the page the settings window goes to; both are on Widgets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -129,57 +130,6 @@ impl From<SettingsPage> for SettingsJump {
     }
 }
 
-/// What [`open_settings`] does with the settings window.
-#[derive(Debug, PartialEq, Eq)]
-enum SettingsOpening {
-    /// Create it for this jump.
-    Create(SettingsJump),
-    /// Show and focus the existing window; send it this jump, if any.
-    Show(Option<SettingsJump>),
-}
-
-/// A new window opens on `jump` (Appearance, unlit, by default); an open one switches
-/// to `jump`, or keeps its own page without one.
-fn settings_opening(exists: bool, jump: Option<SettingsJump>) -> SettingsOpening {
-    if exists {
-        SettingsOpening::Show(jump)
-    } else {
-        SettingsOpening::Create(jump.unwrap_or_default())
-    }
-}
-
-/// The query of a new window's address after `view=settings&`: `page=<page>`, plus
-/// `&highlight=1` when the target card is lit, then `&external=<id>` or `&install=1`
-/// for a [`SettingsTarget`].
-fn settings_query(jump: &SettingsJump) -> String {
-    let highlight = if jump.highlight { "&highlight=1" } else { "" };
-    let target = match &jump.target {
-        Some(SettingsTarget::External(kind)) => format!("&external={}", kind.as_str()),
-        Some(SettingsTarget::Install) => "&install=1".into(),
-        None => String::new(),
-    };
-    format!("page={}{highlight}{target}", jump.page.as_str())
-}
-
-/// Margin kept free around the settings window, each way, on a small work area.
-const SETTINGS_MARGIN: f64 = 48.0;
-
-/// The settings window's logical size: the mockup's 1200 × 800, shrunk to the work area
-/// (`work_width` × `work_height`, logical) minus [`SETTINGS_MARGIN`] each way.
-fn settings_size(work_width: f64, work_height: f64) -> (f64, f64) {
-    (
-        1200f64.min(work_width - SETTINGS_MARGIN),
-        800f64.min(work_height - SETTINGS_MARGIN),
-    )
-}
-
-/// The smallest logical size the user may give the settings window: the left column's 480
-/// and a page wide enough for its longest choice (« Masquer le dock »), or the opening size on a work area smaller than that.
-fn settings_min_size(work_width: f64, work_height: f64) -> (f64, f64) {
-    let (width, height) = settings_size(work_width, work_height);
-    (940f64.min(width), 560f64.min(height))
-}
-
 /// The primary monitor's logical work size, or the mockup size when no monitor is primary.
 pub(super) fn primary_work_size() -> (f64, f64) {
     berth_shell::monitors()
@@ -189,19 +139,64 @@ pub(super) fn primary_work_size() -> (f64, f64) {
         .unwrap_or((1200.0, 800.0))
 }
 
-/// Shows and focuses the settings window on `jump`, creating it if needed (see
-/// [`settings_opening`]); an open window receives the whole jump on [`SETTINGS_PAGE_EVENT`].
-/// The window is frameless and transparent: the view draws a card with rounded corners.
-/// Main thread only.
+/// Asks for the settings window on `jump`, or on the page it has: it shows, focused, at once
+/// when its view is ready, else as soon as it is ([`Reveal`]). Creates it if startup did
+/// not yet. Main thread only.
 pub fn open_settings(app: &AppHandle, jump: Option<SettingsJump>) {
-    let window = app.get_webview_window(SETTINGS_LABEL);
-    match settings_opening(window.is_some(), jump) {
-        SettingsOpening::Show(jump) => {
-            let Some(window) = window else { return };
-            if let Some(jump) = jump {
-                if let Err(e) = window.emit_to(SETTINGS_LABEL, SETTINGS_PAGE_EVENT, jump) {
+    if !prepare_settings(app) {
+        return;
+    }
+    let act = REVEAL.with_borrow_mut(|r| r.ask(jump, reveal::now_ms()));
+    perform(app, act);
+    if REVEAL.with_borrow(|r| r.deadline().is_some()) {
+        after(app, "settings window", reveal::READY_TIMEOUT, |app| {
+            let act = REVEAL.with_borrow_mut(|r| r.tick(reveal::now_ms()));
+            perform(app, act);
+        });
+    }
+}
+
+/// The view has drawn and listens for its pages. Main thread only.
+pub(super) fn settings_ready(app: &AppHandle) {
+    let act = REVEAL.with_borrow_mut(Reveal::ready);
+    perform(app, act);
+}
+
+/// Creates the settings window [`SETTINGS_PREPARE_DELAY`] from now, unless an earlier
+/// request did. Any thread.
+pub fn prepare_settings_later(app: &AppHandle) {
+    after(app, "settings window", SETTINGS_PREPARE_DELAY, |app| {
+        prepare_settings(app);
+    });
+}
+
+/// Creates the settings window, hidden, unless it exists; `false` when it cannot (logged).
+fn prepare_settings(app: &AppHandle) -> bool {
+    if app.get_webview_window(SETTINGS_LABEL).is_some() {
+        return true;
+    }
+    create_settings(app)
+        .map_err(|e| crate::log::line(&format!("settings window: {e}")))
+        .is_ok()
+}
+
+/// Does what [`Reveal`] decided. The page goes to the view before the window shows.
+fn perform(app: &AppHandle, act: Act<SettingsJump>) {
+    let Some(window) = app.get_webview_window(SETTINGS_LABEL) else {
+        return;
+    };
+    match act {
+        Act::Show { jump, first, late } => {
+            if late {
+                crate::log::line("settings window: its view is not ready, shown anyway");
+            }
+            if first {
+                if let Err(e) = place_first(&window) {
                     crate::log::line(&format!("settings window: {e}"));
                 }
+            }
+            if let Some(jump) = jump {
+                send(&window, jump);
             }
             let _ = window.unminimize();
             let _ = window.show();
@@ -209,26 +204,43 @@ pub fn open_settings(app: &AppHandle, jump: Option<SettingsJump>) {
             // Berth's own windows raise no window-list event: the dock lists it now.
             crate::dock::running::refresh(app);
         }
-        SettingsOpening::Create(jump) => {
-            if let Err(e) = create_settings(app, jump) {
-                crate::log::line(&format!("settings window: {e}"));
-            }
-        }
+        Act::Send(jump) => send(&window, jump),
+        Act::Nothing => {}
     }
 }
 
-/// Opens the settings window, focused, on `jump`, at [`settings_size`] of the primary
-/// monitor's work area, dressed for the « Transparence » slider as the popups are
+/// Sends `jump` to the view, on [`SETTINGS_PAGE_EVENT`].
+fn send(window: &WebviewWindow, jump: SettingsJump) {
+    if let Err(e) = window.emit_to(SETTINGS_LABEL, SETTINGS_PAGE_EVENT, jump) {
+        crate::log::line(&format!("settings window: {e}"));
+    }
+}
+
+/// Lays the window out for the primary screen as it is now: it may have changed since the
+/// window was created. The minimum first, which would hold back a smaller size; then the
+/// whole rectangle by [`super::place`], which holds through a change of scale.
+fn place_first(window: &WebviewWindow) -> tauri::Result<()> {
+    let Some(screen) = berth_shell::monitors().into_iter().find(|m| m.primary) else {
+        return Ok(());
+    };
+    let at = first_placement(screen.work, screen.dpi_scale);
+    window.set_min_size(Some(LogicalSize::new(at.min.0, at.min.1)))?;
+    super::place(super::native_handle(window)?, at.rect);
+    Ok(())
+}
+
+/// Creates the settings window, hidden, on Appearance: the page asked for is sent once its
+/// view listens. It is frameless and transparent: the view draws a card with rounded
+/// corners. It is dressed for the « Transparence » slider as the popups are
 /// (`popup::follow`, at every sync after). Closing it (Alt+F4 included) only hides it,
 /// so that it reopens where it was, at the size the user gave it. It resizes, maximizes and
-/// is placed ([`placeable`]) as another program's window. The dock lists it like another program's window
-/// ([`settings_handle`]), reads its windows again when it shows, hides or changes screen,
-/// and hides while it is maximized in front.
-fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
+/// is placed ([`placeable`]) as another program's window. The dock lists it like another
+/// program's window ([`settings_handle`]), reads its windows again when it shows, hides or
+/// changes screen, and hides while it is maximized in front.
+fn create_settings(app: &AppHandle) -> tauri::Result<()> {
     let url = WebviewUrl::App(
         format!(
-            "index.html?view=settings&{}{}",
-            settings_query(&jump),
+            "index.html?view=settings&page=appearance{}",
             surface::theme_query(None)
         )
         .into(),
@@ -246,7 +258,8 @@ fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
         .resizable(true)
         .maximizable(true)
         .center()
-        .focused(true)
+        .focused(false)
+        .visible(false)
         .build()?;
     SETTINGS_HANDLE.store(super::native_handle(&window)?.0, Ordering::Relaxed);
     crate::popup::follow(app, SETTINGS_LABEL, crate::popup::current_surface(app));
@@ -268,7 +281,6 @@ fn create_settings(app: &AppHandle, jump: SettingsJump) -> tauri::Result<()> {
         }
         _ => {}
     });
-    crate::dock::running::refresh(app);
     Ok(())
 }
 
@@ -291,44 +303,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_new_window_starts_on_the_requested_page() {
-        assert_eq!(
-            settings_opening(false, Some(SettingsPage::Widgets.into())),
-            SettingsOpening::Create(SettingsJump {
-                page: SettingsPage::Widgets,
-                highlight: false,
-                target: None
-            })
-        );
-    }
-
-    #[test]
-    fn a_new_window_without_a_page_starts_on_appearance() {
-        assert_eq!(
-            settings_opening(false, None),
-            SettingsOpening::Create(SettingsJump::default())
-        );
-        assert_eq!(SettingsJump::default().page, SettingsPage::Appearance);
-    }
-
-    #[test]
-    fn an_open_window_switches_to_the_requested_page_and_keeps_the_highlight() {
-        let jump = SettingsJump {
-            page: SettingsPage::Weather,
-            highlight: true,
-            target: None,
-        };
-        assert_eq!(
-            settings_opening(true, Some(jump)),
-            SettingsOpening::Show(Some(SettingsJump {
-                page: SettingsPage::Weather,
-                highlight: true,
-                target: None
-            }))
-        );
-    }
-
-    #[test]
     fn page_names_match_the_strings_the_views_use() {
         for (page, name) in [
             (SettingsPage::TopBar, "topbar"),
@@ -339,18 +313,12 @@ mod tests {
             (SettingsPage::Mercedes, "mercedes"),
             (SettingsPage::About, "about"),
         ] {
-            assert_eq!(page.as_str(), name);
             assert_eq!(serde_json::to_string(&page).unwrap(), format!("\"{name}\""));
             assert_eq!(
                 serde_json::from_str::<SettingsPage>(&format!("\"{name}\"")).unwrap(),
                 page
             );
         }
-    }
-
-    #[test]
-    fn an_open_window_without_a_page_keeps_its_page() {
-        assert_eq!(settings_opening(true, None), SettingsOpening::Show(None));
     }
 
     #[test]
@@ -367,68 +335,23 @@ mod tests {
     }
 
     #[test]
-    fn the_address_carries_the_page_and_only_a_wanted_highlight() {
-        let lit = SettingsJump {
-            page: SettingsPage::Lol,
-            highlight: true,
-            target: None,
-        };
-        assert_eq!(settings_query(&lit), "page=lol&highlight=1");
-        assert_eq!(
-            settings_query(&SettingsPage::Appearance.into()),
-            "page=appearance"
-        );
-    }
-
-    #[test]
     fn a_target_reaches_the_view_as_the_views_write_it() {
         let kind = WidgetKind::parse("countdown").unwrap();
-        for (target, json, query) in [
+        for (target, json) in [
             (
                 SettingsTarget::External(kind),
                 r#"{"external":"countdown"}"#,
-                "page=widgets&external=countdown",
             ),
-            (
-                SettingsTarget::Install,
-                r#""install""#,
-                "page=widgets&install=1",
-            ),
+            (SettingsTarget::Install, r#""install""#),
         ] {
-            let jump = SettingsJump {
-                target: Some(target.clone()),
-                ..SettingsPage::Widgets.into()
-            };
             assert_eq!(serde_json::to_string(&target).unwrap(), json);
             assert_eq!(
                 serde_json::from_str::<SettingsTarget>(json).unwrap(),
                 target
             );
-            assert_eq!(settings_query(&jump), query);
             assert!(target.is_valid());
         }
         let forged: SettingsTarget = serde_json::from_str(r#"{"external":"a&b"}"#).unwrap();
         assert!(!forged.is_valid());
-    }
-
-    #[test]
-    fn the_window_is_the_mockup_size_on_a_large_screen() {
-        assert_eq!(settings_size(1920.0, 1032.0), (1200.0, 800.0));
-    }
-
-    #[test]
-    fn the_window_shrinks_to_a_small_work_area() {
-        assert_eq!(settings_size(1093.0, 590.0), (1045.0, 542.0));
-    }
-
-    #[test]
-    fn the_minimum_is_940_by_560_on_a_large_screen() {
-        assert_eq!(settings_min_size(1920.0, 1032.0), (940.0, 560.0));
-    }
-
-    #[test]
-    fn the_minimum_never_exceeds_the_opening_size() {
-        assert_eq!(settings_size(800.0, 500.0), (752.0, 452.0));
-        assert_eq!(settings_min_size(800.0, 500.0), (752.0, 452.0));
     }
 }

@@ -255,6 +255,7 @@ pub fn setup(app: &mut App) {
     }
     // After the bar, the dock and the tiles: the window opens above them.
     crate::whats_new::start(app.handle());
+    windows::prepare_settings_later(app.handle());
 }
 
 /// The surface of each part's own windows ([`Settings::surface_of`]). The search and the
