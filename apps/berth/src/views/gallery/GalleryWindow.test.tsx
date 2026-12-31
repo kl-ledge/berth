@@ -365,7 +365,7 @@ test("« Installer un fichier .zip… » opens the settings to install, then clo
 });
 
 test("adding a widget that needs an agreement opens the question in the settings; a refusal does not", async () => {
-  const asking = withCountdown({ access: { program: "jeu.exe", settings: [] }, allowed: false, program: { state: "idle" } });
+  const asking = withCountdown({ access: { program: "jeu.exe", settings: [], version: null }, allowed: false, program: { state: "idle" } });
   answer(asking, noRoom);
   await open();
   fireEvent.click(row("Compte à rebours"));

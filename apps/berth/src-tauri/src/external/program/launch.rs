@@ -83,6 +83,11 @@ impl Accounts {
         std::mem::take(&mut self.renewed).into_values().collect()
     }
 
+    /// Has one that could not be kept wait again, unless a newer came.
+    pub fn put_back(&mut self, one: Renewed) {
+        self.renewed.entry(one.setting.clone()).or_insert(one);
+    }
+
     /// Whether nothing waits to be taken.
     pub fn is_empty(&self) -> bool {
         self.renewed.is_empty()

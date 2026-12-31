@@ -35,7 +35,7 @@ pub const TOO_LONG: &str = "Le programme a donné un secret trop long pour Windo
 pub type Secrets = BTreeMap<String, Secret>;
 
 /// A key or an account's secret.
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Secret(String);
 
 /// A secret that is empty, or too long for Windows.

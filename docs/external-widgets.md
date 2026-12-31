@@ -460,9 +460,9 @@ Avec `null`, le compte est déconnecté et la page redemande la connexion. Ces l
 
 Rien du widget ne tourne, ni le programme ni la vue, avant que la personne ait accepté. La question vient après l’installation, au bouton « Autoriser… » de la tuile ou sur la page du widget. Elle nomme le fichier du programme et dit qu’il peut tout faire. L’accord se retire sur la même page, « Retirer l’accord ».
 
-**Chaque nouvelle version d’un widget à programme redemande l’accord**, même si `program` garde son nom ; un .zip de même version installé par-dessus aussi. Les réglages, les clés et les comptes sont gardés. « Désinstaller » oublie l’accord. « Retirer l’accord » et « Désinstaller » effacent les clés et les comptes.
+**L’accord porte sur le nom du programme et sur `version`, pas sur son contenu.** Un autre programme, une autre `version`, même plus ancienne, ou un `.zip` installé par-dessus redemandent. En attendant, rien ne tourne, mais les réglages, les clés et les comptes sont gardés. Changez donc `version` à chaque fois que le programme change : Berth ne voit pas un script modifié sous la même version. « Retirer l’accord » efface les clés et les comptes, « Désinstaller » efface tout.
 
-**Berth ne remarque pas un programme changé dans son dossier sous la même `version`** : l’accord reste, quoi que fasse le nouveau code. Changez `version` à chaque fois que vous partagez votre widget.
+« Retirer l’accord » et « Désinstaller » effacent les clés et les comptes.
 
 **Ce que l’accord ne protège pas :** le programme a les droits de la personne. Il peut lire et effacer ses fichiers, aller sur Internet, et demander à Windows de lancer autre chose plus tard, ce que Berth n’arrêtera pas. Berth n’a rien vérifié. N’acceptez que le widget de quelqu’un en qui vous avez confiance, et lisez le script avant si vous le pouvez. Si vous écrivez le widget, dites dans `description` ou `note` ce que le programme lit et à qui il parle.
 

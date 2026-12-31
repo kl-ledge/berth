@@ -104,8 +104,8 @@ pub trait World: Send + 'static {
     /// thread: Windows answers at once, without the disk.
     fn secrets(&self, kind: &WidgetKind, settings: &BTreeSet<String>) -> Option<Told>;
     /// Keeps the secret that its program gives for an account, or signs out, if the person's
-    /// agreement still stands.
-    fn renew(&self, kind: &WidgetKind, one: Renewed);
+    /// agreement still stands. Gives it back when Windows refuses.
+    fn renew(&self, kind: &WidgetKind, one: Renewed) -> Option<Renewed>;
     /// Gives its page in the settings the lists and lines of its program, all of them.
     fn publish_live(&self, kind: &WidgetKind, live: LiveView);
 }
@@ -134,6 +134,8 @@ struct One {
     live_pace: Pace,
     /// Of the secrets it gives.
     secret_pace: Pace,
+    /// When to give Windows again those it refused.
+    renew_again: Option<Instant>,
     /// Its settings that are a secret or an account.
     secrets: BTreeSet<String>,
     /// Whether the program does not know its settings or its secrets as they are.
@@ -161,6 +163,7 @@ impl One {
             pace: Pace::default(),
             live_pace: Pace::default(),
             secret_pace: Pace::default(),
+            renew_again: None,
             secrets: BTreeSet::new(),
             stale: false,
             retry: None,
@@ -183,14 +186,32 @@ impl One {
     /// it is gone or ended, held for an update for instance, since a service may take only the
     /// newest from then on.
     fn renewed(&mut self, now: Instant, last: bool) -> Vec<Renewed> {
-        if !last && (!self.allowed || self.secret_pace.closed_until(now).is_some()) {
+        let again = self.renew_again.is_some_and(|at| now < at);
+        if !last && (!self.allowed || again || self.secret_pace.closed_until(now).is_some()) {
             return Vec::new();
         }
+        self.renew_again = None;
         let renewed = locked(&self.talk.accounts).take();
         if !renewed.is_empty() {
             self.secret_pace.passed(now);
         }
         renewed
+    }
+
+    /// Has `one`, which Windows refused, wait to be given again.
+    fn put_back(&mut self, one: Renewed, now: Instant) {
+        locked(&self.talk.accounts).put_back(one);
+        self.renew_again = Some(now + RETRY);
+    }
+
+    /// Has `world` keep what [`One::renewed`] gives.
+    fn renew(&mut self, world: &impl World, kind: &WidgetKind, last: bool) {
+        let now = Instant::now();
+        for one in self.renewed(now, last) {
+            if let Some(refused) = world.renew(kind, one) {
+                self.put_back(refused, now);
+            }
+        }
     }
 
     /// Whether the program is to be told its settings and secrets again at `now`.
@@ -254,7 +275,10 @@ impl One {
         let waits = self.allowed && locked(&self.talk.live).waits();
         let live = waits.then(|| self.live_pace.closed_until(now).unwrap_or(now));
         let waits = self.allowed && !locked(&self.talk.accounts).is_empty();
-        let renewed = waits.then(|| self.secret_pace.closed_until(now).unwrap_or(now));
+        let renewed = waits.then(|| {
+            let pace = self.secret_pace.closed_until(now).unwrap_or(now);
+            self.renew_again.map_or(pace, |again| again.max(pace))
+        });
         let calls = locked(&self.talk.calls).deadline();
         let sign_ins = locked(&self.talk.sign_ins);
         let sign_ins = sign_ins.values().map(|one| one.until).min();
@@ -335,9 +359,7 @@ impl<W: World> Machine<W> {
                         let _ = self.used.send(gone.folder);
                     }
                     one.nobody_answers();
-                    for renewed in one.renewed(Instant::now(), true) {
-                        self.world.renew(&kind, renewed);
-                    }
+                    one.renew(&self.world, &kind, true);
                     one.talk.forget_secrets();
                     if one.forget_live() {
                         self.world.publish_live(&kind, LiveView::default());
@@ -420,8 +442,10 @@ impl<W: World> Machine<W> {
             let data = self.world.places(kind).data;
             // Without what Windows refuses for now, and without a number: whatever it says of
             // these accounts meanwhile is not kept.
-            locked(&self.one(kind).talk.accounts).told(BTreeMap::new());
-            let secrets = self.told_secrets(kind).unwrap_or_default();
+            let secrets = self.told_secrets(kind).unwrap_or_else(|| {
+                locked(&self.one(kind).talk.accounts).told(BTreeMap::new());
+                Secrets::new()
+            });
             let one = self.one(kind);
             one.say(wire::start(&one.values, &secrets, &data.to_string_lossy()));
         }
@@ -435,6 +459,8 @@ impl<W: World> Machine<W> {
         if !one.allowed || !one.listens() {
             return Some(Secrets::new());
         }
+        // It would be told one that is no longer good.
+        one.renew(&self.world, kind, true);
         let Some(told) = self.world.secrets(kind, &one.secrets) else {
             (one.stale, one.retry) = (true, Some(Instant::now() + RETRY));
             return None;
@@ -567,9 +593,7 @@ impl<W: World> Machine<W> {
             one.pace = Pace::default();
             *locked(&one.talk.data) = None;
             // Before an update, they are the ones the next program needs.
-            for renewed in one.renewed(Instant::now(), true) {
-                self.world.renew(kind, renewed);
-            }
+            one.renew(&self.world, kind, true);
             self.world.forget_data(kind);
             if one.forget_live() {
                 self.world.publish_live(kind, LiveView::default());
@@ -584,9 +608,7 @@ impl<W: World> Machine<W> {
                 let _ = asker.send(Err(NO_REPLY.into()));
             }
             locked(&one.talk.sign_ins).retain(|_, one| now < one.until);
-            for renewed in one.renewed(now, false) {
-                self.world.renew(kind, renewed);
-            }
+            one.renew(&self.world, kind, false);
             if let Some(data) = one.data(now) {
                 self.world.publish_data(kind, data);
             }

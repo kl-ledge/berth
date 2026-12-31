@@ -48,6 +48,8 @@ const installed = (id, name, description, changes = {}) => ({
   note: null,
   access: null,
   allowed: true,
+  allowedBefore: false,
+  replaced: false,
   program: null,
   values: {},
   given: {},
@@ -57,7 +59,7 @@ const installed = (id, name, description, changes = {}) => ({
 });
 // A widget with a program, before the person's agreement, with it, and once the program gave up.
 const GAME = installed("mon-jeu", "Mon jeu", "Les parties en cours.", {
-  access: { program: "mon-jeu.exe", settings: [] },
+  access: { version: "1.0.0", program: "mon-jeu.exe", settings: [] },
   allowed: false,
   program: { state: "idle" },
 });
@@ -143,7 +145,7 @@ const CARS = {
   ...ALLOWED,
   id: "ma-voiture",
   name: "Ma voiture",
-  access: { program: "voiture.exe", settings: ["place:maison"] },
+  access: { version: "1.0.0", program: "voiture.exe", settings: ["place:maison"] },
   settings: [
     { id: "maison", label: "Maison", type: "place", default: null, menu: false },
     { id: "voiture", label: "Voiture", type: "choice", default: null, options: [], optionsFrom: "cars", menu: false },
