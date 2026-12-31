@@ -108,7 +108,7 @@ fn texts_are_counted_in_characters() {
     for field in ["text", "badge"] {
         let part = |text: &Value| json!({ "parts": [{ field: text }] });
         line(&part(&json!(longest)));
-        for bad in [json!(longer), json!(""), json!(3), Value::Null] {
+        for bad in [json!(longer), json!(""), json!(3)] {
             assert_eq!(refused(&part(&bad)), field);
         }
     }
@@ -118,7 +118,7 @@ fn texts_are_counted_in_characters() {
     );
     line(&entry("label", json!(longest)));
     line(&entry("action", json!("é".repeat(64))));
-    for bad in [json!(longer), json!(""), json!(3), Value::Null] {
+    for bad in [json!(longer), json!(""), json!(3)] {
         assert_eq!(refused(&with("title", bad.clone())), "title");
         assert_eq!(refused(&entry("label", bad)), "label");
     }
@@ -139,7 +139,6 @@ fn an_icon_is_a_path_and_nothing_else() {
         json!("M0 0\"/><script>"),
         json!(""),
         json!(1),
-        Value::Null,
     ] {
         assert_eq!(refused(&part(&bad)), "icon");
         assert_eq!(refused(&entry("icon", bad)), "icon");
@@ -160,7 +159,7 @@ fn a_tone_is_one_of_six() {
         let badge = "1".into();
         assert_eq!(read.parts, [BarPart::Badge { badge, tone }]);
     }
-    for bad in [json!("red"), json!("Soft"), json!(1), Value::Null] {
+    for bad in [json!("red"), json!("Soft"), json!(1)] {
         assert_eq!(
             refused(&json!({ "parts": [{ "text": "a", "tone": bad }] })),
             "tone"
@@ -230,4 +229,66 @@ fn a_state_is_written_as_the_views_read_it() {
         serde_json::from_value::<BarState>(written(&shown)).unwrap(),
         shown
     );
+}
+
+#[test]
+fn null_in_an_optional_field_is_an_absent_one() {
+    let nulls = json!({
+        "parts": [
+            { "text": "J-3", "icon": null, "badge": null, "tone": null, "strong": null, "shrink": null },
+            { "badge": "2", "text": null, "strong": null, "shrink": null }
+        ],
+        "title": null,
+        "flash": null,
+        "menu": [{ "label": "a", "action": "b", "payload": null, "icon": null, "disabled": null }]
+    });
+    let absent = json!({
+        "parts": [{ "text": "J-3" }, { "badge": "2" }],
+        "menu": [{ "label": "a", "action": "b" }]
+    });
+    assert_eq!(read(&nulls), read(&absent));
+    assert!(read(&absent).is_ok());
+    assert_eq!(line(&with("menu", Value::Null)).menu, []);
+    // What a line cannot do without.
+    assert_eq!(refused(&json!({ "parts": null })), "parts");
+    assert_eq!(refused(&json!({ "parts": [{ "text": null }] })), "parts");
+    assert_eq!(refused(&entry("label", Value::Null)), "label");
+    assert_eq!(refused(&entry("action", Value::Null)), "action");
+}
+
+#[test]
+fn a_text_that_would_not_be_seen_as_it_is_is_refused() {
+    for bad in [
+        "  ",
+        "\u{a0}",
+        "a\u{202e}b",
+        "a\u{200b}",
+        "\u{3164}",
+        "a\nb",
+    ] {
+        let bad = json!(bad);
+        assert_eq!(refused(&json!({ "parts": [{ "text": bad }] })), "text");
+        assert_eq!(refused(&json!({ "parts": [{ "badge": bad }] })), "badge");
+        assert_eq!(refused(&with("title", bad.clone())), "title");
+        assert_eq!(refused(&entry("label", bad)), "label");
+    }
+}
+
+#[test]
+fn a_line_is_never_logged() {
+    let value = json!({
+        "parts": [{ "text": "secret" }, { "badge": "secret" }, { "icon": ICON }],
+        "title": "secret",
+        "menu": [{ "label": "secret", "action": "secret", "payload": "secret", "icon": ICON }]
+    });
+    let read = read(&value).unwrap().unwrap();
+    let written = [
+        format!("{read:?}"),
+        format!("{:?}", read.line.parts),
+        format!("{:?}", read.line.menu),
+        format!("{:#?}", BarState::Shown(read.line)),
+    ];
+    for text in written {
+        assert!(!text.contains("secret") && !text.contains(ICON), "{text}");
+    }
 }

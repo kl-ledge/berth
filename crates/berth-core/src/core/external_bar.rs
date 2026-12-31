@@ -22,12 +22,15 @@ pub enum BarError {
     Bad(#[from] BadLine),
 }
 
-/// What is kept of one widget. The counts never go back: a bar compares them with those it saw.
+/// What is kept of one widget, from the first time the bar runs its view. The counts never go
+/// back: a bar compares them with those it saw.
 #[derive(Debug, Default)]
 pub(super) struct Kept {
     state: BarState,
     flashes: u32,
     attempt: u32,
+    /// Whether the bar runs its view.
+    runs: bool,
 }
 
 impl Core {
@@ -48,14 +51,26 @@ impl Core {
     }
 
     /// Takes the line that the view of `kind` returned, and returns whether the snapshot
-    /// changed. A view that was ended is not heard until it is loaded again.
+    /// changed. `revision` and `attempt` are those the view was loaded with: a line may come
+    /// after its view was replaced. A view that was ended is not heard until it is loaded again.
     ///
     /// # Errors
     ///
-    /// [`BarError::NotWanted`] for a widget not in [`Core::bar_views`], [`BarError::Bad`] for a
+    /// [`BarError::NotWanted`] for a widget not in [`Core::bar_views`] or a former view of it, [`BarError::Bad`] for a
     /// wrong line; what is shown stays.
-    pub fn set_bar_line(&mut self, kind: &WidgetKind, value: &Value) -> Result<bool, BarError> {
+    pub fn set_bar_line(
+        &mut self,
+        kind: &WidgetKind,
+        revision: u32,
+        attempt: u32,
+        value: &Value,
+    ) -> Result<bool, BarError> {
         if !self.runs_in_bar(kind) {
+            return Err(BarError::NotWanted);
+        }
+        let found = self.external.iter().find(|f| f.folder == kind.as_str());
+        let loaded = self.external_bars.get(kind).map_or(0, |kept| kept.attempt);
+        if found.map(|found| found.revision) != Some(revision) || loaded != attempt {
             return Err(BarError::NotWanted);
         }
         let read = bar::read(value)?;
@@ -105,13 +120,25 @@ impl Core {
         true
     }
 
-    /// Forgets the lines of the views that no longer run for the bar.
-    pub(super) fn forget_lines(&mut self) {
+    /// Follows which views run for the bar: forgets the lines of those that no longer do, and
+    /// counts one that comes back as loaded again, so that a late line of the former is refused.
+    pub(super) fn follow_bar_views(&mut self) {
         let running = self.bar_views();
         for (kind, kept) in &mut self.external_bars {
-            if !running.contains(kind) {
+            let runs = running.contains(kind);
+            if !runs {
                 kept.state = BarState::Waiting;
+            } else if !kept.runs {
+                kept.attempt = kept.attempt.wrapping_add(1);
             }
+            kept.runs = runs;
+        }
+        for kind in running {
+            let first = || Kept {
+                runs: true,
+                ..Kept::default()
+            };
+            self.external_bars.entry(kind).or_insert_with(first);
         }
     }
 
@@ -126,7 +153,7 @@ impl Core {
                 kept.state = BarState::Waiting;
             }
         }
-        self.forget_lines();
+        self.follow_bar_views();
     }
 
     /// The widget `id` as the bar, its editor and the settings show it.

@@ -4,6 +4,7 @@ use serde_json::{Map, Value};
 
 use super::path::is_plain_name;
 use super::program::Program;
+use super::text::is_shown;
 use super::values::{parse_settings, parse_short, SettingSpec};
 use super::BUILT_IN_KINDS;
 use crate::layout::{Allowed, Size, WidgetKind};
@@ -184,7 +185,8 @@ fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> 
 fn parse_bar(value: &Value) -> Result<BarSpec, ManifestError> {
     let hint = value
         .get("hint")
-        .and_then(|hint| parse_short(hint, MAX_HINT));
+        .and_then(|hint| parse_short(hint, MAX_HINT))
+        .filter(|hint| is_shown(hint));
     let hint = hint.ok_or(ManifestError::Invalid("bar"))?;
     Ok(BarSpec { hint })
 }

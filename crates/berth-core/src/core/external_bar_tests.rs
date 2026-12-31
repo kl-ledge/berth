@@ -49,6 +49,21 @@ fn bar(core: &Core) -> ExternalBar {
     core.snapshot().external[0].bar.clone().expect("a bar")
 }
 
+/// The line that the view loaded now gives.
+fn give(core: &mut Core, kind: &WidgetKind, line: &Value) -> Result<bool, BarError> {
+    let (revision, attempt) = loaded(core, kind);
+    core.set_bar_line(kind, revision, attempt, line)
+}
+
+/// The revision and the attempt that the bar loads the view of `kind` with.
+fn loaded(core: &Core, kind: &WidgetKind) -> (u32, u32) {
+    let external = core.snapshot().external;
+    let widget = external.iter().find(|w| w.id == kind.as_str());
+    widget.map_or((0, 0), |w| {
+        (w.revision, w.bar.as_ref().map_or(0, |bar| bar.attempt))
+    })
+}
+
 /// The text of the line shown.
 fn shown(core: &Core) -> String {
     match bar(core).state {
@@ -68,12 +83,12 @@ fn a_line_is_shown_until_another_comes_and_an_equal_one_changes_nothing() {
         (first.hint.as_str(), first.state),
         ("Les jours", BarState::Waiting)
     );
-    assert_eq!(core.set_bar_line(&jours, &text("J-3")), Ok(true));
+    assert_eq!(give(&mut core, &jours, &text("J-3")), Ok(true));
     assert_eq!(shown(&core), "J-3");
     let before = core.snapshot();
-    assert_eq!(core.set_bar_line(&jours, &text("J-3")), Ok(false));
+    assert_eq!(give(&mut core, &jours, &text("J-3")), Ok(false));
     assert_eq!(core.snapshot(), before);
-    assert_eq!(core.set_bar_line(&jours, &text("J-2")), Ok(true));
+    assert_eq!(give(&mut core, &jours, &text("J-2")), Ok(true));
     assert_eq!(shown(&core), "J-2");
 }
 
@@ -81,20 +96,20 @@ fn a_line_is_shown_until_another_comes_and_an_equal_one_changes_nothing() {
 fn a_wrong_line_keeps_the_last_good_one() {
     let (mut core, jours) = (core(), kind("jours"));
     let bad = Err(BarError::Bad(BadLine { field: "parts" }));
-    assert_eq!(core.set_bar_line(&jours, &json!({ "parts": [] })), bad);
+    assert_eq!(give(&mut core, &jours, &json!({ "parts": [] })), bad);
     assert_eq!(bar(&core).state, BarState::Waiting);
-    core.set_bar_line(&jours, &text("J-3")).unwrap();
-    assert_eq!(core.set_bar_line(&jours, &json!({ "parts": [] })), bad);
+    give(&mut core, &jours, &text("J-3")).unwrap();
+    assert_eq!(give(&mut core, &jours, &json!({ "parts": [] })), bad);
     assert_eq!(shown(&core), "J-3");
 }
 
 #[test]
 fn null_hides_it_until_the_next_line() {
     let (mut core, jours) = (core(), kind("jours"));
-    assert_eq!(core.set_bar_line(&jours, &Value::Null), Ok(true));
+    assert_eq!(give(&mut core, &jours, &Value::Null), Ok(true));
     assert_eq!(bar(&core).state, BarState::Hidden);
-    assert_eq!(core.set_bar_line(&jours, &Value::Null), Ok(false));
-    assert_eq!(core.set_bar_line(&jours, &text("J-3")), Ok(true));
+    assert_eq!(give(&mut core, &jours, &Value::Null), Ok(false));
+    assert_eq!(give(&mut core, &jours, &text("J-3")), Ok(true));
     assert_eq!(shown(&core), "J-3");
 }
 
@@ -102,7 +117,7 @@ fn null_hides_it_until_the_next_line() {
 fn it_flashes_for_a_new_line_and_not_for_the_first_one() {
     let (mut core, jours) = (core(), kind("jours"));
     let mut flashes = |line: Value| {
-        core.set_bar_line(&jours, &line).unwrap();
+        give(&mut core, &jours, &line).unwrap();
         bar(&core).flashes
     };
     assert_eq!(flashes(flash("a")), 0, "the bar opens");
@@ -119,8 +134,8 @@ fn only_a_widget_that_the_bar_shows_gives_a_line() {
     let (mut core, jours) = (core(), kind("jours"));
     core.set_bar_widgets(Vec::new());
     let refused = Err(BarError::NotWanted);
-    assert_eq!(core.set_bar_line(&jours, &text("J-3")), refused);
-    assert_eq!(core.set_bar_line(&kind("absent"), &text("J-3")), refused);
+    assert_eq!(give(&mut core, &jours, &text("J-3")), refused);
+    assert_eq!(give(&mut core, &kind("absent"), &text("J-3")), refused);
     assert!(!core.bar_stopped(&jours) && !core.bar_reload(&jours));
     assert_eq!(bar(&core).state, BarState::Waiting);
 }
@@ -161,7 +176,7 @@ fn new_files_an_uninstall_or_leaving_the_bar_forget_the_line() {
     let (mut core, jours) = (core(), kind("jours"));
     let files = |revision| vec![found("jours", revision, json!({}))];
     let show = |core: &mut Core| {
-        core.set_bar_line(&jours, &text("J-3")).unwrap();
+        give(core, &jours, &text("J-3")).unwrap();
         assert_eq!(shown(core), "J-3");
     };
     show(&mut core);
@@ -184,18 +199,18 @@ fn new_files_an_uninstall_or_leaving_the_bar_forget_the_line() {
 #[test]
 fn one_that_stopped_shows_no_line_until_it_is_loaded_again() {
     let (mut core, jours) = (core(), kind("jours"));
-    core.set_bar_line(&jours, &text("J-3")).unwrap();
+    give(&mut core, &jours, &text("J-3")).unwrap();
     assert!(core.bar_stopped(&jours));
     assert!(!core.bar_stopped(&jours));
     assert_eq!(bar(&core).state, BarState::Stopped);
     // Sent before its process ended.
-    assert_eq!(core.set_bar_line(&jours, &text("J-2")), Ok(false));
+    assert_eq!(give(&mut core, &jours, &text("J-2")), Ok(false));
     assert_eq!(bar(&core).state, BarState::Stopped);
 
     assert!(core.bar_reload(&jours));
     let again = bar(&core);
     assert_eq!((again.state, again.attempt), (BarState::Waiting, 1));
-    core.set_bar_line(&jours, &flash("J-2")).unwrap();
+    give(&mut core, &jours, &flash("J-2")).unwrap();
     assert_eq!((shown(&core).as_str(), bar(&core).flashes), ("J-2", 0));
 
     core.bar_stopped(&jours);
@@ -207,13 +222,14 @@ fn one_that_stopped_shows_no_line_until_it_is_loaded_again() {
 fn the_counts_never_go_back() {
     let (mut core, jours) = (core(), kind("jours"));
     core.bar_reload(&jours);
-    core.set_bar_line(&jours, &text("a")).unwrap();
-    core.set_bar_line(&jours, &flash("b")).unwrap();
+    give(&mut core, &jours, &text("a")).unwrap();
+    give(&mut core, &jours, &flash("b")).unwrap();
     core.set_bar_widgets(Vec::new());
     core.set_bar_widgets(vec![jours]);
     let bar = bar(&core);
     // A bar that saw one flash would miss the next if the count began again.
-    assert_eq!((bar.flashes, bar.attempt), (1, 1));
+    // One for the reload, one for the return in the bar.
+    assert_eq!((bar.flashes, bar.attempt), (1, 2));
 }
 
 #[test]
@@ -226,16 +242,16 @@ fn a_menu_needs_a_program_and_a_program_an_agreement() {
         other => panic!("{other:?}"),
     };
     let mut core = core();
-    core.set_bar_line(&jours, &line).unwrap();
+    give(&mut core, &jours, &line).unwrap();
     assert_eq!(menu(&core), 0);
 
     core.set_external(vec![found("jours", 2, json!({ "program": "a.exe" }))]);
     assert_eq!(core.bar_views(), [], "its view waits for the agreement");
-    assert_eq!(core.set_bar_line(&jours, &line), Err(BarError::NotWanted));
+    assert_eq!(give(&mut core, &jours, &line), Err(BarError::NotWanted));
     let seen = core.snapshot().external[0].access.clone().unwrap();
     core.allow_external(&jours, &seen).unwrap();
     assert_eq!(core.bar_views(), std::slice::from_ref(&jours));
-    core.set_bar_line(&jours, &line).unwrap();
+    give(&mut core, &jours, &line).unwrap();
     assert_eq!(menu(&core), 1);
 
     core.forbid_external(&jours);
@@ -245,7 +261,61 @@ fn a_menu_needs_a_program_and_a_program_an_agreement() {
 #[test]
 fn nothing_of_a_line_is_stored() {
     let mut core = core();
-    core.set_bar_line(&kind("jours"), &text("secret")).unwrap();
+    give(&mut core, &kind("jours"), &text("secret")).unwrap();
     let stored = serde_json::to_string(core.settings()).unwrap();
     assert!(!stored.contains("secret"));
+}
+
+#[test]
+fn a_line_of_a_former_view_is_refused() {
+    let jours = kind("jours");
+    let late = |core: &mut Core, (revision, attempt): (u32, u32)| {
+        let before = core.snapshot();
+        let answer = core.set_bar_line(&jours, revision, attempt, &text("old"));
+        assert_eq!(answer, Err(BarError::NotWanted));
+        assert_eq!(core.snapshot(), before);
+    };
+
+    let mut core = core();
+    let first = loaded(&core, &jours);
+    core.set_external(vec![found("jours", 2, json!({}))]);
+    late(&mut core, first);
+    assert_eq!(bar(&core).state, BarState::Waiting);
+
+    let second = loaded(&core, &jours);
+    core.bar_reload(&jours);
+    late(&mut core, second);
+
+    // It never spoke, left the bar and came back.
+    let third = loaded(&core, &jours);
+    core.set_bar_widgets(Vec::new());
+    core.set_bar_widgets(vec![jours.clone()]);
+    late(&mut core, third);
+
+    // Uninstalled, then installed with the same files.
+    let fourth = loaded(&core, &jours);
+    core.set_external(Vec::new());
+    core.set_external(vec![found("jours", 2, json!({}))]);
+    late(&mut core, fourth);
+
+    give(&mut core, &jours, &text("new")).unwrap();
+    assert_eq!(shown(&core), "new");
+}
+
+#[test]
+fn a_line_from_before_the_agreement_came_back_is_refused() {
+    let (mut core, jours) = (core(), kind("jours"));
+    core.set_external(vec![found("jours", 2, json!({ "program": "a.exe" }))]);
+    let seen = core.snapshot().external[0].access.clone().unwrap();
+    core.allow_external(&jours, &seen).unwrap();
+    let before = loaded(&core, &jours);
+    core.forbid_external(&jours);
+    core.allow_external(&jours, &seen).unwrap();
+    let late = core.set_bar_line(&jours, before.0, before.1, &text("old"));
+    assert_eq!(late, Err(BarError::NotWanted));
+
+    // Said again, the agreement loads nothing again.
+    let now = loaded(&core, &jours);
+    core.allow_external(&jours, &seen).unwrap();
+    assert_eq!(loaded(&core, &jours), now);
 }

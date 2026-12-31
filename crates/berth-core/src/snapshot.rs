@@ -189,7 +189,8 @@ pub struct ExternalBar {
     pub state: BarState,
     /// How many times it asked for the eye.
     pub flashes: u32,
-    /// How many times the person had its view loaded again.
+    /// How many times its view was loaded again with the same files: asked by the person, back
+    /// in the bar, or allowed again. The view's lines come with it.
     pub attempt: u32,
 }
 
