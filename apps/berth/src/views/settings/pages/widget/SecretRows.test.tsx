@@ -255,3 +255,28 @@ test("a sign-in under way when the window closes is forgotten, its answer too", 
   await act(async () => refuse("Ce widget a changé. Rouvrez sa page et réessayez."));
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+test("a key replaced, then gone by itself, leaves the focus where it is", async () => {
+  const { rerender } = render(page(KEY, true));
+  type("Clé Tankerkönig", "s3cret");
+  await click("Enregistrer");
+  expect(screen.getByText("Nouvelle clé enregistrée")).toBeTruthy();
+  field("Clé Tankerkönig").blur();
+  rerender(page(KEY, false));
+  expect(document.activeElement).toBe(document.body);
+});
+
+test("without the agreement, what is removed leaves the focus on its row", async () => {
+  for (const [setting, action, label] of [
+    [KEY, "Retirer", "Clé Tankerkönig"],
+    [ACCOUNT, "Se déconnecter", "Compte Renault"],
+  ] as const) {
+    const held = (value: boolean) => <ExternalSettings widget={{ ...widget(setting, value), allowed: false }} />;
+    const { rerender } = render(held(true));
+    button(action).focus();
+    await click(action);
+    rerender(held(false));
+    expect(document.activeElement).toBe(screen.getByRole("group", { name: label }));
+    cleanup();
+  }
+});

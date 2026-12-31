@@ -405,6 +405,19 @@ test("while a new version waits, the earlier agreement can be taken back, with t
   expect(screen.queryByRole("button", { name: "Retirer l’accord" })).toBeNull();
 });
 
+test("what an earlier agreement keeps is said as it is, without a program or a key too", () => {
+  const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
+  const before = { ...waiting, allowedBefore: true, replaced: true, settings: [key] };
+  draw(COUNTDOWN, withWidget({ ...before, values: { key: true } }));
+  expect(screen.getByText("Ses réglages, ses clés et ses comptes sont gardés.")).toBeTruthy();
+  cleanup();
+  const access = { program: null, version: null, settings: ["place:ici"] };
+  draw(COUNTDOWN, withWidget({ ...before, program: null, access, values: { key: false } }));
+  expect(screen.getByText("Ses réglages sont gardés.")).toBeTruthy();
+  expect(screen.getByText("Utiliser certains de vos réglages.")).toBeTruthy();
+  expect(screen.getByText("Ce widget a été remplacé. Autoriser à nouveau ?")).toBeTruthy();
+});
+
 test("a jump asks the question once, and never for a widget that needs no agreement", async () => {
   const shown = withWidget(waiting);
   const { rerender } = render(page(COUNTDOWN, shown, false, 1));
