@@ -76,6 +76,13 @@ fn what_the_copy_declares_has_to_be_agreed_to() {
     let refused = make(&from, &to, "jeu", &agreed("b.exe"), &Gate::default());
     assert!(matches!(refused, Err(Refused::NotAgreed)));
     assert!(!to.exists(), "nothing is left");
+    // Another version than the one shown, put there since.
+    let shown = Access {
+        version: Some("1.0".into()),
+        ..agreed("bin/a.exe")
+    };
+    let refused = make(&from, &to, "jeu", &shown, &Gate::default());
+    assert!(matches!(refused, Err(Refused::NotAgreed)));
 }
 
 #[test]

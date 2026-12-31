@@ -208,6 +208,11 @@ pub struct ExternalView {
     pub access: Option<Access>,
     /// Whether it may run: it asks nothing, or the person agreed to all it asks.
     pub allowed: bool,
+    /// Whether it waits for a new agreement, the person having allowed an earlier version:
+    /// its settings and secrets are kept meanwhile. `false` in error.
+    pub allowed_before: bool,
+    /// Whether that earlier one said the same version: the widget was replaced or changed.
+    pub replaced: bool,
     /// What its program does; `None` when it has none, and in error.
     pub program: Option<State>,
     /// The value of every setting, defaults filled in, for the settings page. A line of the

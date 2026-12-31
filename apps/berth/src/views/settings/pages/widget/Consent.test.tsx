@@ -5,7 +5,7 @@ import type { ExternalSetting } from "../../../../lib/snapshot";
 import { snapshot } from "../../testing";
 import { Consent, type ConsentProps } from "./Consent";
 
-const access = { program: "mon-jeu.exe", settings: [] as string[] };
+const access = { program: "mon-jeu.exe", settings: [] as string[], version: null };
 const game = { ...snapshot.external[0], name: "Mon jeu", access, allowed: false } as ConsentProps["widget"];
 const onAllow = vi.fn(() => Promise.resolve());
 const ask = (changes: Partial<ConsentProps["widget"]> = {}) =>

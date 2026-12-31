@@ -330,6 +330,8 @@
       "note": "La date reste sur ce PC.",
       "access": null,
       "allowed": true,
+      "allowedBefore": false,
+      "replaced": false,
       "program": null,
       "values": {
         "day": "2027-02-13",
@@ -364,6 +366,8 @@
       "note": null,
       "access": null,
       "allowed": false,
+      "allowedBefore": false,
+      "replaced": false,
       "program": null,
       "values": {},
       "given": {},

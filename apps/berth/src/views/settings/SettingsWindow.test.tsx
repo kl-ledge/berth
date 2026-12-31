@@ -665,7 +665,7 @@ describe("the program of the open page", () => {
   const [countdown] = snapshot.external;
   const running = {
     ...snapshot,
-    external: [{ ...countdown, access: { program: "jeu.exe", settings: [] }, allowed: true, program: { state: "running" } }],
+    external: [{ ...countdown, access: { program: "jeu.exe", settings: [], version: null }, allowed: true, program: { state: "running" } }],
   } as unknown as Snapshot;
   const settle = () => act(async () => new Promise((done) => setTimeout(done, 0)));
   const pages = () => callsTo("external_page").map((call) => (call as { widget: string | null }).widget);
