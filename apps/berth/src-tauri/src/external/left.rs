@@ -20,25 +20,39 @@ impl Left {
 
     /// The widgets listed; none when the file cannot be read.
     pub fn all(&self) -> BTreeSet<WidgetKind> {
-        let read = fs::read(&self.0).unwrap_or_default();
+        self.read().unwrap_or_default()
+    }
+
+    /// The widgets listed; none without a file, or when it holds something else.
+    fn read(&self) -> io::Result<BTreeSet<WidgetKind>> {
+        let read = match fs::read(&self.0) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
+            read => read?,
+        };
         let ids: Vec<String> = serde_json::from_slice(&read).unwrap_or_default();
-        ids.iter().filter_map(|id| WidgetKind::parse(id)).collect()
+        Ok(ids.iter().filter_map(|id| WidgetKind::parse(id)).collect())
     }
 
     /// Adds `kind`, or takes it away. A failure is logged: an agreement given anew to a widget
     /// of that name deletes its secrets all the same.
     pub fn set(&self, kind: &WidgetKind, listed: bool) {
-        let mut all = self.all();
+        if let Err(e) = self.change(kind, listed) {
+            crate::log::line(&format!("external widgets: secrets left: {e}"));
+        }
+    }
+
+    /// Writes nothing over a list that it could not read: the others in it would be lost.
+    fn change(&self, kind: &WidgetKind, listed: bool) -> io::Result<()> {
+        let mut all = self.read()?;
         let changed = if listed {
             all.insert(kind.clone())
         } else {
             all.remove(kind)
         };
         if changed {
-            if let Err(e) = self.write(&all) {
-                crate::log::line(&format!("external widgets: secrets left: {e}"));
-            }
+            self.write(&all)?;
         }
+        Ok(())
     }
 
     fn write(&self, all: &BTreeSet<WidgetKind>) -> io::Result<()> {
@@ -71,5 +85,43 @@ mod tests {
         assert!(left.all().is_empty());
         left.set(&kind("jeu"), true);
         assert_eq!(left.all(), [kind("jeu")].into());
+    }
+
+    /// Has `then` run while the file at `path` cannot be read.
+    #[cfg(unix)]
+    fn unreadable(path: &std::path::Path, then: impl FnOnce()) {
+        use std::os::unix::fs::PermissionsExt;
+        let allow = |mode| fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        allow(0);
+        then();
+        allow(0o600);
+    }
+
+    /// As above: another program holds it, and would let it be replaced.
+    #[cfg(windows)]
+    fn unreadable(path: &std::path::Path, then: impl FnOnce()) {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_DELETE: u32 = 4;
+        let mut options = fs::OpenOptions::new();
+        let held = options.read(true).share_mode(FILE_SHARE_DELETE).open(path);
+        let held = held.unwrap();
+        then();
+        drop(held);
+    }
+
+    #[test]
+    fn a_file_held_for_a_moment_loses_no_widget() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("left.json");
+        let kind = |id| WidgetKind::parse(id).unwrap();
+        let left = Left::new(path.clone());
+        left.set(&kind("jeu"), true);
+        unreadable(&path, || {
+            assert!(fs::read(&path).is_err());
+            left.set(&kind("autre"), true);
+        });
+        assert_eq!(left.all(), [kind("jeu")].into());
+        left.set(&kind("autre"), true);
+        assert_eq!(left.all(), [kind("autre"), kind("jeu")].into());
     }
 }

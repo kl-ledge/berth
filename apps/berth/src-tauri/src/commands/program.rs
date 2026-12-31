@@ -81,11 +81,15 @@ pub async fn external_allow(
 #[tauri::command]
 pub async fn external_forbid(app: AppHandle, widget: String) -> Result<(), AccessError> {
     let kind = kind_of(&widget)?;
-    app::intent(&app, |core| {
-        core.forbid_external(&kind);
-        Ok(())
-    })?;
-    let erased = blocking(move || Ok(secrets::erase(&app, &kind))).await;
+    let erase = move || {
+        secrets::erase(&app, &kind, || {
+            app::change(&app, |core| {
+                core.forbid_external(&kind);
+                true
+            })
+        })
+    };
+    let erased = blocking(move || Ok(erase())).await;
     if erased == Ok(true) {
         Ok(())
     } else {

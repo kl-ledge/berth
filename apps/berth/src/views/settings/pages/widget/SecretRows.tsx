@@ -1,4 +1,5 @@
-import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { type FormEvent, Fragment, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { intents } from "../../../../lib/ipc";
 import type { AccountField, ExternalLive, ExternalSetting } from "../../../../lib/snapshot";
 
@@ -14,6 +15,23 @@ const FIELDS: Readonly<Record<AccountField, { label: string; type: string }>> = 
   password: { label: "Mot de passe", type: "password" },
   code: { label: "Code", type: "text" },
 };
+
+/** Event by which Rust says that the settings window was closed. It is only hidden: its page lives on. */
+const SETTINGS_CLOSED_EVENT = "berth://settings-closed";
+
+/**
+ * Makes its rows anew each time the settings window is closed, not when it is minimized (to copy a code, say): what was typed
+ * and not sent goes, and so does the wait for a sign-in, which Rust gives up then.
+ * @param props - The rows.
+ */
+export function UntilClosed({ children }: { children: ReactNode }) {
+  const [closings, setClosings] = useState(0);
+  useEffect(() => {
+    const unlisten = listen(SETTINGS_CLOSED_EVENT, () => setClosings((count) => count + 1));
+    return () => void unlisten.then((stop) => stop());
+  }, []);
+  return <Fragment key={closings}>{children}</Fragment>;
+}
 
 /** What a row says in place of its fields while its widget may not run. */
 const NOT_ALLOWED = "Autorisez d’abord ce widget.";

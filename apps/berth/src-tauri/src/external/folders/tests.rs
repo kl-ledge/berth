@@ -99,7 +99,7 @@ fn link_folder(target: &Path, link: &Path) {
 #[test]
 fn a_new_widget_takes_its_folder() {
     let root = root();
-    let left = install(root.path(), &kind("beta"), &staged(&root), false).unwrap();
+    let left = install(root.path(), &kind("beta"), &staged(&root), false, || Ok(())).unwrap();
     assert!(left.is_empty());
     assert_eq!(names(&root), ["alpha", "beta"]);
     assert_eq!(view(&root, "beta"), "new");
@@ -108,7 +108,7 @@ fn a_new_widget_takes_its_folder() {
 #[test]
 fn a_replacement_swaps_the_folders() {
     let root = root();
-    let left = install(root.path(), &kind("alpha"), &staged(&root), true).unwrap();
+    let left = install(root.path(), &kind("alpha"), &staged(&root), true, || Ok(())).unwrap();
     assert_eq!(view(&root, "alpha"), "new");
     // Under a name that no later start takes for a widget to put back.
     assert!(name_of(&left[0]).starts_with(".removed-"), "{left:?}");
@@ -119,7 +119,7 @@ fn a_replacement_swaps_the_folders() {
 #[test]
 fn a_replaced_folder_that_could_not_be_deleted_never_comes_back() {
     let root = root();
-    install(root.path(), &kind("alpha"), &staged(&root), true).unwrap();
+    install(root.path(), &kind("alpha"), &staged(&root), true, || Ok(())).unwrap();
     // Nothing was deleted, the widget included: a program held the files.
     uninstall(root.path(), &kind("alpha")).unwrap();
     delete_all(&recover(root.path()));
@@ -127,7 +127,7 @@ fn a_replaced_folder_that_could_not_be_deleted_never_comes_back() {
 
     // The same, the new folder being deleted by hand.
     write(&root.path().join("alpha"), "old");
-    install(root.path(), &kind("alpha"), &staged(&root), true).unwrap();
+    install(root.path(), &kind("alpha"), &staged(&root), true, || Ok(())).unwrap();
     fs::remove_dir_all(root.path().join("alpha")).unwrap();
     delete_all(&recover(root.path()));
     assert!(names(&root).is_empty());
@@ -149,7 +149,14 @@ fn an_old_folder_that_was_not_put_back_goes_with_the_next_install_or_uninstall()
     assert_eq!(names(&root), [PREVIOUS_BETA]);
 
     left_behind(&root);
-    let left = install(root.path(), &kind("alpha"), &staged(&root), false).unwrap();
+    let left = install(
+        root.path(),
+        &kind("alpha"),
+        &staged(&root),
+        false,
+        || Ok(()),
+    )
+    .unwrap();
     assert_eq!(left.len(), 1);
     delete_all(&left);
     assert_eq!(names(&root), [PREVIOUS_BETA, "alpha"]);
@@ -175,7 +182,7 @@ fn a_replacement_keeps_the_values_of_the_widget() {
 
     let staged = staging(root.path(), &new_token());
     write_version(&staged, "2.0.0");
-    install(root.path(), &kind("alpha"), &staged, true).unwrap();
+    install(root.path(), &kind("alpha"), &staged, true, || Ok(())).unwrap();
     core.set_external(scan(root.path()).found);
     let view = core.snapshot().external.remove(0);
     assert_eq!(view.version.as_deref(), Some("2.0.0"));
@@ -248,7 +255,13 @@ fn a_removal_refused_changes_and_forgets_nothing() {
 #[test]
 fn a_folder_nobody_agreed_to_replace_stays() {
     let root = root();
-    let refused = install(root.path(), &kind("alpha"), &staged(&root), false);
+    let refused = install(
+        root.path(),
+        &kind("alpha"),
+        &staged(&root),
+        false,
+        || Ok(()),
+    );
     assert_eq!(
         refused.unwrap_err().to_string(),
         "Un dossier « alpha » est déjà dans le dossier des widgets."
@@ -260,7 +273,7 @@ fn a_folder_nobody_agreed_to_replace_stays() {
 fn when_the_second_rename_fails_the_old_folder_is_back() {
     let root = root();
     let gone = staging(root.path(), &new_token());
-    install(root.path(), &kind("alpha"), &gone, true).unwrap_err();
+    install(root.path(), &kind("alpha"), &gone, true, || Ok(())).unwrap_err();
     assert_eq!(names(&root), ["alpha"]);
     assert_eq!(view(&root, "alpha"), "old");
 }
@@ -284,7 +297,8 @@ fn a_locked_file_refuses_and_the_widget_stays() {
     let lock = lock(&root.path().join("alpha/view.js"));
     let refused = uninstall(root.path(), &kind("alpha")).unwrap_err();
     assert_eq!(refused.to_string(), IN_USE);
-    let refused = install(root.path(), &kind("alpha"), &staged(&root), true).unwrap_err();
+    let refused =
+        install(root.path(), &kind("alpha"), &staged(&root), true, || Ok(())).unwrap_err();
     assert_eq!(refused.to_string(), IN_USE);
     drop(lock);
     assert_eq!(view(&root, "alpha"), "old");
@@ -434,4 +448,33 @@ fn an_agreement_stays_for_a_widget_replaced_and_not_for_a_new_one() {
     fs::create_dir(base.path().join("alpha")).unwrap();
     assert!(agreement_stays(base.path(), &kind("alpha")));
     assert!(!agreement_stays(base.path(), &kind("beta")));
+}
+
+#[test]
+fn the_question_is_asked_again_before_any_folder_moves() {
+    let root = root();
+    let asked = std::cell::Cell::new(false);
+    let ask = || {
+        asked.set(true);
+        assert_eq!(view(&root, "alpha"), "old", "the former is still there");
+        Ok(())
+    };
+    install(root.path(), &kind("alpha"), &staged(&root), true, ask).unwrap();
+    assert!(asked.get());
+    assert_eq!(view(&root, "alpha"), "new");
+}
+
+#[test]
+fn nothing_is_installed_when_the_question_cannot_be_kept() {
+    let root = root();
+    for id in ["alpha", "beta"] {
+        let staged = staged(&root);
+        let refuse = || Err(Problem::Unsaved("disk full".into()));
+        let refused = install(root.path(), &kind(id), &staged, true, refuse).unwrap_err();
+        assert!(refused.to_string().contains("réglages"), "{refused}");
+        assert_eq!(refused.detail(), "disk full");
+        assert!(staged.exists(), "left to the caller");
+        assert!(!root.path().join("beta").exists());
+        assert_eq!(view(&root, "alpha"), "old");
+    }
 }

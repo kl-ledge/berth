@@ -82,6 +82,10 @@ const SETTINGS_PAGE_EVENT: &str = "berth://settings-page";
 /// that the window around it was hidden, so the page cannot know by itself. A boolean.
 const SETTINGS_SHOWN_EVENT: &str = "berth://settings-shown";
 
+/// Event that tells the view that its window was closed, which only hides it: what was typed
+/// for a key or an account and not sent must go. Not sent when it is minimized.
+const SETTINGS_CLOSED_EVENT: &str = "berth://settings-closed";
+
 /// A page of the settings window.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -380,6 +384,9 @@ fn hide(app: &AppHandle, window: &WebviewWindow) {
         programs.settings_window(false);
     }
     see(app, window, true);
+    if let Err(e) = app.emit_to(SETTINGS_LABEL, SETTINGS_CLOSED_EVENT, ()) {
+        crate::log::line(&format!("settings window: {e}"));
+    }
     crate::dock::running::refresh(app);
     crate::placement::own_hidden(app);
 }
