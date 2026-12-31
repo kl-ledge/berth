@@ -812,3 +812,17 @@ fn a_secret_kept_is_said_even_when_the_widget_declares_none() {
     core.set_external_filled(&jeu, [].into());
     assert!(!keeps(&core));
 }
+
+#[test]
+fn the_data_of_a_program_is_for_the_files_there_now_and_only_once_agreed_to() {
+    let (mut core, jeu) = (core(), kind("jeu"));
+    assert_eq!(core.data_revision(&jeu), None, "not installed");
+    core.set_external(in_version(json!("1"), 4));
+    assert_eq!(core.data_revision(&jeu), None, "no agreement");
+    agree(&mut core, "jeu");
+    assert_eq!(core.data_revision(&jeu), Some(4));
+    core.set_external(in_version(json!("1"), 5));
+    assert_eq!(core.data_revision(&jeu), Some(5));
+    core.ask_external_again(&jeu);
+    assert_eq!(core.data_revision(&jeu), None);
+}

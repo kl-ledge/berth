@@ -300,7 +300,8 @@ impl World for Bench {
         locked(&self.states).push(state);
     }
 
-    fn publish_data(&self, _: &WidgetKind, data: Value) {
+    fn publish_data(&self, _: &WidgetKind, revision: u32, data: Value) {
+        assert_eq!(revision, locked(&self.program).revision);
         *locked(&self.data) = Some(data);
     }
 

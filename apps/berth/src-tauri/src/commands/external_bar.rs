@@ -90,7 +90,7 @@ pub async fn external_bar_data(
 ) -> Result<Option<Value>, Refusal> {
     let kind = kind_of(&widget)?;
     let runs = app.state::<Shared>().lock().bar_view(&kind).is_some();
-    Ok(programs.data(&kind).filter(|_| runs))
+    Ok(programs.data(&app, &kind).filter(|_| runs))
 }
 
 /// Asks the program of `widget` for `action`, which the menu of its line offers with `payload`.
