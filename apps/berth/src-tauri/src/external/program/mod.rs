@@ -244,8 +244,10 @@ pub fn hold(app: &AppHandle, kind: &WidgetKind) -> Option<Held> {
     Some(held)
 }
 
-/// Deletes what the program of a widget that was removed kept, and its log.
+/// Deletes what the program of a widget that was removed kept, its log and its copies. The
+/// program is gone.
 pub fn delete_kept(kind: &WidgetKind) {
+    folders::delete_or_log(&cache_dir(COPIES).join(kind.as_str()));
     folders::delete_or_log(&data_dir(kind));
     folders::delete_or_log(&log_file(kind));
 }
