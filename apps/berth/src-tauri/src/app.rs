@@ -21,7 +21,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use berth_core::core::{Core, Refusal};
 use berth_core::dock::StripCatchUp;
 use berth_core::layout::{primary_of, MonitorId, MonitorInfo, Rect};
-use berth_core::settings;
+use berth_core::settings::{self, SettingsError};
 use berth_core::snapshot::Snapshot;
 use berth_shell::EventListener;
 use tauri::{App, AppHandle, Manager};
@@ -84,9 +84,14 @@ impl Shared {
     /// Writes the settings; a failure (such as a sharing violation on the
     /// rename) is logged, and the next intent writes them again.
     fn save(&self, core: &Core) {
-        if let Err(e) = settings::save(&self.settings_path, core.settings()) {
-            log::line(&format!("settings: save failed: {e}"));
-        }
+        // Logged there.
+        let _ = self.try_save(core);
+    }
+
+    /// As [`Shared::save`], for who must know whether the settings are on the disk.
+    fn try_save(&self, core: &Core) -> Result<(), SettingsError> {
+        let saved = settings::save(&self.settings_path, core.settings());
+        saved.inspect_err(|e| log::line(&format!("settings: save failed: {e}")))
     }
 }
 
@@ -277,6 +282,25 @@ pub(crate) fn change(app: &AppHandle, f: impl FnOnce(&mut Core) -> bool) {
         }
     }
     sync_and_publish_later(app);
+}
+
+/// As [`change`], for one that has to be on the disk before the caller goes on.
+///
+/// # Errors
+///
+/// Why the settings were not written. The change stands all the same, and the next write has it.
+pub(crate) fn change_on_disk(
+    app: &AppHandle,
+    f: impl FnOnce(&mut Core),
+) -> Result<(), SettingsError> {
+    let shared = app.state::<Shared>();
+    let saved = {
+        let mut core = shared.lock();
+        f(&mut core);
+        shared.try_save(&core)
+    };
+    sync_and_publish_later(app);
+    saved
 }
 
 /// Posts to the main thread: read the core's current placement, bar and dock layouts

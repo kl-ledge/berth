@@ -25,9 +25,9 @@ pub struct Agreement {
     /// What they were shown.
     #[serde(flatten)]
     pub access: Access,
-    /// Whether it still stands for a program. Not once the widget was installed again, nor for
-    /// one given before versions were kept: it is asked again, and nothing of the widget's is
-    /// lost meanwhile.
+    /// Whether it still stands, when it names a program. Not once the widget was installed
+    /// again, even without its program, nor for one given before versions were kept: it is
+    /// asked again, and nothing of the widget's is lost meanwhile.
     #[serde(default)]
     pub confirmed: bool,
 }
@@ -35,7 +35,8 @@ pub struct Agreement {
 impl Agreement {
     /// Whether the widget may run with this agreement, now that it asks for `wanted`.
     pub fn covers(&self, wanted: &Access) -> bool {
-        (self.confirmed || wanted.program.is_none()) && self.access.covers(wanted)
+        let program = self.access.program.is_some() || wanted.program.is_some();
+        (self.confirmed || !program) && self.access.covers(wanted)
     }
 }
 
@@ -103,6 +104,18 @@ mod tests {
         assert!(given.covers(&given));
         assert!(given.covers(&access(Some("a.exe"), &["place:lieu"])));
         assert!(given.covers(&access(None, &["place:lieu"])));
+    }
+
+    #[test]
+    fn installed_again_without_the_program_it_had_it_asks_again() {
+        let given = |program, confirmed| Agreement {
+            access: access(program, &["place:lieu"]),
+            confirmed,
+        };
+        let without = access(None, &["place:lieu"]);
+        assert!(!given(Some("a.exe"), false).covers(&without));
+        assert!(given(Some("a.exe"), true).covers(&without));
+        assert!(given(None, false).covers(&without), "it never had one");
     }
 
     #[test]

@@ -20,10 +20,14 @@ function Text-Of($page) { try { [string](Eval $page 'document.body.innerText') }
 function Shows-Text($page, $pattern, $seconds) { Wait-Until { (Text-Of $page) -match $pattern } $seconds }
 function Call($page, $command, $with) { Eval $page "window.__TAURI_INTERNALS__.invoke('$command', $with).then((v) => 'answered ' + JSON.stringify(v), (e) => 'refused ' + e)" }
 
-# Writes settings where `$who` (kind, program) were allowed, as the question leaves them.
+# Writes settings where `$who` (kind, program, and what its settings ask, if anything) were allowed,
+# in the version installed now, as the question leaves them.
 function Allow-In-Settings($tiles, $who) {
   Write-Settings $tiles; $s = Settings; $given = [pscustomobject]@{}
-  foreach ($one in $who) { $given | Add-Member $one[0] ([pscustomobject]@{ program = $one[1]; settings = @() }) }
+  foreach ($one in $who) {
+    $version = ([IO.File]::ReadAllText("$widgets\$($one[0])\widget.json") | ConvertFrom-Json).version
+    $given | Add-Member $one[0] ([pscustomobject]@{ program = $one[1]; settings = @($one[2] | Where-Object { $_ }); version = $version; confirmed = $true })
+  }
   $s | Add-Member externalAccess $given -Force
   [IO.File]::WriteAllText($file, ($s | ConvertTo-Json -Depth 20))
 }
