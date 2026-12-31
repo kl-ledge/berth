@@ -1,0 +1,144 @@
+//! The installed widgets in the top bar: the line each one gives, kept until the next.
+//!
+//! Nothing of it is stored: a line is made again each time Berth starts.
+
+use serde_json::Value;
+
+use crate::external::bar::{self, BadLine, BarState};
+use crate::external::Manifest;
+use crate::layout::WidgetKind;
+use crate::snapshot::ExternalBar;
+
+use super::{Core, Found};
+
+/// Why a line is not taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum BarError {
+    /// The bar does not run the view of this widget ([`Core::bar_views`]).
+    #[error("the bar does not show this widget")]
+    NotWanted,
+    /// The line itself is wrong.
+    #[error(transparent)]
+    Bad(#[from] BadLine),
+}
+
+/// What is kept of one widget. The counts never go back: a bar compares them with those it saw.
+#[derive(Debug, Default)]
+pub(super) struct Kept {
+    state: BarState,
+    flashes: u32,
+    attempt: u32,
+}
+
+impl Core {
+    /// The widgets whose view runs for the bar, in bar order: those chosen for it that are
+    /// installed without error, declare `bar`, and may run.
+    pub fn bar_views(&self) -> Vec<WidgetKind> {
+        let chosen = self.settings.bar_widgets.iter();
+        chosen
+            .filter(|kind| self.runs_in_bar(kind))
+            .cloned()
+            .collect()
+    }
+
+    fn runs_in_bar(&self, kind: &WidgetKind) -> bool {
+        self.settings.bar_widgets.contains(kind)
+            && self.manifest(kind).is_some_and(|m| m.bar.is_some())
+            && self.is_allowed(kind)
+    }
+
+    /// Takes the line that the view of `kind` returned, and returns whether the snapshot
+    /// changed. A view that was ended is not heard until it is loaded again.
+    ///
+    /// # Errors
+    ///
+    /// [`BarError::NotWanted`] for a widget not in [`Core::bar_views`], [`BarError::Bad`] for a
+    /// wrong line; what is shown stays.
+    pub fn set_bar_line(&mut self, kind: &WidgetKind, value: &Value) -> Result<bool, BarError> {
+        if !self.runs_in_bar(kind) {
+            return Err(BarError::NotWanted);
+        }
+        let read = bar::read(value)?;
+        let acts = self.manifest(kind).is_some_and(|m| m.program.is_some());
+        let kept = self.external_bars.entry(kind.clone()).or_default();
+        if kept.state == BarState::Stopped {
+            return Ok(false);
+        }
+        let (state, flash) = match read {
+            Some(mut read) => {
+                if !acts {
+                    // Nobody would answer.
+                    read.line.menu.clear();
+                }
+                (BarState::Shown(read.line), read.flash)
+            }
+            None => (BarState::Hidden, false),
+        };
+        if state == kept.state {
+            return Ok(false);
+        }
+        // The first line is no news: the bar just opened, or the view was just loaded.
+        if flash && kept.state != BarState::Waiting {
+            kept.flashes = kept.flashes.wrapping_add(1);
+        }
+        kept.state = state;
+        Ok(true)
+    }
+
+    /// Records that the view of `kind` was ended; returns whether the snapshot changed.
+    pub fn bar_stopped(&mut self, kind: &WidgetKind) -> bool {
+        if !self.runs_in_bar(kind) {
+            return false;
+        }
+        let kept = self.external_bars.entry(kind.clone()).or_default();
+        std::mem::replace(&mut kept.state, BarState::Stopped) != BarState::Stopped
+    }
+
+    /// Has the view of `kind` loaded again; returns whether the snapshot changed.
+    pub fn bar_reload(&mut self, kind: &WidgetKind) -> bool {
+        if !self.runs_in_bar(kind) {
+            return false;
+        }
+        let kept = self.external_bars.entry(kind.clone()).or_default();
+        kept.state = BarState::Waiting;
+        kept.attempt = kept.attempt.wrapping_add(1);
+        true
+    }
+
+    /// Forgets the lines of the views that no longer run for the bar.
+    pub(super) fn forget_lines(&mut self) {
+        let running = self.bar_views();
+        for (kind, kept) in &mut self.external_bars {
+            if !running.contains(kind) {
+                kept.state = BarState::Waiting;
+            }
+        }
+    }
+
+    /// Forgets the lines of the widgets whose files are not those of `former`.
+    pub(super) fn forget_former_lines(&mut self, former: &[Found]) {
+        let revision = |all: &[Found], kind: &WidgetKind| {
+            let found = all.iter().find(|found| found.folder == kind.as_str());
+            found.map(|found| found.revision)
+        };
+        for (kind, kept) in &mut self.external_bars {
+            if revision(former, kind) != revision(&self.external, kind) {
+                kept.state = BarState::Waiting;
+            }
+        }
+        self.forget_lines();
+    }
+
+    /// The widget `id` as the bar, its editor and the settings show it.
+    pub(super) fn external_bar(&self, id: &str, manifest: &Manifest) -> Option<ExternalBar> {
+        let hint = manifest.bar.as_ref()?.hint.clone();
+        let mut all = self.external_bars.iter();
+        let kept = all.find(|(kind, _)| kind.as_str() == id);
+        Some(ExternalBar {
+            hint,
+            state: kept.map_or(BarState::Waiting, |(_, kept)| kept.state.clone()),
+            flashes: kept.map_or(0, |(_, kept)| kept.flashes),
+            attempt: kept.map_or(0, |(_, kept)| kept.attempt),
+        })
+    }
+}

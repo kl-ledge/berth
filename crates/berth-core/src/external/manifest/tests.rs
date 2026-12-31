@@ -214,8 +214,9 @@ fn a_newer_format_is_refused() {
     assert!(with("format", json!(2)).is_ok());
     assert!(with("format", json!(3)).is_ok());
     assert!(with("format", json!(4)).is_ok());
+    assert!(with("format", json!(5)).is_ok());
     assert_eq!(
-        line(with("format", json!(5))),
+        line(with("format", json!(6))),
         "Ce widget demande une version plus récente de Berth."
     );
     assert_eq!(
@@ -265,7 +266,7 @@ fn exactly_64_kib_is_read() {
 
 #[test]
 fn errors_follow_a_fixed_precedence() {
-    let mut manifest = json!({ "format": 5, "web": {}, "id": 1 });
+    let mut manifest = json!({ "format": 6, "web": {}, "id": 1 });
     assert_eq!(
         line(parse(&manifest)),
         "Ce widget demande une version plus récente de Berth."
@@ -365,7 +366,7 @@ fn settings_are_a_list_without_a_repeated_id() {
 
 #[test]
 fn what_comes_later_needs_a_newer_berth_at_every_format() {
-    for format in 1..=4 {
+    for format in 1..=5 {
         for kind in ["place", "secret", "account", "info"] {
             assert_eq!(
                 line(set(
@@ -383,10 +384,43 @@ fn what_comes_later_needs_a_newer_berth_at_every_format() {
             "« optionsFrom » demande une version plus récente de Berth."
         );
     }
-    assert_eq!(
-        line(with("bar", json!({ "hint": "Les jours" }))),
-        "« bar » demande une version plus récente de Berth."
-    );
+}
+
+#[test]
+fn the_bar_needs_format_5_and_a_hint() {
+    let barred = |format: Option<u64>, bar: Value| {
+        let mut manifest = countdown();
+        manifest["bar"] = bar;
+        if let Some(format) = format {
+            manifest["format"] = json!(format);
+        }
+        parse(&manifest)
+    };
+    let good = json!({ "hint": "Les jours qui restent" });
+    for format in [None, Some(1), Some(4)] {
+        assert_eq!(
+            line(barred(format, good.clone())),
+            "widget.json : « bar » demande « \"format\": 5 »."
+        );
+    }
+    let read = barred(Some(5), good).unwrap().bar.unwrap();
+    assert_eq!(read.hint, "Les jours qui restent");
+    assert_eq!(parse(&countdown()).unwrap().bar, None);
+    assert!(barred(Some(5), json!({ "hint": "é".repeat(40), "later": 1 })).is_ok());
+    for bad in [
+        json!({ "hint": "é".repeat(41) }),
+        json!({ "hint": " " }),
+        json!({ "hint": 1 }),
+        json!({}),
+        json!("Les jours"),
+        json!(true),
+        Value::Null,
+    ] {
+        assert_eq!(
+            line(barred(Some(5), bad)),
+            "widget.json : « bar » n’est pas valide."
+        );
+    }
 }
 
 #[test]
