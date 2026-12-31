@@ -2,9 +2,14 @@
 //! kept for the current user on this machine only (`CRED_PERSIST_LOCAL_MACHINE`).
 //!
 //! The secret goes in and out as a UTF-8 blob and is never logged here.
+//!
+//! Just after a write, Windows may still give the former credential, or none: measured on
+//! 2026-12-31, once in 384 runs of `round_trip` with six processes at a time. So a change
+//! returns only once it is read back, a second later at most: never on the main thread.
 //! Source: <https://learn.microsoft.com/windows/win32/api/wincred/nf-wincred-credwritew>
 
 use std::io;
+use std::thread::sleep;
 
 use windows::core::{HSTRING, PWSTR};
 use windows::Win32::Foundation::ERROR_NOT_FOUND;
@@ -13,26 +18,16 @@ use windows::Win32::Security::Credentials::{
     CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
 };
 
+mod settled;
+
+use settled::settled;
+
 /// Reads the secret stored under `target`; `None` when there is none.
 ///
 /// # Errors
 /// Fails when the Credential Manager refuses, or the stored blob is not UTF-8.
 pub fn read(target: &str) -> io::Result<Option<String>> {
-    let Some(blob) = with(target, |credential| {
-        if credential.CredentialBlob.is_null() {
-            return Vec::new();
-        }
-        // SAFETY: Windows gave this credential, whose blob holds `CredentialBlobSize` bytes; it
-        // is freed only after the copy.
-        unsafe {
-            std::slice::from_raw_parts(
-                credential.CredentialBlob,
-                credential.CredentialBlobSize as usize,
-            )
-        }
-        .to_vec()
-    })?
-    else {
+    let Some(blob) = with(target, |credential| blob(credential).to_vec())? else {
         return Ok(None);
     };
     String::from_utf8(blob)
@@ -47,6 +42,21 @@ pub fn read(target: &str) -> io::Result<Option<String>> {
 /// Fails when the Credential Manager refuses.
 pub fn read_user(target: &str) -> io::Result<Option<String>> {
     with(target, |credential| text(credential.UserName))
+}
+
+/// The secret of a credential that Windows gave and that was not freed yet.
+fn blob(credential: &CREDENTIALW) -> &[u8] {
+    if credential.CredentialBlob.is_null() {
+        return &[];
+    }
+    // SAFETY: Windows gave this credential, whose blob holds `CredentialBlobSize` bytes and is
+    // freed with it, after this borrow.
+    unsafe {
+        std::slice::from_raw_parts(
+            credential.CredentialBlob,
+            credential.CredentialBlobSize as usize,
+        )
+    }
 }
 
 /// What `take` copies out of the credential stored under `target`; `None` when there is none.
@@ -112,12 +122,13 @@ pub fn targets(prefix: &str) -> io::Result<Vec<String>> {
     Ok(targets)
 }
 
-/// Stores `secret` under `target`, replacing any earlier one.
+/// Stores `secret` under `target`, replacing any earlier one. May wait, see the module.
 ///
 /// # Errors
-/// Fails when the Credential Manager refuses (for example a secret over its size limit).
+/// Fails when the Credential Manager refuses (for example a secret over its size limit), or
+/// does not give the new secret back within a second: it may still be kept.
 pub fn write(target: &str, secret: &str) -> io::Result<()> {
-    store(target, PWSTR::null(), secret)
+    store(target, "", PWSTR::null(), secret)
 }
 
 /// As [`write`], with the user name that [`read_user`] gives back.
@@ -125,41 +136,45 @@ pub fn write(target: &str, secret: &str) -> io::Result<()> {
 /// # Errors
 /// As [`write`].
 pub fn write_as(target: &str, user: &str, secret: &str) -> io::Result<()> {
-    let user = HSTRING::from(user);
-    store(target, PWSTR(user.as_ptr().cast_mut()), secret)
+    let name = HSTRING::from(user);
+    store(target, user, PWSTR(name.as_ptr().cast_mut()), secret)
 }
 
-/// `user` is null, or a NUL-terminated string that outlives the call.
-fn store(target: &str, user: PWSTR, secret: &str) -> io::Result<()> {
+/// `user_name` is `user` as a NUL-terminated string that outlives the call, or null for none.
+fn store(target: &str, user: &str, user_name: PWSTR, secret: &str) -> io::Result<()> {
     let name = HSTRING::from(target);
-    let blob = secret.as_bytes();
+    let bytes = secret.as_bytes();
     let credential = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
         TargetName: PWSTR(name.as_ptr().cast_mut()),
-        UserName: user,
-        CredentialBlobSize: u32::try_from(blob.len())
+        UserName: user_name,
+        CredentialBlobSize: u32::try_from(bytes.len())
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "secret too large"))?,
-        CredentialBlob: blob.as_ptr().cast_mut(),
+        CredentialBlob: bytes.as_ptr().cast_mut(),
         Persist: CRED_PERSIST_LOCAL_MACHINE,
         ..Default::default()
     };
     // SAFETY: `credential` points to NUL-terminated names and a blob of the stated size, all of
     // which outlive the call; `CredWriteW` copies them and does not write to them, so the
     // `cast_mut` calls never lead to a mutation.
-    unsafe { CredWriteW(&credential, 0) }.map_err(io::Error::from)
+    unsafe { CredWriteW(&credential, 0) }?;
+    let is_there = |one: &CREDENTIALW| blob(one) == bytes && text(one.UserName) == user;
+    settled(|| Ok(with(target, is_there)? == Some(true)), sleep)
 }
 
-/// Deletes the secret stored under `target`; deleting a missing one succeeds.
+/// Deletes the secret stored under `target`; deleting a missing one succeeds. May wait, see the
+/// module.
 ///
 /// # Errors
-/// Fails when the Credential Manager refuses.
+/// Fails when the Credential Manager refuses, or still gives the secret after a second.
 pub fn delete(target: &str) -> io::Result<()> {
     let name = HSTRING::from(target);
     // SAFETY: `name` is a NUL-terminated UTF-16 string that outlives the call.
     match unsafe { CredDeleteW(&name, CRED_TYPE_GENERIC, None) } {
-        Err(error) if error.code() != ERROR_NOT_FOUND.to_hresult() => Err(error.into()),
-        _ => Ok(()),
+        Err(error) if error.code() != ERROR_NOT_FOUND.to_hresult() => return Err(error.into()),
+        _ => {}
     }
+    settled(|| Ok(with(target, |_| ())?.is_none()), sleep)
 }
 
 #[cfg(test)]

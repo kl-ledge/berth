@@ -30,8 +30,8 @@ function find(all, pattern) {
 
 /**
  * A session with the page whose address matches. What it runs there counts as a person's gesture, as
- * the click it stands for would; not in a preview, which no gesture reaches: a view that has had one
- * may take the focus.
+ * the click it stands for would; not in a preview nor in a view of the bar, which no gesture reaches: a
+ * view that has had one may take the focus. $CDP_GESTURE gives one there too.
  */
 async function open(pattern) {
   const target = find(await pages(), pattern);
@@ -50,7 +50,7 @@ async function open(pattern) {
     if (error) settle?.no(new Error(error.message));
     else settle?.ok(result);
   };
-  const userGesture = !pattern.startsWith("view=settings >> ");
+  const userGesture = Boolean(process.env.CDP_GESTURE) || !/^view=(settings|bar-host) >> /.test(pattern);
   const send = (method, params = {}) =>
     new Promise((ok, no) => {
       last += 1;
