@@ -38,7 +38,7 @@ pub struct ExternalProgram {
     pub access: Access,
     /// Whether the person agreed to all of it.
     pub allowed: bool,
-    /// Whether one of its tiles is on a screen.
+    /// Whether one of its tiles is on a screen, or it has a line in the bar.
     pub placed: bool,
     /// Changes when the folder's files do.
     pub revision: u32,
@@ -233,7 +233,8 @@ impl Core {
         if !programs.is_empty() {
             let placed = self.placed();
             for one in &mut programs {
-                one.placed = placed.iter().any(|tile| tile.instance.kind == one.kind);
+                one.placed = placed.iter().any(|tile| tile.instance.kind == one.kind)
+                    || self.is_in_bar(&one.kind);
             }
         }
         programs

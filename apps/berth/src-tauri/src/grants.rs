@@ -71,15 +71,24 @@ mod tests {
         for (command, file) in [
             ("external_bar_line", "bar-host.json"),
             ("external_bar_bad", "bar-host.json"),
+            ("external_bar_data", "bar-host.json"),
             ("external_stop_bar", "bar-host.json"),
             ("external_bar_idle", "bar-host.json"),
             ("external_bar_reload", "panel.json"),
+            ("external_bar_action", "panel.json"),
             ("external_bar_read", "settings.json"),
         ] {
             assert!(commands_listed(&build).contains(&command), "{command}");
             let permission = format!("allow-{}", command.replace('_', "-"));
             assert_eq!(granted_by(&permission), [file], "{command}");
         }
+    }
+
+    #[test]
+    fn a_program_that_gave_up_starts_again_from_the_settings_and_the_bars_menu() {
+        let mut granting = granted_by("allow-external-restart");
+        granting.sort();
+        assert_eq!(granting, ["panel.json", "settings.json"]);
     }
 
     #[test]
@@ -107,6 +116,7 @@ mod tests {
         permissions.sort();
         let expected = [
             "allow-external-bar-bad",
+            "allow-external-bar-data",
             "allow-external-bar-idle",
             "allow-external-bar-line",
             "allow-external-stop-bar",

@@ -48,6 +48,8 @@ function Open-List { [void](Eval $barPage "window.__TAURI_INTERNALS__.invoke('op
 function Hosts { @(Cdp list | ForEach-Object { $_ } | Where-Object { $_.url -match $hostPage }).Count }
 function Host-There { (Hosts) -gt 0 }
 function Bar-Log { @(Log-Lines 'external widgets: bar: ') }
+# What the log of the widget itself says of its lines.
+function Own-Log($id) { $path = "$kept\widget-logs\$id.log"; if (Test-Path $path) { @([IO.File]::ReadAllLines($path) | Where-Object { $_ -match ' barre : ' }) } }
 function New-Lines($before) { @(Bar-Log | Select-Object -Skip $before) }
 function Process-Gone($id, $seconds) { Wait-Until { $null -eq (Get-Process -Id $id -ErrorAction SilentlyContinue) } $seconds }
 
@@ -144,10 +146,10 @@ function Phase-Bar {
   $made = [int](Eval $page "document.querySelectorAll('#evil, .berth-bar-widgets :is(b, i, img, iframe)').length")
   $title = [string](Eval $page "[...document.querySelectorAll('.berth-bar-widget')].find((one) => one.getAttribute('aria-label') === 'Hostile').querySelector('.berth-line').title")
   Check 'bar-html' ($shown -and $made -eq 0 -and $title -ceq '<i>titre</i>') "shown as text $shown, elements made: $made, the tooltip: $title"
-  $rest = Berth-Memory; $views = Views-Memory; $logged = (Bar-Log).Count
-  Set-Word hostile 'mio'; $told = Wait-Until { @(New-Lines $logged | Where-Object { $_ -match 'hostile: its line is too large' }).Count -eq 1 } 10
+  $rest = Berth-Memory; $views = Views-Memory; $logged = @(Own-Log hostile).Count
+  Set-Word hostile 'mio'; $told = Wait-Until { @(Own-Log hostile | Select-Object -Skip $logged | Where-Object { $_ -match 'la ligne est trop grande$' }).Count -eq 1 } 10
   Check 'bar-large' ($told -and (Line-Of 'Hostile') -like '<b id=*') "told once $told; the last good line stays: $((Line-Of 'Hostile').Length) characters"
-  $logged = (Bar-Log).Count; $most = $rest; $mostViews = $views; $seen = @{}; $slowest = 0
+  $logged = (Bar-Log).Count; $own = @(Own-Log hostile).Count; $most = $rest; $mostViews = $views; $seen = @{}; $slowest = 0
   Set-Word hostile 'flot'; $end = (Get-Date).AddSeconds(20)
   while ((Get-Date) -lt $end) {
     $asked = [Diagnostics.Stopwatch]::StartNew(); $line = Line-Of 'Hostile'; $slowest = [math]::Max($slowest, $asked.Elapsed.TotalSeconds)
@@ -160,7 +162,7 @@ function Phase-Bar {
   Set-Word calm 'quatre'; $other = Says 'Calme' 'Calme quatre' 10; $menu = Opens '^Calme' 'Retirer de la barre'; Close-Panel
   $floods = (Line-Of 'Hostile') -match '^(flot|force) '; Set-Word calm 'deux'; [void](Says 'Calme' 'Calme deux' 10)
   Check 'bar-flood-answers' ($slowest -lt 3 -and $other -and $menu -and $floods) "the slowest answer of the bar took $([math]::Round($slowest, 1)) s; a new line of the other widget: $other; its menu: $menu; the flood went on: $floods"
-  Check 'bar-flood-log' ((New-Lines $logged).Count -le 25) "$((New-Lines $logged).Count) lines in the log"
+  $own = @(Own-Log hostile).Count - $own; Check 'bar-flood-log' ((New-Lines $logged).Count -eq 0 -and $own -le 25) "$((New-Lines $logged).Count) lines in Berth's log, $own in the widget's"
   Set-Word hostile 'trois'; Check 'bar-flood-over' (Says 'Hostile' 'Hostile trois' 30) "$(State-Of hostile): $(Line-Of 'Hostile')"
 
   # The only widget, taken out and put back at once: its window goes, or not, and there are never two pages at a time.

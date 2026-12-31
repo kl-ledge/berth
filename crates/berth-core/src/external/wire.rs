@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::live::InfoLine;
@@ -255,9 +255,19 @@ pub fn action_fits(name: &str, payload: &Value) -> bool {
     (1..=MAX_NAME).contains(&name.chars().count()) && payload.to_string().len() <= MAX_DATA
 }
 
-/// Asks a program for something, on behalf of a tile. It replies with the same `id`.
-pub fn action(id: u64, name: &str, payload: &Value) -> Unlogged<String> {
-    line(&json!({ "type": "action", "id": id, "name": name, "payload": payload, "from": "tile" }))
+/// Where the person asked for an action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Origin {
+    /// In a tile's view.
+    Tile,
+    /// In the menu of the widget's line in the top bar.
+    Bar,
+}
+
+/// Asks a program for something, on behalf of `from`. It replies with the same `id`.
+pub fn action(id: u64, name: &str, payload: &Value, from: Origin) -> Unlogged<String> {
+    line(&json!({ "type": "action", "id": id, "name": name, "payload": payload, "from": from }))
 }
 
 /// `message` on one line: JSON escapes the line ends of its texts.

@@ -7,6 +7,7 @@
 use berth_core::core::Refusal;
 use berth_core::external::live::LiveView;
 use berth_core::external::secret::Typed;
+use berth_core::external::wire::Origin;
 use berth_core::external::{installable, Access};
 use berth_core::layout::WidgetKind;
 use serde::Serialize;
@@ -235,7 +236,7 @@ pub async fn external_action(
     payload: Value,
 ) -> Result<Value, String> {
     let kind = shown_by(&app, &window).ok_or(NO_WIDGET)?;
-    programs.action(kind, name, payload).await
+    programs.action(kind, Origin::Tile, name, payload).await
 }
 
 /// Starts the program of the calling tile's widget again, after it gave up.

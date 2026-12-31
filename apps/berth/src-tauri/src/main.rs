@@ -150,6 +150,8 @@ fn main() {
             commands::program::external_restart_tile,
             commands::external_bar::external_bar_line,
             commands::external_bar::external_bar_bad,
+            commands::external_bar::external_bar_data,
+            commands::external_bar::external_bar_action,
             commands::external_bar::external_stop_bar,
             commands::external_bar::external_bar_idle,
             commands::external_bar::external_bar_reload,
