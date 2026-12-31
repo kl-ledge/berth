@@ -65,7 +65,7 @@ export function useRootFade(pct: number | undefined): void {
 
 /**
  * Puts the transparency of the menus and windows on the root as `--glass-t`, 0 (opaque) to 1, which
- * `berth.css` thins their ground, fields and inner cards by. Runs before the paint, like the theme
+ * `berth.css` thins their ground and fields by. Runs before the paint, like the theme
  * and the accent.
  * @param pct - `worn.windows`, 0 to 100, or `undefined` until the first snapshot.
  */
