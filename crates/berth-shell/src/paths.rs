@@ -44,6 +44,16 @@ pub fn cache_dir(name: &str) -> PathBuf {
     under("LOCALAPPDATA").join(APP_NAME).join(name)
 }
 
+/// What the names of the widgets' secrets start with in the Credential Manager:
+/// `Berth/widget/`; `Berth-dev/widget/` for a debug build.
+pub fn widget_secrets() -> String {
+    secrets_of(APP_NAME)
+}
+
+fn secrets_of(app: &str) -> String {
+    format!("{app}/widget/")
+}
+
 /// Windows sets both variables for every interactive session; the temporary directory
 /// only covers a process started with a stripped environment.
 fn under(variable: &str) -> PathBuf {
@@ -55,6 +65,14 @@ fn under(variable: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_debug_build_never_finds_the_secrets_of_the_installed_berth() {
+        let (release, debug) = (secrets_of(app_name(false)), secrets_of(app_name(true)));
+        assert_eq!(release, "Berth/widget/");
+        assert_eq!(debug, "Berth-dev/widget/");
+        assert!(!debug.starts_with(&release) && !release.starts_with(&debug));
+    }
 
     #[test]
     fn a_release_build_is_berth_and_a_debug_build_is_berth_dev() {

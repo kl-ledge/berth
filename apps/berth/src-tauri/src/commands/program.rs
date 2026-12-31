@@ -9,17 +9,40 @@ use berth_core::external::live::LiveView;
 use berth_core::external::secret::Typed;
 use berth_core::external::{installable, Access};
 use berth_core::layout::WidgetKind;
+use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{AppHandle, State, WebviewWindow};
 
 use super::external::blocking;
-use crate::app::{self, Shared};
+use crate::app;
 use crate::external::program::{self, Programs};
 use crate::external::{secrets, stop};
 use crate::windows;
 
 /// Shown in a tile whose widget is gone.
 const NO_WIDGET: &str = "Ce widget n’est plus installé.";
+
+/// Shown when Windows keeps what an earlier widget of that name left: nothing is allowed.
+const NOT_ALLOWED: &str = "Windows n’a pas supprimé les clés d’un ancien widget du même nom. Celui-ci n’est donc pas autorisé. Réessayez.";
+
+/// Shown when the agreement is withdrawn and the secrets are still there.
+const STILL_KEPT: &str = "L’accord est retiré, mais Windows n’a pas supprimé les clés et les comptes de ce widget. Berth réessaiera à son prochain démarrage.";
+
+/// Why an agreement was not given, or not wholly withdrawn: a code, or the French line shown.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum AccessError {
+    /// The core refused.
+    Refusal(Refusal),
+    /// Windows refused.
+    Line(&'static str),
+}
+
+impl From<Refusal> for AccessError {
+    fn from(refusal: Refusal) -> Self {
+        Self::Refusal(refusal)
+    }
+}
 
 fn kind_of(widget: &str) -> Result<WidgetKind, Refusal> {
     installable(widget).ok_or(Refusal::BadKind)
@@ -30,16 +53,21 @@ fn kind_of(widget: &str) -> Result<WidgetKind, Refusal> {
 /// # Errors
 ///
 /// [`Refusal::BadKind`] when no such widget is installed, [`Refusal::BadValue`] when it asks
-/// for something else by now.
+/// for something else by now, or the French line shown when Windows does not delete what an
+/// earlier widget left under its name. Nothing is allowed.
 #[tauri::command]
-pub async fn external_allow(app: AppHandle, widget: String, seen: Access) -> Result<(), Refusal> {
+pub async fn external_allow(
+    app: AppHandle,
+    widget: String,
+    seen: Access,
+) -> Result<(), AccessError> {
     let kind = kind_of(&widget)?;
-    let agreed = app.state::<Shared>().lock().external_agreements();
-    if !agreed.contains(&kind) {
-        // What Windows refused to delete before, or a former Berth left.
-        erase(&app, &kind).await;
-    }
-    app::intent(&app, |core| core.allow_external(&kind, &seen))?;
+    let allow = move || {
+        let give = || app::intent(&app, |core| core.allow_external(&kind, &seen));
+        Ok(secrets::admit(&app, &kind, give))
+    };
+    let given = blocking(allow).await.ok().flatten();
+    given.ok_or(AccessError::Line(NOT_ALLOWED))??;
     Ok(())
 }
 
@@ -48,23 +76,21 @@ pub async fn external_allow(app: AppHandle, widget: String, seen: Access) -> Res
 ///
 /// # Errors
 ///
-/// [`Refusal::BadKind`] for an id no installed widget can have.
+/// [`Refusal::BadKind`] for an id no installed widget can have, or the French line shown when
+/// Windows does not delete all of them; the agreement is withdrawn all the same.
 #[tauri::command]
-pub async fn external_forbid(app: AppHandle, widget: String) -> Result<(), Refusal> {
+pub async fn external_forbid(app: AppHandle, widget: String) -> Result<(), AccessError> {
     let kind = kind_of(&widget)?;
     app::intent(&app, |core| {
         core.forbid_external(&kind);
         Ok(())
     })?;
-    erase(&app, &kind).await;
-    Ok(())
-}
-
-/// Deletes the keys and accounts of `kind`; a refusal of Windows is logged, and what it left
-/// still shows in the settings.
-async fn erase(app: &AppHandle, kind: &WidgetKind) {
-    let (app, kind) = (app.clone(), kind.clone());
-    let _ = blocking(move || Ok(secrets::erase(&app, &kind))).await;
+    let erased = blocking(move || Ok(secrets::erase(&app, &kind))).await;
+    if erased == Ok(true) {
+        Ok(())
+    } else {
+        Err(AccessError::Line(STILL_KEPT))
+    }
 }
 
 /// Keeps the key `value` for the setting `key` of `widget`, in Windows' Credential Manager.
