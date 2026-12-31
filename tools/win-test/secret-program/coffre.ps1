@@ -10,7 +10,7 @@ while ($null -ne ($line = $reader.ReadLine())) {
     # The token holds nothing of the password: each is looked for on its own.
     $password = $message.fields.password; $letters = $password.ToCharArray(); [array]::Reverse($letters)
     $token = 'jeton' + (-join $letters)
-    Leak $password
+    Leak "$($message.fields.email) typed $password and $($message.fields.code)"
     Say @{ type = 'reply'; id = $message.id; result = @{ secret = $token; label = 'camille' } }
     Leak "$token after $password"
   }
