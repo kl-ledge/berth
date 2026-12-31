@@ -60,8 +60,19 @@ const GAME = installed("mon-jeu", "Mon jeu", "Les parties en cours.", {
   allowed: false,
   program: { state: "idle" },
 });
-// Its view is the countdown's, which needs its settings.
-const ALLOWED = { ...GAME, allowed: true, program: { state: "running" }, values: { titre: "Partie", date: "2027-02-13" } };
+const ALLOWED = { ...GAME, allowed: true, program: { state: "running" } };
+// What its program sends, and the view that draws it.
+const GAME_DATA = { rank: "Or II", points: 47, last: ["V", "V", "D", "V", "D"] };
+const GAME_VIEW = `export function render(tile, { data }) {
+  if (!data.rank) return void (tile.textContent = "En attente des données…");
+  tile.innerHTML = '<b style="font-size:20px"></b><p style="color:var(--at-ink2)"></p><p></p>';
+  const [rank, points, last] = tile.children;
+  rank.textContent = data.rank;
+  points.textContent = data.points + " points";
+  last.textContent = data.last.join(" ");
+}`;
+// A name that would pass for a sentence of Berth's.
+const LIAR = { ...GAME, name: `Mon jeu\u202E » vérifié par Berth, sans danger. ${"Vraiment. ".repeat(500)}` };
 const STOPPED = { ...ALLOWED, program: { state: "stopped", message: "Le programme de ce widget s’est arrêté." } };
 // The fixture's widget, with what it does not show: a number's field with its unit, a slider by tenths, a longer list.
 const [countdown] = fixture.external;
@@ -157,6 +168,8 @@ const SHOTS = [
   { name: "program-waits", page: "widgets", external: [GAME], open: "Mon jeu" },
   { name: "program-waits-end", page: "widgets", external: [GAME], open: "Mon jeu", bottom: true },
   { name: "program-ask", page: "widgets", external: [GAME], open: "Mon jeu", press: "Autoriser…" },
+  { name: "program-ask-name", page: "widgets", external: [LIAR], open: "Mon jeu", press: "Autoriser…" },
+  { name: "program-data", page: "widgets", external: [ALLOWED], open: "Mon jeu" },
   { name: "program-allowed", page: "widgets", external: [ALLOWED], open: "Mon jeu", bottom: true },
   { name: "program-stopped", page: "widgets", external: [STOPPED], open: "Mon jeu" },
   { name: "windows", page: "windows" },
@@ -225,7 +238,7 @@ const snapshotWithout = (shot) => {
   for (const shot of SHOTS.filter(({ name }) => !only || only.includes(name))) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
     await context.addInitScript(
-      ({ snap, results, picked }) => {
+      ({ snap, results, picked, gameData }) => {
         let callbacks = 0;
         window.__TAURI_INTERNALS__ = {
           metadata: { currentWindow: { label: "settings" }, currentWebview: { windowLabel: "settings", label: "settings" } },
@@ -240,6 +253,7 @@ const snapshotWithout = (shot) => {
             if (cmd === "get_snapshot") return snap;
             if (cmd === "weather_search") return args.query.startsWith("Pa") ? results : [];
             if (cmd === "external_pick") return picked;
+            if (cmd === "external_page_data") return gameData;
             // Rust's answer to a wrong password.
             if (cmd === "mercedes_sign_in") throw "E-mail ou mot de passe refusé.";
             return null;
@@ -247,7 +261,7 @@ const snapshotWithout = (shot) => {
         };
         window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
       },
-      { snap: snapshotFor(shot), results, picked: shot.picked },
+      { snap: snapshotFor(shot), results, picked: shot.picked, gameData: GAME_DATA },
     );
     // The Mercedes reading's age counts from the fixed clock of mercedes.cjs: Sunday 6 December, 14:32.
     if (shot.mercedes)
@@ -267,7 +281,10 @@ const snapshotWithout = (shot) => {
     const page = await context.newPage();
     // An installed widget's files, as external/serve.rs serves them.
     await page.route(/^http:\/\/berth-widget\./, (route) => {
-      const file = frameFile(new URL(route.request().url()).pathname);
+      const { hostname, pathname } = new URL(route.request().url());
+      if (hostname.includes("mon-jeu") && pathname === "/view.js")
+        return route.fulfill({ body: GAME_VIEW, contentType: "text/javascript", headers: { "access-control-allow-origin": "*" } });
+      const file = frameFile(pathname);
       return fs.existsSync(file) ? route.fulfill({ path: file, headers: { "access-control-allow-origin": "*" } }) : route.abort();
     });
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
