@@ -77,6 +77,7 @@ pub async fn external_open_log(widget: String) -> Result<(), String> {
 }
 
 /// Says whose page the settings window shows, `None` for none: its program runs meanwhile.
+/// Without effect once that window is closed.
 ///
 /// # Errors
 ///

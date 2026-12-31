@@ -57,8 +57,31 @@ pub struct Programs {
     tell: Sender<Msg>,
     /// The last data of each program, for a tile that opens.
     data: Mutex<BTreeMap<WidgetKind, Value>>,
-    /// The widget whose page the settings window shows.
-    page: Mutex<Option<WidgetKind>>,
+    page: Mutex<Page>,
+}
+
+/// The widget whose page the settings window shows.
+#[derive(Debug, Default)]
+struct Page {
+    kind: Option<WidgetKind>,
+    /// Whether the window is open, or about to be.
+    open: bool,
+}
+
+impl Page {
+    /// The window opens, or closes: closed, it shows no page.
+    fn window(&mut self, open: bool) {
+        self.open = open;
+        if !open {
+            self.kind = None;
+        }
+    }
+
+    /// The view shows the page of `kind`. What it said just before its window closed may come
+    /// after: it counts for nothing.
+    fn shows(&mut self, kind: Option<WidgetKind>) {
+        self.kind = kind.filter(|_| self.open);
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -221,12 +244,19 @@ impl Programs {
 
     /// The widget whose page is open in the settings.
     pub fn page(&self) -> Option<WidgetKind> {
-        locked(&self.page).clone()
+        locked(&self.page).kind.clone()
     }
 
-    /// Says whose page is open; its program runs as for a tile.
+    /// Says whose page is open; its program runs as for a tile. Nobody's while the settings
+    /// window is closed.
     pub fn set_page(&self, kind: Option<WidgetKind>) {
-        *locked(&self.page) = kind;
+        locked(&self.page).shows(kind);
+        self.tell(Msg::Look);
+    }
+
+    /// Says that the settings window opens, or closes.
+    pub fn settings_window(&self, open: bool) {
+        locked(&self.page).window(open);
         self.tell(Msg::Look);
     }
 
@@ -284,6 +314,22 @@ pub fn open_log(kind: &WidgetKind) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_said_after_the_window_closed_is_not_open() {
+        let (mut page, kind) = (Page::default(), WidgetKind::parse("jeu"));
+        page.window(true);
+        page.shows(kind.clone());
+        assert_eq!(page.kind, kind);
+        page.window(false);
+        assert_eq!(page.kind, None);
+        page.shows(kind.clone());
+        assert_eq!(page.kind, None);
+        page.window(true);
+        assert_eq!(page.kind, None, "the view says it again");
+        page.shows(kind.clone());
+        assert_eq!(page.kind, kind);
+    }
 
     #[test]
     fn copies_left_by_a_former_run_are_found_and_deleted() {
