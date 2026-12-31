@@ -25,6 +25,7 @@ use crate::menu::encode;
 pub fn create(app: &AppHandle, opening: &PanelOpening) -> tauri::Result<WebviewWindow> {
     let url = WebviewUrl::App(url(opening, crate::surface::bench_theme()).into());
     let window = WebviewWindowBuilder::new(app, LABEL, url)
+        .general_autofill_enabled(false)
         .title("Berth")
         .transparent(true)
         .decorations(false)

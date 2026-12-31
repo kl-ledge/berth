@@ -243,7 +243,6 @@ fn a_place_is_the_weathers_or_a_name_and_a_point() {
     let mut more = at(json!(1), json!(2));
     more["street"] = json!("1, rue");
     for bad in [
-        Value::Null,
         json!("Lyon"),
         json!({}),
         more,

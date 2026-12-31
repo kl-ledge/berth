@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use super::*;
-use crate::external::{Launcher, PlaceDefault, SettingKind};
+use crate::external::{AccountField, Launcher, PlaceDefault, SettingKind};
 use crate::layout::{Allowed, Size};
 
 const FOLDER: &str = "compte-a-rebours";
@@ -225,17 +225,10 @@ fn a_newer_format_is_refused() {
 }
 
 #[test]
-fn a_web_call_and_a_secret_need_a_newer_berth() {
+fn a_web_call_needs_a_newer_berth() {
     assert_eq!(
         line(with("web", json!({}))),
         "« web » demande une version plus récente de Berth."
-    );
-    assert_eq!(
-        line(with(
-            "settings",
-            json!([{ "id": "k", "label": "Clé", "type": "secret" }])
-        )),
-        "« secret » demande une version plus récente de Berth."
     );
 }
 
@@ -365,17 +358,6 @@ fn settings_are_a_list_without_a_repeated_id() {
 
 #[test]
 fn what_comes_later_needs_a_newer_berth_at_every_format() {
-    for format in 1..=4 {
-        for kind in ["secret", "account"] {
-            assert_eq!(
-                line(set(
-                    format,
-                    json!([{ "id": "k", "label": "K", "type": kind, "help": "…" }])
-                )),
-                format!("« {kind} » demande une version plus récente de Berth.")
-            );
-        }
-    }
     assert_eq!(
         line(with("bar", json!({ "hint": "Les jours" }))),
         "« bar » demande une version plus récente de Berth."
@@ -866,4 +848,77 @@ fn a_widget_has_twenty_lists_and_twenty_lines_at_most() {
     // Several settings may share one.
     let shared = |n: usize| but(&list(n), "optionsFrom", json!("cars"));
     assert!(of(30, &shared).is_ok());
+}
+
+#[test]
+fn a_secret_and_an_account_are_read_from_format_4() {
+    let secret = json!({ "id": "cle", "label": "Clé", "type": "secret", "optional": true });
+    let account = json!({ "id": "compte", "label": "Compte", "type": "account", "fields": ["email", "password"] });
+    let read = live(true, json!([secret, account])).unwrap();
+    assert_eq!(
+        read.settings[0].kind,
+        SettingKind::Secret { optional: true }
+    );
+    let fields = vec![AccountField::Email, AccountField::Password];
+    assert_eq!(read.settings[1].kind, SettingKind::Account { fields });
+    for (kind, setting) in [("secret", &secret), ("account", &account)] {
+        assert_eq!(wrong(live(false, json!([setting]))), "type");
+        assert_eq!(
+            line(set(3, json!([setting]))),
+            format!("widget.json : « {kind} » demande « \"format\": 4 ».")
+        );
+    }
+}
+
+#[test]
+fn a_secret_and_an_account_say_nothing_wrong() {
+    let secret = json!({ "id": "cle", "label": "Clé", "type": "secret" });
+    let account = json!({ "id": "c", "label": "C", "type": "account", "fields": ["email"] });
+    for (entry, field, value) in [
+        (&secret, "default", json!("x")),
+        (&secret, "optional", json!("yes")),
+        (&secret, "menu", json!(true)),
+        (&account, "default", json!(false)),
+        (&account, "optional", json!(true)),
+        (&account, "fields", json!([])),
+        (&account, "fields", json!(["pin"])),
+        (&account, "fields", json!(["email", "email"])),
+        (&account, "fields", json!("email")),
+    ] {
+        let bad = live(true, json!([but(entry, field, value.clone())]));
+        assert_eq!(wrong(bad), field, "{value}");
+    }
+    let toggle = json!({ "id": "t", "label": "T", "type": "toggle", "default": true });
+    assert_eq!(
+        wrong(live(true, json!([but(&toggle, "optional", json!(true))]))),
+        "optional"
+    );
+    assert_eq!(
+        wrong(live(
+            true,
+            json!([but(&toggle, "fields", json!(["email"]))])
+        )),
+        "fields"
+    );
+}
+
+#[test]
+fn two_secrets_do_not_differ_only_by_case() {
+    let secret = |id: &str| json!({ "id": id, "label": "Clé", "type": "secret" });
+    let account = json!({ "id": "cLe", "label": "C", "type": "account", "fields": ["email"] });
+    assert_eq!(wrong(live(true, json!([secret("cle"), account]))), "id");
+    assert!(live(true, json!([secret("cle"), secret("cle2")])).is_ok());
+    let text = json!({ "id": "cLe", "label": "T", "type": "text", "default": "" });
+    assert!(live(true, json!([secret("cle"), text])).is_ok());
+}
+
+#[test]
+fn a_condition_may_ask_for_an_account() {
+    let account = json!({ "id": "c", "label": "C", "type": "account", "fields": ["email"] });
+    let text = |wanted: Value| json!({ "id": "t", "label": "T", "type": "text", "default": "", "when": { "c": wanted } });
+    assert!(live(true, json!([account, text(json!(true))])).is_ok());
+    assert_eq!(
+        wrong(live(true, json!([account, text(json!("x"))]))),
+        "when"
+    );
 }

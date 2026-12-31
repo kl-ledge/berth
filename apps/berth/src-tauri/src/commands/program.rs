@@ -6,15 +6,16 @@
 
 use berth_core::core::Refusal;
 use berth_core::external::live::LiveView;
+use berth_core::external::secret::Typed;
 use berth_core::external::{installable, Access};
 use berth_core::layout::WidgetKind;
 use serde_json::Value;
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use super::external::blocking;
-use crate::app;
+use crate::app::{self, Shared};
 use crate::external::program::{self, Programs};
-use crate::external::stop;
+use crate::external::{secrets, stop};
 use crate::windows;
 
 /// Shown in a tile whose widget is gone.
@@ -33,11 +34,17 @@ fn kind_of(widget: &str) -> Result<WidgetKind, Refusal> {
 #[tauri::command]
 pub async fn external_allow(app: AppHandle, widget: String, seen: Access) -> Result<(), Refusal> {
     let kind = kind_of(&widget)?;
+    let agreed = app.state::<Shared>().lock().external_agreements();
+    if !agreed.contains(&kind) {
+        // What Windows refused to delete before, or a former Berth left.
+        erase(&app, &kind).await;
+    }
     app::intent(&app, |core| core.allow_external(&kind, &seen))?;
     Ok(())
 }
 
-/// Withdraws the agreement given to `widget`; its program ends at once.
+/// Withdraws the agreement given to `widget`: its program ends at once, and its keys and
+/// accounts are deleted.
 ///
 /// # Errors
 ///
@@ -49,7 +56,74 @@ pub async fn external_forbid(app: AppHandle, widget: String) -> Result<(), Refus
         core.forbid_external(&kind);
         Ok(())
     })?;
+    erase(&app, &kind).await;
     Ok(())
+}
+
+/// Deletes the keys and accounts of `kind`; a refusal of Windows is logged, and what it left
+/// still shows in the settings.
+async fn erase(app: &AppHandle, kind: &WidgetKind) {
+    let (app, kind) = (app.clone(), kind.clone());
+    let _ = blocking(move || Ok(secrets::erase(&app, &kind))).await;
+}
+
+/// Keeps the key `value` for the setting `key` of `widget`, in Windows' Credential Manager.
+///
+/// # Errors
+///
+/// The French line shown, never the key.
+#[tauri::command]
+pub async fn external_secret_set(
+    app: AppHandle,
+    widget: String,
+    key: String,
+    value: String,
+) -> Result<(), String> {
+    let kind = kind_of(&widget).map_err(|_| NO_WIDGET)?;
+    blocking(move || secrets::set(&app, &kind, &key, value)).await
+}
+
+/// Deletes the key kept for the setting `key` of `widget`.
+///
+/// # Errors
+///
+/// The French line shown.
+#[tauri::command]
+pub async fn external_secret_clear(
+    app: AppHandle,
+    widget: String,
+    key: String,
+) -> Result<(), String> {
+    let kind = kind_of(&widget).map_err(|_| NO_WIDGET)?;
+    blocking(move || secrets::clear(&app, &kind, &key)).await
+}
+
+/// Has the program of `widget` sign in to its account `key` with what the person typed, a
+/// minute at most, while its page is open.
+///
+/// # Errors
+///
+/// The French line shown under the form: the program's own error, or ours.
+#[tauri::command]
+pub async fn external_sign_in(
+    app: AppHandle,
+    widget: String,
+    key: String,
+    fields: Typed,
+) -> Result<(), String> {
+    let kind = kind_of(&widget).map_err(|_| NO_WIDGET)?;
+    secrets::sign_in(app, kind, key, fields).await
+}
+
+/// Signs `widget` out of its account `key`.
+///
+/// # Errors
+///
+/// The French line shown.
+#[tauri::command]
+pub async fn external_sign_out(app: AppHandle, widget: String, key: String) -> Result<(), String> {
+    let kind = kind_of(&widget).map_err(|_| NO_WIDGET)?;
+    blocking(move || secrets::sign_out(&app, &kind, &key)).await
 }
 
 /// Starts the program of `widget` again, after it gave up.
@@ -99,8 +173,8 @@ pub async fn external_page_data(programs: State<'_, Programs>) -> Result<Option<
     Ok(programs.page().and_then(|kind| programs.data(&kind)))
 }
 
-/// The lists and lines that the program of `widget` gives its page, by name; none while it
-/// does not run.
+/// The lists and lines that the program of `widget` gives its page, by name, none while it
+/// does not run, and the names of its accounts.
 ///
 /// # Errors
 ///

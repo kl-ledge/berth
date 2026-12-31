@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::live;
+use super::AccountField;
 use crate::settings::Place;
 
 mod parse;
@@ -91,10 +92,22 @@ pub enum SettingKind {
         )]
         options_from: Option<String>,
     },
-    /// A place: the weather's ([`WEATHER`]), or one of its own, `{ name, lat, lon }`.
+    /// A place: the weather's ([`WEATHER`]), one of its own, `{ name, lat, lon }`, or none,
+    /// `null`.
     Place {
         /// What it is when none is stored.
         default: Option<PlaceDefault>,
+    },
+    /// A key the person types. Its value here is only whether it is there.
+    Secret {
+        /// Whether the widget works without it.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        optional: bool,
+    },
+    /// An account the program signs in to. Its value here is only whether it is.
+    Account {
+        /// What the person types, in this order.
+        fields: Vec<AccountField>,
     },
     /// A line of the program, to read only. It has no value.
     Info {
@@ -118,17 +131,24 @@ pub enum PlaceDefault {
 }
 
 impl SettingSpec {
-    /// Whether the person can go back to having chosen nothing: a place, and a value of the
-    /// program's list. The others always have a value.
-    pub(crate) fn can_be_unset(&self) -> bool {
-        let from_program = matches!(
+    /// Whether its values come from a list of the program: the person can then go back to
+    /// having chosen nothing.
+    pub(crate) fn is_from_program(&self) -> bool {
+        matches!(
             self.kind,
             SettingKind::Choice {
                 options_from: Some(_),
                 ..
             }
-        );
-        from_program || self.is_place()
+        )
+    }
+
+    /// Whether it is kept by Windows, away from the other values.
+    pub(crate) fn is_secret(&self) -> bool {
+        matches!(
+            self.kind,
+            SettingKind::Secret { .. } | SettingKind::Account { .. }
+        )
     }
 
     /// Whether it is a place.
@@ -146,7 +166,7 @@ pub struct ChoiceOption {
     pub label: String,
 }
 
-/// Whether `value` may be stored for `spec`.
+/// Whether `value` is one that `spec` may have. That of a secret is never stored.
 pub fn accept(spec: &SettingSpec, value: &Value) -> bool {
     match &spec.kind {
         SettingKind::Text { .. } => value
@@ -156,7 +176,9 @@ pub fn accept(spec: &SettingSpec, value: &Value) -> bool {
             min.is_none_or(|min| number >= min) && max.is_none_or(|max| number <= max)
         }),
         SettingKind::Date { .. } => value.as_str().is_some_and(is_date),
-        SettingKind::Toggle { .. } => value.is_boolean(),
+        SettingKind::Toggle { .. } | SettingKind::Secret { .. } | SettingKind::Account { .. } => {
+            value.is_boolean()
+        }
         // The program's list may not be there now, or no longer have it.
         SettingKind::Choice {
             options_from: Some(_),
@@ -167,7 +189,8 @@ pub fn accept(spec: &SettingSpec, value: &Value) -> bool {
         SettingKind::Choice { options, .. } => value
             .as_str()
             .is_some_and(|chosen| options.iter().any(|option| option.value == chosen)),
-        SettingKind::Place { .. } => value == WEATHER || is_own_place(value),
+        // `null` is no place, chosen by the person: it is not the default.
+        SettingKind::Place { .. } => value.is_null() || value == WEATHER || is_own_place(value),
         SettingKind::Info { .. } => false,
     }
 }
@@ -213,13 +236,15 @@ pub(crate) fn given(
 
 /// The value of every setting in `specs`: the stored one when it is accepted,
 /// else the default. Stored keys no spec declares are left out, and so is a line of the program.
+/// A secret is `false`: whether it is there is not among them.
 pub fn effective(specs: &[SettingSpec], stored: &Values) -> Values {
     let valued = |spec: &&SettingSpec| !matches!(spec.kind, SettingKind::Info { .. });
     specs
         .iter()
         .filter(valued)
         .map(|spec| {
-            let value = stored.get(&spec.id).filter(|value| accept(spec, value));
+            let stored = stored.get(&spec.id).filter(|_| !spec.is_secret());
+            let value = stored.filter(|value| accept(spec, value));
             let value = value.cloned().unwrap_or_else(|| default_of(&spec.kind));
             (spec.id.clone(), value)
         })
@@ -232,6 +257,7 @@ fn default_of(kind: &SettingKind) -> Value {
         SettingKind::Choice { default, .. } => json!(default),
         SettingKind::Place { default } => json!(default),
         SettingKind::Info { .. } => Value::Null,
+        SettingKind::Secret { .. } | SettingKind::Account { .. } => json!(false),
         SettingKind::Number { default, .. } => json!(default),
         SettingKind::Toggle { default } => json!(default),
     }

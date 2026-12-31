@@ -23,8 +23,10 @@ pub mod install;
 mod limit;
 pub mod program;
 pub mod scan;
+pub mod secrets;
 pub mod serve;
 pub mod stop;
+mod vault;
 mod watch;
 
 /// Time between two looks at the widgets folder.
@@ -97,7 +99,8 @@ pub fn rescan(app: &AppHandle) {
         publish_snapshot_later(app);
         program::look(app);
     }
-    // Another widget that takes the name of one that left does not get its agreement.
+    secrets::load(app);
+    // Another widget that takes the name of one that left gets neither its agreement nor its secrets.
     let mut gone = app.state::<Shared>().lock().external_agreements();
     gone.retain(|kind| folders::is_gone(&root, kind));
     install::forbid(app, &gone);

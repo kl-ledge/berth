@@ -161,6 +161,7 @@ const CARS = {
 };
 const ELSEWHERE = { name: "Lyon, Auvergne-Rhône-Alpes", lat: 45.75, lon: 4.85 };
 const CARS_LIVE = {
+  accounts: {},
   options: { cars: [{ value: "a", label: "Clio" }] },
   info: { last: { text: "Vérifié par Berth il y a 2 min", tone: "success" } },
 };
@@ -304,7 +305,7 @@ const snapshotWithout = (shot) => {
         };
         window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
       },
-      { snap: snapshotFor(shot), results, picked: shot.picked, gameData: GAME_DATA, live: shot.live ?? { options: {}, info: {} } },
+      { snap: snapshotFor(shot), results, picked: shot.picked, gameData: GAME_DATA, live: shot.live ?? { accounts: {}, options: {}, info: {} } },
     );
     // The Mercedes reading's age counts from the fixed clock of mercedes.cjs: Sunday 6 December, 14:32.
     if (shot.mercedes)

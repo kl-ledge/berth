@@ -174,6 +174,7 @@ fn create_whats_new(app: &AppHandle, path: &str) -> tauri::Result<()> {
     let (work_width, work_height) = primary_work_size();
     let (width, height) = whats_new_size(work_width, work_height);
     let window = WebviewWindowBuilder::new(app, WHATS_NEW_LABEL, WebviewUrl::App(path.into()))
+        .general_autofill_enabled(false)
         .title("Quoi de neuf dans Berth")
         .inner_size(width, height)
         .decorations(false)

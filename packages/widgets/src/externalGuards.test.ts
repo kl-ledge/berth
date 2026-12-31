@@ -60,7 +60,8 @@ test("a malformed installed widget fails the check", () => {
     { settings: [{ ...setting, type: "choice", default: null, options: [] }] },
     { settings: [{ ...setting, type: "choice", default: "a", options: [], optionsFrom: "cars" }] },
     { error: undefined },
-    { settings: [{ ...setting, type: "secret" }] },
+    { settings: [{ ...setting, type: "colour" }] },
+    { settings: [{ ...setting, type: "secret", optional: "yes" }] },
     { settings: [{ ...setting, type: "choice" }] },
     { settings: [{ ...setting, help: 1 }] },
     { settings: [{ ...setting, when: "on" }] },
@@ -89,27 +90,39 @@ test("a malformed installed widget fails the check", () => {
 test("what a program gives its settings page is lists and lines", () => {
   const cars = [{ value: "a", label: "A" }];
   const last = { text: "il y a 2 min", tone: "soft" };
-  expect(isExternalLive({ widget: "voiture", options: { cars, trips: [] }, info: { last } })).toBe(true);
-  expect(isExternalLive({ options: {}, info: {} })).toBe(true);
+  expect(isExternalLive({ widget: "voiture", options: { cars, trips: [] }, info: { last }, accounts: { compte: "moi" } })).toBe(true);
+  expect(isExternalLive({ options: {}, info: {}, accounts: {} })).toBe(true);
   for (const bad of [
     null,
-    { options: {} },
-    { info: {} },
-    { options: { cars: [{ value: "a" }] }, info: {} },
-    { options: {}, info: { last: "a" } },
-    { options: {}, info: { last: { ...last, tone: "red" } } },
+    { options: {}, accounts: {} },
+    { info: {}, accounts: {} },
+    { options: {}, info: {} },
+    { options: {}, info: {}, accounts: { compte: 1 } },
+    { options: { cars: [{ value: "a" }] }, info: {}, accounts: {} },
+    { options: {}, info: { last: "a" }, accounts: {} },
+    { options: {}, info: { last: { ...last, tone: "red" } }, accounts: {} },
   ]) {
     expect(isExternalLive(bad)).toBe(false);
   }
 });
 
 /** The same as in `values/tests.rs`, which writes them. */
-test("a place, a list and a line of the program pass the check", () => {
+test("what a program brings to the settings passes the check", () => {
   const settings = [
     { type: "place", default: null },
     { type: "place", default: "weather" },
     { type: "choice", default: null, options: [], optionsFrom: "cars" },
     { type: "info", from: "last" },
+    { type: "secret" },
+    { type: "secret", optional: true },
+    { type: "account", fields: ["email", "password"] },
   ].map((kind) => ({ id: "a", label: "A", menu: false, ...kind }));
   expect(isSnapshot(withExternal([{ ...good, settings }]))).toBe(true);
+});
+
+test("an account asks for fields that Berth knows", () => {
+  for (const fields of [undefined, [], ["pin"], "email"]) {
+    const settings = [{ id: "a", label: "A", menu: false, type: "account", fields }];
+    expect(isSnapshot(withExternal([{ ...good, settings }]))).toBe(false);
+  }
 });

@@ -518,11 +518,93 @@ fn a_place_or_a_value_of_the_programs_list_can_be_taken_back() {
     let refused = core.set_external_value(&ciel, "title", Value::Null);
     assert_eq!(refused, Err(Refusal::BadValue));
 
-    // With a default, it goes back to it.
+    // No place stays no place, even where the weather's is the default.
     manifest["settings"][0]["default"] = json!("weather");
     widget.manifest = Ok(parse_manifest("ciel", manifest.to_string().as_bytes()).unwrap());
     core.set_external(vec![widget]);
     core.set_external_value(&ciel, "lieu", own).unwrap();
+    core.settings.place = Some(crate::settings::Place {
+        name: "Ville".into(),
+        region: "Région".into(),
+        latitude: 48.0,
+        longitude: 2.0,
+    });
+    let access = core.snapshot().external[0].access.clone().unwrap();
+    core.allow_external(&ciel, &access).unwrap();
+    assert_eq!(core.snapshot().external[0].given["lieu"]["name"], "Maison");
     core.set_external_value(&ciel, "lieu", Value::Null).unwrap();
-    assert_eq!(core.snapshot().external[0].values["lieu"], json!("weather"));
+    let view = &core.snapshot().external[0];
+    assert_eq!(
+        (&view.values["lieu"], &view.given["lieu"]),
+        (&Value::Null, &Value::Null)
+    );
+    assert_eq!(core.external_programs()[0].values["lieu"], Value::Null);
+    let stored = serde_json::to_string(core.settings()).unwrap();
+    assert!(!stored.contains("Maison"));
+    // The weather's can be chosen again.
+    core.set_external_value(&ciel, "lieu", json!("weather"))
+        .unwrap();
+    assert_eq!(core.snapshot().external[0].given["lieu"]["name"], "Ville");
+}
+
+#[test]
+fn a_secret_is_only_known_to_be_there() {
+    let (mut core, coffre) = (core(), kind("coffre"));
+    let manifest = json!({
+        "format": 4, "id": "coffre", "name": "C", "description": "D.", "sizes": ["large"],
+        "program": "a.exe",
+        "settings": [
+            { "id": "cle", "label": "Clé", "type": "secret" },
+            { "id": "compte", "label": "Compte", "type": "account", "fields": ["password", "email"] },
+            { "id": "t", "label": "T", "type": "toggle", "default": false, "when": { "compte": true } }
+        ]
+    });
+    core.set_external(vec![Found {
+        folder: "coffre".into(),
+        manifest: Ok(parse_manifest("coffre", manifest.to_string().as_bytes()).unwrap()),
+        revision: 1,
+    }]);
+    let access = core.snapshot().external[0].access.clone().unwrap();
+    let asked: Vec<_> = access.settings.iter().map(String::as_str).collect();
+    assert_eq!(asked, ["account:compte:email,password", "secret:cle"]);
+    let filled = |core: &Core| {
+        let view = &core.snapshot().external[0];
+        assert_eq!(view.values, view.given);
+        (
+            view.values["cle"].clone(),
+            view.values["compte"].clone(),
+            view.hidden.clone(),
+        )
+    };
+    assert_eq!(
+        filled(&core),
+        (json!(false), json!(false), vec!["t".to_owned()])
+    );
+
+    // Never through the settings, which are on the disk.
+    for value in [json!("s3cret"), json!(true), Value::Null] {
+        assert_eq!(
+            core.set_external_value(&coffre, "cle", value),
+            Err(Refusal::BadValue)
+        );
+    }
+    core.settings
+        .external
+        .insert("coffre".into(), [("cle".to_owned(), json!(true))].into());
+    assert_eq!(filled(&core).0, json!(false));
+
+    let compte = std::collections::BTreeSet::from(["compte".to_owned()]);
+    assert!(core.set_external_filled(&coffre, compte.clone()));
+    assert!(!core.set_external_filled(&coffre, compte));
+    assert_eq!(filled(&core), (json!(false), json!(true), vec![]));
+    let program = &core.external_programs()[0];
+    assert_eq!(program.values["compte"], json!(true));
+    assert_eq!(
+        program.names.secrets,
+        ["cle".to_owned(), "compte".to_owned()].into()
+    );
+    assert_eq!(program.names.accounts, ["compte".to_owned()].into());
+
+    assert!(core.set_external_filled(&coffre, [].into()));
+    assert_eq!(filled(&core).1, json!(false));
 }

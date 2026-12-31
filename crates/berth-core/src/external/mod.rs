@@ -13,6 +13,7 @@ mod manifest;
 pub mod pace;
 mod path;
 mod program;
+pub mod secret;
 mod text;
 mod tone;
 mod values;
@@ -24,6 +25,7 @@ pub use consent::Access;
 pub use manifest::{parse_manifest, parse_packed, Manifest, ManifestError, MANIFEST_MAX_BYTES};
 pub use path::{is_plain_name, plain_names};
 pub use program::{Launcher, Program};
+pub use secret::AccountField;
 pub use tone::Tone;
 pub(crate) use values::given;
 pub use values::{
