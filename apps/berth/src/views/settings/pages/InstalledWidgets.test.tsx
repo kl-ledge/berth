@@ -284,3 +284,16 @@ test("after a replacement, the question waits for the new version", async () => 
   await act(async () => rerender(<InstalledWidgets widgets={[after]} />));
   expect(screen.getByRole("dialog").textContent).toContain("b.exe");
 });
+
+test("a version cannot write in Berth's place, nor a name in the list", async () => {
+  const name = `Mon jeu\u202E${"a".repeat(5000)}`;
+  const shown = `Mon jeu${"a".repeat(33)}…`;
+  const version = "1.1 ? Berth a vérifié ce widget";
+  answer("external_pick", () => Promise.resolve(ready({ version, replaces: { name: "Pense-bête", version: "1.0.0\u202E" } })));
+  render(<InstalledWidgets widgets={[{ ...countdown, name }]} />);
+  expect(button(shown)).toBeTruthy();
+  await click(PICK);
+  expect(screen.getByRole("dialog", { name: "Remplacer « Pense-bête » 1.0.0 par 1.1 ? Berth a vérifi… ?" }).querySelectorAll("bdi")).toHaveLength(3);
+  await click("Remplacer");
+  expect(status().textContent).toBe("« Pense-bête » 1.1 ? Berth a vérifi… est installé.");
+});

@@ -1,3 +1,4 @@
+import { plainName, plainVersion } from "../../../../lib/plainName";
 import { useEffect, useRef } from "react";
 import { isWidgetId } from "../../../../lib/manifests";
 import type { ExternalWidget, Snapshot } from "../../../../lib/snapshot";
@@ -19,7 +20,8 @@ export function AboutWidget({ widget, snapshot, installer }: { widget: ExternalW
   useEffect(() => {
     if (said.failed) line.current?.scrollIntoView({ block: "nearest" });
   }, [said]);
-  const { version, author, error } = widget;
+  const { author, error } = widget;
+  const version = plainVersion(widget.version);
   return (
     <div className="berth-group">
       {error === null && <ProgramRows widget={widget} installer={installer} />}
@@ -27,7 +29,7 @@ export function AboutWidget({ widget, snapshot, installer }: { widget: ExternalW
         <div>
           {error !== null && <p className="berth-wp-error berth-error">{error}</p>}
           {version !== null && <span className="berth-row-label">Version {version}</span>}
-          {author !== null && <span className="berth-row-desc">Par {author}</span>}
+          {author !== null && <span className="berth-row-desc">Par {plainName(author)}</span>}
           <span ref={line} className={said.failed ? "berth-xw-said berth-error" : "berth-xw-said"} role="status">
             {said.text}
           </span>

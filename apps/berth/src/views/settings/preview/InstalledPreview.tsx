@@ -1,3 +1,4 @@
+import { plainName } from "../../../lib/plainName";
 import { Tile, type ExternalWidget, type TileSize } from "@berth/widgets";
 import {
   createContext,
@@ -287,7 +288,7 @@ export function InstalledPreview({ widget, size, now, zoom = 1, onAllow = nothin
     };
   }, [previews, id]);
   return (
-    <div role="group" aria-label={`Aperçu de ${widget.name}`} ref={box}>
+    <div role="group" aria-label={`Aperçu de ${plainName(widget.name)}`} ref={box}>
       <div className="berth-wp-zoom" style={{ zoom }}>
         <Tile size={size}>
           <div className="berth-xw-slot" ref={slot} />

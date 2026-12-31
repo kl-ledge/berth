@@ -91,3 +91,25 @@ test("Berth's word for what is given comes before the author's", () => {
   });
   expect(screen.getByRole("dialog").textContent).toContain("Il reçoit aussi : un lieu (« Ville »), une clé (« Couleur »), un compte (« Joueur »).");
 });
+
+test("« Autoriser » looks as if it did not answer while it does not", async () => {
+  ask();
+  const state = () => screen.getByRole("button", { name: "Autoriser" }).getAttribute("aria-disabled");
+  expect(state()).toBe("true");
+  expect(screen.getByRole("button", { name: "Pas maintenant" }).getAttribute("aria-disabled")).toBe("false");
+  await wait(500);
+  expect(state()).toBe("false");
+  act(() => void window.dispatchEvent(new Event("focus")));
+  expect(state()).toBe("true");
+  await wait(500);
+  expect(state()).toBe("false");
+});
+
+test("someone who clicked too soon and clicks again is heard, though the system calls it a double click", async () => {
+  ask();
+  await wait(400);
+  await press(1);
+  await wait(200);
+  await press(2);
+  expect(onAllow).toHaveBeenCalledTimes(1);
+});

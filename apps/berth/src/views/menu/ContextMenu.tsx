@@ -1,4 +1,3 @@
-import { plainName } from "../../lib/plainName";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { intents, type Refusal } from "../../lib/ipc";
 import { externalIn, manifestIn } from "../../lib/manifests";
@@ -114,7 +113,7 @@ export function ContextMenu({ tile, snapshot }: { tile: TileView; snapshot: Snap
       {manifest && <OwnSection entries={ownEntries(manifest, snapshot)} />}
       {manifest && openSettings && (
         <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={openThenClose("open_settings", openSettings)}>
-          Réglages de {plainName(manifest.name)}…
+          Réglages de {manifest.name}…
         </button>
       )}
       <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={duplicate}>

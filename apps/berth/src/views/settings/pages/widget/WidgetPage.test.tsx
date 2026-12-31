@@ -417,3 +417,12 @@ test("Berth's sentences about a widget keep its name in its place", async () => 
   await click("Retirer l’accord");
   expect(about()).toContain(`« ${shown} » n’est plus autorisé.`);
 });
+
+test("the page shows the name and the version without what would change the line", () => {
+  const name = `Mon jeu\u202E${"a".repeat(5000)}`;
+  const shown = `Mon jeu${"a".repeat(33)}…`;
+  draw(COUNTDOWN, withWidget({ name, version: "1.0\u202E", author: "Camille\u202E" }));
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(shown);
+  expect(screen.getAllByRole("group", { name: `Aperçu de ${shown}` }).length).toBeGreaterThan(0);
+  expect(about()).toContain("Version 1.0Par Camille");
+});

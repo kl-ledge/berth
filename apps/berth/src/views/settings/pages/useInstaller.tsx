@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { intents, type PickedWidget } from "../../../lib/ipc";
-import { plainName } from "../../../lib/plainName";
+import { plainName, plainVersion } from "../../../lib/plainName";
 import type { ExternalWidget } from "../../../lib/snapshot";
 import { Dialog } from "../controls/Dialog";
 import { Consent, type ConsentProps } from "./widget/Consent";
@@ -24,7 +24,7 @@ type Asked =
 /** The name of a widget in a sentence. */
 const quoted = (name: string) => `« ${plainName(name)} »`;
 /** « Mon jeu » 1.1.0, or the name alone without a version. */
-const labelled = (name: string, version: string | null) => (version === null ? quoted(name) : `${quoted(name)} ${version}`);
+const labelled = (name: string, version: string | null) => [quoted(name), plainVersion(version)].filter(Boolean).join(" ");
 
 /** The name of a widget in a dialog's title, where one written from right to left stays in its place. */
 const Quoted = ({ name }: { name: string }) => (
@@ -33,22 +33,39 @@ const Quoted = ({ name }: { name: string }) => (
   </>
 );
 
+/** A version after a name in a dialog's title, if there is one. */
+const After = ({ version }: { version: string | null }) => {
+  const shown = plainVersion(version);
+  return (
+    shown !== null && (
+      <>
+        {" "}
+        <bdi>{shown}</bdi>
+      </>
+    )
+  );
+};
+
 /** The question before a replacement: it names both widgets when they are not the same. */
 function replaceTitle({ name, version, replaces }: Replacement): ReactNode {
-  const after = (one: string | null) => (one === null ? "" : ` ${one}`);
-  if (name !== replaces.name)
-    return (
-      <>
-        Remplacer <Quoted name={replaces.name} />
-        {after(replaces.version)} par <Quoted name={name} />
-        {after(version)} ?
-      </>
-    );
-  const versions = version === null || replaces.version === null ? "" : ` ${replaces.version} par ${version}`;
+  const renamed = name !== replaces.name;
+  const known = plainVersion(version) !== null && plainVersion(replaces.version) !== null;
   return (
     <>
-      Remplacer <Quoted name={name} />
-      {versions} ?
+      Remplacer <Quoted name={replaces.name} />
+      {(renamed || known) && (
+        <>
+          <After version={replaces.version} /> par
+          {renamed && (
+            <>
+              {" "}
+              <Quoted name={name} />
+            </>
+          )}
+          <After version={version} />
+        </>
+      )}{" "}
+      ?
     </>
   );
 }
