@@ -18,7 +18,7 @@ Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventiona
 
 ### Other
 
-- the settings file moves to version 24: an older Berth does not read it
+- the settings file moves to version 25: an older Berth does not read it
 - update js-yaml past GHSA-2xrw-5p2q-h55j (#183)
 
 ## 0.28.0 - 2026-12-30
