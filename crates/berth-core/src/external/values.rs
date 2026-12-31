@@ -1,9 +1,13 @@
 //! A widget's settings: what it declares, and which values are accepted.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+
+mod parse;
+
+pub(super) use parse::{parse_settings, parse_short};
 
 /// Longest text value, in characters.
 const MAX_TEXT: usize = 500;
@@ -20,6 +24,12 @@ pub struct SettingSpec {
     pub label: String,
     /// Whether the tile's right click offers it too.
     pub menu: bool,
+    /// A line that explains it, shown under the label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub help: Option<String>,
+    /// The values other settings must have for this one to be shown ([`hidden`]).
+    #[serde(default, skip_serializing_if = "Values::is_empty")]
+    pub when: Values,
     /// Type and default.
     #[serde(flatten)]
     pub kind: SettingKind,
@@ -44,6 +54,15 @@ pub enum SettingKind {
         /// Largest value accepted.
         #[serde(skip_serializing_if = "Option::is_none")]
         max: Option<f64>,
+        /// Whether it is drawn as a slider; it then has both bounds.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        slider: bool,
+        /// Distance between two values offered, 1 when absent. A value between two is accepted.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        step: Option<f64>,
+        /// Unit shown after the value.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        unit: Option<String>,
     },
     /// A day, as `YYYY-MM-DD`.
     Date {
@@ -113,88 +132,24 @@ fn default_of(kind: &SettingKind) -> Value {
     }
 }
 
-/// Reads the `settings` array of a manifest; `None` when any entry is wrong.
-pub(super) fn parse_settings(value: &Value) -> Option<Vec<SettingSpec>> {
-    let specs: Vec<SettingSpec> = value
-        .as_array()?
+/// The settings of `specs` not shown now: a condition of their `when` does not hold in
+/// `values`, the [`effective`] ones. Only values count, the one a hidden setting keeps too.
+pub fn hidden(specs: &[SettingSpec], values: &Values) -> Vec<String> {
+    let holds =
+        |(id, wanted): (&String, &Value)| values.get(id).is_some_and(|value| same(value, wanted));
+    specs
         .iter()
-        .map(parse_setting)
-        .collect::<Option<_>>()?;
-    let mut ids = HashSet::new();
-    let unique = specs.iter().all(|spec| ids.insert(spec.id.as_str()));
-    unique.then_some(specs)
+        .filter(|spec| !spec.when.iter().all(holds))
+        .map(|spec| spec.id.clone())
+        .collect()
 }
 
-fn parse_setting(entry: &Value) -> Option<SettingSpec> {
-    let default = entry.get("default")?;
-    let text = || default.as_str().map(str::to_owned);
-    let kind = match entry.get("type")?.as_str()? {
-        "text" => SettingKind::Text { default: text()? },
-        "number" => SettingKind::Number {
-            default: default.as_f64()?,
-            min: bound(entry, "min")?,
-            max: bound(entry, "max")?,
-        },
-        "date" => SettingKind::Date { default: text()? },
-        "toggle" => SettingKind::Toggle {
-            default: default.as_bool()?,
-        },
-        "choice" => SettingKind::Choice {
-            default: text()?,
-            options: parse_options(entry.get("options")?)?,
-        },
-        _ => return None,
-    };
-    let menu = match entry.get("menu") {
-        Some(menu) => menu.as_bool()?,
-        None => false,
-    };
-    if menu
-        && !matches!(
-            kind,
-            SettingKind::Toggle { .. } | SettingKind::Choice { .. }
-        )
-    {
-        return None;
+/// Whether two values are equal, `1` and `1.0` included.
+fn same(a: &Value, b: &Value) -> bool {
+    match (a.as_f64(), b.as_f64()) {
+        (Some(a), Some(b)) => a == b,
+        _ => a == b,
     }
-    let spec = SettingSpec {
-        id: non_empty(entry, "id").filter(|id| is_setting_id(id))?,
-        label: non_empty(entry, "label")?,
-        menu,
-        kind,
-    };
-    accept(&spec, default).then_some(spec)
-}
-
-fn non_empty(entry: &Value, field: &str) -> Option<String> {
-    let text = entry.get(field)?.as_str()?;
-    (!text.trim().is_empty()).then(|| text.to_owned())
-}
-
-/// `^[a-z][A-Za-z0-9_-]{0,31}$`.
-fn is_setting_id(id: &str) -> bool {
-    id.len() <= 32
-        && id.starts_with(|c: char| c.is_ascii_lowercase())
-        && id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
-}
-
-/// An optional bound: `Some(None)` when absent, `None` when it is not a number.
-fn bound(entry: &Value, field: &str) -> Option<Option<f64>> {
-    match entry.get(field) {
-        Some(value) => value.as_f64().map(Some),
-        None => Some(None),
-    }
-}
-
-fn parse_options(value: &Value) -> Option<Vec<ChoiceOption>> {
-    let options: Vec<ChoiceOption> = serde_json::from_value(value.clone()).ok()?;
-    let mut seen = HashSet::new();
-    let unique = options.iter().all(|o| seen.insert(o.value.as_str()));
-    let blank = |text: &str| text.trim().is_empty();
-    let filled = !options.iter().any(|o| blank(&o.value) || blank(&o.label));
-    (!options.is_empty() && unique && filled).then_some(options)
 }
 
 fn is_date(text: &str) -> bool {

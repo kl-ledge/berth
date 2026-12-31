@@ -13,7 +13,7 @@ use crate::layout::{Allowed, Size};
 
 pub use manifest::{parse_manifest, parse_packed, Manifest, ManifestError, MANIFEST_MAX_BYTES};
 pub use path::{is_plain_name, plain_names};
-pub use values::{accept, effective, ChoiceOption, SettingKind, SettingSpec, Values};
+pub use values::{accept, effective, hidden, ChoiceOption, SettingKind, SettingSpec, Values};
 
 /// The kinds Berth ships with; no external widget may take one of these ids.
 pub const BUILT_IN_KINDS: &[&str] = &[

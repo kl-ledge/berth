@@ -5,10 +5,10 @@
 
 use serde_json::Value;
 
-use crate::external::{accept, built_in_sizes, effective, Manifest, Values};
-use crate::layout::{Allowed, Size, WidgetKind};
+use crate::external::{accept, built_in_sizes, effective, hidden, Manifest, Values};
+use crate::layout::{Allowed, InstanceId, MonitorId, Size, WidgetKind};
 use crate::search::normalize;
-use crate::snapshot::ExternalView;
+use crate::snapshot::{ExternalView, SizeRange};
 
 use super::{Core, Refusal};
 
@@ -78,6 +78,22 @@ impl Core {
         self.allowed(kind).map_or(Size::SMALL, |a| a.smallest())
     }
 
+    /// Adds a tile of `kind`, at the smallest size its widget allows, at the first free cell
+    /// of `monitor` (an unknown id means the primary). Allowed while locked.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::BadKind`] when the widget is not there or its folder is in error,
+    /// [`Refusal::NoRoom`] when no free cell on that screen can hold the tile.
+    pub fn add_smallest(
+        &mut self,
+        kind: &WidgetKind,
+        monitor: &MonitorId,
+    ) -> Result<InstanceId, Refusal> {
+        let size = self.allowed(kind).ok_or(Refusal::BadKind)?.smallest();
+        self.add_on(kind.clone(), size, monitor)
+    }
+
     /// The folder of widget `kind` as last read, good or in error; `None` when there is none.
     pub fn installed(&self, kind: &WidgetKind) -> Option<&Found> {
         self.external.iter().find(|f| f.folder == kind.as_str())
@@ -101,6 +117,7 @@ impl Core {
             Ok(m) => {
                 let none = Values::new();
                 let stored = self.settings.external.get(&id).unwrap_or(&none);
+                let values = effective(&m.settings, stored);
                 ExternalView {
                     name: m.name.clone(),
                     description: m.description.clone(),
@@ -108,8 +125,14 @@ impl Core {
                     author: m.author.clone(),
                     icon: m.icon.clone(),
                     sizes: m.sizes.offered(),
+                    size_range: match m.sizes {
+                        Allowed::Range { min, max } => Some(SizeRange { min, max }),
+                        Allowed::List(_) => None,
+                    },
                     settings: m.settings.clone(),
-                    values: effective(&m.settings, stored),
+                    hidden: hidden(&m.settings, &values),
+                    note: m.note.clone(),
+                    values,
                     error: None,
                     revision: found.revision,
                     id,
@@ -122,7 +145,10 @@ impl Core {
                 author: None,
                 icon: None,
                 sizes: Vec::new(),
+                size_range: None,
                 settings: Vec::new(),
+                hidden: Vec::new(),
+                note: None,
                 values: Values::new(),
                 error: Some(error.clone()),
                 revision: found.revision,

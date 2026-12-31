@@ -266,6 +266,7 @@
         "1x1",
         "2x1"
       ],
+      "sizeRange": null,
       "settings": [
         {
           "id": "title",
@@ -285,9 +286,14 @@
           "id": "warn",
           "label": "Alerte",
           "menu": false,
+          "help": "Jours avant la date.",
           "type": "number",
           "default": 7.0,
-          "min": 0.0
+          "min": 0.0,
+          "max": 30.0,
+          "slider": true,
+          "step": 1.0,
+          "unit": "j"
         },
         {
           "id": "weekends",
@@ -312,10 +318,25 @@
               "label": "Semaines"
             }
           ]
+        },
+        {
+          "id": "holidays",
+          "label": "Fériés",
+          "menu": false,
+          "when": {
+            "weekends": false
+          },
+          "type": "toggle",
+          "default": false
         }
       ],
+      "hidden": [
+        "holidays"
+      ],
+      "note": "La date reste sur ce PC.",
       "values": {
         "day": "2027-02-13",
+        "holidays": false,
         "title": "Vacances",
         "unit": "days",
         "warn": 7.0,
@@ -332,7 +353,10 @@
       "author": null,
       "icon": null,
       "sizes": [],
+      "sizeRange": null,
       "settings": [],
+      "hidden": [],
+      "note": null,
       "values": {},
       "error": "widget.json n’est pas lisible.",
       "revision": 1

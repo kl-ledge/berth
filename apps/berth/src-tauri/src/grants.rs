@@ -1,4 +1,4 @@
-//! Which commands the bar's panel window may call.
+//! Which commands the bar's panel window and the settings window may call.
 //!
 //! Registering a command is not enough. Tauri grants it only when `build.rs` lists it
 //! and a capability of the calling window (`capabilities/panel.json` for the bar's
@@ -45,5 +45,32 @@ mod tests {
             missing.push("panel.json does not grant allow-app-maximized");
         }
         assert!(missing.is_empty(), "{missing:?}");
+    }
+
+    #[test]
+    fn only_the_settings_may_add_a_tile_from_a_page_and_stop_a_preview() {
+        let build = std::fs::read_to_string(root().join("build.rs")).expect("build.rs");
+        for command in ["widget_add", "external_stop_preview"] {
+            assert!(commands_listed(&build).contains(&command), "{command}");
+            let permission = format!("allow-{}", command.replace('_', "-"));
+            assert_eq!(granted_by(&permission), ["settings.json"], "{command}");
+        }
+    }
+
+    /// The capability files that grant `permission`.
+    fn granted_by(permission: &str) -> Vec<String> {
+        let files = std::fs::read_dir(root().join("capabilities")).expect("capabilities");
+        let mut granting = Vec::new();
+        for file in files {
+            let path = file.expect("a capability").path();
+            let text = std::fs::read_to_string(&path).expect("a readable capability");
+            let granted: serde_json::Value = serde_json::from_str(&text).expect("json");
+            let permissions = granted["permissions"].as_array().expect("permissions");
+            if permissions.iter().any(|p| p.as_str() == Some(permission)) {
+                let name = path.file_name().expect("a file name");
+                granting.push(name.to_string_lossy().into_owned());
+            }
+        }
+        granting
     }
 }
