@@ -149,9 +149,9 @@ function Behaves {
   Check 'calm-dragged' ((Cell 2) -eq '7,1' -and (Calm-Beats 7 1)) "cell 0,1 -> $(Cell 2)"
   $c = Card 7 1; RightClick ($c.X + 200) ($c.Y + 150); [void](Wait-Until { Menu-Shown } 3)
   Click-Text 'view=menu' '^2.1$'
-  [void](Wait-Until { (Tile-Of 2).size -eq 'wide' } 5); Start-Sleep 1; Away
+  [void](Wait-Until { (Tile-Of 2).size -eq '2x1' } 5); Start-Sleep 1; Away
   $drawn = Eval 'calm-widget\.localhost/$' "[document.getElementById('tile').dataset.size, innerWidth, innerHeight].join(' ')"
-  Check 'calm-resized' ((Tile-Of 2).size -eq 'wide' -and $drawn -eq 'wide 296 148') "settings $((Tile-Of 2).size), view $drawn"
+  Check 'calm-resized' ((Tile-Of 2).size -eq '2x1' -and $drawn -eq 'wide 296 148') "settings $((Tile-Of 2).size), view $drawn"
   Shot '1-resized'
 }
 
