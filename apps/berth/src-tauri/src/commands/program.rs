@@ -1,0 +1,155 @@
+//! Commands of the external widgets' programs: the person's agreement and the page in the
+//! settings, and what a tile reads from and asks of its own widget's program, which
+//! [`crate::external::program`] runs.
+//!
+//! A tile never names a widget: Rust finds it from the calling window.
+
+use berth_core::core::Refusal;
+use berth_core::external::{installable, Access};
+use berth_core::layout::WidgetKind;
+use serde_json::Value;
+use tauri::{AppHandle, State, WebviewWindow};
+
+use super::external::blocking;
+use crate::app;
+use crate::external::program::{self, Programs};
+use crate::external::stop;
+use crate::windows;
+
+/// Shown in a tile whose widget is gone.
+const NO_WIDGET: &str = "Ce widget n’est plus installé.";
+
+fn kind_of(widget: &str) -> Result<WidgetKind, Refusal> {
+    installable(widget).ok_or(Refusal::BadKind)
+}
+
+/// Allows `widget` what the person was shown, `seen`.
+///
+/// # Errors
+///
+/// [`Refusal::BadKind`] when no such widget is installed, [`Refusal::BadValue`] when it asks
+/// for something else by now.
+#[tauri::command]
+pub async fn external_allow(
+    app: AppHandle,
+    programs: State<'_, Programs>,
+    widget: String,
+    seen: Access,
+) -> Result<(), Refusal> {
+    let kind = kind_of(&widget)?;
+    app::intent(&app, |core| core.allow_external(&kind, &seen))?;
+    programs.look();
+    Ok(())
+}
+
+/// Withdraws the agreement given to `widget`; its program ends at once.
+///
+/// # Errors
+///
+/// [`Refusal::BadKind`] for an id no installed widget can have.
+#[tauri::command]
+pub async fn external_forbid(
+    app: AppHandle,
+    programs: State<'_, Programs>,
+    widget: String,
+) -> Result<(), Refusal> {
+    let kind = kind_of(&widget)?;
+    app::intent(&app, |core| {
+        core.forbid_external(&kind);
+        Ok(())
+    })?;
+    programs.look();
+    Ok(())
+}
+
+/// Starts the program of `widget` again, after it gave up.
+///
+/// # Errors
+///
+/// As [`external_forbid`].
+#[tauri::command]
+pub async fn external_restart(
+    programs: State<'_, Programs>,
+    widget: String,
+) -> Result<(), Refusal> {
+    programs.retry(kind_of(&widget)?);
+    Ok(())
+}
+
+/// Opens the log of the program of `widget`.
+///
+/// # Errors
+///
+/// The French line shown.
+#[tauri::command]
+pub async fn external_open_log(widget: String) -> Result<(), String> {
+    let kind = kind_of(&widget).map_err(|_| NO_WIDGET)?;
+    blocking(move || program::open_log(&kind)).await
+}
+
+/// Says whose page the settings window shows, `None` for none: its program runs meanwhile.
+///
+/// # Errors
+///
+/// As [`external_forbid`].
+#[tauri::command]
+pub async fn external_page(
+    programs: State<'_, Programs>,
+    widget: Option<String>,
+) -> Result<(), Refusal> {
+    let kind = widget.map(|widget| kind_of(&widget)).transpose()?;
+    programs.set_page(kind);
+    Ok(())
+}
+
+/// The last data of the program of the widget whose page is open.
+#[tauri::command]
+pub async fn external_page_data(programs: State<'_, Programs>) -> Result<Option<Value>, ()> {
+    Ok(programs.page().and_then(|kind| programs.data(&kind)))
+}
+
+/// The last data of the program of the calling tile's widget.
+#[tauri::command]
+pub async fn external_data(
+    app: AppHandle,
+    window: WebviewWindow,
+    programs: State<'_, Programs>,
+) -> Result<Option<Value>, ()> {
+    Ok(shown_by(&app, &window).and_then(|kind| programs.data(&kind)))
+}
+
+/// Asks the program of the calling tile's widget for `name`, and gives its reply.
+///
+/// # Errors
+///
+/// The French line for the view: the program's own error, or that it did not answer.
+#[tauri::command]
+pub async fn external_action(
+    app: AppHandle,
+    window: WebviewWindow,
+    programs: State<'_, Programs>,
+    name: String,
+    payload: Value,
+) -> Result<Value, String> {
+    let kind = shown_by(&app, &window).ok_or(NO_WIDGET)?;
+    programs.action(kind, name, payload).await
+}
+
+/// Starts the program of the calling tile's widget again, after it gave up.
+#[tauri::command]
+pub async fn external_restart_tile(
+    app: AppHandle,
+    window: WebviewWindow,
+    programs: State<'_, Programs>,
+) -> Result<(), ()> {
+    if let Some(kind) = shown_by(&app, &window) {
+        programs.retry(kind);
+    }
+    Ok(())
+}
+
+/// The installed widget that the tile `window` shows.
+fn shown_by(app: &AppHandle, window: &WebviewWindow) -> Option<WidgetKind> {
+    let id = windows::tile_of(window.label())?;
+    installable(&stop::kind_of(app, id)?)
+}

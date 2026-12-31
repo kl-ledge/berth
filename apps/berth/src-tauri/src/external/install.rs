@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 
+use berth_core::external::installable;
 use berth_core::layout::WidgetKind;
 use berth_shell::{Launch, WindowHandle};
 use serde::Serialize;
@@ -16,6 +17,7 @@ use tauri::{AppHandle, Manager};
 
 use super::archive::{self, Refused};
 use super::folders::{self, Problem};
+use super::program;
 use super::{rescan, LAST};
 use crate::app::{self, Shared};
 use crate::log;
@@ -181,6 +183,11 @@ fn stage(
 /// The French line shown; nothing changed, and the archive has to be chosen again.
 pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
     let one = take(token).ok_or("Ce fichier n’est plus disponible. Choisissez-le à nouveau.")?;
+    // Until the new folder is there and was looked at.
+    let Some(_held) = program::hold(app, &one.id) else {
+        folders::delete_or_log(&one.folder);
+        return Err(kept(one.id.as_str(), &Problem::Busy));
+    };
     let swapped = {
         // No scan may see the widget missing between the two renames: a stuck view would lose
         // its frame before its process is ended.
@@ -229,6 +236,8 @@ pub fn discard(token: &str) {
 ///
 /// The French line shown; nothing changed.
 pub fn uninstall(app: &AppHandle, id: &str) -> Result<(), String> {
+    let kind = installable(id).ok_or_else(|| kept(id, &Problem::Unknown))?;
+    let _held = program::hold(app, &kind).ok_or_else(|| kept(id, &Problem::Busy))?;
     folders::remove(
         &berth_shell::widgets_dir(),
         id,
@@ -239,6 +248,7 @@ pub fn uninstall(app: &AppHandle, id: &str) -> Result<(), String> {
                 core.forget_external(kind);
                 true
             });
+            program::delete_kept(kind);
         },
     )
     .map_err(|problem| kept(id, &problem))

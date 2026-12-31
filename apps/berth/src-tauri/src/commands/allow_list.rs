@@ -76,10 +76,32 @@ fn granting(permission: &str) -> Vec<String> {
 
 #[test]
 fn each_external_command_is_granted_only_where_it_is_used() {
-    for name in ["press", "menu", "hover", "stop"] {
+    let of_tile = [
+        "press",
+        "menu",
+        "hover",
+        "stop",
+        "data",
+        "action",
+        "restart-tile",
+    ];
+    for name in of_tile {
         assert_eq!(granting(&format!("allow-external-{name}")), ["tile.json"]);
     }
-    for name in ["pick", "install", "discard", "uninstall", "open-folder"] {
+    let of_settings = [
+        "pick",
+        "install",
+        "discard",
+        "uninstall",
+        "open-folder",
+        "allow",
+        "forbid",
+        "restart",
+        "open-log",
+        "page",
+        "page-data",
+    ];
+    for name in of_settings {
         assert_eq!(
             granting(&format!("allow-external-{name}")),
             ["settings.json"]

@@ -38,7 +38,7 @@ pub async fn stop_kind(window: &WebviewWindow, kind: &str, place: &str) {
 }
 
 /// The widget shown by tile `id`.
-fn kind_of(app: &AppHandle, id: InstanceId) -> Option<String> {
+pub fn kind_of(app: &AppHandle, id: InstanceId) -> Option<String> {
     let shared = app.state::<Shared>();
     let core = shared.lock();
     let tile = core.settings().instances.iter().find(|i| i.id == id)?;

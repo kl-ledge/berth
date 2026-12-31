@@ -90,16 +90,24 @@ pub(super) fn read_with(
         Ok(manifest) => manifest,
         Err(e) => return Ok(Err(e.to_string())),
     };
-    let has_view = match fs::metadata(path.join(VIEW)) {
-        Ok(meta) => meta.is_file(),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => false,
-        Err(e) => return Err((VIEW, e)),
-    };
-    Ok(if has_view {
-        Ok(manifest)
-    } else {
-        Err(format!("{VIEW} est absent."))
-    })
+    if !has_file(path, VIEW).map_err(|e| (VIEW, e))? {
+        return Ok(Err(format!("{VIEW} est absent.")));
+    }
+    if let Some(program) = &manifest.program {
+        if !has_file(path, &program.path).map_err(|e| ("Le programme", e))? {
+            let name = program.path.rsplit('/').next().unwrap_or_default();
+            return Ok(Err(format!("{name} est absent.")));
+        }
+    }
+    Ok(Ok(manifest))
+}
+
+fn has_file(folder: &Path, name: &str) -> io::Result<bool> {
+    match fs::metadata(folder.join(name)) {
+        Ok(meta) => Ok(meta.is_file()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
 }
 
 /// The bytes of `widget.json`, cut just past the size that `parse_manifest` refuses.

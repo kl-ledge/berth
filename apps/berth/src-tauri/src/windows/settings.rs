@@ -10,11 +10,13 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use berth_core::layout::WidgetKind;
 use berth_shell::WindowHandle;
 use serde::{Deserialize, Serialize};
+use tauri::webview::PageLoadEvent;
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent,
 };
 
+use crate::external::program::Programs;
 use crate::surface;
 
 use super::reveal::{now_ms, Act, Reveal, READY_TIMEOUT};
@@ -259,6 +261,12 @@ fn create_settings(app: &AppHandle) -> tauri::Result<()> {
     let (min_width, min_height) = settings_min_size(work_width, work_height);
     let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, url)
         .title("Réglages de Berth")
+        .on_page_load(|window, load| {
+            // A view that is reloaded cannot say that it left a widget's page.
+            if load.event() == PageLoadEvent::Started {
+                no_page(window.app_handle());
+            }
+        })
         .inner_size(width, height)
         .min_inner_size(min_width, min_height)
         .decorations(false)
@@ -303,8 +311,16 @@ pub fn close_settings(app: &AppHandle) {
 fn hide(app: &AppHandle, window: &WebviewWindow) {
     REVEAL.with_borrow_mut(Reveal::hidden);
     super::conceal(window);
+    // A hidden page needs no program; the view says it again when it shows.
+    no_page(app);
     crate::dock::running::refresh(app);
     crate::placement::own_hidden(app);
+}
+
+fn no_page(app: &AppHandle) {
+    if let Some(programs) = app.try_state::<Programs>() {
+        programs.set_page(None);
+    }
 }
 
 /// Posts [`open_settings`] to the main thread.

@@ -1,6 +1,6 @@
 # 0022: external widgets
 
-Status: accepted (2026-12-30). Lot 1 (folder, view, settings, gallery, installation) is built; programs, web calls, secrets and consent are not.
+Status: accepted (2026-12-30). Lot 1 (folder, view, settings, gallery, installation) is built, and so are programs and the agreement to run them, on the Rust side; web calls, secrets and accounts are not.
 
 ## Context
 
@@ -13,7 +13,10 @@ Widgets that serve one person had to ship to everyone (ADR 0010: "Widgets ship w
 - Each widget is served from its own address, `http://berth-widget.<id>-widget.localhost`, so that it has its own process, shared by the tiles of that widget only. The tile's page allows `http:` frames in its static policy and narrows its `frame-src` to that address before the frame exists.
 - The policy of a view allows its own scripts, styles, fonts and images, and `data:` images; `connect-src`, `frame-src`, `form-action` and `base-uri` are `'none'`. A script in all frames removes WebRTC, which no policy covers.
 - A view that misses five pings, one a second, is replaced by an error card. Pings start when its frame first says it is ready, which it does before the view's code runs; it has 30 seconds to say so, since Berth hands over the files on its main thread, busy at logon. This catches a blocked view, not one that answers while it burns processor or memory.
-- The program runs outside any sandbox, with the person's rights, only after their consent. Until it is built, a manifest that declares `program`, `web` or a `secret` setting is refused.
+- The program runs outside any sandbox, with the person's rights, only after their consent. A manifest that declares `web` or a `secret` setting is still refused.
+- A program runs from a copy of the folder, whose own `widget.json` is compared with the agreement. It is created inside a job that ends it, and all it started, when Berth ends in any way. It does not start when Berth was started as administrator.
+- This does not protect from a program that the person allowed: it can do all they can do. What it asks Windows to start later or elsewhere (a scheduled task, WMI) is not in its job. A folder replaced while Berth is closed, or between two looks, is never seen absent: its agreement stays, as long as it declares the same access.
+- What Berth and a program say to each other is never logged. The program's error output is, in `%LOCALAPPDATA%\Berth\widget-logs`.
 - Widgets that ship with Berth keep the contract of ADR 0010. League of Legends stays one of them for now.
 
 ## Decisions made while building (lot 1)

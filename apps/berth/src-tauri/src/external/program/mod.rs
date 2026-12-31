@@ -1,0 +1,293 @@
+//! Runs the programs of the widgets that the person allowed. See ADR 0022.
+//!
+//! [`machine`] decides on one thread, with the rules of [`berth_core::external::life`];
+//! [`launch`] starts a program from a [`copy`] of its folder and listens to it; what it
+//! writes on its error output goes to its [`log`]. A program's data goes to the tiles of its
+//! own widget, and never in the snapshot.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::Duration;
+
+use berth_core::external::calls::NO_REPLY;
+use berth_core::external::wire::action_fits;
+use berth_core::layout::{InstanceId, WidgetKind};
+use berth_shell::{cache_dir, Launch};
+use serde::Serialize;
+use serde_json::Value;
+use tauri::{AppHandle, Emitter, Manager};
+use tokio::sync::oneshot;
+
+use super::folders;
+use crate::app::Shared;
+use crate::windows;
+
+mod copy;
+mod launch;
+mod log;
+mod machine;
+
+use machine::{Machine, Msg};
+
+/// Folders under `%LOCALAPPDATA%\Berth`, each with one entry per widget: the copies that run,
+/// what the programs keep, and their logs.
+const COPIES: &str = "widget-run";
+const DATA: &str = "widget-data";
+const LOGS: &str = "widget-logs";
+
+/// Tells the tiles of a widget, and its page in the settings, its program's new data.
+const DATA_EVENT: &str = "berth://external-data";
+
+/// Longest wait for a program to be gone, before its widget is replaced or removed.
+const HOLD: Duration = Duration::from_secs(5);
+
+/// Longest wait at the end of Berth. Windows ends what is left with Berth itself.
+const QUIT: Duration = Duration::from_millis(1500);
+
+/// Between two tries to delete a copy that something still holds.
+const SWEEP: Duration = Duration::from_secs(10);
+
+/// What the app and its commands know of the programs.
+pub struct Programs {
+    tell: Sender<Msg>,
+    /// The last data of each program, for a tile that opens.
+    data: Mutex<BTreeMap<WidgetKind, Value>>,
+    /// The widget whose page the settings window shows.
+    page: Mutex<Option<WidgetKind>>,
+}
+
+#[derive(Clone, Serialize)]
+struct Data<'a> {
+    widget: &'a str,
+    data: &'a Value,
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Starts the machine. Once, before the first look at the widgets.
+pub fn start(app: &AppHandle) {
+    let (tell, told) = channel();
+    let (used, to_delete) = channel();
+    // Listed before anything starts, so that no copy of this run is among them.
+    let old = copies(&cache_dir(COPIES));
+    thread::spawn(move || sweep(old, &to_delete));
+    app.manage(Programs {
+        tell: tell.clone(),
+        data: Mutex::default(),
+        page: Mutex::default(),
+    });
+    let machine = Machine::new(app.clone(), tell, used);
+    thread::spawn(move || machine.run(&told));
+}
+
+/// The copies under `root`, one folder per widget.
+fn copies(root: &Path) -> Vec<PathBuf> {
+    let entries = |folder: &Path| fs::read_dir(folder).into_iter().flatten().flatten();
+    entries(root)
+        .flat_map(|widget| entries(&widget.path()).collect::<Vec<_>>())
+        .map(|copy| copy.path())
+        .collect()
+}
+
+/// Deletes the copies nothing runs from any more, `left` first. One still held, by an
+/// antivirus for instance, is tried again later.
+fn sweep(mut left: Vec<PathBuf>, used: &Receiver<PathBuf>) {
+    loop {
+        left.retain(|copy| folders::delete(copy).is_err());
+        let next = if left.is_empty() {
+            used.recv().ok()
+        } else {
+            match used.recv_timeout(SWEEP) {
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                next => next.ok(),
+            }
+        };
+        let Some(copy) = next else {
+            return;
+        };
+        left.push(copy);
+    }
+}
+
+/// Ends every program, for a second and a half at most.
+pub fn quit(app: &AppHandle) {
+    let (done, gone) = channel();
+    if let Some(programs) = app.try_state::<Programs>() {
+        programs.tell(Msg::Quit(done));
+        let _ = gone.recv_timeout(QUIT);
+    }
+}
+
+/// Where the log of a widget's program is.
+fn log_file(kind: &WidgetKind) -> PathBuf {
+    cache_dir(LOGS).join(format!("{}.log", kind.as_str()))
+}
+
+/// Keeps a widget's program from running, until it is dropped.
+pub struct Held {
+    tell: Sender<Msg>,
+    kind: WidgetKind,
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let _ = self.tell.send(Msg::Release(self.kind.clone()));
+    }
+}
+
+/// Ends the program of `kind` and keeps it from starting. Blocks until it is gone; `None` when
+/// it is not after 5 s.
+pub fn hold(app: &AppHandle, kind: &WidgetKind) -> Option<Held> {
+    let tell = app.state::<Programs>().tell.clone();
+    let held = Held {
+        tell: tell.clone(),
+        kind: kind.clone(),
+    };
+    let (done, gone) = channel();
+    tell.send(Msg::Hold(kind.clone(), done)).ok()?;
+    gone.recv_timeout(HOLD).ok()?;
+    Some(held)
+}
+
+/// Deletes what the program of a widget that was removed kept, and its log.
+pub fn delete_kept(kind: &WidgetKind) {
+    folders::delete_or_log(&cache_dir(DATA).join(kind.as_str()));
+    folders::delete_or_log(&log_file(kind));
+}
+
+/// Gives `data` to the views of `kind`: its tiles, and its page when it is open.
+fn publish_data(app: &AppHandle, kind: &WidgetKind, data: Value) {
+    let programs = app.state::<Programs>();
+    let tiles: Vec<InstanceId> = {
+        let shared = app.state::<Shared>();
+        let core = shared.lock();
+        let tiles = core.settings().instances.iter();
+        tiles.filter(|t| t.kind == *kind).map(|t| t.id).collect()
+    };
+    let mut labels: Vec<_> = tiles.into_iter().map(windows::tile_label).collect();
+    if programs.page().as_ref() == Some(kind) {
+        labels.push(windows::SETTINGS_LABEL.to_owned());
+    }
+    let payload = Data {
+        widget: kind.as_str(),
+        data: &data,
+    };
+    for label in labels {
+        // `emit_to` a window that is not there tells nobody, without an error.
+        if let Err(e) = app.emit_to(label.as_str(), DATA_EVENT, &payload) {
+            crate::log::line(&format!("external widgets: data not sent: {e}"));
+        }
+    }
+    locked(&programs.data).insert(kind.clone(), data);
+}
+
+impl Programs {
+    fn tell(&self, msg: Msg) {
+        // The machine lives as long as Berth.
+        let _ = self.tell.send(msg);
+    }
+
+    /// The last data of the program of `kind`.
+    pub fn data(&self, kind: &WidgetKind) -> Option<Value> {
+        locked(&self.data).get(kind).cloned()
+    }
+
+    fn forget(&self, kind: &WidgetKind) {
+        locked(&self.data).remove(kind);
+    }
+
+    /// The widget whose page is open in the settings.
+    pub fn page(&self) -> Option<WidgetKind> {
+        locked(&self.page).clone()
+    }
+
+    /// Says whose page is open; its program runs as for a tile.
+    pub fn set_page(&self, kind: Option<WidgetKind>) {
+        *locked(&self.page) = kind;
+        self.tell(Msg::Look);
+    }
+
+    /// Has the machine see at once what the person just allowed or withdrew.
+    pub fn look(&self) {
+        self.tell(Msg::Look);
+    }
+
+    /// Starts a program again, that gave up or waits to.
+    pub fn retry(&self, kind: WidgetKind) {
+        self.tell(Msg::Retry(kind));
+    }
+
+    /// Asks the program of `kind` for `name`, and waits for its reply, 10 s at most.
+    ///
+    /// # Errors
+    ///
+    /// The French line for the view: the program's own error, or that it did not answer.
+    pub async fn action(
+        &self,
+        kind: WidgetKind,
+        name: String,
+        payload: Value,
+    ) -> Result<Value, String> {
+        if !action_fits(&name, &payload) {
+            return Err("Cette demande est trop grande.".into());
+        }
+        let (asker, answer) = oneshot::channel();
+        self.tell(Msg::Action {
+            kind,
+            name,
+            payload,
+            asker,
+        });
+        answer.await.unwrap_or_else(|_| Err(NO_REPLY.into()))
+    }
+}
+
+/// Opens the log of a widget's program, made empty when it never wrote.
+///
+/// # Errors
+///
+/// The French line shown.
+pub fn open_log(kind: &WidgetKind) -> Result<(), String> {
+    let path = log_file(kind);
+    let made = path
+        .parent()
+        .map_or(Ok(()), fs::create_dir_all)
+        .and_then(|()| {
+            let file = fs::OpenOptions::new().create(true).append(true).open(&path);
+            file.map(drop)
+        });
+    made.and_then(|()| berth_shell::launch(&Launch::File(path.display().to_string())))
+        .map_err(|e| {
+            crate::log::line(&format!("external widgets: log of {kind:?}: {e}"));
+            "Le journal n’a pas pu être ouvert.".into()
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copies_left_by_a_former_run_are_found_and_deleted() {
+        let root = tempfile::tempdir().unwrap();
+        assert!(copies(&root.path().join("absent")).is_empty());
+        for copy in ["jeu/1", "jeu/2", "autre/1"] {
+            fs::create_dir_all(root.path().join(copy).join("bin")).unwrap();
+        }
+        let old = copies(root.path());
+        assert_eq!(old.len(), 3);
+        let (used, to_delete) = channel();
+        let new = root.path().join("jeu").join("3");
+        fs::create_dir(&new).unwrap();
+        used.send(new).unwrap();
+        drop(used);
+        sweep(old, &to_delete);
+        assert!(copies(root.path()).is_empty());
+    }
+}

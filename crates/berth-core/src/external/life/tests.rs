@@ -335,7 +335,9 @@ fn it_is_over_once_the_program_is_gone() {
     bench.on(Allowed);
     bench.on(Wanted);
     assert!(!bench.life.is_over(), "it starts");
+    assert_eq!(bench.life.run(), None);
     bench.started();
+    assert_eq!(bench.life.run(), Some(1));
     bench.on(Forbidden);
     assert!(!bench.life.is_over(), "killed, and not gone yet");
     bench.exited();

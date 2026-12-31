@@ -204,6 +204,11 @@ impl Life {
         effects
     }
 
+    /// The number of the start that runs, if any.
+    pub fn run(&self) -> Option<u64> {
+        matches!(self.phase, Phase::Running { .. }).then_some(self.run)
+    }
+
     /// Whether nothing of the program runs, nor is about to.
     pub fn is_over(&self) -> bool {
         !matches!(

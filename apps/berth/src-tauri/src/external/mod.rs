@@ -1,7 +1,8 @@
 //! Widgets people install themselves: finding their folders ([`scan`]) and serving their
 //! files to the sandboxed frame that runs their view ([`serve`]), checking the gestures that
 //! view announces ([`gesture`]) and ending it when it is stuck ([`stop`]), installing and
-//! removing them ([`install`]). See ADR 0022.
+//! removing them ([`install`]), and running the program of one the person allowed
+//! ([`program`]). See ADR 0022.
 //!
 //! The disk is never read under the core lock nor on the main thread, and nothing is
 //! published without a change. A folder may be on a drive that does not answer: [`watch`]
@@ -20,6 +21,7 @@ mod folders;
 pub mod gesture;
 pub mod install;
 mod limit;
+pub mod program;
 pub mod scan;
 pub mod serve;
 pub mod stop;
@@ -41,6 +43,7 @@ static LAST: Mutex<watch::Last> = Mutex::new(watch::Last::new());
 pub fn start(app: &AppHandle) {
     app.manage(limit::Limits::default());
     app.manage(gesture::RightPress::default());
+    program::start(app);
     let (first, app) = (app.clone(), app.clone());
     let (tell, leftovers) = mpsc::channel();
     let first_look = move || {

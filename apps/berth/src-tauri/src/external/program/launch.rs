@@ -1,0 +1,254 @@
+//! Starts one program from a fresh copy, and the threads that wait for it and move what is
+//! said to and by it.
+
+use std::io::{Read, Write};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{sync_channel, Receiver, Sender, SyncSender};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use berth_core::external::calls::Calls;
+use berth_core::external::wire::{FromProgram, Line, LineReader, Unlogged};
+use berth_core::external::{Access, Launcher};
+use berth_core::layout::WidgetKind;
+use berth_shell::{cache_dir, find_on_path, is_elevated, local_date_time, powershell, Program};
+use serde_json::Value;
+use tokio::sync::oneshot;
+
+use super::copy::{self, Refused};
+use super::log::{Log, TextLines};
+use super::machine::Msg;
+use super::{locked, COPIES};
+use crate::external::folders;
+
+const AS_ADMINISTRATOR: &str = "Berth est lancé en administrateur : ce programme ne démarre pas.";
+const NOT_AGREED: &str = "Ce widget attend votre accord.";
+const TOO_LARGE: &str = "Le dossier de ce widget dépasse 100 Mio.";
+
+/// Lines that wait for a program to read them. One that lets more pile up is ended.
+const QUEUE: usize = 64;
+
+/// Longest error of a program that is shown, in characters.
+const MAX_ERROR: usize = 300;
+
+/// One look of the waiting thread; the next follows at once.
+const LONG_WAIT: Duration = Duration::from_secs(3600);
+
+/// Whom to give the result of an action.
+pub type Asker = oneshot::Sender<Result<Value, String>>;
+
+/// What the threads of a widget's program leave for the machine. It takes it at its own pace,
+/// so that a program that floods its output holds up nobody, and fills no memory.
+pub struct Talk {
+    /// The last data, until the machine takes it.
+    pub data: Mutex<Option<Unlogged<Value>>>,
+    /// Whether a line was understood since the machine last looked.
+    pub heard: AtomicBool,
+    /// The actions that wait for a reply.
+    pub calls: Mutex<Calls<Asker>>,
+    log: Mutex<Log>,
+}
+
+impl Talk {
+    /// Nothing said yet; the log is at `log`.
+    pub fn new(log: PathBuf) -> Self {
+        Self {
+            data: Mutex::default(),
+            heard: AtomicBool::new(false),
+            calls: Mutex::default(),
+            log: Mutex::new(Log::new(log)),
+        }
+    }
+
+    /// Adds a line to the widget's log.
+    pub fn note(&self, line: &str) {
+        locked(&self.log).write(line, &local_date_time(), Instant::now());
+    }
+
+    fn take(&self, line: Line) {
+        let message = match line {
+            Line::Message(message) => message,
+            Line::Bad { bytes } => {
+                self.note(&format!("ligne non comprise ({bytes} octets)"));
+                return;
+            }
+        };
+        self.heard.store(true, Ordering::Relaxed);
+        match message {
+            FromProgram::Data(data) => *locked(&self.data) = Some(data),
+            FromProgram::Reply { id, result } => {
+                // A late reply, or one that nobody asked for, has no one to go to.
+                if let Some(asker) = locked(&self.calls).close(id) {
+                    let result = result
+                        .map(Unlogged::into_inner)
+                        .map_err(|e| e.into_inner().chars().take(MAX_ERROR).collect());
+                    let _ = asker.send(result);
+                }
+            }
+        }
+    }
+}
+
+/// A program under way, as the machine holds it.
+pub struct Running {
+    /// The program; its waiting thread holds it too.
+    pub program: Arc<Program>,
+    /// What it reads; dropped to ask it to end.
+    pub input: Option<SyncSender<Unlogged<String>>>,
+    /// The copy it runs from.
+    pub folder: PathBuf,
+}
+
+/// Why a program did not start.
+pub enum Failed {
+    /// Trying again would not change it: the French line.
+    ForGood(String),
+    /// The disk or Windows refused this once.
+    ThisTime,
+}
+
+/// What to start.
+pub struct Job {
+    /// The widget.
+    pub kind: WidgetKind,
+    /// The number of this start.
+    pub run: u64,
+    /// What the person agreed to.
+    pub agreed: Access,
+    /// Where its threads leave what they hear.
+    pub talk: Arc<Talk>,
+}
+
+/// Starts a program on a thread of its own, since its copy may be long, and tells the machine
+/// through `tell`: [`Msg::Launched`], then [`Msg::Exited`] if it ran.
+pub fn start(job: Job, tell: Sender<Msg>) {
+    thread::spawn(move || {
+        let result = launch(&job, &tell);
+        let (kind, run) = (job.kind, job.run);
+        let _ = tell.send(Msg::Launched { kind, run, result });
+    });
+}
+
+fn launch(job: &Job, tell: &Sender<Msg>) -> Result<Running, Failed> {
+    // Not known is taken for yes: a program must not get these rights unseen.
+    if is_elevated().unwrap_or(true) {
+        return Err(Failed::ForGood(AS_ADMINISTRATOR.into()));
+    }
+    let id = job.kind.as_str();
+    let folder = cache_dir(COPIES).join(id).join(folders::new_token());
+    let from = berth_shell::widgets_dir().join(id);
+    let program = copy::make(&from, &folder, id, &job.agreed).map_err(|e| match e {
+        Refused::NotAgreed => Failed::ForGood(NOT_AGREED.into()),
+        Refused::TooLarge => Failed::ForGood(TOO_LARGE.into()),
+        Refused::Widget(line) => Failed::ForGood(line),
+        Refused::Disk(e) => {
+            job.talk.note(&format!("copie impossible : {e}"));
+            Failed::ThisTime
+        }
+    })?;
+    let script: PathBuf = program
+        .path
+        .split('/')
+        .fold(folder.clone(), |p, n| p.join(n));
+    let started = executable(program.launcher, &script).and_then(|exe| {
+        let arguments = program.launcher.arguments(&script.to_string_lossy());
+        let arguments: Vec<_> = arguments.into_iter().map(Into::into).collect();
+        Program::start(&exe, &arguments, &folder).map_err(|e| {
+            job.talk.note(&format!("démarrage impossible : {e}"));
+            Failed::ThisTime
+        })
+    });
+    let (program_run, pipes) = match started {
+        Ok(started) => started,
+        Err(failed) => {
+            folders::delete_or_log(&folder);
+            return Err(failed);
+        }
+    };
+    job.talk.note("démarré");
+    let running = Arc::new(program_run);
+    let (input, lines) = sync_channel(QUEUE);
+    thread::spawn(move || write(pipes.input, &lines));
+    let (output, errors) = (job.talk.clone(), job.talk.clone());
+    let readers = [
+        thread::spawn(move || {
+            let mut reader = LineReader::default();
+            read(pipes.output, |bytes| {
+                reader.push(bytes).into_iter().for_each(|l| output.take(l));
+            });
+        }),
+        thread::spawn(move || {
+            let mut reader = TextLines::default();
+            read(pipes.errors, |bytes| {
+                reader.push(bytes).iter().for_each(|l| errors.note(l));
+            });
+            reader.rest().iter().for_each(|l| errors.note(l));
+        }),
+    ];
+    let (waited, talk, tell) = (running.clone(), job.talk.clone(), tell.clone());
+    let (kind, run, launcher) = (job.kind.clone(), job.run, program.launcher);
+    thread::spawn(move || {
+        let code = wait(&waited, &talk);
+        // Nothing of it is left, so its pipes end.
+        for reader in readers {
+            let _ = reader.join();
+        }
+        let missing = code.and_then(|code| launcher.missing(code));
+        let _ = tell.send(Msg::Exited { kind, run, missing });
+    });
+    Ok(Running {
+        program: running,
+        input: Some(input),
+        folder,
+    })
+}
+
+/// The program that runs `script`: itself, or what its launcher is.
+fn executable(launcher: Launcher, script: &std::path::Path) -> Result<PathBuf, Failed> {
+    match launcher {
+        Launcher::Direct => Ok(script.to_owned()),
+        Launcher::PowerShell => Ok(powershell()),
+        Launcher::Node | Launcher::Python => launcher
+            .files()
+            .iter()
+            .find_map(|file| find_on_path(file))
+            .ok_or_else(|| Failed::ForGood(launcher.absent().into())),
+    }
+}
+
+/// Waits for the program to end, and returns its exit code when Windows tells it.
+fn wait(program: &Program, talk: &Talk) -> Option<u32> {
+    loop {
+        match program.wait(LONG_WAIT) {
+            Ok(None) => {}
+            Ok(Some(code)) => {
+                talk.note(&format!("arrêté (code {code})"));
+                return Some(code);
+            }
+            Err(e) => {
+                talk.note(&format!("arrêté, Berth ne peut plus le suivre : {e}"));
+                let _ = program.kill();
+                return None;
+            }
+        }
+    }
+}
+
+/// Writes each line, until there are no more or the program is gone.
+fn write(mut input: std::fs::File, lines: &Receiver<Unlogged<String>>) {
+    for line in lines {
+        if input.write_all(line.into_inner().as_bytes()).is_err() {
+            return;
+        }
+    }
+}
+
+fn read(mut pipe: std::fs::File, mut take: impl FnMut(&[u8])) {
+    let mut chunk = vec![0; 64 * 1024];
+    // An error is the end too: a pipe whose writer is gone gives one.
+    while let Ok(bytes @ 1..) = pipe.read(&mut chunk) {
+        take(&chunk[..bytes]);
+    }
+}

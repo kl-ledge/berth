@@ -190,7 +190,7 @@ pub use clipboard::set_clipboard_text;
 #[cfg(windows)]
 pub use cloak::set_cloaked;
 #[cfg(windows)]
-pub use clock::{local_time_of_day, local_weekday};
+pub use clock::{local_date_time, local_time_of_day, local_weekday};
 #[cfg(windows)]
 pub use desktop_layer::{hide, make_desktop_tile, place, set_layer, show, show_at, WindowHandle};
 #[cfg(windows)]

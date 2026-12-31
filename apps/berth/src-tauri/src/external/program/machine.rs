@@ -1,0 +1,426 @@
+//! The one thread that holds the life of every widget's program: it compares what the core
+//! says with what runs, and carries out what [`Life`] decides.
+//!
+//! It never waits for a program nor for the disk.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use berth_core::core::ExternalProgram;
+use berth_core::external::calls::NO_REPLY;
+use berth_core::external::life::{Effect, Event, Life};
+use berth_core::external::pace::Pace;
+use berth_core::external::wire::{self, Unlogged};
+use berth_core::external::{Access, Values};
+use berth_core::layout::WidgetKind;
+use berth_shell::cache_dir;
+use serde_json::Value;
+use tauri::{AppHandle, Manager};
+
+use super::launch::{self, Asker, Failed, Job, Running, Talk};
+use super::{locked, log_file, DATA};
+use crate::app::{publish_snapshot_later, Shared};
+
+/// Between two looks while a widget with a program is installed, and while none is.
+const BUSY: Duration = Duration::from_millis(250);
+const IDLE: Duration = Duration::from_secs(1);
+
+/// What the machine is told.
+pub enum Msg {
+    /// Something it looks at changed; look now.
+    Look,
+    /// A start is over, well or not.
+    Launched {
+        kind: WidgetKind,
+        run: u64,
+        result: Result<Running, Failed>,
+    },
+    /// A program that was launched is gone, with all it started.
+    Exited {
+        kind: WidgetKind,
+        run: u64,
+        /// The line that says that its launcher is not installed, when that is why.
+        missing: Option<&'static str>,
+    },
+    /// A tile asks a program for something.
+    Action {
+        kind: WidgetKind,
+        name: String,
+        payload: Value,
+        asker: Asker,
+    },
+    /// The person asks to start a program again.
+    Retry(WidgetKind),
+    /// Ends a program and keeps it from starting until [`Msg::Release`]; answers once it is
+    /// gone.
+    Hold(WidgetKind, Sender<()>),
+    /// Lets it start again.
+    Release(WidgetKind),
+    /// Berth quits; answers once every program is gone.
+    Quit(Sender<()>),
+}
+
+/// One widget that has, or had, a program.
+struct One {
+    life: Life,
+    running: Option<Running>,
+    talk: Arc<Talk>,
+    pace: Pace<Unlogged<Value>>,
+    /// What the core said last.
+    wanted: bool,
+    allowed: bool,
+    revision: Option<u32>,
+    access: Access,
+    values: Values,
+    /// How many ask that it does not run, and who waits for it to be gone.
+    holds: u32,
+    waiting: Vec<Sender<()>>,
+}
+
+impl One {
+    fn new(kind: &WidgetKind) -> Self {
+        Self {
+            life: Life::default(),
+            running: None,
+            talk: Arc::new(Talk::new(log_file(kind))),
+            pace: Pace::default(),
+            wanted: false,
+            allowed: false,
+            revision: None,
+            access: Access::default(),
+            values: Values::new(),
+            holds: 0,
+            waiting: Vec::new(),
+        }
+    }
+
+    /// Gives the program a line to read. One that lets too many pile up is ended: that is a
+    /// failure like another.
+    fn say(&self, line: Unlogged<String>) -> bool {
+        let Some(running) = &self.running else {
+            return false;
+        };
+        let Some(input) = &running.input else {
+            return false;
+        };
+        let said = input.try_send(line).is_ok();
+        if !said {
+            self.talk.note("ne lit plus ce que Berth écrit : arrêté");
+            let _ = running.program.kill();
+        }
+        said
+    }
+
+    fn nobody_answers(&self) {
+        for asker in locked(&self.talk.calls).all() {
+            let _ = asker.send(Err(NO_REPLY.into()));
+        }
+    }
+}
+
+/// The machine, on its thread.
+pub struct Machine {
+    app: AppHandle,
+    /// Given to the threads of each program, which answer through it.
+    tell: Sender<Msg>,
+    /// Takes the copies that nothing runs from any more.
+    used: Sender<PathBuf>,
+    ones: BTreeMap<WidgetKind, One>,
+    quitting: Option<Sender<()>>,
+}
+
+impl Machine {
+    pub fn new(app: AppHandle, tell: Sender<Msg>, used: Sender<PathBuf>) -> Self {
+        Self {
+            app,
+            tell,
+            used,
+            ones: BTreeMap::new(),
+            quitting: None,
+        }
+    }
+
+    /// Runs until Berth ends.
+    pub fn run(mut self, told: &Receiver<Msg>) {
+        loop {
+            let pause = if self.ones.is_empty() { IDLE } else { BUSY };
+            match told.recv_timeout(pause) {
+                Ok(msg) => self.take(msg),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+            // The rest of what came at once, before the longer look.
+            while let Ok(msg) = told.try_recv() {
+                self.take(msg);
+            }
+            if self.quitting.is_none() {
+                self.look();
+            }
+            self.tick();
+            self.answer_those_who_wait();
+        }
+    }
+
+    fn take(&mut self, msg: Msg) {
+        match msg {
+            Msg::Look => {}
+            Msg::Launched { kind, run, result } => self.launched(&kind, run, result),
+            Msg::Exited { kind, run, missing } => {
+                if let Some(one) = self.ones.get_mut(&kind) {
+                    if let Some(gone) = one.running.take() {
+                        let _ = self.used.send(gone.folder);
+                    }
+                    one.nobody_answers();
+                }
+                let event = match missing {
+                    Some(line) => Event::FailedToStart(run, line.into()),
+                    None => Event::Exited(run),
+                };
+                self.happened(&kind, event);
+            }
+            Msg::Action {
+                kind,
+                name,
+                payload,
+                asker,
+            } => self.action(&kind, &name, &payload, asker),
+            Msg::Retry(kind) => self.happened(&kind, Event::Retry),
+            Msg::Hold(kind, done) => {
+                let one = self.one(&kind);
+                one.holds += 1;
+                one.allowed = false;
+                one.waiting.push(done);
+                self.happened(&kind, Event::Forbidden);
+            }
+            Msg::Release(kind) => {
+                let one = self.one(&kind);
+                one.holds = one.holds.saturating_sub(1);
+            }
+            Msg::Quit(done) => {
+                self.quitting = Some(done);
+                self.all_happened(&Event::Quit);
+            }
+        }
+    }
+
+    fn one(&mut self, kind: &WidgetKind) -> &mut One {
+        let new = || One::new(kind);
+        self.ones.entry(kind.clone()).or_insert_with(new)
+    }
+
+    fn launched(&mut self, kind: &WidgetKind, run: u64, result: Result<Running, Failed>) {
+        let event = match result {
+            Ok(running) => {
+                self.one(kind).running = Some(running);
+                Event::Started(run)
+            }
+            Err(Failed::ForGood(line)) => Event::FailedToStart(run, line),
+            Err(Failed::ThisTime) => Event::Exited(run),
+        };
+        let started = matches!(event, Event::Started(_));
+        // Closes or kills it at once when it is no longer wanted.
+        self.happened(kind, event);
+        if started {
+            let data = cache_dir(DATA).join(kind.as_str());
+            // A program that cannot write there says so itself.
+            let _ = std::fs::create_dir_all(&data);
+            let one = self.one(kind);
+            one.say(wire::start(&one.values, &data.to_string_lossy()));
+        }
+    }
+
+    fn action(&mut self, kind: &WidgetKind, name: &str, payload: &Value, asker: Asker) {
+        let refused = |asker: Asker| {
+            let _ = asker.send(Err(NO_REPLY.into()));
+        };
+        let one = self.ones.get(kind);
+        let Some(one) = one.filter(|one| one.running.as_ref().is_some_and(|r| r.input.is_some()))
+        else {
+            return refused(asker);
+        };
+        let opened = locked(&one.talk.calls).open(asker, Instant::now());
+        match opened {
+            Ok(id) => {
+                if !one.say(wire::action(id, name, payload)) {
+                    let asker = locked(&one.talk.calls).close(id);
+                    if let Some(asker) = asker {
+                        refused(asker);
+                    }
+                }
+            }
+            Err(asker) => refused(asker),
+        }
+    }
+
+    /// Compares what the core says with what it said last.
+    fn look(&mut self) {
+        let programs = self.app.state::<Shared>().lock().external_programs();
+        let page = self.app.state::<super::Programs>().page();
+        let mut changes = Vec::new();
+        for (kind, one) in &mut self.ones {
+            if !programs.iter().any(|program| program.kind == *kind) {
+                changes.extend(one.gone().into_iter().map(|event| (kind.clone(), event)));
+            }
+        }
+        for program in programs {
+            let kind = program.kind.clone();
+            let shown = program.placed || page.as_ref() == Some(&kind);
+            let events = self.one(&kind).follow(program, shown);
+            changes.extend(events.into_iter().map(|event| (kind.clone(), event)));
+        }
+        for (kind, event) in changes {
+            self.happened(&kind, event);
+        }
+    }
+
+    fn all_happened(&mut self, event: &Event) {
+        let kinds: Vec<_> = self.ones.keys().cloned().collect();
+        for kind in kinds {
+            self.happened(&kind, event.clone());
+        }
+    }
+
+    /// Tells a life what happened, and does what it answers.
+    fn happened(&mut self, kind: &WidgetKind, event: Event) {
+        let forbidden = event == Event::Forbidden;
+        let Some(one) = self.ones.get_mut(kind) else {
+            return;
+        };
+        for effect in one.life.on(event, Instant::now()) {
+            match effect {
+                Effect::Start(run) => {
+                    let job = Job {
+                        kind: kind.clone(),
+                        run,
+                        agreed: one.access.clone(),
+                        talk: one.talk.clone(),
+                    };
+                    launch::start(job, self.tell.clone());
+                }
+                Effect::CloseInput => {
+                    if let Some(running) = &mut one.running {
+                        running.input = None;
+                    }
+                }
+                Effect::Kill => {
+                    if let Some(running) = &mut one.running {
+                        running.input = None;
+                        if let Err(e) = running.program.kill() {
+                            crate::log::line(&format!("external widgets: {kind:?}: {e}"));
+                        }
+                    }
+                }
+                Effect::Publish(state) => {
+                    let shared = self.app.state::<Shared>();
+                    if shared.lock().set_external_state(kind, state) {
+                        publish_snapshot_later(&self.app);
+                    }
+                }
+            }
+        }
+        if forbidden {
+            one.nobody_answers();
+            one.pace = Pace::default();
+            *locked(&one.talk.data) = None;
+            self.app.state::<super::Programs>().forget(kind);
+        }
+    }
+
+    fn tick(&mut self) {
+        let now = Instant::now();
+        let mut heard = Vec::new();
+        for (kind, one) in &mut self.ones {
+            for asker in locked(&one.talk.calls).late(now) {
+                let _ = asker.send(Err(NO_REPLY.into()));
+            }
+            // What came before the agreement was withdrawn is dropped with it.
+            let said = locked(&one.talk.data).take().filter(|_| one.allowed);
+            let ready = match said {
+                Some(data) => one.pace.push(data, now),
+                None => one.pace.tick(now),
+            };
+            if let Some(data) = ready {
+                super::publish_data(&self.app, kind, data.into_inner());
+            }
+            if one.talk.heard.swap(false, Ordering::Relaxed) {
+                if let Some(run) = one.life.run() {
+                    heard.push((kind.clone(), Event::Heard(run)));
+                }
+            }
+        }
+        for (kind, event) in heard {
+            self.happened(&kind, event);
+        }
+        self.all_happened(&Event::Tick);
+    }
+
+    fn answer_those_who_wait(&mut self) {
+        for one in self.ones.values_mut() {
+            if one.life.is_over() {
+                for done in one.waiting.drain(..) {
+                    let _ = done.send(());
+                }
+            }
+        }
+        // One that is no longer installed and holds nothing.
+        self.ones
+            .retain(|_, one| one.revision.is_some() || one.holds > 0 || !one.life.is_over());
+        if self.ones.values().all(|one| one.life.is_over()) {
+            if let Some(done) = self.quitting.as_ref() {
+                let _ = done.send(());
+            }
+        }
+    }
+}
+
+impl One {
+    /// What changed since the last look, now that the widget is as in `program`.
+    fn follow(&mut self, program: ExternalProgram, shown: bool) -> Vec<Event> {
+        let mut events = Vec::new();
+        let allowed = program.allowed && self.holds == 0;
+        let former = self.revision.replace(program.revision);
+        let changed = former.is_some_and(|former| former != program.revision);
+        let settled = std::mem::replace(&mut self.values, program.values);
+        self.access = program.access;
+        if allowed != self.allowed && !allowed {
+            events.push(Event::Forbidden);
+        }
+        if changed {
+            events.push(Event::FilesChanged);
+        } else if former.is_some() && settled != self.values {
+            self.say(wire::settings(&self.values));
+        }
+        if shown != self.wanted {
+            events.push(if shown {
+                Event::Wanted
+            } else {
+                Event::Unwanted
+            });
+        }
+        if allowed != self.allowed && allowed {
+            events.push(Event::Allowed);
+        }
+        (self.allowed, self.wanted) = (allowed, shown);
+        events
+    }
+
+    /// What changed now that the widget is not installed, or in error.
+    fn gone(&mut self) -> Vec<Event> {
+        let mut events = Vec::new();
+        self.revision = None;
+        if std::mem::take(&mut self.allowed) {
+            events.push(Event::Forbidden);
+        }
+        if std::mem::take(&mut self.wanted) {
+            events.push(Event::Unwanted);
+        }
+        events
+    }
+}
+
+#[cfg(test)]
+mod tests;

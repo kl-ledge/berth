@@ -207,7 +207,7 @@ pub fn delete_or_log(folder: &Path) {
 /// # Errors
 ///
 /// What could not be deleted; the rest may be gone.
-fn delete(path: &Path) -> io::Result<()> {
+pub fn delete(path: &Path) -> io::Result<()> {
     let kind = match fs::symlink_metadata(path) {
         Ok(meta) => meta.file_type(),
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
