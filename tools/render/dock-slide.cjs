@@ -1,7 +1,7 @@
 // Renders the dock's slide (ADR 0012) as a filmstrip: the built dock view at rest, then the
 // frames of a hide at 100 %, each the bottom of a screen with the dock window lowered as
 // `berth-core::dock::Slide` lowers it.
-// Usage: node tools/render/dock-slide.cjs <outDir> [theme=dark|light] [opaque|translucent]
+// Usage: node tools/render/dock-slide.cjs <outDir> [theme=dark|light] [transparency=0..100]
 // Needs `pnpm --filter @berth/app build`.
 const path = require("path");
 const fs = require("fs");
@@ -10,9 +10,9 @@ const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
-const [outDir, theme = "dark", surface = "opaque"] = process.argv.slice(2);
-if (!outDir) throw new Error("usage: dock-slide.cjs <outDir> [theme] [opaque|translucent]");
-const glass = surface !== "opaque";
+const [outDir, theme = "dark", pct = "0"] = process.argv.slice(2);
+if (!outDir) throw new Error("usage: dock-slide.cjs <outDir> [theme] [transparency]");
+if (!(Number(pct) >= 0 && Number(pct) <= 100)) throw new Error(`transparency is 0 to 100, not ${pct}`);
 fs.mkdirSync(outDir, { recursive: true });
 
 const iconOf = (color, letter) =>
@@ -22,7 +22,19 @@ const iconOf = (color, letter) =>
       `<text x="32" y="43" font-family="sans-serif" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">${letter}</text></svg>`,
   ).toString("base64");
 const icons = { a: iconOf("#3d7bd6", "F"), b: iconOf("#d6543d", "L"), c: iconOf("#2a7ab8", "C"), d: iconOf("#2f9e5b", "G") };
-const app = (key, name, iconId, running) => ({ kind: "app", key, name, iconId, pinned: true, running, active: false, separatorAfter: false });
+const app = (key, name, iconId, running) => ({
+  kind: "app",
+  key,
+  name,
+  iconId,
+  pinned: true,
+  running,
+  active: false,
+  separatorAfter: false,
+  files: false,
+  attention: false,
+  prompt: false,
+});
 const items = [
   app("exe:a", "Explorateur de fichiers", "a", true),
   app("exe:b", "Ledge", "b", false),
@@ -64,7 +76,7 @@ const server = http.createServer((req, res) => {
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
   const snapshot = {
     ...fixture,
-    settings: { ...fixture.settings, surface, worn: { ...fixture.settings.worn, windows: glass ? 100 : 0 } },
+    settings: { ...fixture.settings, worn: { ...fixture.settings.worn, dock: Number(pct) } },
     dock: { items, screens: [], pct: PCT, gap: GAP, magnify: true },
   };
   await context.addInitScript(
@@ -109,7 +121,7 @@ const server = http.createServer((req, res) => {
   </style><body>${FRAMES.map(cell).join("")}</body></html>`;
   const strip = await browser.newPage({ viewport: { width: 24 + FRAMES.length * (WIDTH + 10), height: HEIGHT + 50 }, deviceScaleFactor: 2 });
   await strip.setContent(html);
-  const file = path.join(outDir, `dock-slide-${surface}-${theme}.png`);
+  const file = path.join(outDir, `dock-slide-${pct}-${theme}.png`);
   await strip.screenshot({ path: file, fullPage: true });
   console.log(file);
   await browser.close();

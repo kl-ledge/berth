@@ -1,5 +1,5 @@
 // Renders the built top bar and its panels with a mocked Tauri bridge and saves PNGs at device scale 2.
-// Usage: node tools/render/bar.cjs <outDir> [theme=dark|light] [surface=opaque|translucent]
+// Usage: node tools/render/bar.cjs <outDir> [theme=dark|light] [transparency=0..100]
 // The bar window is the strip alone: one image of it at 75, 100 and 150 %, one on the desktop and one on the Start menu.
 // Its menus, the notification area's list and the control center are drawn by the panel window
 // (`index.html?view=panel&opening=…`), one opening each, cropped to the card plus 8 px on each side
@@ -10,9 +10,10 @@
 // low battery, a charging one and none; then the Mercedes widget in the bar (charging, done, unplugged,
 // signed out, preheating; mercedes.cjs) and its menu with the preheat entry in its four looks; then the Ledge widget in the bar (waiting, calm) and its menu (ledge.cjs); then the missions widget in the bar
 // (waiting, crowd, calm, waits, none, offline, outdated, stopped, unreachable) and its menu (waiting, calm, offline; missions.cjs). Panels do not zoom with the bar, so they are drawn at 100 %
-// only; a drag between the list and the bar spans two windows and is not drawn. With a surface:
+// only; a drag between the list and the bar spans two windows and is not drawn. With a transparency,
+// worn by the bar and by its panels alike:
 // the closed bar and the open panels (the control center among them) at 100 %, named
-// <shot>-<surface>-<theme>.png, over a colourful ground. A browser has no Windows acrylic: the
+// <shot>-<transparency>-<theme>.png, over a colourful ground. A browser has no Windows acrylic: the
 // ground stands in for the blurred wallpaper the acrylic would show.
 const path = require("path");
 const fs = require("fs");
@@ -24,9 +25,9 @@ const { MISSIONS } = require("./missions.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
-const [outDir, theme = "dark", surface] = process.argv.slice(2);
-if (!outDir) throw new Error("usage: bar.cjs <outDir> [theme] [surface]");
-if (surface && !["opaque", "translucent"].includes(surface)) throw new Error(`unknown surface ${surface}`);
+const [outDir, theme = "dark", pct] = process.argv.slice(2);
+if (!outDir) throw new Error("usage: bar.cjs <outDir> [theme] [transparency]");
+if (pct !== undefined && !(Number(pct) >= 0 && Number(pct) <= 100)) throw new Error(`transparency is 0 to 100, not ${pct}`);
 fs.mkdirSync(outDir, { recursive: true });
 
 // A stand-in application icon: a dark rounded square with a prompt, as an SVG data URL.
@@ -174,19 +175,22 @@ const PANEL_SHOTS = [
   })),
 ];
 
-/** The snapshot's surface and slider for `surface`: translucent at Transparence 100, else the fixture's. */
-const surfaceSettings = (surface) => (surface ? { surface, worn: { ...fixture.settings.worn, windows: surface === "translucent" ? 100 : 0 } } : {});
-const SURFACE_SHOTS = ["bar-100", "menu-berth", "menu-app", "menu-window", "tray-list", "cc"];
-const pick = (list) => (surface ? list.filter((shot) => SURFACE_SHOTS.includes(shot.name)) : list);
+/** Whether the panels are seen through, so that Rust puts the glass behind their window; never behind the bar. */
+const glass = Number(pct ?? 0) > 0;
+/** What the bar and its panels wear at `pct`; the fixture's own without one. */
+const transparency =
+  pct === undefined
+    ? {}
+    : { surface: glass ? "translucent" : "opaque", worn: { ...fixture.settings.worn, topbar: Number(pct), windows: Number(pct) } };
+const FADE_SHOTS = ["bar-100", "menu-berth", "menu-app", "menu-window", "tray-list", "cc"];
+const pick = (list) => (pct ? list.filter((shot) => FADE_SHOTS.includes(shot.name)) : list);
 // A soft stand-in for a blurred wallpaper: bright and dark zones side by side, so that the
 // tints show over both.
 const GROUND = {
   dark: "linear-gradient(100deg, #f4efe6 0 18%, #d6543d 30%, #3a1f4f 52%, #0d1b2a 70%, #6fa8dc 88%)",
   light: "linear-gradient(100deg, #101010 0 18%, #d6543d 30%, #8e7cc3 52%, #fff8e7 70%, #2a6f97 88%)",
 };
-const ground = surface ? GROUND[theme] : theme === "dark" ? "#191612" : "#e1dcd6";
-// Rust puts the glass behind the panel window, never behind the bar.
-const glass = surface !== undefined && surface !== "opaque";
+const ground = pct ? GROUND[theme] : theme === "dark" ? "#191612" : "#e1dcd6";
 
 /** The snapshot of one shot. */
 function snapshotOf(shot) {
@@ -212,7 +216,7 @@ function snapshotOf(shot) {
       ...fixture.settings,
       barPct: shot.pct ?? 100,
       motion: "none",
-      ...surfaceSettings(surface),
+      ...transparency,
       ...(shot.mercedes && { barWidgets: ["mercedes"] }),
       ...(shot.ledge && { barWidgets: ["ledge"] }),
       ...(shot.missions && { barWidgets: ["ledge", "ledge-missions"] }),
@@ -266,7 +270,7 @@ async function pageOf(browser, base, { snap, label, url, width, height, popupGla
   return { context, page };
 }
 
-const fileOf = (shot) => path.join(outDir, `${shot.name}${surface ? `-${surface}` : ""}-${theme}.png`);
+const fileOf = (shot) => path.join(outDir, `${shot.name}${pct ? `-${pct}` : ""}-${theme}.png`);
 
 (async () => {
   await new Promise((resolve) => server.listen(0, resolve));
