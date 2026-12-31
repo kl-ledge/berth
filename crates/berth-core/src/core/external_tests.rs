@@ -518,13 +518,33 @@ fn a_place_or_a_value_of_the_programs_list_can_be_taken_back() {
     let refused = core.set_external_value(&ciel, "title", Value::Null);
     assert_eq!(refused, Err(Refusal::BadValue));
 
-    // With a default, it goes back to it.
+    // No place stays no place, even where the weather's is the default.
     manifest["settings"][0]["default"] = json!("weather");
     widget.manifest = Ok(parse_manifest("ciel", manifest.to_string().as_bytes()).unwrap());
     core.set_external(vec![widget]);
     core.set_external_value(&ciel, "lieu", own).unwrap();
+    core.settings.place = Some(crate::settings::Place {
+        name: "Ville".into(),
+        region: "Région".into(),
+        latitude: 48.0,
+        longitude: 2.0,
+    });
+    let access = core.snapshot().external[0].access.clone().unwrap();
+    core.allow_external(&ciel, &access).unwrap();
+    assert_eq!(core.snapshot().external[0].given["lieu"]["name"], "Maison");
     core.set_external_value(&ciel, "lieu", Value::Null).unwrap();
-    assert_eq!(core.snapshot().external[0].values["lieu"], json!("weather"));
+    let view = &core.snapshot().external[0];
+    assert_eq!(
+        (&view.values["lieu"], &view.given["lieu"]),
+        (&Value::Null, &Value::Null)
+    );
+    assert_eq!(core.external_programs()[0].values["lieu"], Value::Null);
+    let stored = serde_json::to_string(core.settings()).unwrap();
+    assert!(!stored.contains("Maison"));
+    // The weather's can be chosen again.
+    core.set_external_value(&ciel, "lieu", json!("weather"))
+        .unwrap();
+    assert_eq!(core.snapshot().external[0].given["lieu"]["name"], "Ville");
 }
 
 #[test]

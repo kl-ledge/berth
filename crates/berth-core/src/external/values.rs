@@ -92,7 +92,8 @@ pub enum SettingKind {
         )]
         options_from: Option<String>,
     },
-    /// A place: the weather's ([`WEATHER`]), or one of its own, `{ name, lat, lon }`.
+    /// A place: the weather's ([`WEATHER`]), one of its own, `{ name, lat, lon }`, or none,
+    /// `null`.
     Place {
         /// What it is when none is stored.
         default: Option<PlaceDefault>,
@@ -130,17 +131,16 @@ pub enum PlaceDefault {
 }
 
 impl SettingSpec {
-    /// Whether the person can go back to having chosen nothing: a place, and a value of the
-    /// program's list. The others always have a value.
-    pub(crate) fn can_be_unset(&self) -> bool {
-        let from_program = matches!(
+    /// Whether its values come from a list of the program: the person can then go back to
+    /// having chosen nothing.
+    pub(crate) fn is_from_program(&self) -> bool {
+        matches!(
             self.kind,
             SettingKind::Choice {
                 options_from: Some(_),
                 ..
             }
-        );
-        from_program || self.is_place()
+        )
     }
 
     /// Whether it is kept by Windows, away from the other values.
@@ -189,7 +189,8 @@ pub fn accept(spec: &SettingSpec, value: &Value) -> bool {
         SettingKind::Choice { options, .. } => value
             .as_str()
             .is_some_and(|chosen| options.iter().any(|option| option.value == chosen)),
-        SettingKind::Place { .. } => value == WEATHER || is_own_place(value),
+        // `null` is no place, chosen by the person: it is not the default.
+        SettingKind::Place { .. } => value.is_null() || value == WEATHER || is_own_place(value),
         SettingKind::Info { .. } => false,
     }
 }
