@@ -60,8 +60,15 @@ impl Bench {
 
     /// What a tick gives `ms` later.
     fn after(&mut self, ms: u64) -> Vec<Effect> {
+        let due = self.life.deadline();
         self.now += Duration::from_millis(ms);
-        self.on(Tick)
+        let effects = self.on(Tick);
+        // The app sleeps until the deadline: one that is missing, or late, would never come,
+        // and one that stays in the past would keep it awake.
+        let told = due.is_some_and(|at| at <= self.now);
+        assert!(effects.is_empty() || told, "{effects:?} without a deadline");
+        assert!(self.life.deadline().is_none_or(|at| at > self.now));
+        effects
     }
 
     /// Exits, waits `seconds` for the next start, and starts.
@@ -329,15 +336,31 @@ fn a_program_that_ran_may_say_it_cannot_start() {
 }
 
 #[test]
+fn time_changes_nothing_for_one_that_rests() {
+    let mut bench = Bench::new();
+    assert_eq!(bench.life.deadline(), None, "nothing asks for it");
+    bench.on(Wanted);
+    assert_eq!(bench.life.deadline(), None, "it is not allowed");
+    bench.on(Allowed);
+    assert_eq!(bench.life.deadline(), None, "it starts");
+    bench.started();
+    assert_eq!(bench.life.deadline(), None, "it runs, with a tile");
+    bench.on(Unwanted);
+    assert!(bench.life.deadline().is_some(), "it lingers");
+    bench.on(Wanted);
+    assert_eq!(bench.life.deadline(), None);
+    bench.failed("Non.");
+    assert_eq!(bench.life.deadline(), None, "it does not start again");
+}
+
+#[test]
 fn it_is_over_once_the_program_is_gone() {
     let mut bench = Bench::new();
     assert!(bench.life.is_over());
     bench.on(Allowed);
     bench.on(Wanted);
     assert!(!bench.life.is_over(), "it starts");
-    assert_eq!(bench.life.run(), None);
     bench.started();
-    assert_eq!(bench.life.run(), Some(1));
     bench.on(Forbidden);
     assert!(!bench.life.is_over(), "killed, and not gone yet");
     bench.exited();

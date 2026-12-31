@@ -177,6 +177,10 @@ pub fn open_settings(app: &AppHandle, jump: Option<SettingsJump>) {
     if !ensure_created(app) {
         return;
     }
+    // Before the view hears of it: it says at once whose page it shows.
+    if let Some(programs) = app.try_state::<Programs>() {
+        programs.settings_window(true);
+    }
     let act = REVEAL.with_borrow_mut(|r| r.ask(jump, now_ms()));
     perform(app, act);
     if REVEAL.with_borrow(|r| r.deadline().is_some()) {
@@ -369,7 +373,9 @@ fn hide(app: &AppHandle, window: &WebviewWindow) {
     REVEAL.with_borrow_mut(Reveal::hidden);
     super::conceal(window);
     // A hidden page needs no program; the view says it again when it shows.
-    no_page(app);
+    if let Some(programs) = app.try_state::<Programs>() {
+        programs.settings_window(false);
+    }
     see(app, window, true);
     crate::dock::running::refresh(app);
     crate::placement::own_hidden(app);

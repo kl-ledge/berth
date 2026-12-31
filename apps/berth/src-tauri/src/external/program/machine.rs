@@ -1,14 +1,17 @@
 //! The one thread that holds the life of every widget's program: it compares what the core
 //! says with what runs, and carries out what [`Life`] decides.
 //!
-//! It never waits for a program nor for the disk.
+//! It sleeps until it is told something or a delay under way ends, however many widgets are
+//! installed. Never does it wait for a program nor for the disk. To give a start up, it waits for Windows to
+//! be done with it when it is under way ([`Gate`]).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::thread;
+use std::time::Instant;
 
 use berth_core::core::ExternalProgram;
 use berth_core::external::calls::NO_REPLY;
@@ -17,22 +20,20 @@ use berth_core::external::pace::Pace;
 use berth_core::external::wire::{self, Unlogged};
 use berth_core::external::{Access, Values};
 use berth_core::layout::WidgetKind;
-use berth_shell::cache_dir;
+use berth_shell::{cache_dir, widgets_dir};
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
+use super::gate::Gate;
 use super::launch::{self, Asker, Failed, Job, Running, Talk};
-use super::{locked, log_file, DATA};
+use super::{data_dir, locked, log_file, COPIES};
 use crate::app::{publish_snapshot_later, Shared};
-
-/// Between two looks while a widget with a program is installed. While none is, the machine
-/// sleeps until it is told something: [`Msg::Look`] when the folders, an agreement or the open
-/// page change.
-const PERIOD: Duration = Duration::from_millis(250);
+use crate::external::folders;
 
 /// What the machine is told.
 pub enum Msg {
-    /// Something it looks at changed; look now.
+    /// Something it looks at may have changed: the folders, the agreements, the settings, the
+    /// tiles, the open page, or the data that waits.
     Look,
     /// A start is over, well or not.
     Launched {
@@ -68,9 +69,11 @@ pub enum Msg {
 /// One widget that has, or had, a program.
 struct One {
     life: Life,
+    /// Of the last start.
+    gate: Arc<Gate>,
     running: Option<Running>,
     talk: Arc<Talk>,
-    pace: Pace<Unlogged<Value>>,
+    pace: Pace,
     /// What the core said last.
     wanted: bool,
     allowed: bool,
@@ -83,11 +86,12 @@ struct One {
 }
 
 impl One {
-    fn new(kind: &WidgetKind) -> Self {
+    fn new(kind: &WidgetKind, machine: Sender<Msg>) -> Self {
         Self {
             life: Life::default(),
+            gate: Arc::default(),
             running: None,
-            talk: Arc::new(Talk::new(log_file(kind))),
+            talk: Arc::new(Talk::new(log_file(kind), machine)),
             pace: Pace::default(),
             wanted: false,
             allowed: false,
@@ -110,10 +114,37 @@ impl One {
         };
         let said = input.try_send(line).is_ok();
         if !said {
-            self.talk.note("ne lit plus ce que Berth écrit : arrêté");
+            let talk = self.talk.clone();
+            thread::spawn(move || talk.note("ne lit plus ce que Berth écrit : arrêté"));
             let _ = running.program.kill();
         }
         said
+    }
+
+    /// The data that goes to the tiles at `now`, if any. What comes too fast waits, and only the
+    /// last is kept; what came before the agreement was withdrawn is dropped with it.
+    fn data(&mut self, now: Instant) -> Option<Value> {
+        let mut data = locked(&self.talk.data);
+        if !self.allowed {
+            *data = None;
+        }
+        if self.pace.closed_until(now).is_some() {
+            return None;
+        }
+        let ready = data.take()?;
+        self.pace.passed(now);
+        Some(ready.into_inner())
+    }
+
+    /// When there is something to do without being told, if ever.
+    fn deadline(&self, now: Instant) -> Option<Instant> {
+        let waits = locked(&self.talk.data).is_some();
+        let data = waits.then(|| self.pace.closed_until(now).unwrap_or(now));
+        let calls = locked(&self.talk.calls).deadline();
+        [self.life.deadline(), calls, data]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     fn nobody_answers(&self) {
@@ -123,12 +154,11 @@ impl One {
     }
 }
 
-/// The next message; none after [`PERIOD`], unless there is `nothing` to look after.
-fn next(told: &Receiver<Msg>, nothing: bool) -> Result<Msg, RecvTimeoutError> {
-    if nothing {
-        told.recv().map_err(|_| RecvTimeoutError::Disconnected)
-    } else {
-        told.recv_timeout(PERIOD)
+/// The next message, or none at `deadline`. Without one, it waits as long as it takes.
+fn next(told: &Receiver<Msg>, deadline: Option<Instant>) -> Result<Msg, RecvTimeoutError> {
+    match deadline {
+        Some(at) => told.recv_timeout(at.saturating_duration_since(Instant::now())),
+        None => told.recv().map_err(|_| RecvTimeoutError::Disconnected),
     }
 }
 
@@ -157,12 +187,14 @@ impl Machine {
     /// Runs until Berth ends.
     pub fn run(mut self, told: &Receiver<Msg>) {
         loop {
-            match next(told, self.ones.is_empty()) {
+            let now = Instant::now();
+            let deadlines = self.ones.values().filter_map(|one| one.deadline(now));
+            match next(told, deadlines.min()) {
                 Ok(msg) => self.take(msg),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
             }
-            // The rest of what came at once, before the longer look.
+            // The rest of what came at once, for one look.
             while let Ok(msg) = told.try_recv() {
                 self.take(msg);
             }
@@ -184,6 +216,10 @@ impl Machine {
                         let _ = self.used.send(gone.folder);
                     }
                     one.nobody_answers();
+                    // All it wrote was read by now.
+                    if one.talk.heard.swap(false, Ordering::Relaxed) {
+                        self.happened(&kind, Event::Heard(run));
+                    }
                 }
                 let event = match missing {
                     Some(line) => Event::FailedToStart(run, line.into()),
@@ -217,7 +253,7 @@ impl Machine {
     }
 
     fn one(&mut self, kind: &WidgetKind) -> &mut One {
-        let new = || One::new(kind);
+        let new = || One::new(kind, self.tell.clone());
         self.ones.entry(kind.clone()).or_insert_with(new)
     }
 
@@ -234,9 +270,7 @@ impl Machine {
         // Closes or kills it at once when it is no longer wanted.
         self.happened(kind, event);
         if started {
-            let data = cache_dir(DATA).join(kind.as_str());
-            // A program that cannot write there says so itself.
-            let _ = std::fs::create_dir_all(&data);
+            let data = data_dir(kind);
             let one = self.one(kind);
             one.say(wire::start(&one.values, &data.to_string_lossy()));
         }
@@ -302,20 +336,28 @@ impl Machine {
         for effect in one.life.on(event, Instant::now()) {
             match effect {
                 Effect::Start(run) => {
+                    one.gate = Arc::default();
+                    let id = kind.as_str();
                     let job = Job {
                         kind: kind.clone(),
                         run,
                         agreed: one.access.clone(),
+                        gate: one.gate.clone(),
+                        from: widgets_dir().join(id),
+                        copy: cache_dir(COPIES).join(id).join(folders::new_token()),
+                        data: data_dir(kind),
                         talk: one.talk.clone(),
                     };
                     launch::start(job, self.tell.clone());
                 }
                 Effect::CloseInput => {
+                    one.gate.withdraw();
                     if let Some(running) = &mut one.running {
                         running.input = None;
                     }
                 }
                 Effect::Kill => {
+                    one.gate.withdraw();
                     if let Some(running) = &mut one.running {
                         running.input = None;
                         if let Err(e) = running.program.kill() {
@@ -341,28 +383,13 @@ impl Machine {
 
     fn tick(&mut self) {
         let now = Instant::now();
-        let mut heard = Vec::new();
         for (kind, one) in &mut self.ones {
             for asker in locked(&one.talk.calls).late(now) {
                 let _ = asker.send(Err(NO_REPLY.into()));
             }
-            // What came before the agreement was withdrawn is dropped with it.
-            let said = locked(&one.talk.data).take().filter(|_| one.allowed);
-            let ready = match said {
-                Some(data) => one.pace.push(data, now),
-                None => one.pace.tick(now),
-            };
-            if let Some(data) = ready {
-                super::publish_data(&self.app, kind, data.into_inner());
+            if let Some(data) = one.data(now) {
+                super::publish_data(&self.app, kind, data);
             }
-            if one.talk.heard.swap(false, Ordering::Relaxed) {
-                if let Some(run) = one.life.run() {
-                    heard.push((kind.clone(), Event::Heard(run)));
-                }
-            }
-        }
-        for (kind, event) in heard {
-            self.happened(&kind, event);
         }
         self.all_happened(&Event::Tick);
     }

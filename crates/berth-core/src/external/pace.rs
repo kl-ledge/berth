@@ -1,41 +1,26 @@
-//! Holds back data that comes faster than the tiles need it.
+//! Says when data that comes faster than the tiles need it may go through.
 
 use std::time::{Duration, Instant};
 
 /// The shortest time between two that go through.
 const EVERY: Duration = Duration::from_secs(1);
 
-/// Lets one through a second at most; of those that came in between, only the last.
-#[derive(Debug)]
-pub struct Pace<T> {
+/// Lets one through a second at most. The caller keeps the last of those that wait.
+#[derive(Debug, Default)]
+pub struct Pace {
     last: Option<Instant>,
-    held: Option<T>,
 }
 
-impl<T> Default for Pace<T> {
-    fn default() -> Self {
-        Self {
-            last: None,
-            held: None,
-        }
-    }
-}
-
-impl<T> Pace<T> {
-    /// Takes in `value`, and returns it when it may go through at once.
-    pub fn push(&mut self, value: T, now: Instant) -> Option<T> {
-        self.held = Some(value);
-        self.tick(now)
-    }
-
-    /// The one held back, once its time has come.
-    pub fn tick(&mut self, now: Instant) -> Option<T> {
-        let ready = self
-            .last
-            .is_none_or(|last| now.duration_since(last) >= EVERY);
-        let value = self.held.take_if(|_| ready)?;
+impl Pace {
+    /// Notes that one goes through at `now`.
+    pub fn passed(&mut self, now: Instant) {
         self.last = Some(now);
-        Some(value)
+    }
+
+    /// When the next may go through, if that is after `now`.
+    pub fn closed_until(&self, now: Instant) -> Option<Instant> {
+        let next = self.last? + EVERY;
+        (next > now).then_some(next)
     }
 }
 
@@ -44,25 +29,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_first_goes_at_once_and_then_the_last_of_each_second() {
+    fn the_first_goes_at_once_and_the_next_a_second_later() {
         let (mut pace, start) = (Pace::default(), Instant::now());
         let at = |ms| start + Duration::from_millis(ms);
-        assert_eq!(pace.push(1, at(0)), Some(1));
-        assert_eq!(pace.push(2, at(10)), None);
-        assert_eq!(pace.push(3, at(20)), None);
-        assert_eq!(pace.tick(at(999)), None);
-        assert_eq!(pace.tick(at(1000)), Some(3));
-        assert_eq!(pace.tick(at(5000)), None);
-        assert_eq!(pace.push(4, at(5000)), Some(4));
-    }
-
-    #[test]
-    fn one_that_was_held_never_comes_after_a_newer_one() {
-        let (mut pace, start) = (Pace::default(), Instant::now());
-        pace.push(1, start);
-        pace.push(2, start);
-        let later = start + Duration::from_secs(2);
-        assert_eq!(pace.push(3, later), Some(3));
-        assert_eq!(pace.tick(later + Duration::from_secs(2)), None);
+        assert_eq!(pace.closed_until(start), None);
+        pace.passed(start);
+        assert_eq!(pace.closed_until(at(10)), Some(at(1000)));
+        assert_eq!(pace.closed_until(at(999)), Some(at(1000)));
+        assert_eq!(pace.closed_until(at(1000)), None);
+        pace.passed(at(5000));
+        assert_eq!(pace.closed_until(at(5001)), Some(at(6000)));
     }
 }
