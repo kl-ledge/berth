@@ -8,7 +8,7 @@ const STYLE = `
   .dq-line span, .dq-said { color: var(--at-ink2); font-size: 12px; }
   .dq-bar { height: 6px; margin-top: 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 15%, transparent); }
   .dq-bar i { display: block; height: 100%; border-radius: 3px; background: var(--at-coral); }
-  .dq-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .dq-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; }
   .dq-said { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .dq button { font: inherit; font-size: 12px; color: inherit; padding: 3px 9px; border: 0; border-radius: 7px; background: color-mix(in srgb, currentColor 12%, transparent); }`;
 
@@ -28,12 +28,14 @@ const button = make("button", "", "Actualiser");
 let send;
 
 button.onclick = async () => {
-  said.textContent = "";
+  said.textContent = said.title = "";
   try {
     await send("measure");
     said.textContent = "À jour";
   } catch (error) {
-    said.textContent = error.message;
+    // Short enough for the smallest tile; the reason is in the tooltip.
+    said.textContent = "Échec";
+    said.title = error.message;
   }
 };
 
