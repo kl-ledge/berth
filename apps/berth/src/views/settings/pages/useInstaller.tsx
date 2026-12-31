@@ -3,6 +3,7 @@ import { intents, type PickedWidget } from "../../../lib/ipc";
 import { plainName, plainVersion } from "../../../lib/plainName";
 import type { ExternalWidget } from "../../../lib/snapshot";
 import { Dialog } from "../controls/Dialog";
+import { keepsSecrets } from "./widget/kept";
 import { Consent, type ConsentProps } from "./widget/Consent";
 
 /** What the group says under its list, and whether it is a failure. */
@@ -104,10 +105,6 @@ export interface Installer {
 const FIRST_MS = 100;
 /** Milliseconds the snapshot may take to show a widget just installed: past them, nothing is asked of itself. */
 const INSTALLED_MS = 3000;
-
-/** Whether a key or an account of `widget` is kept: they go with its agreement. */
-const keepsSecrets = ({ settings, values }: ExternalWidget) =>
-  settings.some(({ id, type }) => (type === "secret" || type === "account") && values[id] === true);
 
 /** Whether the person has something to answer for `widget`. */
 const asksFor = (widget: ExternalWidget): widget is ConsentProps["widget"] => widget.access !== null && !widget.allowed;
