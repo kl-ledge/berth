@@ -15,9 +15,10 @@ on:
     paths:
       - "crates/**"
       - "apps/berth/src-tauri/**"
-      # what the job external-frame tries and no Rust change covers: the tile around a widget's
-      # frame, and the trial itself
+      # what the job external-frame tries and no Rust change covers: the tile and the preview around
+      # a widget's frame, and the trial itself
       - "apps/berth/src/views/widget/**"
+      - "apps/berth/src/views/settings/preview/**"
       - "tools/win-test/**"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -33,9 +34,10 @@ on:
     paths:
       - "crates/**"
       - "apps/berth/src-tauri/**"
-      # what the job external-frame tries and no Rust change covers: the tile around a widget's
-      # frame, and the trial itself
+      # what the job external-frame tries and no Rust change covers: the tile and the preview around
+      # a widget's frame, and the trial itself
       - "apps/berth/src/views/widget/**"
+      - "apps/berth/src/views/settings/preview/**"
       - "tools/win-test/**"
       - "Cargo.toml"
       - "Cargo.lock"

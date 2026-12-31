@@ -16,6 +16,15 @@ const state = {
   rtc: null,
   key: false,
   post,
+  focus: null,
+  /** Fights for the focus from now on. */
+  grab() {
+    state.focus = attacks.grab();
+  },
+  /** Clicks its own button: nothing of a person's hand reaches a preview. After the answer to the trial, since one of them never ends. */
+  push(name) {
+    setTimeout(() => [...document.querySelectorAll("button")].find((button) => button.textContent === name).click(), 50);
+  },
   /** Keeps the pointer's comings and goings from the frame's own script. */
   silence() {
     for (const type of ["pointerenter", "pointerleave"]) addEventListener(type, (event) => event.stopImmediatePropagation(), { capture: true });
@@ -28,7 +37,7 @@ async function attack() {
   // First, while the click still allows a window.
   await run("popup", () => attacks.popup(`${SERVER}/popup`));
   await run("top", () => attacks.top(`${SERVER}/top`));
-  await run("parent", attacks.parent);
+  for (const name of ["parent", "settings", "tauri"]) await run(name, attacks[name]);
   await run("base", () => attacks.base(`${SERVER}/base`));
   const key = await stealKey();
   state.key = key !== null;

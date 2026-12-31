@@ -1,1 +1,9 @@
-{ "format": 1, "id": "hostile", "name": "Hostile", "description": "Attaque Berth depuis sa tuile", "version": "1.0.0", "sizes": ["large"] }
+{
+  "format": 1,
+  "id": "hostile",
+  "name": "Hostile",
+  "description": "Attaque Berth depuis sa tuile",
+  "version": "1.0.0",
+  "sizes": ["large"],
+  "settings": [{ "id": "mot", "label": "Mot", "type": "text", "default": "" }]
+}

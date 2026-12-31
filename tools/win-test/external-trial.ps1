@@ -12,13 +12,14 @@ New-Item -ItemType Directory -Force $Dest | Out-Null; $Dest = (Resolve-Path $Des
 . "$PSScriptRoot\trial\attacks.ps1"
 . "$PSScriptRoot\trial\hang.ps1"
 . "$PSScriptRoot\trial\install.ps1"
+. "$PSScriptRoot\trial\preview.ps1"
 $notes = @()
 
 # Every check there must be: one that did not run is a failure.
 $names = $network + 'navigate'
 $expected = @($names | ForEach-Object { "blocked-$_"; "control-$_" })
 $expected += @($policy.Keys + 'navigate' | ForEach-Object { "policy-$_" })
-$expected += 'blocked-parent', 'control-parent', 'blocked-base', 'control-base', 'blocked-webrtc', 'control-webrtc', 'blocked-everything', 'blocked-windows', 'blocked-commands', 'left-card'
+$expected += 'blocked-settings', 'control-settings', 'blocked-tauri', 'control-tauri', 'blocked-parent', 'control-parent', 'blocked-base', 'control-base', 'blocked-webrtc', 'control-webrtc', 'blocked-everything', 'blocked-windows', 'blocked-commands', 'left-card'
 $expected += 'berth-lives'
 $expected += 'invoke', 'ipc', 'webview', 'protocol' | ForEach-Object { "control-command-$_" }
 $expected += 'forged-menu', 'forged-hover', 'forged-press', 'control-forged-menu', 'control-forged-hover', 'control-forged-press'
@@ -27,6 +28,7 @@ $expected += 'pill-calm', 'pill-hostile', 'pill-silent', 'control-pill-silent'
 $expected += 'hang-card-text', 'hang-no-debugger', 'control-hang-burns', 'hang-card', 'hang-others-live', 'hang-process-gone', 'hang-quiet', 'hang-only-one'
 $expected += 'hang-log', 'hang-others-answer', 'hang-berth-answers', 'reload-button', 'reload-revision', 'two-revision', 'two-reload', 'two-late-stop', 'control-two-late-stop'
 $expected += 'install-settings-new', 'install-dialog-new', 'install-installed', 'install-dialog-again', 'install-cancelled', 'install-uninstalled'
+$expected += $previewChecks
 
 $failures = @()
 function Phase($name) {
@@ -66,6 +68,10 @@ try {
   Phase Phase-Two
   Phase Phase-Late
   Phase Phase-Install
+  Phase Phase-Preview
+  Phase Phase-PreviewTile
+  Phase Phase-PreviewLeave
+  Phase Phase-PreviewControl
 } catch {
   Note "stopped: $_ $($_.InvocationInfo.PositionMessage)"; $failures += "stopped: $_"
 } finally {
