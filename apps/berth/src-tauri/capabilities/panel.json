@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "panel",
-  "description": "The bar's panel window: the Berth menu (with « Ajouter un widget… »), the application's menus, « Fenêtre », « Aide », the notification area's list, the control center, the clock's panel, the bar widget's menu (its widget's own entries reach the widget's source) and the bar editor, with the commands they send, the walk between the bar's menus and the window's own glass.",
+  "description": "The bar's panel window: the Berth menu (with « Ajouter un widget… »), the application's menus, « Fenêtre », « Aide », the notification area's list, the control center, the clock's panel, the bar widget's menu (its widget's own entries reach the widget's source, and a stuck installed one is loaded again) and the bar editor, with the commands they send, the walk between the bar's menus and the window's own glass.",
   "windows": ["panel"],
   "permissions": [
     "core:event:allow-listen",
@@ -14,6 +14,7 @@
     "allow-open-panel",
     "allow-set-bar-widgets",
     "allow-bar-widget-action",
+    "allow-external-bar-reload",
     "allow-walk-panel",
     "allow-open-settings",
     "allow-open-widget-gallery",

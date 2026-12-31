@@ -149,6 +149,8 @@ mod wallpaper;
 #[cfg(windows)]
 mod web_link;
 #[cfg(windows)]
+mod webview_failure;
+#[cfg(windows)]
 mod webview_memory;
 #[cfg(windows)]
 mod webview_process;
@@ -292,6 +294,8 @@ pub use tray::{TrayClick, TrayEvent, TrayHost, TrayIconId, TrayIconInfo};
 pub use wallpaper::wallpaper_png;
 #[cfg(windows)]
 pub use web_link::{open_web_link, WebLink};
+#[cfg(windows)]
+pub use webview_failure::on_page_gone;
 #[cfg(windows)]
 pub use webview_memory::set_low_memory;
 #[cfg(windows)]

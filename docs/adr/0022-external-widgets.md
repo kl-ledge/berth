@@ -82,3 +82,11 @@ The trial (`tools/win-test/trial/program.ps1`) runs the example `disque` and a h
 - WebView2's own autofill is off in every window, so that it does not offer to keep what is typed.
 
 The trial (`tools/win-test/trial/secret.ps1`) gives a widget a key and an account through the settings' own commands, has its program write them on its error output and fail, kills Berth, then looks for each secret, in UTF-8 and UTF-16, in every file of Berth and WebView2; its control finds them in files put there. It does not find a secret that a file holds compressed or encrypted, and does not type in the settings page.
+
+## Amendment 2026-12-31: the top bar's hidden window
+
+- **One hidden window runs the views of the bar**, one frame per widget whatever the number of screens. It is made with the first installed widget that the bar needs and removed after the last, once its page says that no frame is left. A widget in the bar without a tile costs a process of its own.
+- **Its label is `external-bar`**, not `bar-host` as its view: the capabilities of the bars go to `bar-*`.
+- **A line names the view that gave it**, by its `revision` and `attempt`: one of a former view is dropped. One line a second and widget reaches the core; the last of those that come faster waits. The log names the field at fault, once until a good line comes, and never the line.
+- **Ending a view's process ends it everywhere**: the tiles, the preview and the bar share it, so the bar shows that widget as stopped whichever window asked.
+- **When the window's page dies**, or cannot be made, every line goes and the window is made again after 1 s, then 2 s, up to 64 s while it keeps failing. One that held a minute starts from 1 s again.

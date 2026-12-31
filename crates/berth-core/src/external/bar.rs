@@ -134,7 +134,7 @@ pub struct Read {
 
 /// A line that is refused. It names the field at fault and never what it holds, which may be
 /// private.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, thiserror::Error)]
 #[error("« {field} » is not valid")]
 pub struct BadLine {
     /// The field; `bar` for the whole.
