@@ -92,6 +92,21 @@ test("the preview is scaled down to 560 × 330, never up", () => {
   expect(zoom()).toBeCloseTo(330 / 642);
 });
 
+test("the frame of an installed widget, which lies outside the page, is scaled as its tile", () => {
+  const { container } = draw(COUNTDOWN, withWidget({ sizes: ["1x1", "4x4"] }));
+  const scale = () => (container.querySelector("iframe") as HTMLIFrameElement).style.transform;
+  expect(scale()).toBe("");
+  fireEvent.click(button("4×4"));
+  expect(Number(/^scale\((.+)\)$/.exec(scale())?.[1])).toBeCloseTo(330 / 642, 5);
+  fireEvent.click(button("1×1"));
+  expect(scale()).toBe("");
+});
+
+test("the note of a widget without any setting is shown", () => {
+  draw(COUNTDOWN, withWidget({ settings: [], note: "La date reste sur ce PC." }));
+  expect(part("Réglages").textContent).toBe("RéglagesCe widget n’a rien à régler.La date reste sur ce PC.");
+});
+
 test("one of Berth's widgets shows what its tile would, out of reach, and asks for nothing", () => {
   const { container } = draw("mercedes");
   const preview = screen.getByRole("group", { name: "Aperçu de Mercedes" });
