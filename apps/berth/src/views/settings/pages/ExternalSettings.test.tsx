@@ -286,3 +286,16 @@ test("a line of the program is told as the program's, as text, in its tone", () 
   withLive(only(LAST, undefined), null);
   expect(screen.getByText("Rien pour le moment.")).toBeTruthy();
 });
+
+test("a kept choice can be taken back without the program's list", () => {
+  withLive(only(CAR, "a"), null);
+  expect(list().disabled).toBe(false);
+  expect(listed()).toEqual(["Aucun choix", "Choix gardé, en attente du programme"]);
+  fireEvent.change(list(), { target: { value: "none" } });
+  expect(callsTo("external_set")).toEqual([sent("car", null)]);
+});
+
+test("a line of the program is read with the name of its setting", () => {
+  withLive(only(LAST, undefined), null);
+  expect(screen.getByRole("group", { name: "Dernier relevé" }).textContent).toContain("Rien pour le moment.");
+});

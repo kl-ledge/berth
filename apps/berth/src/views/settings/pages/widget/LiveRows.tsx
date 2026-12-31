@@ -18,8 +18,8 @@ export function ListRow(props: { setting: Choice; value: unknown; live: External
   const options = live?.options[setting.optionsFrom ?? ""];
   const kept = typeof value === "string" ? value : undefined;
   const lost = kept !== undefined && !options?.some((option) => option.value === kept);
-  const nothing = options === undefined || (options.length === 0 && kept === undefined);
-  const none = options === undefined ? "En attente du programme…" : nothing ? "Rien à choisir pour le moment" : "Aucun choix";
+  const nothing = kept === undefined && !options?.length;
+  const none = !nothing ? "Aucun choix" : options === undefined ? "En attente du programme…" : "Rien à choisir pour le moment";
   return (
     <div className="berth-row berth-city">
       <div>
@@ -39,7 +39,7 @@ export function ListRow(props: { setting: Choice; value: unknown; live: External
         onChange={({ target }) => onChange(target.value === "none" ? null : target.value.slice(OPTION.length))}
       >
         <option value="none">{none}</option>
-        {!nothing && lost && <option value={OPTION + kept}>Choix absent de la liste</option>}
+        {lost && <option value={OPTION + kept}>{options ? "Choix absent de la liste" : "Choix gardé, en attente du programme"}</option>}
         {options?.map((option) => (
           <option key={option.value} value={OPTION + option.value}>
             {option.label}
@@ -55,11 +55,14 @@ export function ListRow(props: { setting: Choice; value: unknown; live: External
  * @param props - The `setting`, and the program's `live` lines, `null` before any.
  */
 export function InfoRow({ setting, live }: { setting: Info; live: ExternalLive | null }) {
+  const id = useId();
   const line = live?.info[setting.from];
   return (
-    <div className="berth-row berth-city">
+    <div className="berth-row berth-city" role="group" aria-labelledby={id}>
       <div>
-        <span className="berth-row-label">{setting.label}</span>
+        <span id={id} className="berth-row-label">
+          {setting.label}
+        </span>
         {setting.help && <span className="berth-row-desc">{setting.help}</span>}
       </div>
       {line ? (
