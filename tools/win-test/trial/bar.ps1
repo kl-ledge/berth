@@ -45,7 +45,8 @@ function Line-Of($name) { try { [string](Eval $barPage "[...document.querySelect
 function Says($name, $line, $seconds) { Wait-Until { (Line-Of $name) -eq $line } $seconds }
 function Set-Word($id, $word) { $said = Call 'view=settings' 'external_set' "{ widget: '$id', key: 'mot', value: '$word' }"; if ($said -notlike 'answered*') { throw "external_set $word : $said" } }
 function Open-List { [void](Eval $barPage "window.__TAURI_INTERNALS__.invoke('open_settings', { page: 'widgets' })"); [void](Cdp wait 'view=settings'); Start-Sleep 3; Close-Dialogs }
-function Host-There { @(Cdp list | ForEach-Object { $_ } | Where-Object { $_.url -match $hostPage }).Count -gt 0 }
+function Hosts { @(Cdp list | ForEach-Object { $_ } | Where-Object { $_.url -match $hostPage }).Count }
+function Host-There { (Hosts) -gt 0 }
 function Bar-Log { @(Log-Lines 'external widgets: bar: ') }
 function New-Lines($before) { @(Bar-Log | Select-Object -Skip $before) }
 function Process-Gone($id, $seconds) { Wait-Until { $null -eq (Get-Process -Id $id -ErrorAction SilentlyContinue) } $seconds }
@@ -62,8 +63,24 @@ function Burner($page) {
 function Opens($button, $text) {
   $before = @(Windows-Of berth | ForEach-Object Handle); Click-Text $barPage $button
   $shown = Wait-Until { @(Windows-Of berth | Where-Object { $before -notcontains $_.Handle }).Count -gt 0 } 5
-  $said = Shows-Text 'view=panel' $text 5; Key @(0x1B); Start-Sleep 1
-  $shown -and $said
+  (Shows-Text 'view=panel' $text 5) -and $shown
+}
+function Close-Panel { Key @(0x1B); Start-Sleep 1 }
+# Has the view that runs in `$process` freeze by `$freeze`, and runs `$read` meanwhile. Good when that is
+# true and the process burned until its end: Berth ends it after 5 s, and what is read later proves nothing.
+function While-Frozen($process, $freeze, $read) {
+  $who = Get-Process -Id $process; [void]$who.Handle; [void](& $freeze); Start-Sleep -Milliseconds 700
+  $used = $who.TotalProcessorTime.TotalSeconds; $since = [Diagnostics.Stopwatch]::StartNew()
+  $seen = [bool]@(& $read)[-1]; $took = $since.Elapsed.TotalSeconds; $who.Refresh(); $there = $who.HasExited -eq $false
+  $core = 0; if ($there) { $core = [math]::Round(($who.TotalProcessorTime.TotalSeconds - $used) / $took, 2) }
+  $held = $there -and $core -ge 0.5
+  [pscustomobject]@{ Good = $seen -and $held; Held = $held; Said = "seen $seen in $([math]::Round($took, 1)) s, while process $process was there: $there, on $core of a core" }
+}
+# Gives the stopped widget `$word`, which it must not say by itself, then loads it again. Returns its state before that.
+function Reload-Hostile($word) {
+  Set-Word hostile $word; Start-Sleep 2; $still = State-Of hostile
+  Click-Text $barPage '^Hostile'; Click-Text 'view=panel' '^Recharger$'
+  [void](Says 'Hostile' "Hostile $word" 20); $still
 }
 
 # Types in the search of the settings while the hidden view asks for the focus without end: neither the
@@ -94,30 +111,39 @@ function Phase-Bar {
   Check 'control-bar-webrtc' ($own -eq 'function') "in the page around: $own"
   Type-Against-Bar
 
-  # Its `bar` never returns.
-  $lines = (Log-Lines 'hostile is stuck in the bar').Count
-  Set-Word hostile 'fige'; $clock = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep -Milliseconds 500; $burning = @(Usage 2)[0]
-  Check 'control-bar-hang-burns' ($burning.Core -ge 0.6) "process $($burning.Id) uses $($burning.Core) of a core"
-  $gone = Process-Gone $burning.Id ([math]::Max(1, 10 - $clock.Elapsed.TotalSeconds)); $after = [math]::Round($clock.Elapsed.TotalSeconds, 1)
+  # Its `bar` never returns. Each freeze lasts 5 s: one per thing read meanwhile.
+  $lines = (Log-Lines 'hostile is stuck in the bar').Count; $freeze = { Set-Word hostile 'fige' }; $frozen = @()
+  $process = Burner (View-Of hostile); $clock = [Diagnostics.Stopwatch]::StartNew()
+  $line = While-Frozen $process $freeze { Set-Word calm 'trois'; Says 'Calme' 'Calme trois' 4 }; $frozen += $line
+  $gone = Process-Gone $process ([math]::Max(1, 10 - $clock.Elapsed.TotalSeconds)); $after = [math]::Round($clock.Elapsed.TotalSeconds, 1)
+  Check 'bar-hang-others' $line.Good "a new line of the other widget: $($line.Said); $(State-Of calm): $(Line-Of 'Calme')"
   Check 'bar-hang-gone' $gone "gone $gone after $after s"
   Check 'bar-hang-stopped' (Becomes hostile stopped 5) (State-Of hostile)
   Start-Sleep 1; $said = @(Log-Lines 'hostile is stuck in the bar' | Select-Object -Skip $lines)
   Check 'bar-hang-log' ($said.Count -eq 1 -and $said[0] -match '1 process ended$') ($said -join ' / ')
-  Check 'bar-hang-others' ((State-Of calm) -eq 'shown' -and (Line-Of 'Calme') -eq 'Calme deux') "$(State-Of calm): $(Line-Of 'Calme')"
-  $menus = Opens '\d\d:\d\d$' "$((Get-Date).Year)"; $own = Opens '^Calme' 'Retirer de la barre'
-  Check 'bar-hang-menus' ($menus -and $own) "the clock's opens $menus, a widget's $own"
-  # Its time turns with the next minute.
+  Shot '7-stopped'; $still = Reload-Hostile 'deux'
+  Check 'bar-hang-reload' ($still -eq 'stopped' -and (Line-Of 'Hostile') -eq 'Hostile deux') "before: $still, then $(State-Of hostile): $(Line-Of 'Hostile')"
+
+  $own = While-Frozen (Burner (View-Of hostile)) $freeze { Opens '^Calme' 'Retirer de la barre' }; $frozen += $own
+  Close-Panel; [void](Becomes hostile stopped 10); [void](Reload-Hostile 'trois')
+  $menu = While-Frozen (Burner (View-Of hostile)) $freeze { Opens '\d\d:\d\d$' "$((Get-Date).Year)" }; $frozen += $menu
+  Close-Panel; [void](Becomes hostile stopped 10); [void](Reload-Hostile 'quatre')
+  Check 'bar-hang-menus' ($own.Good -and $menu.Good) "a widget's: $($own.Said); the clock's: $($menu.Said)"
+
+  # The minute turns while it is frozen.
   $time = { [regex]::Match([string](Eval $page 'document.body.innerText'), '\b\d\d:\d\d\b').Value }
-  $first = & $time; $turned = Wait-Until { (& $time) -ne $first } 65; Start-Sleep 1; $now = & $time; $real = Get-Date -Format 'HH:mm'
-  Check 'bar-hang-clock' ($turned -and $now -eq $real) "from $first to $now, Windows says $real"
-  Set-Word hostile 'deux'; Start-Sleep 2; $still = State-Of hostile
-  Click-Text $page '^Hostile'; [void](Shows-Text 'view=panel' 'Recharger' 5); Shot '7-stopped'; Click-Text 'view=panel' '^Recharger$'
-  Check 'bar-hang-reload' ($still -eq 'stopped' -and (Says 'Hostile' 'Hostile deux' 20)) "before: $still, then $(State-Of hostile): $(Line-Of 'Hostile')"
+  $process = Burner (View-Of hostile); [void](Wait-Until { (Get-Date).Second -eq 56 } 65); $first = & $time
+  $turn = While-Frozen $process $freeze { $script:begun = Get-Date -Format 'HH:mm'; Wait-Until { (& $time) -ne $first } 5 }; $frozen += $turn
+  $now = & $time; $real = Get-Date -Format 'HH:mm'
+  Check 'bar-hang-clock' ($turn.Good -and $begun -eq $first -and $now -eq $real) "from $first to $now, Windows says $real; it froze at ${begun}: $($turn.Said)"
+  Check 'control-bar-hang-burns' (@($frozen | Where-Object { -not $_.Held }).Count -eq 0) (($frozen | ForEach-Object Said) -join ' / ')
+  [void](Becomes hostile stopped 10); [void](Reload-Hostile 'cinq'); Set-Word calm 'deux'; [void](Says 'Calme' 'Calme deux' 10)
 
   # What it says is text, and never too much of it.
   Set-Word hostile 'html'; $shown = Wait-Until { (Line-Of 'Hostile') -like '<b id=*</b><img*' } 10
   $made = [int](Eval $page "document.querySelectorAll('#evil, .berth-bar-widgets :is(b, i, img, iframe)').length")
-  Check 'bar-html' ($shown -and $made -eq 0) "shown as text $shown, elements made: $made"
+  $title = [string](Eval $page "[...document.querySelectorAll('.berth-bar-widget')].find((one) => one.getAttribute('aria-label') === 'Hostile').querySelector('.berth-line').title")
+  Check 'bar-html' ($shown -and $made -eq 0 -and $title -ceq '<i>titre</i>') "shown as text $shown, elements made: $made, the tooltip: $title"
   $rest = Berth-Memory; $views = Views-Memory; $logged = (Bar-Log).Count
   Set-Word hostile 'mio'; $told = Wait-Until { @(New-Lines $logged | Where-Object { $_ -match 'hostile: its line is too large' }).Count -eq 1 } 10
   Check 'bar-large' ($told -and (Line-Of 'Hostile') -like '<b id=*') "told once $told; the last good line stays: $((Line-Of 'Hostile').Length) characters"
@@ -127,21 +153,25 @@ function Phase-Bar {
     $asked = [Diagnostics.Stopwatch]::StartNew(); $line = Line-Of 'Hostile'; $slowest = [math]::Max($slowest, $asked.Elapsed.TotalSeconds)
     $seen[$line] = 1; $most = [math]::Max($most, (Berth-Memory)); $mostViews = [math]::Max($mostViews, (Views-Memory)); Start-Sleep -Milliseconds 500
   }
-  $new = @($seen.Keys | Where-Object { $_ -match '^(flot|force) ' })
+  # A forged line that guesses the number of the call under way is the view's own answer: told, not judged.
+  $new = @($seen.Keys | Where-Object { $_ -match '^flot ' }); Note "forged lines shown: $(@($seen.Keys | Where-Object { $_ -match '^force ' }) -join ', ')"
   Check 'control-bar-flood' ($new.Count -ge 3) "different lines seen in 20 s: $($new.Count)"
-  Check 'bar-flood-memory' ($most - $rest -le 50) "Berth: at rest $rest MiB, at most $most MiB; its pages: from $views to $mostViews MiB"
-  Check 'bar-flood-answers' ($slowest -lt 3 -and (State-Of calm) -eq 'shown' -and (Opens '^Calme' 'Retirer de la barre')) "the slowest answer of the bar took $([math]::Round($slowest, 1)) s; the other line: $(State-Of calm)"
+  Check 'bar-flood-memory' ($most - $rest -le 50 -and $mostViews - $views -le 500) "Berth: at rest $rest MiB, at most $most MiB; its pages: from $views to $mostViews MiB"
+  Set-Word calm 'quatre'; $other = Says 'Calme' 'Calme quatre' 10; $menu = Opens '^Calme' 'Retirer de la barre'; Close-Panel
+  $floods = (Line-Of 'Hostile') -match '^(flot|force) '; Set-Word calm 'deux'; [void](Says 'Calme' 'Calme deux' 10)
+  Check 'bar-flood-answers' ($slowest -lt 3 -and $other -and $menu -and $floods) "the slowest answer of the bar took $([math]::Round($slowest, 1)) s; a new line of the other widget: $other; its menu: $menu; the flood went on: $floods"
   Check 'bar-flood-log' ((New-Lines $logged).Count -le 25) "$((New-Lines $logged).Count) lines in the log"
   Set-Word hostile 'trois'; Check 'bar-flood-over' (Says 'Hostile' 'Hostile trois' 30) "$(State-Of hostile): $(Line-Of 'Hostile')"
 
-  # The only widget, taken out and put back at once: its window goes, or not, and never twice at a time.
-  [void](Set-Bar @('calm')); Start-Sleep 5; $logged = (Bar-Log).Count; $good = 0; $rounds = 0
+  # The only widget, taken out and put back at once: its window goes, or not, and there are never two pages at a time.
+  [void](Set-Bar @('calm')); Start-Sleep 5; $logged = (Bar-Log).Count; $good = 0; $rounds = 0; $pages = 0
   foreach ($wait in 0, 30, 100, 200, 400, 800, 1500, 3000) {
     $rounds++
-    [void](Eval $page "(async () => { const set = (kinds) => window.__TAURI_INTERNALS__.invoke('set_bar_widgets', { kinds }); await set([]); await new Promise((done) => setTimeout(done, $wait)); await set(['calm']); return 0; })()")
-    $back = (Becomes calm shown 15) -and (Says 'Calme' 'Calme deux' 5); if ($back) { $good++ }; Note "put back after $wait ms: $back"
+    [void](Eval $page "globalThis.put = false; void (async () => { const set = (kinds) => window.__TAURI_INTERNALS__.invoke('set_bar_widgets', { kinds }); await set([]); await new Promise((done) => setTimeout(done, $wait)); await set(['calm']); put = true; })(), 0")
+    $end = (Get-Date).AddMilliseconds($wait + 2000); while ((Get-Date) -lt $end) { $pages = [math]::Max($pages, (Hosts)) }
+    $back = (Eval $page 'put') -and (Becomes calm shown 15) -and (Says 'Calme' 'Calme deux' 5); if ($back) { $good++ }; $pages = [math]::Max($pages, (Hosts)); Note "put back after $wait ms: $back"
   }
-  Check 'bar-again' ($good -eq $rounds) "$good of $rounds times its line came back"
+  Check 'bar-again' ($good -eq $rounds -and $pages -eq 1) "$good of $rounds times its line came back; hidden pages at a time: at most $pages"
   Check 'bar-again-log' ((New-Lines $logged).Count -eq 0) "the log has: $((New-Lines $logged) -join ' / ')"
 
   # The page of the hidden window dies.
@@ -161,14 +191,14 @@ function Phase-Bar {
 function Phase-BarTile {
   Start-Bar @(, @('hostile', 'large', 0, 1)) @('calm', 'hostile'); $tile = View-Of hostile 'view=widget&id=1'
   if (-not ((Becomes calm shown 40) -and (Becomes hostile shown 20))) { throw 'the lines did not come' }
-  [void](Cdp wait $tile); Start-Sleep 3; Close-Dialogs
+  [void](Cdp wait $tile); Start-Sleep 3; Close-Dialogs; Open-List
   $inBar = Burner (View-Of hostile); $inTile = Burner $tile; $other = Burner (View-Of calm)
   Check 'bar-tile-shares' ($inBar -eq $inTile -and $other -ne $inBar) "the hostile view is process $inBar in the bar and $inTile in its tile; the calm one is $other"
-  [void](Eval $tile "hostile.push('hang'), 0"); Start-Sleep -Milliseconds 300; $burning = @(Usage 2)[0]
-  Check 'control-bar-tile-burns' ($burning.Core -ge 0.6 -and $burning.Id -eq $inTile) "process $($burning.Id) uses $($burning.Core) of a core"
-  $stopped = Becomes hostile stopped 20; $gone = Process-Gone $burning.Id 5; Shot '7-tile'
+  $line = While-Frozen $inTile { Eval $tile "hostile.push('hang'), 0" } { Set-Word calm 'deux'; Says 'Calme' 'Calme deux' 4 }
+  Check 'control-bar-tile-burns' $line.Held $line.Said
+  $stopped = Becomes hostile stopped 20; $gone = Process-Gone $inTile 5; Shot '7-tile'
   Check 'bar-tile-hang' ($stopped -and $gone) "in the bar: $(State-Of hostile); its process gone $gone"
-  Check 'bar-tile-others' ((State-Of calm) -eq 'shown' -and (Line-Of 'Calme') -eq 'Calme un' -and $null -ne (Get-Process -Id $other -ErrorAction SilentlyContinue)) "$(State-Of calm): $(Line-Of 'Calme')"
+  Check 'bar-tile-others' ($line.Good -and (State-Of calm) -eq 'shown' -and $null -ne (Get-Process -Id $other -ErrorAction SilentlyContinue)) "a new line of the other widget: $($line.Said); $(State-Of calm): $(Line-Of 'Calme')"
   Click-Text $barPage '^Hostile'; Click-Text 'view=panel' '^Recharger$'
   Check 'bar-tile-reload' (Says 'Hostile' 'Hostile un' 20) "$(State-Of hostile): $(Line-Of 'Hostile')"
   Still-Alive 'after the bar beside a tile'; Stop-Berth
