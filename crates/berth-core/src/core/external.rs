@@ -198,7 +198,7 @@ impl Core {
         self.external_states.insert(kind.clone(), state.clone()) != Some(state)
     }
 
-    /// Records for which secrets and accounts of a widget Windows keeps something, and returns
+    /// Records under which names, declared or not, Windows keeps something for a widget, and returns
     /// whether that changed.
     pub fn set_external_filled(&mut self, kind: &WidgetKind, filled: BTreeSet<String>) -> bool {
         let former = self.external_filled.insert(kind.clone(), filled.clone());
@@ -263,13 +263,18 @@ impl Core {
         let none = Values::new();
         let stored = self.settings.external.get(id).unwrap_or(&none);
         let mut values = effective(&manifest.settings, stored);
-        let mut filled = self.external_filled.iter();
-        let filled = filled.find(|(kind, _)| kind.as_str() == id);
+        let filled = self.filled(id);
         for spec in manifest.settings.iter().filter(|spec| spec.is_secret()) {
-            let there = filled.is_some_and(|(_, ids)| ids.contains(&spec.id));
+            let there = filled.is_some_and(|ids| ids.contains(&spec.id));
             values.insert(spec.id.clone(), there.into());
         }
         values
+    }
+
+    /// The settings of widget `id` for which Windows keeps something, declared or not.
+    fn filled(&self, id: &str) -> Option<&BTreeSet<String>> {
+        let mut filled = self.external_filled.iter();
+        Some(filled.find(|(kind, _)| kind.as_str() == id)?.1)
     }
 
     /// Whether the widget may run as its folder is now: it is installed without error, and
@@ -341,6 +346,7 @@ impl Core {
 
     fn external_view(&self, found: &Found) -> ExternalView {
         let id = found.folder.clone();
+        let keeps_secrets = self.filled(&id).is_some_and(|ids| !ids.is_empty());
         match &found.manifest {
             Ok(m) => {
                 let allowed = self.covers(&id, m);
@@ -365,6 +371,7 @@ impl Core {
                     allowed,
                     allowed_before: before.is_some(),
                     replaced: before.is_some_and(|before| before.access.version == m.version),
+                    keeps_secrets,
                     program: m.program.as_ref().map(|_| self.external_state(&id)),
                     bar: self.external_bar(&id, m),
                     values,
@@ -389,6 +396,7 @@ impl Core {
                 allowed: false,
                 allowed_before: false,
                 replaced: false,
+                keeps_secrets,
                 program: None,
                 bar: None,
                 values: Values::new(),

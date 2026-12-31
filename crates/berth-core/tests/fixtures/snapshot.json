@@ -333,6 +333,7 @@
       "allowed": true,
       "allowedBefore": false,
       "replaced": false,
+      "keepsSecrets": false,
       "program": null,
       "bar": {
         "hint": "Les jours qui restent",
@@ -403,6 +404,7 @@
       "allowed": false,
       "allowedBefore": false,
       "replaced": false,
+      "keepsSecrets": false,
       "program": null,
       "bar": null,
       "values": {},

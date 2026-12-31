@@ -229,6 +229,9 @@ pub struct ExternalView {
     pub allowed_before: bool,
     /// Whether that earlier one said the same version: the widget was replaced or changed.
     pub replaced: bool,
+    /// Whether Windows keeps a key or an account under its name, even one that `settings` no
+    /// longer has, and in error too.
+    pub keeps_secrets: bool,
     /// What its program does; `None` when it has none, and in error.
     pub program: Option<State>,
     /// Its line in the top bar; `None` when it gives none, and in error.

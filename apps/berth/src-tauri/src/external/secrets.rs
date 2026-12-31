@@ -76,14 +76,14 @@ fn refused(kind: &WidgetKind, e: &io::Error) -> String {
     REFUSED.into()
 }
 
-/// Finds what is there for each widget just `found` in the folders. Before the core knows
+/// Finds what is there for each widget just `found` in the folders, even for one that declares
+/// no secret any more or is in error. Before the core knows
 /// these: no program starts before its accounts are known.
 pub(super) fn load(app: &AppHandle, found: &[Found]) {
     let mut kinds = Vec::new();
     for one in found {
         let names = one.manifest.as_ref().map(Names::of).unwrap_or_default();
-        let kind = WidgetKind::parse(&one.folder).filter(|_| !names.secrets.is_empty());
-        if let Some(kind) = kind {
+        if let Some(kind) = WidgetKind::parse(&one.folder) {
             let loaded = app.state::<Programs>().vault.load(&kind, &names.secrets);
             if let Err(e) = loaded {
                 refused(&kind, &e);
