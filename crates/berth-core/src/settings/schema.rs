@@ -331,11 +331,11 @@ impl Settings {
     /// Default settings with the five starter tiles on the `primary` monitor.
     pub fn first_run(primary: &MonitorId) -> Settings {
         let tiles = [
-            (WidgetKind::from_static("clock"), Size::Small, 0, 0),
-            (WidgetKind::from_static("calendar"), Size::Small, 1, 0),
-            (WidgetKind::from_static("weather"), Size::Wide, 0, 1),
-            (WidgetKind::from_static("music"), Size::Wide, 0, 2),
-            (WidgetKind::from_static("calendar"), Size::Wide, 0, 3),
+            (WidgetKind::from_static("clock"), Size::SMALL, 0, 0),
+            (WidgetKind::from_static("calendar"), Size::SMALL, 1, 0),
+            (WidgetKind::from_static("weather"), Size::WIDE, 0, 1),
+            (WidgetKind::from_static("music"), Size::WIDE, 0, 2),
+            (WidgetKind::from_static("calendar"), Size::WIDE, 0, 3),
         ];
         let instances: Vec<Instance> = tiles
             .into_iter()
@@ -413,11 +413,11 @@ mod tests {
         assert_eq!(
             got,
             vec![
-                (1, WidgetKind::from_static("clock"), Size::Small, 0, 0),
-                (2, WidgetKind::from_static("calendar"), Size::Small, 1, 0),
-                (3, WidgetKind::from_static("weather"), Size::Wide, 0, 1),
-                (4, WidgetKind::from_static("music"), Size::Wide, 0, 2),
-                (5, WidgetKind::from_static("calendar"), Size::Wide, 0, 3),
+                (1, WidgetKind::from_static("clock"), Size::SMALL, 0, 0),
+                (2, WidgetKind::from_static("calendar"), Size::SMALL, 1, 0),
+                (3, WidgetKind::from_static("weather"), Size::WIDE, 0, 1),
+                (4, WidgetKind::from_static("music"), Size::WIDE, 0, 2),
+                (5, WidgetKind::from_static("calendar"), Size::WIDE, 0, 3),
             ]
         );
         assert!(s.instances.iter().all(|i| i.monitor == primary()));

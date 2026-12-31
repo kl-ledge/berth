@@ -41,9 +41,7 @@ impl Core {
     pub fn tile_frame(&self, id: InstanceId) -> Option<TileFrame> {
         let placed = self.placed().into_iter().find(|p| p.instance.id == id)?;
         let monitor = self.monitor_or_primary(&placed.shown_on);
-        let tile = self
-            .grid(monitor)
-            .tile_rect(placed.cell, placed.instance.size);
+        let tile = self.grid(monitor).tile_rect(placed.cell, placed.size);
         Some(TileFrame {
             monitor: monitor.id.clone(),
             window: placed.window,

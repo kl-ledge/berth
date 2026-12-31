@@ -6,7 +6,7 @@ use crate::settings::DockHide;
 fn one_clock(scale: f64) -> (Core, InstanceId) {
     let mut c = core_with(vec![monitor("a", 1920, 1000, scale, true)]);
     let id = c
-        .add_on(WidgetKind::from_static("clock"), Size::Small, &mid("a"))
+        .add_on(WidgetKind::from_static("clock"), Size::SMALL, &mid("a"))
         .unwrap();
     (c, id)
 }

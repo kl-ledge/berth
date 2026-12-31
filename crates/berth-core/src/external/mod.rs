@@ -9,6 +9,8 @@ mod manifest;
 mod path;
 mod values;
 
+use crate::layout::{Allowed, Size};
+
 pub use manifest::{parse_manifest, parse_packed, Manifest, ManifestError, MANIFEST_MAX_BYTES};
 pub use path::{is_plain_name, plain_names};
 pub use values::{accept, effective, ChoiceOption, SettingKind, SettingSpec, Values};
@@ -27,3 +29,15 @@ pub const BUILT_IN_KINDS: &[&str] = &[
     "system",
     "weather",
 ];
+
+/// The sizes of a widget shipped with Berth; `None` for any other kind.
+pub fn built_in_sizes(kind: &str) -> Option<Allowed> {
+    if !BUILT_IN_KINDS.contains(&kind) {
+        return None;
+    }
+    let mut sizes = vec![Size::SMALL, Size::WIDE];
+    if !matches!(kind, "network" | "system") {
+        sizes.push(Size::LARGE);
+    }
+    Some(Allowed::List(sizes))
+}

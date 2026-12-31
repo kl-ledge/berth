@@ -74,17 +74,17 @@ The integration branch is `feat/widget-sizes`. The snapshot fixture changes in t
   - `external::built_in_sizes(kind: &str) -> Option<Allowed>`; `Manifest.sizes: Allowed`
   - `Core::allowed(&self, kind: &WidgetKind) -> Option<Allowed>` (`None`: not installed or in error)
   - `Placed.size: Size`, the size shown. `resolve` takes `allowed: &dyn Fn(&WidgetKind) -> Option<Allowed>` as its last parameter
-  - `TileView { id, kind, size, sizes, can_grow, resizable }`: `size` is the size shown, `sizes` what the pill and menu offer, `can_grow` those of `sizes` with room, `resizable: bool` whether the handle shows. `ExternalView.sizes` is `offered()`.
+  - `TileView { id, kind, size, sizes, can_grow, resizable }`: `size` is the size shown, `sizes` what the pill and menu offer, `can_grow` those of `sizes` with room, `resizable: bool` whether the handle shows. When `allowed` is `None` (not installed or in error): `sizes` and `can_grow` are `[size]`, `resizable` is `false`, as the menu shows today. `ExternalView.sizes` is `offered()`.
 
 - [ ] **Step 1: Write the failing tests.**
-  - `offered()`: a list by area then rows, the six smallest when longer; a range gives those it contains of 1×1, 2×1, 2×2, 1×4, 2×4, 4×2, in that order; a range containing none of them (3×3 to 5×5) gives its `min` and `max`.
+  - `offered()`: a list by area then rows, the six smallest when longer; a range gives those it contains of 1×1, 2×1, 2×2, 1×4, 2×4, 4×2, in that order; a range containing none of them (3×3 to 5×5) gives its `min` and `max`, once when they are equal.
   - `shown_as`: the stored size when allowed and no larger than the grid; else the allowed size of largest area (then most columns) within both the stored size and the grid; else `smallest()` if the grid holds it; else `None`. Examples: range 1×1–8×8, stored 4×4, grid 6×3 → 4×3; list 1×1, 2×2, stored 2×4 → 2×2; list 2×2, stored 1×1, grid 6×4 → 2×2; list 2×2, grid 1×4 → `None`.
   - manifest, with `"format": 2`: `["1x1","2x1","2x2","1x4"]` and `{ "min": "1x1", "max": "4x4" }` parse. The same without `format`, or with 1: `widget.json : ces tailles demandent « "format": 2 ».` `["small","1x1"]`, `[]`, `["9x1"]`, `min` larger than `max` in one dimension, a missing `min`: `widget.json : « sizes » n'est pas valide.` `["small","wide"]` parses with no `format`, 1 or 2. `"format": 3`: today's newer-version line.
   - `resolve`: tiles that fit where they are keep their cell; a 4×4 tile on a 6×3 grid is shown 4×3 at its cell and stored 4×4, and comes back to 4×4 on a larger grid; a tile whose size grew past its stored one (`smallest()` case) only takes a free place and never displaces a tile that fits. An unknown kind keeps its stored size, or is not shown when the grid is smaller.
-  - core: `resize` to a size not allowed is `Refusal::BadValue`; adding takes `smallest()`; duplicating a reduced tile copies the shown size; resizing it stores the choice; a widget whose manifest drops then gives back a size behaves as in Review Focus; `tile_frame` uses the shown size.
+  - core: `resize` to a size not allowed is `Refusal::BadValue`; adding takes `smallest()`; duplicating a reduced tile copies the shown size; resizing it stores the choice; dropping it uses `shown_as` for the target screen's grid and keeps the stored size, on the same screen and to a larger one; a widget whose manifest drops then gives back a size behaves as in Review Focus; `tile_frame` uses the shown size.
   - `built_in_sizes`: the fixture (`{ "<kind>": ["1x1", …] }`, written with `BERTH_BLESS=1` like `sky-labels.json`) equals the function for every one of `BUILT_IN_KINDS`: 1×1, 2×1, 2×2 for all, except `system` and `network`: 1×1, 2×1.
 - [ ] **Step 2: Run** `cargo test -p berth-core`. Expected: FAIL to compile.
-- [ ] **Step 3: Implement.** `resolve` keeps its three passes. The first pass also takes a reduced tile at its own cell, since it stays inside the cells it owns; a tile shown larger than stored waits for the second.
+- [ ] **Step 3: Implement.** `resolve` gets one more pass: first the tiles shown at their stored size at their cell, then the reduced ones at their cell, then today's last two. Stored cells may overlap, since a tile can be put on those of a tile not shown: a reduced tile must never take the place of an exact one (`resolve.rs`'s existing 2×1 grid test stays as it is).
 - [ ] **Step 4: Bless the snapshot fixture** with `BERTH_BLESS=1 cargo test -p berth-core --test snapshot_fixture`; read the diff: only sizes and the new tile fields. Then the three commands of task 1, step 4. Expected: PASS.
 - [ ] **Step 5: Commit** `feat: let a widget allow sizes in grid cells`.
 
@@ -105,6 +105,7 @@ The integration branch is `feat/widget-sizes`. The snapshot fixture changes in t
   - The size is the pointer's distance from the tile's top-left in pitches, rounded, each clamped from 1 to the lesser of 8 and the cells left to the grid's edge. A pointer above and left of the tile, or on another monitor, stays within these.
   - A size not allowed is `NotAllowed` even when the place is also taken; an allowed one over another tile is `NoRoom`; the tile's own size is `Ok`.
   - At 75, 100 and 150 % on a 125 % screen, `tile` equals `Grid::tile_rect` for the shown cell.
+  - `resize_in_place` to the size already shown stores nothing, for a reduced tile and for one parked on the primary screen: a plain click on the handle changes nothing.
   - `resize_in_place` keeps the cell shown and stores it with its monitor; on every refusal the settings are unchanged; a neighbour never moves.
   - Locking or removing the tile between the two calls refuses the second.
 - [ ] **Step 2: Run** `cargo test -p berth-core resize`. Expected: FAIL to compile.
@@ -115,7 +116,7 @@ The integration branch is `feat/widget-sizes`. The snapshot fixture changes in t
 ### Task 4: The views read the new sizes
 
 **Files:**
-- Modify: `packages/widgets/src/{snapshot,snapshotGuards,externalGuards,sizes,Tile,index}.ts(x)`, `apps/berth/src/lib/{ipc,manifests}.ts`, `apps/berth/src/views/pill/{SizePillWindow.tsx,pill.css}`, `views/menu/{SizeSegment.tsx,sizes.ts}`, `views/widget/{WidgetWindow,ExternalFrame,Unavailable}.tsx`, `views/settings/pages/Widgets.tsx`, with their tests
+- Modify: `packages/widgets/src/{snapshot,snapshotGuards,externalGuards,sizes,Tile,index}.ts(x)`, `apps/berth/src/lib/{ipc,manifests}.ts`, `apps/berth/src/views/pill/{SizePillWindow.tsx,pill.css}`, `views/menu/{SizeSegment.tsx,sizes.ts}`, `views/widget/{WidgetWindow,ExternalFrame,Unavailable}.tsx`, `views/settings/pages/Widgets.tsx`, with their tests; `tools/render/{shot,settings}.cjs`, whose fake snapshots take the new fields, with 1×4, 4×2 and 4×4 tiles in `shot.cjs`
 
 **Interfaces:**
 - Consumes: the `TileView` of task 2 on the wire: `{ id, kind, size, sizes, canGrow, resizable }`, sizes as `"2x1"`.
@@ -162,7 +163,7 @@ The integration branch is `feat/widget-sizes`. The snapshot fixture changes in t
 **Interfaces:**
 - Consumes: task 3.
 - Produces:
-  - `berth_shell::track_cursor(on_move: impl FnMut((i32, i32)) + Send + 'static, on_end: impl FnOnce(TrackEnd) + Send + 'static)`, `TrackEnd::{Released, Cancelled}`; Escape cancels; it shares `follow_cursor`'s single-drag guard
+  - `berth_shell::track_cursor(on_move: impl FnMut((i32, i32)) -> bool + Send + 'static, on_end: impl FnOnce(TrackEnd) + Send + 'static) -> bool`, `TrackEnd::{Released, Cancelled}`; it returns `false`, calling neither, when a drag already runs; `on_move` comes at every move and at least every 100 ms, and `false` from it cancels; Escape cancels; it shares `follow_cursor`'s single-drag guard
   - `FrameStyle.dashed: bool`: the stroke in dashes of 6 px and gaps of 4 px at 100 %, and no fill
   - the window `grip`, URL `index.html?view=grip&id=…&count=…`; event `berth://size-grip` `{ id, count }`
   - event `berth://resize-target`: `{ size: "2x4", fit: "ok" | "noRoom" | "notAllowed" }` during the gesture, `null` at its end
@@ -170,13 +171,14 @@ The integration branch is `feat/widget-sizes`. The snapshot fixture changes in t
 
 - [ ] **Step 1: Write the failing tests** (pure parts, like `pill/place.rs`):
   - `grip_rect(tile: Rect, dpi: f64)`: 30 × 30 logical pixels, 13 beyond the tile's right and bottom edges; at 100 %, tile (100, 100, 142, 150) gives (225, 233, 30, 30);
+  - `pill_rect(tile: Rect, card: CardSize, dpi: f64, grip: Option<Rect>, work: Rect)`: centred on the bottom edge as today; with a grip, moved left until it ends 4 logical pixels before it; kept inside `work`; if it then still touches the grip, it straddles the tile's top edge instead, by the same overhang. Tested with cards of 3 and 6 sizes on 1×1 and 2×1 tiles, in the first and a middle column, at 75, 100 and 150 %: it never touches the grip nor leaves `work`;
   - `label_rect(target: Rect, dpi: f64)`: 180 × 30 logical pixels, centred on the target;
   - a dashed frame has clear pixels inside and both painted and clear pixels along each edge;
   - `track_cursor` ignores a second gesture while one runs, and a button already up ends it at once;
   - the allow-list test names the three commands.
 - [ ] **Step 2: Run** `tools/win/berth-win cargo test -p berth -p berth-shell`. Expected: FAIL to compile.
-- [ ] **Step 3: Show the handle with the pill:** the same `Hover` drives both, and the pointer on either keeps both. It shows only when the tile is `resizable`, is dismissed, follows a glide and is forgotten exactly like the pill, and never takes the focus.
-- [ ] **Step 4: Run the gesture:** `widget_resize_grab` hides the pill, then each move asks `resize_target` and shows the existing preview frame on its `tile` (dashed unless `Ok`), with the `grip` window as the label centred on it. `Released` on `Ok` calls `resize_in_place` through `app::intent`, with `expect_moves`; everything else changes nothing. On every way out, the frame and the label go. The core's lock is never held while a window is moved.
+- [ ] **Step 3: Show the handle with the pill:** the same `Hover` drives both, and the pointer on either keeps both. It shows only when the tile is `resizable`, is dismissed, follows a glide and is forgotten exactly like the pill, and never takes the focus. It is not dressed with glass: only its circle and its label are seen. A gesture under way holds the hover like an open menu does, so that no other tile's pill or handle opens meanwhile.
+- [ ] **Step 4: Run the gesture:** `widget_resize_grab` hides the pill, then each `on_move` asks `resize_target` (`None`, as when the layout is locked or the tile gone, ends the gesture) and shows the existing preview frame on its `tile` (dashed unless `Ok`), with the `grip` window as the label centred on it. `Released` on `Ok` calls `resize_in_place` through `app::intent`, with `expect_moves`; everything else changes nothing. On every way out, the frame and the label go. The core's lock is never held while a window is moved.
 - [ ] **Step 5: Run** `tools/win/berth-win cargo test --workspace` and `tools/win/berth-win cargo clippy --workspace --all-targets -- -D warnings`. Expected: PASS. **Commit** `feat: resize a tile by its corner`.
 
 ### Task 7: The handle, on screen

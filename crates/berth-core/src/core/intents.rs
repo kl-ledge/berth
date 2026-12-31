@@ -1,7 +1,7 @@
 //! Intents that add, remove, resize and move tiles.
 
 use crate::layout::{
-    first_free, nearest_free, Cell, Instance, InstanceId, MonitorId, Size, WidgetKind,
+    first_free, nearest_free, shown_size, Cell, Instance, InstanceId, MonitorId, Size, WidgetKind,
 };
 use crate::settings::SurfacePart;
 
@@ -55,7 +55,7 @@ impl Core {
         Ok(self.push_instance(kind, size, monitor, cell))
     }
 
-    /// Adds a copy of a tile: same kind and size, at the first free cell of the screen
+    /// Adds a copy of a tile: same kind, the size it is shown at, at the first free cell of the screen
     /// the original is shown on. Allowed while locked.
     ///
     /// # Errors
@@ -69,8 +69,10 @@ impl Core {
             .iter()
             .find(|i| i.id == id)
             .ok_or(Refusal::UnknownInstance)?;
-        let (kind, size) = (original.kind.clone(), original.size);
         let (monitor, _) = self.shown(id).ok_or(Refusal::UnknownInstance)?;
+        let kind = original.kind.clone();
+        let size = shown_size(self.allowed(&kind), original.size, &self.grid(monitor))
+            .ok_or(Refusal::NoRoom)?;
         let monitor = monitor.id.clone();
         self.add_on(kind, size, &monitor)
     }
@@ -113,10 +115,14 @@ impl Core {
     ///
     /// # Errors
     ///
-    /// [`Refusal::Locked`], [`Refusal::UnknownInstance`], or
-    /// [`Refusal::NoRoom`] (nothing changes).
+    /// [`Refusal::Locked`], [`Refusal::UnknownInstance`], [`Refusal::BadValue`] for a
+    /// size the widget does not allow, or [`Refusal::NoRoom`] (nothing changes).
     pub fn resize(&mut self, id: InstanceId, size: Size) -> Result<(), Refusal> {
         self.check(id)?;
+        let kind = self.instance_mut(id).kind.clone();
+        if !self.allowed(&kind).is_some_and(|a| a.contains(size)) {
+            return Err(Refusal::BadValue);
+        }
         let monitor = self.shown(id).ok_or(Refusal::UnknownInstance)?.0.id.clone();
         let cell = self.room_for(id, size).ok_or(Refusal::NoRoom)?;
         let inst = self.instance_mut(id);
@@ -128,7 +134,7 @@ impl Core {
 
     /// Drops a tile with its top-left corner at `top_left` (physical pixels)
     /// on `monitor`, snapping to the nearest free cell. An unknown monitor
-    /// means the primary one.
+    /// means the primary one. The stored size stays.
     ///
     /// # Errors
     ///
@@ -141,9 +147,11 @@ impl Core {
         top_left: (i32, i32),
     ) -> Result<Cell, Refusal> {
         self.check(id)?;
-        let size = self.instance_mut(id).size;
+        let Instance { kind, size, .. } = self.instance_mut(id).clone();
         let target = self.monitor_or_primary(monitor);
         let grid = self.grid(target);
+        // As it will be shown on that screen, which may be larger or smaller than its own.
+        let size = shown_size(self.allowed(&kind), size, &grid).ok_or(Refusal::NoRoom)?;
         let wanted = grid.cell_at(top_left, size);
         let cell = nearest_free(&self.effective(), &target.id, &grid, wanted, size, Some(id))
             .ok_or(Refusal::NoRoom)?;
@@ -169,9 +177,9 @@ impl Core {
     ) -> Result<Cell, Refusal> {
         let grid = self.grid(self.monitor_or_primary(monitor));
         let origin = Cell { col: 0, row: 0 };
-        let tile = grid.tile_rect(origin, Size::Small);
+        let tile = grid.tile_rect(origin, Size::SMALL);
         let surface = self.settings.surface_of(SurfacePart::Widgets);
-        let window = grid.window_rect(origin, Size::Small, surface);
+        let window = grid.window_rect(origin, Size::SMALL, surface);
         let tile_top_left = (
             window_top_left.0 + tile.x - window.x,
             window_top_left.1 + tile.y - window.y,

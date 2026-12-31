@@ -36,6 +36,8 @@ mod refresh;
 #[cfg(test)]
 mod scale_tests;
 #[cfg(test)]
+mod size_tests;
+#[cfg(test)]
 mod tests;
 mod whats_new;
 #[cfg(test)]
@@ -53,8 +55,8 @@ use crate::bar::{
 };
 use crate::dock::{normalize, AppKey, DockEntry, RunningApp};
 use crate::layout::{
-    fits, grid_of, is_free, nearest_free, primary_of, resolve, Cell, Grid, Instance, InstanceId,
-    MonitorId, MonitorInfo, Placed, Rect, Size, WidgetKind,
+    fits, grid_of, is_free, nearest_free, primary_of, resolve, Allowed, Cell, Grid, Instance,
+    InstanceId, MonitorId, MonitorInfo, Placed, Rect, Size, WidgetKind,
 };
 use crate::media::MediaState;
 use crate::meters::NETWORK_KIND;
@@ -91,8 +93,6 @@ pub enum WidgetDataError {
     },
 }
 
-const SIZES: [Size; 3] = [Size::Small, Size::Wide, Size::Large];
-
 /// Why an intent was refused. Nothing changes when one is returned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
 #[serde(rename_all = "camelCase")]
@@ -124,8 +124,9 @@ pub enum Refusal {
     /// The pending UAC prompt is listed in the dock, not an app to pin or move.
     #[error("the elevation prompt is not an app")]
     ElevationPrompt,
-    /// No such setting on the installed widget, or a value it does not accept.
-    #[error("not a value of this setting")]
+    /// No such setting on the installed widget, a value it does not accept, or a tile
+    /// size it does not allow.
+    #[error("not a value this widget accepts")]
     BadValue,
 }
 
@@ -248,6 +249,7 @@ impl Core {
             self.settings.widget_pct,
             self.settings.surface_of(SurfacePart::Widgets),
             &self.dock_strips(),
+            &|kind| self.allowed(kind),
         )
     }
 
@@ -292,16 +294,7 @@ impl Core {
     /// Builds the snapshot the views render.
     pub fn snapshot(&self) -> Snapshot {
         let s = &self.settings;
-        let tiles = self
-            .placed()
-            .iter()
-            .map(|p| TileView {
-                id: p.instance.id,
-                kind: p.instance.kind.clone(),
-                size: p.instance.size,
-                can_grow: self.sizes_with_room(p.instance.id),
-            })
-            .collect();
+        let tiles = self.placed().iter().map(|p| self.tile_view(p)).collect();
         Snapshot {
             settings: SettingsView {
                 surface: s.surface(),
@@ -495,6 +488,7 @@ impl Core {
             .map(|p| Instance {
                 monitor: p.shown_on,
                 cell: p.cell,
+                size: p.size,
                 ..p.instance
             })
             .collect()
@@ -521,10 +515,22 @@ impl Core {
         nearest_free(&others, &monitor.id, &grid, cell, size, Some(id))
     }
 
-    fn sizes_with_room(&self, id: InstanceId) -> Vec<Size> {
-        SIZES
-            .into_iter()
-            .filter(|&s| self.room_for(id, s).is_some())
-            .collect()
+    /// A placed tile as the views need it. A widget that is not there offers the size it
+    /// is shown at, and no other.
+    fn tile_view(&self, placed: &Placed) -> TileView {
+        let id = placed.instance.id;
+        let allowed = self.allowed(&placed.instance.kind);
+        let sizes = allowed
+            .as_ref()
+            .map_or_else(|| vec![placed.size], Allowed::offered);
+        let has_room = |size: &Size| self.room_for(id, *size).is_some();
+        TileView {
+            id,
+            kind: placed.instance.kind.clone(),
+            size: placed.size,
+            can_grow: sizes.iter().copied().filter(has_room).collect(),
+            sizes,
+            resizable: !self.settings.locked && allowed.is_some_and(|a| !a.is_single()),
+        }
     }
 }

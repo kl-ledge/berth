@@ -5,8 +5,8 @@
 
 use serde_json::Value;
 
-use crate::external::{accept, effective, Manifest, Values};
-use crate::layout::{Size, WidgetKind};
+use crate::external::{accept, built_in_sizes, effective, Manifest, Values};
+use crate::layout::{Allowed, Size, WidgetKind};
 use crate::search::normalize;
 use crate::snapshot::ExternalView;
 
@@ -66,12 +66,16 @@ impl Core {
         self.settings.external.remove(kind.as_str());
     }
 
-    /// The smallest size a tile of `kind` can take: the smallest its manifest lists,
-    /// [`Size::Small`] for any other kind.
+    /// The sizes a tile of `kind` may take; `None` when the widget is not installed or its
+    /// folder is in error.
+    pub fn allowed(&self, kind: &WidgetKind) -> Option<Allowed> {
+        built_in_sizes(kind.as_str()).or_else(|| Some(self.manifest(kind)?.sizes.clone()))
+    }
+
+    /// The size of a new tile of `kind`: the smallest its widget allows, [`Size::SMALL`]
+    /// for a widget that is not there.
     pub fn smallest_size(&self, kind: &WidgetKind) -> Size {
-        self.manifest(kind)
-            .and_then(|m| super::SIZES.into_iter().find(|s| m.sizes.contains(s)))
-            .unwrap_or(Size::Small)
+        self.allowed(kind).map_or(Size::SMALL, |a| a.smallest())
     }
 
     /// The folder of widget `kind` as last read, good or in error; `None` when there is none.
@@ -103,7 +107,7 @@ impl Core {
                     version: m.version.clone(),
                     author: m.author.clone(),
                     icon: m.icon.clone(),
-                    sizes: m.sizes.clone(),
+                    sizes: m.sizes.offered(),
                     settings: m.settings.clone(),
                     values: effective(&m.settings, stored),
                     error: None,
