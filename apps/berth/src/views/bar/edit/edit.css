@@ -166,6 +166,13 @@
   user-select: none;
 }
 
+/* As in the bar, an installed widget gives way for Berth's own; the least shows its first icon,
+   20 px, and leaves its × in reach. */
+.berth-chip[data-external] {
+  flex: 0 100000 auto;
+  min-width: 42px;
+}
+
 .berth-chip-name {
   color: var(--at-ink2);
   white-space: nowrap;

@@ -144,6 +144,7 @@ export function BarChips({ snapshot, zoom }: { snapshot: Snapshot; zoom: number 
             key={kind}
             className="berth-chip"
             data-kind={kind}
+            data-external={externalIn(snapshot, kind) ? "" : undefined}
             data-leaving={isLeaving ? "" : undefined}
             data-born={born.includes(kind) && !isLeaving ? "" : undefined}
             data-dragging={dragging ? "" : undefined}

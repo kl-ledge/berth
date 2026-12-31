@@ -143,6 +143,11 @@ const LINES = {
   }),
   longer: shown({ icon: CLOCK, tone: "accent" }, text(LONG), text(LONG, "soft", { shrink: true }), { badge: "+12", tone: "accent" }),
   stopped: { kind: "stopped" },
+  mixed: shown(
+    { text: "Un titre", tone: "normal", strong: false, shrink: false },
+    ...Array(4).fill({ icon: CLOCK, tone: "soft" }),
+    ...Array(3).fill({ badge: "+12", tone: "accent" }),
+  ),
   signs: shown(...Array(4).fill({ icon: CLOCK, tone: "soft" }), ...Array(4).fill({ badge: "+12", tone: "accent" })),
 };
 const READINGS = {
@@ -167,7 +172,11 @@ const BAR_SHOTS = [
   })),
   ...Object.keys(LINES).map((line) => ({ name: `bar-line-${line}`, pct: 100, line })),
   // As a screen of 1920 px at 150 %: three long lines beside two of Berth's widgets.
-  ...["longer", "signs"].map((line) => ({ name: `bar-crowd-${line}`, pct: 100, line, crowd: true, width: 1280 })),
+  ...["longer", "signs", "mixed"].flatMap((line) => [
+    { name: `bar-crowd-${line}`, pct: 100, line, crowd: true, width: 1280 },
+    { name: `bar-tight-${line}`, pct: 100, line, crowd: true, width: 1100 },
+    { name: `bar-editor-crowd-${line}`, pct: 100, line, crowd: true, width: 1280, editing: true },
+  ]),
   { name: "bar-line-flash", pct: 100, line: "mockup", flash: true },
   { name: "bar-line-editor", pct: 100, line: "mockup", editing: true },
 ];
@@ -332,8 +341,32 @@ const fileOf = (shot) => path.join(outDir, `${shot.name}${pct ? `-${pct}` : ""}-
       await page.waitForTimeout(350);
     }
     if (shot.crowd) {
-      const rooms = await page.$$eval(".berth-bar-widget", (all) => all.map((el) => [el.clientWidth, el.firstElementChild.scrollWidth]));
-      console.log(`${shot.name}: room and need of each widget`, JSON.stringify(rooms));
+      // Each widget's width, and how much of what it shows is cut: a part in two, or a line of Berth's.
+      const rooms = await page.$$eval(".berth-bar-widget, .berth-chip", (all) => {
+        const zone = document.querySelector(".berth-bar-widgets").getBoundingClientRect();
+        return all.map((el) => {
+          const line = el.querySelector(".berth-line");
+          const box = el.getBoundingClientRect();
+          const frame = line?.getBoundingClientRect();
+          const parts = line ? [...line.children].map((part) => part.getBoundingClientRect()) : [];
+          const inRow = parts.filter((part) => part.top < frame.bottom - 0.5);
+          return {
+            width: Math.round(box.width),
+            out: Math.max(0, Math.round(box.right - zone.right)),
+            cut: line
+              ? inRow.filter((part) => part.right > frame.right + 0.5).length
+              : Math.max(
+                  0,
+                  Math.round(
+                    (el.classList.contains("berth-chip") ? el.firstElementChild : el).scrollWidth -
+                      (el.classList.contains("berth-chip") ? el.firstElementChild : el).clientWidth,
+                  ),
+                ),
+            ...(line && { parts: `${inRow.length}/${parts.length}` }),
+          };
+        });
+      });
+      console.log(shot.name, rooms.map((room) => JSON.stringify(room)).join(" "));
     } else if (shot.line?.startsWith("long")) {
       const cut = await page.$$eval(".berth-line > *", (parts) => parts.map((part) => part.scrollWidth - part.clientWidth));
       const wide = await page.$eval(".berth-line", (line) => line.getBoundingClientRect().width);

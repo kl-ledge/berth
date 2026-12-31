@@ -1,14 +1,17 @@
 /* Short of room, the installed widgets give way long before Berth's own, which cannot cut their
-   line with « … ». */
+   line with « … ». The least shows a first part of 20 px. */
 .bb.berth-bar-widget[data-external] {
   flex-shrink: 100000;
+  min-width: 36px;
 }
 
-/* One row, 360 px wide at most at 100 %. */
+/* One row, 360 px wide at most at 100 %. Each part is as high as the line: the last ones that do
+   not fit go whole to a second row, under the edge, and none is cut in two. */
 .berth-line {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: 6px;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 360px;
@@ -19,9 +22,6 @@
   color: var(--at-ink);
 }
 
-/* Short of room, the texts that may shrink give way first, then the other texts, then the
-   badges: each factor is so far above the next that the next loses less than a pixel's 64th,
-   the smallest length a browser keeps. A text is cut with « … », never a part in two. */
 .berth-line-text,
 .berth-line-badge {
   min-width: 0;
@@ -31,22 +31,16 @@
   unicode-bidi: isolate;
 }
 
+/* A text takes the room of « … », then grows into what the row has left: those that may shrink
+   come last, as the others grow so much faster. */
 .berth-line-text {
-  flex: 0 100000 auto;
-}
-
-/* Nothing gives way in a line without a text: the last parts that do not fit go to a second row,
-   which is under the edge, so that none is cut in two. */
-.berth-line:not(:has(.berth-line-text)) {
-  box-sizing: border-box;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  row-gap: 24px;
-  padding-block: 4px;
+  flex: 100000 1 1.2em;
+  max-width: max-content;
+  line-height: 24px;
 }
 
 .berth-line-text[data-shrink] {
-  flex-shrink: 10000000000;
+  flex-grow: 1;
 }
 
 .berth-line-text[data-strong] {
@@ -56,6 +50,8 @@
 .berth-line-icon {
   flex: none;
   display: flex;
+  align-items: center;
+  height: 24px;
 }
 
 .berth-line-icon svg {
@@ -71,6 +67,7 @@
   box-sizing: border-box;
   flex: 0 1 auto;
   min-width: 20px;
+  margin-block: 4px;
   padding: 0 6px;
   border-radius: 99px;
   background: color-mix(in srgb, var(--tone) 22%, transparent);
