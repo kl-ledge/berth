@@ -6,6 +6,7 @@ import { Group } from "../controls/Group";
 import { Swatches } from "../controls/Swatches";
 import { Page } from "../Page";
 import { send } from "./send";
+import { Transparency } from "./Transparency";
 
 const THEMES: readonly { theme: ThemeChoice; label: string }[] = [
   { theme: "auto", label: "Auto" },
@@ -21,7 +22,7 @@ const MOTIONS: readonly { motion: Motion; label: string }[] = [
 
 /**
  * The Appearance page: the theme of Berth's windows, the accent (five presets, Windows or a free
- * colour picked on the page) and the animations.
+ * colour picked on the page), the transparency of its parts and the animations.
  * @param props - `settings` of the snapshot, its resolved `accent` (to tell when it was adjusted), and
  * `systemAccent`, Windows' accent in both themes as the snapshot carries it whatever the choice
  * (`null` when Windows gave none), which the Windows swatch shows.
@@ -61,6 +62,11 @@ export function Appearance({ settings, accent, systemAccent }: { settings: Setti
           <ColorPicker value={settings.accentCustom} selected={settings.accent === "custom"} />
         </div>
       </Group>
+      <Transparency
+        setting={settings.transparency}
+        onMode={(mode) => send("set_transparency_mode", intents.setTransparencyMode(mode))}
+        onPct={(slider, pct) => send("set_transparency", intents.setTransparency(slider, pct))}
+      />
       <Group>
         <div className="berth-row berth-seg-row">
           <span>

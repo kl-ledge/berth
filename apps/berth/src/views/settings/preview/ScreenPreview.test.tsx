@@ -53,14 +53,15 @@ test.each([
   [{ topbar: false, widgets: true, dock: false }, 0, 4, 0],
   [{ topbar: true, widgets: true, dock: true }, 1, 4, 1],
 ])("the drawing marks the bare parts: %o", (bare, bars, tiles, docks) => {
-  const c = draw({ bare });
+  const pct = (on: boolean) => (on ? 100 : 95);
+  const c = draw({ worn: { topbar: pct(bare.topbar), widgets: pct(bare.widgets), dock: pct(bare.dock), windows: 100 } });
   expect(c.querySelectorAll(".berth-pv-bar[data-bare]")).toHaveLength(bars);
   expect(c.querySelectorAll(".berth-pv-tile[data-bare]")).toHaveLength(tiles);
   expect(c.querySelectorAll(".berth-pv-dock[data-bare]")).toHaveLength(docks);
 });
 
 test("each part is drawn at the transparency it wears", () => {
-  const c = draw({ glassPct: 60, bare: { topbar: false, widgets: true, dock: false } });
+  const c = draw({ worn: { topbar: 20, widgets: 100, dock: 0, windows: 60 } });
   const worn = (part: string) => [...new Set([...c.querySelectorAll<HTMLElement>(part)].map((e) => e.style.getPropertyValue("--t")))];
-  expect([".berth-pv-bar", ".berth-pv-tile", ".berth-pv-dock", ".berth-pv-win"].map(worn)).toEqual([["0.6"], ["1"], ["0.6"], ["0.6"]]);
+  expect([".berth-pv-bar", ".berth-pv-tile", ".berth-pv-dock", ".berth-pv-win"].map(worn)).toEqual([["0.2"], ["1"], ["0"], ["0.6"]]);
 });

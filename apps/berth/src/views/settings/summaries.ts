@@ -1,6 +1,7 @@
 import { barManifests } from "@berth/widgets";
 import type { SettingsPage } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
+import { transparencySummary } from "./pages/Transparency";
 
 const THEMES = { auto: "Auto", light: "Clair", dark: "Sombre" } as const;
 
@@ -24,7 +25,7 @@ export function partSummary(page: SettingsPage, snapshot: Snapshot): string {
   const s = snapshot.settings;
   switch (page) {
     case "appearance":
-      return `${THEMES[s.theme]} · ${s.glassPct === 0 ? "Opaque" : `Transparence ${s.glassPct} %`}`;
+      return `${THEMES[s.theme]} · ${transparencySummary(s.transparency)}`;
     case "topbar": {
       const n = shownBarKinds(s.barWidgets).length;
       return `${s.barPct} % · ${n === 0 ? "aucun widget" : n === 1 ? "1 widget" : `${n} widgets`}`;

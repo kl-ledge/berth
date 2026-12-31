@@ -81,8 +81,13 @@ const server = http.createServer((req, res) => {
 
 const SHOTS = [
   { name: "appearance", page: "appearance" },
-  { name: "appearance-bare-some", page: "appearance", bare: { topbar: false, widgets: true, dock: true } },
-  { name: "appearance-bare-all", page: "appearance", bare: { topbar: true, widgets: true, dock: true } },
+  { name: "appearance-together", page: "appearance", bottom: true, transparency: { mode: "together", all: 60 } },
+  {
+    name: "appearance-parts",
+    page: "appearance",
+    bottom: true,
+    transparency: { mode: "separate", topbar: 20, widgets: 100, dock: 40, windows: 100 },
+  },
   { name: "topbar", page: "topbar" },
   { name: "dock", page: "dock" },
   { name: "dock-apps-all", page: "dock", dock: { dockScreens: "all", dockApps: "all" } },
@@ -139,7 +144,12 @@ const snapshotWithout = (shot) => {
       widgets: { ...snapshot.widgets, mercedes: MERCEDES.charging },
     };
   if (shot.aircraft) return { ...snapshot, settings: { ...snapshot.settings, aircraft: shot.aircraft } };
-  if (shot.bare) return { ...snapshot, settings: { ...snapshot.settings, bare: shot.bare } };
+  if (shot.transparency) {
+    const transparency = { ...snapshot.settings.transparency, ...shot.transparency };
+    const { mode, all, ...parts } = transparency;
+    const worn = mode === "together" ? Object.fromEntries(Object.keys(parts).map((part) => [part, all])) : parts;
+    return { ...snapshot, settings: { ...snapshot.settings, transparency, worn } };
+  }
   if (shot.dock) return { ...snapshot, settings: { ...snapshot.settings, ...shot.dock } };
   if (shot.hotkey) return { ...snapshot, search: { ...snapshot.search, hotkey: shot.hotkey } };
   if (shot.update) return { ...snapshot, update: shot.update };
@@ -257,6 +267,7 @@ const snapshotWithout = (shot) => {
     });
     if (sideways.by > 0)
       throw new Error(`${shot.name}: the part list scrolls sideways by ${sideways.by} px (${sideways.wide.slice(0, 5).join(", ")})`);
+    if (shot.bottom) await page.locator(".berth-set-main").evaluate((pane) => pane.scrollTo(0, pane.scrollHeight));
     const file = path.join(outDir, `settings-${shot.name}-${theme}.png`);
     await page.screenshot({ path: file });
     console.log(file);

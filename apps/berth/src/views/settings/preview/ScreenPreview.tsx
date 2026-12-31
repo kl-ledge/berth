@@ -12,16 +12,6 @@ function box(r: Rect): CSSProperties {
   return { left: r.x, top: r.y, width: r.w, height: r.h };
 }
 
-/** What the bar, the widgets, the dock and Berth's windows each wear, in percent. */
-function wornBy({ bare, glassPct }: SettingsView) {
-  return {
-    topbar: bare.topbar ? 100 : glassPct,
-    widgets: bare.widgets ? 100 : glassPct,
-    dock: bare.dock ? 100 : glassPct,
-    windows: glassPct,
-  };
-}
-
 /** A part's transparency as `preview.css` reads it. */
 const fade = (pct: number) => ({ "--t": String(pct / 100) }) as CSSProperties;
 /** Marks a part with no background. */
@@ -36,7 +26,7 @@ const bare = (pct: number) => (pct === 100 ? "" : undefined);
 export function ScreenPreview(props: { settings: SettingsView; page: SettingsPage; onSelect: (page: SettingsPage) => void }) {
   const { settings, page, onSelect } = props;
   const g = previewGeometry(settings, shownBarKinds(settings.barWidgets));
-  const worn = wornBy(settings);
+  const { worn } = settings;
   const current = zoneOf(page);
   return (
     <div className="berth-pv" aria-hidden="true" style={{ width: PREVIEW.width, height: PREVIEW.height }}>
