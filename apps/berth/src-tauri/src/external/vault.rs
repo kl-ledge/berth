@@ -6,9 +6,10 @@
 //! Whether a widget may keep something is asked under the lock that erasing takes: once a
 //! widget lost its agreement and was erased, nothing late is written.
 //!
-//! Windows may still give the former secret, or list it, just after it took a change. No change
-//! waits for that, since the programs' thread makes some: what Windows took is remembered until
-//! it gives it back, and is what counts until then.
+//! Windows may still give the former secret just after it took a change, or lose the change
+//! when another program writes at the same time. No change waits for that, since the programs'
+//! thread makes some: what Windows took is remembered, is what counts, and is made again if
+//! needed, until [`Vault::check`] found it there a few times.
 //!
 //! Each sign-in has a number. The program's later secrets for that account come with it, so
 //! that one of a former sign-in never replaces, nor deletes, the secret of a newer one.
@@ -32,12 +33,43 @@ pub trait Store {
     fn delete(&self, target: &str) -> io::Result<()>;
     /// The targets that start with `prefix`.
     fn targets(&self, prefix: &str) -> io::Result<Vec<String>>;
-    /// Told when a change it took is not what it gives yet.
-    fn is_late(&self) {}
+    /// Told after each change it took: [`Vault::check`] is to be called a little later.
+    fn changed(&self) {}
 }
 
 /// What was last written under a name, with its user name; `None` once deleted.
 type Written = Option<(String, Secret)>;
+
+/// How many checks in a row must find a change there, and how many may not in all.
+const SEEN: u32 = 3;
+const TRIES: u32 = 10;
+
+/// A change that the store took and may still lose.
+struct Change {
+    target: String,
+    written: Written,
+    /// How many checks in a row found it there.
+    seen: u32,
+    /// How many did not.
+    tries: u32,
+}
+
+impl Change {
+    /// Whether it is what the store gives.
+    fn is(&self, given: Option<&(String, String)>) -> bool {
+        let written = self.written.as_ref().map(|(_, secret)| secret.expose());
+        written == given.map(|(_, secret)| secret.as_str())
+    }
+}
+
+/// The last changes.
+#[derive(Default)]
+struct Changes {
+    /// By target in lower case.
+    made: BTreeMap<String, Change>,
+    /// The widgets erased by some of them, listed as left until those are checked.
+    erased: BTreeSet<WidgetKind>,
+}
 
 /// What is there for one setting.
 #[derive(Clone)]
@@ -68,6 +100,26 @@ pub struct Told {
     pub numbers: BTreeMap<String, u64>,
 }
 
+/// What [`Vault::check`] found.
+#[derive(Default)]
+pub struct Checked {
+    /// How many changes were made again.
+    pub again: usize,
+    /// How many were given up: Windows never kept them.
+    pub lost: usize,
+    /// Whether there is something to check later.
+    pub more: bool,
+}
+
+/// The French line shown when Windows refuses to keep or to delete something.
+pub fn refusal(e: &io::Error) -> &'static str {
+    if e.kind() == io::ErrorKind::StorageFull {
+        "Le coffre de Windows est plein. Supprimez des entrées dans le Gestionnaire d’identifiants, puis réessayez."
+    } else {
+        "Windows n’a pas accepté cette modification. Réessayez."
+    }
+}
+
 /// See the module.
 pub struct Vault<S> {
     store: S,
@@ -77,9 +129,8 @@ pub struct Vault<S> {
     left: Left,
     /// Held for the whole of a change in the store.
     names: Mutex<Names>,
-    /// The changes that the store took and does not give back yet, by target in lower case.
     /// Only used with `names` held.
-    late: Mutex<BTreeMap<String, Written>>,
+    changes: Mutex<Changes>,
     /// The sign-ins under way, one for a widget at most, and the last number given. Never held
     /// while the store works: the main thread gives them up.
     signing: Mutex<(u64, BTreeMap<WidgetKind, Signing>)>,
@@ -103,7 +154,7 @@ impl<S: Store> Vault<S> {
             root,
             left,
             names: Mutex::default(),
-            late: Mutex::default(),
+            changes: Mutex::default(),
             signing: Mutex::default(),
         }
     }
@@ -117,33 +168,73 @@ impl<S: Store> Vault<S> {
         self.prefix(kind) + setting
     }
 
-    /// What was written under `target`, while the store does not give it back.
-    fn late(&self, target: &str) -> Option<Written> {
-        let key = target.to_lowercase();
-        let wanted = locked(&self.late).get(&key).cloned()?;
-        let read = self.store.read(target);
-        let secret = |one: &Written| one.as_ref().map(|(_, secret)| secret.expose().to_owned());
-        let is_there = read.is_ok_and(|read| read.map(|(_, given)| given) == secret(&wanted));
-        if is_there {
-            locked(&self.late).remove(&key);
-        }
-        (!is_there).then_some(wanted)
+    /// The store took this change of `target`: it counts until the last check.
+    fn took(&self, target: &str, written: Written) {
+        let change = Change {
+            target: target.to_owned(),
+            written,
+            seen: 0,
+            tries: 0,
+        };
+        let made = &mut locked(&self.changes).made;
+        made.insert(target.to_lowercase(), change);
+        self.store.changed();
     }
 
-    /// The store took this change of `target`.
-    fn took(&self, target: &str, written: Written) {
-        locked(&self.late).insert(target.to_lowercase(), written);
-        if self.late(target).is_some() {
-            self.store.is_late();
-        }
+    /// Looks whether the store still has the last changes, and makes again those it lost. To be
+    /// called a little after a change, and again as long as there is `more`. A later change of
+    /// the same name took the place of the former: a key typed since is never deleted.
+    pub fn check(&self) -> Checked {
+        let _names = locked(&self.names);
+        let mut changes = locked(&self.changes);
+        let Changes { made, erased } = &mut *changes;
+        let mut checked = Checked::default();
+        made.retain(|_, change| {
+            match self.store.read(&change.target) {
+                Ok(given) if change.is(given.as_ref()) => {
+                    change.seen += 1;
+                    return change.seen < SEEN;
+                }
+                Ok(_) if change.tries < TRIES => {
+                    let again = match &change.written {
+                        Some((user, secret)) => {
+                            self.store.write(&change.target, user, secret.expose())
+                        }
+                        None => self.store.delete(&change.target),
+                    };
+                    checked.again += usize::from(again.is_ok());
+                }
+                _ => {}
+            }
+            change.seen = 0;
+            change.tries += 1;
+            if change.tries <= TRIES {
+                return true;
+            }
+            checked.lost += 1;
+            // Still listed as left: the next start tries again.
+            erased.retain(|kind| !is_under(&change.target, &self.prefix(kind)));
+            false
+        });
+        erased.retain(|kind| {
+            let start = self.prefix(kind);
+            let waits = made.keys().any(|target| is_under(target, &start));
+            if !waits {
+                self.left.set(kind, false);
+            }
+            waits
+        });
+        checked.more = !made.is_empty();
+        checked
     }
 
     /// The user name and the secret under `target`.
     fn read(&self, target: &str) -> io::Result<Option<(String, String)>> {
-        match self.late(target) {
-            Some(written) => Ok(written.map(|(user, secret)| (user, secret.expose().to_owned()))),
-            None => self.store.read(target),
+        if let Some(change) = locked(&self.changes).made.get(&target.to_lowercase()) {
+            let written = change.written.as_ref();
+            return Ok(written.map(|(user, secret)| (user.clone(), secret.expose().to_owned())));
         }
+        self.store.read(target)
     }
 
     /// The targets that start with `start`.
@@ -151,10 +242,11 @@ impl<S: Store> Vault<S> {
         let mut targets = self.store.targets(start)?;
         // Checked again: other secrets of Berth's are beside these.
         targets.retain(|target| is_under(target, start));
-        for (target, written) in &*locked(&self.late) {
-            targets.retain(|one| written.is_some() || !one.eq_ignore_ascii_case(target));
+        for change in locked(&self.changes).made.values() {
+            let (target, written) = (&change.target, change.written.is_some());
+            targets.retain(|one| written || !one.eq_ignore_ascii_case(target));
             let listed = targets.iter().any(|one| one.eq_ignore_ascii_case(target));
-            if written.is_some() && !listed && is_under(target, start) {
+            if written && !listed && is_under(target, start) {
                 targets.push(target.clone());
             }
         }
@@ -461,7 +553,14 @@ impl<S: Store> Vault<S> {
         if let Some(known) = names.get_mut(kind) {
             known.retain(|setting, _| kept.contains(&setting.to_lowercase()));
         }
-        self.left.set(kind, result.is_err());
+        let mut changes = locked(&self.changes);
+        let waits = changes.made.keys().any(|one| is_under(one, &start));
+        if result.is_ok() && waits {
+            changes.erased.insert(kind.clone());
+        } else {
+            changes.erased.remove(kind);
+        }
+        self.left.set(kind, waits || result.is_err());
         result
     }
 

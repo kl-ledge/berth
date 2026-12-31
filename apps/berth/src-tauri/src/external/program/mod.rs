@@ -191,13 +191,19 @@ impl World for AppHandle {
 pub fn start(app: &AppHandle) {
     let (tell, told) = channel();
     let (used, to_delete) = channel();
+    let (change, changed) = channel();
     app.manage(Programs {
         tell: tell.clone(),
         data: Mutex::default(),
         live: Mutex::default(),
         page: Mutex::default(),
-        vault: Vault::new(Windows, widget_secrets(), Left::new(cache_dir(LEFT))),
+        vault: Vault::new(
+            Windows(change),
+            widget_secrets(),
+            Left::new(cache_dir(LEFT)),
+        ),
     });
+    secrets::check(app, changed);
     let machine = Machine::new(app.clone(), tell, used);
     thread::spawn(move || {
         // Listed before anything starts, so that no copy of this run is among them.

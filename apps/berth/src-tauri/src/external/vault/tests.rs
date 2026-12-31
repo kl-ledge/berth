@@ -349,6 +349,7 @@ fn what_windows_does_not_give_is_not_taken_for_absent() {
     let (vault, jeu) = (vault(), kind("jeu"));
     let both = ids(&["cle", "compte"]);
     vault.set(&jeu, "cle", &secret("s"), || true).unwrap();
+    settle(&vault);
     locked(&vault.store.refuses).push("jeu/cle");
     let one = vault.begin(&jeu, "compte").unwrap();
     vault
@@ -413,6 +414,7 @@ fn a_start_deletes_only_what_windows_refused_to_delete() {
     let vault = again(vault.store);
     let swept = vault.sweep(|_| false);
     assert!(swept.len() == 1 && swept[0].0 == jeu && swept[0].1.is_ok());
+    settle(&vault);
     assert_eq!(vault.store.names(), ["Berth/widget/autre/cle"]);
     assert!(again(vault.store).sweep(|_| false).is_empty(), "once");
 }
@@ -481,6 +483,7 @@ fn berth_killed_as_an_agreement_is_withdrawn_deletes_at_its_next_start() {
         listed,
         "before the settings are written without the agreement"
     );
+    settle(&vault);
     assert!(list().is_empty());
     vault.erase(&jeu, || ()).unwrap();
     assert!(list().is_empty(), "nothing was there");
@@ -537,8 +540,9 @@ fn a_program_is_told_the_new_key_even_while_windows_gives_the_former() {
     vault.load(&jeu, &ids(&[])).unwrap();
     assert!(vault.filled(&jeu).is_empty());
 
-    // Once Windows gave the new state, what it says is what counts.
+    // Once the checks found the new state there, what it says is what counts.
     vault.store.is_on_time();
+    settle(&vault);
     assert_eq!(given(&vault), None);
     vault.store.write("Berth/widget/jeu/cle", "", "c").unwrap();
     assert_eq!(given(&vault).as_deref(), Some("c"));
@@ -618,4 +622,95 @@ fn a_sign_in_can_be_given_up_while_windows_deletes() {
         free
     });
     assert!(free, "the main thread would wait");
+}
+
+/// All the checks, as long as there is something to check.
+fn settle(vault: &Vault<Memory>) -> Checked {
+    let mut all = Checked::default();
+    for _ in 0..100 {
+        let one = vault.check();
+        all.again += one.again;
+        all.lost += one.lost;
+        if !one.more {
+            return all;
+        }
+    }
+    panic!("it never ends");
+}
+
+const CLE: &str = "Berth/widget/jeu/cle";
+
+#[test]
+fn a_deleted_key_that_comes_back_is_deleted_again() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.set(&jeu, "cle", &secret("a"), || true).unwrap();
+    vault.remove(&jeu, "cle").unwrap();
+    assert!(vault.check().more, "Windows may still lose it");
+    vault.store.write(CLE, "", "a").unwrap();
+    let told = vault.secrets(&jeu, &ids(&["cle"])).unwrap();
+    assert!(told.secrets.is_empty());
+    let checked = settle(&vault);
+    assert_eq!((checked.again, checked.lost), (1, 0));
+    assert!(vault.store.names().is_empty());
+}
+
+#[test]
+fn a_late_check_never_deletes_a_key_typed_since() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.set(&jeu, "cle", &secret("a"), || true).unwrap();
+    vault.remove(&jeu, "cle").unwrap();
+    vault.check();
+    vault.set(&jeu, "cle", &secret("b"), || true).unwrap();
+    assert_eq!(settle(&vault).again, 0);
+    assert_eq!(vault.store.read(CLE).unwrap().unwrap().1, "b");
+
+    // Nor after the widget was removed, installed again and allowed.
+    vault.erase(&jeu, || ()).unwrap();
+    vault.admit(&jeu, || false, || ()).unwrap();
+    vault.set(&jeu, "cle", &secret("c"), || true).unwrap();
+    assert_eq!(settle(&vault).again, 0);
+    assert_eq!(vault.store.read(CLE).unwrap().unwrap().1, "c");
+}
+
+#[test]
+fn a_key_that_windows_loses_is_written_again() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.set(&jeu, "cle", &secret("a"), || true).unwrap();
+    settle(&vault);
+    vault.set(&jeu, "cle", &secret("b"), || true).unwrap();
+    vault.store.write(CLE, "", "a").unwrap();
+    assert_eq!(settle(&vault).again, 1);
+    assert_eq!(vault.store.read(CLE).unwrap().unwrap().1, "b");
+}
+
+#[test]
+fn a_change_that_windows_never_keeps_is_given_up() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.set(&jeu, "cle", &secret("a"), || true).unwrap();
+    settle(&vault);
+    vault.store.is_late();
+    vault.erase(&jeu, || ()).unwrap();
+    assert_eq!(settle(&vault).lost, 1);
+    assert_eq!(
+        vault.left.all(),
+        BTreeSet::from([jeu]),
+        "the next start tries again"
+    );
+}
+
+#[test]
+fn an_erased_widget_stays_listed_until_windows_kept_it() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.set(&jeu, "cle", &secret("a"), || true).unwrap();
+    vault.erase(&jeu, || ()).unwrap();
+    assert_eq!(vault.left.all(), BTreeSet::from([jeu]));
+    settle(&vault);
+    assert!(vault.left.all().is_empty());
+}
+
+#[test]
+fn a_full_credential_manager_is_said_to_be_full() {
+    let full = io::Error::from(io::ErrorKind::StorageFull);
+    assert!(refusal(&full).contains("plein"));
+    assert!(!refusal(&io::Error::other("x")).contains("plein"));
 }

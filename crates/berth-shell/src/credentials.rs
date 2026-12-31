@@ -4,16 +4,24 @@
 //! The secret goes in and out as a UTF-8 blob and is never logged here.
 //!
 //! Just after a write, Windows may still give the former credential, or none: measured on
-//! 2026-12-31, once in 384 runs of `round_trip` with six processes at a time. So [`write`]
-//! and [`delete`] return only once the change is read back, a second later at most: never on the
-//! main thread. [`write_as`] and [`delete_now`] do not wait: their caller sees to it.
+//! 2026-12-31, once in 384 runs of `round_trip` with six processes at a time. Worse, a deleted
+//! credential may come back after it was seen gone, when another process changes others at that
+//! moment: with two at a time, 30 runs of these tests, all green, left 5 credentials; with six,
+//! 24 runs left 10; with one, 25 runs left none. The cause is not known; a write may be lost the
+//! same way, which was not measured. No wait here covers that: whoever needs it looks again
+//! later, as the widgets' vault of the app does.
+//!
+//! [`write`] and [`delete`] return only once the change is read back, a second later at most:
+//! never on the main thread. [`write_as`] and [`delete_now`] do not wait: their caller sees to
+//! it.
+//!
 //! Source: <https://learn.microsoft.com/windows/win32/api/wincred/nf-wincred-credwritew>
 
 use std::io;
 use std::thread::sleep;
 
 use windows::core::{HSTRING, PWSTR};
-use windows::Win32::Foundation::ERROR_NOT_FOUND;
+use windows::Win32::Foundation::{ERROR_NOT_ENOUGH_MEMORY, ERROR_NOT_FOUND};
 use windows::Win32::Security::Credentials::{
     CredDeleteW, CredEnumerateW, CredFree, CredReadW, CredWriteW, CREDENTIALW,
     CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
@@ -137,7 +145,8 @@ pub fn write(target: &str, secret: &str) -> io::Result<()> {
 /// any earlier one. Does not wait: see the module.
 ///
 /// # Errors
-/// Fails when the Credential Manager refuses.
+/// Fails when the Credential Manager refuses, with [`io::ErrorKind::StorageFull`] when it is
+/// full.
 pub fn write_as(target: &str, user: &str, secret: &str) -> io::Result<()> {
     let name = HSTRING::from(user);
     store(target, PWSTR(name.as_ptr().cast_mut()), secret)
@@ -160,7 +169,14 @@ fn store(target: &str, user: PWSTR, secret: &str) -> io::Result<()> {
     // SAFETY: `credential` points to NUL-terminated names and a blob of the stated size, all of
     // which outlive the call; `CredWriteW` copies them and does not write to them, so the
     // `cast_mut` calls never lead to a mutation.
-    unsafe { CredWriteW(&credential, 0) }.map_err(io::Error::from)
+    unsafe { CredWriteW(&credential, 0) }.map_err(|error| {
+        // What a full Credential Manager answers: seen on 2026-12-31, with 427 credentials more.
+        if error.code() == ERROR_NOT_ENOUGH_MEMORY.to_hresult() {
+            io::Error::new(io::ErrorKind::StorageFull, error)
+        } else {
+            error.into()
+        }
+    })
 }
 
 /// Deletes the secret stored under `target`; deleting a missing one succeeds. May wait, see the
