@@ -134,10 +134,15 @@ pub struct TileView {
     pub id: InstanceId,
     /// Widget kind.
     pub kind: WidgetKind,
-    /// Current size.
+    /// The size shown, which may not be the stored one (a small screen, a size the widget
+    /// no longer allows).
     pub size: Size,
-    /// Every size the tile could take where it is shown, its own included.
+    /// The sizes the pill and the menu offer, in order.
+    pub sizes: Vec<Size>,
+    /// Those of `sizes` with room where the tile is shown.
     pub can_grow: Vec<Size>,
+    /// Whether the resize handle shows: several sizes, and the layout not locked.
+    pub resizable: bool,
 }
 
 /// What the views dress themselves with, resolved from the settings.
@@ -177,7 +182,7 @@ pub struct ExternalView {
     pub author: Option<String>,
     /// SVG path on a 24 × 24 box.
     pub icon: Option<String>,
-    /// Sizes the view supports; empty in error.
+    /// The sizes the pill and the menu offer; empty in error.
     pub sizes: Vec<Size>,
     /// Settings, in the order declared.
     pub settings: Vec<SettingSpec>,

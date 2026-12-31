@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use super::*;
 use crate::external::SettingKind;
-use crate::layout::Size;
+use crate::layout::{Allowed, Size};
 
 const FOLDER: &str = "compte-a-rebours";
 
@@ -53,7 +53,10 @@ fn the_countdown_manifest_parses() {
     assert_eq!(manifest.version.as_deref(), Some("1.0.0"));
     assert_eq!(manifest.author.as_deref(), Some("Camille"));
     assert_eq!(manifest.icon, None);
-    assert_eq!(manifest.sizes, [Size::SMALL, Size::WIDE, Size::LARGE]);
+    assert_eq!(
+        manifest.sizes,
+        Allowed::List(vec![Size::SMALL, Size::WIDE, Size::LARGE])
+    );
     let ids: Vec<_> = manifest.settings.iter().map(|s| s.id.as_str()).collect();
     assert_eq!(ids, ["titre", "date"]);
     assert_eq!(
@@ -113,6 +116,74 @@ fn an_empty_repeated_or_unknown_size_is_refused() {
     }
 }
 
+/// The countdown with these `sizes`, in this `format` when there is one.
+fn sized(format: Option<u64>, sizes: &Value) -> Result<Allowed, ManifestError> {
+    let mut manifest = countdown();
+    manifest["sizes"] = sizes.clone();
+    if let Some(format) = format {
+        manifest["format"] = json!(format);
+    }
+    parse(&manifest).map(|m| m.sizes)
+}
+
+#[test]
+fn sizes_in_cells_need_format_2() {
+    let size = |cols, rows| Size::new(cols, rows).unwrap();
+    for (sizes, allowed) in [
+        (
+            json!(["1x1", "2x1", "2x2", "1x4"]),
+            Allowed::List(vec![size(1, 1), size(2, 1), size(2, 2), size(1, 4)]),
+        ),
+        (
+            json!({ "min": "1x1", "max": "4x4" }),
+            Allowed::Range {
+                min: size(1, 1),
+                max: size(4, 4),
+            },
+        ),
+    ] {
+        assert_eq!(sized(Some(2), &sizes), Ok(allowed));
+        for format in [None, Some(1)] {
+            assert_eq!(
+                sized(format, &sizes).expect_err("an error").to_string(),
+                "widget.json : ces tailles demandent « \"format\": 2 »."
+            );
+        }
+    }
+}
+
+#[test]
+fn the_old_size_names_need_no_format() {
+    for format in [None, Some(1), Some(2)] {
+        assert_eq!(
+            sized(format, &json!(["small", "wide"])),
+            Ok(Allowed::List(vec![Size::SMALL, Size::WIDE])),
+            "{format:?}"
+        );
+    }
+}
+
+#[test]
+fn bad_sizes_in_cells_are_refused() {
+    for bad in [
+        json!(["small", "1x1"]),
+        json!([]),
+        json!(["9x1"]),
+        json!({ "min": "2x1", "max": "1x4" }),
+        json!({ "min": "1x4", "max": "4x2" }),
+        json!({ "max": "4x4" }),
+        json!({ "min": "1x1" }),
+        json!({ "min": "1x1", "max": 4 }),
+        json!("1x1"),
+    ] {
+        assert_eq!(
+            sized(Some(2), &bad),
+            Err(ManifestError::Invalid("sizes")),
+            "{bad}"
+        );
+    }
+}
+
 #[test]
 fn the_id_has_the_shape_of_a_kind() {
     assert_eq!(
@@ -140,8 +211,9 @@ fn a_built_in_kind_is_refused() {
 #[test]
 fn a_newer_format_is_refused() {
     assert!(with("format", json!(1)).is_ok());
+    assert!(with("format", json!(2)).is_ok());
     assert_eq!(
-        line(with("format", json!(2))),
+        line(with("format", json!(3))),
         "Ce widget demande une version plus récente de Berth."
     );
     assert_eq!(
@@ -195,7 +267,7 @@ fn exactly_64_kib_is_read() {
 
 #[test]
 fn errors_follow_a_fixed_precedence() {
-    let mut manifest = json!({ "format": 2, "program": "a.exe", "id": 1 });
+    let mut manifest = json!({ "format": 3, "program": "a.exe", "id": 1 });
     assert_eq!(
         line(parse(&manifest)),
         "Ce widget demande une version plus récente de Berth."
