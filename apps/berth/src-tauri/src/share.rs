@@ -4,8 +4,8 @@
 //! WebView2 gives windows one renderer when a page of theirs opened the others. So a hidden
 //! page is made first; [`builder`] makes an empty window in its environment, and once Tauri
 //! knows it the hidden page asks for a new window, which WebView2 is told is that one. A
-//! ticket in the address says which ([`tickets`]). The heavy windows, seldom open, keep a
-//! renderer of their own ([`builder_apart`]): it goes with them.
+//! ticket in the address says which ([`tickets`]). The heavy windows, seldom open, and
+//! those that frame an installed widget keep a renderer of their own ([`builder_apart`]).
 //!
 //! What happens when a renderer ends or freezes is in [`repair`]. Everything here is on the
 //! main thread.
@@ -270,7 +270,9 @@ pub fn builder<'a>(app: &'a AppHandle, label: impl Into<String>, url: WebviewUrl
     builder_apart(app, label, blank).with_environment(environment)
 }
 
-/// A window with a renderer of its own, for a page that is heavy and seldom open.
+/// A window with a renderer of its own: for a page that is heavy and seldom open, and for every
+/// page that frames an installed widget. In a window given to the hidden page, WebView2 does not
+/// ask Berth for the files of a frame of another site: it looks for them on the network.
 pub fn builder_apart<'a>(
     app: &'a AppHandle,
     label: impl Into<String>,

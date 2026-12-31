@@ -10,6 +10,7 @@ Each window of Berth had its own renderer process: 14 of them for eight tiles on
 
 - WebView2 gives one renderer to the pages that a page opened. A hidden page, `host.html`, is made first. `share::builder` makes a window empty, in that page's environment; the page then calls `window.open`, and Berth names that window in `NewWindowRequested`. A ticket in the address, used once, says which. The new page forgets who opened it.
 - `apps/berth/src-tauri/src/share.rs` is the only place that makes a window (a test reads the sources). The settings, the gallery and « Quoi de neuf » are heavy and seldom open: `share::builder_apart` keeps their own renderer, which goes with them.
+- A window that frames an installed widget (its tile, the hidden page of its line in the bar) is made apart too. In a window opened by another page, WebView2 no longer asks Berth for the files of a frame of another site, and looks for them on the network; adding the filter again changed nothing. The small engine (ADR to come) does away with these frames.
 - Permissions do not change: a capability names a window, not a process.
 - One failure now takes every light window. `berth_core::renderer` decides the repair:
   - the renderer ended: the hidden page, then the others, are loaded again in their windows, which stay in place;

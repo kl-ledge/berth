@@ -68,7 +68,7 @@ pub fn follow(app: &AppHandle) {
 fn create(app: &AppHandle, number: u32) -> tauri::Result<()> {
     let owner = crate::bar::owner(app)?;
     let url = WebviewUrl::App("index.html?view=bar-host".into());
-    let window = crate::share::builder(app, LABEL, url)
+    let window = crate::share::builder_apart(app, LABEL, url)
         .title("Berth")
         .owner(&owner)?
         .decorations(false)

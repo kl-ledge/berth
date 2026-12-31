@@ -137,12 +137,12 @@ Le 2026-12-31, même PC, vraie version, build de debug, deux écrans, 8 tuiles, 
 | | Résultat |
 | --- | --- |
 | M3 | tenu : 412 Mo à 60 s, contre 789 pour le cas A du prototype |
-| M4 | **non prouvé** : 3,0 à 3,5 s en partagé, 3,1 s en séparé, un seul passage séparé. L'écart est plus petit que le bruit |
+| M4 | à la limite : 2,7 s en partagé contre 2,4 à 2,5 s en séparé, trois passages alternés ; soit 0,2 à 0,3 s de plus, 8 à 12 % pour 10 visés |
 | M5 | tenu sur 20 s, et non 5 minutes : 3,9 % d'un cœur en partagé, 5,4 % en séparé |
 | M6 | **non mesuré** sur 2 h. À 5 minutes, la mémoire est à 9 % de plus qu'à 1 minute |
-| V2 | tenu pour les tuiles, la barre, le dock, la recherche, le centre de contrôle, le menu d'une tuile et les Réglages. Non vus : la galerie, « Quoi de neuf », l'aperçu du dock |
+| V2 | tenu pour les tuiles, la barre, le dock, la recherche, le centre de contrôle, le menu d'une tuile, les Réglages, la galerie et « Quoi de neuf ». L'aperçu du dock n'a pas pu être ouvert sans piloter la souris |
 | S7 | tenu : moteur tué, tout est redessiné en 0,6 à 0,8 s |
-| S8 | **non refait** sur cette version |
+| S8 | tenu : Berth tué, aucun de ses 11 processus ne reste, la barre de Windows revient |
 
 | Panne | Retour |
 | --- | --- |
@@ -154,4 +154,4 @@ Le 2026-12-31, même PC, vraie version, build de debug, deux écrans, 8 tuiles, 
 | WebView2 refuse le partage | 12,2 s après le lancement, une fenêtre = un moteur |
 | Navigateur qui s'arrête sans fin | Berth quitte et rend la barre de Windows |
 
-Les contrôles `share-*` et `blocked-opener` de l'essai GitHub sont écrits et n'ont pas encore tourné.
+**Les widgets importés ne partagent pas.** L'essai GitHub l'a montré, pas ceux du PC, où il n'y en avait aucun : dans une fenêtre partagée, leur vue ne se charge pas. Leurs tuiles et la page cachée de leur ligne dans la barre gardent donc leur moteur. Un widget importé coûte autant qu'en 0.29.0, jusqu'au petit moteur.

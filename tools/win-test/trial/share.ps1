@@ -27,7 +27,7 @@ function Comes-Back([scriptblock]$harm, $line, $within) {
 function Phase-Share {
   Install-Widget calm; Write-Settings $shared; Start-Berth $true; Await-Tiles $shared
   $count = (Renderers).Count
-  Check 'share-one' ($count -eq 2) "$count renderers: Berth's pages and the calm widget"
+  Check 'share-one' ($count -eq 3) "$count renderers: Berth's pages, the calm widget's tile and its view"
 
   $end = { Stop-Process -Id (Shared-Renderer).ProcessId -Force }
   $back = Comes-Back $end 'windows: \d+ brought back' 10; Shot '9-share-back'
