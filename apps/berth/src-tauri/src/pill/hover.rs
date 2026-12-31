@@ -121,6 +121,9 @@ impl Hover {
                     return Act::Nothing;
                 }
                 self.shown = Some(id);
+                // The pointer is on the tile. The handle's window, once a gesture's label,
+                // may never have said that it left.
+                self.on_grip = false;
                 Act::Show(id)
             }
             _ => Act::Nothing,
@@ -211,6 +214,16 @@ mod tests {
         let mut h = shown_on_one();
         h.grip(true, 0);
         h.dismiss();
+        h.tile(ONE, true, 1000);
+        assert_eq!(h.tick(1300, false), Act::Show(ONE));
+        h.tile(ONE, false, 2000);
+        assert_eq!(h.tick(2250, false), Act::Hide);
+    }
+
+    #[test]
+    fn an_opening_forgets_a_pointer_the_handle_never_said_had_left() {
+        let mut h = Hover::default();
+        h.grip(true, 0);
         h.tile(ONE, true, 1000);
         assert_eq!(h.tick(1300, false), Act::Show(ONE));
         h.tile(ONE, false, 2000);
