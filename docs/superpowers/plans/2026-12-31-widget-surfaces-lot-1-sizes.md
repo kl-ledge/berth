@@ -74,7 +74,7 @@ The integration branch is `feat/widget-sizes`. The snapshot fixture changes in t
   - `external::built_in_sizes(kind: &str) -> Option<Allowed>`; `Manifest.sizes: Allowed`
   - `Core::allowed(&self, kind: &WidgetKind) -> Option<Allowed>` (`None`: not installed or in error)
   - `Placed.size: Size`, the size shown. `resolve` takes `allowed: &dyn Fn(&WidgetKind) -> Option<Allowed>` as its last parameter
-  - `TileView { id, kind, size, sizes, can_grow, resizable }`: `size` is the size shown, `sizes` what the pill and menu offer, `can_grow` those of `sizes` with room, `resizable: bool` whether the handle shows. `ExternalView.sizes` is `offered()`.
+  - `TileView { id, kind, size, sizes, can_grow, resizable }`: `size` is the size shown, `sizes` what the pill and menu offer, `can_grow` those of `sizes` with room, `resizable: bool` whether the handle shows. When `allowed` is `None` (not installed or in error): `sizes` and `can_grow` are `[size]`, `resizable` is `false`, as the menu shows today. `ExternalView.sizes` is `offered()`.
 
 - [ ] **Step 1: Write the failing tests.**
   - `offered()`: a list by area then rows, the six smallest when longer; a range gives those it contains of 1×1, 2×1, 2×2, 1×4, 2×4, 4×2, in that order; a range containing none of them (3×3 to 5×5) gives its `min` and `max`.
