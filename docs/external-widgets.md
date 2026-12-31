@@ -400,6 +400,8 @@ Avec `"format": 4` et un `program`, deux autres types de réglage, sans `"menu"`
 
 Une clé absente ou un compte non connecté n’est pas dans `secrets`. Votre vue ne reçoit jamais un secret : ne le mettez ni dans `data`, ni dans une réponse.
 
+Si Windows refuse de rendre les secrets au démarrage, `start` arrive sans eux ; une ligne `settings` les apporte plus tard, dès que Windows accepte. Un programme sans secret attend donc, sans erreur.
+
 **La connexion.** Au bouton « Se connecter », le programme reçoit ce que la personne a tapé, une seule fois :
 
 ```
@@ -418,6 +420,8 @@ Il se connecte au service, puis répond avec le même `id`, en 60 secondes au pl
 - `error` : une phrase en français, montrée sous le formulaire. N’y répétez pas ce qui a été tapé.
 
 La réponse ne compte que si la page du widget est encore ouverte. Une seule connexion à la fois.
+
+Après une connexion, une ligne `settings` donne les secrets que Berth garde. Suivez toujours les derniers `secrets` reçus, pas votre propre réponse : si elle n’a pas compté, ce sont ceux d’avant.
 
 **Le renouvellement.** Si le service donne un nouveau jeton, ou refuse l’ancien :
 
