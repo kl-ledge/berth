@@ -5,8 +5,9 @@ import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
 import { useRootAccent } from "../../lib/accent";
 import { POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
-import { useGlass } from "../../lib/useGlass";
+import { useGlassAnswer } from "../../lib/useGlass";
 import { useSnapshot } from "../../lib/useSnapshot";
+import { useWindowReady } from "../../lib/useWindowReady";
 import { externalSection, parseSettingsJump, resolvePage, useTargetHighlight } from "./jump";
 import { PageView } from "./PageView";
 import { PartList } from "./PartList";
@@ -55,7 +56,7 @@ export function SettingsWindow({
   useRootGlass(snapshot?.settings.glassPct);
   useRootMotion(snapshot?.settings.motion);
   const maximized = useMaximized();
-  const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
+  const glass = useGlassAnswer(POPUP_GLASS_EVENT, intents.popupGlass);
   // A widget's own page id is a section of Widgets: it shows that page and scrolls to the section.
   // `install` counts the jumps in a row that asked to install a widget: each asks for a file, and coming back to the page does not.
   const [place, setPlace] = useState<Place>(() => ({ ...resolvePage(initial, target), install: target === "install" ? 1 : 0 }));
@@ -96,6 +97,7 @@ export function SettingsWindow({
     setPlace({ page: "widgets", section: externalSection(widget), install: 0 });
   };
 
+  const [listening, setListening] = useState(false);
   useEffect(() => {
     const unlisten = listen<unknown>(SETTINGS_PAGE_EVENT, (event) => {
       const jump = parseSettingsJump(event.payload);
@@ -107,8 +109,10 @@ export function SettingsWindow({
       if (jump.highlight) light();
       else clear();
     });
+    void unlisten.then(() => setListening(true));
     return () => void unlisten.then((stop) => stop());
   }, [light, clear]);
+  useWindowReady(snapshot !== null && glass !== null, listening);
 
   return (
     <div className="berth-settings" data-glass={glass ? "on" : undefined} data-maximized={maximized ? "on" : undefined}>

@@ -13,9 +13,11 @@ vi.mock("@tauri-apps/api/core", async () => {
 vi.mock("@tauri-apps/api/event", () => ({
   listen: (name: string, h: Handler) => {
     handlers.set(name, h);
-    return Promise.resolve(() => undefined);
+    return listening.then(() => () => undefined);
   },
 }));
+/** Settles when Tauri has the page listener in place; a test may hold it back. */
+let listening: Promise<void> = Promise.resolve();
 
 /** The settings window's own event listeners (its glass report), by event name. */
 const windowEvents = new Map<string, Handler>();
@@ -542,4 +544,45 @@ test("a new window asked to install does the same", async () => {
   invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? snapshot : { state: "cancelled" }));
   render(<SettingsWindow page="widgets" target="install" />);
   await waitFor(() => expect(callsTo("external_pick")).toHaveLength(1));
+});
+
+/** Answers the commands named in `answers`, `get_snapshot` with the fixture unless it is named, and the others with nothing. */
+function answer(answers: Record<string, Promise<unknown>>) {
+  invoke.mockImplementation((name: string) => answers[name] ?? Promise.resolve(name === "get_snapshot" ? snapshot : undefined));
+}
+const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 0))));
+
+test.each([
+  ["the snapshot", "get_snapshot", snapshot],
+  ["the answer about the glass", "popup_glass", true],
+])("the window is not ready before %s", async (_, command, value) => {
+  let give: (value: unknown) => void = () => {};
+  answer({ [command]: new Promise((done) => (give = done)) });
+  render(<SettingsWindow page="appearance" />);
+  await settle();
+  expect(callsTo("window_ready")).toHaveLength(0);
+  give(value);
+  await settle();
+  expect(callsTo("window_ready")).toHaveLength(1);
+});
+
+test("the window is not ready before it listens to the page asked for", async () => {
+  let ready = () => {};
+  listening = new Promise((done) => (ready = done));
+  answer({});
+  render(<SettingsWindow page="appearance" />);
+  await settle();
+  expect(callsTo("window_ready")).toHaveLength(0);
+  ready();
+  await settle();
+  expect(callsTo("window_ready")).toHaveLength(1);
+  listening = Promise.resolve();
+});
+
+test("a failed question about the glass does not hold the window back", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  answer({ popup_glass: Promise.reject(new Error("no answer")) });
+  render(<SettingsWindow page="appearance" />);
+  await settle();
+  expect(callsTo("window_ready")).toHaveLength(1);
 });

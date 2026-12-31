@@ -4,8 +4,9 @@ import { intents } from "../../lib/ipc";
 import { motionLevel, useRootMotion } from "../../lib/motion";
 import { POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useRootTheme } from "../../lib/theme";
-import { useGlass } from "../../lib/useGlass";
+import { useGlassAnswer } from "../../lib/useGlass";
 import { useSnapshot } from "../../lib/useSnapshot";
+import { useWindowReady } from "../../lib/useWindowReady";
 import { Logo } from "../settings/Logo";
 import { loadNotes, type Notes } from "./notes";
 import "./whatsNew.css";
@@ -126,7 +127,7 @@ export function WhatsNewWindow({ installed, versions, video }: { installed: stri
   useRootAccent(snapshot?.appearance.accent);
   useRootGlass(snapshot?.settings.glassPct);
   useRootMotion(snapshot?.settings.motion);
-  const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
+  const glass = useGlassAnswer(POPUP_GLASS_EVENT, intents.popupGlass);
   // Read after `useRootMotion` has written the snapshot's level, so the video never starts once by mistake.
   const [autoplay, setAutoplay] = useState<boolean | null>(null);
   const motion = snapshot?.settings.motion;
@@ -140,13 +141,21 @@ export function WhatsNewWindow({ installed, versions, video }: { installed: stri
   useEffect(() => {
     let live = true;
     const wanted = [...new Set(video ? [...versions, video] : versions)];
-    void Promise.all(wanted.map(async (version) => [version, await loadNotes(version)] as const)).then((loaded) => {
-      if (live) setNotes(new Map(loaded));
-    });
+    void Promise.all(wanted.map(async (version) => [version, await loadNotes(version)] as const)).then(
+      (loaded) => {
+        if (live) setNotes(new Map(loaded));
+      },
+      (error: unknown) => {
+        console.error("whats-new: the notes did not load", error);
+        if (live) setNotes(new Map());
+      },
+    );
     return () => {
       live = false;
     };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- `key` stands for `versions` and `video`
+  // It listens to nothing Rust has to wait for: its address says what it shows.
+  useWindowReady(ready && glass !== null && notes !== null, true);
 
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => card.current?.focus(), []);
