@@ -1,0 +1,97 @@
+# Protocole : un moteur plus léger pour Berth et ses widgets
+
+Date : 2026-12-31. Écrit avant les mesures sous Windows, pour que les seuils ne suivent pas les résultats. Il sert deux fois : au prototype (branche `spike/light-engine`, jetable), puis à la vraie version.
+
+## Ce qu'on veut décider
+
+1. **Le petit moteur** : la vue d'un widget importé tourne dans QuickJS, dans un processus commun, et rend du HTML que Berth filtre et dessine. Remplace-t-il le cadre WebView2 ?
+2. **Le partage** : les fenêtres de Berth utilisent un seul moteur de rendu, par la voie officielle (`NewWindowRequested`).
+
+Chacun est jugé seul. L'un peut être retenu sans l'autre.
+
+## Comment mesurer
+
+- La même version de Berth pour tous les cas, une copie des réglages de l'utilisateur, les mêmes écrans. Le Berth installé est fermé, puis rouvert. La copie n'a pas de compte Mercedes.
+- 50 s après le démarrage, mémoire privée de `berth.exe` et de tous ses descendants. Prototype : une fois par cas. Vraie version : trois fois, en alternant les cas ; on garde la médiane.
+- Une image de chaque fenêtre de Berth, prise dans la fenêtre elle-même, jamais tout l'écran.
+
+| Cas | Fenêtres | Widgets importés |
+| --- | --- | --- |
+| A | comme aujourd'hui | aucun |
+| B | comme aujourd'hui | 3, en cadres |
+| C | comme aujourd'hui | 3, petit moteur |
+| D | partagées, option de Chromium (repère, non retenue : déconseillée par Microsoft) | aucun |
+| E | partagées, voie officielle | aucun |
+| F | partagées, voie officielle | 3, petit moteur |
+| G | partagées, voie officielle | 10, petit moteur |
+
+## Seuils
+
+| | Retenu si | Prototype | Version finale |
+| --- | --- | --- | --- |
+| M1 | le petit moteur : son processus prend 10 Mo au plus pour 10 widgets | oui | oui |
+| M2 | un widget importé de plus coûte 10 Mo au plus, sa tuile comprise (F → G, divisé par 7) | oui | oui |
+| M3 | le partage : E fait gagner au moins 300 Mo sur A | oui | oui |
+| M4 | le temps entre le lancement et la dernière tuile dessinée n'augmente pas de plus de 10 % | | oui |
+| M5 | au repos pendant 5 minutes, pas plus de processeur qu'avant | | oui |
+| M6 | après 2 h, la mémoire n'a pas monté de plus de 10 % | | oui |
+
+## Ce qui doit marcher
+
+| | Essai | Prototype | Version finale |
+| --- | --- | --- | --- |
+| V1 | Avions, dessiné par le petit moteur, ressemble à l'actuel en 1×1 et en 2×2 | oui | les cinq widgets, toutes tailles, clair et sombre, 0 / 60 / 100 % de transparence |
+| V2 | toutes les fenêtres s'affichent en mode partagé : tuiles, barre, dock | oui | aussi menus, panneaux, recherche, Réglages, galerie, aperçu du dock, sur les deux écrans |
+| V3 | un clic sur un bouton de widget arrive au programme ; appuyer ailleurs déplace la tuile | | oui |
+| V4 | la barre du haut utilise le même moteur, sans fenêtre invisible | | oui |
+| V5 | nombres et dates en français (QuickJS n'a pas `Intl` : Berth fournit ces fonctions) | | oui |
+
+## Ce qui doit résister
+
+| | Essai | Prototype | Version finale |
+| --- | --- | --- | --- |
+| S1 | un widget en boucle sans fin est arrêté, les autres tuiles continuent | oui | oui |
+| S2 | un widget qui remplit la mémoire est arrêté à 32 Mo, les autres continuent | sous Linux | oui |
+| S3 | HTML hostile (scripts, `onload`, images et styles venus d'Internet, `foreignObject`, liens, formulaires) : rien ne s'exécute, rien ne part sur le réseau | 14 cas, Chromium sous Linux | banc hostile sur GitHub, avec des centaines de cas de mutation |
+| S4 | un widget ne lit ni ne couvre ce qui est hors de sa tuile (sélecteurs, `position: fixed`, animations) | | oui |
+| S5 | aucune commande de Berth n'est appelable depuis un widget | | oui |
+| S6 | le petit moteur tué : il est relancé, les tuiles reviennent seules | | oui |
+| S7 | le moteur de rendu partagé tué : toutes les fenêtres reviennent seules en moins de 5 s | constaté, pas corrigé | oui |
+| S8 | Berth tué : aucun processus ne reste, la barre de Windows revient | oui | oui |
+
+## Décision
+
+- M1, M2, V1, S1 tenus : on écrit la conception du petit moteur, format 6 des widgets, à valider avant de construire.
+- M3, V2 tenus : on conçoit aussi le partage. S7 est alors une condition pour publier : une panne ne doit pas laisser un bureau vide.
+- Un seuil manqué : on le dit avec le chiffre, et on ne retient pas cette partie telle quelle.
+
+## Résultats du prototype
+
+Le 2026-12-31, build de debug, un passage par cas, deux écrans, 8 tuiles. Le processeur du PC était déjà chargé (95 à 99 % dans la tuile Système) : les durées ne valent pas.
+
+| Cas | Total | Moteurs de rendu | GPU | Petit moteur |
+| --- | --- | --- | --- | --- |
+| A aujourd'hui | 789 Mo | 14 = 498 Mo | 171 | |
+| B + 3 cadres | 988 Mo | 20 = 674 Mo | 181 | |
+| C + 3 légers | 924 Mo | 17 = 608 Mo | 186 | 2,8 |
+| D option Chromium | 428 Mo | 1 = 148 Mo | 160 | |
+| E partage | 456 Mo | 1 = 150 Mo | 181 | |
+| F partage + 3 légers | 501 Mo | 1 = 182 Mo | 183 | 2,8 |
+| G partage + 10 légers | 593 Mo | 1 = 245 Mo | 198 | 3,9 |
+
+La version 0.29.0 installée, relancée depuis peu, prend 757 Mo : le cas A la représente bien. Elle prenait 1 270 Mo après des heures d'usage. La cause de cette montée n'est pas connue (M6 est à mesurer).
+
+| | Résultat |
+| --- | --- |
+| M1 | tenu : 3,9 Mo pour 10 widgets et Avions |
+| M2 | **manqué** : 13 Mo par tuile ((593 − 501) / 7), pour 10 visés. C'est la fenêtre de la tuile qui coûte, pas le widget (0,16 Mo) |
+| M3 | tenu : 333 Mo gagnés (E contre A) ; 487 Mo avec 3 widgets importés (F contre B) |
+| V1 | en partie : 1×1 pareil à l'actuel ; 2×2 dessiné. Aucun avion dans le ciel : la liste et le radar n'ont pas été vus |
+| V2 | tenu pour les tuiles, la barre et le dock ; menus, panneaux, Réglages, galerie non essayés |
+| S1 | tenu : boucle arrêtée à 200 ms, les autres tuiles dessinées |
+| S2 | tenu sous Linux seulement |
+| S3 | tenu : 14 cas sur 14, aucune requête (Chromium sous Linux) |
+| S7 | **à construire** : le moteur partagé tué, toutes les fenêtres montrent « Impossible d'ouvrir cette page » et ne reviennent pas |
+| S8 | tenu : aucun processus restant, barre de Windows rendue |
+
+Le petit moteur sans le partage (C contre B) ne gagne que 21 Mo par widget. Les deux vont ensemble.
