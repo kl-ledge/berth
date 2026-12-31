@@ -163,7 +163,7 @@ The integration branch is `feat/widget-sizes`. The snapshot fixture changes in t
 **Interfaces:**
 - Consumes: task 3.
 - Produces:
-  - `berth_shell::track_cursor(on_move: impl FnMut((i32, i32)) -> bool + Send + 'static, on_end: impl FnOnce(TrackEnd) + Send + 'static) -> bool`, `TrackEnd::{Released, Cancelled}`; it returns `false`, calling neither, when a drag already runs; `on_move` comes at every move and at least every 100 ms, and `false` from it cancels; Escape cancels; it shares `follow_cursor`'s single-drag guard
+  - `berth_shell::track_cursor(on_move: impl FnMut((i32, i32)) -> bool + Send + 'static, on_end: impl FnOnce(TrackEnd) + Send + 'static) -> bool`, `TrackEnd::{Released, Cancelled}`; it returns `false`, calling neither, when a drag already runs; `on_move` comes at every move and at least every 100 ms, and `false` from it cancels; Escape cancels, and so does a pointer Windows cannot give (a UAC prompt), which must never read as (0, 0); it shares `follow_cursor`'s single-drag guard
   - `FrameStyle.dashed: bool`: the stroke in dashes of 6 px and gaps of 4 px at 100 %, and no fill
   - the window `grip`, URL `index.html?view=grip&id=…&count=…`; event `berth://size-grip` `{ id, count }`
   - event `berth://resize-target`: `{ size: "2x4", fit: "ok" | "noRoom" | "notAllowed" }` during the gesture, `null` at its end
