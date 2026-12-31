@@ -296,7 +296,7 @@ The spec leaves these to the builder. They are listed so that a reviewer can obj
 
 ## Choices for the owner
 
-**Settled on 2026-12-31: about 49 MB of memory is accepted while an imported widget is in the bar, and nothing otherwise.** Task 3 may start.
+**Settled on 2026-12-31: about 49 MB of memory is accepted while an imported widget is in the bar, and nothing otherwise.** Task 3 may start. Measured on Windows: 46.7 MiB for one widget, 100.2 MiB for three, and the « Low » memory level saves nothing, so it is not used. The owner keeps one process per widget, without a limit on their number; the settings of the bar say the cost: « Chaque widget importé dans la barre prend environ 30 Mo de mémoire, et le premier environ 50 Mo. » (task 6).
 
 **Settled on 2026-12-31: the owner agreed to the three recommendations.** The 360 px stay to be confirmed on a render.
 
