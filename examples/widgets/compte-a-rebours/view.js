@@ -45,12 +45,16 @@ export function render(tile, { width, height, now, settings }) {
   tile.querySelector(".title").textContent = settings.titre;
 }
 
-// Berth calls bar() for the top bar: at the start, at every minute and when a setting changes.
+/** What has no shape or turns the writing: Berth refuses a line that holds some, and a pasted title may. */
+const UNSEEN = /(?!\u200D|\uFE0F)[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+
+// For the top bar, not active yet: Berth will call bar() at the start, at every minute and when a
+// setting changes.
 export function bar({ now, settings }) {
   const { days, date } = until({ now, settings });
   if (days < 0) return null;
   // A text of the line has 200 characters at most, and so may the title that a person typed.
-  const title = [...settings.titre].slice(0, 150).join("");
+  const title = [...settings.titre.replace(UNSEEN, "")].slice(0, 150).join("").trim();
   return {
     parts: [{ icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2" }, { text: `${days} j`, strong: true }],
     title: `${title} : ${date}`,

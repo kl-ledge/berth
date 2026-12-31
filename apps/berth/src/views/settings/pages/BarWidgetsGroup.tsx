@@ -50,7 +50,7 @@ export function BarWidgetsGroup({ snapshot }: { snapshot: Snapshot }) {
       <p className="berth-caption">L'ordre se change dans la barre : clic sur un widget, puis Modifier la barre…</p>
       {costs && (
         <p id={cost} className="berth-caption">
-          Chaque widget importé dans la barre prend environ 30 Mo de mémoire, et le premier environ 50 Mo.
+          Le premier widget importé dans la barre prend environ 50 Mo de mémoire, chacun des suivants environ 30 Mo.
         </p>
       )}
     </>

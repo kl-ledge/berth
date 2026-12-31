@@ -82,7 +82,7 @@ test("the installed widgets with a line come after Berth's, those in error do no
 });
 
 test("the memory an installed widget takes is told with the list, only when one can go in the bar", () => {
-  const cost = "Chaque widget importé dans la barre prend environ 30 Mo de mémoire, et le premier environ 50 Mo.";
+  const cost = "Le premier widget importé dans la barre prend environ 50 Mo de mémoire, chacun des suivants environ 30 Mo.";
   const list = () => screen.getByRole("group", { name: "Widgets de la barre" });
   const told = () => document.getElementById(list().getAttribute("aria-describedby") ?? "")?.textContent;
   render(<TopBar snapshot={snapshot} />);

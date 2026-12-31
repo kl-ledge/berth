@@ -300,6 +300,8 @@ Autres limites : 10 Mio par fichier ; pas plus de 256 fichiers en cours de charg
 
 ## Dans la barre du haut
 
+**Pas encore actif : Berth lit `bar` dans `widget.json`, mais n’appelle pas encore la fonction.** Ce qui suit dit ce qu’elle fera.
+
 Avec `"format": 5`, un widget peut aussi donner une ligne à la barre du haut, sans tuile posée. Annoncez-la dans `widget.json` :
 
 ```json
@@ -333,9 +335,11 @@ export function bar({ now, settings }) {
 | `flash` | facultatif : `true` pour que la ligne clignote une fois si elle est nouvelle |
 | le tout | 16 Kio de JSON au plus |
 
-Un champ facultatif à `null` vaut un champ absent, un champ inconnu est ignoré. **Une seule valeur fausse refuse toute la ligne.** Un texte vide, ou avec un caractère invisible ou qui change le sens d’écriture, est refusé.
+Un champ facultatif à `null` vaut un champ absent, un champ inconnu est ignoré. **Une seule valeur fausse refuse toute la ligne.** Un texte vide, ou avec un caractère invisible ou qui change le sens d’écriture, est refusé. Un texte collé dans un réglage peut en contenir, comme un trait d’union conditionnel : retirez-les de tout texte venu d’un réglage, et coupez-le à 200 caractères, comme le fait [le compte à rebours](#un-exemple-complet--le-compte-à-rebours).
 
-**Quand elle est appelée.** Au départ, à chaque minute, et quand un réglage change ; pas quand l’apparence change. Berth garde une ligne par seconde au plus, la dernière. Répondez en moins de 5 secondes, sinon la vue est arrêtée.
+**Quand elle est appelée.** Au départ, à chaque minute, et quand un réglage change ; pas quand l’apparence change. Berth garde une ligne par seconde au plus, la dernière. La réponse doit arriver en moins de 5 secondes, même si `bar` est `async` ; sinon la vue est arrêtée. N’y attendez rien du réseau : les données d’un widget viennent de [son programme](#un-programme).
+
+**À venir :** `bar` recevra aussi `data`, les données du programme, et la ligne pourra ajouter des entrées à son menu, avec `menu`.
 
 **Elle tourne à part.** Une copie de `view.js`, invisible, sert à la barre ; vos tuiles en ont d’autres. Une variable gardée par `render` n’existe donc pas dans `bar`, et `render` n’y est jamais appelée.
 
@@ -349,7 +353,7 @@ Un champ facultatif à `null` vaut un champ absent, un champ inconnu est ignoré
 | la vue est figée et a été arrêtée | l’icône et le nom, avec « Recharger » dans son menu |
 | le dossier est en erreur, ou le widget désinstallé | rien ; sa place est gardée pour son retour |
 
-**La mémoire.** Chaque widget importé dans la barre prend environ 30 Mo de mémoire, et le premier environ 50 Mo.
+**La mémoire.** Le premier widget importé dans la barre prend environ 50 Mo de mémoire, chacun des suivants environ 30 Mo. Un widget lourd peut prendre plus.
 
 ## Un programme
 
@@ -789,12 +793,16 @@ export function render(tile, { width, height, now, settings }) {
   tile.querySelector(".title").textContent = settings.titre;
 }
 
-// Berth calls bar() for the top bar: at the start, at every minute and when a setting changes.
+/** What has no shape or turns the writing: Berth refuses a line that holds some, and a pasted title may. */
+const UNSEEN = /(?!\u200D|\uFE0F)[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+
+// For the top bar, not active yet: Berth will call bar() at the start, at every minute and when a
+// setting changes.
 export function bar({ now, settings }) {
   const { days, date } = until({ now, settings });
   if (days < 0) return null;
   // A text of the line has 200 characters at most, and so may the title that a person typed.
-  const title = [...settings.titre].slice(0, 150).join("");
+  const title = [...settings.titre.replace(UNSEEN, "")].slice(0, 150).join("").trim();
   return {
     parts: [{ icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2" }, { text: `${days} j`, strong: true }],
     title: `${title} : ${date}`,
