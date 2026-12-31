@@ -1,3 +1,4 @@
+import { plainName } from "./plainName";
 import { cellsOf, manifestFor, registry, widgetSizeOf, type MenuEntry, type TileSize, type WidgetManifest } from "@berth/widgets";
 import { ExternalLine, type ExternalLineData } from "../views/bar/ExternalLine";
 import type { ExternalSetting, ExternalWidget, Snapshot, WidgetKind } from "./snapshot";
@@ -41,14 +42,15 @@ function menuEntry(widget: ExternalWidget, setting: ExternalSetting): MenuEntry[
 
 /** An installed widget as the menus and the bar read any widget. */
 function manifestOf(widget: ExternalWidget): WidgetManifest {
-  const { name, bar } = widget;
+  const { bar } = widget;
+  const name = plainName(widget.name);
   const glyph = widget.icon ?? BOX;
   const manifest: WidgetManifest<ExternalLineData> = {
     kind: widget.id,
     name,
     description: widget.description,
     glyph,
-    source: () => (widget.author ? `Par ${widget.author}` : "Widget installé"),
+    source: () => (widget.author ? `Par ${plainName(widget.author)}` : "Widget installé"),
     // Its tile is drawn at its exact size: these only tell the manifest's readers which named sizes fit.
     sizes: [...new Set(widget.sizes.map(widgetSizeOf))],
     menu: () => widget.settings.flatMap((setting) => menuEntry(widget, setting)),

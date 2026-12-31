@@ -1,3 +1,4 @@
+import { plainName } from "../../lib/plainName";
 import { sizeLabel, type TileSize } from "@berth/widgets";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { intents, type Refusal } from "../../lib/ipc";
@@ -179,7 +180,7 @@ export function Gallery({ snapshot }: { snapshot: Snapshot }) {
             <h3>{shown.name}</h3>
             <div className="berth-gallery-about">
               <p className="berth-gallery-desc">{shown.description}</p>
-              {author && <p className="berth-gallery-author">Par {author}</p>}
+              {author && <p className="berth-gallery-author">Par {plainName(author)}</p>}
             </div>
           </div>
           <div className="berth-gallery-acts">

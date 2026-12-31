@@ -7,7 +7,7 @@ export interface DialogAction {
   label: string;
   /** Whether it is the accented one. */
   main?: boolean;
-  /** Whether it answers only a click made on purpose: not the second one of a double click, nor one that comes before the dialog can be read. */
+  /** Whether it answers only a click made on purpose: not the second one of a double click that began before the dialog, nor one that comes before the dialog can be read. */
   deliberate?: boolean;
   /** What it does. The dialog closes after it: once the promise settles, if it returns one. */
   onClick?: () => void | Promise<void>;
@@ -43,16 +43,27 @@ export function Dialog({
   const bodyId = useId();
   const box = useRef<HTMLDivElement>(null);
   const [running, setRunning] = useState(false);
+  /** Whether the `deliberate` buttons do not answer yet. */
+  const [early, setEarly] = useState(true);
+  /** Whether the last series of clicks began on a `deliberate` button, and not on what was there before the dialog. */
+  const began = useRef(false);
   /** When the dialog came under the person's eyes, for the last time. */
   const seen = useRef(Infinity);
 
   useLayoutEffect(() => {
-    const see = () => (seen.current = performance.now());
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const see = () => {
+      seen.current = performance.now();
+      setEarly(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setEarly(false), READ_MS);
+    };
     see();
     // A window that comes back may do so under a click meant for another.
     window.addEventListener("focus", see);
     document.addEventListener("visibilitychange", see);
     return () => {
+      clearTimeout(timer);
       window.removeEventListener("focus", see);
       document.removeEventListener("visibilitychange", see);
     };
@@ -82,7 +93,11 @@ export function Dialog({
 
   const act = (action: DialogAction, clicks: number) => {
     if (running) return;
-    if (action.deliberate && (clicks > 1 || performance.now() - seen.current < READ_MS)) return;
+    if (action.deliberate) {
+      // A key counts no click.
+      if (clicks <= 1) began.current = true;
+      if (!began.current || performance.now() - seen.current < READ_MS) return;
+    }
     const result = action.onClick?.();
     if (!result) return onClose();
     setRunning(true);
@@ -113,7 +128,8 @@ export function Dialog({
               key={action.label}
               type="button"
               className={action.main ? "berth-accent-button" : "berth-button"}
-              aria-disabled={running}
+              aria-disabled={running || (early && action.deliberate === true)}
+              data-early={early && action.deliberate ? "" : undefined}
               onClick={(event) => act(action, event.detail)}
             >
               {action.label}

@@ -49,3 +49,20 @@ Widgets that serve one person had to ship to everyone (ADR 0010: "Widgets ship w
 - **Leaving a preview never ends a healthy process**: that would end the widget's tiles too, since all frames of a widget share one. The frame stays, hidden, until its view has answered; only one that does not answer is ended (`external_stop_preview`, granted to the settings window alone). Its tiles then show « Recharger ».
 - `external_stop_preview` also accepts a widget in error or uninstalled, whose view may still be stuck. What is ended keeps the check above: a renderer whose frames all belong to that widget.
 - **Format 3** brings `note`, and `help`, `when`, `slider`, `step` and `unit` on settings. They are refused under an older number, with the number to write. `bar`, `optionsFrom` and the types `place`, `secret`, `account` and `info` are refused as needing a newer Berth. Unknown fields used to be ignored, so a widget that already held one of these names without effect is now refused; its tiles and values are kept and come back once the file is corrected.
+
+## Amendment 2026-12-31: programs, and format 4
+
+- **Format 4** brings `program`: an `.exe` or a script of the widget's folder. Nothing of the widget runs, its view included, before the person agrees in the settings, where the question names the program. The agreement is to the access shown: another program asks again.
+- One program per widget, whatever its number of tiles. It gets one JSON object per line on its input and writes one per line on its output. It starts with the first tile and ends some seconds after the last one left.
+- **The copy it runs from** also leaves the author's files free: an `.exe` can be built again while it runs, and the new one then takes its place. Uninstalling deletes the copy (`widget-run`), what the program kept (`widget-data`) and its log (`widget-logs`).
+- **A locked session or a sleeping PC ends nothing.** The program stays, and goes on when the PC wakes. Ending it would lose what it holds in memory, for a program that mostly waits.
+- **Berth never looks at intervals.** The thread that starts and ends programs sleeps until a tile, a setting, an agreement or a file changes, a program speaks or ends, or a delay it set itself is over.
+- **Elevation**: a program is refused only when Berth was started as administrator on purpose (`TokenElevationTypeFull`). Where UAC is off, as on the CI runners, every program has these rights already, and it runs.
+
+### What this does not protect from
+
+- An allowed program: it reads the person's files, reaches the network and changes what they can change. The question says so; the sandbox is around the view only.
+- What it asks Windows to run for it, by a scheduled task or WMI's `Win32_Process.Create`: that is not in its job, and outlives Berth and the widget.
+- A folder replaced while Berth is closed: with the same declared access, its agreement stays, whatever the new code does.
+
+The trial (`tools/win-test/trial/program.ps1`) runs the example `disque` and a hostile program on a runner. It covers none of these three.

@@ -15,7 +15,7 @@ apps/berth/src-tauri/  the app crate `berth`: windows, thin Tauri commands, the 
   src/sources/         one Rust data source per widget kind (trait `Source`, registered in `mod.rs`).
 apps/berth/src/        React views: tile, menu, pill, gallery, settings.
 packages/widgets/      one folder per widget plus the registry. No Tauri imports.
-examples/widgets/      external widgets (`widget.json` + `view.js`, ADR 0022), documented in docs/external-widgets.md; berth-core tests check each manifest, and those written in the guide.
+examples/widgets/      external widgets (`widget.json` + `view.js`, and a program for `disque`, ADR 0022), documented in docs/external-widgets.md; berth-core tests check each manifest, and those written in the guide.
 docs/                  spec, lot plan, ADRs, mockups (whats-new/<x.y.z>/: the release videos' source), acceptance notes (recette/).
 tools/new-widget/      `pnpm new-widget <id> [--source]`: widget skeleton and its tests (`node --test`).
 tools/version/         `pnpm release-version <x.y.z>` / `--check`: the version in every spot, and a CHANGELOG.md section.
@@ -24,7 +24,7 @@ tools/check.sh         full pre-commit gate. Needs the owner's Windows via tools
 lefthook.yml           git hooks (Linux-only checks), run by .githooks/ once a clone opts in.
 tools/win/berth-win    one-way sync to the Windows tree, then cargo / pnpm / tauri / run / stop.
 tools/win-test/bt      drives the owner's mouse and keyboard from WSL. Not for unattended runs.
-tools/win-test/external-trial.ps1  attacks a debug Berth from a hostile widget (with `hostile/`, `calm/`, `trial/`), for the CI job `external-frame` only: never run it on a developer's own PC.
+tools/win-test/external-trial.ps1  attacks a debug Berth from a hostile widget and a hostile program (with `hostile/`, `hostile-program/`, `calm/`, `trial/`), for the CI job `external-frame` only: never run it on a developer's own PC.
 tools/render/          PNG renders of a built view, and the « Quoi de neuf » video (whats-new.cjs), with Playwright (a dev dependency).
 .github/workflows/     ci.yml: Linux checks on pull requests and pushes to main. ci-windows.yml: berth, berth-shell and the JavaScript tests on Windows, and the job `external-frame`, when Rust or the trial changes. Both skip a push to main whose tree the pull request already tested. build-windows.yml: the unsigned NSIS installer, on release pull requests (`chore/release-v*`). release.yml: on a tag, signs that installer and publishes it with its update manifest in this repository's releases (ADR 0014); it builds and tests nothing.
 ```

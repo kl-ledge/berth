@@ -763,3 +763,7 @@ test("the tile of a widget that waits says its name without what would change it
   open({ ...waiting, name: "Mon jeu\u202E\n»" });
   expect(screen.getByText("Mon jeu")).toBeTruthy();
 });
+
+test("the frame is named after the widget, without what would change the name", () => {
+  expect(show({ ...widget, name: "Mon jeu\u202E" }).frame()?.title).toBe("Mon jeu");
+});

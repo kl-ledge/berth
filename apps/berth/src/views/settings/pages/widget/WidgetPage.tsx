@@ -1,3 +1,4 @@
+import { plainName } from "../../../../lib/plainName";
 import { useEffect, useEffectEvent } from "react";
 import { manifestFor } from "@berth/widgets";
 import { BOX, manifestIn } from "../../../../lib/manifests";
@@ -97,7 +98,7 @@ export function WidgetPage({ kind, snapshot, lit = false, allow = 0, onBack }: W
           </svg>
         </span>
         <div>
-          <h1>{about.name}</h1>
+          <h1>{external ? plainName(external.name) : about.name}</h1>
           {about.description && <p>{about.description}</p>}
         </div>
       </header>

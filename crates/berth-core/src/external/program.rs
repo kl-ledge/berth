@@ -65,9 +65,11 @@ impl Launcher {
 
     /// The line that says that the launcher itself is missing, when the exit code `code`
     /// means it: 9009 is what the shell gives for a command it does not find, and what the
-    /// Microsoft Store's stand-in for Python gives.
+    /// Microsoft Store's stand-in for Python gives; `py.exe` gives 103 and 112 when it finds
+    /// no Python to start.
+    /// Source: <https://github.com/python/cpython/blob/3.13/PC/launcher2.c>
     pub fn missing(self, code: u32) -> Option<&'static str> {
-        (self == Self::Python && code == 9009).then_some(NO_PYTHON)
+        (self == Self::Python && matches!(code, 9009 | 103 | 112)).then_some(NO_PYTHON)
     }
 }
 

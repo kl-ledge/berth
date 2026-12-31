@@ -60,6 +60,16 @@
   cursor: not-allowed;
 }
 
+/* For half a second only: a little dimmed, and back without a jump. */
+.berth-dlg-btns [data-early] {
+  opacity: 0.7;
+  cursor: default;
+}
+
+[data-motion="full"] .berth-dlg-btns button {
+  transition: opacity 150ms;
+}
+
 /* The date picker and its glyph follow the theme. */
 :root[data-theme="dark"] .berth-settings .berth-field {
   color-scheme: dark;
