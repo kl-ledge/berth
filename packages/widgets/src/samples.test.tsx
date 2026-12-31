@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { act, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { WidgetActionsContext, type WidgetActions } from "./actions";
 import type { LolData } from "./lol/manifest";
 import { parseLol } from "./lol/parse";
 import { mercedesSample } from "./mercedes/sample";
+import { SAMPLE_COVER } from "./music/sample";
 import { registry } from "./registry";
 import { weatherSample } from "./weather/sample";
 
@@ -14,7 +15,10 @@ const NOW = new Date(2026, 11, 6, 14, 32);
 const EMPTY =
   /absent|installé|ne répond pas|pas de réponse|se connecter|pas connecté|reconnecte|en attente…|indisponible|injoignable|hors ligne|aucun|non réglée|choisir une ville|ouvrir le client|dégagé|…/i;
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("sample of %s", (_kind, manifest) => {
   const sample = (now: Date) => {
@@ -30,7 +34,7 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("s
       openWidgetSettings: other,
       mediaCommand: other,
       mediaArt: (id) => {
-        other(id);
+        if (id !== SAMPLE_COVER.id) other(id);
         return Promise.resolve(null);
       },
       send,
@@ -47,7 +51,6 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("s
     expect(other).not.toHaveBeenCalled();
     expect(send.mock.calls.filter(([name]) => name !== "image")).toEqual([]);
     expect(errors).not.toHaveBeenCalled();
-    view.unmount();
   });
 
   test("has the shape its source publishes", () => {
@@ -58,6 +61,23 @@ describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("s
   test("is the same for the same time", () => {
     expect(sample(new Date(NOW))).toEqual(sample(NOW));
   });
+});
+
+test.each(["small", "wide", "large"] as const)("the music sample shows its cover once answered in the %s tile", async (size) => {
+  const music = registry.find((manifest) => manifest.kind === "music")!;
+  const actions: WidgetActions = {
+    openWidgetSettings: () => undefined,
+    mediaCommand: () => undefined,
+    mediaArt: (id) => Promise.resolve(id === SAMPLE_COVER.id ? SAMPLE_COVER.url : null),
+    send: () => Promise.resolve(null),
+  };
+  const { container } = render(
+    <WidgetActionsContext.Provider value={actions}>
+      <music.Component size={size} data={music.sample?.(NOW)} now={NOW} />
+    </WidgetActionsContext.Provider>,
+  );
+  await act(async () => {});
+  expect(container.querySelector("img")?.getAttribute("src")).toBe(SAMPLE_COVER.url);
 });
 
 test("the League sample's view has the shape its source publishes", () => {
