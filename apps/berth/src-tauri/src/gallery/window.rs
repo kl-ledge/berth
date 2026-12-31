@@ -10,6 +10,7 @@ use super::LABEL;
 pub(super) fn create(app: &AppHandle, count: u32) -> tauri::Result<WebviewWindow> {
     let url = WebviewUrl::App(url(count, crate::surface::bench_theme()).into());
     let window = WebviewWindowBuilder::new(app, LABEL, url)
+        .general_autofill_enabled(false)
         .title("Berth")
         .transparent(true)
         .decorations(false)

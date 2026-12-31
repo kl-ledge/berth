@@ -1,9 +1,13 @@
 //! `widget.json`: what a widget declares, and the French line shown when it is wrong.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Map, Value};
 
+use super::live::MAX_NAMES;
 use super::path::is_plain_name;
-use super::values::{parse_settings, parse_short, SettingSpec};
+use super::program::Program;
+use super::values::{parse_settings, parse_short, SettingKind, SettingSpec};
 use super::BUILT_IN_KINDS;
 use crate::layout::{Allowed, Size, WidgetKind};
 
@@ -11,7 +15,7 @@ use crate::layout::{Allowed, Size, WidgetKind};
 pub const MANIFEST_MAX_BYTES: usize = 64 * 1024;
 
 /// The newest manifest format this build reads.
-const FORMAT: u64 = 3;
+const FORMAT: u64 = 4;
 
 /// The format that brought sizes in cells.
 const CELL_SIZES_FORMAT: u64 = 2;
@@ -19,11 +23,14 @@ const CELL_SIZES_FORMAT: u64 = 2;
 /// The format that brought a note, and settings with a slider, a help line or a condition.
 const PAGE_FORMAT: u64 = 3;
 
+/// The format that brought programs, places, and the settings a program fills.
+const PROGRAM_FORMAT: u64 = 4;
+
 /// What [`PAGE_FORMAT`] brought to a setting.
 const PAGE_FIELDS: [&str; 5] = ["help", "when", "slider", "step", "unit"];
 
-/// The types of setting a later Berth reads.
-const LATER_TYPES: [&str; 4] = ["place", "secret", "account", "info"];
+/// The types of setting that [`PROGRAM_FORMAT`] brought.
+const PROGRAM_TYPES: [&str; 4] = ["place", "info", "secret", "account"];
 
 /// Longest `note`, in characters.
 const MAX_NOTE: usize = 300;
@@ -52,6 +59,8 @@ pub struct Manifest {
     pub settings: Vec<SettingSpec>,
     /// A sentence shown under the settings.
     pub note: Option<String>,
+    /// The program it runs, once allowed.
+    pub program: Option<Program>,
 }
 
 /// Why a manifest is refused. `Display` is the French line shown.
@@ -63,7 +72,7 @@ pub enum ManifestError {
     /// Written for a newer manifest format.
     #[error("Ce widget demande une version plus récente de Berth.")]
     NewerFormat,
-    /// Asks for something this build lacks, such as `program` or a `secret` setting.
+    /// Asks for something this build lacks, such as `web` or a `secret` setting.
     #[error("« {0} » demande une version plus récente de Berth.")]
     Unsupported(&'static str),
     /// A required field is missing.
@@ -75,9 +84,14 @@ pub enum ManifestError {
     /// Sizes in cells, in a manifest that does not say format 2.
     #[error("widget.json : ces tailles demandent « \"format\": 2 ».")]
     SizesNeedFormat,
-    /// A field of a newer format, in a manifest that does not say format 3.
-    #[error("widget.json : « {0} » demande « \"format\": 3 ».")]
-    NeedsFormat(&'static str),
+    /// A field of a newer format than the one the manifest says.
+    #[error("widget.json : « {field} » demande « \"format\": {format} ».")]
+    NeedsFormat {
+        /// The field.
+        field: &'static str,
+        /// The format to write.
+        format: u64,
+    },
     /// A field of a setting has a value that is not accepted, or is absent.
     #[error("widget.json : réglage « {setting} » : « {field} » n’est pas valide.")]
     BadSetting {
@@ -101,7 +115,8 @@ pub enum ManifestError {
 ///
 /// # Errors
 /// The first problem found: unreadable, newer format, unsupported feature, field of a
-/// newer format, then `id`, `name`, `description`, `sizes`, `settings` and `note`.
+/// newer format, then `id`, `name`, `description`, `sizes`, `settings`, `note` and
+/// `program`.
 pub fn parse_manifest(folder: &str, bytes: &[u8]) -> Result<Manifest, ManifestError> {
     parse(Some(folder), bytes)
 }
@@ -119,7 +134,7 @@ fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> 
     let fields = read_object(bytes)?;
     let format = parse_format(&fields)?;
     check_supported(&fields)?;
-    check_page_fields(&fields, format)?;
+    check_newer_fields(&fields, format)?;
     let id = parse_id(folder, &fields)?;
     let name = required_string(&fields, "name")?;
     let description = required_string(&fields, "description")?;
@@ -132,6 +147,12 @@ fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> 
         .get("note")
         .map(|note| parse_short(note, MAX_NOTE).ok_or(ManifestError::Invalid("note")))
         .transpose()?;
+    let program = fields
+        .get("program")
+        .map(|path| path.as_str().and_then(Program::parse))
+        .map(|program| program.ok_or(ManifestError::Invalid("program")))
+        .transpose()?;
+    check_filled(&settings, program.is_some())?;
     let optional = |field: &str| fields.get(field).and_then(Value::as_str).map(str::to_owned);
     Ok(Manifest {
         id,
@@ -143,6 +164,7 @@ fn parse(folder: Option<&str>, bytes: &[u8]) -> Result<Manifest, ManifestError> 
         sizes,
         settings,
         note,
+        program,
     })
 }
 
@@ -169,37 +191,93 @@ fn parse_format(fields: &Map<String, Value>) -> Result<u64, ManifestError> {
 /// Refuses what a later Berth reads, whatever the format, rather than leaving it out.
 fn check_supported(fields: &Map<String, Value>) -> Result<(), ManifestError> {
     let has = |field: &&str| fields.contains_key(*field);
-    if let Some(field) = ["program", "web", "bar"].into_iter().find(has) {
+    if let Some(field) = ["web", "bar"].into_iter().find(has) {
         return Err(ManifestError::Unsupported(field));
-    }
-    for setting in declared(fields) {
-        if let Some(kind) = LATER_TYPES
-            .into_iter()
-            .find(|kind| setting["type"] == *kind)
-        {
-            return Err(ManifestError::Unsupported(kind));
-        }
-        if setting.get("optionsFrom").is_some() {
-            return Err(ManifestError::Unsupported("optionsFrom"));
-        }
     }
     Ok(())
 }
 
-/// Refuses the fields of [`PAGE_FORMAT`] in an older one, so that the author sees it before
-/// the people whose Berth would leave them out.
-fn check_page_fields(fields: &Map<String, Value>, format: u64) -> Result<(), ManifestError> {
+/// Refuses the fields of a format newer than `format`, so that the author sees it before the
+/// people whose Berth would leave them out.
+fn check_newer_fields(fields: &Map<String, Value>, format: u64) -> Result<(), ManifestError> {
+    if format < PROGRAM_FORMAT {
+        if let Some(field) = of_program_format(fields) {
+            return Err(ManifestError::NeedsFormat {
+                field,
+                format: PROGRAM_FORMAT,
+            });
+        }
+    }
     if format >= PAGE_FORMAT {
         return Ok(());
     }
+    let needs = |field| ManifestError::NeedsFormat {
+        field,
+        format: PAGE_FORMAT,
+    };
     if fields.contains_key("note") {
-        return Err(ManifestError::NeedsFormat("note"));
+        return Err(needs("note"));
     }
     let used = |setting: &Value| PAGE_FIELDS.into_iter().find(|f| setting.get(f).is_some());
     declared(fields)
         .iter()
         .find_map(used)
-        .map_or(Ok(()), |field| Err(ManifestError::NeedsFormat(field)))
+        .map_or(Ok(()), |field| Err(needs(field)))
+}
+
+/// The first thing in `fields` that [`PROGRAM_FORMAT`] brought.
+fn of_program_format(fields: &Map<String, Value>) -> Option<&'static str> {
+    if fields.contains_key("program") {
+        return Some("program");
+    }
+    declared(fields).iter().find_map(|setting| {
+        let kind = PROGRAM_TYPES
+            .into_iter()
+            .find(|kind| setting["type"] == *kind);
+        kind.or_else(|| setting.get("optionsFrom").map(|_| "optionsFrom"))
+    })
+}
+
+/// Refuses a setting that waits for a program, in a widget that has none, or for one list or
+/// line more than [`MAX_NAMES`].
+fn check_filled(settings: &[SettingSpec], has_program: bool) -> Result<(), ManifestError> {
+    let (mut lists, mut lines) = (BTreeSet::new(), BTreeSet::new());
+    // Windows does not tell the names of two secrets apart by their case.
+    let mut secrets = BTreeSet::new();
+    for spec in settings {
+        if spec.is_secret() {
+            let bad = |field| ManifestError::BadSetting {
+                setting: spec.id.clone(),
+                field,
+            };
+            if !has_program {
+                return Err(bad("type"));
+            }
+            if !secrets.insert(spec.id.to_ascii_lowercase()) {
+                return Err(bad("id"));
+            }
+        }
+        let (names, name, field) = match &spec.kind {
+            SettingKind::Info { from } => (&mut lines, from, "from"),
+            SettingKind::Choice {
+                options_from: Some(name),
+                ..
+            } => (&mut lists, name, "optionsFrom"),
+            _ => continue,
+        };
+        names.insert(name);
+        let field = match field {
+            "from" if !has_program => "type",
+            field => field,
+        };
+        if !has_program || names.len() > MAX_NAMES {
+            return Err(ManifestError::BadSetting {
+                setting: spec.id.clone(),
+                field,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// The entries of `settings`, none when it is not a list.

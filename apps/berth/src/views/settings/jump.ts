@@ -39,7 +39,7 @@ export function externalId(widget: string): string | undefined {
  * @returns The part to show, and the widget whose page is open in it (`undefined` for the part's own page).
  */
 export function resolvePage(page: SettingsPage, target?: SettingsTarget): { page: SettingsPage; widget: string | undefined } {
-  if (typeof target === "object") return { page: "widgets", widget: externalPage(target.external) };
+  if (typeof target === "object") return { page: "widgets", widget: externalPage("allow" in target ? target.allow : target.external) };
   return WIDGET_PAGES.includes(page) ? { page: "widgets", widget: page } : { page, widget: undefined };
 }
 
@@ -54,8 +54,9 @@ export interface SettingsJump {
 function parseTarget(value: unknown): SettingsTarget | undefined {
   if (value === "install") return value;
   if (typeof value !== "object" || value === null) return undefined;
-  const { external } = value as Record<string, unknown>;
+  const { external, allow } = value as Record<string, unknown>;
   // The id goes into a selector: only the shape of a widget's id passes.
+  if (typeof allow === "string" && isWidgetId(allow)) return { allow };
   return typeof external === "string" && isWidgetId(external) ? { external } : undefined;
 }
 

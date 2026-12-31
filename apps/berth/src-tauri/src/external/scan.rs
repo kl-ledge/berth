@@ -12,6 +12,7 @@ use std::path::Path;
 
 use berth_core::core::Found;
 use berth_core::external::{parse_manifest, Manifest, ManifestError, MANIFEST_MAX_BYTES};
+use berth_core::layout::WidgetKind;
 
 /// The file that makes a folder a widget.
 pub const MANIFEST: &str = "widget.json";
@@ -90,16 +91,30 @@ pub(super) fn read_with(
         Ok(manifest) => manifest,
         Err(e) => return Ok(Err(e.to_string())),
     };
-    let has_view = match fs::metadata(path.join(VIEW)) {
-        Ok(meta) => meta.is_file(),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => false,
-        Err(e) => return Err((VIEW, e)),
-    };
-    Ok(if has_view {
-        Ok(manifest)
-    } else {
-        Err(format!("{VIEW} est absent."))
-    })
+    if !has_file(path, VIEW).map_err(|e| (VIEW, e))? {
+        return Ok(Err(format!("{VIEW} est absent.")));
+    }
+    if let Some(program) = &manifest.program {
+        if !has_file(path, &program.path).map_err(|e| ("Le programme", e))? {
+            let name = program.path.rsplit('/').next().unwrap_or_default();
+            return Ok(Err(format!("{name} est absent.")));
+        }
+    }
+    Ok(Ok(manifest))
+}
+
+/// The manifest of the widget `id` under `root`, if its folder is there and good.
+pub fn manifest_of(root: &Path, id: &WidgetKind) -> Option<Manifest> {
+    let parse = |bytes: &[u8]| parse_manifest(id.as_str(), bytes);
+    read_with(&root.join(id.as_str()), parse).ok()?.ok()
+}
+
+fn has_file(folder: &Path, name: &str) -> io::Result<bool> {
+    match fs::metadata(folder.join(name)) {
+        Ok(meta) => Ok(meta.is_file()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
 }
 
 /// The bytes of `widget.json`, cut just past the size that `parse_manifest` refuses.

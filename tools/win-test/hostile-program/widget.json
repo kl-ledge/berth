@@ -1,0 +1,10 @@
+{
+  "format": 4,
+  "id": "pirate",
+  "name": "Pirate",
+  "description": "Son programme fait tout de travers",
+  "version": "1.0.0",
+  "author": "Essai",
+  "sizes": ["small", "wide", "large"],
+  "program": "pirate.ps1"
+}

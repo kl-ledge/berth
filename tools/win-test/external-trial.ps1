@@ -13,6 +13,8 @@ New-Item -ItemType Directory -Force $Dest | Out-Null; $Dest = (Resolve-Path $Des
 . "$PSScriptRoot\trial\hang.ps1"
 . "$PSScriptRoot\trial\install.ps1"
 . "$PSScriptRoot\trial\preview.ps1"
+. "$PSScriptRoot\trial\program.ps1"
+. "$PSScriptRoot\trial\secret.ps1"
 $notes = @()
 
 # Every check there must be: one that did not run is a failure.
@@ -29,6 +31,8 @@ $expected += 'hang-card-text', 'hang-no-debugger', 'control-hang-burns', 'hang-c
 $expected += 'hang-log', 'hang-others-answer', 'hang-berth-answers', 'reload-button', 'reload-revision', 'two-revision', 'two-reload', 'two-late-stop', 'control-two-late-stop'
 $expected += 'install-settings-new', 'install-dialog-new', 'install-installed', 'install-dialog-again', 'install-cancelled', 'install-uninstalled'
 $expected += $previewChecks
+$expected += $programChecks
+$expected += $secretChecks
 
 $failures = @()
 function Phase($name) {
@@ -74,10 +78,18 @@ try {
   Phase Phase-PreviewTile
   Phase Phase-PreviewLeave
   Phase Phase-PreviewControl
+  Phase Phase-Program
+  Phase Phase-ProgramEnds
+  Phase Phase-ProgramExe
+  Phase Phase-ProgramHostile
+  Phase Phase-ProgramRemoved
+  Phase Phase-Secrets
+  Phase Phase-SecretsGone
 } catch {
   Note "stopped: $_ $($_.InvocationInfo.PositionMessage)"; $failures += "stopped: $_"
 } finally {
   Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+  Clear-Safe
   if (Test-Path $log) { Copy-Item $log $Dest }
   # What Windows says of a Berth that crashed.
   Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -ErrorAction SilentlyContinue | Where-Object Message -match 'berth' | ForEach-Object { Note "crash: $($_.Message)" }

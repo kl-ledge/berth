@@ -42,5 +42,5 @@ export function PreviewHost() {
   }, []);
 
   if (!shown || shown.phase === "ended") return null;
-  return <FrameHost id={null} widget={shown.widget} size={shown.size} now={shown.now} phase={shown.phase} onEvent={onEvent} />;
+  return <FrameHost id={null} widget={shown.widget} size={shown.size} now={shown.now} data={shown.data} phase={shown.phase} onEvent={onEvent} />;
 }

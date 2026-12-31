@@ -42,7 +42,8 @@ fn specs() -> Vec<SettingSpec> {
         spec(
             "choice",
             SettingKind::Choice {
-                default: "solo".into(),
+                default: Some("solo".into()),
+                options_from: None,
                 options: ["solo", "flex"]
                     .map(|v| ChoiceOption {
                         value: v.into(),
@@ -210,4 +211,105 @@ fn a_setting_is_hidden_until_all_its_conditions_hold() {
 fn a_value_out_of_the_new_bounds_gives_way_to_the_default() {
     let stored = values(json!({ "number": 50 }));
     assert_eq!(effective(&specs(), &stored)["number"], json!(5.0));
+}
+
+fn place(default: Option<PlaceDefault>) -> SettingSpec {
+    spec("lieu", SettingKind::Place { default })
+}
+
+fn from_program() -> SettingSpec {
+    let kind = SettingKind::Choice {
+        default: None,
+        options: Vec::new(),
+        options_from: Some("cars".into()),
+    };
+    spec("car", kind)
+}
+
+#[test]
+fn a_place_is_the_weathers_or_a_name_and_a_point() {
+    let spec = place(None);
+    let at = |lat: Value, lon: Value| json!({ "name": "Lyon", "lat": lat, "lon": lon });
+    let named = |name: Value| json!({ "name": name, "lat": 1, "lon": 2 });
+    for good in [
+        json!("weather"),
+        at(json!(45.75), json!(4.85)),
+        at(json!(-90), json!(180)),
+        at(json!(90), json!(-180.0)),
+        named(json!("é".repeat(100))),
+    ] {
+        assert!(accept(&spec, &good), "{good}");
+    }
+    let mut more = at(json!(1), json!(2));
+    more["street"] = json!("1, rue");
+    for bad in [
+        json!("Lyon"),
+        json!({}),
+        more,
+        at(json!(90.1), json!(0)),
+        at(json!(-90.1), json!(0)),
+        at(json!(0), json!(180.1)),
+        at(json!(0), json!(-180.1)),
+        at(json!("1"), json!(0)),
+        named(json!("")),
+        named(json!(" ")),
+        named(json!("é".repeat(101))),
+        named(json!(1)),
+    ] {
+        assert!(!accept(&spec, &bad), "{bad}");
+    }
+}
+
+#[test]
+fn a_place_not_chosen_is_none_or_the_weathers() {
+    let none = Values::new();
+    assert_eq!(effective(&[place(None)], &none)["lieu"], Value::Null);
+    let weather = place(Some(PlaceDefault::Weather));
+    assert_eq!(effective(&[weather], &none)["lieu"], json!("weather"));
+}
+
+#[test]
+fn a_value_of_the_programs_list_is_kept_whatever_the_list_says_now() {
+    let spec = from_program();
+    assert!(accept(&spec, &json!("zoe")) && accept(&spec, &json!("é".repeat(200))));
+    for bad in [json!(""), json!("é".repeat(201)), json!(1), Value::Null] {
+        assert!(!accept(&spec, &bad), "{bad}");
+    }
+    let stored = values(json!({ "car": "gone" }));
+    let spec = [spec];
+    assert_eq!(effective(&spec, &stored)["car"], json!("gone"));
+    assert_eq!(effective(&spec, &Values::new())["car"], Value::Null);
+}
+
+#[test]
+fn a_line_of_the_program_has_no_value() {
+    let info = spec("last", SettingKind::Info { from: "a".into() });
+    assert!(!accept(&info, &json!("a")) && !accept(&info, &Value::Null));
+    let stored = values(json!({ "last": "a" }));
+    assert!(effective(&[info], &stored).is_empty());
+}
+
+/// The same as in `externalGuards.test.ts`, which reads them.
+#[test]
+fn a_place_a_list_and_a_line_are_written_as_the_views_read_them() {
+    let written = |kind| {
+        let mut spec = serde_json::to_value(spec("a", kind)).unwrap();
+        let fields = spec.as_object_mut().unwrap();
+        fields.retain(|name, _| !["id", "label", "menu"].contains(&name.as_str()));
+        spec
+    };
+    let place = |default| written(SettingKind::Place { default });
+    assert_eq!(place(None), json!({ "type": "place", "default": null }));
+    assert_eq!(
+        place(Some(PlaceDefault::Weather)),
+        json!({ "type": "place", "default": "weather" })
+    );
+    assert_eq!(
+        written(from_program().kind),
+        json!({ "type": "choice", "default": null, "options": [], "optionsFrom": "cars" })
+    );
+    let info = SettingKind::Info {
+        from: "last".into(),
+    };
+    assert_eq!(written(info), json!({ "type": "info", "from": "last" }));
 }

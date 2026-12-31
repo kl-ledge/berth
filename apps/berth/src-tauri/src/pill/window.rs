@@ -26,6 +26,7 @@ pub fn create(app: &AppHandle, id: InstanceId, count: u32) -> tauri::Result<()> 
     let owner = crate::bar::owner(app)?;
     let url = url(id, count, crate::surface::bench_theme());
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(url.into()))
+        .general_autofill_enabled(false)
         .title("Berth")
         .owner(&owner)?
         .transparent(true)

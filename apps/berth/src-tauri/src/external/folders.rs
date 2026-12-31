@@ -37,6 +37,8 @@ pub enum Problem {
     Unknown,
     /// Something that nobody agreed to replace has the widget's name.
     Taken(String),
+    /// The settings could not be written, for this reason.
+    Unsaved(String),
     /// Windows refused for another reason.
     Failed(io::Error),
 }
@@ -46,6 +48,7 @@ impl Problem {
     pub fn detail(&self) -> String {
         match self {
             Problem::Failed(e) => e.to_string(),
+            Problem::Unsaved(e) => e.clone(),
             _ => String::new(),
         }
     }
@@ -64,6 +67,9 @@ impl fmt::Display for Problem {
                     "Un dossier « {id} » est déjà dans le dossier des widgets."
                 )
             }
+            Problem::Unsaved(_) => f.write_str(
+                "Berth n’a pas pu enregistrer ses réglages. Le widget n’a pas été installé.",
+            ),
             Problem::Failed(_) => f.write_str("Windows a refusé de modifier le dossier du widget."),
         }
     }
@@ -100,19 +106,26 @@ pub fn staging(root: &Path, token: &str) -> PathBuf {
 /// only if `agreed`, and is back in place when the new one cannot take over. Returns the
 /// folders out of use, to [`delete`].
 ///
+/// `ask_again` runs before any folder moves, and has the settings say on the disk that the
+/// person is asked again: Berth killed right after never runs the new one without that.
+///
 /// # Errors
 ///
-/// Why nothing changed; `staged` is left to the caller.
+/// Why no folder changed; `staged` is left to the caller.
 pub fn install(
     root: &Path,
     id: &WidgetKind,
     staged: &Path,
     agreed: bool,
+    ask_again: impl FnOnce() -> Result<(), Problem>,
 ) -> Result<Vec<PathBuf>, Problem> {
     let folder = root.join(id.as_str());
-    if !is_there(&folder)? {
-        rename(staged, &folder)?;
-    } else if agreed {
+    let replaces = is_there(&folder)?;
+    if replaces && !agreed {
+        return Err(Problem::Taken(id.as_str().to_owned()));
+    }
+    ask_again()?;
+    if replaces {
         let previous = root.join(format!("{PREVIOUS}{}-{}", new_token(), id.as_str()));
         rename(&folder, &previous)?;
         if let Err(e) = rename(staged, &folder) {
@@ -123,7 +136,7 @@ pub fn install(
             return Err(e.into());
         }
     } else {
-        return Err(Problem::Taken(id.as_str().to_owned()));
+        rename(staged, &folder)?;
     }
     // The widget is installed whatever happens to the old folders.
     Ok(retire(root, id).unwrap_or_else(|e| {
@@ -207,7 +220,7 @@ pub fn delete_or_log(folder: &Path) {
 /// # Errors
 ///
 /// What could not be deleted; the rest may be gone.
-fn delete(path: &Path) -> io::Result<()> {
+pub fn delete(path: &Path) -> io::Result<()> {
     let kind = match fs::symlink_metadata(path) {
         Ok(meta) => meta.file_type(),
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
@@ -274,6 +287,21 @@ fn replaced(name: &str) -> Option<WidgetKind> {
 /// Whether `text` is a token as [`new_token`] writes them.
 fn is_token(text: &str) -> bool {
     text.len() == 36 && Uuid::parse_str(text).is_ok()
+}
+
+/// Whether the widget `id` is not in `root` now: its folder is absent, and the disk that would
+/// hold it answers. A `root` that is a link to nowhere, as to a drive unplugged, says nothing.
+pub fn is_gone(root: &Path, id: &WidgetKind) -> bool {
+    let answers = |path: &Path| fs::metadata(path).is_ok_and(|meta| meta.is_dir());
+    matches!(is_there(&root.join(id.as_str())), Ok(false))
+        && (answers(root)
+            || matches!(is_there(root), Ok(false)) && root.parent().is_some_and(answers))
+}
+
+/// Whether what the person allowed `id` still holds once an archive installs it. It does in
+/// place of an installed widget, as long as the new one asks nothing more.
+pub fn agreement_stays(root: &Path, id: &WidgetKind) -> bool {
+    !is_gone(root, id)
 }
 
 /// Whether something has the name `path`, a link that leads nowhere included.

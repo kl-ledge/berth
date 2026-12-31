@@ -363,3 +363,15 @@ test("« Installer un fichier .zip… » opens the settings to install, then clo
   const sent = invoke.mock.calls.filter(([name]) => name === "open_settings" || name === "close_gallery");
   expect(sent).toEqual([["open_settings", { page: "widgets", target: "install" }], ["close_gallery"]]);
 });
+
+test("adding a widget that needs an agreement opens the question in the settings; a refusal does not", async () => {
+  const asking = withCountdown({ access: { program: "jeu.exe", settings: [], version: null }, allowed: false, program: { state: "idle" } });
+  answer(asking, noRoom);
+  await open();
+  fireEvent.click(row("Compte à rebours"));
+  await act(async () => fireEvent.click(add()));
+  expect(callsTo("open_settings")).toEqual([]);
+  answer(asking);
+  await act(async () => fireEvent.click(add()));
+  expect(callsTo("open_settings")).toEqual([["open_settings", { page: "widgets", target: { allow: "countdown" } }]]);
+});

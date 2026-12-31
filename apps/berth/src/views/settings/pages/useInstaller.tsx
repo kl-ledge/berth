@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { intents, type PickedWidget } from "../../../lib/ipc";
+import { plainName, plainVersion } from "../../../lib/plainName";
 import type { ExternalWidget } from "../../../lib/snapshot";
 import { Dialog } from "../controls/Dialog";
+import { Consent, type ConsentProps } from "./widget/Consent";
 
 /** What the group says under its list, and whether it is a failure. */
 interface Said {
@@ -14,16 +16,59 @@ type Replacement = Extract<PickedWidget, { state: "ready" }> & { replaces: objec
 
 /** The dialog that is open, and what it is about. */
 type Asked =
-  { ask: "invalid"; reason: string } | { ask: "replace"; picked: Replacement } | { ask: "uninstall"; widget: ExternalWidget; tiles: number };
+  | { ask: "invalid"; reason: string }
+  | { ask: "replace"; picked: Replacement }
+  | { ask: "uninstall"; widget: ExternalWidget; tiles: number }
+  | { ask: "allow"; widget: ConsentProps["widget"] }
+  | { ask: "forbid"; widget: ExternalWidget };
 
+/** The name of a widget in a sentence. */
+const quoted = (name: string) => `« ${plainName(name)} »`;
 /** « Mon jeu » 1.1.0, or the name alone without a version. */
-const labelled = (name: string, version: string | null) => (version === null ? `« ${name} »` : `« ${name} » ${version}`);
+const labelled = (name: string, version: string | null) => [quoted(name), plainVersion(version)].filter(Boolean).join(" ");
+
+/** The name of a widget in a dialog's title, where one written from right to left stays in its place. */
+const Quoted = ({ name }: { name: string }) => (
+  <>
+    « <bdi>{plainName(name)}</bdi> »
+  </>
+);
+
+/** A version after a name in a dialog's title, if there is one. */
+const After = ({ version }: { version: string | null }) => {
+  const shown = plainVersion(version);
+  return (
+    shown !== null && (
+      <>
+        {" "}
+        <bdi>{shown}</bdi>
+      </>
+    )
+  );
+};
 
 /** The question before a replacement: it names both widgets when they are not the same. */
-function replaceTitle({ name, version, replaces }: Replacement): string {
-  if (name !== replaces.name) return `Remplacer ${labelled(replaces.name, replaces.version)} par ${labelled(name, version)} ?`;
-  const versions = version === null || replaces.version === null ? "" : ` ${replaces.version} par ${version}`;
-  return `Remplacer « ${name} »${versions} ?`;
+function replaceTitle({ name, version, replaces }: Replacement): ReactNode {
+  const renamed = name !== replaces.name;
+  const known = plainVersion(version) !== null && plainVersion(replaces.version) !== null;
+  return (
+    <>
+      Remplacer <Quoted name={replaces.name} />
+      {(renamed || known) && (
+        <>
+          <After version={replaces.version} /> par
+          {renamed && (
+            <>
+              {" "}
+              <Quoted name={name} />
+            </>
+          )}
+          <After version={version} />
+        </>
+      )}{" "}
+      ?
+    </>
+  );
 }
 
 /** What stays of an uninstalled widget with `count` tiles; none, no line. */
@@ -45,19 +90,31 @@ export interface Installer {
   pick: () => void;
   /** Asks before uninstalling `widget`, which `tiles` tiles show. */
   uninstall: (widget: ExternalWidget, tiles: number) => void;
+  /** Asks whether `widget` may do what it wants to, unless it needs no agreement or has it. */
+  allow: (widget: ExternalWidget) => void;
+  /** Withdraws the agreement given to `widget`. */
+  forbid: (widget: ExternalWidget) => void;
+  /** Opens the log of the program of `widget`. */
+  openLog: (widget: ExternalWidget) => void;
   /** Opens the widgets folder. */
   openFolder: () => void;
 }
 
 /** Milliseconds before the first words, for the status line to be known to a screen reader. */
 const FIRST_MS = 100;
+/** Milliseconds the snapshot may take to show a widget just installed: past them, nothing is asked of itself. */
+const INSTALLED_MS = 3000;
+
+/** Whether the person has something to answer for `widget`. */
+const asksFor = (widget: ExternalWidget): widget is ConsentProps["widget"] => widget.access !== null && !widget.allowed;
 
 /**
  * Installs and removes widgets: the commands, the dialogs they need and what they say.
+ * @param widgets - The installed widgets: one just installed that needs an agreement asks for it once it is there.
  * @param first - What to say at first, if anything: written a moment later, since a live region only announces what is added to one already there.
  * @returns The state and the actions, for the list and for a widget's page.
  */
-export function useInstaller(first = ""): Installer {
+export function useInstaller(widgets: readonly ExternalWidget[], first = ""): Installer {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [said, setSaid] = useState<Said>({ text: "", failed: false });
@@ -67,6 +124,8 @@ export function useInstaller(first = ""): Installer {
   /** The archive that waits for the answer to the open dialog. */
   const waiting = useRef<string | null>(null);
   const left = useRef(false);
+  /** The widget just installed, until the snapshot shows what it asks for, and the revision it replaced. */
+  const [installed, setInstalled] = useState<{ id: string; before: number | undefined } | null>(null);
 
   const say = (text: string) => setSaid({ text, failed: false });
   const fail = (error: unknown) => {
@@ -99,6 +158,21 @@ export function useInstaller(first = ""): Installer {
     return () => clearTimeout(timer);
   }, [first]);
 
+  const arrived =
+    installed === null ? undefined : widgets.find((widget) => widget.id === installed.id && widget.revision !== installed.before && asksFor(widget));
+  useEffect(() => {
+    if (installed === null) return;
+    const timer = setTimeout(() => setInstalled(null), INSTALLED_MS);
+    return () => clearTimeout(timer);
+  }, [installed]);
+  const asksNow = useEffectEvent((widget: ExternalWidget) => {
+    setInstalled(null);
+    if (asksFor(widget)) ask({ ask: "allow", widget });
+  });
+  useEffect(() => {
+    if (arrived) asksNow(arrived);
+  }, [arrived]);
+
   /** Runs one command at a time; its failure is said, never thrown. */
   const run = async (work: () => Promise<void>) => {
     if (running.current) return;
@@ -114,12 +188,13 @@ export function useInstaller(first = ""): Installer {
     const picked = await intents.externalPick();
     if (picked.state === "cancelled") return;
     if (picked.state === "invalid") return ask({ ask: "invalid", reason: picked.reason });
-    const { token, name, version, replaces } = picked;
+    const { token, id, name, version, replaces } = picked;
     // The page was left while the archive was unpacked.
     if (left.current) return intents.externalDiscard(token);
     if (replaces === null) {
       await intents.externalInstall(token);
-      say(`« ${name} » est installé.`);
+      setInstalled({ id, before: undefined });
+      say(`${quoted(name)} est installé.`);
     } else if (version !== null && version === replaces.version && name === replaces.name) {
       await intents.externalDiscard(token);
       say(`${labelled(name, version)} est déjà installé.`);
@@ -129,12 +204,17 @@ export function useInstaller(first = ""): Installer {
     }
   };
 
-  const close = () => {
-    setAsked(null);
-    dropWaiting();
+  const forbid = async (widget: ExternalWidget) => {
+    await intents.externalForbid(widget.id).catch((refusal: unknown) => Promise.reject(new Error(String(refusal))));
+    say(`${quoted(widget.name)} n’est plus autorisé.`);
   };
 
   const dialogOf = (open: Asked) => {
+    const close = () => {
+      // Another question may have taken its place while its button's command ran.
+      setAsked((now) => (now === open ? null : now));
+      dropWaiting();
+    };
     switch (open.ask) {
       case "invalid":
         return (
@@ -143,11 +223,13 @@ export function useInstaller(first = ""): Installer {
           </Dialog>
         );
       case "replace": {
-        const { token, name, version } = open.picked;
+        const { token, id, name, version } = open.picked;
         const install = () => {
           waiting.current = null;
           return run(async () => {
+            const before = widgets.find((widget) => widget.id === id)?.revision;
             await intents.externalInstall(token);
+            setInstalled({ id, before });
             say(`${labelled(name, version)} est installé.`);
           });
         };
@@ -162,18 +244,56 @@ export function useInstaller(first = ""): Installer {
           </Dialog>
         );
       }
+      case "allow": {
+        const { widget } = open;
+        const allow = () =>
+          run(async () => {
+            try {
+              await intents.externalAllow(widget.id, widget.access);
+              say(`${quoted(widget.name)} est autorisé.`);
+            } catch (refusal) {
+              // A refusal is a code, not a line to show.
+              if (refusal !== "badValue") throw new Error(String(refusal));
+              setSaid({ text: "Ce widget a changé. Relisez ce qu’il demande.", failed: true });
+            }
+          });
+        return (
+          <Consent key={dialogs} widget={widget} onAllow={allow} onRefuse={() => say(`${quoted(widget.name)} reste inactif.`)} onClose={close} />
+        );
+      }
+      case "forbid": {
+        const { widget } = open;
+        return (
+          <Dialog
+            key={dialogs}
+            title={
+              <>
+                Retirer l’accord de <Quoted name={widget.name} /> ?
+              </>
+            }
+            actions={[{ label: "Annuler" }, { label: "Retirer l’accord", main: true, onClick: () => run(() => forbid(widget)) }]}
+            onClose={close}
+          >
+            <p>Ses clés et ses comptes seront effacés.</p>
+          </Dialog>
+        );
+      }
       case "uninstall": {
         const { widget, tiles } = open;
         const uninstall = () =>
           run(async () => {
             await intents.externalUninstall(widget.id);
-            say(`« ${widget.name} » est désinstallé.`);
+            say(`${quoted(widget.name)} est désinstallé.`);
           });
         const stays = tilesLine(tiles);
         return (
           <Dialog
             key={dialogs}
-            title={`Désinstaller « ${widget.name} » ?`}
+            title={
+              <>
+                Désinstaller <Quoted name={widget.name} /> ?
+              </>
+            }
             actions={[{ label: "Annuler" }, { label: "Désinstaller", main: true, onClick: uninstall }]}
             onClose={close}
           >
@@ -193,6 +313,14 @@ export function useInstaller(first = ""): Installer {
     uninstall: (widget, tiles) => {
       if (!running.current) ask({ ask: "uninstall", widget, tiles });
     },
+    allow: (widget) => {
+      if (!running.current && asksFor(widget)) ask({ ask: "allow", widget });
+    },
+    forbid: (widget) => {
+      if (!widget.keepsSecrets) void run(() => forbid(widget));
+      else if (!running.current) ask({ ask: "forbid", widget });
+    },
+    openLog: (widget) => void run(() => intents.externalOpenLog(widget.id)),
     openFolder: () => void run(intents.externalOpenFolder),
   };
 }

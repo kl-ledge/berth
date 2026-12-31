@@ -47,7 +47,7 @@ mod whats_new;
 mod whats_new_tests;
 mod windows;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 
@@ -57,6 +57,7 @@ use crate::bar::{
     TrayIcon,
 };
 use crate::dock::{normalize, AppKey, DockEntry, RunningApp};
+use crate::external::life::State;
 use crate::layout::{
     fits, grid_of, is_free, nearest_free, primary_of, resolve, Allowed, Cell, Grid, Instance,
     InstanceId, MonitorId, MonitorInfo, Placed, Rect, Size, WidgetKind,
@@ -78,7 +79,7 @@ use crate::whats_new::{Release, WhatsNewView};
 pub use crate::snapshot::ActiveApp;
 pub use bar::BarPlacement;
 pub use dock_layout::{DockPlacement, DockReveal};
-pub use external::Found;
+pub use external::{ExternalProgram, Found, Stood};
 pub use frames::{GalleryAnchor, TileFrame};
 pub use refresh::WeatherRequest;
 pub use resize::{Fit, ResizeTarget};
@@ -172,6 +173,11 @@ pub struct Core {
     update: UpdateView,
     /// The installed widgets, in the order the snapshot lists them.
     external: Vec<Found>,
+    /// The state of the programs that were started once; not stored.
+    external_states: BTreeMap<WidgetKind, State>,
+    /// The secrets and accounts that Windows keeps for each widget, by setting id: only that
+    /// they are there. Not stored.
+    external_filled: BTreeMap<WidgetKind, BTreeSet<String>>,
     /// The notes files that ship with the app, as the app listed them.
     releases: Vec<Release>,
     /// The « Quoi de neuf » window waiting to open; cleared when it closes.
@@ -227,6 +233,8 @@ impl Core {
             app_version: app_version.to_owned(),
             update: UpdateView::Idle,
             external: Vec::new(),
+            external_states: BTreeMap::new(),
+            external_filled: BTreeMap::new(),
             releases: Vec::new(),
             whats_new_pending: None,
         };

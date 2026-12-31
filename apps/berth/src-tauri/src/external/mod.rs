@@ -1,29 +1,35 @@
 //! Widgets people install themselves: finding their folders ([`scan`]) and serving their
 //! files to the sandboxed frame that runs their view ([`serve`]), checking the gestures that
 //! view announces ([`gesture`]) and ending it when it is stuck ([`stop`]), installing and
-//! removing them ([`install`]). See ADR 0022.
+//! removing them ([`install`]), and running the program of one the person allowed
+//! ([`program`]). See ADR 0022.
 //!
 //! The disk is never read under the core lock nor on the main thread, and nothing is
 //! published without a change. A folder may be on a drive that does not answer: [`watch`]
 //! bounds the wait at the start, [`limit`] what one widget can hold.
 
 use std::sync::{mpsc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::http::Request;
 use tauri::{AppHandle, Manager, UriSchemeResponder};
 
-use crate::app::{publish_snapshot_later, Shared};
+use crate::app::{self, publish_snapshot_later, Shared};
 
 mod archive;
 mod folders;
 pub mod gesture;
 pub mod install;
+mod left;
 mod limit;
+pub mod program;
 pub mod scan;
+pub mod secrets;
 pub mod serve;
 pub mod stop;
+mod vault;
 mod watch;
+pub mod withdraw;
 
 /// Time between two looks at the widgets folder.
 const PERIOD: Duration = Duration::from_secs(2);
@@ -41,6 +47,7 @@ static LAST: Mutex<watch::Last> = Mutex::new(watch::Last::new());
 pub fn start(app: &AppHandle) {
     app.manage(limit::Limits::default());
     app.manage(gesture::RightPress::default());
+    program::start(app);
     let (first, app) = (app.clone(), app.clone());
     let (tell, leftovers) = mpsc::channel();
     let first_look = move || {
@@ -54,6 +61,7 @@ pub fn start(app: &AppHandle) {
         for folder in leftovers.iter().flatten() {
             folders::delete_or_log(&folder);
         }
+        secrets::sweep(&app);
         watch_folders(&app);
     };
     match watch::spawn(FIRST_LOOK, first_look, look_again) {
@@ -84,14 +92,26 @@ fn watch_folders(app: &AppHandle) {
 /// never call it on the main thread, nor with the core lock held.
 pub fn rescan(app: &AppHandle) {
     let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
-    let scan = scan::scan(&berth_shell::widgets_dir());
+    let root = berth_shell::widgets_dir();
+    let scan = scan::scan(&root);
     for line in last.follow(&scan) {
         crate::log::line(&line);
     }
+    secrets::load(app, &scan.found);
     let changed = app.state::<Shared>().lock().set_external(scan.found);
     if changed {
         publish_snapshot_later(app);
+        program::look(app);
     }
+    let dropped = app.state::<Shared>().lock().drop_former_texts();
+    if dropped {
+        app::change(app, |_| true);
+    }
+    // Another widget that takes the name of one that left gets neither its agreement nor its secrets.
+    let mut gone = app.state::<Shared>().lock().external_agreements();
+    gone.retain(|kind| folders::is_gone(&root, kind));
+    let left = last.left(gone, Instant::now(), PERIOD);
+    install::forbid(app, &left);
 }
 
 /// Answers a frame's request off the main thread, where WebView2 asks: a file may be large.

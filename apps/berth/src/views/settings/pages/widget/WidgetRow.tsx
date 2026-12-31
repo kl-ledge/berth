@@ -21,6 +21,8 @@ export interface WidgetRowProps {
   icon: string;
   /** Why its folder is not a widget, if so. */
   error?: string | null;
+  /** Whether it waits for the person's agreement. */
+  waits?: boolean;
   /** The state, which says where the widget is shown. */
   snapshot: Snapshot;
   /** Opens the widget's page. */
@@ -31,7 +33,7 @@ export interface WidgetRowProps {
  * A row of the widget list: one button, which opens the widget's page.
  * @param props - See {@link WidgetRowProps}.
  */
-export function WidgetRow({ widget, name, icon, error = null, snapshot, onOpen }: WidgetRowProps) {
+export function WidgetRow({ widget, name, icon, error = null, waits = false, snapshot, onOpen }: WidgetRowProps) {
   const id = useId();
   return (
     <button
@@ -60,6 +62,12 @@ export function WidgetRow({ widget, name, icon, error = null, snapshot, onOpen }
       {error === null && (
         <span id={`${id}-state`} className="berth-row-desc berth-lw-where">
           {whereShown(snapshot, widget)}
+          {waits && (
+            <>
+              {" · "}
+              <span className="berth-warn">attend votre accord</span>
+            </>
+          )}
         </span>
       )}
       <svg className="berth-chev" aria-hidden="true" viewBox="0 0 24 24">

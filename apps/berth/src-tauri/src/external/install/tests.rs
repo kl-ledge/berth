@@ -50,7 +50,7 @@ fn a_token_is_used_once_and_only_the_last_archive_waits() {
     assert_eq!(
         serde_json::to_value(&picked).unwrap(),
         json!({
-            "state": "ready", "token": first, "name": "Alpha", "version": "1.1.0",
+            "state": "ready", "token": first, "id": "alpha", "name": "Alpha", "version": "1.1.0",
             "replaces": { "name": "Compte à rebours", "version": "1.0.0" }
         })
     );

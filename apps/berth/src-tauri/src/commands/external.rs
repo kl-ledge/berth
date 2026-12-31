@@ -113,7 +113,7 @@ pub async fn external_open_folder() -> Result<(), String> {
 const FAILED: &str = "L’opération a échoué.";
 
 /// Runs `work`, which waits for the disk or the person, on a blocking task.
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(work)

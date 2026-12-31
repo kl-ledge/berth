@@ -3,17 +3,34 @@
 //!
 //! No disk here: the app reads `widget.json` and passes its bytes.
 
+pub mod calls;
+mod consent;
 pub mod frames;
 pub mod gesture;
+pub mod life;
+pub mod live;
 mod manifest;
+pub mod pace;
 mod path;
+mod program;
+pub mod secret;
+mod text;
+mod tone;
 mod values;
+pub mod wire;
 
 use crate::layout::{Allowed, Size, WidgetKind};
 
+pub use consent::{Access, Agreement};
 pub use manifest::{parse_manifest, parse_packed, Manifest, ManifestError, MANIFEST_MAX_BYTES};
 pub use path::{is_plain_name, plain_names};
-pub use values::{accept, effective, hidden, ChoiceOption, SettingKind, SettingSpec, Values};
+pub use program::{Launcher, Program};
+pub use secret::AccountField;
+pub use tone::Tone;
+pub(crate) use values::given;
+pub use values::{
+    accept, effective, hidden, ChoiceOption, PlaceDefault, SettingKind, SettingSpec, Values,
+};
 
 /// The kinds Berth ships with; no external widget may take one of these ids.
 pub const BUILT_IN_KINDS: &[&str] = &[

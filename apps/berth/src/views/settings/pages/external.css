@@ -60,6 +60,16 @@
   cursor: not-allowed;
 }
 
+/* For half a second only: a little dimmed, and back without a jump. */
+.berth-dlg-btns [data-early] {
+  opacity: 0.7;
+  cursor: default;
+}
+
+[data-motion="full"] .berth-dlg-btns button {
+  transition: opacity 150ms;
+}
+
 /* The date picker and its glyph follow the theme. */
 :root[data-theme="dark"] .berth-settings .berth-field {
   color-scheme: dark;
@@ -96,6 +106,12 @@
   font-size: 17px;
   line-height: 1.3;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Only there to be named: its lines are the dialog's own. */
+.berth-dlg-body {
+  display: contents;
 }
 
 .berth-dlg p {
@@ -125,4 +141,25 @@
 /* Brought to the top by a jump to install, the list keeps 20 px above it. */
 .berth-installed {
   scroll-margin-top: 20px;
+}
+
+/* What a widget may do, in the question before it runs. */
+.berth-dlg-what {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--at-well);
+}
+
+.berth-dlg-what b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.berth-settings .berth-xw-go {
+  border-color: transparent;
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+  font-weight: 600;
 }

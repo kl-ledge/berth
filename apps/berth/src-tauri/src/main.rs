@@ -134,6 +134,20 @@ fn main() {
             commands::external::external_discard,
             commands::external::external_uninstall,
             commands::external::external_open_folder,
+            commands::program::external_allow,
+            commands::program::external_forbid,
+            commands::program::external_restart,
+            commands::program::external_open_log,
+            commands::program::external_page,
+            commands::program::external_page_data,
+            commands::program::external_live,
+            commands::program::external_secret_set,
+            commands::program::external_secret_clear,
+            commands::program::external_sign_in,
+            commands::program::external_sign_out,
+            commands::program::external_data,
+            commands::program::external_action,
+            commands::program::external_restart_tile,
             commands::gallery::open_widget_gallery,
             commands::gallery::show_gallery,
             commands::gallery::close_gallery,
@@ -237,6 +251,8 @@ fn main() {
         RunEvent::Exit => {
             lifecycle::announce_exit(&app.config().identifier);
             taskbar::stop(app);
+            // After Windows has its taskbar back: this may take a moment.
+            external::program::quit(app);
         }
         _ => {}
     });

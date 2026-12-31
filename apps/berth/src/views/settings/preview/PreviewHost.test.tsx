@@ -93,3 +93,15 @@ test("a view that leaves is asked whether it answers", () => {
   send({ type: "pong", n: 1 }, view());
   expect(page.postMessage).toHaveBeenLastCalledWith({ type: "life", event: "answered" }, window.location.origin);
 });
+
+test("the view gets the program's data, and may ask it for nothing", async () => {
+  render(<PreviewHost />);
+  send({ ...show, widget: { ...widget, allowed: true, program: { state: "running" } }, data: { score: 1 } });
+  const posted = vi.spyOn(view() as Window, "postMessage");
+  send({ type: "ready" }, view());
+  expect(posted).toHaveBeenLastCalledWith(expect.objectContaining({ type: "render", data: { score: 1 } }), "*");
+  send({ type: "send", n: 1, name: "x" }, view());
+  await act(async () => undefined);
+  expect(posted).toHaveBeenLastCalledWith({ type: "reply", n: 1, error: "Un aperçu ne demande rien au programme." }, "*");
+  expect(invoke).not.toHaveBeenCalled();
+});

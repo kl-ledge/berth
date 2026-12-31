@@ -6,8 +6,26 @@ import type { ExternalWidget, TileSize } from "../../lib/snapshot";
 
 /** How `external_stop` answers; a test replaces it to hold the answer back. */
 let stopped: () => Promise<void> = () => Promise.resolve();
-const invoke = vi.fn((name: string) => (name === "external_stop" ? stopped() : Promise.resolve()));
+/** How the widget's program answers `external_data` and `external_action`. */
+let lastData: () => Promise<unknown> = () => Promise.resolve(null);
+let action: () => Promise<unknown> = () => Promise.resolve(null);
+const invoke = vi.fn((name: string): Promise<unknown> => {
+  if (name === "external_stop") return stopped();
+  if (name === "external_data") return lastData();
+  return name === "external_action" ? action() : Promise.resolve();
+});
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: [string]) => invoke(...args) }));
+
+/** The listeners of Rust's events, by name. */
+const handlers = new Map<string, Set<(event: { payload: unknown }) => void>>();
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (name: string, handler: (event: { payload: unknown }) => void) => {
+    const all = handlers.get(name) ?? new Set();
+    handlers.set(name, all.add(handler));
+    return Promise.resolve(() => all.delete(handler));
+  },
+}));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ label: "here" }) }));
 
 import { ExternalFrame } from "./ExternalFrame";
 import { FrameHost } from "./FrameHost";
@@ -22,6 +40,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   invoke.mockClear();
   stopped = () => Promise.resolve();
+  lastData = () => Promise.resolve(null);
+  action = () => Promise.resolve(null);
   document.head.replaceChildren();
 });
 afterEach(() => {
@@ -156,7 +176,7 @@ test("the view is drawn once it is ready, with its settings and the computed the
   expect(posted).toHaveBeenCalledTimes(1);
   const [message, target] = posted.mock.calls[0] as unknown as [Record<string, unknown>, string];
   expect(target).toBe("*");
-  expect(message).toMatchObject({ type: "render", size: "small", now, settings: widget.values, data: {}, bare: true });
+  expect(message).toMatchObject({ type: "render", size: "small", now, settings: widget.given, data: {}, bare: true });
   expect(message["tokens"]).toMatchObject({ "--at-ink": "#123456" });
 });
 
@@ -205,9 +225,9 @@ test("a new value only draws again; an unchanged state draws nothing", () => {
   const posted = listen(view);
   const frame = view.frame();
   say(view, { type: "ready" });
-  view.change({ ...widget, values: { ...widget.values } });
+  view.change({ ...widget, given: { ...widget.given } });
   expect(renders(posted)).toHaveLength(1);
-  view.change({ ...widget, values: { ...widget.values, title: "Ski" } });
+  view.change({ ...widget, given: { ...widget.given, title: "Ski" } });
   expect(renders(posted)).toHaveLength(2);
   expect(renders(posted)[1]).toMatchObject({ settings: { title: "Ski" } });
   expect(view.frame()).toBe(frame);
@@ -594,4 +614,175 @@ test("the card takes the exact tile size, failed or not, and the view the old na
   say(view, { type: "failed" });
   expect(screen.getByRole("button", { name: "Recharger" })).toBeTruthy();
   expect(drawn()).toEqual(["142px", "642px"]);
+});
+
+const running: ExternalWidget = {
+  ...widget,
+  access: { program: "mon-jeu.exe", settings: [], version: null },
+  allowed: true,
+  program: { state: "running" },
+};
+const waiting: ExternalWidget = { ...running, allowed: false, program: { state: "idle" } };
+const dead: ExternalWidget = { ...running, program: { state: "stopped", message: "Le programme de ce widget s’est arrêté." } };
+/** Rust tells this window the program's data. */
+const told = (payload: unknown) => act(() => handlers.get("berth://external-data")?.forEach((handler) => handler({ payload })));
+const replies = (spy: ReturnType<typeof listen>) => spy.mock.calls.map(([data]) => data as { type: string }).filter(({ type }) => type === "reply");
+const lastDrawn = (spy: ReturnType<typeof listen>) => (renders(spy).at(-1) as unknown as { data: unknown }).data;
+const calls = (name: string) => sent().filter(([command]) => command === name);
+
+test("without the person's agreement no view is loaded, and the tile leads to the question", async () => {
+  const view = open(waiting);
+  await wait(0);
+  expect(view.frame()).toBeNull();
+  expect(screen.getByText("Ce widget attend votre accord.")).toBeTruthy();
+  expect(calls("external_data")).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Autoriser…" }));
+  expect(calls("open_settings")).toEqual([["open_settings", { page: "widgets", target: { allow: widget.id } }]]);
+  view.change(running);
+  expect(view.frame()).not.toBeNull();
+});
+
+test("a new version of a widget once allowed says which, and asks again", () => {
+  const view = open({ ...waiting, allowedBefore: true, version: "1.1.0" });
+  const text = () => document.querySelector(".berth-tile-message p")?.textContent;
+  expect(text()).toBe("Nouvelle version : 1.1.0. Autoriser à nouveau ?");
+  expect(screen.getByRole("button", { name: "Autoriser…" })).toBeTruthy();
+  view.change({ ...waiting, allowedBefore: true, version: null });
+  expect(text()).toBe("Nouvelle version. Autoriser à nouveau ?");
+  view.change({ ...waiting, allowedBefore: true, replaced: true, version: "1.1.0" });
+  expect(text()).toBe("Ce widget a été remplacé. Autoriser à nouveau ?");
+  view.change({ ...waiting, allowedBefore: true, replaced: true, program: null });
+  expect(text()).toBe("Ce widget a été remplacé. Autoriser à nouveau ?");
+  expect(view.frame()).toBeNull();
+});
+
+test("an agreement withdrawn hides the view at once, and drops it once it answers", () => {
+  const view = show(running);
+  view.change(waiting);
+  expect(view.frame()?.style.visibility).toBe("hidden");
+  expect(screen.getByText("Ce widget attend votre accord.")).toBeTruthy();
+  pong(view, 1);
+  expect(view.frame()).toBeNull();
+});
+
+test("a program that gave up says why, and « Relancer » starts it again", async () => {
+  const view = show(dead);
+  expect(view.frame()).toBeNull();
+  expect(screen.getByText("Le programme de ce widget s’est arrêté.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Relancer" }));
+  expect(calls("external_restart_tile")).toEqual([["external_restart_tile"]]);
+  view.change({ ...running, program: { state: "starting" } });
+  expect(view.frame()).not.toBeNull();
+});
+
+test("the view gets the last data, then each new one, of its own widget alone", async () => {
+  lastData = () => Promise.resolve({ score: 1 });
+  const view = show(running);
+  const spy = listen(view);
+  await wait(0);
+  expect(lastDrawn(spy)).toEqual({ score: 1 });
+  told({ widget: "autre", data: { score: 9 } });
+  told("odd");
+  expect(lastDrawn(spy)).toEqual({ score: 1 });
+  told({ widget: widget.id, data: { score: 2 } });
+  expect(lastDrawn(spy)).toEqual({ score: 2 });
+  // It fails and starts again: the view stays, with what it had.
+  view.change({ ...running, program: { state: "waiting" } });
+  expect(view.frame()?.style.visibility).toBe("visible");
+  expect(lastDrawn(spy)).toEqual({ score: 2 });
+});
+
+test("data that comes while the last one is read is not replaced by it", async () => {
+  let give: (data: unknown) => void = () => undefined;
+  lastData = () => new Promise((resolve) => (give = resolve));
+  const view = show(running);
+  const spy = listen(view);
+  await wait(0);
+  told({ widget: widget.id, data: { score: 2 } });
+  await act(async () => give({ score: 1 }));
+  expect(lastDrawn(spy)).toEqual({ score: 2 });
+});
+
+test("data given before an agreement was withdrawn does not come back with the next one", async () => {
+  const view = show(running);
+  await wait(0);
+  told({ widget: widget.id, data: { score: 2 } });
+  view.change(waiting);
+  pong(view, 1);
+  view.change(running);
+  const spy = listen(view);
+  say(view, { type: "ready" });
+  await wait(0);
+  expect(lastDrawn(spy)).toEqual({});
+});
+
+test("what the view asks goes to its program, and the answer or the error comes back under its number", async () => {
+  const view = show(running);
+  const spy = listen(view);
+  action = () => Promise.resolve({ ok: 1 });
+  say(view, { type: "send", n: 1, name: "image", payload: { id: 4 } });
+  await wait(0);
+  expect(calls("external_action")).toEqual([["external_action", { name: "image", payload: { id: 4 } }]]);
+  action = () => Promise.reject("Le programme n’a pas répondu.");
+  say(view, { type: "send", n: 2, name: "image" });
+  await wait(0);
+  expect(calls("external_action")[1]).toEqual(["external_action", { name: "image", payload: null }]);
+  expect(replies(spy)).toEqual([
+    { type: "reply", n: 1, result: { ok: 1 } },
+    { type: "reply", n: 2, error: "Le programme n’a pas répondu." },
+  ]);
+  for (const odd of [{ n: "3", name: "x" }, { n: 3 }, { name: "x" }]) say(view, { type: "send", ...odd });
+  expect(calls("external_action")).toHaveLength(2);
+});
+
+test("a widget without a program asks nothing of Rust, and is told so", async () => {
+  const view = show();
+  const spy = listen(view);
+  say(view, { type: "send", n: 1, name: "image" });
+  await wait(0);
+  expect(calls("external_action")).toEqual([]);
+  expect(replies(spy)).toEqual([{ type: "reply", n: 1, error: "Ce widget n’a pas de programme." }]);
+});
+
+test("what the view asks counts among its 20 messages a second", async () => {
+  const view = show(running);
+  const spy = listen(view);
+  for (let n = 1; n <= 21; n++) say(view, { type: "send", n, name: "x" });
+  await wait(0);
+  expect(calls("external_action")).toHaveLength(20);
+  expect(replies(spy)).toContainEqual({ type: "reply", n: 21, error: "Ce widget envoie trop de demandes." });
+});
+
+test("an answer to a view that was replaced, or that loaded itself again, is dropped", async () => {
+  let answer: (value: unknown) => void = () => undefined;
+  action = () => new Promise((resolve) => (answer = resolve));
+  const view = show(running);
+  const spy = listen(view);
+  say(view, { type: "send", n: 1, name: "x" });
+  say(view, { type: "ready" });
+  await act(async () => answer("old page"));
+  expect(replies(spy)).toEqual([]);
+  say(view, { type: "send", n: 1, name: "x" });
+  view.change({ ...running, revision: running.revision + 1 });
+  pong(view, 1);
+  const next = listen(view);
+  await act(async () => answer("old frame"));
+  expect([...replies(spy), ...replies(next)]).toEqual([]);
+});
+
+test("a view whose files changed asks nothing of the new program", async () => {
+  const view = show(running);
+  view.change({ ...running, revision: running.revision + 1 });
+  say(view, { type: "send", n: 1, name: "x" });
+  await wait(0);
+  expect(calls("external_action")).toEqual([]);
+});
+
+test("the tile of a widget that waits says its name without what would change it", () => {
+  open({ ...waiting, name: "Mon jeu\u202E\n»" });
+  expect(screen.getByText("Mon jeu")).toBeTruthy();
+});
+
+test("the frame is named after the widget, without what would change the name", () => {
+  expect(show({ ...widget, name: "Mon jeu\u202E" }).frame()?.title).toBe("Mon jeu");
 });

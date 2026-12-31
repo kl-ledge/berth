@@ -15,7 +15,7 @@ apps/berth/src-tauri/  the app crate `berth`: windows, thin Tauri commands, the 
   src/sources/         one Rust data source per widget kind (trait `Source`, registered in `mod.rs`).
 apps/berth/src/        React views: tile, menu, pill, gallery, settings.
 packages/widgets/      one folder per widget plus the registry. No Tauri imports.
-examples/widgets/      external widgets (`widget.json` + `view.js`, ADR 0022), documented in docs/external-widgets.md; berth-core tests check each manifest, and those written in the guide.
+examples/widgets/      external widgets (`widget.json` + `view.js`, and a program for `disque`, ADR 0022), documented in docs/external-widgets.md; berth-core tests check each manifest, and those written in the guide.
 docs/                  spec, lot plan, ADRs, mockups (whats-new/<x.y.z>/: the release videos' source), acceptance notes (recette/).
 tools/new-widget/      `pnpm new-widget <id> [--source]`: widget skeleton and its tests (`node --test`).
 tools/version/         `pnpm release-version <x.y.z>` / `--check`: the version in every spot, and a CHANGELOG.md section.
@@ -24,7 +24,7 @@ tools/check.sh         full pre-commit gate. Needs the owner's Windows via tools
 lefthook.yml           git hooks (Linux-only checks), run by .githooks/ once a clone opts in.
 tools/win/berth-win    one-way sync to the Windows tree, then cargo / pnpm / tauri / run / stop.
 tools/win-test/bt      drives the owner's mouse and keyboard from WSL. Not for unattended runs.
-tools/win-test/external-trial.ps1  attacks a debug Berth from a hostile widget (with `hostile/`, `calm/`, `trial/`), for the CI job `external-frame` only: never run it on a developer's own PC.
+tools/win-test/external-trial.ps1  attacks a debug Berth from a hostile widget and a hostile program, and looks for the secrets of a widget (with `hostile/`, `hostile-program/`, `secret-program/`, `calm/`, `trial/`), for the CI job `external-frame` only: never run it on a developer's own PC.
 tools/render/          PNG renders of a built view, and the « Quoi de neuf » video (whats-new.cjs), with Playwright (a dev dependency).
 .github/workflows/     ci.yml: Linux checks on pull requests and pushes to main. ci-windows.yml: berth, berth-shell and the JavaScript tests on Windows, and the job `external-frame`, when Rust or the trial changes. Both skip a push to main whose tree the pull request already tested. build-windows.yml: the unsigned NSIS installer, on release pull requests (`chore/release-v*`). release.yml: on a tag, signs that installer and publishes it with its update manifest in this repository's releases (ADR 0014); it builds and tests nothing.
 ```
@@ -96,7 +96,7 @@ These boundaries are already how the code is split. Do not blur them.
 4. `berth-core` must stay free of Windows, Tauri, and the network. It is tested on Linux.
 5. A Tauri command validates, calls the core (usually `app::intent`), and returns. No layout or policy inside the command.
 6. One file, one job. Split around 300 lines. `crates/berth-shell/src/guard/marker.rs` (336) and `crates/berth-core/src/core/tests.rs` (395) are already over that; do not split them in an unrelated change.
-7. Settings are a versioned schema (`SETTINGS_VERSION`, currently 24) with `settings::migrate`. A newer file is left untouched. A corrupt file is renamed aside, not overwritten in place.
+7. Settings are a versioned schema (`SETTINGS_VERSION`, currently 25) with `settings::migrate`. A newer file is left untouched. A corrupt file is renamed aside, not overwritten in place.
 8. Windows must not be left without a taskbar. Lot 1 does not hide the native taskbar: `RestoreAction` is empty on purpose (`guard/marker.rs` says lot 2 adds it). Do not hide or cover it unless the guard restores it on clean exit, on crash, and at the next start. That behavior is not a setting.
 9. No `SetWindowRgn` on a Berth window. A tile is an ordinary top-level window held at the bottom of the z-order, never a child of the desktop. It has to survive Win+D. See ADR 0001 and 0002.
 10. `berth-trial` and `quai-spike` are not in this repo. Do not copy prototype code in. Read what the spec and ADRs already recorded.

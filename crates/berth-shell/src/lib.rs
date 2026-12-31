@@ -118,6 +118,8 @@ mod pointer;
 #[cfg(windows)]
 mod process;
 #[cfg(windows)]
+mod program;
+#[cfg(windows)]
 mod registry;
 #[cfg(windows)]
 mod remote_app;
@@ -127,6 +129,8 @@ mod running;
 mod session;
 #[cfg(windows)]
 mod shell_icon;
+#[cfg(windows)]
+mod spawn;
 #[cfg(windows)]
 mod status;
 #[cfg(windows)]
@@ -186,7 +190,7 @@ pub use clipboard::set_clipboard_text;
 #[cfg(windows)]
 pub use cloak::set_cloaked;
 #[cfg(windows)]
-pub use clock::{local_time_of_day, local_weekday};
+pub use clock::{local_date_time, local_time_of_day, local_weekday};
 #[cfg(windows)]
 pub use desktop_layer::{hide, make_desktop_tile, place, set_layer, show, show_at, WindowHandle};
 #[cfg(windows)]
@@ -246,7 +250,7 @@ pub use motion::{animations_enabled, wait_for_frame};
 #[cfg(windows)]
 pub use move_size::{MoveSizeEvent, MoveSizeHook};
 #[cfg(windows)]
-pub use paths::{cache_dir, run_dir, settings_dir, widgets_dir};
+pub use paths::{cache_dir, run_dir, settings_dir, widget_secrets, widgets_dir};
 #[cfg(windows)]
 pub use peek::Peek;
 #[cfg(windows)]
@@ -256,11 +260,15 @@ pub use pointer::{button_down, pointer_over, Button};
 #[cfg(windows)]
 pub use process::{process_dir, ProcessStamp};
 #[cfg(windows)]
+pub use program::{find_on_path, is_elevated, powershell, Pipes, Program};
+#[cfg(windows)]
 pub use running::running_window_for;
 #[cfg(windows)]
 pub use session::{recycle_bin_is_empty, run_session_action, SessionAction};
 #[cfg(windows)]
 pub use shell_icon::{target_icon_png, DOCK_ICON_PX};
+#[cfg(windows)]
+pub use spawn::spawn;
 #[cfg(windows)]
 pub use status::{
     accent_palette, AudioOutput, Battery, Control, Network, StatusWatcher, SystemStatus,

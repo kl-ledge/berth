@@ -38,8 +38,17 @@ pub(crate) use whats_new::{hide_whats_new, open_whats_new, WHATS_NEW_LABEL};
 
 const TILE_PREFIX: &str = "tile-";
 /// Label of a tile window.
-fn tile_label(id: InstanceId) -> String {
+pub(crate) fn tile_label(id: InstanceId) -> String {
     format!("{TILE_PREFIX}{}", id.0)
+}
+
+/// The tile shown by the window `label`, when it is a tile's.
+pub(crate) fn tile_of(label: &str) -> Option<InstanceId> {
+    label
+        .strip_prefix(TILE_PREFIX)?
+        .parse()
+        .ok()
+        .map(InstanceId)
 }
 
 /// Creates, moves and closes tile windows so that they match `placed`. New windows go to the
@@ -110,6 +119,7 @@ fn create_tile(
 ) -> tauri::Result<WindowHandle> {
     let url = WebviewUrl::App(birth::tile_url(id, &born, surface::bench_theme()).into());
     let window = WebviewWindowBuilder::new(app, tile_label(id), url)
+        .general_autofill_enabled(false)
         .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
         .title("Berth")
         .transparent(true)
@@ -232,5 +242,18 @@ pub fn later(app: &AppHandle, prefix: &'static str, f: impl FnOnce(&AppHandle) +
     let handle = app.clone();
     if let Err(e) = app.run_on_main_thread(move || f(&handle)) {
         crate::log::line(&format!("{prefix}: {e}"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_tile_s_window_has_a_tile() {
+        assert_eq!(tile_of(&tile_label(InstanceId(7))), Some(InstanceId(7)));
+        for label in ["settings", "tile-", "tile-menu", "tile-7x"] {
+            assert_eq!(tile_of(label), None, "{label}");
+        }
     }
 }

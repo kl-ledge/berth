@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use super::*;
-use crate::external::SettingKind;
+use crate::external::{AccountField, Launcher, PlaceDefault, SettingKind};
 use crate::layout::{Allowed, Size};
 
 const FOLDER: &str = "compte-a-rebours";
@@ -213,8 +213,9 @@ fn a_newer_format_is_refused() {
     assert!(with("format", json!(1)).is_ok());
     assert!(with("format", json!(2)).is_ok());
     assert!(with("format", json!(3)).is_ok());
+    assert!(with("format", json!(4)).is_ok());
     assert_eq!(
-        line(with("format", json!(4))),
+        line(with("format", json!(5))),
         "Ce widget demande une version plus récente de Berth."
     );
     assert_eq!(
@@ -224,21 +225,10 @@ fn a_newer_format_is_refused() {
 }
 
 #[test]
-fn a_program_a_web_call_and_a_secret_need_a_newer_berth() {
-    assert_eq!(
-        line(with("program", json!("jeu.exe"))),
-        "« program » demande une version plus récente de Berth."
-    );
+fn a_web_call_needs_a_newer_berth() {
     assert_eq!(
         line(with("web", json!({}))),
         "« web » demande une version plus récente de Berth."
-    );
-    assert_eq!(
-        line(with(
-            "settings",
-            json!([{ "id": "k", "label": "Clé", "type": "secret" }])
-        )),
-        "« secret » demande une version plus récente de Berth."
     );
 }
 
@@ -268,7 +258,7 @@ fn exactly_64_kib_is_read() {
 
 #[test]
 fn errors_follow_a_fixed_precedence() {
-    let mut manifest = json!({ "format": 4, "program": "a.exe", "id": 1 });
+    let mut manifest = json!({ "format": 5, "web": {}, "id": 1 });
     assert_eq!(
         line(parse(&manifest)),
         "Ce widget demande une version plus récente de Berth."
@@ -276,9 +266,9 @@ fn errors_follow_a_fixed_precedence() {
     manifest["format"] = json!(1);
     assert_eq!(
         line(parse(&manifest)),
-        "« program » demande une version plus récente de Berth."
+        "« web » demande une version plus récente de Berth."
     );
-    manifest.as_object_mut().unwrap().remove("program");
+    manifest.as_object_mut().unwrap().remove("web");
     assert_eq!(
         line(parse(&manifest)),
         "widget.json : « id » n’est pas valide."
@@ -368,24 +358,6 @@ fn settings_are_a_list_without_a_repeated_id() {
 
 #[test]
 fn what_comes_later_needs_a_newer_berth_at_every_format() {
-    for format in 1..=3 {
-        for kind in ["place", "secret", "account", "info"] {
-            assert_eq!(
-                line(set(
-                    format,
-                    json!([{ "id": "k", "label": "K", "type": kind, "help": "…" }])
-                )),
-                format!("« {kind} » demande une version plus récente de Berth.")
-            );
-        }
-        assert_eq!(
-            line(set(
-                format,
-                json!([{ "id": "k", "label": "K", "type": "choice", "optionsFrom": "cars" }])
-            )),
-            "« optionsFrom » demande une version plus récente de Berth."
-        );
-    }
     assert_eq!(
         line(with("bar", json!({ "hint": "Les jours" }))),
         "« bar » demande une version plus récente de Berth."
@@ -615,5 +587,338 @@ fn an_id_windows_cannot_name_a_folder_after_is_refused() {
     assert_eq!(
         line(parse_packed(device.to_string().as_bytes())),
         "widget.json : « id » n’est pas valide."
+    );
+}
+
+/// The countdown in `format`, with this `program`.
+fn running(format: u64, program: Value) -> Result<Manifest, ManifestError> {
+    let mut manifest = countdown();
+    manifest["format"] = json!(format);
+    manifest["program"] = program;
+    parse(&manifest)
+}
+
+#[test]
+fn a_program_needs_format_4() {
+    for format in 1..=3 {
+        assert_eq!(
+            line(running(format, json!("jeu.exe"))),
+            "widget.json : « program » demande « \"format\": 4 »."
+        );
+    }
+    assert_eq!(parse(&countdown()).unwrap().program, None);
+}
+
+#[test]
+fn a_program_is_a_file_of_the_folder_with_a_known_launcher() {
+    for (path, launcher) in [
+        ("jeu.exe", Launcher::Direct),
+        ("Mon Jeu.EXE", Launcher::Direct),
+        ("outils/lire.ps1", Launcher::PowerShell),
+        ("lire.js", Launcher::Node),
+        ("lire.mjs", Launcher::Node),
+        ("lire.py", Launcher::Python),
+        ("L’été (2) - d'Élise_v1.2, 天気.exe", Launcher::Direct),
+    ] {
+        let program = running(4, json!(path)).unwrap().program.unwrap();
+        assert_eq!((program.path.as_str(), program.launcher), (path, launcher));
+    }
+}
+
+#[test]
+fn a_program_elsewhere_or_that_hides_its_name_is_refused() {
+    let long = format!("{}.exe", "a".repeat(117));
+    for bad in [
+        json!("..\\a.exe"),
+        json!("../a.exe"),
+        json!("C:\\a.exe"),
+        json!("/a.exe"),
+        json!("outils//a.exe"),
+        json!("a.bat"),
+        json!("a.cmd"),
+        json!("a"),
+        json!("a.exe:x"),
+        json!("a.exe."),
+        json!("con.exe"),
+        json!(".cache/a.exe"),
+        json!(".exe"),
+        json!("photo\u{202E}gpj.exe"),
+        json!("a\u{200B}.exe"),
+        json!("photo.jpg\u{3164}\u{3164}.exe"),
+        json!("photo.jpg\u{115F}.exe"),
+        json!("photo.jpg\u{1160}.exe"),
+        json!("photo.jpg\u{FFA0}.exe"),
+        json!("photo.jpg\u{2800}\u{2800}.exe"),
+        json!("photo.jpg\u{A0}.exe"),
+        json!("photo.jpg     .exe"),
+        json!(long),
+        json!(""),
+        json!(null),
+        json!(["a.exe"]),
+    ] {
+        assert_eq!(
+            line(running(4, bad.clone())),
+            "widget.json : « program » n’est pas valide.",
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn only_python_tells_by_a_code_that_it_is_missing() {
+    let missing = Some("Python n’est pas installé sur ce PC.");
+    let python = |exe: &str, code| Launcher::Python.missing(exe, code, false);
+    for exe in ["py.exe", "PY.EXE"] {
+        assert_eq!((python(exe, 103), python(exe, 112)), (missing, missing));
+        assert_eq!((python(exe, 9009), python(exe, 1)), (None, None));
+    }
+    assert_eq!(python("python.exe", 9009), missing);
+    // A script's own codes.
+    for code in [1, 103, 112] {
+        assert_eq!(python("python.exe", code), None, "{code}");
+    }
+    for launcher in [Launcher::Direct, Launcher::PowerShell, Launcher::Node] {
+        for (exe, code) in [("py.exe", 103), ("python.exe", 9009)] {
+            assert_eq!(launcher.missing(exe, code, false), None);
+        }
+    }
+}
+
+#[test]
+fn a_script_that_spoke_had_its_python() {
+    for (exe, code) in [("py.exe", 103), ("py.exe", 112), ("python.exe", 9009)] {
+        assert_eq!(Launcher::Python.missing(exe, code, true), None, "{exe}");
+    }
+}
+
+/// `entry` with `value` in `field`.
+fn but(entry: &Value, field: &str, value: Value) -> Value {
+    let mut entry = entry.clone();
+    entry[field] = value;
+    entry
+}
+
+/// The settings of a widget of format 4, with a program when `program`.
+fn live(program: bool, settings: Value) -> Result<Manifest, ManifestError> {
+    let mut manifest = countdown();
+    manifest["format"] = json!(4);
+    manifest["settings"] = settings;
+    if program {
+        manifest["program"] = json!("a.exe");
+    }
+    parse(&manifest)
+}
+
+fn wrong(result: Result<Manifest, ManifestError>) -> &'static str {
+    match result {
+        Err(ManifestError::BadSetting { field, .. }) => field,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_place_a_list_and_a_line_of_the_program_need_format_4() {
+    for (field, setting) in [
+        ("place", json!({ "id": "k", "label": "K", "type": "place" })),
+        (
+            "info",
+            json!({ "id": "k", "label": "K", "type": "info", "from": "a" }),
+        ),
+        (
+            "optionsFrom",
+            json!({ "id": "k", "label": "K", "type": "choice", "optionsFrom": "a" }),
+        ),
+    ] {
+        for format in 1..=3 {
+            assert_eq!(
+                line(set(format, json!([setting.clone()]))),
+                format!("widget.json : « {field} » demande « \"format\": 4 »."),
+            );
+        }
+        assert!(live(true, json!([setting])).is_ok(), "{field}");
+    }
+}
+
+#[test]
+fn a_place_is_the_weathers_by_default_or_none() {
+    let place = json!({ "id": "lieu", "label": "Lieu", "type": "place" });
+    let kind = |entry: Value| live(false, json!([entry])).map(|m| m.settings[0].kind.clone());
+    assert_eq!(
+        kind(place.clone()),
+        Ok(SettingKind::Place { default: None })
+    );
+    let weather = Some(PlaceDefault::Weather);
+    assert_eq!(
+        kind(but(&place, "default", json!("weather"))),
+        Ok(SettingKind::Place { default: weather })
+    );
+    for bad in [
+        json!("Lyon"),
+        Value::Null,
+        json!({ "name": "Lyon", "lat": 1, "lon": 2 }),
+    ] {
+        assert_eq!(
+            wrong(live(false, json!([but(&place, "default", bad)]))),
+            "default"
+        );
+    }
+    assert_eq!(
+        wrong(live(false, json!([but(&place, "menu", json!(true))]))),
+        "menu"
+    );
+}
+
+#[test]
+fn what_the_program_gives_needs_one_and_a_name_and_no_default() {
+    let list = json!({ "id": "car", "label": "Voiture", "type": "choice", "optionsFrom": "cars" });
+    let info = json!({ "id": "last", "label": "Lu", "type": "info", "from": "lastReading" });
+    assert_eq!(wrong(live(false, json!([list]))), "optionsFrom");
+    assert_eq!(wrong(live(false, json!([info]))), "type");
+    let read = live(true, json!([list, info])).unwrap();
+    assert_eq!(
+        read.settings[0].kind,
+        SettingKind::Choice {
+            default: None,
+            options: Vec::new(),
+            options_from: Some("cars".into())
+        }
+    );
+    assert_eq!(
+        read.settings[1].kind,
+        SettingKind::Info {
+            from: "lastReading".into()
+        }
+    );
+    let options = json!([{ "value": "a", "label": "A" }]);
+    let text = json!({ "id": "t", "label": "T", "type": "text", "default": "" });
+    for (entry, field) in [
+        (but(&list, "default", json!("a")), "default"),
+        (but(&info, "default", json!("a")), "default"),
+        (but(&list, "options", options), "options"),
+        (but(&list, "menu", json!(true)), "menu"),
+        (but(&info, "menu", json!(true)), "menu"),
+        (but(&list, "optionsFrom", json!("Cars")), "optionsFrom"),
+        (but(&list, "optionsFrom", json!(1)), "optionsFrom"),
+        (but(&text, "optionsFrom", json!("cars")), "optionsFrom"),
+        (but(&info, "from", json!("")), "from"),
+        (
+            json!({ "id": "last", "label": "Lu", "type": "info" }),
+            "from",
+        ),
+    ] {
+        assert_eq!(wrong(live(true, json!([entry]))), field, "{entry}");
+    }
+}
+
+#[test]
+fn a_condition_names_neither_a_place_nor_a_line() {
+    let place = json!({ "id": "lieu", "label": "Lieu", "type": "place" });
+    let info = json!({ "id": "last", "label": "Lu", "type": "info", "from": "a" });
+    let list = json!({ "id": "car", "label": "V", "type": "choice", "optionsFrom": "cars" });
+    let text = json!({ "id": "t", "label": "T", "type": "text", "default": "" });
+    for (before, when) in [
+        (&place, json!({ "lieu": "weather" })),
+        (&info, json!({ "last": "a" })),
+    ] {
+        let entry = but(&text, "when", when);
+        assert_eq!(wrong(live(true, json!([before, entry]))), "when");
+    }
+    // They may have one themselves, and wait for a value of the program's list.
+    let when = json!({ "car": "zoe" });
+    let (place, info) = (but(&place, "when", when.clone()), but(&info, "when", when));
+    assert!(live(true, json!([list, place, info])).is_ok());
+}
+
+#[test]
+fn a_widget_has_twenty_lists_and_twenty_lines_at_most() {
+    let of = |count: usize, setting: &dyn Fn(usize) -> Value| {
+        live(true, (0..count).map(setting).collect())
+    };
+    let list = |n: usize| {
+        let (id, name) = (format!("c{n}"), format!("l{n}"));
+        json!({ "id": id, "label": "C", "type": "choice", "optionsFrom": name })
+    };
+    let info = |n: usize| {
+        let (id, name) = (format!("i{n}"), format!("l{n}"));
+        json!({ "id": id, "label": "I", "type": "info", "from": name })
+    };
+    assert!(of(20, &list).is_ok() && of(20, &info).is_ok());
+    assert_eq!(wrong(of(21, &list)), "optionsFrom");
+    assert_eq!(wrong(of(21, &info)), "from");
+    // Several settings may share one.
+    let shared = |n: usize| but(&list(n), "optionsFrom", json!("cars"));
+    assert!(of(30, &shared).is_ok());
+}
+
+#[test]
+fn a_secret_and_an_account_are_read_from_format_4() {
+    let secret = json!({ "id": "cle", "label": "Clé", "type": "secret", "optional": true });
+    let account = json!({ "id": "compte", "label": "Compte", "type": "account", "fields": ["email", "password"] });
+    let read = live(true, json!([secret, account])).unwrap();
+    assert_eq!(
+        read.settings[0].kind,
+        SettingKind::Secret { optional: true }
+    );
+    let fields = vec![AccountField::Email, AccountField::Password];
+    assert_eq!(read.settings[1].kind, SettingKind::Account { fields });
+    for (kind, setting) in [("secret", &secret), ("account", &account)] {
+        assert_eq!(wrong(live(false, json!([setting]))), "type");
+        assert_eq!(
+            line(set(3, json!([setting]))),
+            format!("widget.json : « {kind} » demande « \"format\": 4 ».")
+        );
+    }
+}
+
+#[test]
+fn a_secret_and_an_account_say_nothing_wrong() {
+    let secret = json!({ "id": "cle", "label": "Clé", "type": "secret" });
+    let account = json!({ "id": "c", "label": "C", "type": "account", "fields": ["email"] });
+    for (entry, field, value) in [
+        (&secret, "default", json!("x")),
+        (&secret, "optional", json!("yes")),
+        (&secret, "menu", json!(true)),
+        (&account, "default", json!(false)),
+        (&account, "optional", json!(true)),
+        (&account, "fields", json!([])),
+        (&account, "fields", json!(["pin"])),
+        (&account, "fields", json!(["email", "email"])),
+        (&account, "fields", json!("email")),
+    ] {
+        let bad = live(true, json!([but(entry, field, value.clone())]));
+        assert_eq!(wrong(bad), field, "{value}");
+    }
+    let toggle = json!({ "id": "t", "label": "T", "type": "toggle", "default": true });
+    assert_eq!(
+        wrong(live(true, json!([but(&toggle, "optional", json!(true))]))),
+        "optional"
+    );
+    assert_eq!(
+        wrong(live(
+            true,
+            json!([but(&toggle, "fields", json!(["email"]))])
+        )),
+        "fields"
+    );
+}
+
+#[test]
+fn two_secrets_do_not_differ_only_by_case() {
+    let secret = |id: &str| json!({ "id": id, "label": "Clé", "type": "secret" });
+    let account = json!({ "id": "cLe", "label": "C", "type": "account", "fields": ["email"] });
+    assert_eq!(wrong(live(true, json!([secret("cle"), account]))), "id");
+    assert!(live(true, json!([secret("cle"), secret("cle2")])).is_ok());
+    let text = json!({ "id": "cLe", "label": "T", "type": "text", "default": "" });
+    assert!(live(true, json!([secret("cle"), text])).is_ok());
+}
+
+#[test]
+fn a_condition_may_ask_for_an_account() {
+    let account = json!({ "id": "c", "label": "C", "type": "account", "fields": ["email"] });
+    let text = |wanted: Value| json!({ "id": "t", "label": "T", "type": "text", "default": "", "when": { "c": wanted } });
+    assert!(live(true, json!([account, text(json!(true))])).is_ok());
+    assert_eq!(
+        wrong(live(true, json!([account, text(json!("x"))]))),
+        "when"
     );
 }
