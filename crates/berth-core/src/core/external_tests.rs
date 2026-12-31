@@ -608,3 +608,36 @@ fn a_secret_is_only_known_to_be_there() {
     assert!(core.set_external_filled(&coffre, [].into()));
     assert_eq!(filled(&core).1, json!(false));
 }
+
+#[test]
+fn a_text_that_became_a_secret_leaves_the_settings() {
+    let with = |mut key: Value| {
+        key["id"] = json!("cle");
+        key["label"] = json!("Clé");
+        let manifest = json!({
+            "format": 4, "id": "jeu", "name": "Jeu", "description": "D.", "sizes": ["small"],
+            "program": "a.ps1",
+            "settings": [
+                key,
+                { "id": "ville", "label": "Ville", "type": "text", "default": "" },
+            ],
+        });
+        let manifest = parse_manifest("jeu", manifest.to_string().as_bytes());
+        vec![Found {
+            folder: "jeu".into(),
+            manifest: Ok(manifest.unwrap()),
+            revision: 1,
+        }]
+    };
+    let (mut core, jeu) = (core(), WidgetKind::parse("jeu").unwrap());
+    core.set_external(with(json!({ "type": "text", "default": "" })));
+    for id in ["cle", "ville"] {
+        core.set_external_value(&jeu, id, json!("s3cret")).unwrap();
+    }
+    assert!(!core.drop_former_texts());
+    core.set_external(with(json!({ "type": "secret" })));
+    assert!(core.drop_former_texts());
+    let stored = core.settings().external.get("jeu").unwrap();
+    assert_eq!(stored.keys().collect::<Vec<_>>(), ["ville"]);
+    assert!(!core.drop_former_texts(), "once");
+}

@@ -264,7 +264,7 @@ pub fn uninstall(app: &AppHandle, id: &str) -> Result<(), String> {
     if erased {
         Ok(())
     } else {
-        Err(SECRETS_LEFT.into())
+        Err(secrets_left())
     }
 }
 
@@ -281,7 +281,11 @@ pub fn open_folder() -> Result<(), String> {
 }
 
 /// Shown when the widget is gone and its secrets are not.
-const SECRETS_LEFT: &str = "Le widget est désinstallé, mais Windows n’a pas supprimé ses clés et ses comptes. Ils sont dans le Gestionnaire d’identification, sous « Berth/widget ».";
+fn secrets_left() -> String {
+    let root = berth_shell::widget_secrets();
+    let place = root.trim_end_matches('/');
+    format!("Le widget est désinstallé, mais Windows n’a pas supprimé ses clés et ses comptes. Berth réessaiera à son prochain démarrage. Ils sont dans le Gestionnaire d’identification, sous « {place} ».")
+}
 
 const NO_FOLDER: &str = "Le dossier des widgets n’a pas pu être ouvert.";
 
