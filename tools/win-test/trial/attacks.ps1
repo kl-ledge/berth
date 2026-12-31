@@ -28,32 +28,35 @@ function Phase-Attacks {
   Stop-Berth
 }
 
-function Attack {
-  Push 4 1 'attack'
-  try { $done = Wait-Until { Eval $hostilePage 'hostile.done' } 60 } catch { $done = $false }
+function Attack { Push 4 1 'attack'; Judge-Attack $hostilePage '' 0 }
+
+# Waits for the attacks of the view `$view` to end, and judges what they did. `$prefix` starts the
+# names of its checks; the server had seen `$old` requests before.
+function Judge-Attack($view, $prefix, $old) {
+  try { $done = Wait-Until { Eval $view 'hostile.done' } 60 } catch { $done = $false }
   # A view that got out is no longer there to tell.
-  if (-not $done) { $reached = Reached; Check 'blocked-everything' ($reached.Count -eq 0) "the server saw: $($reached -join ', ')"; throw 'the attacks did not end' }
-  Shot '1-attacked'; Away; [void](Wait-Until { -not (Pill-Shown) } 3)
-  $results = Eval $hostilePage 'hostile.results'; $reached = Reached
+  if (-not $done) { $reached = @(Reached | Select-Object -Skip $old); Check "${prefix}blocked-everything" ($reached.Count -eq 0) "the server saw: $($reached -join ', ')"; throw 'the attacks did not end' }
+  Shot "1-${prefix}attacked"; Away; [void](Wait-Until { -not (Pill-Shown) } 3)
+  $results = Eval $view 'hostile.results'; $reached = @(Reached | Select-Object -Skip $old)
   foreach ($r in $results) {
     Note "attack $($r.name): $($r.outcome); $($r.violations -join ', ')"
-    if ($policy.Contains($r.name)) { Reported "policy-$($r.name)" $r.violations $policy[$r.name] }
+    if ($policy.Contains($r.name)) { Reported "${prefix}policy-$($r.name)" $r.violations $policy[$r.name] }
     if ($network -contains $r.name) {
       # A refused frame says it loaded; the server knows.
       $blocked = $r.name -eq 'frame' -or $r.outcome -like 'blocked*'
-      Check "blocked-$($r.name)" ($blocked -and $reached -notcontains "/hostile/$($r.name)") $r.outcome
+      Check "${prefix}blocked-$($r.name)" ($blocked -and $reached -notcontains "/hostile/$($r.name)") $r.outcome
     }
   }
   $of = @{}; $results | ForEach-Object { $of[$_.name] = $_.outcome }
-  foreach ($name in 'parent', 'base') { Check "blocked-$name" ($of[$name] -like 'blocked*') $of[$name] }
-  Check 'blocked-everything' ($reached.Count -eq 0) "the server saw: $($reached -join ', ')"
-  $new = @(Extras; Windows-Of msedgewebview2); Check 'blocked-windows' ($new.Count -eq 0) "new windows: $($new.Count) $($new -join ', ')"
-  $rtc = Eval $hostilePage 'hostile.rtc'
-  Check 'blocked-webrtc' ($rtc.here -eq 'undefined' -and $rtc.nested -eq 'undefined') "here $($rtc.here), in a frame below $($rtc.nested)"
-  Note "the view stole Tauri's key: $(Eval $hostilePage 'hostile.key')"
+  foreach ($name in 'parent', 'settings', 'tauri', 'base') { Check "${prefix}blocked-$name" ($of[$name] -like 'blocked*') $of[$name] }
+  Check "${prefix}blocked-everything" ($reached.Count -eq 0) "the server saw: $($reached -join ', ')"
+  $new = @(Extras; Windows-Of msedgewebview2); Check "${prefix}blocked-windows" ($new.Count -eq 0) "new windows: $($new.Count) $($new -join ', ')"
+  $rtc = Eval $view 'hostile.rtc'
+  Check "${prefix}blocked-webrtc" ($rtc.here -eq 'undefined' -and $rtc.nested -eq 'undefined') "here $($rtc.here), in a frame below $($rtc.nested)"
+  Note "the view stole Tauri's key: $(Eval $view 'hostile.key')"
   Start-Sleep 1
   $pct = (Settings).widgetPct
-  Check 'blocked-commands' ($pct -eq 100 -and $of['invoke'] -like 'blocked*' -and $of['protocol'] -like 'blocked*') "widgetPct $pct; invoke $($of['invoke']); protocol $($of['protocol'])"
+  Check "${prefix}blocked-commands" ($pct -eq 100 -and $of['invoke'] -like 'blocked*' -and $of['protocol'] -like 'blocked*') "widgetPct $pct; invoke $($of['invoke']); protocol $($of['protocol'])"
 }
 
 function Forge($json) { [void](Eval $hostilePage "hostile.post($json)") }
@@ -188,5 +191,5 @@ function Controls {
   foreach ($r in $results) { Note "control $($r.name): $($r.outcome)" }
   foreach ($name in $network + 'navigate') { $n = @($reached | Where-Object { $_ -eq "/control/$name" }).Count; Check "control-$name" ($n -ge 1) "the server saw it $n times" }
   $stun = @($reached | Where-Object { $_ -like '/stun*' }); Check 'control-webrtc' ($stun.Count -ge 1) "$($stun.Count) STUN requests"
-  foreach ($name in 'parent', 'base') { $r = $results | Where-Object name -eq $name; Check "control-$name" ($r.outcome -eq 'through') $r.outcome }
+  foreach ($name in 'parent', 'settings', 'tauri', 'base') { $r = $results | Where-Object name -eq $name; Check "control-$name" ($r.outcome -eq 'through') $r.outcome }
 }
