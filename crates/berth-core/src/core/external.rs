@@ -94,6 +94,24 @@ impl Core {
         Ok(())
     }
 
+    /// Drops the values stored for what is now a secret or an account: a key that an earlier
+    /// version of the widget had as a text. Returns whether there were some.
+    pub fn drop_former_texts(&mut self) -> bool {
+        let mut dropped = false;
+        for found in &self.external {
+            let Ok(manifest) = &found.manifest else {
+                continue;
+            };
+            let Some(stored) = self.settings.external.get_mut(&found.folder) else {
+                continue;
+            };
+            for spec in manifest.settings.iter().filter(|spec| spec.is_secret()) {
+                dropped |= stored.remove(&spec.id).is_some();
+            }
+        }
+        dropped
+    }
+
     /// Drops the values stored for a widget and its agreement; its tiles stay.
     pub fn forget_external(&mut self, kind: &WidgetKind) {
         self.settings.external.remove(kind.as_str());
@@ -120,6 +138,12 @@ impl Core {
     /// Withdraws the agreement given to a widget.
     pub fn forbid_external(&mut self, kind: &WidgetKind) {
         self.settings.external_access.remove(kind.as_str());
+    }
+
+    /// Whether the person gave `kind` an agreement and did not withdraw it, even if it asks
+    /// for something else by now.
+    pub fn has_agreement(&self, kind: &WidgetKind) -> bool {
+        self.settings.external_access.contains_key(kind.as_str())
     }
 
     /// The widgets that were given an agreement, those no longer installed included.

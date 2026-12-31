@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use berth_core::external::life::State;
 use berth_core::external::live::Names;
+use berth_core::external::secret::Secret;
 use serde_json::json;
 
 use super::*;
@@ -233,18 +234,26 @@ impl World for Bench {
 
     fn forget_data(&self, _: &WidgetKind) {}
 
-    fn secrets(&self, _: &WidgetKind, settings: &BTreeSet<String>) -> Secrets {
+    fn secrets(&self, _: &WidgetKind, settings: &BTreeSet<String>) -> Option<Told> {
         assert!(settings.contains("cle"));
-        let kept = locked(&self.kept).clone().into_iter();
-        kept.map(|(id, one)| (id, Secret::new(one).unwrap()))
-            .collect()
+        let kept = locked(&self.kept).clone();
+        if kept.contains_key("refuse") {
+            return None;
+        }
+        let kept = kept.into_iter();
+        Some(Told {
+            secrets: kept
+                .map(|(id, one)| (id, Secret::new(one).unwrap()))
+                .collect(),
+            numbers: BTreeMap::new(),
+        })
     }
 
-    fn renew(&self, _: &WidgetKind, setting: &str, secret: Option<&Secret>) {
+    fn renew(&self, _: &WidgetKind, one: Renewed) {
         let mut kept = locked(&self.kept);
-        match secret {
-            Some(one) => kept.insert(setting.into(), one.expose().into()),
-            None => kept.remove(setting),
+        match one.secret {
+            Some(secret) => kept.insert(one.setting, secret.expose().into()),
+            None => kept.remove(&one.setting),
         };
     }
 
@@ -399,29 +408,125 @@ fn the_secrets_a_program_gives_are_kept_once_a_second_and_the_last_as_it_ends() 
             &json!({ "type": "secret", "setting": setting, "value": value }),
         );
     };
-    let texts = |renewed: BTreeMap<String, Option<Secret>>| -> Vec<_> {
-        let one = |(id, s): (String, Option<Secret>)| (id, s.map(|s| s.expose().to_owned()));
-        renewed.into_iter().map(one).collect()
-    };
+    give(&one, "compte", json!("nobody signed in"));
+    assert!(one.renewed(start, true).is_empty());
+    locked(&one.talk.accounts).told([("compte".to_owned(), 3)].into());
     give(&one, "compte", json!("one"));
     // A key is the person's, and the other is not in `widget.json`.
     give(&one, "cle", json!("no"));
     give(&one, "autre", json!("no"));
     let first = texts(one.renewed(start, false));
-    assert_eq!(first, [("compte".to_owned(), Some("one".to_owned()))]);
+    assert_eq!(first, [("compte".to_owned(), 3, Some("one".to_owned()))]);
     give(&one, "compte", json!("two"));
     assert!(one.renewed(at(10), false).is_empty());
     assert_eq!(one.deadline(at(10)), Some(at(1000)));
     let last = texts(one.renewed(at(10), true));
-    assert_eq!(last, [("compte".to_owned(), Some("two".to_owned()))]);
+    assert_eq!(last, [("compte".to_owned(), 3, Some("two".to_owned()))]);
     give(&one, "compte", json!(null));
     assert_eq!(
         texts(one.renewed(at(2000), false)),
-        [("compte".to_owned(), None)]
+        [("compte".to_owned(), 3, None)]
     );
     give(&one, "compte", json!("late"));
     one.allowed = false;
-    assert!(one.renewed(at(9000), true).is_empty());
+    assert!(one.renewed(at(9000), false).is_empty());
+    // Held for an update, its last secret still counts: the vault asks for the agreement.
+    let last = texts(one.renewed(at(9000), true));
+    assert_eq!(last, [("compte".to_owned(), 3, Some("late".to_owned()))]);
+}
+
+#[test]
+fn the_answer_to_a_sign_in_takes_the_place_of_what_came_before() {
+    let mut one = one();
+    one.follow(program(true, 1), true);
+    let start = Instant::now();
+    locked(&one.talk.accounts).told([("compte".to_owned(), 3)].into());
+    let sign_in = |one: &One, number: u64| {
+        let (asker, answer) = tokio::sync::oneshot::channel();
+        let id = locked(&one.talk.calls).open(asker, start).unwrap();
+        let typed = serde_json::from_value(json!({ "password": "bon-passe" })).unwrap();
+        let until = start + Duration::from_secs(120);
+        one.talk.signs_in(id, "compte", number, &typed, until);
+        (id, answer)
+    };
+    let secret = |value: Value| json!({ "type": "secret", "setting": "compte", "value": value });
+    let reply = |id: u64, result: Value| json!({ "type": "reply", "id": id, "result": result });
+    let good = json!({ "secret": "jeton-s3cret", "label": "moi" });
+
+    // It gives up the former secret, then answers, all at once.
+    let (id, mut answer) = sign_in(&one, 4);
+    let lines = [secret(json!(null)), reply(id, good.clone())];
+    lines.iter().for_each(|line| heard(&one, line));
+    assert_eq!(answer.try_recv().unwrap(), Ok(good.clone()));
+    assert!(one.renewed(start, true).is_empty());
+    let masked = locked(&one.talk.hidden).mask("reçu jeton-s3cret");
+    assert_eq!(masked, "reçu •••", "before anyone kept it");
+    heard(&one, &secret(json!("plus neuf")));
+    let after = texts(one.renewed(start, true));
+    assert_eq!(
+        after,
+        [("compte".to_owned(), 4, Some("plus neuf".to_owned()))]
+    );
+
+    // An answer that is none, or comes too late, changes nothing but the log.
+    let (id, _answer) = sign_in(&one, 5);
+    heard(&one, &secret(json!("encore")));
+    heard(&one, &reply(id, json!({ "secret": "sans-nom" })));
+    let (id, _answer) = sign_in(&one, 6);
+    locked(&one.talk.calls).close(id);
+    let late = json!({ "secret": "trop-tard", "label": "moi" });
+    heard(&one, &reply(id, late));
+    let kept = texts(one.renewed(start, true));
+    assert_eq!(kept, [("compte".to_owned(), 4, Some("encore".to_owned()))]);
+    let masked = locked(&one.talk.hidden).mask("sans-nom, trop-tard");
+    assert_eq!(masked, "•••, •••");
+}
+
+#[test]
+fn a_refusal_of_windows_is_asked_again_later() {
+    let (mut one, now) = (one(), Instant::now());
+    one.follow(program(true, 1), true);
+    one.stale = true;
+    assert!(one.is_to_be_told(now));
+    one.retry = Some(now + RETRY);
+    assert!(!one.is_to_be_told(now));
+    assert_eq!(one.deadline(now), Some(now + RETRY));
+    assert!(one.is_to_be_told(now + RETRY));
+    one.stale = false;
+    assert_eq!(one.deadline(now), None);
+}
+
+/// Writes all it is told in its log.
+const TELLS: &str = r#"
+$reader = New-Object IO.StreamReader ([Console]::OpenStandardInput()), (New-Object Text.UTF8Encoding $false)
+while ($null -ne ($line = $reader.ReadLine())) { [Console]::Error.WriteLine("lu $line") }
+"#;
+
+#[test]
+fn a_program_is_told_nothing_false_while_windows_refuses_its_secrets() {
+    let bench = Bench::new(TELLS, 0);
+    let log = || fs::read_to_string(bench.base.path().join("jeu.log")).unwrap_or_default();
+    bench.wait("not started", |_| log().contains("\"type\":\"start\""));
+    let kept = std::mem::take(&mut *locked(&bench.kept));
+    locked(&bench.kept).insert("refuse".into(), String::new());
+    bench.say(Msg::Secrets(kind()));
+    bench.say(Msg::SignOut(kind(), "compte".into()));
+    bench.say(Msg::Look);
+    bench.say(Msg::SignOut(kind(), "compte".into()));
+    let twice = |log: String| log.matches("\"type\":\"signOut\"").count() == 2;
+    bench.wait("not told", |_| twice(log()));
+    assert!(!log().contains("\"type\":\"settings\""), "{}", log());
+    *locked(&bench.kept) = kept;
+    bench.say(Msg::Secrets(kind()));
+    bench.wait("not told", |_| log().contains("\"type\":\"settings\""));
+    bench.say(Msg::Quit(channel().0));
+}
+
+/// What [`One::renewed`] gave, to compare.
+fn texts(renewed: Vec<Renewed>) -> Vec<(String, u64, Option<String>)> {
+    let text = |secret: Option<Secret>| secret.map(|secret| secret.expose().to_owned());
+    let one = |one: Renewed| (one.setting, one.number, text(one.secret));
+    renewed.into_iter().map(one).collect()
 }
 
 /// Signs in as asked, tells its error output all it was given, and answers.
@@ -450,6 +555,7 @@ fn a_sign_in_is_answered_and_its_log_shows_no_secret() {
         bench.say(Msg::SignIn {
             kind: kind(),
             setting: "compte".into(),
+            number: 1,
             typed: serde_json::from_value(typed).unwrap(),
             asker,
         });
