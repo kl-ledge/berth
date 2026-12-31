@@ -100,7 +100,7 @@ test.each<[string, Snapshot]>([
   let ended: (value: null) => void = () => undefined;
   invoke.mockImplementation(() => new Promise((resolve) => (ended = resolve)));
   say(frames()[0], { type: "life", event: "stuck" });
-  expect(callsTo("external_stop_bar")).toEqual([{ widget: one.id, attempt: 0 }]);
+  expect(callsTo("external_stop_bar")).toEqual([{ widget: one.id, revision: 1, attempt: 0 }]);
   expect(frames()).toHaveLength(1);
   expect(callsTo("external_bar_idle")).toEqual([]);
   await act(async () => ended(null));
@@ -127,7 +127,7 @@ test("a stuck view is ended, and nothing is tried again until it is asked for", 
   await open(state([one, two]));
   say(frames()[0], { type: "life", event: "stuck" });
   await settle();
-  expect(callsTo("external_stop_bar")).toEqual([{ widget: one.id, attempt: 0 }]);
+  expect(callsTo("external_stop_bar")).toEqual([{ widget: one.id, revision: 1, attempt: 0 }]);
   // The other one goes on.
   expect(frames()).toHaveLength(1);
   const stopped = { ...one, bar: { ...bar, state: { kind: "stopped" as const } } };
@@ -152,16 +152,16 @@ test("a view whose process a tile ended goes at once, and a reload that follows 
   expect(callsTo("external_stop_bar")).toEqual([]);
 });
 
-test("a view is ended under the attempt it was loaded with, though another was asked for since", async () => {
+test("a view is ended under the revision and the attempt it was loaded with, though both changed since", async () => {
   await open(state([{ ...one, bar: { ...bar, attempt: 2 } }]));
-  publish(state([{ ...one, bar: { ...bar, attempt: 3 } }]));
+  publish(state([{ ...one, revision: 2, bar: { ...bar, attempt: 3 } }]));
   say(frames()[0], { type: "life", event: "stuck" });
-  expect(callsTo("external_stop_bar")).toEqual([{ widget: one.id, attempt: 2 }]);
+  expect(callsTo("external_stop_bar")).toEqual([{ widget: one.id, revision: 1, attempt: 2 }]);
   await settle();
   // The one asked for takes its place.
   expect(frames()).toHaveLength(1);
   say(frames()[0], { type: "life", event: "stuck" });
-  expect(callsTo("external_stop_bar").at(-1)).toEqual({ widget: one.id, attempt: 3 });
+  expect(callsTo("external_stop_bar").at(-1)).toEqual({ widget: one.id, revision: 2, attempt: 3 });
 });
 
 test("stuck, ended, then taken out of the bar: the page says again that it is idle", async () => {

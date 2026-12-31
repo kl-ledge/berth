@@ -33,22 +33,22 @@ function BarFrame({ id, widget, stopped, now, onGone }: BarFrameProps) {
   if (widget && widget !== last) setLast(widget);
   const shown = widget ?? last;
   const loaded = { widget: id, revision: shown?.revision ?? 0, attempt: shown?.bar?.attempt ?? 0 };
-  const [started, setStarted] = useState({ life: 0, attempt: loaded.attempt });
+  const [started, setStarted] = useState({ life: 0, loaded });
   const { life, frame } = useHostedFrame({
     wanted: widget !== undefined,
     dead: stopped,
     released: widget === undefined,
     version: `${loaded.revision}:${loaded.attempt}`,
     show: shown && { widget: shown, size: "bar", now, data: null },
-    stop: () => intents.externalStopBar(id, started.attempt).catch(failed("external_stop_bar")),
+    stop: () => intents.externalStopBar(started.loaded).catch(failed("external_stop_bar")),
     onGone: () => onGone(id),
     onSaid: (message) => {
       if (message.type === "line") void intents.externalBarLine({ ...loaded, line: message.line }).catch(failed("external_bar_line"));
       else if (message.type === "bad") void intents.externalBarBad({ ...loaded, why: message.why }).catch(failed("external_bar_bad"));
     },
   });
-  // The frame there now may be of an earlier attempt: it stays until it answers or is ended.
-  if (started.life !== life.attempt) setStarted({ life: life.attempt, attempt: loaded.attempt });
+  // The frame there now may be of an earlier revision or attempt: it stays until it answers or is ended.
+  if (started.life !== life.attempt) setStarted({ life: life.attempt, loaded });
   return life.phase === "ended" ? null : <iframe key={life.attempt} ref={frame} title={id} src={HOST_SRC} />;
 }
 
