@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { plainName } from "../../../../lib/plainName";
 import type { ExternalAccess, ExternalWidget } from "../../../../lib/snapshot";
+import { NewVersion } from "../../../widget/NewVersion";
 import { Dialog } from "../../controls/Dialog";
 
 /** Props of {@link Consent}. */
@@ -60,6 +61,11 @@ export function Consent({ widget, onAllow, onRefuse, onClose }: ConsentProps) {
       ]}
       onClose={onClose}
     >
+      {widget.allowedBefore && (
+        <p>
+          <NewVersion version={widget.version} /> Ses réglages, ses clés et ses comptes sont gardés.
+        </p>
+      )}
       <div className="berth-dlg-what">
         {program !== null && (
           <p>

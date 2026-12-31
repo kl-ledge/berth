@@ -1,10 +1,12 @@
+import type { ReactNode } from "react";
 import { plainName } from "../../lib/plainName";
+
 /** Props of {@link ExternalMessage}. */
 export interface ExternalMessageProps {
   /** The first line: the widget, or what became of it. */
   name: string;
   /** The line that says more. */
-  text: string;
+  text: ReactNode;
   /** The button's label. */
   action: string;
   /** Whether the button is shown but cannot be used. */

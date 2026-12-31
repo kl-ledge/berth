@@ -123,3 +123,13 @@ test("a place is known to the widget, and can leave the PC even without a progra
   expect(said).toContain("« Comme la météo » suit la ville de la météo quand elle change.");
   expect(said).not.toContain("Il reçoit");
 });
+
+test("a new version says which it is and what is kept, with the title for a screen reader", () => {
+  ask({ allowedBefore: true, version: "1.1.0\u202E" });
+  const described = document.getElementById(screen.getByRole("dialog").getAttribute("aria-describedby") ?? "")?.textContent;
+  expect(described).toContain("Nouvelle version : 1.1.0. Autoriser à nouveau ?");
+  expect(described).toContain("Ses réglages, ses clés et ses comptes sont gardés.");
+  cleanup();
+  ask();
+  expect(screen.getByRole("dialog").textContent).not.toContain("Nouvelle version");
+});

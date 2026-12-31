@@ -395,7 +395,7 @@ export function render(tile, { data, send }) {
 
 Rien du widget ne tourne, ni le programme ni la vue, avant que la personne ait accepté. La question vient après l’installation, au bouton « Autoriser… » de la tuile ou sur la page du widget. Elle nomme le fichier du programme et dit qu’il peut tout faire. L’accord se retire sur la même page, « Retirer l’accord ».
 
-**L’accord porte sur le nom du programme, pas sur son contenu.** Une nouvelle version qui garde le même `program` ne redemande rien ; un autre nom redemande. « Désinstaller » l’oublie.
+**Chaque nouvelle version d’un widget à programme redemande l’accord**, même si `program` garde son nom. Les réglages, les clés et les comptes sont gardés. « Désinstaller » oublie l’accord.
 
 **Ce que l’accord ne protège pas :** le programme a les droits de la personne. Il peut lire et effacer ses fichiers, aller sur Internet, et demander à Windows de lancer autre chose plus tard, ce que Berth n’arrêtera pas. Berth n’a rien vérifié. N’acceptez que le widget de quelqu’un en qui vous avez confiance, et lisez le script avant si vous le pouvez. Si vous écrivez le widget, dites dans `description` ou `note` ce que le programme lit et à qui il parle.
 
@@ -562,6 +562,7 @@ Pour l’installer : Réglages, page Widgets, « Installer un widget… ». Si l
 | --- | --- |
 | Ce widget a rencontré une erreur. (« Recharger ») | `view.js` ne se charge pas, `render` a levé une erreur, la vue s’est figée ou n’a pas commencé à se charger en 30 secondes, ou le dossier a une des erreurs ci-dessus. Enregistrer un fichier recharge aussi. |
 | Ce widget attend votre accord. (« Autoriser… ») | rien ne tourne avant l’accord, ni le programme ni la vue |
+| Nouvelle version : 1.1.0. Autoriser à nouveau ? | de même : la version d’avant était autorisée, celle-ci attend |
 | Le programme de ce widget s’est arrêté. (« Relancer ») | il s’est terminé ou n’a pas démarré cinq fois de suite ; la raison est souvent dans son journal |
 | Node.js n’est pas installé sur ce PC. / Python n’est pas installé sur ce PC. (« Relancer ») | installez-le, puis « Relancer » |
 | Le dossier de ce widget dépasse 100 Mio. (« Relancer ») | allégez-le |
