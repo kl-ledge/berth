@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 import { intents } from "./ipc";
 
-/** Event by which Rust says this window is on screen, still unseen by the user: it may paint. */
+/** Event by which Rust says this window is on screen, still unseen by the user: it may paint. Its payload numbers this painting. */
 export const WINDOW_SHOWN_EVENT = "berth://window-shown";
 
 /** The weights of Geist the windows are written in. */
@@ -24,10 +24,10 @@ export function useWindowReady(drawn: boolean, listening: boolean): void {
   const said = useRef(false);
   const [hearing, setHearing] = useState(false);
   useEffect(() => {
-    const unlisten = listen(WINDOW_SHOWN_EVENT, () => {
+    const unlisten = listen<number>(WINDOW_SHOWN_EVENT, ({ payload: turn }) => {
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          intents.windowPainted().catch((error: unknown) => console.error("window-ready: telling it is painted failed", error));
+          intents.windowPainted(turn).catch((error: unknown) => console.error("window-ready: telling it is painted failed", error));
         }),
       );
     });

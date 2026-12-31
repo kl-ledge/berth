@@ -30,13 +30,15 @@ pub(crate) enum Act<J> {
         jump: Option<J>,
         /// It was never shown before.
         first: bool,
+        /// Tells this painting from the earlier ones: the view gives it back.
+        turn: u32,
     },
     /// Show it to the user, focused.
     Show {
         /// It was never shown before, cloaked or not.
         first: bool,
-        /// The view did not say in time that it was ready, or that it had painted.
-        late: bool,
+        /// What the view did not say in time, if anything.
+        late: Option<Late>,
     },
     /// Send its view this page, then show it to the user, focused.
     SendAndShow(J),
@@ -44,6 +46,25 @@ pub(crate) enum Act<J> {
     Send(J),
     /// Nothing.
     Nothing,
+}
+
+/// What a window shown at its [`Reveal::deadline`] was still waiting for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Late {
+    /// Its view to listen: it may have failed to load.
+    NotReady,
+    /// Its view, which listens, to paint.
+    NotPainted,
+}
+
+impl Late {
+    /// What the log says of it.
+    pub(crate) fn line(self) -> &'static str {
+        match self {
+            Late::NotReady => "its view is not ready, shown anyway",
+            Late::NotPainted => "its view is ready but has not painted, shown anyway",
+        }
+    }
 }
 
 /// How far the view of the address loaded last has come.
@@ -58,7 +79,7 @@ enum Stage {
     Ready,
     /// The window is cloaked while it paints.
     Painting,
-    /// The window can show at once.
+    /// The window can show at once, on the page it has.
     Painted,
 }
 
@@ -72,6 +93,10 @@ pub(crate) struct Reveal<J> {
     jump: Option<J>,
     /// It showed at least once, cloaked or not.
     shown: bool,
+    /// The user sees it.
+    seen: bool,
+    /// The number of the last painting asked for.
+    turn: u32,
 }
 
 impl<J> Default for Reveal<J> {
@@ -81,6 +106,8 @@ impl<J> Default for Reveal<J> {
             asked: None,
             jump: None,
             shown: false,
+            seen: false,
+            turn: 0,
         }
     }
 }
@@ -91,21 +118,20 @@ impl<J> Reveal<J> {
     pub(crate) fn ask(&mut self, jump: Option<J>, now_ms: u64) -> Act<J> {
         match self.stage {
             Stage::Painted => match jump {
-                Some(jump) => Act::SendAndShow(jump),
-                None => self.show(false),
+                Some(jump) if self.seen => Act::SendAndShow(jump),
+                // The page it had is still in its last frame.
+                Some(jump) => self.paint_since(now_ms, Some(jump)),
+                None => self.show(None),
             },
-            Stage::Painting => jump.map_or(Act::Nothing, Act::Send),
-            Stage::Ready => {
-                self.asked = Some(now_ms);
-                self.paint(jump)
-            }
+            Stage::Painting if jump.is_none() => Act::Nothing,
+            Stage::Painting | Stage::Ready => self.paint_since(now_ms, jump),
             Stage::Loading | Stage::ShownEarly => {
                 if jump.is_some() {
                     self.jump = jump;
                 }
                 if self.stage == Stage::ShownEarly {
                     // On screen or closed since. The page stays for `ready`.
-                    return self.show(false);
+                    return self.show(None);
                 }
                 self.asked.get_or_insert(now_ms);
                 Act::Nothing
@@ -122,6 +148,10 @@ impl<J> Reveal<J> {
                 self.stage = Stage::Ready;
                 Act::Nothing
             }
+            Stage::ShownEarly if !self.seen => {
+                self.stage = Stage::Ready;
+                Act::Nothing
+            }
             Stage::ShownEarly => {
                 self.stage = Stage::Painted;
                 jump.map_or(Act::Nothing, Act::Send)
@@ -130,14 +160,25 @@ impl<J> Reveal<J> {
         }
     }
 
-    /// The view has painted since its window was shown cloaked.
-    pub(crate) fn painted(&mut self) -> Act<J> {
-        if self.stage != Stage::Painting {
+    /// The view has painted since its window was shown cloaked for `turn`. The answer to an
+    /// earlier painting, whose page may be another, does not count.
+    pub(crate) fn painted(&mut self, turn: u32) -> Act<J> {
+        if self.stage != Stage::Painting || turn != self.turn {
             return Act::Nothing;
         }
         self.stage = Stage::Painted;
         self.asked = None;
-        self.show(false)
+        self.show(None)
+    }
+
+    /// The window was closed: a request under way is dropped.
+    pub(crate) fn hidden(&mut self) {
+        self.seen = false;
+        self.asked = None;
+        self.jump = None;
+        if self.stage == Stage::Painting {
+            self.stage = Stage::Ready;
+        }
     }
 
     /// Shows a window whose view stayed silent until its [`Reveal::deadline`]. A page not
@@ -147,11 +188,12 @@ impl<J> Reveal<J> {
             return Act::Nothing;
         }
         self.asked = None;
-        self.stage = match self.stage {
-            Stage::Painting => Stage::Painted,
-            _ => Stage::ShownEarly,
+        let (stage, late) = match self.stage {
+            Stage::Painting => (Stage::Painted, Late::NotPainted),
+            _ => (Stage::ShownEarly, Late::NotReady),
         };
-        self.show(true)
+        self.stage = stage;
+        self.show(Some(late))
     }
 
     /// A new address starts loading: its view is not ready, and a request still waiting was
@@ -159,6 +201,7 @@ impl<J> Reveal<J> {
     pub(crate) fn loading(&mut self) {
         *self = Reveal {
             shown: self.shown,
+            turn: self.turn,
             ..Reveal::default()
         };
     }
@@ -168,15 +211,28 @@ impl<J> Reveal<J> {
         self.asked.map(|at| at + READY_TIMEOUT_MS)
     }
 
-    fn paint(&mut self, jump: Option<J>) -> Act<J> {
-        self.stage = Stage::Painting;
-        let first = self.first();
-        Act::Paint { jump, first }
+    /// [`Reveal::paint`] for a request made at `now_ms`, unless an earlier one still waits.
+    fn paint_since(&mut self, now_ms: u64, jump: Option<J>) -> Act<J> {
+        self.asked.get_or_insert(now_ms);
+        self.paint(jump)
     }
 
-    fn show(&mut self, late: bool) -> Act<J> {
-        let first = self.first();
-        Act::Show { first, late }
+    fn paint(&mut self, jump: Option<J>) -> Act<J> {
+        self.stage = Stage::Painting;
+        self.turn = self.turn.wrapping_add(1);
+        Act::Paint {
+            jump,
+            first: self.first(),
+            turn: self.turn,
+        }
+    }
+
+    fn show(&mut self, late: Option<Late>) -> Act<J> {
+        self.seen = true;
+        Act::Show {
+            first: self.first(),
+            late,
+        }
     }
 
     /// Whether the window shows now for the first time.
@@ -189,12 +245,12 @@ impl<J> Reveal<J> {
 mod tests {
     use super::*;
 
-    fn show(first: bool, late: bool) -> Act<u8> {
+    fn show(first: bool, late: Option<Late>) -> Act<u8> {
         Act::Show { first, late }
     }
 
-    fn paint(jump: Option<u8>, first: bool) -> Act<u8> {
-        Act::Paint { jump, first }
+    fn paint(jump: Option<u8>, first: bool, turn: u32) -> Act<u8> {
+        Act::Paint { jump, first, turn }
     }
 
     /// A window whose view is ready, never shown.
@@ -208,23 +264,23 @@ mod tests {
     fn painted() -> Reveal<u8> {
         let mut r = ready();
         r.ask(None, 0);
-        assert_eq!(r.painted(), show(false, false));
+        assert_eq!(r.painted(1), show(false, None));
         r
     }
 
     #[test]
     fn a_ready_window_is_painted_then_shown() {
         let mut r = ready();
-        assert_eq!(r.ask(Some(1), 0), paint(Some(1), true));
-        assert_eq!(r.painted(), show(false, false));
+        assert_eq!(r.ask(Some(1), 0), paint(Some(1), true, 1));
+        assert_eq!(r.painted(1), show(false, None));
         assert_eq!(r.deadline(), None);
-        assert_eq!(r.painted(), Act::Nothing);
+        assert_eq!(r.painted(1), Act::Nothing);
     }
 
     #[test]
     fn a_painted_window_shows_at_once_on_the_page_asked_for() {
         let mut r = painted();
-        assert_eq!(r.ask(None, 10), show(false, false));
+        assert_eq!(r.ask(None, 10), show(false, None));
         assert_eq!(r.ask(Some(1), 20), Act::SendAndShow(1));
         assert_eq!(r.deadline(), None);
     }
@@ -233,8 +289,8 @@ mod tests {
     fn a_request_waits_for_the_view() {
         let mut r = Reveal::default();
         assert_eq!(r.ask(Some(1), 0), Act::Nothing);
-        assert_eq!(r.ready(), paint(Some(1), true));
-        assert_eq!(r.painted(), show(false, false));
+        assert_eq!(r.ready(), paint(Some(1), true, 1));
+        assert_eq!(r.painted(1), show(false, None));
         assert_eq!(r.tick(READY_TIMEOUT_MS), Act::Nothing);
     }
 
@@ -244,29 +300,80 @@ mod tests {
         for jump in [Some(1), Some(2), None] {
             assert_eq!(r.ask(jump, 0), Act::Nothing);
         }
-        assert_eq!(r.ready(), paint(Some(2), true));
+        assert_eq!(r.ready(), paint(Some(2), true, 1));
         assert_eq!(r.ready(), Act::Nothing);
     }
 
     #[test]
-    fn asked_again_while_it_paints_it_only_changes_its_page() {
+    fn another_page_asked_while_it_paints_is_painted_too() {
         let mut r = ready();
         r.ask(Some(1), 0);
         assert_eq!(r.ask(None, 10), Act::Nothing);
-        assert_eq!(r.ask(Some(2), 20), Act::Send(2));
+        assert_eq!(r.ask(Some(2), 20), paint(Some(2), false, 2));
         assert_eq!(r.deadline(), Some(READY_TIMEOUT_MS));
-        assert_eq!(r.painted(), show(false, false));
+        assert_eq!(r.painted(1), Act::Nothing);
+        assert_eq!(r.painted(2), show(false, None));
+    }
+
+    #[test]
+    fn reopened_on_another_page_it_never_shows_the_one_before() {
+        let mut r = painted();
+        r.hidden();
+        assert_eq!(r.ask(Some(1), 5_000), paint(Some(1), false, 2));
+        assert_eq!(r.deadline(), Some(8_000));
+        assert_eq!(r.painted(2), show(false, None));
+        // Without a page, it is the page it had: at once.
+        r.hidden();
+        assert_eq!(r.ask(None, 9_000), show(false, None));
+    }
+
+    #[test]
+    fn a_late_answer_for_an_earlier_showing_does_not_count() {
+        let mut r = ready();
+        r.ask(None, 0);
+        r.tick(3_000);
+        r.hidden();
+        assert_eq!(r.ask(Some(1), 4_000), paint(Some(1), false, 2));
+        assert_eq!(r.painted(1), Act::Nothing);
+        assert_eq!(r.painted(2), show(false, None));
+    }
+
+    #[test]
+    fn closing_drops_the_request_under_way() {
+        // Waiting for the view.
+        let mut r = Reveal::default();
+        r.ask(Some(1), 0);
+        r.hidden();
+        assert_eq!(r.deadline(), None);
+        assert_eq!(r.tick(3_000), Act::Nothing);
+        assert_eq!(r.ready(), Act::Nothing);
+        // Painting.
+        assert_eq!(r.ask(Some(1), 4_000), paint(Some(1), true, 1));
+        r.hidden();
+        assert_eq!(r.painted(1), Act::Nothing);
+        assert_eq!(r.tick(9_000), Act::Nothing);
+        assert_eq!(r.ask(None, 9_000), paint(None, false, 2));
+    }
+
+    #[test]
+    fn a_view_ready_after_its_early_window_was_closed_still_has_to_paint() {
+        let mut r = Reveal::default();
+        r.ask(Some(1), 0);
+        r.tick(3_000);
+        r.hidden();
+        assert_eq!(r.ready(), Act::Nothing);
+        assert_eq!(r.ask(None, 5_000), paint(None, false, 1));
     }
 
     #[test]
     fn a_view_that_never_paints_shows_3_s_after_the_request() {
         let mut r = Reveal::default();
         r.ask(None, 0);
-        assert_eq!(r.ready(), paint(None, true));
+        assert_eq!(r.ready(), paint(None, true, 1));
         assert_eq!(r.tick(2_999), Act::Nothing);
-        assert_eq!(r.tick(3_000), show(false, true));
-        assert_eq!(r.painted(), Act::Nothing);
-        assert_eq!(r.ask(None, 4_000), show(false, false));
+        assert_eq!(r.tick(3_000), show(false, Some(Late::NotPainted)));
+        assert_eq!(r.painted(1), Act::Nothing);
+        assert_eq!(r.ask(None, 4_000), show(false, None));
     }
 
     #[test]
@@ -277,18 +384,18 @@ mod tests {
         r.ask(None, 2_000);
         assert_eq!(r.deadline(), Some(3_500));
         assert_eq!(r.tick(3_499), Act::Nothing);
-        assert_eq!(r.tick(3_500), show(true, true));
+        assert_eq!(r.tick(3_500), show(true, Some(Late::NotReady)));
         assert_eq!(r.deadline(), None);
         assert_eq!(r.tick(9_000), Act::Nothing);
         assert_eq!(r.ready(), Act::Send(1));
-        assert_eq!(r.ask(None, 9_500), show(false, false));
+        assert_eq!(r.ask(None, 9_500), show(false, None));
     }
 
     #[test]
     fn a_late_view_without_a_page_changes_nothing() {
         let mut r = Reveal::default();
         r.ask(None, 0);
-        assert_eq!(r.tick(3_000), show(true, true));
+        assert_eq!(r.tick(3_000), show(true, Some(Late::NotReady)));
         assert_eq!(r.ready(), Act::Nothing);
     }
 
@@ -297,7 +404,7 @@ mod tests {
         let mut r = Reveal::default();
         r.ask(Some(1), 0);
         r.tick(3_000);
-        assert_eq!(r.ask(Some(2), 4_000), show(false, false));
+        assert_eq!(r.ask(Some(2), 4_000), show(false, None));
         assert_eq!(r.deadline(), None);
         assert_eq!(r.ready(), Act::Send(2));
     }
@@ -307,7 +414,7 @@ mod tests {
         let mut r = ready();
         assert_eq!(r.deadline(), None);
         assert_eq!(r.tick(10_000), Act::Nothing);
-        assert_eq!(r.painted(), Act::Nothing);
+        assert_eq!(r.painted(1), Act::Nothing);
     }
 
     #[test]
@@ -316,12 +423,12 @@ mod tests {
         r.loading();
         assert_eq!(r.ask(None, 1_000), Act::Nothing);
         assert_eq!(r.deadline(), Some(4_000));
-        assert_eq!(r.ready(), paint(None, false));
+        assert_eq!(r.ready(), paint(None, false, 2));
         // While it paints, and after a late showing.
         r.loading();
-        assert_eq!(r.painted(), Act::Nothing);
+        assert_eq!(r.painted(2), Act::Nothing);
         r.ask(None, 5_000);
-        assert_eq!(r.tick(8_000), show(false, true));
+        assert_eq!(r.tick(8_000), show(false, Some(Late::NotReady)));
         r.loading();
         assert_eq!(r.ask(None, 9_000), Act::Nothing);
     }
@@ -334,6 +441,6 @@ mod tests {
         assert_eq!(r.deadline(), None);
         assert_eq!(r.tick(3_000), Act::Nothing);
         assert_eq!(r.ready(), Act::Nothing);
-        assert_eq!(r.ask(None, 4_000), paint(None, true));
+        assert_eq!(r.ask(None, 4_000), paint(None, true, 1));
     }
 }

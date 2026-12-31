@@ -5,8 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn(() => Promise.resolve()) }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 const { listen, shown } = vi.hoisted(() => {
-  const shown: (() => void)[] = [];
-  const listen = vi.fn((_: string, heard: () => void): Promise<() => void> => {
+  const shown: ((event: { payload: number }) => void)[] = [];
+  const listen = vi.fn((_: string, heard: (event: { payload: number }) => void): Promise<() => void> => {
     shown.push(heard);
     return Promise.resolve(() => undefined);
   });
@@ -98,7 +98,7 @@ test("the shell is told nothing before the window hears it", async () => {
   expect(invoke.mock.calls).toEqual([["window_ready"]]);
 });
 
-test("shown, the window says it is painted at its second frame", async () => {
+test("shown, the window says which showing it painted, at its second frame", async () => {
   const frames: FrameRequestCallback[] = [];
   vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
   mount(true, true);
@@ -106,9 +106,9 @@ test("shown, the window says it is painted at its second frame", async () => {
   invoke.mockClear();
   expect(frames).toHaveLength(0);
   expect(listen).toHaveBeenLastCalledWith("berth://window-shown", expect.any(Function));
-  shown.forEach((heard) => heard());
+  shown.forEach((heard) => heard({ payload: 7 }));
   frames.shift()?.(0);
   expect(invoke).not.toHaveBeenCalled();
   frames.shift()?.(16);
-  expect(invoke.mock.calls).toEqual([["window_painted"]]);
+  expect(invoke.mock.calls).toEqual([["window_painted", { turn: 7 }]]);
 });

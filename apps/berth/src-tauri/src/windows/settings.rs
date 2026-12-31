@@ -162,9 +162,9 @@ pub(super) fn settings_ready(app: &AppHandle) {
     perform(app, act);
 }
 
-/// The view has painted. Main thread only.
-pub(super) fn settings_painted(app: &AppHandle) {
-    let act = REVEAL.with_borrow_mut(Reveal::painted);
+/// The view has painted for `turn`. Main thread only.
+pub(super) fn settings_painted(app: &AppHandle, turn: u32) {
+    let act = REVEAL.with_borrow_mut(|r| r.painted(turn));
     perform(app, act);
 }
 
@@ -192,18 +192,18 @@ fn perform(app: &AppHandle, act: Act<SettingsJump>) {
         return;
     };
     match act {
-        Act::Paint { jump, first } => {
+        Act::Paint { jump, first, turn } => {
             if first {
                 place_first(&window);
             }
             if let Some(jump) = jump {
                 send(&window, jump);
             }
-            super::show_cloaked(&window);
+            super::show_cloaked(&window, turn);
         }
         Act::Show { first, late } => {
-            if late {
-                crate::log::line("settings window: its view is not ready, shown anyway");
+            if let Some(late) = late {
+                crate::log::line(&format!("settings window: {}", late.line()));
             }
             if first {
                 place_first(&window);
@@ -290,9 +290,7 @@ fn create_settings(app: &AppHandle) -> tauri::Result<()> {
     window.on_window_event(move |event| match event {
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
-            let _ = hidden.hide();
-            crate::dock::running::refresh(&handle);
-            crate::placement::own_hidden(&handle);
+            hide(&handle, &hidden);
         }
         // The shell's events skip Berth's own windows.
         WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
@@ -309,10 +307,17 @@ fn create_settings(app: &AppHandle) -> tauri::Result<()> {
 /// Hides the settings window. Main thread only.
 pub fn close_settings(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(SETTINGS_LABEL) {
-        let _ = window.hide();
-        crate::dock::running::refresh(app);
-        crate::placement::own_hidden(app);
+        hide(app, &window);
     }
+}
+
+/// Hides `window`, the settings window, cloaked or not, and drops the request under way: it
+/// would open again by itself.
+fn hide(app: &AppHandle, window: &WebviewWindow) {
+    REVEAL.with_borrow_mut(Reveal::hidden);
+    super::conceal(window);
+    crate::dock::running::refresh(app);
+    crate::placement::own_hidden(app);
 }
 
 /// Posts [`open_settings`] to the main thread.

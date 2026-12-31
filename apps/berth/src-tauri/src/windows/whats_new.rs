@@ -127,9 +127,9 @@ pub(super) fn whats_new_ready(app: &AppHandle) {
     perform(app, act);
 }
 
-/// The view has painted. Main thread only.
-pub(super) fn whats_new_painted(app: &AppHandle) {
-    let act = OPENING.with_borrow_mut(|o| o.reveal.painted());
+/// The view has painted for `turn`. Main thread only.
+pub(super) fn whats_new_painted(app: &AppHandle, turn: u32) {
+    let act = OPENING.with_borrow_mut(|o| o.reveal.painted(turn));
     perform(app, act);
 }
 
@@ -139,10 +139,10 @@ fn perform(app: &AppHandle, act: Act<Infallible>) {
         return;
     };
     match act {
-        Act::Paint { .. } => super::show_cloaked(&window),
+        Act::Paint { turn, .. } => super::show_cloaked(&window, turn),
         Act::Show { late, .. } => {
-            if late {
-                crate::log::line("whats new window: its view is not ready, shown anyway");
+            if let Some(late) = late {
+                crate::log::line(&format!("whats new window: {}", late.line()));
             }
             super::show_focused(&window);
         }
@@ -252,6 +252,7 @@ mod tests {
         let paint = Act::Paint {
             jump: None,
             first: true,
+            turn: 1,
         };
         assert_eq!(o.reveal.ready(), paint);
     }
