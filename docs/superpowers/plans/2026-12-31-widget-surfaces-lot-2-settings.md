@@ -28,6 +28,17 @@
 - The settings window is closed on a widget's page: no preview keeps running behind (tasks 4, 5).
 - A stored value that the new manifest no longer accepts, such as 50 when `max` becomes 30: the default shows, and the slider does not jump (tasks 1, 7).
 
+## Corrections after review (they win over the tasks below)
+
+- **Task 1, steps:** `step` is refused when `max - min` is not a multiple of it, with the tolerance used for `default`; otherwise the slider could never reach its end.
+- **Task 2, types:** the TypeScript types and guards (`snapshot.ts`, `externalGuards.ts`) move here from task 6, so Vitest stays green at every commit.
+- **Task 3, `external_stop_preview`:** it checks the id's form with `WidgetKind::parse` and refuses a widget built into Berth, nothing else. A widget in error or uninstalled is accepted: its frozen view must still be stopped. `only_of` and `some_in` already limit what is ended. `widget_add` keeps refusing a widget in error.
+- **Task 3, `widget_add`:** Rust reads the settings window's screen when the command runs. Without a settings window it answers `NoRoom`; it never falls back to the main screen.
+- **Task 3, tests:** the three-level frame test goes in `crates/berth-core/src/external/frames.rs`, where it also runs on Linux.
+- **Task 4, leaving a preview:** a frame is removed only once its view answered or its process ended, as for a tile (`frameLife.ts`). Every way out goes through `nextLife` « drop »: back to the list, another widget, window hidden, widget in error, uninstalled. The frame stays mounted and hidden meanwhile, so the previews belong to `SettingsWindow`, not to the page. Leaving never stops a healthy process: that would end the widget's tiles. Each way out is tested with a view that does not answer.
+- **Task 5:** freeze the view, leave the page within 2 s, and check that the **process** is gone. The focus attack also tries `window.focus()` and an `autofocus` field.
+- **Task 7:** a stored value between two steps shows as it is, in the text; the thumb sits on the nearest step, and nothing is sent until the person moves it. Tested with 7 kept and a step of 5.
+
 ## What is refused, and what is said
 
 The first problem found wins, in this order.
