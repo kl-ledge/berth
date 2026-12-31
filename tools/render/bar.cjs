@@ -127,6 +127,25 @@ const server = http.createServer((req, res) => {
 const LOW = { percent: 12, charging: false, filling: false, minutesLeft: 25 };
 const CHARGING = { percent: 64, charging: true, filling: true, minutesLeft: null };
 
+// The lines of an installed widget in the bar: the mockup's, every tone, one too long, and none.
+const CLOCK = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2";
+const text = (value, tone = "normal", more = {}) => ({ text: value, tone, strong: false, shrink: false, ...more });
+const shown = (...parts) => ({ kind: "shown", line: { parts, title: null, menu: [] } });
+const TONES = ["normal", "soft", "accent", "success", "warning", "error"];
+const LONG = "Un titre beaucoup trop long pour tenir dans la barre à côté des autres widgets";
+const LINES = {
+  mockup: shown({ icon: CLOCK, tone: "soft" }, text("44 j", "normal", { strong: true }), text("Vacances", "soft", { shrink: true })),
+  texts: shown(...TONES.map((tone) => text(tone, tone))),
+  badges: shown(...TONES.slice(0, 5).flatMap((tone) => ({ badge: "+2", tone })), { icon: CLOCK, tone: "warning" }, { icon: CLOCK, tone: "error" }),
+  long: shown({ icon: CLOCK, tone: "accent" }, text("44 jours", "normal", { strong: true }), text(LONG, "soft", { shrink: true }), {
+    badge: "+12",
+    tone: "accent",
+  }),
+  longer: shown({ icon: CLOCK, tone: "accent" }, text(LONG), text(LONG, "soft", { shrink: true }), { badge: "+12", tone: "accent" }),
+  stopped: { kind: "stopped" },
+};
+const installed = (state) => ({ ...fixture.external[0], icon: CLOCK, bar: { hint: "Les jours qui restent", state, flashes: 0, attempt: 0 } });
+
 /** The bar window's shots; `pct` is the bar's zoom. */
 const BAR_SHOTS = [
   { name: "bar-75", pct: 75 },
@@ -141,6 +160,9 @@ const BAR_SHOTS = [
     pct: 100,
     missions: state,
   })),
+  ...Object.keys(LINES).map((line) => ({ name: `bar-line-${line}`, pct: 100, line })),
+  { name: "bar-line-flash", pct: 100, line: "mockup", flash: true },
+  { name: "bar-line-editor", pct: 100, line: "mockup", editing: true },
 ];
 /** The panel window's shots: one opening of `target` each; `cc` changes the control center's readouts. */
 const PANEL_SHOTS = [
@@ -173,6 +195,9 @@ const PANEL_SHOTS = [
     target: { kind: "barWidget", widget: "ledge-missions" },
     missions: state,
   })),
+  { name: "menu-line", target: { kind: "barWidget", widget: "countdown" }, line: "mockup" },
+  { name: "menu-line-stopped", target: { kind: "barWidget", widget: "countdown" }, line: "stopped" },
+  { name: "editor-line", target: { kind: "barEdit" }, line: "mockup", offered: true },
 ];
 
 /** Whether the panels are seen through, so that Rust puts the glass behind their window; never behind the bar. */
@@ -182,8 +207,10 @@ const transparency =
   pct === undefined
     ? {}
     : { surface: glass ? "translucent" : "opaque", worn: { ...fixture.settings.worn, topbar: Number(pct), windows: Number(pct) } };
-const FADE_SHOTS = ["bar-100", "menu-berth", "menu-app", "menu-window", "tray-list", "cc"];
-const pick = (list) => (pct ? list.filter((shot) => FADE_SHOTS.includes(shot.name)) : list);
+const FADE_SHOTS = ["bar-100", "menu-berth", "menu-app", "menu-window", "tray-list", "cc", ...Object.keys(LINES).map((line) => `bar-line-${line}`)];
+/** Only these images, by the start of their names: `ONLY=bar-line,menu-line`. */
+const only = process.env.ONLY?.split(",");
+const pick = (list) => list.filter(({ name }) => (!pct || FADE_SHOTS.includes(name)) && (!only || only.some((start) => name.startsWith(start))));
 // A soft stand-in for a blurred wallpaper: bright and dark zones side by side, so that the
 // tints show over both.
 const GROUND = {
@@ -210,7 +237,9 @@ function snapshotOf(shot) {
       ...(shot.long && { tray: longTray }),
       status,
       brightness: [{ monitor: "primary", brightness: cc.brightness ?? LEVEL }],
+      ...(shot.editing && { panel: { monitor: "primary", target: { kind: "barEdit" } } }),
     },
+    ...(shot.line && { external: [installed(LINES[shot.line])] }),
     // No motion: a panel shows at once, without its opening animation.
     settings: {
       ...fixture.settings,
@@ -219,6 +248,7 @@ function snapshotOf(shot) {
       ...transparency,
       ...(shot.mercedes && { barWidgets: ["mercedes"] }),
       ...(shot.ledge && { barWidgets: ["ledge"] }),
+      ...(shot.line && { barWidgets: shot.offered ? ["system"] : ["countdown", "system"] }),
       ...(shot.missions && { barWidgets: ["ledge", "ledge-missions"] }),
     },
     ...(shot.mercedes && { widgets: { ...fixture.widgets, mercedes: MERCEDES[shot.mercedes] } }),
@@ -288,6 +318,16 @@ const fileOf = (shot) => path.join(outDir, `${shot.name}${pct ? `-${pct}` : ""}-
     });
     await page.waitForSelector(".berth-bar .bb");
     await page.evaluate(() => document.fonts.ready);
+    // No motion, no flash: its look alone is drawn.
+    if (shot.flash) {
+      await page.evaluate(() => (document.querySelector(".berth-bar-widget").dataset.flash = ""));
+      await page.waitForTimeout(350);
+    }
+    if (shot.line?.startsWith("long")) {
+      const cut = await page.$$eval(".berth-line > *", (parts) => parts.map((part) => part.scrollWidth - part.clientWidth));
+      const wide = await page.$eval(".berth-line", (line) => line.getBoundingClientRect().width);
+      console.log(`${shot.name}: ${wide} px wide, cut by ${cut.join(", ")} px`);
+    }
     await page.screenshot({ path: fileOf(shot) });
     console.log(fileOf(shot));
     await context.close();

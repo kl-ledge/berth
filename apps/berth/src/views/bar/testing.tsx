@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
 import type { AppWindowItem } from "../../lib/ipc";
-import type { BarView, MonitorBrightness, PanelTarget, StatusView, TrayView, UpdateView, WidgetKind } from "../../lib/snapshot";
+import type { BarView, ExternalWidget, MonitorBrightness, PanelTarget, StatusView, TrayView, UpdateView, WidgetKind } from "../../lib/snapshot";
 import { BarWindow } from "./BarWindow";
 
 /** The monitor of the bar under test, as its window's address gives it. */
@@ -66,6 +66,8 @@ export const fake = {
   barWidgets: [...fixture.settings.barWidgets] as WidgetKind[],
   /** The snapshot's `media`: nothing playing unless a test sets a session. */
   media: null as unknown,
+  /** The installed widgets: the fixture's own unless a test sets others. */
+  external: fixture.external as ExternalWidget[],
 };
 
 /**
@@ -77,6 +79,7 @@ export function snapshotOf(bar: BarView) {
   return {
     ...fixture,
     bar,
+    external: fake.external,
     settings: { ...fixture.settings, barPct: fake.pct, barWidgets: fake.barWidgets },
     update: fake.update,
     media: fake.media,
@@ -100,6 +103,7 @@ export function resetFake(invoke: Mock): void {
     update: { state: "idle" },
     barWidgets: [...fixture.settings.barWidgets],
     media: null,
+    external: fixture.external,
   });
   invoke.mockReset();
   invoke.mockImplementation((name: string, args?: { id?: string }) => {

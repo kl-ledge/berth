@@ -1,0 +1,109 @@
+/* One row, 360 px wide at most at 100 %: an installed widget cannot push the others away. */
+.berth-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 360px;
+  height: 24px;
+  overflow: hidden;
+  border-radius: 8px;
+  white-space: nowrap;
+  color: var(--at-ink);
+}
+
+/* Short of room, the texts that may shrink give way first, then the other texts, then the
+   badges: each factor is so far above the next that the next loses less than a pixel's 64th,
+   the smallest length a browser keeps. A text is cut with « … », never a part in two. */
+.berth-line-text,
+.berth-line-badge {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* A text written from right to left stays in its place. */
+  unicode-bidi: isolate;
+}
+
+.berth-line-text {
+  flex: 0 100000 auto;
+}
+
+.berth-line-text[data-shrink] {
+  flex-shrink: 10000000000;
+}
+
+.berth-line-text[data-strong] {
+  font-weight: 600;
+}
+
+.berth-line-icon {
+  flex: none;
+  display: flex;
+}
+
+.berth-line-icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.berth-line-badge {
+  --tone: var(--at-ink2);
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.berth-line [data-tone="soft"] {
+  color: var(--at-ink2);
+}
+
+.berth-line :is(.berth-line-text, .berth-line-icon)[data-tone="accent"] {
+  color: var(--at-coral);
+}
+
+.berth-line :is(.berth-line-text, .berth-line-icon)[data-tone="success"] {
+  color: var(--success);
+}
+
+/* On a text it stays the ink: this colour is hard to read at 13 px on a light theme. */
+.berth-line-icon[data-tone="warning"] {
+  color: var(--warning);
+}
+
+.berth-line :is(.berth-line-text, .berth-line-icon)[data-tone="error"] {
+  color: var(--danger-text);
+}
+
+.berth-line-badge[data-tone="accent"] {
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+}
+
+.berth-line-badge[data-tone="success"] {
+  --tone: var(--success);
+}
+
+.berth-line-badge[data-tone="warning"] {
+  --tone: var(--warning);
+}
+
+.berth-line-badge[data-tone="error"] {
+  --tone: var(--danger-text);
+}
+
+/* As Ledge's: 300 ms (`FLASH_MS`). */
+.berth-bar-widget[data-flash] .berth-line {
+  background: var(--at-wash);
+  transition: background 300ms;
+}

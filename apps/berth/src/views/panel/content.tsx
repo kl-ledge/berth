@@ -1,6 +1,7 @@
-import { manifestFor } from "@berth/widgets";
+import type { WidgetManifest } from "@berth/widgets";
 import type { ReactNode } from "react";
 import { intents, type TrayButton } from "../../lib/ipc";
+import { barManifestsIn, externalIn, manifestIn } from "../../lib/manifests";
 import type { Brightness, MonitorBrightness, Snapshot, TrayIcon } from "../../lib/snapshot";
 import { ClockPanel } from "../bar/clock/ClockPanel";
 import { ControlCenter } from "../bar/control/ControlCenter";
@@ -126,16 +127,32 @@ export function panelOf(snapshot: Snapshot, opening: PanelOpening, actions: Pane
       return { node: <ClockPanel key={key} focusFirst={focusFirst} onClose={actions.dismiss} />, instant: true };
     case "barEdit":
       return {
-        node: <BarEditDrawer key={key} chosen={snapshot.settings.barWidgets} focusFirst={focusFirst} onClose={actions.dismiss} />,
+        node: (
+          <BarEditDrawer
+            key={key}
+            manifests={barManifestsIn(snapshot)}
+            chosen={snapshot.settings.barWidgets}
+            focusFirst={focusFirst}
+            onClose={actions.dismiss}
+          />
+        ),
         instant: true,
       };
     case "barWidget": {
       const { barWidgets } = snapshot.settings;
-      const manifest = manifestFor(target.widget);
+      const manifest = manifestIn(snapshot, target.widget);
       if (!barWidgets.includes(target.widget) || manifest?.Bar === undefined || hiddenInBar(manifest, snapshot)) return GONE;
       return {
         node: (
-          <BarWidgetMenu key={key} widget={target.widget} data={barDataOf(manifest, snapshot)} chosen={barWidgets} monitor={monitor} {...frame} />
+          <BarWidgetMenu
+            key={key}
+            manifest={manifest}
+            external={externalIn(snapshot, target.widget)}
+            data={barDataOf(manifest, snapshot)}
+            chosen={barWidgets}
+            monitor={monitor}
+            {...frame}
+          />
         ),
         instant: true,
       };
@@ -144,7 +161,7 @@ export function panelOf(snapshot: Snapshot, opening: PanelOpening, actions: Pane
 }
 
 /** Whether the widget's bar view has nothing to show now (music with nothing playing). A throwing `select` counts as hidden, as in `shownBarWidgets`. */
-function hiddenInBar(manifest: NonNullable<ReturnType<typeof manifestFor>>, snapshot: Snapshot): boolean {
+function hiddenInBar(manifest: WidgetManifest, snapshot: Snapshot): boolean {
   try {
     return manifest.barHidden?.(manifest.select(snapshot)) === true;
   } catch {
@@ -153,7 +170,7 @@ function hiddenInBar(manifest: NonNullable<ReturnType<typeof manifestFor>>, snap
 }
 
 /** The data the widget's `select` gives from `snapshot`, for its menu; `undefined` when `select` throws. */
-function barDataOf(manifest: NonNullable<ReturnType<typeof manifestFor>>, snapshot: Snapshot): unknown {
+function barDataOf(manifest: WidgetManifest, snapshot: Snapshot): unknown {
   try {
     return manifest.select(snapshot);
   } catch {

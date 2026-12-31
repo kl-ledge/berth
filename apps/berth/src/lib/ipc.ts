@@ -314,6 +314,8 @@ export const intents = {
   externalAction: (name: string, payload: unknown) => invoke<unknown>("external_action", { name, payload }),
   /** Starts the program of this tile's widget again, after it gave up. */
   externalRestartTile: () => invoke<void>("external_restart_tile"),
+  /** Loads the bar view of `widget` again, after it froze. */
+  externalBarReload: (widget: WidgetKind) => invoke<void>("external_bar_reload", { widget }),
   /** Opens the folder of the installed widgets. */
   externalOpenFolder: () => invoke<void>("external_open_folder"),
   /** Changes the size of tile `id`. */

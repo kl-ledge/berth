@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { withBar } from "../bar/testingLine";
 import { fake, resetFake, sentBy } from "../bar/testing";
 import { listeners, renderPanel, type Handler } from "./testing";
 
@@ -90,4 +91,14 @@ test("the drawer takes the focus on opening, its first button with focusFirst", 
   cleanup();
   await renderPanel({ kind: "barEdit" }, true);
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Terminé" }));
+});
+
+test("an installed widget with a line is offered after Berth's, with its hint, and added as the others", async () => {
+  fake.external = [withBar(), withBar(undefined, {}, { id: "sans-ligne", name: "Sans ligne", bar: null })];
+  await renderPanel({ kind: "barEdit" });
+  expect(addButtons().at(-1)).toBe("Ajouter Compte à rebours");
+  const card = screen.getByRole("button", { name: "Ajouter Compte à rebours" });
+  expect(card.textContent).toContain("Les jours qui restent");
+  fireEvent.click(card);
+  expect(sent()).toEqual([["set_bar_widgets", { kinds: ["music", "system", "countdown"] }]]);
 });

@@ -78,3 +78,33 @@ test("a malformed installed widget fails the check", () => {
     expect(isSnapshot(withExternal([{ ...good, ...over }]))).toBe(false);
   }
 });
+
+test("a widget's line in the bar passes with each of its states, and not when malformed", () => {
+  const line = {
+    parts: [
+      { icon: "M0 0z", tone: "accent" },
+      { text: "44 j", tone: "normal", strong: true, shrink: false },
+      { badge: "2", tone: "error" },
+    ],
+    title: "Avant les vacances",
+    menu: [{ label: "Ouvrir", action: "open", payload: null, icon: null, disabled: false }],
+  };
+  const bar = { hint: "Les jours", state: { kind: "shown", line }, flashes: 0, attempt: 0 };
+  const passes = (value: unknown) => isSnapshot(withExternal([{ ...good, bar: value }]));
+  for (const value of [null, bar, ...["waiting", "hidden", "stopped"].map((kind) => ({ ...bar, state: { kind } }))]) expect(passes(value)).toBe(true);
+  const withLine = (over: object) => ({ ...bar, state: { kind: "shown", line: { ...line, ...over } } });
+  for (const wrong of [
+    "44 j",
+    { ...bar, hint: undefined },
+    { ...bar, flashes: "1" },
+    { ...bar, attempt: undefined },
+    { ...bar, state: { kind: "shown" } },
+    { ...bar, state: { kind: "odd" } },
+    withLine({ title: undefined }),
+    withLine({ parts: [{ text: "44 j", tone: "normal" }] }),
+    withLine({ parts: [{ text: "44 j", tone: "red", strong: false, shrink: false }] }),
+    withLine({ parts: [{ tone: "normal" }] }),
+    withLine({ menu: [{ label: "Ouvrir" }] }),
+  ])
+    expect(passes(wrong)).toBe(false);
+});

@@ -2,7 +2,7 @@
 
 import { isNullableString, isRecord } from "./guardBasics";
 import { isTileSize } from "./sizes";
-import type { ExternalSetting, ExternalWidget } from "./snapshot";
+import type { ExternalBarTone, ExternalSetting, ExternalWidget } from "./snapshot";
 
 const isOption = (value: unknown) => isRecord(value) && typeof value.value === "string" && typeof value.label === "string";
 
@@ -18,6 +18,32 @@ const isAccess = (value: unknown) =>
 const isProgram = (value: unknown) =>
   isRecord(value) &&
   (value.state === "stopped" ? isString(value.message) : ["idle", "starting", "running", "waiting"].some((state) => state === value.state));
+
+const TONES: readonly unknown[] = ["normal", "soft", "accent", "success", "warning", "error"] satisfies ExternalBarTone[];
+
+function isBarPart(value: unknown): boolean {
+  if (!isRecord(value) || !TONES.includes(value.tone)) return false;
+  if (isString(value.icon) || isString(value.badge)) return true;
+  return isString(value.text) && typeof value.strong === "boolean" && typeof value.shrink === "boolean";
+}
+
+const isBarEntry = (value: unknown) =>
+  isRecord(value) && isString(value.label) && isString(value.action) && isNullableString(value.icon) && typeof value.disabled === "boolean";
+
+const isBarLine = (value: unknown) =>
+  isRecord(value) &&
+  Array.isArray(value.parts) &&
+  value.parts.every(isBarPart) &&
+  isNullableString(value.title) &&
+  Array.isArray(value.menu) &&
+  value.menu.every(isBarEntry);
+
+function isBar(value: unknown): boolean {
+  if (!isRecord(value) || !isString(value.hint) || !isRecord(value.state)) return false;
+  const { kind, line } = value.state;
+  const known = kind === "shown" ? isBarLine(line) : ["waiting", "hidden", "stopped"].some((other) => other === kind);
+  return known && typeof value.flashes === "number" && typeof value.attempt === "number";
+}
 
 const isSizeRange = (value: unknown) => isRecord(value) && isTileSize(value.min) && isTileSize(value.max);
 
@@ -70,6 +96,8 @@ export function isExternalWidget(value: unknown): value is ExternalWidget {
     (value.access === null || isAccess(value.access)) &&
     typeof value.allowed === "boolean" &&
     (value.program === null || isProgram(value.program)) &&
+    // Absent until Rust sends it.
+    (value.bar === undefined || value.bar === null || isBar(value.bar)) &&
     isNullableString(value.note) &&
     isObject(value.values) &&
     isNullableString(value.error) &&

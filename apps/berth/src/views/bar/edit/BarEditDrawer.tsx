@@ -1,4 +1,4 @@
-import { barManifests, type WidgetManifest } from "@berth/widgets";
+import type { WidgetManifest } from "@berth/widgets";
 import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { intents } from "../../../lib/ipc";
 import { toggled } from "../../settings/pages/barWidgets";
@@ -13,6 +13,8 @@ export const BAR_EDIT_WIDTH = 640;
 export interface BarEditDrawerProps {
   /** The settings' `barWidgets`: the kinds already in the bar. */
   chosen: readonly string[];
+  /** Every widget that has a line for the bar, Berth's first. */
+  manifests: readonly WidgetManifest[];
   /** Whether the first button takes the focus (keyboard opening); otherwise the drawer does. */
   focusFirst: boolean;
   /** Closes the drawer, dismissed. */
@@ -57,16 +59,16 @@ function AddCard({ manifest, onAdd }: { manifest: WidgetManifest; onAdd: () => v
 /**
  * The « Modifier la barre » drawer, hung centred under the bar in the panel window: a
  * non-modal `role="dialog"` with its title, its help and « Terminé », then one card per
- * bar widget not in the bar yet, in registry order. « + » sends the new list at once and
+ * bar widget not in the bar yet, in the order of `manifests`. « + » sends the new list at once and
  * leaves the drawer open; the window follows the card's height as cards come and go.
  * The drawer takes the focus on opening (its first button on a keyboard opening),
  * Tab and Shift+Tab cycle inside it, Escape closes it.
  * @param props - See {@link BarEditDrawerProps}.
  * @returns The drawer.
  */
-export function BarEditDrawer({ chosen, focusFirst, onClose }: BarEditDrawerProps) {
+export function BarEditDrawer({ chosen, manifests, focusFirst, onClose }: BarEditDrawerProps) {
   const drawer = useRef<HTMLDivElement>(null);
-  const offered = barManifests().filter((manifest) => !chosen.includes(manifest.kind));
+  const offered = manifests.filter((manifest) => !chosen.includes(manifest.kind));
 
   useLayoutEffect(() => {
     const root = drawer.current;
