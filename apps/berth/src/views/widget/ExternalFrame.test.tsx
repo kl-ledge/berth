@@ -750,3 +750,16 @@ test("an answer to a view that was replaced, or that loaded itself again, is dro
   await act(async () => answer("old frame"));
   expect([...replies(spy), ...replies(next)]).toEqual([]);
 });
+
+test("a view whose files changed asks nothing of the new program", async () => {
+  const view = show(running);
+  view.change({ ...running, revision: running.revision + 1 });
+  say(view, { type: "send", n: 1, name: "x" });
+  await wait(0);
+  expect(calls("external_action")).toEqual([]);
+});
+
+test("the tile of a widget that waits says its name without what would change it", () => {
+  open({ ...waiting, name: "Mon jeu\u202E\n»" });
+  expect(screen.getByText("Mon jeu")).toBeTruthy();
+});
