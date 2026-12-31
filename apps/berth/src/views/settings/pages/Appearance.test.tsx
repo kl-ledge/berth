@@ -80,3 +80,19 @@ test("the animations segments send set_motion, and the current one is pressed", 
   fireEvent.click(screen.getByRole("button", { name: "Aucune" }));
   expect(callsTo("set_motion")).toEqual([{ motion: "none" }]);
 });
+
+test("the « Transparence » group sits under the colours, and sends its mode and its values", () => {
+  const transparency = { mode: "separate", all: 60, topbar: 20, widgets: 20, dock: 0, windows: 45 } as const;
+  render(<Appearance settings={settingsWith({ transparency })} />);
+  const group = screen.getByRole("group", { name: "Réglage de la transparence" }).closest(".berth-group");
+  expect(group?.previousElementSibling?.textContent).toContain("Couleur libre");
+  const dock = screen.getByRole("slider", { name: "Dock" });
+  fireEvent.pointerDown(dock);
+  fireEvent.change(dock, { target: { value: "40" } });
+  fireEvent.pointerUp(window);
+  expect(callsTo("set_transparency")).toEqual([{ slider: "dock", pct: 40 }]);
+  expect(callsTo("set_transparency_mode")).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Ensemble" }));
+  expect(callsTo("set_transparency_mode")).toEqual([{ mode: "together" }]);
+  expect(callsTo("set_transparency")).toHaveLength(1);
+});

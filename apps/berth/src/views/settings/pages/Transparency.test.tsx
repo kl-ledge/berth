@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { Transparency, transparencySummary, transparencyText, type TransparencySetting } from "./Transparency";
+import type { Transparency as TransparencySetting } from "../../../lib/snapshot";
+import { Transparency, transparencySummary, transparencyText } from "./Transparency";
 
 afterEach(cleanup);
 

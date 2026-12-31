@@ -1,14 +1,6 @@
+import type { Transparency as TransparencySetting, TransparencyMode, TransparencySlider } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
-
-/** Whether one value drives all of Berth, or each part has its own. */
-export type TransparencyMode = "together" | "separate";
-
-/** What a slider drives: all of Berth, or one part. */
-export type TransparencySlider = "all" | "topbar" | "widgets" | "dock" | "windows";
-
-/** The « Transparence » setting: the mode and, for each slider, its percent. Each mode keeps its values. */
-export type TransparencySetting = { mode: TransparencyMode } & Record<TransparencySlider, number>;
 
 const MODES: readonly { mode: TransparencyMode; label: string }[] = [
   { mode: "together", label: "Ensemble" },
@@ -94,8 +86,8 @@ export function Transparency({ setting, onMode, onPct }: TransparencyProps) {
         ))}
       </Group>
       <p className="berth-caption">
-        « Menus et fenêtres » : menus, centre de contrôle, calendrier, recherche, galerie, aperçus du dock et Réglages. À 100 %, ils gardent un verre
-        flouté pour rester lisibles au-dessus des applications.
+        « Menus et fenêtres » : menus, centre de contrôle, calendrier, recherche, galerie, aperçus du dock et Réglages. À&nbsp;100&nbsp;%, ils gardent
+        un verre flouté pour rester lisibles au-dessus des applications.
       </p>
     </>
   );
