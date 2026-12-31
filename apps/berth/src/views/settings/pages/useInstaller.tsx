@@ -22,6 +22,9 @@ type Asked =
   | { ask: "allow"; widget: ConsentProps["widget"] }
   | { ask: "forbid"; widget: ExternalWidget };
 
+/** What an agreement was refused for, to be thrown: Rust's French line as it is, to show, or an error for a bare code (`Refusal`). */
+const shownOf = (refusal: unknown): unknown => (typeof refusal === "string" && refusal.includes(" ") ? refusal : new Error(String(refusal)));
+
 /** The name of a widget in a sentence. */
 const quoted = (name: string) => `« ${plainName(name)} »`;
 /** « Mon jeu » 1.1.0, or the name alone without a version. */
@@ -205,7 +208,7 @@ export function useInstaller(widgets: readonly ExternalWidget[], first = ""): In
   };
 
   const forbid = async (widget: ExternalWidget) => {
-    await intents.externalForbid(widget.id).catch((refusal: unknown) => Promise.reject(new Error(String(refusal))));
+    await intents.externalForbid(widget.id).catch((refusal: unknown) => Promise.reject(shownOf(refusal)));
     say(`${quoted(widget.name)} n’est plus autorisé.`);
   };
 
@@ -252,8 +255,7 @@ export function useInstaller(widgets: readonly ExternalWidget[], first = ""): In
               await intents.externalAllow(widget.id, widget.access);
               say(`${quoted(widget.name)} est autorisé.`);
             } catch (refusal) {
-              // A refusal is a code, not a line to show.
-              if (refusal !== "badValue") throw new Error(String(refusal));
+              if (refusal !== "badValue") throw shownOf(refusal);
               setSaid({ text: "Ce widget a changé. Relisez ce qu’il demande.", failed: true });
             }
           });
