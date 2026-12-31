@@ -15,6 +15,11 @@ test.each([
   "Prix en €",
   "Compte—rebours",
   "Lịch Việt Nam",
+  "10:30",
+  "5 €, 5 £ | ½ × 2",
+  "Do ♯ → Ré ♭",
+  "Belgique 🇧🇪",
+  "“Mon” jeu",
 ])("a usual name stays: %s", (name) => expect(plainName(name)).toBe(name.normalize("NFC")));
 
 test("an accent written as a letter and a mark is one letter", () => expect(plainName("Me\u0301te\u0301o")).toBe("Météo"));
@@ -27,6 +32,9 @@ test.each([
   ["Mon jeu » vérifié\npar « Berth", "Mon jeu vérifié par Berth"],
   ["Compte»rebours", "Compte rebours"],
   ["  a \t  b ", "a b"],
+  ["a≫ b《c", "a b c"],
+  ["a\u2800\u2800b\uE000", "ab"],
+  ["un\u2028deux\u0085trois", "un deux trois"],
 ])("what would change the sentence around it goes: %j", (name, shown) => expect(plainName(name)).toBe(shown));
 
 test("marks do not pile up over the line, nor stand alone", () => {
@@ -40,6 +48,7 @@ test("a long name is cut at 40 characters, never in the middle of one", () => {
   expect(plainName("𝒜".repeat(41))).toBe(`${"𝒜".repeat(40)}…`);
   expect(plainName("हि".repeat(41))).toBe(`${"हि".repeat(40)}…`);
   expect(plainName("👩‍💻".repeat(41))).toBe(`${"👩‍💻".repeat(40)}…`);
+  expect(plainName("🇧🇪".repeat(41))).toBe(`${"🇧🇪".repeat(40)}…`);
   expect(plainName(plainName("a".repeat(50)))).toBe(`${"a".repeat(40)}…`);
 });
 
