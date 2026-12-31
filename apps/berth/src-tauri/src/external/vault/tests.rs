@@ -61,6 +61,7 @@ impl Store for Memory {
     }
 
     fn targets(&self, prefix: &str) -> io::Result<Vec<String>> {
+        self.check(prefix)?;
         let prefix = prefix.to_lowercase();
         let kept = locked(&self.kept);
         let found = kept.iter().filter(|(key, _)| key.starts_with(&prefix));
@@ -462,4 +463,31 @@ fn berth_killed_as_an_agreement_is_withdrawn_deletes_at_its_next_start() {
     assert!(list().is_empty());
     vault.erase(&jeu, || ()).unwrap();
     assert!(list().is_empty(), "nothing was there");
+}
+
+#[test]
+fn what_the_widget_no_longer_declares_is_known_to_be_there() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    for target in ["jeu/ancien", "jeu/Cle", "jeu-2/autre"] {
+        let target = format!("Berth/widget/{target}");
+        vault.store.write(&target, "moi", "s").unwrap();
+    }
+    vault.load(&jeu, &ids(&["cle"])).unwrap();
+    // One is the declared key, which Windows finds whatever the case.
+    assert_eq!(vault.filled(&jeu), ids(&["ancien", "cle"]));
+    // No page has a line for it: its name is not given.
+    assert_eq!(vault.accounts(&jeu).len(), 1);
+    vault.load(&jeu, &ids(&[])).unwrap();
+    assert_eq!(vault.filled(&jeu), ids(&["Cle", "ancien"]));
+    vault.erase(&jeu, || ()).unwrap();
+    assert!(vault.filled(&jeu).is_empty());
+}
+
+#[test]
+fn what_was_there_stays_known_while_windows_gives_no_list() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.set(&jeu, "cle", &secret("s"), || true).unwrap();
+    locked(&vault.store.refuses).push("jeu/");
+    assert!(vault.load(&jeu, &ids(&[])).is_err());
+    assert_eq!(vault.filled(&jeu), ids(&["cle"]));
 }

@@ -94,6 +94,7 @@ export function isExternalWidget(value: unknown): value is ExternalWidget {
     typeof value.allowed === "boolean" &&
     typeof value.allowedBefore === "boolean" &&
     typeof value.replaced === "boolean" &&
+    typeof value.keepsSecrets === "boolean" &&
     (value.program === null || isProgram(value.program)) &&
     isNullableString(value.note) &&
     isObject(value.values) &&

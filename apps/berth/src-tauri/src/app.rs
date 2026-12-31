@@ -312,22 +312,21 @@ pub(crate) fn change_on_disk<T>(
 
 /// Writes the settings again until Windows accepts, one thread at a time.
 fn write_again_later(app: &AppHandle) {
-    static UNDER_WAY: AtomicBool = AtomicBool::new(false);
-    if UNDER_WAY.swap(true, Ordering::SeqCst) {
+    static AGAIN: save_again::Again = save_again::Again::new();
+    if !AGAIN.ask() {
         return;
     }
     let handle = app.clone();
     let write = move || {
         let shared = handle.state::<Shared>();
-        save_again::until_written(std::thread::sleep, || {
+        AGAIN.run(|| {
             let core = shared.lock();
             shared.try_save(&core).is_ok()
         });
-        UNDER_WAY.store(false, Ordering::SeqCst);
     };
     let thread = std::thread::Builder::new().name("settings-again".into());
     if let Err(e) = thread.spawn(write) {
-        UNDER_WAY.store(false, Ordering::SeqCst);
+        AGAIN.give_up();
         log::line(&format!("settings: not written again: {e}"));
     }
 }
