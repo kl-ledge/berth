@@ -552,7 +552,7 @@ Ne mettez jamais un mot de passe ou une clé dans le dossier, ni dans un réglag
 
 ### Le journal
 
-Réglages, page du widget, « Journal du programme », « Ouvrir ». C’est le fichier `%LOCALAPPDATA%\Berth\widget-logs\<id>.log`. On y trouve ce que le programme écrit sur sa **sortie d’erreur**, et ce que Berth en a fait :
+Réglages, page du widget, « Journal du programme » (« Journal du widget » sans programme, s’il a une ligne dans la barre), « Ouvrir ». Une ligne de la barre refusée y est aussi. C’est le fichier `%LOCALAPPDATA%\Berth\widget-logs\<id>.log`. On y trouve ce que le programme écrit sur sa **sortie d’erreur**, et ce que Berth en a fait :
 
 | Ligne | Sens |
 | --- | --- |
