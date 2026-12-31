@@ -3,7 +3,6 @@ import { intents, type PickedWidget } from "../../../lib/ipc";
 import { plainName, plainVersion } from "../../../lib/plainName";
 import type { ExternalWidget } from "../../../lib/snapshot";
 import { Dialog } from "../controls/Dialog";
-import { keepsSecrets } from "./widget/kept";
 import { Consent, type ConsentProps } from "./widget/Consent";
 
 /** What the group says under its list, and whether it is a failure. */
@@ -318,7 +317,7 @@ export function useInstaller(widgets: readonly ExternalWidget[], first = ""): In
       if (!running.current && asksFor(widget)) ask({ ask: "allow", widget });
     },
     forbid: (widget) => {
-      if (!keepsSecrets(widget)) void run(() => forbid(widget));
+      if (!widget.keepsSecrets) void run(() => forbid(widget));
       else if (!running.current) ask({ ask: "forbid", widget });
     },
     openLog: (widget) => void run(() => intents.externalOpenLog(widget.id)),

@@ -72,6 +72,8 @@ try {
   Phase Phase-Two
   Phase Phase-Late
   Phase Phase-Install
+  # (the phase before took every widget away)
+  Install-Widget calm
   Phase Phase-Preview
   Phase Phase-PreviewTile
   Phase Phase-PreviewLeave

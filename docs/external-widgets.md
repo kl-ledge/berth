@@ -157,7 +157,7 @@ Avec `"format": 4`, trois autres types, sans `"menu"` :
 
 Réglages, page Widgets : chaque widget a une ligne, qui ouvre sa page. On y trouve un aperçu, ses tuiles (en ajouter une, en retirer une), ses réglages, puis sa version, son auteur et « Désinstaller ».
 
-L’aperçu est votre vraie vue, avec les réglages en cours, dans une taille permise. Elle est réduite si elle ne tient pas, mais `width` et `height` ne changent pas. Ni la souris ni le clavier ne l’atteignent. C’est une copie de plus, qui a ses propres variables et qui s’arrête quand on quitte la page ou que la fenêtre est cachée. Si elle se fige, les tuiles du même widget s’arrêtent avec elle ; « Recharger » les relance.
+L’aperçu est votre vraie vue, avec les réglages en cours, dans une taille permise. Elle est réduite si elle ne tient pas, mais `width` et `height` ne changent pas. Ni la souris ni le clavier ne l’atteignent. N’y prenez pas le focus dès l’affichage (`focus()`) : un WebView2 récent le refuse, un ancien arrête l’aperçu, qui dit « Cet aperçu a voulu prendre le clavier. » C’est une copie de plus, qui a ses propres variables et qui s’arrête quand on quitte la page ou que la fenêtre est cachée. Si elle se fige, les tuiles du même widget s’arrêtent avec elle ; « Recharger » les relance.
 
 ## view.js
 
@@ -400,6 +400,8 @@ Avec `"format": 4` et un `program`, deux autres types de réglage, sans `"menu"`
 
 Une clé absente ou un compte non connecté n’est pas dans `secrets`. Votre vue ne reçoit jamais un secret : ne le mettez ni dans `data`, ni dans une réponse.
 
+Si Windows refuse de rendre les secrets au démarrage, `start` arrive sans eux ; une ligne `settings` les apporte plus tard, dès que Windows accepte. Un programme sans secret attend donc, sans erreur.
+
 **La connexion.** Au bouton « Se connecter », le programme reçoit ce que la personne a tapé, une seule fois :
 
 ```
@@ -418,6 +420,8 @@ Il se connecte au service, puis répond avec le même `id`, en 60 secondes au pl
 - `error` : une phrase en français, montrée sous le formulaire. N’y répétez pas ce qui a été tapé.
 
 La réponse ne compte que si la page du widget est encore ouverte. Une seule connexion à la fois.
+
+Après une connexion, une ligne `settings` donne les secrets que Berth garde. Suivez toujours les derniers `secrets` reçus, pas votre propre réponse : si elle n’a pas compté, ce sont ceux d’avant.
 
 **Le renouvellement.** Si le service donne un nouveau jeton, ou refuse l’ancien :
 

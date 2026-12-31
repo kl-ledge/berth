@@ -50,6 +50,7 @@ const installed = (id, name, description, changes = {}) => ({
   allowed: true,
   allowedBefore: false,
   replaced: false,
+  keepsSecrets: false,
   program: null,
   values: {},
   given: {},
@@ -173,6 +174,7 @@ const keyed = (kept) => ({
     { id: "account", label: "Compte Renault", menu: false, type: "account", fields: ["email", "password"] },
   ],
   values: { key: kept, account: kept },
+  keepsSecrets: kept,
 });
 const KEYS_LIVE = { accounts: { account: "prenom@exemple.be" }, options: {}, info: {} };
 
