@@ -158,7 +158,8 @@ fn launch_unelevated(job: &Job) -> Result<(Running, Started), Failed> {
     launch(job)
 }
 
-fn follow(
+/// Starts `job` with `launch` on a thread of its own, and tells the machine as [`start`] does.
+pub(super) fn follow(
     job: Job,
     launch: impl FnOnce(&Job) -> Result<(Running, Started), Failed> + Send + 'static,
     tell: &Sender<Msg>,
@@ -180,7 +181,7 @@ fn follow(
 }
 
 /// A program that was started, until it is gone.
-struct Started {
+pub(super) struct Started {
     program: Arc<Program>,
     launcher: Launcher,
     readers: [thread::JoinHandle<()>; 2],
@@ -199,7 +200,7 @@ impl Started {
     }
 }
 
-fn launch(job: &Job) -> Result<(Running, Started), Failed> {
+pub(super) fn launch(job: &Job) -> Result<(Running, Started), Failed> {
     let (id, folder) = (job.kind.as_str(), &job.copy);
     let copied = copy::make(&job.from, folder, id, &job.agreed, &job.gate);
     let program = copied.map_err(|e| match e {

@@ -13,17 +13,19 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use berth_core::core::ExternalProgram;
 use berth_core::external::calls::NO_REPLY;
+use berth_core::external::life::State;
 use berth_core::external::wire::action_fits;
 use berth_core::layout::{InstanceId, WidgetKind};
-use berth_shell::{cache_dir, Launch};
+use berth_shell::{cache_dir, widgets_dir, Launch};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 
 use super::folders;
-use crate::app::Shared;
+use crate::app::{publish_snapshot_later, Shared};
 use crate::windows;
 
 mod copy;
@@ -32,7 +34,8 @@ mod launch;
 mod log;
 mod machine;
 
-use machine::{Machine, Msg};
+use launch::Job;
+use machine::{Machine, Msg, Places, World};
 
 /// Folders under `%LOCALAPPDATA%\Berth`, each with one entry per widget: the copies that run,
 /// what the programs keep, and their logs.
@@ -92,6 +95,53 @@ struct Data<'a> {
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Berth around the machine.
+impl World for AppHandle {
+    fn programs(&self) -> Vec<(ExternalProgram, bool)> {
+        let programs = self.state::<Shared>().lock().external_programs();
+        let page = self.state::<Programs>().page();
+        let shown = |one: &ExternalProgram| one.placed || page.as_ref() == Some(&one.kind);
+        let programs = programs.into_iter();
+        programs
+            .map(|one| {
+                let shown = shown(&one);
+                (one, shown)
+            })
+            .collect()
+    }
+
+    fn places(&self, kind: &WidgetKind) -> Places {
+        Places {
+            from: widgets_dir().join(kind.as_str()),
+            copies: cache_dir(COPIES).join(kind.as_str()),
+            data: data_dir(kind),
+            log: log_file(kind),
+        }
+    }
+
+    fn start(&self, job: Job, tell: Sender<Msg>) {
+        launch::start(job, tell);
+    }
+
+    fn publish_state(&self, kind: &WidgetKind, state: State) {
+        if self
+            .state::<Shared>()
+            .lock()
+            .set_external_state(kind, state)
+        {
+            publish_snapshot_later(self);
+        }
+    }
+
+    fn publish_data(&self, kind: &WidgetKind, data: Value) {
+        publish_data(self, kind, data);
+    }
+
+    fn forget_data(&self, kind: &WidgetKind) {
+        self.state::<Programs>().forget(kind);
+    }
 }
 
 /// Starts the machine. Once, before the first look at the widgets.
