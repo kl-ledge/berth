@@ -70,52 +70,82 @@
     {
       "id": 1,
       "kind": "clock",
-      "size": "small",
+      "size": "1x1",
+      "sizes": [
+        "1x1",
+        "2x1",
+        "2x2"
+      ],
       "canGrow": [
-        "small",
-        "wide",
-        "large"
-      ]
+        "1x1",
+        "2x1",
+        "2x2"
+      ],
+      "resizable": true
     },
     {
       "id": 2,
       "kind": "calendar",
-      "size": "small",
+      "size": "1x1",
+      "sizes": [
+        "1x1",
+        "2x1",
+        "2x2"
+      ],
       "canGrow": [
-        "small",
-        "wide",
-        "large"
-      ]
+        "1x1",
+        "2x1",
+        "2x2"
+      ],
+      "resizable": true
     },
     {
       "id": 3,
       "kind": "weather",
-      "size": "wide",
+      "size": "2x1",
+      "sizes": [
+        "1x1",
+        "2x1",
+        "2x2"
+      ],
       "canGrow": [
-        "small",
-        "wide",
-        "large"
-      ]
+        "1x1",
+        "2x1",
+        "2x2"
+      ],
+      "resizable": true
     },
     {
       "id": 4,
       "kind": "music",
-      "size": "wide",
+      "size": "2x1",
+      "sizes": [
+        "1x1",
+        "2x1",
+        "2x2"
+      ],
       "canGrow": [
-        "small",
-        "wide",
-        "large"
-      ]
+        "1x1",
+        "2x1",
+        "2x2"
+      ],
+      "resizable": true
     },
     {
       "id": 5,
       "kind": "calendar",
-      "size": "wide",
+      "size": "2x1",
+      "sizes": [
+        "1x1",
+        "2x1",
+        "2x2"
+      ],
       "canGrow": [
-        "small",
-        "wide",
-        "large"
-      ]
+        "1x1",
+        "2x1",
+        "2x2"
+      ],
+      "resizable": true
     }
   ],
   "weather": {
@@ -219,8 +249,8 @@
       "author": "Camille",
       "icon": "M4 4h16v16H4z",
       "sizes": [
-        "small",
-        "wide"
+        "1x1",
+        "2x1"
       ],
       "settings": [
         {

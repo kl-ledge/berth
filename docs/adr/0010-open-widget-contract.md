@@ -28,3 +28,11 @@ The manifest also declares `glyph` (the widget's icon), `source` (where its data
 ## Amendment 2026-12-30
 
 Widgets can now be installed into a compiled Berth, as external widgets ([0022](0022-external-widgets.md)). This is not option B above: an external view does not use this contract (no manifest of the registry, no React component, no source) but a `widget.json` and a `render` function in a sandboxed frame. This contract still holds for every widget that ships with Berth.
+
+## Amendment 2026-12-31
+
+A tile's size is now a number of grid cells, columns then rows, 1 to 8 each (`"2x1"`), in the settings (version 23), the snapshot and the commands. `small`, `wide` and `large` are still read and mean 1×1, 2×1 and 2×2.
+
+- **The core owns what a tile may take.** Each kind has an `Allowed` set, a list or a range from `min` to `max` (`layout/allowed.rs`): `external::built_in_sizes` for the widgets that ship with Berth, `widget.json` for the installed ones. The pill, the right-click menu and the corner handle would otherwise each decide, and disagree. The snapshot gives each tile the size it is shown at, the sizes to offer in one click, those with room and whether it has a handle; the views draw that and choose nothing.
+- **The contract of this ADR is unchanged.** A manifest still declares a subset of the three names and its component still receives one of them: the largest declared one that fits in the tile. A test compares the registry with `crates/berth-core/tests/fixtures/built-in-sizes.json`, written by the core.
+- **The stored size is the person's choice, the shown one what fits.** On a grid smaller than the tile, or when a widget no longer allows the size, the tile is shown at the largest allowed size inside the stored one, else at the smallest allowed if the grid holds it, else not at all. The stored size is not touched, so it comes back with the room.

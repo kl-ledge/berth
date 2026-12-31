@@ -1,4 +1,6 @@
-//! The drag's preview: an [`AccentFrame`] on the place the dragged window would take.
+//! The drag's preview: an [`AccentFrame`] on the place the dragged window would take, or
+//! the cells a tile resized by its corner would cover ([`crate::grip`]), dashed when it
+//! cannot take them.
 //!
 //! It is drawn as the mockup draws it (spec lot A §5): a frame stroked with Berth's accent
 //! and filled with it at 12 %, no glass whatever the « Transparence » slider. It lives on
@@ -33,6 +35,8 @@ pub struct Ghost {
     pub rect: Rect,
     /// The DPI scale of the screen it is on.
     pub dpi_scale: f64,
+    /// Dashed and unfilled: the place cannot be taken.
+    pub dashed: bool,
 }
 
 /// The preview's frame and what it shows.
@@ -93,6 +97,7 @@ pub fn show(app: &AppHandle, at: Option<Ghost>, above: WindowHandle) {
         let p = preview.as_mut()?;
         p.above = above;
         if p.target.is_some_and(|t| t.rect == ghost.rect) {
+            p.target = Some(ghost);
             put(p);
             return None;
         }
@@ -158,7 +163,7 @@ fn put(p: &Preview) {
     let Some(ghost) = p.target else {
         return;
     };
-    let style = FrameStyle::at_scale(p.rgb, ghost.dpi_scale);
+    let style = FrameStyle::at_scale(p.rgb, ghost.dpi_scale).dashed(ghost.dashed);
     let Rect { x, y, w, h } = p.now.rect;
     if let Err(e) = p
         .frame

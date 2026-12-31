@@ -6,6 +6,7 @@
 import { isBar } from "./barGuards";
 import { isExternalWidget } from "./externalGuards";
 import { isNullableString, isRecord } from "./guardBasics";
+import { isTileSize } from "./sizes";
 import type {
   AccentPair,
   AccentView,
@@ -53,7 +54,6 @@ function isAppearance(value: unknown): value is SnapshotAppearance {
   return isRecord(value) && isAccentView(value.accent) && (value.systemAccent === null || isSystemAccent(value.systemAccent));
 }
 
-const SIZES: readonly string[] = ["small", "wide", "large"];
 const MOTIONS: readonly string[] = ["system", "reduced", "none"];
 const DOCK_HIDES: readonly string[] = ["maximized", "touching", "always"];
 const SURFACES: readonly string[] = ["opaque", "translucent"];
@@ -65,10 +65,12 @@ function isTile(value: unknown): value is TileView {
     typeof value.id === "number" &&
     typeof value.kind === "string" &&
     value.kind.length > 0 &&
-    typeof value.size === "string" &&
-    SIZES.includes(value.size) &&
+    isTileSize(value.size) &&
+    Array.isArray(value.sizes) &&
+    value.sizes.every(isTileSize) &&
     Array.isArray(value.canGrow) &&
-    value.canGrow.every((s) => typeof s === "string" && SIZES.includes(s))
+    value.canGrow.every(isTileSize) &&
+    typeof value.resizable === "boolean"
   );
 }
 

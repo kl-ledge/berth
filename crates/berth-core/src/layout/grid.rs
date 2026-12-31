@@ -3,6 +3,9 @@
 //! All pixel values are physical. Rounding is `f64::round` (half away from
 //! zero) everywhere so results match the measured trial.
 
+use std::fmt;
+use std::str::FromStr;
+
 use serde::{Deserialize, Serialize};
 
 use crate::settings::Surface;
@@ -33,26 +36,95 @@ const GUTTER: f64 = 14.0;
 const PITCH: (f64, f64) = (156.0, 164.0);
 const INSET: (f64, f64) = (24.0, 12.0);
 
-/// Size of a widget tile, in grid cells.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Size {
-    /// One cell.
-    Small,
-    /// Two cells wide, one tall.
-    Wide,
-    /// Two cells wide, two tall.
-    Large,
+/// Size of a widget tile, in grid cells: columns then rows, 1 to [`Size::MAX`] each.
+///
+/// Written `"2x1"`. The names used before sizes were cells, `"small"`, `"wide"` and
+/// `"large"`, are still read.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(into = "String", try_from = "String")]
+pub struct Size {
+    cols: u16,
+    rows: u16,
 }
 
+/// The text is not a tile size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("not a tile size")]
+pub struct BadSize;
+
 impl Size {
+    /// The most columns, and the most rows, a tile covers.
+    pub const MAX: u16 = 8;
+    /// One cell.
+    pub const SMALL: Size = Size { cols: 1, rows: 1 };
+    /// Two cells wide, one tall.
+    pub const WIDE: Size = Size { cols: 2, rows: 1 };
+    /// Two cells wide, two tall.
+    pub const LARGE: Size = Size { cols: 2, rows: 2 };
+
+    /// The size of `cols` by `rows` cells; `None` unless both are in `1..=`[`Size::MAX`].
+    pub fn new(cols: u16, rows: u16) -> Option<Size> {
+        let valid = 1..=Size::MAX;
+        (valid.contains(&cols) && valid.contains(&rows)).then_some(Size { cols, rows })
+    }
+
     /// Returns the `(columns, rows)` the size covers.
     pub fn cells(self) -> (u16, u16) {
-        match self {
-            Size::Small => (1, 1),
-            Size::Wide => (2, 1),
-            Size::Large => (2, 2),
+        (self.cols, self.rows)
+    }
+
+    /// The number of cells covered.
+    pub fn area(self) -> u16 {
+        self.cols * self.rows
+    }
+
+    /// Whether neither dimension exceeds `other`'s.
+    pub fn within(self, other: Size) -> bool {
+        self.cols <= other.cols && self.rows <= other.rows
+    }
+}
+
+impl fmt::Display for Size {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}x{}", self.cols, self.rows)
+    }
+}
+
+impl fmt::Debug for Size {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+impl FromStr for Size {
+    type Err = BadSize;
+
+    fn from_str(text: &str) -> Result<Size, BadSize> {
+        match text {
+            "small" => return Ok(Size::SMALL),
+            "wide" => return Ok(Size::WIDE),
+            "large" => return Ok(Size::LARGE),
+            _ => {}
         }
+        // One digit each way: `MAX` is below 10, and `u16::from_str` would take « +2 » or « 02 ».
+        let &[cols @ b'1'..=b'9', b'x', rows @ b'1'..=b'9'] = text.as_bytes() else {
+            return Err(BadSize);
+        };
+        Size::new(u16::from(cols - b'0'), u16::from(rows - b'0')).ok_or(BadSize)
+    }
+}
+
+impl From<Size> for String {
+    fn from(size: Size) -> String {
+        size.to_string()
+    }
+}
+
+impl TryFrom<String> for Size {
+    type Error = BadSize;
+
+    fn try_from(text: String) -> Result<Size, BadSize> {
+        text.parse()
     }
 }
 
@@ -143,17 +215,18 @@ impl Grid {
     /// Returns the tile rectangle for a size placed at `cell`.
     pub fn tile_rect(&self, cell: Cell, size: Size) -> Rect {
         let (c, r) = size.cells();
-        let span = |module: f64, n: u16| {
-            px(
-                module * f64::from(n) + GUTTER * f64::from(n - 1),
-                self.scale,
-            )
+        // One rounding for the first two cells, then whole pitches: rounding the full span
+        // would leave the cells by several pixels on a large tile, over its neighbour.
+        let span = |module: f64, pitch: i32, n: u16| {
+            let near = n.min(2);
+            let first = module * f64::from(near) + GUTTER * f64::from(near - 1);
+            px(first, self.scale) + i32::from(n - near) * pitch
         };
         Rect {
             x: self.origin.0 + i32::from(cell.col) * self.pitch.0,
             y: self.origin.1 + i32::from(cell.row) * self.pitch.1,
-            w: span(MODULE.0, c),
-            h: span(MODULE.1, r),
+            w: span(MODULE.0, self.pitch.0, c),
+            h: span(MODULE.1, self.pitch.1, r),
         }
     }
 
@@ -230,14 +303,14 @@ mod tests {
         let g = trial();
         assert_eq!(g.pitch, (195, 205));
         assert_eq!(g.origin, (30, 55));
-        assert_eq!(g.tile_rect(Cell { col: 0, row: 0 }, Size::Wide).w, 373);
-        assert_eq!(g.tile_rect(Cell { col: 1, row: 0 }, Size::Small).x, 225);
+        assert_eq!(g.tile_rect(Cell { col: 0, row: 0 }, Size::WIDE).w, 373);
+        assert_eq!(g.tile_rect(Cell { col: 1, row: 0 }, Size::SMALL).x, 225);
     }
 
     #[test]
     fn window_rect_adds_shadow_margins() {
         let g = trial();
-        let tile = g.tile_rect(Cell { col: 0, row: 0 }, Size::Small);
+        let tile = g.tile_rect(Cell { col: 0, row: 0 }, Size::SMALL);
         assert_eq!(
             tile,
             Rect {
@@ -247,7 +320,7 @@ mod tests {
                 h: 188
             }
         );
-        let win = g.window_rect(Cell { col: 0, row: 0 }, Size::Small, Surface::Opaque);
+        let win = g.window_rect(Cell { col: 0, row: 0 }, Size::SMALL, Surface::Opaque);
         assert_eq!(
             win,
             Rect {
@@ -273,7 +346,8 @@ mod tests {
             let dpi = f64::from(dpi) / 100.0;
             for pct in (WIDGET_PCT_MIN..=WIDGET_PCT_MAX).step_by(5) {
                 let g = Grid::for_work_area(work, dpi, pct);
-                for size in [Size::Small, Size::Wide, Size::Large] {
+                let largest = Size::new(Size::MAX, Size::MAX).unwrap();
+                for size in [Size::SMALL, Size::WIDE, Size::LARGE, largest] {
                     let (c, r) = size.cells();
                     let win = |col, row| g.window_rect(Cell { col, row }, size, Surface::Opaque);
                     let (a, right, below) = (win(0, 0), win(c, 0), win(0, r));
@@ -299,7 +373,7 @@ mod tests {
     #[test]
     fn the_window_of_a_glass_tile_is_its_card() {
         let g = trial();
-        for size in [Size::Small, Size::Wide, Size::Large] {
+        for size in [Size::SMALL, Size::WIDE, Size::LARGE] {
             let cell = Cell { col: 1, row: 2 };
             assert_eq!(
                 g.window_rect(cell, size, Surface::Translucent),
@@ -312,10 +386,10 @@ mod tests {
     fn cell_at_clamps_to_grid() {
         let g = trial();
         assert_eq!(
-            g.cell_at((-5000, -5000), Size::Small),
+            g.cell_at((-5000, -5000), Size::SMALL),
             Cell { col: 0, row: 0 }
         );
-        let far = g.cell_at((90_000, 90_000), Size::Large);
+        let far = g.cell_at((90_000, 90_000), Size::LARGE);
         assert_eq!(
             far,
             Cell {
@@ -323,7 +397,7 @@ mod tests {
                 row: g.rows - 2
             }
         );
-        assert_eq!(g.cell_at((225, 55), Size::Small), Cell { col: 1, row: 0 });
+        assert_eq!(g.cell_at((225, 55), Size::SMALL), Cell { col: 1, row: 0 });
     }
 
     #[test]
@@ -342,8 +416,87 @@ mod tests {
     }
 
     #[test]
-    fn size_cells_and_serde_names() {
-        assert_eq!(Size::Large.cells(), (2, 2));
-        assert_eq!(serde_json::to_string(&Size::Wide).unwrap(), "\"wide\"");
+    fn a_size_is_one_to_eight_cells_each_way() {
+        assert_eq!(Size::new(1, 4).map(Size::cells), Some((1, 4)));
+        assert_eq!(Size::new(8, 8).map(Size::area), Some(64));
+        for (cols, rows) in [(0, 1), (1, 0), (9, 1), (1, 9)] {
+            assert_eq!(Size::new(cols, rows), None, "{cols}x{rows}");
+        }
+        assert_eq!(Size::SMALL.cells(), (1, 1));
+        assert_eq!(Size::WIDE.cells(), (2, 1));
+        assert_eq!(Size::LARGE.cells(), (2, 2));
+    }
+
+    #[test]
+    fn a_size_is_within_another_when_both_dimensions_are() {
+        assert!(Size::WIDE.within(Size::LARGE));
+        assert!(Size::LARGE.within(Size::LARGE));
+        assert!(!Size::LARGE.within(Size::WIDE));
+        assert!(!Size::WIDE.within(Size::new(1, 8).unwrap()));
+    }
+
+    #[test]
+    fn a_size_is_written_in_cells_and_read_with_its_old_name() {
+        assert_eq!(serde_json::to_string(&Size::WIDE).unwrap(), "\"2x1\"");
+        for (text, cells) in [
+            ("small", (1, 1)),
+            ("wide", (2, 1)),
+            ("large", (2, 2)),
+            ("1x4", (1, 4)),
+            ("8x8", (8, 8)),
+        ] {
+            let size: Size = serde_json::from_value(text.into()).unwrap();
+            assert_eq!(size.cells(), cells, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_malformed_size_is_an_error() {
+        for bad in [
+            "", "x", "0x1", "9x1", "2×1", "2x", "x2", "02x1", " 2x1", "2x1 ", "+2x1", "2x1x1",
+            "2X1", "medium", "Small",
+        ] {
+            assert!(bad.parse::<Size>().is_err(), "{bad:?}");
+            assert!(
+                serde_json::from_value::<Size>(bad.into()).is_err(),
+                "{bad:?}"
+            );
+        }
+        assert!(serde_json::from_str::<Size>("2").is_err());
+    }
+
+    #[test]
+    fn a_tile_spans_its_first_cell_to_its_last_at_any_widget_scale() {
+        let work = Rect {
+            x: 0,
+            y: 40,
+            w: 3840,
+            h: 2025,
+        };
+        let first = Cell { col: 1, row: 1 };
+        for pct in [75, 100, 150] {
+            let g = Grid::for_work_area(work, 1.25, pct);
+            for (cols, rows) in [(1, 4), (4, 2), (8, 8)] {
+                let tile = g.tile_rect(first, Size::new(cols, rows).unwrap());
+                let last = Cell {
+                    col: first.col + cols - 1,
+                    row: first.row + rows - 1,
+                };
+                let (a, z) = (
+                    g.tile_rect(first, Size::SMALL),
+                    g.tile_rect(last, Size::SMALL),
+                );
+                assert_eq!((tile.x, tile.y), (a.x, a.y));
+                let off = |got: i32, want: i32| (got - want).abs();
+                let (right, bottom) = (
+                    off(tile.x + tile.w, z.x + z.w),
+                    off(tile.y + tile.h, z.y + z.h),
+                );
+                assert!(
+                    right <= 1 && bottom <= 1,
+                    "{cols}x{rows} at {pct} %: {right} px, {bottom} px"
+                );
+            }
+        }
     }
 }

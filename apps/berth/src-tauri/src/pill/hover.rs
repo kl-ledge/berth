@@ -1,7 +1,7 @@
-//! When the size pill shows and hides, as a pure state machine over the pointer reports
+//! When the size pill and the resize handle beside it show and hide, as a pure state machine over the pointer reports
 //! and a clock in milliseconds (spec lot C § 1): it shows [`SHOW_DELAY_MS`] after the
 //! pointer enters a tile, and hides [`LEAVE_GRACE_MS`] after the pointer has left both
-//! that tile and the pill. A locked layout or an open tile menu never shows it; a
+//! that tile, the pill and the handle. A locked layout or an open tile menu never shows it; a
 //! dismissal needs a new entry.
 
 use berth_core::layout::InstanceId;
@@ -21,6 +21,8 @@ pub struct Hover {
     entered: Option<u64>,
     /// The pointer is on the pill.
     on_pill: bool,
+    /// The pointer is on the resize handle.
+    on_grip: bool,
     /// The tile whose pill is shown.
     shown: Option<InstanceId>,
     /// When the shown pill lost both its tile and the pointer on itself.
@@ -58,12 +60,20 @@ impl Hover {
         self.settle(now_ms);
     }
 
+    /// The pointer entered (`over`) or left the resize handle at `now_ms`. Apart from the
+    /// pill's: going from one to the other, the leave may come after the entry.
+    pub fn grip(&mut self, over: bool, now_ms: u64) {
+        self.on_grip = over;
+        self.settle(now_ms);
+    }
+
     /// Forgets the hover: the pill is hidden, and only a new entry on a tile shows it
     /// again. True when the pill was shown.
     pub fn dismiss(&mut self) -> bool {
         let was = self.shown.is_some();
         self.entered = None;
         self.on_pill = false;
+        self.on_grip = false;
         self.shown = None;
         self.left = None;
         was
@@ -111,6 +121,9 @@ impl Hover {
                     return Act::Nothing;
                 }
                 self.shown = Some(id);
+                // The pointer is on the tile. The handle's window, once a gesture's label,
+                // may never have said that it left.
+                self.on_grip = false;
                 Act::Show(id)
             }
             _ => Act::Nothing,
@@ -122,10 +135,10 @@ impl Hover {
         self.shown
     }
 
-    /// Starts or stops the grace of a shown pill: it runs while neither its tile nor the
-    /// pill has the pointer.
+    /// Starts or stops the grace of a shown pill: it runs while neither its tile, the
+    /// pill nor the handle has the pointer.
     fn settle(&mut self, now_ms: u64) {
-        let held = self.on_pill || (self.over.is_some() && self.over == self.shown);
+        let held = self.on_pill || self.on_grip || (self.over.is_some() && self.over == self.shown);
         if self.shown.is_none() || held {
             self.left = None;
         } else if self.left.is_none() {
@@ -185,6 +198,36 @@ mod tests {
         assert_eq!(h.tick(2250, false), Act::Nothing);
         h.pill(false, 2400);
         assert_eq!(h.tick(2650, false), Act::Hide);
+    }
+
+    #[test]
+    fn the_handle_keeps_the_pill_whatever_the_order_of_the_reports() {
+        let mut h = shown_on_one();
+        h.tile(ONE, false, 2000);
+        h.pill(true, 2010);
+        h.grip(true, 2020);
+        h.pill(false, 2030);
+        assert_eq!(h.deadline(), None);
+        h.grip(false, 3000);
+        assert_eq!(h.tick(3250, false), Act::Hide);
+        // A dismissal forgets the pointer on the handle.
+        let mut h = shown_on_one();
+        h.grip(true, 0);
+        h.dismiss();
+        h.tile(ONE, true, 1000);
+        assert_eq!(h.tick(1300, false), Act::Show(ONE));
+        h.tile(ONE, false, 2000);
+        assert_eq!(h.tick(2250, false), Act::Hide);
+    }
+
+    #[test]
+    fn an_opening_forgets_a_pointer_the_handle_never_said_had_left() {
+        let mut h = Hover::default();
+        h.grip(true, 0);
+        h.tile(ONE, true, 1000);
+        assert_eq!(h.tick(1300, false), Act::Show(ONE));
+        h.tile(ONE, false, 2000);
+        assert_eq!(h.tick(2250, false), Act::Hide);
     }
 
     #[test]

@@ -1,4 +1,5 @@
-//! Whether Ctrl is held now, for a window drag that switches to drop zones under Ctrl.
+//! Whether Ctrl is held now, for a window drag that switches to drop zones under Ctrl, and
+//! Escape, which gives a gesture up.
 //!
 //! It reads the state of keys now; it hooks nothing and never takes a keystroke away from
 //! anyone, so Berth cannot swallow Ctrl or slow anyone's typing. A low-level hook would
@@ -6,7 +7,7 @@
 //! Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getasynckeystate>
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_RMENU,
+    GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_RMENU,
 };
 
 /// Whether Ctrl is held now, AltGr not counted.
@@ -15,9 +16,17 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 /// only while right Alt is up.
 /// Source: <https://learn.microsoft.com/windows/win32/inputdev/about-keyboard-input>
 pub fn ctrl_held() -> bool {
-    // SAFETY: GetAsyncKeyState takes a key code by value; the high bit says it is down.
-    let down = |key: VIRTUAL_KEY| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0;
     ctrl_from(down(VK_CONTROL), down(VK_RMENU))
+}
+
+/// Whether Escape is held now.
+pub(crate) fn escape_held() -> bool {
+    down(VK_ESCAPE)
+}
+
+fn down(key: VIRTUAL_KEY) -> bool {
+    // SAFETY: GetAsyncKeyState takes a key code by value; the high bit says it is down.
+    unsafe { GetAsyncKeyState(i32::from(key.0)) < 0 }
 }
 
 /// Ctrl as Berth counts it, from the state of Ctrl and of right Alt.

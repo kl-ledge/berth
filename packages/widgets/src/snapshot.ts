@@ -5,10 +5,12 @@
  * The runtime check, `isSnapshot`, lives in `./snapshotGuards`.
  */
 
+import type { TileSize } from "./sizes";
+
 /** The id of a widget kind; the registry lists the ones the app can render. */
 export type WidgetKind = string;
 
-/** The three tile sizes: 1 cell, 2 × 1 cells, 2 × 2 cells. */
+/** The three sizes a widget of Berth is drawn at: 1 cell, 2 × 1 cells, 2 × 2 cells. */
 export type WidgetSize = "small" | "wide" | "large";
 
 /** How Berth's windows are painted, derived by Rust from `glassPct`: opaque at 0, translucent above. */
@@ -385,9 +387,14 @@ export interface SearchView {
 export interface TileView {
   id: number;
   kind: WidgetKind;
-  size: WidgetSize;
-  /** Sizes this tile can take right now without moving anything. */
-  canGrow: WidgetSize[];
+  /** The size shown; the stored one may be larger than its screen. */
+  size: TileSize;
+  /** The sizes the pill and the menu offer, in their order. */
+  sizes: TileSize[];
+  /** Those of `sizes` this tile can take right now without moving anything. */
+  canGrow: TileSize[];
+  /** Whether the tile has a resize handle. */
+  resizable: boolean;
 }
 
 /** The kind of sky a forecast shows, one pictogram each. */
@@ -486,8 +493,8 @@ export interface ExternalWidget {
   author: string | null;
   /** SVG path on a 24 × 24 box. */
   icon: string | null;
-  /** Empty in error. */
-  sizes: WidgetSize[];
+  /** The sizes offered in one click; empty in error. */
+  sizes: TileSize[];
   settings: ExternalSetting[];
   /** The value of every setting by its id, defaults filled in. */
   values: Record<string, unknown>;

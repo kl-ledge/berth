@@ -1,5 +1,6 @@
 /* The page an external widget's view is drawn in. The tile around the frame draws the card;
-   the colours (--at-*) come with each render, and « Sans fond » from bare.css. */
+   the colours (--at-*, --info, --success, --warning) come with each render, and « Sans fond »
+   from bare.css. */
 @font-face {
   font-family: "Geist";
   font-weight: 400;

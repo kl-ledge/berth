@@ -9,12 +9,12 @@ const post = (message) => parent.postMessage(message, "*");
 const send = () => Promise.reject(new Error("Ce widget n’a pas de programme."));
 
 /** Draws the view with the tile's last state; a view that throws or rejects has failed. */
-async function draw({ size, now, settings, data, tokens, bare }) {
+async function draw({ size, cols, rows, width, height, now, settings, data, tokens, bare }) {
   for (const [name, value] of Object.entries(tokens)) root.style.setProperty(name, value);
   root.toggleAttribute("data-bare", bare);
   try {
     const { render } = await view;
-    await render(tile, { size, now, settings, data, send });
+    await render(tile, { size, cols, rows, width, height, now, settings, data, send });
   } catch (error) {
     console.error(error);
     post({ type: "failed" });

@@ -92,6 +92,15 @@ fn each_external_command_is_granted_only_where_it_is_used() {
 }
 
 #[test]
+fn the_resize_handle_s_commands_are_granted_to_it_alone() {
+    for name in ["show_size_grip", "size_grip_pointer", "widget_resize_grab"] {
+        assert!(registered().contains(name), "{name}");
+        let permission = format!("allow-{}", name.replace('_', "-"));
+        assert_eq!(granting(&permission), ["grip.json"]);
+    }
+}
+
+#[test]
 fn only_the_windows_shown_once_ready_may_say_they_are() {
     for permission in ["allow-window-ready", "allow-window-painted"] {
         let mut files = granting(permission);

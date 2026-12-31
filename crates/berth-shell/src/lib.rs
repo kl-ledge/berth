@@ -190,7 +190,7 @@ pub use desktop_layer::{hide, make_desktop_tile, place, set_layer, show, show_at
 #[cfg(windows)]
 pub use drag::{
     cursor_position, follow_cursor, is_window, monitor_at, primary_button_down,
-    secondary_button_down,
+    secondary_button_down, track_cursor, TrackEnd,
 };
 #[cfg(windows)]
 pub use elevation_prompt::{consent_path, is_elevation_prompt, open_elevation_prompt};

@@ -9,7 +9,7 @@ const good = {
   version: null,
   author: null,
   icon: null,
-  sizes: ["small"],
+  sizes: ["1x1", "1x4"],
   settings: [{ id: "on", label: "Actif", menu: true, type: "toggle", default: false }],
   values: { on: false },
   error: null,
@@ -34,6 +34,7 @@ test("a malformed installed widget fails the check", () => {
   const setting = good.settings[0]!;
   for (const over of [
     { sizes: ["huge"] },
+    { sizes: ["small"] },
     { revision: "1" },
     { values: null },
     { error: undefined },

@@ -1,4 +1,12 @@
-import { renderSize, WidgetActionsContext, type Snapshot, type WidgetActions, type WidgetManifest, type WidgetSize } from "@berth/widgets";
+import {
+  renderSize,
+  widgetSizeOf,
+  WidgetActionsContext,
+  type Snapshot,
+  type TileSize,
+  type WidgetActions,
+  type WidgetManifest,
+} from "@berth/widgets";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { intents } from "../../lib/ipc";
 import { listenHere } from "../../lib/listenHere";
@@ -125,8 +133,8 @@ function openMenu(id: number) {
 }
 
 /** Runs the manifest's `select` and renders its component, so that both fall under the boundary above. */
-function Widget({ manifest, snapshot, size, now }: { manifest: WidgetManifest<unknown>; snapshot: Snapshot; size: WidgetSize; now: Date }) {
-  return <manifest.Component size={renderSize(manifest.sizes, size)} data={manifest.select(snapshot)} now={now} />;
+function Widget({ manifest, snapshot, size, now }: { manifest: WidgetManifest<unknown>; snapshot: Snapshot; size: TileSize; now: Date }) {
+  return <manifest.Component size={renderSize(manifest.sizes, widgetSizeOf(size))} data={manifest.select(snapshot)} now={now} />;
 }
 
 /**

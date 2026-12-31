@@ -1,15 +1,15 @@
-import { SIZE_LABELS } from "@berth/widgets";
+import { sizeLabel } from "@berth/widgets";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { useRootAccent } from "../../lib/accent";
 import { intents } from "../../lib/ipc";
 import { useRootMotion } from "../../lib/motion";
-import type { Snapshot, TileView, WidgetSize } from "../../lib/snapshot";
+import type { TileView, TileSize } from "../../lib/snapshot";
 import { glassRadius, POPUP_GLASS_EVENT, useRootGlass, useRootSurface } from "../../lib/surface";
 import { useRootTheme } from "../../lib/theme";
 import { useGlass } from "../../lib/useGlass";
 import { useSnapshot } from "../../lib/useSnapshot";
-import { NO_ROOM, offeredSizes } from "../menu/sizes";
+import { NO_ROOM } from "../menu/sizes";
 import "./pill.css";
 
 /** Event by which Rust reopens the size pill on a tile; its payload is `{ id, count }`. */
@@ -39,24 +39,24 @@ function keepFocus(event: MouseEvent) {
 }
 
 /**
- * The pill's card: one button per size the widget declares, the tile's own pressed, a size
+ * The pill's card: one button per size the core offers, the tile's own pressed, a size
  * without a free cell disabled with {@link NO_ROOM}. A click on another size resizes the
  * tile; the pill stays.
  */
-function SizePill({ tile, snapshot }: { tile: TileView; snapshot: Snapshot }) {
-  const choose = (size: WidgetSize) => {
+function SizePill({ tile }: { tile: TileView }) {
+  const choose = (size: TileSize) => {
     if (size === tile.size || !tile.canGrow.includes(size)) return;
     void intents.resize(tile.id, size).catch((error: unknown) => console.error("widget_resize failed", error));
   };
   return (
     <div className="berth-pill" onPointerEnter={() => report(true)} onPointerLeave={() => report(false)}>
-      {offeredSizes(snapshot, tile).map((size) => {
+      {tile.sizes.map((size) => {
         const room = tile.canGrow.includes(size);
         return (
           <button
             key={size}
             type="button"
-            aria-label={`Taille ${SIZE_LABELS[size]}`}
+            aria-label={`Taille ${sizeLabel(size)}`}
             aria-pressed={size === tile.size}
             aria-disabled={!room}
             title={room ? undefined : NO_ROOM}
@@ -64,7 +64,7 @@ function SizePill({ tile, snapshot }: { tile: TileView; snapshot: Snapshot }) {
             onMouseDown={keepFocus}
             onClick={() => choose(size)}
           >
-            {SIZE_LABELS[size]}
+            {sizeLabel(size)}
           </button>
         );
       })}
@@ -119,7 +119,7 @@ export function SizePillWindow({ id, count }: { id: number; count: number }) {
 
   return (
     <div ref={frame} data-glass={glass ? "on" : undefined} style={{ "--glass-radius": glassRadius(100) } as CSSProperties}>
-      {snapshot && tile ? <SizePill key={opening.count} tile={tile} snapshot={snapshot} /> : null}
+      {tile ? <SizePill key={opening.count} tile={tile} /> : null}
     </div>
   );
 }

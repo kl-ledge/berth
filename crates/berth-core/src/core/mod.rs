@@ -33,8 +33,13 @@ mod intents;
 mod lol;
 mod mercedes;
 mod refresh;
+mod resize;
+#[cfg(test)]
+mod resize_tests;
 #[cfg(test)]
 mod scale_tests;
+#[cfg(test)]
+mod size_tests;
 #[cfg(test)]
 mod tests;
 mod whats_new;
@@ -53,8 +58,8 @@ use crate::bar::{
 };
 use crate::dock::{normalize, AppKey, DockEntry, RunningApp};
 use crate::layout::{
-    fits, grid_of, is_free, nearest_free, primary_of, resolve, Cell, Grid, Instance, InstanceId,
-    MonitorId, MonitorInfo, Placed, Rect, Size, WidgetKind,
+    fits, grid_of, is_free, nearest_free, primary_of, resolve, Allowed, Cell, Grid, Instance,
+    InstanceId, MonitorId, MonitorInfo, Placed, Rect, Size, WidgetKind,
 };
 use crate::media::MediaState;
 use crate::meters::NETWORK_KIND;
@@ -76,6 +81,7 @@ pub use dock_layout::{DockPlacement, DockReveal};
 pub use external::Found;
 pub use frames::{GalleryAnchor, TileFrame};
 pub use refresh::WeatherRequest;
+pub use resize::{Fit, ResizeTarget};
 
 /// Largest serialized size of one widget's data, in bytes.
 pub const WIDGET_DATA_MAX: usize = 64 * 1024;
@@ -90,8 +96,6 @@ pub enum WidgetDataError {
         bytes: usize,
     },
 }
-
-const SIZES: [Size; 3] = [Size::Small, Size::Wide, Size::Large];
 
 /// Why an intent was refused. Nothing changes when one is returned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
@@ -124,8 +128,9 @@ pub enum Refusal {
     /// The pending UAC prompt is listed in the dock, not an app to pin or move.
     #[error("the elevation prompt is not an app")]
     ElevationPrompt,
-    /// No such setting on the installed widget, or a value it does not accept.
-    #[error("not a value of this setting")]
+    /// No such setting on the installed widget, a value it does not accept, or a tile
+    /// size it does not allow.
+    #[error("not a value this widget accepts")]
     BadValue,
 }
 
@@ -248,6 +253,7 @@ impl Core {
             self.settings.widget_pct,
             self.settings.surface_of(SurfacePart::Widgets),
             &self.dock_strips(),
+            &|kind| self.allowed(kind),
         )
     }
 
@@ -292,16 +298,9 @@ impl Core {
     /// Builds the snapshot the views render.
     pub fn snapshot(&self) -> Snapshot {
         let s = &self.settings;
-        let tiles = self
-            .placed()
-            .iter()
-            .map(|p| TileView {
-                id: p.instance.id,
-                kind: p.instance.kind.clone(),
-                size: p.instance.size,
-                can_grow: self.sizes_with_room(p.instance.id),
-            })
-            .collect();
+        let placed = self.placed();
+        let shown = as_shown(placed.clone());
+        let tiles = placed.iter().map(|p| self.tile_view(p, &shown)).collect();
         Snapshot {
             settings: SettingsView {
                 surface: s.surface(),
@@ -490,14 +489,7 @@ impl Core {
 
     /// The instances as shown right now, which is what blocks a new tile.
     fn effective(&self) -> Vec<Instance> {
-        self.placed()
-            .into_iter()
-            .map(|p| Instance {
-                monitor: p.shown_on,
-                cell: p.cell,
-                ..p.instance
-            })
-            .collect()
+        as_shown(self.placed())
     }
 
     /// Where an instance is shown, or would be if it had room.
@@ -513,18 +505,59 @@ impl Core {
     /// cell when it fits, else the nearest free one.
     fn room_for(&self, id: InstanceId, size: Size) -> Option<Cell> {
         let (monitor, cell) = self.shown(id)?;
-        let grid = self.grid(monitor);
-        let others = self.effective();
-        if fits(&grid, cell, size) && is_free(&others, &monitor.id, cell, size, Some(id)) {
-            return Some(cell);
-        }
-        nearest_free(&others, &monitor.id, &grid, cell, size, Some(id))
+        let (grid, others) = (self.grid(monitor), self.effective());
+        room_near(&others, &monitor.id, &grid, cell, size, id)
     }
 
-    fn sizes_with_room(&self, id: InstanceId) -> Vec<Size> {
-        SIZES
-            .into_iter()
-            .filter(|&s| self.room_for(id, s).is_some())
-            .collect()
+    /// A placed tile as the views need it. A widget that is not there offers the size it
+    /// is shown at, and no other. `shown` is every tile as shown, computed once for all of
+    /// them: resolving the layout for each size offered made a snapshot slow.
+    fn tile_view(&self, placed: &Placed, shown: &[Instance]) -> TileView {
+        let id = placed.instance.id;
+        let allowed = self.allowed(&placed.instance.kind);
+        let sizes = allowed
+            .as_ref()
+            .map_or_else(|| vec![placed.size], Allowed::offered);
+        let monitor = &placed.shown_on;
+        let grid = self.grid(self.monitor_or_primary(monitor));
+        let has_room =
+            |size: &Size| room_near(shown, monitor, &grid, placed.cell, *size, id).is_some();
+        TileView {
+            id,
+            kind: placed.instance.kind.clone(),
+            size: placed.size,
+            can_grow: sizes.iter().copied().filter(has_room).collect(),
+            sizes,
+            resizable: !self.settings.locked && allowed.is_some_and(|a| !a.is_single()),
+        }
     }
+}
+
+/// Placed tiles as instances standing where, and as large as, they are shown.
+fn as_shown(placed: Vec<Placed>) -> Vec<Instance> {
+    placed
+        .into_iter()
+        .map(|p| Instance {
+            monitor: p.shown_on,
+            cell: p.cell,
+            size: p.size,
+            ..p.instance
+        })
+        .collect()
+}
+
+/// The cell tile `id` would take at `size`: `cell` when it has room there among `others`,
+/// else the nearest free one.
+fn room_near(
+    others: &[Instance],
+    monitor: &MonitorId,
+    grid: &Grid,
+    cell: Cell,
+    size: Size,
+    id: InstanceId,
+) -> Option<Cell> {
+    if fits(grid, cell, size) && is_free(others, monitor, cell, size, Some(id)) {
+        return Some(cell);
+    }
+    nearest_free(others, monitor, grid, cell, size, Some(id))
 }
