@@ -677,7 +677,8 @@ Il montre la place libre et mesure à nouveau au clic. Les trois fichiers sont a
   "author": "Camille",
   "icon": "M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6",
   "sizes": { "min": "1x1", "max": "2x4" },
-  "program": "disque.ps1"
+  "program": "disque.ps1",
+  "settings": [{ "id": "mesure", "label": "Dernière mesure", "type": "info", "from": "measured" }]
 }
 ```
 
@@ -701,6 +702,8 @@ function Send-Disks {
   $drives = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }
   $disks = @($drives | ForEach-Object { @{ name = $_.Name.TrimEnd('\'); free = $_.AvailableFreeSpace; total = $_.TotalSize } })
   Say @{ type = 'data'; data = @{ disks = $disks } }
+  # The line 'measured' of its page in the settings.
+  Say @{ type = 'info'; values = @{ measured = @{ text = (Get-Date -Format 'HH:mm'); tone = 'soft' } } }
 }
 
 Send-Disks
@@ -713,7 +716,7 @@ while ($true) {
   if ($null -eq $line) { break }
   $next = $reader.ReadLineAsync()
   $message = $line | ConvertFrom-Json
-  # `start` and `settings` bring the settings, which this widget has none of.
+  # `start` and `settings` bring the settings: this widget has none that has a value.
   if ($message.type -ne 'action') { continue }
   if ($message.name -eq 'measure') {
     Send-Disks
