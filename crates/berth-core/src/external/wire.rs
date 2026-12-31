@@ -145,17 +145,25 @@ enum Written {
     },
 }
 
-fn may_be_long(_: &[u8]) -> bool {
-    true
+/// The type of a line, whose other fields are skipped without being kept.
+#[derive(Deserialize)]
+struct Kind {
+    #[serde(rename = "type")]
+    kind: String,
+}
+
+/// Whether a line over [`MAX_DATA`] is worth reading: a reply is. Said from its type alone,
+/// since the values of a long line take many times its size in memory.
+fn may_be_long(text: &[u8]) -> bool {
+    serde_json::from_slice::<Kind>(text).is_ok_and(|line| line.kind == "reply")
 }
 
 fn parse(text: &[u8]) -> Option<FromProgram> {
-    if text.len() > MAX_LINE {
+    if text.len() > MAX_LINE || (text.len() > MAX_DATA && !may_be_long(text)) {
         return None;
     }
     let bytes = text.len();
     match serde_json::from_slice(text).ok()? {
-        Written::Data { .. } if text.len() > MAX_DATA => None,
         Written::Data { data } => Some(FromProgram::Data(Unlogged { inner: data, bytes })),
         Written::Reply { id, result, error } => Some(FromProgram::Reply {
             id,

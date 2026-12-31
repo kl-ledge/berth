@@ -183,7 +183,13 @@ impl Life {
                 Phase::Closing { .. } => self.phase = Phase::Off,
                 _ => {}
             },
-            Event::Retry => self.forget(),
+            Event::Retry => {
+                self.forget();
+                // One that runs is stuck, or the person would not ask.
+                if matches!(self.phase, Phase::Running { .. }) {
+                    effects.extend(self.close(now + GRACE));
+                }
+            }
             Event::Quit => {
                 self.quitting = true;
                 self.forget();

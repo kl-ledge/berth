@@ -88,7 +88,7 @@ impl Program {
         let plain = path
             .split('/')
             .all(|name| is_plain_name(name) && !name.starts_with('.'));
-        if !plain || path.chars().count() > MAX_PATH || path.contains(is_unseen) {
+        if !plain || path.chars().count() > MAX_PATH || !is_seen(path) {
             return None;
         }
         let (_, extension) = path.rsplit_once('.')?;
@@ -120,11 +120,20 @@ fn powershell_text(text: &str) -> String {
     quoted
 }
 
-/// Whether `c` has no shape or turns the text around it: `photo\u{202E}gpj.exe` shows as
-/// `photoexe.jpg`.
-fn is_unseen(c: char) -> bool {
-    matches!(c, '\u{AD}' | '\u{61C}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
-        | '\u{2060}'..='\u{206F}' | '\u{FEFF}')
+/// Whether every character of `path` is seen as it is, so that the question asked before it
+/// runs cannot hide its extension: `photo\u{202E}gpj.exe` would show as `photoexe.jpg`, and
+/// `photo.jpg` followed by blanks would push `.exe` out of sight.
+fn is_seen(path: &str) -> bool {
+    /// The marks people put in the names of files, and the separator.
+    const MARKS: &str = "/.-_ ,;'’()[]{}&+=@#!%$~";
+    /// Letters for Unicode that have no shape: the Hangul fillers and two Khmer vowels.
+    const BLANK: &[char] = &[
+        '\u{115F}', '\u{1160}', '\u{3164}', '\u{FFA0}', '\u{17B4}', '\u{17B5}',
+    ];
+    !path.contains("  ")
+        && path
+            .chars()
+            .all(|c| MARKS.contains(c) || (c.is_alphanumeric() && !BLANK.contains(&c)))
 }
 
 #[cfg(test)]
