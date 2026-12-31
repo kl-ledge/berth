@@ -157,6 +157,7 @@
 
 .berth-xw-host {
   position: absolute;
+  transform-origin: 0 0;
   border: 0;
   background: transparent;
   pointer-events: none;

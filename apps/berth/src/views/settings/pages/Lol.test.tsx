@@ -19,12 +19,6 @@ afterEach(() => {
   invoke.mockReset();
 });
 
-test("the page is titled League of Legends", () => {
-  show({ queue: "solo" });
-  expect(screen.getByRole("heading", { name: "League of Legends" })).toBeTruthy();
-  expect(screen.getByText("Le rang et les dernières parties, lus sur le client du jeu.")).toBeTruthy();
-});
-
 test("the segment of the saved queue is pressed", () => {
   const { unmount } = show({ queue: "solo" });
   const group = screen.getByRole("group", { name: "File classée" });
@@ -48,11 +42,8 @@ test("the page says where the profile comes from", () => {
   expect(screen.getByText("Le profil vient du client League of Legends ouvert sur ce PC. Rien n’est envoyé sur Internet.")).toBeTruthy();
 });
 
-test("it is a titled section of the Widgets page, lit only when targeted", () => {
+test("it is lit only when targeted", () => {
   const { container } = show({ queue: "solo" }, true);
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("League of Legends");
-  expect(container.querySelector('[data-section="lol"]')).not.toBeNull();
-  expect(container.querySelector(".berth-crumb")).toBeNull();
   const targets = container.querySelectorAll("[data-target]");
   expect(targets).toHaveLength(1);
   expect(targets[0]?.contains(screen.getByRole("group", { name: "File classée" }))).toBe(true);

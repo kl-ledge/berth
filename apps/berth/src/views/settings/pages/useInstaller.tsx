@@ -47,25 +47,22 @@ export interface Installer {
   uninstall: (widget: ExternalWidget, tiles: number) => void;
   /** Opens the widgets folder. */
   openFolder: () => void;
-  /** Counts the widgets uninstalled, once their dialog is closed: the row that had the focus goes. */
-  removals: number;
 }
 
 /**
  * Installs and removes widgets: the commands, the dialogs they need and what they say.
- * @returns The state and the actions of the group « Widgets installés ».
+ * @param first - What to say at first, if anything.
+ * @returns The state and the actions, for the list and for a widget's page.
  */
-export function useInstaller(): Installer {
+export function useInstaller(first = ""): Installer {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
-  const [said, setSaid] = useState<Said>({ text: "", failed: false });
+  const [said, setSaid] = useState<Said>({ text: first, failed: false });
   const [asked, setAsked] = useState<Asked | null>(null);
   /** Counts the dialogs: one that takes the place of another is a new one, which takes the focus. */
   const [dialogs, setDialogs] = useState(0);
   /** The archive that waits for the answer to the open dialog. */
   const waiting = useRef<string | null>(null);
-  const removed = useRef(false);
-  const [removals, setRemovals] = useState(0);
   const left = useRef(false);
 
   const say = (text: string) => setSaid({ text, failed: false });
@@ -126,8 +123,6 @@ export function useInstaller(): Installer {
   const close = () => {
     setAsked(null);
     dropWaiting();
-    if (removed.current) setRemovals((count) => count + 1);
-    removed.current = false;
   };
 
   const dialogOf = (open: Asked) => {
@@ -163,7 +158,6 @@ export function useInstaller(): Installer {
         const uninstall = () =>
           run(async () => {
             await intents.externalUninstall(widget.id);
-            removed.current = true;
             say(`« ${widget.name} » est désinstallé.`);
           });
         const stays = tilesLine(tiles);
@@ -191,6 +185,5 @@ export function useInstaller(): Installer {
       if (!running.current) ask({ ask: "uninstall", widget, tiles });
     },
     openFolder: () => void run(intents.externalOpenFolder),
-    removals,
   };
 }

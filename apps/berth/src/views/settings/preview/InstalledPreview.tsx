@@ -28,8 +28,12 @@ interface Shown {
   widget: ExternalWidget;
   size: TileSize;
   now: Date;
+  /** The scale it is drawn at. */
+  zoom: number;
   /** The page's element the frame lies over; `null` once the page is left. */
   slot: HTMLElement | null;
+  /** The element of the scaled tile's size: the frame is measured on it, outside the scale. */
+  box?: HTMLElement | null;
 }
 
 /** What {@link InstalledPreview} asks of {@link Previews}. */
@@ -65,7 +69,7 @@ function placeIn(layer: HTMLElement | null, slot: HTMLElement): { left: number; 
 
 /** One widget's preview: its host document, from the first page that shows it until its view is known to be gone. */
 function PreviewFrame({ shown, layer, onGone }: { shown: Shown; layer: RefObject<HTMLElement | null>; onGone: (id: string) => void }) {
-  const { widget, size, now, slot } = shown;
+  const { widget, size, now, zoom, slot, box } = shown;
   const visible = useSyncExternalStore(watchVisibility, () => document.visibilityState !== "hidden");
   const broken = widget.error !== null;
   const wanted = slot !== null && visible && !broken;
@@ -145,10 +149,13 @@ function PreviewFrame({ shown, layer, onGone }: { shown: Shown; layer: RefObject
   // Anything above the preview may change height; the last place is kept once the page is left.
   const [place, setPlace] = useState({ left: 0, top: 0, width: 0, height: 0 });
   useLayoutEffect(() => {
-    if (!slot) return;
+    if (!slot || !box) return;
     const measure = () =>
       setPlace((old) => {
-        const next = { ...placeIn(layer.current, slot), width: slot.offsetWidth, height: slot.offsetHeight };
+        const { left, top } = placeIn(layer.current, box);
+        // Inside the tile's border. The slot's own sizes are those before the scale.
+        const edge = slot.offsetParent?.clientLeft ?? 0;
+        const next = { left: left + edge * zoom, top: top + edge * zoom, width: slot.offsetWidth, height: slot.offsetHeight };
         return old.left === next.left && old.top === next.top && old.width === next.width && old.height === next.height ? old : next;
       });
     measure();
@@ -157,7 +164,7 @@ function PreviewFrame({ shown, layer, onGone }: { shown: Shown; layer: RefObject
     observer.observe(slot);
     if (layer.current) observer.observe(layer.current);
     return () => observer.disconnect();
-  }, [slot, layer]);
+  }, [slot, box, zoom, layer]);
 
   const live = wanted && (phase === "live" || phase === "checking");
   // While a new frame is on its way, the old one's end is not an error to show.
@@ -172,7 +179,7 @@ function PreviewFrame({ shown, layer, onGone }: { shown: Shown; layer: RefObject
           src="/index.html?view=preview-host"
           inert
           tabIndex={-1}
-          style={{ ...place, visibility: live ? "visible" : "hidden" }}
+          style={{ ...place, transform: zoom === 1 ? undefined : `scale(${zoom})`, visibility: live ? "visible" : "hidden" }}
         />
       )}
       {failed &&
@@ -223,22 +230,25 @@ export interface InstalledPreviewProps {
   size: TileSize;
   /** The current time, refreshed at every exact minute. */
   now: Date;
+  /** The scale to draw the tile at. */
+  zoom?: number;
 }
 
 /**
  * An installed widget as its tile would show it, on a page of the settings. It is looked at only:
  * no gesture and no key reaches it. This keeps the place; {@link Previews} holds the frame.
- * @param props - The widget, the size and the time.
+ * @param props - The widget, the size, the time and the scale.
  * @returns The card.
  */
-export function InstalledPreview({ widget, size, now }: InstalledPreviewProps) {
+export function InstalledPreview({ widget, size, now, zoom = 1 }: InstalledPreviewProps) {
   const previews = use(PreviewsContext);
   if (!previews) throw new Error("InstalledPreview needs a Previews around it");
   const slot = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const { id } = widget;
   useLayoutEffect(() => {
-    if (slot.current) previews.show({ widget, size, now, slot: slot.current });
-  }, [previews, widget, size, now]);
+    if (slot.current) previews.show({ widget, size, now, zoom, slot: slot.current, box: box.current });
+  }, [previews, widget, size, now, zoom]);
   useLayoutEffect(() => {
     const kept = slot.current;
     return () => {
@@ -246,10 +256,12 @@ export function InstalledPreview({ widget, size, now }: InstalledPreviewProps) {
     };
   }, [previews, id]);
   return (
-    <div role="group" aria-label={`Aperçu de ${widget.name}`}>
-      <Tile size={size}>
-        <div className="berth-xw-slot" ref={slot} />
-      </Tile>
+    <div role="group" aria-label={`Aperçu de ${widget.name}`} ref={box}>
+      <div className="berth-wp-zoom" style={{ zoom }}>
+        <Tile size={size}>
+          <div className="berth-xw-slot" ref={slot} />
+        </Tile>
+      </div>
     </div>
   );
 }

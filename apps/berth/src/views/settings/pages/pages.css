@@ -158,29 +158,6 @@
 }
 
 /* The tiles on the desktop (Widgets page). */
-.berth-placed {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.berth-placed li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border-radius: 9px;
-  background: var(--at-well);
-  font-size: 13px;
-}
-
-.berth-placed-size {
-  color: var(--at-ink2);
-}
-
 .berth-settings .berth-accent-button {
   height: 34px;
   margin-top: 10px;
