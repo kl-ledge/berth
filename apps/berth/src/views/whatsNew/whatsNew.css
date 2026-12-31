@@ -188,10 +188,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A thin scrollbar in the theme's inks, like the settings: WebView2 draws a white classic one otherwise. */
 .berth-wn-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--at-line3) transparent;
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
