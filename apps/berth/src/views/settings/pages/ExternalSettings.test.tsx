@@ -23,7 +23,7 @@ const countdown: ExternalWidget = {
 const only = (setting: Setting, value: unknown): ExternalWidget => ({ ...fixture, settings: [setting], hidden: [], values: { [setting.id]: value } });
 const describes = (el: Element) => (el.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent);
 const withValues = (values: Record<string, unknown>): ExternalWidget => ({ ...countdown, values: { ...countdown.values, ...values } });
-const draw = (widget = countdown) => render(<ExternalSettings widgets={[widget]} />);
+const draw = (widget = countdown) => render(<ExternalSettings widget={widget} />);
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 const type = (label: string, value: string) => fireEvent.change(field(label), { target: { value } });
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
@@ -37,14 +37,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
-});
-
-test("a section per widget with settings, none for the others", () => {
-  const { container } = render(<ExternalSettings widgets={snapshot.external} />);
-  expect([...container.querySelectorAll("[data-section]")].map((el) => el.getAttribute("data-section"))).toEqual(["external:countdown"]);
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Compte à rebours");
-  expect(screen.getByText("Les jours qui restent avant une date.")).toBeTruthy();
-  expect(screen.getByText("Ces réglages viennent du widget. Ils valent pour toutes ses tuiles.")).toBeTruthy();
 });
 
 test("each type draws its control with the value", () => {
@@ -107,11 +99,11 @@ test("a snapshot that arrives while typing does not overwrite the field", async 
   const { rerender } = draw();
   fireEvent.focus(field("Titre"));
   type("Titre", "Ski");
-  rerender(<ExternalSettings widgets={[withValues({ title: "Autre" })]} />);
+  rerender(<ExternalSettings widget={withValues({ title: "Autre" })} />);
   expect(field("Titre").value).toBe("Ski");
   await wait(400);
   type("Titre", "Ski à Noël");
-  rerender(<ExternalSettings widgets={[withValues({ title: "Ski" })]} />);
+  rerender(<ExternalSettings widget={withValues({ title: "Ski" })} />);
   expect(field("Titre").value).toBe("Ski à Noël");
 });
 
@@ -120,8 +112,8 @@ test("a field left alone follows the snapshot", async () => {
   fireEvent.focus(field("Titre"));
   type("Titre", "Ski");
   await act(async () => void fireEvent.blur(field("Titre")));
-  rerender(<ExternalSettings widgets={[withValues({ title: "Ski" })]} />);
-  rerender(<ExternalSettings widgets={[withValues({ title: "Autre" })]} />);
+  rerender(<ExternalSettings widget={withValues({ title: "Ski" })} />);
+  rerender(<ExternalSettings widget={withValues({ title: "Autre" })} />);
   expect(field("Titre").value).toBe("Autre");
 });
 
@@ -201,7 +193,7 @@ test("help describes a text and a switch too", () => {
 test("a hidden setting is not on the page, and comes back with its value", () => {
   const { rerender } = draw(withValues({ holidays: true }));
   expect(screen.queryByRole("switch", { name: "Fériés" })).toBeNull();
-  rerender(<ExternalSettings widgets={[{ ...withValues({ holidays: true }), hidden: [] }]} />);
+  rerender(<ExternalSettings widget={{ ...withValues({ holidays: true }), hidden: [] }} />);
   expect(screen.getByRole("switch", { name: "Fériés" }).getAttribute("aria-checked")).toBe("true");
 });
 
@@ -209,7 +201,7 @@ test("a field being typed in when it hides sends what was typed", () => {
   const { rerender } = draw();
   fireEvent.focus(field("Titre"));
   type("Titre", "Ski");
-  rerender(<ExternalSettings widgets={[{ ...countdown, hidden: ["title"] }]} />);
+  rerender(<ExternalSettings widget={{ ...countdown, hidden: ["title"] }} />);
   expect(callsTo("external_set")).toEqual([sent("title", "Ski")]);
 });
 
@@ -218,5 +210,17 @@ test("the note is under the group, in plain text", () => {
   expect(container.querySelector(".berth-group + .berth-caption")?.textContent).toBe("Avec <b>soin</b>.");
   cleanup();
   draw({ ...countdown, note: null });
-  expect(document.querySelectorAll(".berth-caption")).toHaveLength(1);
+  expect(document.querySelectorAll(".berth-caption")).toHaveLength(0);
+});
+
+test("its card is lit only when targeted", () => {
+  const { container, rerender } = draw();
+  expect(container.querySelector("[data-target]")).toBeNull();
+  rerender(<ExternalSettings widget={countdown} target />);
+  expect(container.querySelector("[data-target]")?.contains(field("Titre"))).toBe(true);
+});
+
+test("a widget whose settings are all hidden has nothing to set", () => {
+  draw({ ...countdown, hidden: countdown.settings.map((setting) => setting.id) });
+  expect(screen.getByText("Ce widget n’a rien à régler.")).toBeTruthy();
 });

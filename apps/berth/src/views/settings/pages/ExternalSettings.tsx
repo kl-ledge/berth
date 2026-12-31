@@ -5,9 +5,7 @@ import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Segments } from "../controls/Segments";
 import { Switch } from "../controls/Switch";
-import { externalSection, type WidgetSection as Section } from "../jump";
 import { send } from "./send";
-import { WidgetSection } from "./WidgetSection";
 
 /** Typing pause after which a text, a number or a date is sent. */
 const TYPING_MS = 400;
@@ -172,27 +170,30 @@ function SettingRow({ widget, setting, value }: { widget: string; setting: Exter
 }
 
 /**
- * The sections of the Widgets page that installed widgets bring: one per widget with
- * settings, drawn from what it declares, without those hidden now; its note is under them.
- * @param props - `widgets`, the snapshot's `external`, and `section` when a jump asked for one (its card is the one lit).
+ * The settings of an installed widget, drawn from what it declares, without those hidden now;
+ * its note is under them.
+ * @param props - The `widget`, and `target` when a jump asked for these settings (their card is the one lit).
  */
-export function ExternalSettings({ widgets, section }: { widgets: readonly ExternalWidget[]; section?: Section | undefined }) {
-  return widgets
-    .filter((widget) => widget.settings.length > 0)
-    .map((widget) => {
-      const kind = externalSection(widget.id);
-      return (
-        <WidgetSection key={widget.id} kind={kind} title={widget.name} subtitle={widget.description}>
-          <Group target={section === kind}>
-            {widget.settings
-              .filter((setting) => !widget.hidden.includes(setting.id))
-              .map((setting) => (
-                <SettingRow key={setting.id} widget={widget.id} setting={setting} value={widget.values[setting.id]} />
-              ))}
-          </Group>
-          {widget.note && <p className="berth-caption">{widget.note}</p>}
-          <p className="berth-caption">Ces réglages viennent du widget. Ils valent pour toutes ses tuiles.</p>
-        </WidgetSection>
-      );
-    });
+export function ExternalSettings({ widget, target = false }: { widget: ExternalWidget; target?: boolean }) {
+  const shown = widget.settings.filter((setting) => !widget.hidden.includes(setting.id));
+  return (
+    <>
+      <Group target={target}>
+        {shown.length === 0 && <NothingToSet />}
+        {shown.map((setting) => (
+          <SettingRow key={setting.id} widget={widget.id} setting={setting} value={widget.values[setting.id]} />
+        ))}
+      </Group>
+      {widget.note && <p className="berth-caption">{widget.note}</p>}
+    </>
+  );
+}
+
+/** What stands for the settings of a widget that has none. */
+export function NothingToSet() {
+  return (
+    <div className="berth-row">
+      <p className="berth-caption">Ce widget n’a rien à régler.</p>
+    </div>
+  );
 }

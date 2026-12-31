@@ -145,6 +145,10 @@ enum Written {
     },
 }
 
+fn may_be_long(_: &[u8]) -> bool {
+    true
+}
+
 fn parse(text: &[u8]) -> Option<FromProgram> {
     if text.len() > MAX_LINE {
         return None;

@@ -1,32 +1,38 @@
 import type { SettingsPage } from "../../lib/ipc";
 import type { Snapshot } from "../../lib/snapshot";
-import type { WidgetSection } from "./jump";
 import { About } from "./pages/About";
 import { Appearance } from "./pages/Appearance";
 import { Dock } from "./pages/Dock";
 import { General } from "./pages/General";
 import { TopBar } from "./pages/TopBar";
 import { Windows } from "./pages/Windows";
+import { WidgetPage } from "./pages/widget/WidgetPage";
 import { Widgets } from "./pages/Widgets";
 
 /**
  * The settings page on show, drawn from the snapshot; nothing until the first snapshot arrives.
- * @param props - The `page` to show, the `section` of the Widgets page a jump asked for, `install`, which counts the jumps that asked to install a widget, the `snapshot`, and `opening`, which counts the window's
- * openings so that About starts over with its credits folded.
+ * @param props - The `page` to show, the `widget` whose page is open under Widgets, `lit` when its settings are the target of a jump, `said` (what the list says at first), `install`, which counts the jumps that asked to install a widget, the `snapshot`, and `opening`, which counts the window's
+ * openings so that About starts over with its credits folded; `onWidget` opens a widget's page, or the list with `undefined`.
  * @returns The page, or `null` while there is no snapshot.
  */
 export function PageView({
   page,
-  section,
+  widget,
+  lit = false,
+  said,
   install = 0,
   snapshot,
   opening = 0,
+  onWidget,
 }: {
   page: SettingsPage;
-  section?: WidgetSection | undefined;
+  widget?: string | undefined;
+  lit?: boolean;
+  said?: string | undefined;
   install?: number;
   snapshot: Snapshot | undefined;
   opening?: number;
+  onWidget: (widget: string | undefined) => void;
 }) {
   if (!snapshot) return null;
   const settings = snapshot.settings;
@@ -37,16 +43,8 @@ export function PageView({
       )}
       {page === "topbar" && <TopBar settings={settings} />}
       {page === "dock" && <Dock settings={settings} />}
-      {page === "widgets" && (
-        <Widgets
-          settings={settings}
-          tiles={snapshot.tiles}
-          widgets={snapshot.widgets}
-          external={snapshot.external}
-          section={section}
-          install={install}
-        />
-      )}
+      {page === "widgets" && widget === undefined && <Widgets snapshot={snapshot} install={install} said={said} onOpen={onWidget} />}
+      {page === "widgets" && widget !== undefined && <WidgetPage kind={widget} snapshot={snapshot} lit={lit} onBack={() => onWidget(undefined)} />}
       {page === "windows" && <Windows settings={settings} />}
       {page === "general" && <General settings={settings} hotkey={snapshot.search.hotkey} />}
       {page === "about" && <About key={opening} version={snapshot.appVersion} update={snapshot.update} whatsNew={snapshot.whatsNew} />}

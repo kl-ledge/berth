@@ -1,14 +1,15 @@
 // Renders the built settings window with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/settings.cjs <outDir> [theme=dark|light] [size=1200x800]
 // 940x560 is the window's minimum by mouse, 710x900 a quarter of a portrait screen.
-// One image per page (a widget's page id opens Widgets scrolled to that widget's section), plus the Weather section with search
+// One image per page (a widget's page id opens that widget's page), plus the Weather page with search
 // results, the Aircraft page with the house's position entered,
 // the Dock page with a dock on every screen, each choice of « Applications ouvertes »,
 // the General page with Alt+Space taken by another application, the Windows page with
-// two placement shortcuts taken, the Mercedes section signed out, refused at sign-in, signed in and
+// two placement shortcuts taken, the Mercedes page signed out, refused at sign-in, signed in and
 // with its login key refused (mercedes.cjs), and the About page at each step of an update, then with its
-// credits unfolded; the list of installed widgets, the dialogs that uninstall, replace and refuse one, and an installed widget's section, reached by its
-// « Réglages » as in the external widgets mockup, and by a jump with every type of setting. Fails if the About page scrolls while its credits are folded, or if the part list or the page scrolls sideways.
+// credits unfolded; the list of the widgets, the dialogs that replace and refuse one, and the page of an installed widget
+// (docs/mockups/berth-widget-page.html; its view is examples/widgets/compte-a-rebours): from its row, at 4×4, under a locked
+// layout, in error, uninstalled, and by a jump with every type of setting; the pages of two of Berth's own. Fails if the About page scrolls while its credits are folded, or if the part list or the page scrolls sideways.
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -74,6 +75,8 @@ const setting = (id, label, type, value) => ({ id, label, type, default: value, 
 const INSTALLED = [
   installed("compte-a-rebours", "Compte à rebours", "Les jours qui restent avant une date.", {
     icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
+    sizes: ["1x1", "2x1", "2x2", "4x1", "4x4"],
+    sizeRange: { min: "1x1", max: "4x4" },
     settings: [setting("titre", "Titre", "text", "Vacances"), setting("date", "Date", "date", "2027-02-13")],
     values: { titre: "Vacances", date: "2027-02-13" },
   }),
@@ -102,6 +105,15 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream" }).end(fs.readFileSync(file));
 });
 
+const frameFile = (name) => {
+  if (name === "/") return path.join(root, "apps/berth/src-tauri/frame/frame.html");
+  if (name === "/__berth/fade.css" || name === "/__berth/bare.css") return path.join(root, "apps/berth/src/styles", path.basename(name));
+  if (name.startsWith("/__berth/")) return path.join(root, "apps/berth/src-tauri/frame", path.basename(name));
+  return path.join(root, "examples/widgets/compte-a-rebours", name);
+};
+
+/** Only these images, by name: `ONLY=widget,widgets`. */
+const only = process.env.ONLY?.split(",");
 const SHOTS = [
   { name: "appearance", page: "appearance" },
   { name: "appearance-together", page: "appearance", bottom: true, transparency: { mode: "together", all: 60 } },
@@ -117,12 +129,18 @@ const SHOTS = [
   { name: "dock-apps-screen", page: "dock", dock: { dockScreens: "all", dockApps: "screen" } },
   { name: "widgets", page: "widgets" },
   { name: "widgets-installed", page: "widgets", external: INSTALLED, see: "Widgets installés" },
-  { name: "widgets-uninstall", page: "widgets", external: INSTALLED, placed: "compte-a-rebours", press: "Désinstaller Compte à rebours" },
+  { name: "widgets-uninstall", page: "widgets", external: INSTALLED, placed: "compte-a-rebours", open: "Compte à rebours", press: "Désinstaller" },
   { name: "widgets-replace", page: "widgets", external: INSTALLED, picked: REPLACES, press: "Installer un widget…" },
   { name: "widgets-refused", page: "widgets", external: INSTALLED, picked: REFUSED, press: "Installer un widget…" },
   { name: "widgets-said", page: "widgets", external: [], picked: NEW, press: "Installer un widget…", see: "Widgets installés" },
-  { name: "widgets-section", page: "widgets", external: INSTALLED, settingsOf: "Compte à rebours" },
-  { name: "widgets-section-types", page: "widgets", external: [EVERY_TYPE], jump: "countdown" },
+  { name: "widget", page: "widgets", external: INSTALLED, placed: "compte-a-rebours", open: "Compte à rebours" },
+  { name: "widget-end", page: "widgets", external: INSTALLED, placed: "compte-a-rebours", open: "Compte à rebours", bottom: true },
+  { name: "widget-4x4", page: "widgets", external: INSTALLED, open: "Compte à rebours", press: "4×4" },
+  { name: "widget-locked", page: "widgets", external: INSTALLED, placed: "compte-a-rebours", locked: true, open: "Compte à rebours" },
+  { name: "widget-error", page: "widgets", external: INSTALLED, open: "mon-essai" },
+  { name: "widget-clock", page: "widgets", open: "Horloge" },
+  { name: "widget-music", page: "widgets", open: "Musique" },
+  { name: "widget-types", page: "widgets", external: [EVERY_TYPE], jump: "countdown" },
   { name: "windows", page: "windows" },
   { name: "windows-taken", page: "windows", taken: ["leftHalf", "rightHalf"] },
   { name: "weather", page: "weather" },
@@ -158,7 +176,8 @@ const snapshotFor = (shot) => {
 const snapshotWithout = (shot) => {
   if (shot.external) {
     const tiles = shot.placed ? [1, 2, 3].map((id) => ({ ...snapshot.tiles[0], id: 100 + id, kind: shot.placed })) : [];
-    return { ...snapshot, external: shot.external, tiles: [...snapshot.tiles, ...tiles] };
+    const settings = { ...snapshot.settings, locked: shot.locked ?? false };
+    return { ...snapshot, settings, external: shot.external, tiles: [...snapshot.tiles, ...tiles] };
   }
   if (shot.mercedes)
     return {
@@ -183,8 +202,9 @@ const snapshotWithout = (shot) => {
 (async () => {
   await new Promise((resolve) => server.listen(0, resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const browser = await chromium.launch();
-  for (const shot of SHOTS) {
+  // In one process: at an emulated scale, a frame in a process of its own is drawn at half its size.
+  const browser = await chromium.launch({ args: ["--disable-site-isolation-trials"] });
+  for (const shot of SHOTS.filter(({ name }) => !only || only.includes(name))) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme, locale: "fr-FR" });
     await context.addInitScript(
       ({ snap, results, picked }) => {
@@ -227,6 +247,11 @@ const snapshotWithout = (shot) => {
         };
       });
     const page = await context.newPage();
+    // An installed widget's files, as external/serve.rs serves them.
+    await page.route(/^http:\/\/berth-widget\./, (route) => {
+      const file = frameFile(new URL(route.request().url()).pathname);
+      return fs.existsSync(file) ? route.fulfill({ path: file, headers: { "access-control-allow-origin": "*" } }) : route.abort();
+    });
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
     await page.goto(`${base}/index.html?view=settings&page=${shot.page}`);
     if (shot.jump) {
@@ -235,10 +260,11 @@ const snapshotWithout = (shot) => {
     }
     // The window around the card is transparent; show it over the desktop colour.
     await page.addStyleTag({ content: "html{background:#191612 !important}" });
-    await page.waitForSelector(".berth-set-head h1");
+    await page.waitForSelector(".berth-set-pane h1");
+    if (shot.open) await page.click(`.berth-lw:has-text("${shot.open}")`);
+    if (await page.locator(".berth-xw-host").count()) await page.waitForTimeout(500);
     if (shot.search) {
-      // Installed widgets put their own fields above the weather's.
-      await page.fill('[data-section="weather"] .berth-field', shot.search);
+      await page.fill('[data-section="settings"] .berth-field', shot.search);
       await page.waitForSelector(".berth-city-results button");
     }
     if (shot.signIn) {
@@ -256,14 +282,15 @@ const snapshotWithout = (shot) => {
     if (shot.see)
       await page.evaluate((text) => {
         const main = document.querySelector(".berth-set-main");
-        const card = [...main.querySelectorAll(".berth-group")].find((el) => el.textContent.startsWith(text));
+        const card = [...main.querySelectorAll(".berth-wsection")].find((el) => el.textContent.startsWith(text));
         main.scrollTo(0, card.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 20);
       }, shot.see);
     if (shot.press) {
       await page.click(`button:is([aria-label="${shot.press}"], :text-is("${shot.press}"))`);
-      await page.waitForSelector(shot.see ? ".berth-xw-said:not(:empty)" : ".berth-dlg");
+      // A size of the preview only has to be drawn; the other buttons open a dialog or say something.
+      if (shot.press.includes("×")) await page.waitForTimeout(500);
+      else await page.waitForSelector(shot.see ? ".berth-xw-said:not(:empty)" : ".berth-dlg");
     }
-    if (shot.settingsOf) await page.click(`button[aria-label="Réglages de ${shot.settingsOf}"]`);
     if (shot.credits) {
       await page.click(".berth-fold summary");
       await page.evaluate(() => document.querySelector(".berth-set-main").scrollTo(0, 10000));

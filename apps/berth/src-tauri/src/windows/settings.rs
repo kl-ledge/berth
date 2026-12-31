@@ -4,7 +4,7 @@
 
 mod place;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicIsize, Ordering};
 
 use berth_core::layout::WidgetKind;
@@ -29,6 +29,30 @@ pub(crate) const SETTINGS_LABEL: &str = "settings";
 thread_local! {
     /// When the window shows. Main thread only.
     static REVEAL: RefCell<Reveal<SettingsJump>> = RefCell::default();
+    /// Whether the user has the window. Main thread only.
+    static SIGHT: Cell<Sight> = const {
+        Cell::new(Sight { hidden: false, minimized: false })
+    };
+}
+
+/// What keeps the window off the screen. One that is only covered is still there.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Sight {
+    hidden: bool,
+    minimized: bool,
+}
+
+impl Sight {
+    /// Whether the window is on screen.
+    fn shown(self) -> bool {
+        !self.hidden && !self.minimized
+    }
+
+    /// What the view must be told when the window goes from `self` to `next`: nothing when it
+    /// changes nothing for it.
+    fn news(self, next: Sight) -> Option<bool> {
+        (self.shown() != next.shown()).then_some(next.shown())
+    }
 }
 
 /// The settings window's handle, 0 until it is created. Kept here because reading it
@@ -52,6 +76,11 @@ pub(crate) fn placeable(window: WindowHandle) -> bool {
 /// Event that switches the open settings window to another page; its payload is a
 /// [`SettingsJump`]: `{"page":"weather","highlight":true}`.
 const SETTINGS_PAGE_EVENT: &str = "berth://settings-page";
+
+/// Event that tells the view whether its window is on screen, neither hidden nor minimized: it
+/// then lets the previews of the installed widgets go, or runs them again. WebView2 is not told
+/// that the window around it was hidden, so the page cannot know by itself. A boolean.
+const SETTINGS_SHOWN_EVENT: &str = "berth://settings-shown";
 
 /// A page of the settings window.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -155,6 +184,10 @@ pub fn open_settings(app: &AppHandle, jump: Option<SettingsJump>) {
 
 /// The view has drawn and listens for its pages. Main thread only.
 pub(super) fn settings_ready(app: &AppHandle) {
+    // Closed while it loaded: the view did not hear of it.
+    if !SIGHT.get().shown() {
+        tell_shown(app, false);
+    }
     let act = REVEAL.with_borrow_mut(Reveal::ready);
     perform(app, act);
 }
@@ -211,6 +244,7 @@ fn perform(app: &AppHandle, act: Act<SettingsJump>) {
 /// Shows the window to the user.
 fn reveal(app: &AppHandle, window: &WebviewWindow) {
     super::show_focused(window);
+    see(app, window, false);
     // Berth's own windows raise no window-list event: the dock lists it now.
     crate::dock::running::refresh(app);
 }
@@ -289,6 +323,8 @@ fn create_settings(app: &AppHandle) -> tauri::Result<()> {
         }
         // The shell's events skip Berth's own windows.
         WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+            // Minimizing and restoring are resizes.
+            see(&handle, &hidden, SIGHT.get().hidden);
             if let Some(window) = settings_handle() {
                 crate::dock::running::moved(&handle, window);
                 crate::placement::own_moved(&handle, window);
@@ -297,6 +333,22 @@ fn create_settings(app: &AppHandle) -> tauri::Result<()> {
         _ => {}
     });
     Ok(())
+}
+
+/// Takes note of where the window is, and tells its view when that changes something for it.
+/// Main thread only.
+fn see(app: &AppHandle, window: &WebviewWindow, hidden: bool) {
+    let minimized = super::native_handle(window).is_ok_and(berth_shell::is_minimized);
+    let next = Sight { hidden, minimized };
+    if let Some(shown) = SIGHT.replace(next).news(next) {
+        tell_shown(app, shown);
+    }
+}
+
+fn tell_shown(app: &AppHandle, shown: bool) {
+    if let Err(e) = app.emit_to(SETTINGS_LABEL, SETTINGS_SHOWN_EVENT, shown) {
+        crate::log::line(&format!("settings window: {e}"));
+    }
 }
 
 /// Hides the settings window. Main thread only.
@@ -313,6 +365,7 @@ fn hide(app: &AppHandle, window: &WebviewWindow) {
     super::conceal(window);
     // A hidden page needs no program; the view says it again when it shows.
     no_page(app);
+    see(app, window, true);
     crate::dock::running::refresh(app);
     crate::placement::own_hidden(app);
 }
@@ -331,6 +384,19 @@ pub fn open_settings_later(app: &AppHandle, jump: Option<SettingsJump>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_view_hears_only_when_its_window_leaves_the_screen_or_comes_back() {
+        let sight = |hidden, minimized| Sight { hidden, minimized };
+        let on_screen = Sight::default();
+        assert_eq!(on_screen.news(sight(true, false)), Some(false));
+        assert_eq!(on_screen.news(sight(false, true)), Some(false));
+        assert_eq!(on_screen.news(on_screen), None);
+        // Closed while minimized, then asked for again.
+        assert_eq!(sight(false, true).news(sight(true, true)), None);
+        assert_eq!(sight(true, true).news(sight(true, false)), None);
+        assert_eq!(sight(true, false).news(on_screen), Some(true));
+    }
 
     #[test]
     fn page_names_match_the_strings_the_views_use() {

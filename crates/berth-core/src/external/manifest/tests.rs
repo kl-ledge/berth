@@ -643,6 +643,7 @@ fn a_program_is_a_file_of_the_folder_with_a_known_launcher() {
         ("lire.js", Launcher::Node),
         ("lire.mjs", Launcher::Node),
         ("lire.py", Launcher::Python),
+        ("L’été (2) - d'Élise_v1.2, 天気.exe", Launcher::Direct),
     ] {
         let program = running(4, json!(path)).unwrap().program.unwrap();
         assert_eq!((program.path.as_str(), program.launcher), (path, launcher));
@@ -668,6 +669,13 @@ fn a_program_elsewhere_or_that_hides_its_name_is_refused() {
         json!(".exe"),
         json!("photo\u{202E}gpj.exe"),
         json!("a\u{200B}.exe"),
+        json!("photo.jpg\u{3164}\u{3164}.exe"),
+        json!("photo.jpg\u{115F}.exe"),
+        json!("photo.jpg\u{1160}.exe"),
+        json!("photo.jpg\u{FFA0}.exe"),
+        json!("photo.jpg\u{2800}\u{2800}.exe"),
+        json!("photo.jpg\u{A0}.exe"),
+        json!("photo.jpg     .exe"),
         json!(long),
         json!(""),
         json!(null),

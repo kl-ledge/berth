@@ -23,18 +23,18 @@ test("parseSettingsJump reads the target Rust adds, and drops a malformed one", 
     expect(parseSettingsJump({ ...base, target })).toEqual(base);
 });
 
-test("an external target is a section of Widgets", () => {
-  expect(resolvePage("widgets", { external: "countdown" })).toEqual({ page: "widgets", section: "external:countdown" });
-  expect(resolvePage("widgets", "install")).toEqual({ page: "widgets", section: undefined });
+test("an external target is the page of that widget", () => {
+  expect(resolvePage("widgets", { external: "countdown" })).toEqual({ page: "widgets", widget: "external:countdown" });
+  expect(resolvePage("widgets", "install")).toEqual({ page: "widgets", widget: undefined });
 });
 
-test("a widget's own page id resolves to Widgets and its section; any other page stays", () => {
-  expect(resolvePage("weather")).toEqual({ page: "widgets", section: "weather" });
-  expect(resolvePage("aircraft")).toEqual({ page: "widgets", section: "aircraft" });
-  expect(resolvePage("lol")).toEqual({ page: "widgets", section: "lol" });
-  expect(resolvePage("mercedes")).toEqual({ page: "widgets", section: "mercedes" });
-  expect(resolvePage("widgets")).toEqual({ page: "widgets", section: undefined });
-  expect(resolvePage("dock")).toEqual({ page: "dock", section: undefined });
+test("a widget's own page id resolves to its page among the widgets; any other page stays", () => {
+  expect(resolvePage("weather")).toEqual({ page: "widgets", widget: "weather" });
+  expect(resolvePage("aircraft")).toEqual({ page: "widgets", widget: "aircraft" });
+  expect(resolvePage("lol")).toEqual({ page: "widgets", widget: "lol" });
+  expect(resolvePage("mercedes")).toEqual({ page: "widgets", widget: "mercedes" });
+  expect(resolvePage("widgets")).toEqual({ page: "widgets", widget: undefined });
+  expect(resolvePage("dock")).toEqual({ page: "dock", widget: undefined });
 });
 
 test("a lit highlight goes out after 1.2 s and can be lit again", () => {

@@ -220,37 +220,36 @@ test("a page change remounts the pane so it enters again", async () => {
   expect(container.querySelector(".berth-set-pane")).not.toBe(before);
 });
 
-test("Rust's widget page ids land on Widgets, at that widget's section, with no row of their own in the list", async () => {
-  const { container } = render(<SettingsWindow page="appearance" />);
+test("Rust's widget page ids open that widget's page, with no row of their own in the list", async () => {
+  render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
   act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: false } }));
-  await waitFor(() => expect(heading()).toBe("Widgets"));
+  await waitFor(() => expect(heading()).toBe("Météo"));
   expect(current()).toEqual(["Widgets"]);
   expect(parts()).toEqual(["Apparence", "Barre du haut", "Dock", "Widgets", "Fenêtres", "Général", "À propos"]);
-  expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
-  expect(scrollIntoView.mock.contexts.at(-1)).toBe(container.querySelector('[data-section="weather"]'));
-  expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
-    "Compte à rebours",
-    "Météo",
-    "Avions",
-    "League of Legends",
-    "Mercedes",
-  ]);
+  expect(scrollIntoView).not.toHaveBeenCalled();
 });
 
-test("the URL's widget page id opens Widgets too", async () => {
+test("the URL's widget page id opens its page too", async () => {
   render(<SettingsWindow page="aircraft" />);
-  await waitFor(() => expect(heading()).toBe("Widgets"));
+  await waitFor(() => expect(heading()).toBe("Avions"));
   expect(current()).toEqual(["Widgets"]);
 });
 
-test("searching a widget's options opens Widgets at its section", async () => {
-  const { container } = render(<SettingsWindow page="appearance" />);
+test("searching a widget's options opens its page, its settings lit", async () => {
+  render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(heading()).toBe("Apparence"));
   fireEvent.change(search(), { target: { value: "adsb" } });
-  expect(heading()).toBe("Widgets");
+  expect(heading()).toBe("Avions");
   expect(parts()).toEqual(["Widgets"]);
-  expect(scrollIntoView.mock.contexts.at(-1)).toBe(container.querySelector('[data-section="aircraft"]'));
+  expect(scrollIntoView.mock.contexts.at(-1)).toBe(section());
+  expect(section()?.contains(lit())).toBe(true);
+  // Typing on, for the same widget, neither draws the page again nor takes the focus.
+  const pane = document.querySelector(".berth-set-pane");
+  search().focus();
+  fireEvent.change(search(), { target: { value: "adsb clé" } });
+  expect(document.querySelector(".berth-set-pane")).toBe(pane);
+  expect(document.activeElement).toBe(search());
 });
 
 test("a jump from Rust clears the search, so the page it opens is in the list", async () => {
@@ -304,10 +303,10 @@ test("a jump with a highlight lights the target card for 1.2 s", async () => {
     const { container } = render(<SettingsWindow page="appearance" />);
     await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
     act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
-    await waitFor(() => expect(heading()).toBe("Widgets"));
+    await waitFor(() => expect(heading()).toBe("Météo"));
     const lit = container.querySelectorAll('.berth-set-pane[data-highlight="on"] [data-target]');
     expect(lit).toHaveLength(1);
-    expect(container.querySelector('[data-section="weather"]')?.contains(lit[0] ?? null)).toBe(true);
+    expect(section()?.contains(lit[0] ?? null)).toBe(true);
     await act(async () => void (await vi.advanceTimersByTimeAsync(1200)));
     expect(container.querySelector("[data-highlight]")).toBeNull();
   } finally {
@@ -339,9 +338,9 @@ test("a jump without a highlight lights nothing", async () => {
     const { container } = render(<SettingsWindow page="appearance" />);
     await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
     act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "lol", highlight: false } }));
-    await waitFor(() => expect(heading()).toBe("Widgets"));
+    await waitFor(() => expect(heading()).toBe("League of Legends"));
     expect(container.querySelector("[data-highlight]")).toBeNull();
-    expect(container.querySelector("[data-target]")).not.toBeNull();
+    expect(container.querySelector("[data-target]")).toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -461,11 +460,11 @@ test("a page change puts the pane back at the top, and a lit jump brings its tar
   main.scrollTop = 300;
   await waitFor(() => expect(handlers.has(SETTINGS_PAGE_EVENT)).toBe(true));
   act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload: { page: "weather", highlight: true } }));
-  await waitFor(() => expect(heading()).toBe("Widgets"));
+  await waitFor(() => expect(heading()).toBe("Météo"));
   expect(main.scrollTop).toBe(0);
   expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
-  expect(scrollIntoView.mock.contexts[0]).toBe(container.querySelector('[data-section="weather"]'));
-  expect(container.querySelector('[data-section="weather"] [data-target]')).not.toBeNull();
+  expect(scrollIntoView.mock.contexts[0]).toBe(section());
+  expect(lit()).not.toBeNull();
 });
 
 test("a lit jump that comes before the snapshot scrolls the target in once the snapshot is there", async () => {
@@ -479,15 +478,15 @@ test("a lit jump that comes before the snapshot scrolls the target in once the s
   await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" }));
 });
 
-const section = () => document.querySelector('[data-section="external:countdown"]');
+const section = () => document.querySelector('[data-section="settings"]');
 const lit = () => document.querySelector('[data-highlight="on"] [data-target]');
 const jumpTo = (payload: unknown) => act(() => handlers.get(SETTINGS_PAGE_EVENT)?.({ payload }));
 
-test("a jump to an external widget scrolls to its section and lights it", async () => {
+test("a jump to an external widget opens its page, its settings lit", async () => {
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(heading()).toBe("Apparence"));
   jumpTo({ page: "widgets", highlight: true, target: { external: "countdown" } });
-  expect(heading()).toBe("Widgets");
+  expect(heading()).toBe("Compte à rebours");
   expect(scrollIntoView.mock.instances.at(-1)).toBe(section());
   expect(section()?.contains(lit())).toBe(true);
 });
@@ -501,11 +500,11 @@ test("a jump to a widget that is gone opens Widgets, nothing lit", async () => {
   expect(scrollIntoView).not.toHaveBeenCalled();
 });
 
-test("the search finds an external widget's section by its name", async () => {
+test("the search finds an external widget's page by its name", async () => {
   render(<SettingsWindow page="dock" />);
   await waitFor(() => expect(heading()).toBe("Dock"));
   fireEvent.change(search(), { target: { value: "rebours" } });
-  expect(heading()).toBe("Widgets");
+  expect(heading()).toBe("Compte à rebours");
   expect(scrollIntoView.mock.instances.at(-1)).toBe(section());
   expect(parts()).toEqual(["Widgets"]);
   expect(screen.queryByText("Aucun réglage ne correspond.")).toBeNull();
@@ -574,4 +573,54 @@ test("the window may frame its own pages only, before its first render ends", ()
   render(<SettingsWindow page="appearance" />);
   const policies = [...document.head.querySelectorAll<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy"]')].map((meta) => meta.content);
   expect(policies).toEqual(["frame-src 'self'"]);
+});
+
+/** Publishes `next` as the core does after a change. */
+const publish = (next: typeof snapshot) => act(() => handlers.get("berth://snapshot")?.({ payload: next }));
+const row = (name: string) => screen.getByRole("button", { name });
+
+test("a row opens the widget's page, and the way back finds the row again, focused, at the same place", async () => {
+  const { container } = render(<SettingsWindow page="widgets" />);
+  await waitFor(() => expect(heading()).toBe("Widgets"));
+  const main = container.querySelector(".berth-set-main") as HTMLElement;
+  main.scrollTop = 420;
+  fireEvent.click(row("Horloge"));
+  expect(heading()).toBe("Horloge");
+  expect(main.scrollTop).toBe(0);
+  const back = container.querySelector(".berth-wp-back") as HTMLElement;
+  expect(back.textContent).toBe("Widgets");
+  expect(document.activeElement).toBe(back);
+  fireEvent.click(back);
+  expect(heading()).toBe("Widgets");
+  expect(main.scrollTop).toBe(420);
+  expect(document.activeElement).toBe(row("Horloge"));
+});
+
+test("the part « Widgets » leads from a widget's page to the top of the list", async () => {
+  const { container } = render(<SettingsWindow page="lol" />);
+  await waitFor(() => expect(heading()).toBe("League of Legends"));
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Parties de Berth" })).getByRole("button", { name: "Widgets" }));
+  expect(heading()).toBe("Widgets");
+  expect((container.querySelector(".berth-set-main") as HTMLElement).scrollTop).toBe(0);
+});
+
+test("a widget uninstalled while its page is open leaves the list, the focus on « Installer un widget… »", async () => {
+  render(<SettingsWindow page="widgets" />);
+  await waitFor(() => expect(heading()).toBe("Widgets"));
+  fireEvent.click(row("Compte à rebours"));
+  expect(heading()).toBe("Compte à rebours");
+  await publish({ ...snapshot, external: [] });
+  expect(heading()).toBe("Widgets");
+  expect(document.activeElement).toBe(row("Installer un widget…"));
+  expect(screen.getByText("« Compte à rebours » est désinstallé.")).toBeTruthy();
+});
+
+test("a widget whose folder breaks keeps its page, which says why", async () => {
+  render(<SettingsWindow page="widgets" />);
+  await waitFor(() => expect(heading()).toBe("Widgets"));
+  fireEvent.click(row("Compte à rebours"));
+  const error = "widget.json n’est pas lisible.";
+  await publish({ ...snapshot, external: [{ ...snapshot.external[0]!, error, settings: [], sizes: [] }] });
+  expect(heading()).toBe("Compte à rebours");
+  expect(screen.getByText(error)).toBeTruthy();
 });

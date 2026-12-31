@@ -154,3 +154,19 @@ fn an_action_has_a_largest_size() {
     assert!(!action_fits(&"a".repeat(65), &Value::Null));
     assert!(!action_fits("", &Value::Null));
 }
+
+#[test]
+fn a_long_line_is_known_by_its_type_before_it_is_read() {
+    // Neither is valid past its type: only a reply is worth reading whole.
+    for (start, long) in [
+        (r#"{"type":"data","data":""#, false),
+        (r#"{"data":"","type":"autre","x":""#, false),
+        (r#"{"type":"reply","id":1,"result":""#, true),
+        (r#"{"result":"","id":1,"type":"reply","x":""#, true),
+    ] {
+        let mut line = self::long(start, "\"}", MAX_DATA + 1);
+        line.pop();
+        assert_eq!(may_be_long(&line), long, "{start}");
+    }
+    assert!(!may_be_long(b"[]"));
+}

@@ -343,3 +343,14 @@ fn it_is_over_once_the_program_is_gone() {
     bench.exited();
     assert!(bench.life.is_over());
 }
+
+#[test]
+fn a_retry_ends_a_program_that_is_stuck_and_starts_another() {
+    let mut bench = Bench::running();
+    assert_eq!(bench.on(Retry), [CloseInput, Publish(State::Starting)]);
+    assert_eq!(bench.on(Retry), []);
+    assert_eq!(bench.after(3_000), [Kill]);
+    assert_eq!(bench.exited(), [Start(2)]);
+    // One that starts already is left alone.
+    assert_eq!(bench.on(Retry), []);
+}
