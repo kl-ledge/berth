@@ -1,12 +1,13 @@
 import { useLayoutEffect, type CSSProperties } from "react";
-import type { BareParts, SettingsView, Surface } from "./snapshot";
+import type { Surface } from "./snapshot";
 
 /** Event Rust sends a popup window (the menu, the dock's preview) each time its glass goes on or off; the payload is a boolean. */
 export const POPUP_GLASS_EVENT = "popup-glass";
 
 /**
- * Puts the window's surface on the root as `data-surface`, which the surface rules of
- * `berth.css` key off; every window has its own root. Runs before the paint, like the glass
+ * Puts the surface of a menu, panel or window on the root as `data-surface`, which the surface
+ * rules of `berth.css` key off; every window has its own root. The bar, the tiles and the dock have
+ * none: they fade ({@link useRootFade}). Runs before the paint, like the glass
  * density, so the first frame after the snapshot never shows the opaque card. Follows later changes.
  * @param surface - The surface from the snapshot, or `undefined` until the first one.
  */
@@ -14,28 +15,6 @@ export function useRootSurface(surface: Surface | undefined): void {
   useLayoutEffect(() => {
     if (surface) document.documentElement.dataset.surface = surface;
   }, [surface]);
-}
-
-/**
- * The surface one part of the shell wears: a bare part is opaque to Windows whatever the slider,
- * so that nothing is blurred behind it (ADR 0021). Mirrors `Settings::surface_of` in `berth-core`.
- * @param settings - The settings from the snapshot, or `undefined` until the first one.
- * @param part - The part the window draws.
- * @returns Its surface, or `undefined` without settings.
- */
-export function partSurface(settings: SettingsView | undefined, part: keyof BareParts): Surface | undefined {
-  return settings?.bare[part] ? "opaque" : settings?.surface;
-}
-
-/**
- * Puts `data-bare` on the root of a window drawn without a background, which `bare.css` keys
- * off, and takes it off again. Runs before the paint, with the theme and the surface.
- * @param bare - Whether the window's part is bare, or `undefined` until the first snapshot.
- */
-export function useRootBare(bare: boolean | undefined): void {
-  useLayoutEffect(() => {
-    document.documentElement.toggleAttribute("data-bare", bare === true);
-  }, [bare]);
 }
 
 /** What an element wears to fade the part inside it, as React takes it; see {@link fadeAttributes}. */
@@ -98,15 +77,10 @@ export function useRootGlass(pct: number | undefined): void {
 }
 
 /**
- * Where the card sits in its tile window, at 100 % scale (logical px). Mirrors
- * `berth-core::layout::window_margin`: an opaque card keeps a margin for its shadow;
- * a glass card's window is the card alone, since Windows blurs the whole window.
- * @param surface - The tile surface.
- * @returns The left and top margin.
+ * Where the card sits in its tile window, at 100 % scale (logical px): it keeps a margin for its
+ * shadow at any transparency. Mirrors `berth-core::layout::window_margin`.
  */
-export function windowMargin(surface: Surface): { left: number; top: number } {
-  return surface === "opaque" ? { left: 6, top: 2 } : { left: 0, top: 0 };
-}
+export const WINDOW_MARGIN = { left: 6, top: 2 } as const;
 
 /**
  * Bench tool: reads the `theme` URL parameter that the app adds to a tile or bar window
@@ -123,22 +97,12 @@ export function applyBenchTheme(search: string, root: HTMLElement): boolean {
 }
 
 /**
- * Corner radius of a glass card, inside the tile's widget zoom. DWM rounds the window
- * at 8 logical px whatever the widget scale, so the card's radius undoes the zoom to
- * match it: 8 px at 100 %, 5.33 px at 150 % (8 px once zoomed).
- * @param widgetPct - The widget scale in percent.
+ * Corner radius of a glass card, inside its zoom. DWM rounds the window at 8 logical px
+ * whatever the zoom, so the card's radius undoes it: 8 px at 100 %, 5.33 px at 150 %
+ * (8 px once zoomed).
+ * @param widgetPct - The zoom in percent.
  * @returns A CSS length for `--glass-radius`.
  */
 export function glassRadius(widgetPct: number): string {
   return `${800 / widgetPct}px`;
-}
-
-/**
- * The dock shell's shape under `surface`: DWM's 8 px glass card over the plate under a
- * glass surface, else the 22 px pill, also before the first snapshot says which.
- * @param surface - The surface from the snapshot, or `undefined` until the first one.
- * @returns The shell's `data-shape`.
- */
-export function shellShape(surface: Surface | undefined): "glass" | "pill" {
-  return surface === "translucent" ? "glass" : "pill";
 }

@@ -133,7 +133,7 @@ L’utilisateur choisit aussi une échelle de 75 à 150 % ; vous dessinez en pix
 
 Berth dessine la carte (fond, bord, coins). La page de la vue est transparente : **ne donnez pas de fond à `html`, `body` ou `tile`**, et n’écrivez pas `color-scheme`. La police est Geist (400, 500, 600), 13 px, ligne de 20 px, couleur `--at-ink`. Les `<style>` et les attributs `style="…"` sont permis.
 
-Prenez **toutes les couleurs** dans ces variables CSS : elles suivent le thème clair ou sombre, l’accent choisi et le mode « Sans fond ». `prefers-color-scheme` ne dit rien du thème de Berth.
+Prenez **toutes les couleurs** dans ces variables CSS : elles suivent le thème clair ou sombre, l’accent choisi et la transparence des widgets. `prefers-color-scheme` ne dit rien du thème de Berth.
 
 | Variable | Usage |
 | --- | --- |
@@ -148,12 +148,14 @@ Prenez **toutes les couleurs** dans ces variables CSS : elles suivent le thème 
 
 Pour un avertissement en texte normal, écrivez en `--at-ink` et mettez `--warning` sur une icône ou un bord.
 
-En mode « Sans fond », la tuile est posée directement sur le fond d’écran et Berth ombre les textes et les SVG. Donnez ces classes aux éléments concernés :
+L’utilisateur règle la transparence des widgets de 0 à 100 %. Le fond de la carte s’estompe avec elle ; à 100 %, « Sans fond », la tuile est posée directement sur le fond d’écran. Le thème reste celui de Berth à toute valeur : « Sans fond » ne veut pas dire texte clair, il est noir en thème clair. Berth met lui-même un léger halo aux textes dès que le fond s’estompe et, à 100 %, une ombre aux SVG aussi. Donnez ces classes aux éléments concernés :
 
-- `berth-inset`, un encart à fond plein : le fond est remplacé par un contour ;
-- `berth-track`, la piste d’une jauge : elle reçoit une ombre fine ;
+- `berth-inset`, un encart à fond plein : son fond devient `--at-raise` et s’estompe avec la carte ; à 100 %, il est remplacé par un contour ;
+- `berth-track`, la piste d’une jauge : elle reçoit une ombre fine à 100 % ;
 - `berth-filled`, un élément rempli de l’accent : il garde son fond, sans ombre sur le texte ;
-- `berth-backdrop`, une image sous toute la tuile : elle est masquée.
+- `berth-backdrop`, une image sous toute la tuile : elle s’estompe avec la carte ; à 100 %, elle est masquée.
+
+Un widget déjà écrit avec ces classes n’a rien à changer.
 
 Il n’y a aucun style tout fait : un `<button>` est celui du navigateur tant que vous ne le stylez pas.
 

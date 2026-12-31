@@ -13,20 +13,7 @@ import trayCss from "../views/bar/tray/tray.css?inline";
 import settingsCss from "../views/settings/settings.css?inline";
 import settingsPageCss from "../views/settings/page.css?inline";
 import { expect, test } from "vitest";
-import fixture from "../../../../crates/berth-core/tests/fixtures/snapshot.json";
-import {
-  applyBenchTheme,
-  fadeAttributes,
-  glassRadius,
-  partSurface,
-  shellShape,
-  useRootBare,
-  useRootFade,
-  useRootGlass,
-  useRootSurface,
-  windowMargin,
-} from "./surface";
-import type { SettingsView, SurfacePart } from "./snapshot";
+import { applyBenchTheme, fadeAttributes, glassRadius, useRootFade, useRootGlass, useRootSurface } from "./surface";
 
 test("useRootSurface marks the root before the paint, so the first frame is never solid", () => {
   delete document.documentElement.dataset.surface;
@@ -52,32 +39,6 @@ test("useRootSurface marks the root before the paint, so the first frame is neve
 });
 
 /** The fixture's settings at Transparence 100, with `bare` alone drawn without a background. */
-const settingsWith = (bare?: SurfacePart): SettingsView => ({
-  ...(fixture.settings as SettingsView),
-  surface: "translucent",
-  glassPct: 100,
-  bare: { topbar: bare === "topbar", widgets: bare === "widgets", dock: bare === "dock" },
-});
-
-test("a bare part is opaque whatever the slider; the others keep the snapshot's surface", () => {
-  const parts = ["topbar", "widgets", "dock"] as const;
-  for (const bare of parts) {
-    for (const part of parts) expect(partSurface(settingsWith(bare), part)).toBe(part === bare ? "opaque" : "translucent");
-  }
-  expect(partSurface({ ...settingsWith(), surface: "opaque" }, "dock")).toBe("opaque");
-  expect(partSurface(undefined, "widgets")).toBeUndefined();
-});
-
-test("useRootBare marks the root before the paint, and unmarks it", () => {
-  const root = document.documentElement;
-  const { rerender } = renderHook(({ bare }) => useRootBare(bare), { initialProps: { bare: undefined as boolean | undefined } });
-  expect(root.hasAttribute("data-bare")).toBe(false);
-  rerender({ bare: true });
-  expect(root.hasAttribute("data-bare")).toBe(true);
-  rerender({ bare: false });
-  expect(root.hasAttribute("data-bare")).toBe(false);
-});
-
 test("fadeAttributes gives a preview's element what a faded window's root wears", () => {
   const { container } = render(<div className="berth-fade" {...fadeAttributes(60)} />);
   const element = container.querySelector<HTMLElement>(".berth-fade");
@@ -132,10 +93,7 @@ test("useRootGlass puts the density on the root as --glass-k", () => {
 });
 
 /** Every glass tint, with the stylesheet that computes it. */
-const TINTS: readonly (readonly [string, string, string])[] = [
-  ["berth.css", berthCss, "--translucent-tint"],
-  ["dock.css", dockCss, "--dock-tint"],
-];
+const TINTS: readonly (readonly [string, string, string])[] = [["berth.css", berthCss, "--translucent-tint"]];
 
 test.each(TINTS)("%s computes %s from its base and --glass-k, and no rule sets it bare", (_file, css, name) => {
   const declarations = [...css.matchAll(new RegExp(`(?<![\\w-])${name}:\\s*([^;]+);`, "g"))].map((m) => m[1]);
@@ -143,11 +101,6 @@ test.each(TINTS)("%s computes %s from its base and --glass-k, and no rule sets i
   expect(declarations[0]).toContain(`var(${name}-base)`);
   expect(declarations[0]).toContain("var(--glass-k, 0)");
   expect(css).toMatch(new RegExp(`${name}-base:`));
-});
-
-test("an opaque card keeps its shadow margin; a glass card's window is the card", () => {
-  expect(windowMargin("opaque")).toEqual({ left: 6, top: 2 });
-  expect(windowMargin("translucent")).toEqual({ left: 0, top: 0 });
 });
 
 test("without a bench theme nothing changes and the system theme is followed", () => {
@@ -172,21 +125,6 @@ test("the glass radius undoes the widget zoom, so it stays DWM's 8 px at every s
   expect(glassRadius(100)).toBe("8px");
   expect(glassRadius(150)).toBe(`${800 / 150}px`);
   expect(glassRadius(75)).toBe(`${800 / 75}px`);
-});
-
-test("the dock's shell is the pill unless a glass surface is known", () => {
-  expect(shellShape(undefined)).toBe("pill");
-  expect(shellShape("opaque")).toBe("pill");
-  expect(shellShape("translucent")).toBe("glass");
-});
-
-test("the tiles' reduced-transparency rule comes after their fill rule, or it would lose", () => {
-  const lastFill = berthCss.lastIndexOf("background: var(--translucent-fill)");
-  const reduced = berthCss.lastIndexOf("prefers-reduced-transparency");
-  expect(lastFill).toBeGreaterThan(-1);
-  expect(backgroundsOf(berthCss, ':root[data-surface="translucent"] .berth-tile')).toEqual(["var(--translucent-fill)", "var(--at-card)"]);
-  expect(berthCss.slice(reduced)).toContain(".berth-tile");
-  expect(reduced).toBeGreaterThan(lastFill);
 });
 
 test("no stylesheet keeps a liquid-glass rule or token", () => {
@@ -265,4 +203,16 @@ test("in light, only the panels take the softer shadow: the context menus keep t
   expect(berthCss).toMatch(/:root:not\(\[data-theme="dark"\]\) \.berth-panel \{\s*--panel-drop: 0 20px 40px -12px rgba\(37, 30, 20, 0\.25\);/);
   expect(berthCss).not.toMatch(/:root:not\(\[data-theme="dark"\]\) \.berth-menu/);
   expect(berthCss).toMatch(/\.berth-menu,\s*\.berth-panel \{\s*--panel-drop: 0 20px 40px -12px rgba\(0, 0, 0, 0\.7\);/);
+});
+
+test("the bar, the tiles and the dock have no glass rule left: they only fade", () => {
+  for (const [css, card] of [
+    [berthCss, ".berth-tile"],
+    [barCss, ".berth-bar"],
+    [dockCss, ".berth-dock-shell"],
+  ] as const) {
+    const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g)].map(([, selector = ""]) => selector.trim());
+    const glass = new RegExp(`(data-surface|data-glass|data-shape).*\\${card}(?![\\w-])|\\${card}\\[data-(glass|shape)`);
+    expect(selectors.filter((selector) => glass.test(selector))).toEqual([]);
+  }
 });

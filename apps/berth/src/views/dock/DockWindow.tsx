@@ -1,18 +1,8 @@
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type CSSProperties,
-  type FocusEvent,
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-} from "react";
+import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { intents } from "../../lib/ipc";
 import type { DockItemView } from "../../lib/snapshot";
-import { glassRadius, partSurface, shellShape, useRootBare, useRootGlass, useRootSurface } from "../../lib/surface";
+import { useRootFade } from "../../lib/surface";
 import { useGlass } from "../../lib/useGlass";
 import { useImages } from "../../lib/useImages";
 import { useRootMotion } from "../../lib/motion";
@@ -75,7 +65,7 @@ const MOVES: Record<string, (at: number, count: number) => number> = {
  * ({@link dockItems}). Icons are 32 px at 100 % and scale with the dock's
  * percentage; under the pointer they grow (when the magnifier is on) and rise above the
  * shell, which keeps its height. The window stays the size of the magnified dock.
- * The shell reports its rectangle under every surface ({@link useShellRect}): Rust lets
+ * The shell reports its rectangle at any transparency ({@link useShellRect}): Rust lets
  * clicks through the window while the pointer is off it, and keeps the window clickable
  * until a first rectangle arrives. Hover never moves the window. Only the app under the
  * pointer is sent to Rust, to open its window previews ({@link useDockHover}).
@@ -84,10 +74,8 @@ const MOVES: Record<string, (at: number, count: number) => number> = {
  * shell between the icons; a left press closes an open menu, any press closes the
  * previews' panel, and the focus stays where it was, as the dock never takes it. An app
  * dragged sideways, or moved with Alt+← →, changes place ({@link useDockDrag}).
- * Under a glass surface the shell is a card with DWM's 8 px corners and no drop shadow,
- * over a glass plate that Rust fits under the same reported rectangle; it is see-through
- * only while Rust says the plate's acrylic is on, and stands on a full base otherwise. A bare
- * dock is the pill's layout with no shell drawn, always in the dark theme.
+ * The shell is the same pill at any transparency: it fades by the dock's own, down to no shell
+ * drawn at 100, in the Theme setting's theme.
  * @returns The dock window's content.
  */
 export function DockWindow() {
@@ -106,13 +94,9 @@ export function DockWindow() {
   const base = (ICON * (snapshot?.dock.pct ?? 100)) / 100;
   const gap = snapshot?.dock.gap ?? 0;
   const drag = useDockDrag(items, { base, gap });
-  const surface = partSurface(snapshot?.settings, "dock");
-  const bare = snapshot?.settings.bare.dock;
-  useRootBare(bare);
-  useRootSurface(surface);
-  useRootTheme(bare ? "dark" : snapshot?.settings.theme);
+  useRootFade(snapshot?.settings.worn.dock);
+  useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
-  useRootGlass(snapshot?.settings.glassPct);
   useRootMotion(snapshot?.settings.motion);
   const glass = useGlass(DOCK_GLASS_EVENT, intents.dockGlass);
   // The pointer is still over the icon while a menu or the panel is open: hover would keep the name pill visible under it.
@@ -202,9 +186,8 @@ export function DockWindow() {
           ref={setShell}
           className="berth-dock-shell"
           data-dragging={drag.offsets !== null}
-          data-shape={shellShape(surface)}
           data-glass={glass ? "on" : undefined}
-          style={{ gap: `${gap}px`, height: `${base + SHELL_EXTRA}px`, "--glass-radius": glassRadius(100) } as CSSProperties}
+          style={{ gap: `${gap}px`, height: `${base + SHELL_EXTRA}px` }}
           {...drag.handlers}
           onPointerMove={(event) => {
             onPointerMove(event);

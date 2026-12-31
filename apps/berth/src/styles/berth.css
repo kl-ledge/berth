@@ -150,10 +150,10 @@ body {
   opacity: 0.5;
 }
 
-/* Glass surfaces (ADR 0004). Windows' blur is behind the window, which is the card
-   alone: no room for an outer shadow (DWM draws one), and the radius follows the
-   window's corners as DWM rounds them. Translucent: card at 70 % (80 % in light, below).
-   The material is a token, worn by the tiles here and by the top bar in bar.css.
+/* Glass surfaces (ADR 0004): the menus, panels and windows. The bar, the tiles and the dock
+   have no blur behind them and fade instead (fade.css). Windows' blur is behind the window,
+   which is the card alone: no room for an outer shadow (DWM draws one), and the radius follows
+   the window's corners as DWM rounds them. Translucent: card at 70 % (80 % in light, below).
 
    Transparence: one slider, 0 opaque (no `data-surface="translucent"`, the cards on
    `--at-card`), 100 the translucent glass as it was. Each tint is its measured value, kept
@@ -187,8 +187,7 @@ body {
    see-through tint over a window with no glass shows the raw desktop; translucent cards
    stay opaque until then.
 
-   Seen through, the popups wear the tiles' fill at the same slider value (owner,
-   2026-12-16: « aussi transparent que les tuiles »). Over a white application window
+   Seen through, the popups all wear one fill at the same slider value. Over a white application window
    their secondary ink falls under 4.5:1; the owner accepts it, the slider makes the card
    denser (ADR 0004, « Every surface as transparent as the tiles »). */
 .berth-menu,
@@ -214,20 +213,6 @@ body {
   :root[data-surface="translucent"] [data-glass="on"] .berth-menu,
   :root[data-surface="translucent"] .berth-panel[data-glass="on"],
   :root[data-surface="translucent"] [data-glass="on"] .berth-panel {
-    background: var(--at-card);
-  }
-}
-
-:root[data-surface="translucent"] .berth-tile {
-  /* Set per tile window by the view: DWM's 8 px corner, undone of the widget zoom. */
-  border-radius: var(--glass-radius, 8px);
-  box-shadow: none;
-  background: var(--translucent-fill);
-}
-
-/* The tiles' fill is set just above, so their reduced-transparency rule comes after it. */
-@media (prefers-reduced-transparency: reduce) {
-  :root[data-surface="translucent"] .berth-tile {
     background: var(--at-card);
   }
 }

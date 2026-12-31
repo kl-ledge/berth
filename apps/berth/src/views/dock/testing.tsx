@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
-import type { BareParts, DockView, Surface, ThemeChoice } from "../../lib/snapshot";
+import type { DockView, Surface, ThemeChoice, WornTransparency } from "../../lib/snapshot";
 import { DockWindow } from "./DockWindow";
 
 /** The icon the mocked `dock_icon` answers. */
@@ -15,8 +15,8 @@ export const fake = {
   surface: "opaque" as Surface,
   /** The theme the snapshot carries. */
   theme: "auto" as ThemeChoice,
-  /** Which parts the snapshot says are bare. */
-  bare: fixture.settings.bare as BareParts,
+  /** The transparency each part wears in the snapshot. */
+  worn: fixture.settings.worn as WornTransparency,
   /** What `dock_glass` answers: whether Rust put the acrylic on the plate. */
   glass: false,
 };
@@ -26,7 +26,7 @@ export const fake = {
  * @returns The snapshot, as Rust would send it.
  */
 export function snapshotNow() {
-  return { ...fixture, dock: fake.dock, settings: { ...fixture.settings, surface: fake.surface, theme: fake.theme, bare: fake.bare } };
+  return { ...fixture, dock: fake.dock, settings: { ...fixture.settings, surface: fake.surface, theme: fake.theme, worn: fake.worn } };
 }
 
 /**
@@ -37,7 +37,7 @@ export function resetFake(invoke: Mock): void {
   fake.dock = fixture.dock as DockView;
   fake.surface = "opaque";
   fake.theme = "auto";
-  fake.bare = fixture.settings.bare;
+  fake.worn = fixture.settings.worn;
   fake.glass = false;
   invoke.mockReset();
   invoke.mockImplementation((name: string) => {

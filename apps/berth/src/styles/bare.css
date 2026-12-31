@@ -1,11 +1,10 @@
 /*
  * « Sans fond » (ADR 0021): a bar, tile or dock window drawn straight on the wallpaper. Its root
- * wears `data-bare` over the opaque surface, whatever the « Transparence » of the windows
- * (lib/surface.ts), and the Theme setting's theme: light text wears a thin dark shadow, black text
- * a faint halo of the card's colour, and no dark shadow. Values from docs/mockups/berth-sans-fond-reglages.html. Every rule starts at
- * the bare root, or at the `.berth-fade` of a preview (fade.css), which also outweighs the windows' own base rules whatever the import order. Their
- * glass rules (`:root[data-surface="translucent"] .berth-bar[data-glass="on"]`) are not outweighed:
- * they do not match, since `partSurface` sets `data-surface="opaque"` on a bare root.
+ * wears `data-bare` (lib/surface.ts) and the Theme setting's theme: light text wears a thin dark
+ * shadow, black text a faint halo of the card's colour, and no dark shadow. Values from
+ * docs/mockups/berth-sans-fond-reglages.html. Every rule starts at the bare root, or at the
+ * `.berth-fade` of a preview (fade.css), which also outweighs the windows' own base rules
+ * whatever the import order.
  */
 
 /* `[data-theme]` outweighs the dark theme's own block. The lines and grounds are cut from the
