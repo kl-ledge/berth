@@ -165,8 +165,8 @@ A page never shown may have its timers slowed down by Chromium, to one a minute 
 **Interfaces:**
 - Consumes: tasks 1, 2.
 - Produces:
-  - window `bar-host` (`index.html?view=bar-host`), made at the first widget `bar_views` returns, never shown
-  - `bar-host` alone: `external_bar_line(widget: String, line: Value)`, `external_bar_bad(widget: String, why: "threw" | "noBar" | "tooLarge")`, `external_stop_bar(widget: String)`, `external_bar_idle()` (no frame is left: Rust destroys the window if `bar_views` is still empty)
+  - window `external-bar` (not `bar-…`, the label of the bars; `index.html?view=bar-host`), made at the first widget `bar_views` returns, never shown
+  - `external-bar` alone: `external_bar_line(widget: String, revision: u32, attempt: u32, line: Value)`, `external_bar_bad(widget: String, revision: u32, attempt: u32, why: "threw" | "noBar" | "tooLarge")`, `external_stop_bar(widget: String, revision: u32, attempt: u32)`, `external_bar_idle()` (no frame is left: Rust destroys the window if `bar_views` is still empty)
   - `panel` alone: `external_bar_reload(widget: String)`
   - `settings` alone: `external_bar_read(widget: String, line: Value) -> Option<BarLine>`, which checks and keeps nothing
 - [ ] **Step 1: Write the failing tests:**
@@ -174,7 +174,7 @@ A page never shown may have its timers slowed down by Chromium, to one a minute 
   - a wrong line is logged by its field and widget, once until a good one comes, and never with its text;
   - `external_stop_bar` calls `bar_stopped` once the process is gone or could not be ended, and accepts a widget in error or uninstalled, as `external_stop_preview` does; it refuses a widget of Berth;
   - the window goes only when the host said it is idle **and** no widget needs it; a widget added in between keeps it;
-  - `grants.rs`: each command belongs to its window alone; `bar-host` has no other command than these four and `get_snapshot`.
+  - `grants.rs`: each command belongs to its window alone; `external-bar` has no other command than these four and `get_snapshot`.
 - [ ] **Step 2: Implement.** The window is made and removed after the core's lock is released, on the main thread, as the tiles are. A failure to make it is logged and the bars go on.
 - [ ] **Step 3: Check** with clippy for Windows from Linux; Pim runs `cargo test --workspace` on Windows. Expected: PASS. **Commit** `feat: host the bar's views in a hidden window`.
 
@@ -246,7 +246,7 @@ The trial runs on a GitHub runner only, by Pim. A check that did not run fails i
   - the hostile `bar` never returns: within 10 s its process is gone, the bar's clock keeps the time and its menus open; « Recharger » starts it again;
   - a tile of the same widget freezes: the bar's line leaves with it, and the other widgets' lines stay;
   - it sends lines without end, a line of 1 MiB and one with HTML: Berth's memory grows by less than 50 MiB and no element of the view is in the bar;
-  - taken out of the bar while frozen, then uninstalled: no process of the widget and no `bar-host` window after 40 s;
+  - taken out of the bar while frozen, then uninstalled: no process of the widget and no `external-bar` window after 40 s;
   - two bars are not possible on the runner: one frame for two screens is left to the acceptance list.
 - [ ] **Step 2: Write** the guide (Dev-Vues): `bar` in the manifest, the function, the table of the line, when it is called, what shows when it fails, « `null` : rien à dire », and that it runs in a copy of its own, without the variables of the tiles. The countdown gives a line, moves to format 5 and gets a new version. `tests/examples_guide.rs` parses the new manifest; a Vitest test runs the example's `bar` and has the line checked against the same limits.
 - [ ] **Step 3: Write** the ADR: why one hidden window, why Rust reads the line, the numbers of task 1. And the French acceptance list: two screens, one unplugged, a full screen window, 125 and 150 %, « Sans fond », reduced animations, sleep, logon, editor, a long line beside Ledge and Musique.
@@ -265,7 +265,7 @@ The trial runs on a GitHub runner only, by Pim. A check that did not run fails i
 - Consumes: lot 3's `Life`, `external-data` and action queue.
 - Produces:
   - being in the bar is a reason to run: `Event::Wanted` without a tile, `Unwanted` when the last reason goes
-  - `bar-host` alone: `external_bar_data(widget: String) -> Value`; the event `external-data`, which carries the widget's id, also goes to `bar-host` for the widgets of `bar_views` only
+  - `external-bar` alone: `external_bar_data(widget: String) -> Option<Value>`; the event `external-data`, which carries the widget's id, also goes to `external-bar` for the widgets of `bar_views` only
   - `panel` alone: `external_bar_action(widget: String, action: String, payload: Value)`; `wire::action` takes `from: Origin`, `Tile` or `Bar`
   - `Core::bar_views` leaves out a widget that waits for an agreement; its state stays `Waiting`
 - [ ] **Step 1: Write the failing tests:**

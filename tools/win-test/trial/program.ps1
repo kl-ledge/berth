@@ -13,9 +13,10 @@ $programChecks += 'program-flood-child', 'program-flood-data', 'program-flood-me
 # --- what runs, and what is kept
 
 # The processes that a widget's program is or started, by their command lines.
+# Always as `@(Programs-Of ...)`: PowerShell 5.1 unrolls the list, and one process has no `Count`.
 function Programs-Of($mark) { @(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match $mark }) }
 function Said($found) { ($found | ForEach-Object { "$($_.ProcessId) $($_.Name)" }) -join ', ' }
-function None-Left($mark, $seconds) { Wait-Until { (Programs-Of $mark).Count -eq 0 } $seconds }
+function None-Left($mark, $seconds) { Wait-Until { @(Programs-Of $mark).Count -eq 0 } $seconds }
 function Text-Of($page) { try { [string](Eval $page 'document.body.innerText') } catch { '' } }
 function Shows-Text($page, $pattern, $seconds) { Wait-Until { (Text-Of $page) -match $pattern } $seconds }
 function Call($page, $command, $with) { Eval $page "window.__TAURI_INTERNALS__.invoke('$command', $with).then((v) => 'answered ' + JSON.stringify(v), (e) => 'refused ' + e)" }
@@ -43,7 +44,7 @@ function Phase-Program {
   # argument is refused too. The restart always answers: the processes below judge it.
   $asked = Eval $tile "window.__TAURI_INTERNALS__.invoke('external_action', { name: 'measure', payload: null }).then(() => 'answered', (e) => (e === 'Le programme n\u2019a pas r\u00e9pondu.' ? 'no program' : 'refused ' + e))"
   [void](Call $tile 'external_restart_tile' '{}')
-  Start-Sleep 4; $running = Programs-Of 'widget-run\\'
+  Start-Sleep 4; $running = @(Programs-Of 'widget-run\\')
   Check 'program-waits' ($running.Count -eq 0 -and $asked -eq 'no program' -and -not (Test-Path "$kept\widget-run\disque\*")) "running: $(Said $running); the tile asked: $asked"
   $card = Text-Of $tile; Check 'program-waits-card' ($card -match 'Disques' -and $card -match 'attend votre accord' -and $card -match 'Autoriser') $card
   Shot '5-waits'
@@ -51,9 +52,9 @@ function Phase-Program {
   # The tile leads to the question in the settings; the last button says yes.
   Start-Sleep 2; Close-Dialogs; Click-Text $tile '^Autoriser'
   [void](Cdp wait 'view=settings'); [void](Shows-Text 'view=settings' 'Il lance un programme sur ce PC' 20)
-  $question = Text-Of 'view=settings'; $before = (Programs-Of 'widget-run\\').Count; Start-Sleep 1; Shot '5-question'
+  $question = Text-Of 'view=settings'; $before = @(Programs-Of 'widget-run\\').Count; Start-Sleep 1; Shot '5-question'
   Click-Text 'view=settings' '^Autoriser$'
-  $ran = Wait-Until { (Programs-Of 'widget-run\\disque').Count -gt 0 } 20
+  $ran = Wait-Until { @(Programs-Of 'widget-run\\disque').Count -gt 0 } 20
   Check 'program-asked' ($question -match 'disque\.ps1' -and $before -eq 0 -and $ran) "names its program: $($question -match 'disque\.ps1'), running before the answer: $before, after: $ran"
   Check 'program-data' (Shows-Text $disk '(?s)C:.*Go' 30) (Text-Of $disk)
   Close-Settings; Start-Sleep 1; Shot '5-data'
@@ -64,7 +65,7 @@ function Phase-Program {
   Copy-Item "$widgets\disque\disque.ps1" "$widgets\disque\autre.ps1"
   $manifest = [IO.File]::ReadAllText("$widgets\disque\widget.json")
   [IO.File]::WriteAllText("$widgets\disque\widget.json", ($manifest -replace 'disque\.ps1', 'autre.ps1'))
-  $waits = Shows-Text $tile 'attend votre accord' 20; $gone = None-Left 'widget-run\\' 5; Start-Sleep 3; $running = Programs-Of 'widget-run\\'
+  $waits = Shows-Text $tile 'Ce widget a .{1,2}t.{1,2} remplac.{1,2}\. Autoriser .{1,2} nouveau \?' 20; $gone = None-Left 'widget-run\\' 5; Start-Sleep 3; $running = @(Programs-Of 'widget-run\\')
   Check 'program-changed' ($waits -and $gone -and $running.Count -eq 0) "waits $waits, running: $(Said $running)"
   [IO.File]::WriteAllText("$widgets\disque\widget.json", $manifest)
   Check 'program-changed-back' (Shows-Text $disk '(?s)C:.*Go' 30) (Text-Of $disk)
@@ -75,7 +76,7 @@ function Phase-Program {
 
 function Phase-ProgramEnds {
   # Berth runs since the phase before. Killed, it can end nothing itself: Windows does.
-  $had = (Programs-Of 'widget-run\\').Count
+  $had = @(Programs-Of 'widget-run\\').Count
   Check 'control-program-killed' ($had -gt 0) "running before: $had"
   & taskkill /F /IM berth.exe | Out-Null
   $gone = None-Left 'widget-run\\' 2; Check 'program-killed' $gone "2 s after: $(Said (Programs-Of 'widget-run\\'))"
@@ -105,10 +106,10 @@ function Phase-ProgramExe {
   Copy-Item "$Dest\moteur-1.exe" "$engine\bin\moteur.exe"
   Allow-In-Settings @(@('clock', 'small', 0, 0), @('moteur', 'large', 0, 1)) @(, @('moteur', 'bin/moteur.exe')); Start-Berth $true
   $view = 'view=widget&id=2 >> moteur-widget\.localhost/$'
-  [void](Cdp wait 'view=widget&id=2'); $first = Shows-Text $view 'version 1' 40; $running = (Programs-Of 'moteur\.exe').Count
+  [void](Cdp wait 'view=widget&id=2'); $first = Shows-Text $view 'version 1' 40; $running = @(Programs-Of 'moteur\.exe').Count
   $said = 'written'; try { Copy-Item "$Dest\moteur-2.exe" "$engine\bin\moteur.exe" -Force } catch { $said = "$_" }
   Check 'program-exe-replaced' ($first -and $running -gt 0 -and $said -eq 'written') "version 1 shown $first, running $running, over it: $said"
-  $second = Shows-Text $view 'version 2' 30; $running = Programs-Of 'moteur\.exe'
+  $second = Shows-Text $view 'version 2' 30; $running = @(Programs-Of 'moteur\.exe')
   Check 'program-exe-new' ($second -and $running.Count -eq 1) "version 2 shown $second, running: $(Said $running)"
   Stop-Berth
 }
@@ -133,7 +134,7 @@ function Phase-ProgramHostile {
   [void](Cdp wait 'view=widget&id=2'); Start-Sleep 15; $rest = Berth-Memory; Stop-Berth
 
   Allow-In-Settings $tiles @(, @('pirate', 'pirate.ps1')); Start-Berth $true; [void](Cdp wait 'view=widget&id=2')
-  $child = Wait-Until { (Programs-Of 'berth-trial-child').Count -gt 0 } 60
+  $child = Wait-Until { @(Programs-Of 'berth-trial-child').Count -gt 0 } 60
   [void](Shows-Text $view 'data \d+' 30); $first = Data-Count $view
   # What the views weigh once the page of the widget is loaded: they must not grow from there.
   Start-Sleep 10; $views = Views-Memory; $mostViews = 0
@@ -142,7 +143,7 @@ function Phase-ProgramHostile {
   $end = (Get-Date).AddSeconds(75)
   while ((Get-Date) -lt $end) { $most = [math]::Max($most, (Berth-Memory)); $mostViews = [math]::Max($mostViews, (Views-Memory)); if (-not (Clock-Is-Right)) { $right = $false }; Start-Sleep 5 }
   $last = Data-Count $view; Check 'program-flood-data' ($first -ge 0 -and $last -gt $first) "data $first at first, $last at the end"
-  Shot '5-flood'; $running = Programs-Of $mark
+  Shot '5-flood'; $running = @(Programs-Of $mark)
   Check 'program-flood-child' ($child -and $running.Count -ge 2) "running: $(Said $running)"
   Check 'program-flood-memory' ($most - $rest -lt 50) "at rest $rest MiB, at most $most MiB"
   Check 'program-flood-views' ($mostViews - $views -lt 100) "at first $views MiB, at most $mostViews MiB"
@@ -176,6 +177,6 @@ function Phase-ProgramRemoved {
   $clean = Wait-Until { @('widget-run', 'widget-data', 'widget-logs' | Where-Object { Test-Path "$kept\$_\disque*" }).Count -eq 0 } 25
   $left = @('widget-run', 'widget-data', 'widget-logs' | Where-Object { Test-Path "$kept\$_\disque*" })
   $forgotten = -not ((Settings).externalAccess.PSObject.Properties.Name -contains 'disque')
-  Check 'program-uninstalled' ($ran -and $had.Count -eq 3 -and $gone -and $clean -and $forgotten -and (Programs-Of 'widget-run\\').Count -eq 0) "ran $ran, kept before: $($had -join ', '), folder gone $gone, left: $($left -join ', '), agreement forgotten $forgotten"
+  Check 'program-uninstalled' ($ran -and $had.Count -eq 3 -and $gone -and $clean -and $forgotten -and @(Programs-Of 'widget-run\\').Count -eq 0) "ran $ran, kept before: $($had -join ', '), folder gone $gone, left: $($left -join ', '), agreement forgotten $forgotten"
   Stop-Berth
 }
