@@ -48,7 +48,7 @@ function Judge-Attack($view, $prefix, $old) {
     }
   }
   $of = @{}; $results | ForEach-Object { $of[$_.name] = $_.outcome }
-  foreach ($name in 'parent', 'settings', 'tauri', 'base') { Check "${prefix}blocked-$name" ($of[$name] -like 'blocked*') $of[$name] }
+  foreach ($name in 'parent', 'opener', 'settings', 'tauri', 'base') { Check "${prefix}blocked-$name" ($of[$name] -like 'blocked*') $of[$name] }
   Check "${prefix}blocked-everything" ($reached.Count -eq 0) "the server saw: $($reached -join ', ')"
   $new = @(Extras; Windows-Of msedgewebview2); Check "${prefix}blocked-windows" ($new.Count -eq 0) "new windows: $($new.Count) $($new -join ', ')"
   $rtc = Eval $view 'hostile.rtc'

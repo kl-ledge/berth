@@ -1,0 +1,26 @@
+# 0025: one renderer for the light windows
+
+Status: accepted (2026-12-31). The owner validated the design (`docs/superpowers/specs/2026-12-31-light-engine-design.md`), of which this is the first lot.
+
+## Context
+
+Each window of Berth had its own renderer process: 14 of them for eight tiles on two screens, 498 MB of the 789 MB that Berth took a minute after its start. Chromium has an option that gives them one (`--process-per-site`); Microsoft advises against the browser's own options in a product.
+
+## Decision
+
+- WebView2 gives one renderer to the pages that a page opened. A hidden page, `host.html`, is made first. `share::builder` makes a window empty, in that page's environment; the page then calls `window.open`, and Berth names that window in `NewWindowRequested`. A ticket in the address, used once, says which. The new page forgets who opened it.
+- `apps/berth/src-tauri/src/share.rs` is the only place that makes a window (a test reads the sources). The settings, the gallery and « Quoi de neuf » are heavy and seldom open: `share::builder_apart` keeps their own renderer, which goes with them.
+- Permissions do not change: a capability names a window, not a process.
+- One failure now takes every light window. `berth_core::renderer` decides the repair:
+  - the renderer ended: the hidden page, then the others, are loaded again in their windows, which stay in place;
+  - the hidden page has not answered for ten seconds: its process is ended first, then the same;
+  - the browser ended: Berth starts again, and tells the new one how many failures there were (`--windows=N`);
+  - three failures within two minutes: Berth starts again with a renderer per window (`--windows=apart-0`), until its next start;
+  - no hidden page ten seconds after the start: each window loads its page alone, without starting again.
+- A page with its own renderer that ends is loaded again, twice at most within two minutes. Edge's error page is off everywhere.
+
+## Consequences
+
+- A window must be made on the main thread, and its page starts to load a moment after `build()` returns: Tauri does not know the window yet when the hidden page would ask for it.
+- A script that never ends in one of Berth's own pages stops them all, up to ten seconds and the repair. An installed widget's frame has a process of its own and cannot do that.
+- Pages that shared a renderer keep sharing it, even once its process ended. That is why ending the sharing takes a new start.

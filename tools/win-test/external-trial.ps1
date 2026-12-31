@@ -17,13 +17,14 @@ New-Item -ItemType Directory -Force $Dest | Out-Null; $Dest = (Resolve-Path $Des
 . "$PSScriptRoot\trial\secret.ps1"
 . "$PSScriptRoot\trial\bar.ps1"
 . "$PSScriptRoot\trial\bar-program.ps1"
+. "$PSScriptRoot\trial\share.ps1"
 $notes = @()
 
 # Every check there must be: one that did not run is a failure.
 $names = $network + 'navigate'
 $expected = @($names | ForEach-Object { "blocked-$_"; "control-$_" })
 $expected += @($policy.Keys + 'navigate' | ForEach-Object { "policy-$_" })
-$expected += 'blocked-settings', 'control-settings', 'blocked-tauri', 'control-tauri', 'blocked-parent', 'control-parent', 'blocked-base', 'control-base', 'blocked-webrtc', 'control-webrtc', 'blocked-everything', 'blocked-windows', 'blocked-commands', 'left-card'
+$expected += 'blocked-settings', 'control-settings', 'blocked-tauri', 'control-tauri', 'blocked-parent', 'control-parent', 'blocked-opener', 'blocked-base', 'control-base', 'blocked-webrtc', 'control-webrtc', 'blocked-everything', 'blocked-windows', 'blocked-commands', 'left-card'
 $expected += 'berth-lives'
 $expected += 'invoke', 'ipc', 'webview', 'protocol' | ForEach-Object { "control-command-$_" }
 $expected += 'forged-menu', 'forged-hover', 'forged-press', 'control-forged-menu', 'control-forged-hover', 'control-forged-press'
@@ -37,6 +38,7 @@ $expected += $programChecks
 $expected += $secretChecks
 $expected += $barChecks
 $expected += $barProgramChecks
+$expected += $shareChecks
 
 $failures = @()
 function Phase($name) {
@@ -94,6 +96,7 @@ try {
   Phase Phase-BarLeave
   Phase Phase-BarProgram
   Phase Phase-BarPrograms
+  Phase Phase-Share
 } catch {
   Note "stopped: $_ $($_.InvocationInfo.PositionMessage)"; $failures += "stopped: $_"
 } finally {

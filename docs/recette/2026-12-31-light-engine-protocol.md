@@ -121,3 +121,34 @@ Le 2026-12-31, même PC, prototype complété.
 | Petit moteur enfermé (AppContainer) | oui. Refusés : Internet, réseau local, lecture et liste du dossier de la personne, écriture, lancement d'un programme, 400 Mo de mémoire. Le même programme sans enfermement a tout atteint. Une vue se dessine en 1,3 ms |
 | Ce que l'enfermement demande | un profil Windows à créer une fois (`CreateAppContainerProfile`) et à effacer à la désinstallation de Berth |
 | Heure d'été dans QuickJS | **fausse** : juillet est donné en heure d'hiver. Les fonctions de date et la `Date` donnée aux vues doivent recevoir le décalage de Windows |
+
+## Résultats du lot 1
+
+Le 2026-12-31, même PC, vraie version, build de debug, deux écrans, 8 tuiles, sans widget importé. Un passage par cas, et non les trois prévus.
+
+**La cause de la montée** : ce n'est pas une fuite. Après 8 minutes, un nettoyage forcé ramène le moteur de 265 à 107 Mo. Chaque source avait sa propre limite d'une publication par seconde, et chaque publication envoie tout l'état de Berth à toutes les fenêtres : 99 en 40 s, dont 31 où rien n'avait changé. Il n'y a plus qu'une limite pour toutes, et une valeur inchangée n'est plus publiée. Demander à WebView2 d'économiser la mémoire chaque minute a été essayé et rejeté : le moteur montait encore à 195 Mo en 3 minutes.
+
+| Après | Partage seul | Avec moins de publications |
+| --- | --- | --- |
+| 1 min | 424 Mo | 407 Mo |
+| 3 min | 511 Mo | 429 Mo |
+| 5 min | 556 Mo | 444 Mo |
+
+| | Résultat |
+| --- | --- |
+| M3 | tenu : 412 Mo à 60 s, contre 789 pour le cas A du prototype |
+| M4 | **non prouvé** : 3,0 à 3,5 s en partagé, 3,1 s en séparé, un seul passage séparé. L'écart est plus petit que le bruit |
+| M5 | tenu sur 20 s, et non 5 minutes : 3,9 % d'un cœur en partagé, 5,4 % en séparé |
+| M6 | **non mesuré** sur 2 h. À 5 minutes, la mémoire est à 9 % de plus qu'à 1 minute |
+| V2 | tenu pour les tuiles, la barre, le dock, la recherche, le centre de contrôle, le menu d'une tuile et les Réglages. Non vus : la galerie, « Quoi de neuf », l'aperçu du dock |
+| S7 | tenu : moteur tué, tout est redessiné en 0,6 à 0,8 s |
+| S8 | **non refait** sur cette version |
+
+| Panne | Retour |
+| --- | --- |
+| Page figée | 10,8 s |
+| Navigateur tué | 2,8 à 3,9 s, Berth redémarre |
+| Trois pannes en deux minutes | 3,1 s, une fenêtre = un moteur (14, 736 Mo) |
+| Page cachée absente | 11,6 s après le lancement, une fenêtre = un moteur |
+
+Les contrôles `share-*` et `blocked-opener` de l'essai GitHub sont écrits et n'ont pas encore tourné.
