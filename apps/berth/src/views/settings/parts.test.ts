@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { normalize, PARTS, searchParts } from "./parts";
+import type { ExternalWidget } from "../../lib/snapshot";
+import { normalize, PARTS, searchParts, searchWidgets } from "./parts";
 
 const ALL = ["appearance", "topbar", "dock", "widgets", "weather", "aircraft", "lol", "mercedes", "windows", "general", "about"];
 
@@ -30,8 +31,26 @@ describe("parts", () => {
     expect(searchParts(query)).toEqual(expected);
   });
 
-  it("the widgets' options are the four searchable sections of Widgets", () => {
+  it("the widgets' options are the four searchable pages under Widgets", () => {
     expect(PARTS.filter((p) => p.configuration).map((p) => p.page)).toEqual(["weather", "aircraft", "lol", "mercedes"]);
     expect(PARTS.map((p) => p.page)).toEqual(ALL);
+  });
+});
+
+describe("searchWidgets", () => {
+  const installed = [
+    { id: "clock", name: "Ma pendule", settings: [] },
+    { id: "casse", name: "casse", error: "view.js est absent.", settings: [] },
+  ] as unknown as ExternalWidget[];
+
+  it.each([
+    ["HORLOGE", ["clock"]],
+    ["reseau", ["network"]],
+    ["pendule", ["external:clock"]],
+    ["casse", ["external:casse"]],
+    ["", []],
+    ["xyz", []],
+  ])("finds a widget by its name, whatever its settings: %s", (query, expected) => {
+    expect(searchWidgets(query, installed)).toEqual(expected);
   });
 });
