@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ExternalWidget, SettingsView, Snapshot, TileView } from "../../../../lib/snapshot";
 import { callsTo, invoke, settingsWith, snapshot } from "../../testing";
 
@@ -535,4 +535,43 @@ test("a widget with a line in the bar has a log to open, without a program too: 
   expect(about()).toContain("Journal du widget");
   await click("Ouvrir");
   expect(callsTo("external_open_log")).toEqual([{ widget: "countdown" }]);
+});
+
+describe("once the earlier agreement is taken back, its line goes", () => {
+  const before = { ...waiting, allowedBefore: true, settings: [] };
+  /** Presses the line's button; Rust's state comes before its answer. */
+  const takeBack = (keepsSecrets: boolean, meanwhile: () => void = () => undefined) => {
+    const { rerender } = draw(COUNTDOWN, withWidget({ ...before, keepsSecrets }));
+    answer("external_forbid", () => {
+      meanwhile();
+      rerender(page(COUNTDOWN, withWidget({ ...waiting, settings: [] })));
+      return Promise.resolve();
+    });
+    button("Retirer l’accord").focus();
+    return click("Retirer l’accord");
+  };
+  /** « Autoriser… » of the page, after the tile's. */
+  const ask = () => screen.getAllByRole("button", { name: "Autoriser…" }).at(-1);
+
+  test("the focus goes to « Autoriser… »", async () => {
+    await takeBack(false);
+    expect(screen.queryByRole("button", { name: "Retirer l’accord" })).toBeNull();
+    expect(document.activeElement).toBe(ask());
+  });
+
+  test("the focus goes there too when a question was asked first", async () => {
+    await takeBack(true);
+    fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Retirer l’accord" }));
+    await act(async () => undefined);
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(ask());
+  });
+
+  test("the focus is left where the person put it", async () => {
+    await takeBack(false, () => button("Désinstaller").focus());
+    expect(document.activeElement).toBe(button("Désinstaller"));
+    cleanup();
+    await takeBack(false, () => (document.activeElement as HTMLElement).blur());
+    expect(document.activeElement).toBe(document.body);
+  });
 });
