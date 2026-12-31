@@ -79,7 +79,7 @@ use crate::whats_new::{Release, WhatsNewView};
 pub use crate::snapshot::ActiveApp;
 pub use bar::BarPlacement;
 pub use dock_layout::{DockPlacement, DockReveal};
-pub use external::{ExternalProgram, Found};
+pub use external::{ExternalProgram, Found, Stood};
 pub use frames::{GalleryAnchor, TileFrame};
 pub use refresh::WeatherRequest;
 pub use resize::{Fit, ResizeTarget};

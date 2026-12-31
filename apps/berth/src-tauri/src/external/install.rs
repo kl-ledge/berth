@@ -18,6 +18,7 @@ use tauri::{AppHandle, Manager};
 use super::archive::{self, Refused};
 use super::folders::{self, Problem};
 use super::program;
+use super::scan;
 use super::secrets;
 use super::{rescan, LAST};
 use crate::app::{self, Shared};
@@ -184,8 +185,8 @@ fn stage(
 ///
 /// # Errors
 ///
-/// The French line shown; the widget did not change, though it may be asked about again, and
-/// the archive has to be chosen again.
+/// The French line shown; the widget did not change, and the archive has to be chosen again. The
+/// person is asked about it again only if its former folder did not come back.
 pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
     let one = take(token).ok_or("Ce fichier n’est plus disponible. Choisissez-le à nouveau.")?;
     // Until the new folder is there and was looked at.
@@ -202,10 +203,23 @@ pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
             // Before the new folder is there: it never has what another widget was allowed.
             forbid(app, std::slice::from_ref(&one.id));
         }
+        let mut stood = None;
         let swapped = folders::install(&root, &one.id, &one.folder, one.replaces, || {
-            app::change_on_disk(app, |core| core.ask_external_again(&one.id))
-                .map_err(|e| Problem::Unsaved(e.to_string()))
+            let asked = app::change_on_disk(app, |core| core.ask_external_again(&one.id));
+            let (was, saved) = match asked {
+                Ok(was) => (was, Ok(())),
+                Err((was, e)) => (was, Err(Problem::Unsaved(e.to_string()))),
+            };
+            stood = was;
+            saved
         });
+        if let Some(stood) = stood.filter(|_| swapped.is_err()) {
+            let folder = scan::manifest_of(&root, &one.id);
+            app::change(app, |core| {
+                core.undo_asking(&one.id, &stood, folder.as_ref());
+                true
+            });
+        }
         if swapped.is_ok() {
             // Once more: the person may have answered for the former folder meanwhile.
             app::change(app, |core| {
@@ -234,10 +248,8 @@ pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
 pub(super) fn forbid(app: &AppHandle, widgets: &[WidgetKind]) {
     for kind in widgets {
         secrets::erase(app, kind, || {
-            app::change(app, |core| {
-                core.forbid_external(kind);
-                true
-            })
+            // Logged there, and written again later.
+            let _ = app::change_on_disk(app, |core| core.forbid_external(kind));
         });
     }
 }

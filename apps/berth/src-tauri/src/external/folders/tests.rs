@@ -478,3 +478,16 @@ fn nothing_is_installed_when_the_question_cannot_be_kept() {
         assert_eq!(view(&root, "alpha"), "old");
     }
 }
+
+#[test]
+fn the_former_widget_is_read_after_an_install_that_failed() {
+    let root = root();
+    let manifest = r#"{ "format": 1, "id": "alpha", "name": "A", "description": "D.", "version": "1.2", "sizes": ["small"] }"#;
+    fs::write(root.path().join("alpha").join("widget.json"), manifest).unwrap();
+    fs::write(root.path().join("alpha").join("view.js"), "1").unwrap();
+    let missing = root.path().join("missing");
+    install(root.path(), &kind("alpha"), &missing, true, || Ok(())).unwrap_err();
+    let version = |id| super::super::scan::manifest_of(root.path(), &kind(id)).map(|m| m.version);
+    assert_eq!(version("alpha"), Some(Some("1.2".into())));
+    assert_eq!(version("beta"), None);
+}

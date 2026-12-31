@@ -29,6 +29,7 @@ pub mod serve;
 pub mod stop;
 mod vault;
 mod watch;
+pub mod withdraw;
 
 /// Time between two looks at the widgets folder.
 const PERIOD: Duration = Duration::from_secs(2);

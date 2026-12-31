@@ -104,7 +104,8 @@ impl<S: Store> Vault<S> {
         self.prefix(kind) + setting
     }
 
-    /// Looks for what is there for the `settings` of `kind`.
+    /// Looks for what is there for `kind`: for its `settings`, and under names that it no longer
+    /// declares, which are not read.
     ///
     /// # Errors
     /// The first refusal of Windows: what was known of that setting stays.
@@ -126,6 +127,25 @@ impl<S: Store> Vault<S> {
                 }
             };
             found.extend(known.map(|known| (setting.clone(), known)));
+        }
+        let start = self.prefix(kind);
+        let others = match self.store.targets(&start) {
+            Ok(targets) => {
+                let targets = targets.iter().filter(|target| is_under(target, &start));
+                let ends = targets.filter_map(|target| target.get(start.len()..));
+                ends.map(str::to_owned).collect()
+            }
+            Err(e) => {
+                result = result.and(Err(e));
+                former.keys().cloned().collect::<Vec<_>>()
+            }
+        };
+        for other in others {
+            if !settings.iter().any(|one| one.eq_ignore_ascii_case(&other)) {
+                let number = former.get(&other).map_or(0, |known| known.number);
+                let user = String::new();
+                found.insert(other, Known { user, number });
+            }
         }
         names.insert(kind.clone(), found);
         result

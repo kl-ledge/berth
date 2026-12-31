@@ -48,6 +48,10 @@ pub struct ExternalProgram {
     pub names: Names,
 }
 
+/// The version of a widget that was allowed until it was asked about again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stood(Option<String>);
+
 impl Core {
     /// Replaces the installed widgets and returns whether the list changed. Stored
     /// values and tiles stay, even for a widget that left or no longer parses.
@@ -143,9 +147,27 @@ impl Core {
 
     /// Has the person asked again before a program of `kind` runs, whatever its version: the
     /// widget was installed anew. Its agreement is not withdrawn: what it was given stays.
-    pub fn ask_external_again(&mut self, kind: &WidgetKind) {
+    /// Returns what [`Core::undo_asking`] needs, if the widget was allowed until then.
+    pub fn ask_external_again(&mut self, kind: &WidgetKind) -> Option<Stood> {
+        let confirmed = |given: &Agreement| given.confirmed;
+        let given = self.settings.external_access.get(kind.as_str());
+        let stood = given.is_some_and(confirmed) && self.is_allowed(kind);
+        let version = self.manifest(kind).map(|manifest| manifest.version.clone());
+        let stood = version.filter(|_| stood).map(Stood);
         if let Some(agreement) = self.settings.external_access.get_mut(kind.as_str()) {
             agreement.confirmed = false;
+        }
+        stood
+    }
+
+    /// The widget was not installed anew after all: it is allowed again as it was, when its
+    /// `folder` is back in the version that was. An agreement withdrawn meanwhile stays so.
+    pub fn undo_asking(&mut self, kind: &WidgetKind, stood: &Stood, folder: Option<&Manifest>) {
+        if folder.is_none_or(|folder| folder.version != stood.0) {
+            return;
+        }
+        if let Some(agreement) = self.settings.external_access.get_mut(kind.as_str()) {
+            agreement.confirmed = true;
         }
     }
 
@@ -171,7 +193,7 @@ impl Core {
         self.external_states.insert(kind.clone(), state.clone()) != Some(state)
     }
 
-    /// Records for which secrets and accounts of a widget Windows keeps something, and returns
+    /// Records under which names, declared or not, Windows keeps something for a widget, and returns
     /// whether that changed.
     pub fn set_external_filled(&mut self, kind: &WidgetKind, filled: BTreeSet<String>) -> bool {
         let former = self.external_filled.insert(kind.clone(), filled.clone());
@@ -236,13 +258,18 @@ impl Core {
         let none = Values::new();
         let stored = self.settings.external.get(id).unwrap_or(&none);
         let mut values = effective(&manifest.settings, stored);
-        let mut filled = self.external_filled.iter();
-        let filled = filled.find(|(kind, _)| kind.as_str() == id);
+        let filled = self.filled(id);
         for spec in manifest.settings.iter().filter(|spec| spec.is_secret()) {
-            let there = filled.is_some_and(|(_, ids)| ids.contains(&spec.id));
+            let there = filled.is_some_and(|ids| ids.contains(&spec.id));
             values.insert(spec.id.clone(), there.into());
         }
         values
+    }
+
+    /// The settings of widget `id` for which Windows keeps something, declared or not.
+    fn filled(&self, id: &str) -> Option<&BTreeSet<String>> {
+        let mut filled = self.external_filled.iter();
+        Some(filled.find(|(kind, _)| kind.as_str() == id)?.1)
     }
 
     /// Whether the widget may run as its folder is now: it is installed without error, and
@@ -314,6 +341,7 @@ impl Core {
 
     fn external_view(&self, found: &Found) -> ExternalView {
         let id = found.folder.clone();
+        let keeps_secrets = self.filled(&id).is_some_and(|ids| !ids.is_empty());
         match &found.manifest {
             Ok(m) => {
                 let allowed = self.covers(&id, m);
@@ -338,6 +366,7 @@ impl Core {
                     allowed,
                     allowed_before: before.is_some(),
                     replaced: before.is_some_and(|before| before.access.version == m.version),
+                    keeps_secrets,
                     program: m.program.as_ref().map(|_| self.external_state(&id)),
                     values,
                     given: self.given(&id, m),
@@ -361,6 +390,7 @@ impl Core {
                 allowed: false,
                 allowed_before: false,
                 replaced: false,
+                keeps_secrets,
                 program: None,
                 values: Values::new(),
                 given: Values::new(),
