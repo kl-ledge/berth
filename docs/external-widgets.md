@@ -144,7 +144,9 @@ Prenez **toutes les couleurs** dans ces variables CSS : elles suivent le thème 
 | `--at-raise`, `--at-well` | un fond en relief (bouton) ; un fond en creux |
 | `--at-card`, `--at-field`, `--at-pane`, `--at-side`, `--at-bench` | les autres fonds de Berth |
 | `--info`, `--success`, `--warning` | une information ; un bon état ; un avertissement |
-| `--at-warning-ink` | texte posé sur un fond `--warning` |
+| `--at-warning-ink` | un grand texte gras posé sur un fond `--warning`, rien d’autre : en thème clair, un texte normal y serait difficile à lire |
+
+Pour un avertissement en texte normal, écrivez en `--at-ink` et mettez `--warning` sur une icône ou un bord.
 
 En mode « Sans fond », la tuile est posée directement sur le fond d’écran et Berth ombre les textes et les SVG. Donnez ces classes aux éléments concernés :
 
