@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   listening.abort();
-  document.documentElement.removeAttribute("data-bare");
+  for (const name of ["data-bare", "data-fade", "data-theme", "style"]) document.documentElement.removeAttribute(name);
 });
 
 test("a render reaches the view with the state, the tokens and the bare mark", async () => {
@@ -57,6 +57,35 @@ test("a render reaches the view with the state, the tokens and the bare mark", a
   receive({ ...state, bare: false });
   expect(document.documentElement.hasAttribute("data-bare")).toBe(false);
   expect(sent("failed")).toEqual([]);
+});
+
+test("a render fades the page as its tile, in the tile's theme", async () => {
+  start();
+  const root = document.documentElement;
+  for (const [transparency, t, fade] of [
+    [0, "0", undefined],
+    [50, "0.5", "near"],
+    [60, "0.6", "far"],
+    [100, "1", undefined],
+  ]) {
+    receive({ ...state, transparency, bare: transparency === 100, theme: "light" });
+    expect([root.style.getPropertyValue("--t"), root.dataset.fade]).toEqual([t, fade]);
+    expect(root.hasAttribute("data-bare")).toBe(transparency === 100);
+    expect(root.dataset.theme).toBe("light");
+  }
+  // The view is given nothing new.
+  await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(4));
+  expect(Object.keys(render.mock.calls[3][1]).sort()).toEqual([...Object.keys(place), "data", "now", "send", "settings"].sort());
+});
+
+test("a render that says no transparency leaves none", () => {
+  start();
+  receive({ ...state, transparency: 60, bare: false, theme: "light" });
+  receive(state);
+  const root = document.documentElement;
+  expect([root.style.getPropertyValue("--t"), root.dataset.fade, root.hasAttribute("data-bare")]).toEqual(["", undefined, true]);
+  // « Sans fond » was always dark.
+  expect(root.dataset.theme).toBe("dark");
 });
 
 test("a message from another window is ignored", () => {

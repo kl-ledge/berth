@@ -4,11 +4,19 @@
     "theme": "auto",
     "accent": "coral",
     "accentCustom": "#d6543d",
-    "glassPct": 0,
-    "bare": {
-      "topbar": false,
-      "widgets": false,
-      "dock": false
+    "transparency": {
+      "mode": "together",
+      "all": 0,
+      "topbar": 0,
+      "widgets": 0,
+      "dock": 0,
+      "windows": 0
+    },
+    "worn": {
+      "topbar": 0,
+      "widgets": 0,
+      "dock": 0,
+      "windows": 0
     },
     "motion": "system",
     "widgetPct": 100,

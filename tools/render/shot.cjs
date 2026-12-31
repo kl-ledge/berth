@@ -253,7 +253,7 @@ function listed() {
 }
 function frameFile(name) {
   if (name === "/") return path.join(root, "apps/berth/src-tauri/frame/frame.html");
-  if (name === "/__berth/bare.css") return path.join(root, "apps/berth/src/styles/bare.css");
+  if (name === "/__berth/fade.css" || name === "/__berth/bare.css") return path.join(root, "apps/berth/src/styles", path.basename(name));
   if (name.startsWith("/__berth/")) return path.join(root, "apps/berth/src-tauri/frame", path.basename(name));
   return path.join(example, name);
 }

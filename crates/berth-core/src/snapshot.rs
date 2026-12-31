@@ -13,7 +13,9 @@ use crate::dock::{DockApps, DockScreens, DockView};
 use crate::external::{SettingSpec, Values};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
-use crate::settings::{BareParts, DockHide, Motion, Place, Surface, ThemeChoice};
+use crate::settings::{
+    DockHide, Motion, Place, Surface, ThemeChoice, Transparency, WornTransparency,
+};
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
 
@@ -21,7 +23,7 @@ use crate::weather::WeatherView;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsView {
-    /// The surface Berth's windows wear, derived from `glass_pct` (0 opaque, else glass).
+    /// The surface Berth's windows wear, derived from `worn.windows` (0 opaque, else glass).
     pub surface: Surface,
     /// The theme of Berth's windows.
     pub theme: ThemeChoice,
@@ -29,10 +31,10 @@ pub struct SettingsView {
     pub accent: AccentChoice,
     /// The free colour behind the « Personnalisée » accent, as `#rrggbb`.
     pub accent_custom: String,
-    /// The « Transparence » slider, `0..=100`: 0 opaque, 100 the full translucent glass.
-    pub glass_pct: u16,
-    /// The parts drawn without a background.
-    pub bare: BareParts,
+    /// The transparency as stored: the mode, the common value and each part's own.
+    pub transparency: Transparency,
+    /// The transparency each part wears, the mode applied.
+    pub worn: WornTransparency,
     /// How much Berth's windows move.
     pub motion: Motion,
     /// Widget scale in percent.

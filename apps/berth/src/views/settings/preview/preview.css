@@ -14,15 +14,9 @@
 .berth-pv-tile,
 .berth-pv-dock {
   box-sizing: border-box;
-  background: var(--at-card);
+  /* `--t`, 0 to 1, comes inline: the part's transparency. */
+  background: color-mix(in srgb, var(--at-card) calc(100% - var(--t) * 100%), transparent);
   border: 1px solid var(--at-line2);
-}
-
-.berth-pv[data-glass="on"] .berth-pv-bar,
-.berth-pv[data-glass="on"] .berth-pv-tile,
-.berth-pv[data-glass="on"] .berth-pv-dock {
-  background: var(--translucent-fill);
-  border: 1px solid rgb(255 255 255 / 25%);
 }
 
 .berth-pv-bar {
@@ -63,15 +57,14 @@
   border-radius: 6px;
 }
 
-/* « Sans fond » (ADR 0021): no ground for the bar and the dock, a dashed outline for the tiles.
-   The leading `.berth-pv` ties these with the glass rule above, so the later one wins. */
-.berth-pv .berth-pv-bar[data-bare],
-.berth-pv .berth-pv-dock[data-bare] {
+/* « Sans fond » (ADR 0021): no ground for the bar and the dock, a dashed outline for the tiles. */
+.berth-pv-bar[data-bare],
+.berth-pv-dock[data-bare] {
   background: none;
   border-color: transparent;
 }
 
-.berth-pv .berth-pv-tile[data-bare] {
+.berth-pv-tile[data-bare] {
   background: none;
   border: 1px dashed var(--at-line3);
 }
@@ -81,7 +74,8 @@
   box-sizing: border-box;
   border-radius: 6px;
   overflow: hidden;
-  background: var(--at-pane);
+  /* Berth's windows never go under 60 %, to stay legible. */
+  background: color-mix(in srgb, var(--at-pane) calc(100% - var(--t) * 40%), transparent);
   border: 1px solid var(--at-line2);
   box-shadow: 0 8px 18px -8px #0009;
 }

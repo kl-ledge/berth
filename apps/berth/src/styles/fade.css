@@ -1,0 +1,83 @@
+/*
+ * Between opaque and « Sans fond »: the bar, a tile or the dock, faded by its transparency. The
+ * root wears `--t` (0 to 1) and `data-fade`, `near` up to 50 % and `far` above (lib/surface.ts);
+ * at 0 it wears no `data-fade` and nothing here applies, at 100 bare.css takes over. Values from
+ * docs/mockups/berth-transparence.html. The page of an installed widget loads this sheet too: its
+ * tile is drawn outside, so frame.css keeps the ground off its `#tile`. A tile shown in another
+ * window, the gallery's preview, stands in a `.berth-fade` that wears the root's attributes itself
+ * (`fadeAttributes`), `data-theme` included.
+ */
+
+/* The secondary ink as the theme gives it: the parts' own is mixed from it, and a variable that
+   named itself would have no value. */
+:root {
+  --fade-ink2: var(--at-ink2);
+}
+
+:is(:root, .berth-fade)[data-fade] {
+  --keep: calc(100% - var(--t) * 100%);
+}
+
+:is(:root, .berth-fade)[data-fade] :is(.berth-bar, .berth-tile, .berth-dock-shell) {
+  --at-ink2: color-mix(in srgb, var(--at-ink) calc(var(--t) * 100%), var(--fade-ink2));
+  --halo: color-mix(in srgb, var(--at-card) min(100%, var(--t) * 160%), transparent);
+  background: color-mix(in srgb, var(--at-card) var(--keep), transparent);
+  text-shadow:
+    0 0 2px var(--halo),
+    0 0 5px var(--halo);
+}
+
+/* Black text needs little: one faint layer, or it looks blurred. */
+:is(:root, .berth-fade)[data-fade][data-theme="light"] :is(.berth-bar, .berth-tile, .berth-dock-shell) {
+  text-shadow: 0 0 2px color-mix(in srgb, var(--at-card) calc(var(--t) * 30%), transparent);
+}
+
+:is(:root, .berth-fade)[data-fade] .berth-tile {
+  border-color: color-mix(in srgb, var(--at-line2) var(--keep), transparent);
+  box-shadow: 0 4px 12px -6px color-mix(in srgb, rgba(0, 0, 0, 0.6) var(--keep), transparent);
+}
+
+:is(:root, .berth-fade)[data-fade] .berth-bar {
+  border-bottom-color: color-mix(in srgb, var(--at-line2) var(--keep), transparent);
+}
+
+:is(:root, .berth-fade)[data-fade] .berth-dock-shell {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--at-line2) var(--keep), transparent),
+    0 14px 34px -12px color-mix(in srgb, rgba(0, 0, 0, 0.75) var(--keep), transparent);
+}
+
+/* The bar editor's chips are cards on the bar. A dragged one passes over the others, so it keeps
+   its card, as in bare.css. */
+:is(:root, .berth-fade)[data-fade] .berth-chip:not([data-dragging]) {
+  background: color-mix(in srgb, var(--at-card) var(--keep), transparent);
+}
+
+/* Chromium's own sheet takes the shadow off buttons. The dock's keep it off, as in bare.css. */
+:is(:root, .berth-fade)[data-fade] :is(.berth-bar, .berth-tile) button {
+  text-shadow: inherit;
+}
+
+/* The accent is a ground of its own: a halo would only blur the text on it. */
+:is(:root, .berth-fade)[data-fade] :is(.berth-bar, .berth-tile, .berth-dock-shell) .berth-filled {
+  text-shadow: none;
+}
+
+/* A card inside a widget; its fill is an inline style, hence `!important`. */
+:is(:root, .berth-fade)[data-fade] .berth-inset {
+  background: color-mix(in srgb, var(--at-raise) var(--keep), transparent) !important;
+}
+
+/* A picture under the whole tile (League's splash) is a card by another name. */
+:is(:root, .berth-fade)[data-fade] .berth-backdrop {
+  opacity: calc(1 - var(--t));
+}
+
+/* Its texts are light, for its dark scrim. Once it is more than half gone they take the tile's
+   inks. Set on the tile, whose secondary ink is its own. */
+:is(:root, .berth-fade)[data-fade="far"] .berth-tile {
+  --splash-ink: var(--at-ink);
+  --splash-ink2: var(--at-ink2);
+  --splash-line: var(--at-line2);
+  --splash-raise: var(--at-raise);
+}

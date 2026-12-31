@@ -14,6 +14,8 @@ export interface RangeProps {
   step: number;
   /** Unit shown after the value, such as `%`. */
   unit: string;
+  /** Words for a value, shown and read out instead of the number and its unit. */
+  format?: (value: number) => string;
   /** Greys the slider out; its value stays. */
   disabled?: boolean;
   /** What the slider's two ends mean, shown under it. */
@@ -29,7 +31,7 @@ export interface RangeProps {
  * windows, so one is never sent per pixel. Follows the snapshot otherwise.
  * @param props - See {@link RangeProps}.
  */
-export function Range({ label, value, min, max, step, unit, disabled, ends, onCommit }: RangeProps) {
+export function Range({ label, value, min, max, step, unit, format, disabled, ends, onCommit }: RangeProps) {
   const labelId = useId();
   const [shown, setShown] = useState(value);
   const latest = useRef(value);
@@ -91,13 +93,12 @@ export function Range({ label, value, min, max, step, unit, disabled, ends, onCo
   };
 
   const fill = { "--p": `${((shown - min) / (max - min)) * 100}%` } as CSSProperties;
+  const text = format ? format(shown) : `${shown} ${unit}`;
   return (
     <label className="berth-row berth-range-row">
       <span className="berth-range-head">
         <span id={labelId}>{label}</span>
-        <span className="berth-range-value">
-          {shown} {unit}
-        </span>
+        <span className="berth-range-value">{text}</span>
       </span>
       <input
         className="berth-rg"
@@ -107,7 +108,7 @@ export function Range({ label, value, min, max, step, unit, disabled, ends, onCo
         step={step}
         value={shown}
         aria-labelledby={labelId}
-        aria-valuetext={`${shown} ${unit}`}
+        aria-valuetext={text}
         disabled={disabled}
         style={fill}
         onPointerDown={onPointerDown}

@@ -1,15 +1,12 @@
-import { useId } from "react";
 import { useWornTheme } from "../../../lib/accent";
 import { intents } from "../../../lib/ipc";
-import type { AccentView, Motion, SettingsView, SurfacePart, SystemAccent, ThemeChoice } from "../../../lib/snapshot";
+import type { AccentView, Motion, SettingsView, SystemAccent, ThemeChoice } from "../../../lib/snapshot";
 import { ColorPicker } from "../controls/ColorPicker";
 import { Group } from "../controls/Group";
-import { Range } from "../controls/Range";
 import { Swatches } from "../controls/Swatches";
-import { Switch } from "../controls/Switch";
 import { Page } from "../Page";
-import { glassCaption } from "./glassCaption";
 import { send } from "./send";
+import { Transparency } from "./Transparency";
 
 const THEMES: readonly { theme: ThemeChoice; label: string }[] = [
   { theme: "auto", label: "Auto" },
@@ -23,16 +20,9 @@ const MOTIONS: readonly { motion: Motion; label: string }[] = [
   { motion: "none", label: "Aucune" },
 ];
 
-const BARE_PARTS: readonly { part: SurfacePart; label: string }[] = [
-  { part: "topbar", label: "Barre du haut" },
-  { part: "widgets", label: "Widgets" },
-  { part: "dock", label: "Dock" },
-];
-
 /**
  * The Appearance page: the theme of Berth's windows, the accent (five presets, Windows or a free
- * colour picked on the page), then one « Transparence » slider, from opaque (0) to the full
- * translucent glass (100), the parts drawn with no background (« Sans fond »), and the animations.
+ * colour picked on the page), the transparency of its parts and the animations.
  * @param props - `settings` of the snapshot, its resolved `accent` (to tell when it was adjusted), and
  * `systemAccent`, Windows' accent in both themes as the snapshot carries it whatever the choice
  * (`null` when Windows gave none), which the Windows swatch shows.
@@ -40,7 +30,6 @@ const BARE_PARTS: readonly { part: SurfacePart; label: string }[] = [
 export function Appearance({ settings, accent, systemAccent }: { settings: SettingsView; accent?: AccentView; systemAccent?: SystemAccent | null }) {
   const worn = useWornTheme();
   const adjusted = accent?.[worn].adjusted === true;
-  const bareLine = useId();
   return (
     <Page title="Apparence" subtitle="La matière des surfaces de Berth.">
       <Group>
@@ -73,37 +62,11 @@ export function Appearance({ settings, accent, systemAccent }: { settings: Setti
           <ColorPicker value={settings.accentCustom} selected={settings.accent === "custom"} />
         </div>
       </Group>
-      <Group>
-        <Range
-          label="Transparence"
-          value={settings.glassPct}
-          min={0}
-          max={100}
-          step={5}
-          unit="%"
-          ends={["Opaque", "Translucide"]}
-          onCommit={(pct) => send("set_glass_pct", intents.setGlassPct(pct))}
-        />
-      </Group>
-      <p className="berth-caption">{glassCaption(settings.bare)}</p>
-      <Group>
-        <div className="berth-row">
-          <span className="berth-row-label">Sans fond</span>
-          <span id={bareLine} className="berth-row-desc">
-            Posé directement sur le fond d'écran. Même apparence en clair et en sombre.
-          </span>
-        </div>
-        {BARE_PARTS.map(({ part, label }) => (
-          <Switch
-            key={part}
-            label={label}
-            name={`${label} sans fond`}
-            describedBy={bareLine}
-            checked={settings.bare[part]}
-            onChange={(on) => send("set_bare", intents.setBare(part, on))}
-          />
-        ))}
-      </Group>
+      <Transparency
+        setting={settings.transparency}
+        onMode={(mode) => send("set_transparency_mode", intents.setTransparencyMode(mode))}
+        onPct={(slider, pct) => send("set_transparency", intents.setTransparency(slider, pct))}
+      />
       <Group>
         <div className="berth-row berth-seg-row">
           <span>

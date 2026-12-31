@@ -164,26 +164,6 @@ button.bb:focus-visible {
   outline: none;
 }
 
-/* Surfaces, with the tiles' material (berth.css, ADR 0004). The strip spans its
-   screen's top edge: square corners (DWM is told not to round them) and only the bottom
-   hairline. It is see-through only while Rust reports the glass behind it (`data-glass`),
-   which it keeps while a panel is open, the panels being drawn in a window of their own.
-   Without it, the strip stands on a full base, since a see-through tint over a white
-   window brings the secondary ink under 4.5:1 (R19). Its tint (`--translucent-tint`) is in
-   berth.css. */
-
-:root[data-surface="translucent"] .berth-bar[data-glass="on"] {
-  background: var(--translucent-fill);
-}
-
-/* Windows' transparency effects off: DWM draws the acrylic's flat fallback colour; the
-   strip stands on its full base too, whatever is behind it. */
-@media (prefers-reduced-transparency: reduce) {
-  :root[data-surface="translucent"] .berth-bar[data-glass="on"] {
-    background: var(--at-card);
-  }
-}
-
 .berth-mi-key {
   color: var(--at-ink2);
   font-size: 12px;

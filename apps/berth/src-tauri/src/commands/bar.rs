@@ -1,19 +1,11 @@
-//! Commands of the top bar itself: its glass, its scale and fullscreen. Its panel's are
+//! Commands of the top bar itself: its scale, widgets and fullscreen. Its panel's are
 //! in [`super::panel`], the control center's in [`super::control`].
 
 use berth_core::core::Refusal;
 use berth_core::layout::WidgetKind;
-use tauri::{AppHandle, WebviewWindow};
+use tauri::AppHandle;
 
 use crate::app;
-use crate::bar;
-
-/// Whether Windows' acrylic is behind the calling bar window now; `false` for any other
-/// window. Synchronous, so that Tauri runs it on the main thread, where the bars live.
-#[tauri::command]
-pub fn bar_glass(window: WebviewWindow) -> bool {
-    bar::glass_of(window.label())
-}
 
 /// Sets the top bar scale in percent (snapped and clamped by the core); the reserved
 /// space follows.

@@ -37,7 +37,7 @@ export function SearchWindow() {
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
-  useRootGlass(snapshot?.settings.glassPct);
+  useRootGlass(snapshot?.settings.worn.windows);
   useRootMotion(snapshot?.settings.motion);
   const glass = useGlass(SEARCH_GLASS_EVENT, intents.searchGlass);
 

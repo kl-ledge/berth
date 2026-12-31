@@ -32,7 +32,7 @@ export function GalleryWindow({ count: initial }: { count: number }) {
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
-  useRootGlass(snapshot?.settings.glassPct);
+  useRootGlass(snapshot?.settings.worn.windows);
   useRootMotion(snapshot?.settings.motion);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [count, setCount] = useState(initial);

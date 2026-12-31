@@ -1,46 +1,16 @@
-//! The pure decisions about a bar and its panel: what the bar wears behind its strip and
-//! what to ask of DWM for it, which window gets the foreground when the panel closes and
+//! The pure decisions about a bar's panel and the search: when the search window changes
+//! its glass, which window gets the foreground when the panel closes and
 //! what runs after that. Touches no window.
 
 use berth_core::settings::Surface;
 use berth_shell::WindowHandle;
 
 use crate::foreground::AppAction;
-use crate::surface::{dress_of, Dress};
 
-/// Whether a bar window wears Windows' acrylic: under a glass surface. An open panel no
-/// longer changes it: the panels are drawn in a window of their own ([`crate::panel`]),
-/// so the bar window stays the strip alone, whose rectangle DWM may frost.
-pub fn wears_glass(surface: Surface) -> bool {
-    surface.is_glass()
-}
-
-/// What to ask of DWM for a bar that wears the acrylic or not (`worn`): `Some(on)` when
-/// [`wears_glass`] wants otherwise, `None` when it already wears what it should.
+/// What to ask of DWM for the search window, which wears the acrylic or not (`worn`):
+/// `Some(on)` when `surface` wants otherwise, `None` when it already wears what it should.
 pub fn glass_change(worn: bool, surface: Surface) -> Option<bool> {
-    let wanted = wears_glass(surface);
-    (wanted != worn).then_some(wanted)
-}
-
-/// What a bar window wears behind its strip: the surface's dress ([`dress_of`]). Once
-/// Windows refused the bar the accent (`accent_refused`), the acrylic stands in for it.
-pub fn dress_wanted(surface: Surface, accent_refused: bool) -> Option<Dress> {
-    match dress_of(surface) {
-        Some(Dress::Accent) if accent_refused => Some(Dress::Acrylic),
-        dress => dress,
-    }
-}
-
-/// What to ask of Windows for a bar that wears `worn`: `Some(dress)` when
-/// [`dress_wanted`] wants another one (`Some(None)` takes it off), `None` when it already
-/// wears what it should. A bar whose accent was refused stays on the acrylic: asking
-/// again at every sync would take its glass off and put it back each time.
-pub fn dress_change(
-    worn: Option<Dress>,
-    surface: Surface,
-    accent_refused: bool,
-) -> Option<Option<Dress>> {
-    let wanted = dress_wanted(surface, accent_refused);
+    let wanted = surface.is_glass();
     (wanted != worn).then_some(wanted)
 }
 
@@ -196,79 +166,11 @@ mod tests {
     }
 
     #[test]
-    fn a_bar_wears_glass_under_a_glass_surface() {
-        assert!(!wears_glass(Surface::Opaque));
-        assert!(wears_glass(Surface::Translucent));
-    }
-
-    #[test]
-    fn a_bar_keeps_its_glass_while_a_panel_is_open() {
-        // The panels are drawn in a window of their own: nothing in a bar's dress depends
-        // on them, so a dressed bar is asked for no change, whatever opens under it.
-        for surface in [Surface::Opaque, Surface::Translucent] {
-            let worn = dress_wanted(surface, false);
-            assert_eq!(dress_change(worn, surface, false), None, "{surface:?}");
-            assert_eq!(glass_change(worn.is_some(), surface), None, "{surface:?}");
-        }
-    }
-
-    /// Runs `dress_change` over a sequence of surfaces and returns what was asked of
-    /// Windows at each step, starting bare.
-    fn changes(steps: &[Surface]) -> Vec<Option<Option<Dress>>> {
-        let mut worn = None;
-        steps
-            .iter()
-            .map(|&surface| {
-                let change = dress_change(worn, surface, false);
-                if let Some(dress) = change {
-                    worn = dress;
-                }
-                change
-            })
-            .collect()
-    }
-
-    #[test]
-    fn a_glass_bar_wears_the_accent_and_an_opaque_one_nothing() {
-        assert_eq!(
-            dress_wanted(Surface::Translucent, false),
-            Some(Dress::Accent)
-        );
-        assert_eq!(dress_wanted(Surface::Opaque, false), None);
-    }
-
-    #[test]
-    fn a_live_switch_changes_the_dress_once_per_step() {
-        use Dress::Accent;
-        use Surface::{Opaque, Translucent};
-        let steps = [Opaque, Translucent, Translucent, Opaque];
-        assert_eq!(
-            changes(&steps),
-            [None, Some(Some(Accent)), None, Some(None)]
-        );
-    }
-
-    #[test]
-    fn a_bar_whose_accent_was_refused_stays_on_the_acrylic() {
-        // Asking again at every sync would take the glass off and put it back each
-        // time: the blink this dress exists to remove.
-        assert_eq!(
-            dress_change(Some(Dress::Acrylic), Surface::Translucent, true),
-            None
-        );
-        assert_eq!(
-            dress_wanted(Surface::Translucent, true),
-            Some(Dress::Acrylic)
-        );
-        assert_eq!(dress_wanted(Surface::Opaque, true), None);
-    }
-
-    #[test]
-    fn a_bar_asks_for_the_accent_while_it_was_not_refused() {
-        assert_eq!(
-            dress_change(None, Surface::Translucent, false),
-            Some(Some(Dress::Accent))
-        );
+    fn the_glass_changes_only_when_the_surface_wants_otherwise() {
+        assert_eq!(glass_change(false, Surface::Opaque), None);
+        assert_eq!(glass_change(false, Surface::Translucent), Some(true));
+        assert_eq!(glass_change(true, Surface::Translucent), None);
+        assert_eq!(glass_change(true, Surface::Opaque), Some(false));
     }
 
     #[test]
