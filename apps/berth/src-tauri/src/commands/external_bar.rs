@@ -4,6 +4,7 @@
 use berth_core::core::Refusal;
 use berth_core::external::bar::{BadLine, BarLine};
 use berth_core::external::installable;
+use berth_core::external::wire::Origin;
 use berth_core::layout::WidgetKind;
 use serde::Deserialize;
 use serde_json::Value;
@@ -11,6 +12,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::app::{publish_snapshot_later, Shared};
 use crate::external::bar_host::{self, Given};
+use crate::external::program::Programs;
 
 fn kind_of(widget: &str) -> Result<WidgetKind, Refusal> {
     installable(widget).ok_or(Refusal::BadKind)
@@ -51,9 +53,9 @@ pub enum Why {
 impl Why {
     fn line(self) -> &'static str {
         match self {
-            Why::Threw => "its bar function failed",
-            Why::NoBar => "view.js exports no bar function",
-            Why::TooLarge => "its line is too large",
+            Why::Threw => "la fonction « bar » a échoué",
+            Why::NoBar => "« view.js » n’exporte pas « bar »",
+            Why::TooLarge => "la ligne est trop grande",
         }
     }
 }
@@ -73,6 +75,52 @@ pub async fn external_bar_bad(
 ) -> Result<(), Refusal> {
     bar_host::bad(&app, &kind_of(&widget)?, revision, attempt, why.line());
     Ok(())
+}
+
+/// The last data of the program of `widget`, `None` before any and unless the bar runs its view.
+///
+/// # Errors
+///
+/// As [`external_bar_line`].
+#[tauri::command]
+pub async fn external_bar_data(
+    app: AppHandle,
+    programs: State<'_, Programs>,
+    widget: String,
+) -> Result<Option<Value>, Refusal> {
+    let kind = kind_of(&widget)?;
+    let runs = app.state::<Shared>().lock().bar_view(&kind).is_some();
+    Ok(programs.data(&kind).filter(|_| runs))
+}
+
+/// Asks the program of `widget` for `action`, which the menu of its line offers with `payload`.
+/// The bar shows no answer: an error goes to the widget's log, without the payload.
+///
+/// # Errors
+///
+/// The French line: the action is not offered any more, or the program's own error, or that it
+/// did not answer.
+#[tauri::command]
+pub async fn external_bar_action(
+    app: AppHandle,
+    programs: State<'_, Programs>,
+    widget: String,
+    action: String,
+    payload: Value,
+) -> Result<(), String> {
+    const NOT_OFFERED: &str = "Cette action n’est plus proposée.";
+    let kind = kind_of(&widget).map_err(|_| NOT_OFFERED)?;
+    let shared = app.state::<Shared>();
+    let offered = shared.lock().offers_bar_action(&kind, &action, &payload);
+    if !offered {
+        return Err(NOT_OFFERED.into());
+    }
+    let asked = programs.action(kind.clone(), Origin::Bar, action.clone(), payload);
+    let error = asked.await.err();
+    error.map_or(Ok(()), |error| {
+        programs.note(kind, format!("barre : l’action « {action} » : {error}"));
+        Err(error)
+    })
 }
 
 /// Ends the process of the stuck view of `widget`, loaded with `revision` and `attempt`, in the

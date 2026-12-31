@@ -18,7 +18,7 @@ use berth_core::external::calls::NO_REPLY;
 use berth_core::external::life::State;
 use berth_core::external::live::LiveView;
 use berth_core::external::secret::Typed;
-use berth_core::external::wire::action_fits;
+use berth_core::external::wire::{action_fits, Origin};
 use berth_core::layout::{InstanceId, WidgetKind};
 use berth_shell::{cache_dir, widget_secrets, widgets_dir, Launch};
 use serde::Serialize;
@@ -29,7 +29,7 @@ use tokio::sync::oneshot;
 use super::left::Left;
 use super::secrets::Windows;
 use super::vault::{Told, Vault};
-use super::{folders, secrets};
+use super::{bar_host, folders, secrets};
 use crate::app::{publish_snapshot_later, Shared};
 use crate::windows;
 
@@ -293,18 +293,22 @@ pub fn delete_kept(kind: &WidgetKind) {
     folders::delete_or_log(&log_file(kind));
 }
 
-/// Gives `data` to the views of `kind`: its tiles, and its page when it is open.
+/// Gives `data` to the views of `kind`: its tiles, the one of the bar, and its page when it is open.
 fn publish_data(app: &AppHandle, kind: &WidgetKind, data: Value) {
     let programs = app.state::<Programs>();
-    let tiles: Vec<InstanceId> = {
+    let (tiles, in_bar): (Vec<InstanceId>, bool) = {
         let shared = app.state::<Shared>();
         let core = shared.lock();
         let tiles = core.settings().instances.iter();
-        tiles.filter(|t| t.kind == *kind).map(|t| t.id).collect()
+        let tiles = tiles.filter(|t| t.kind == *kind).map(|t| t.id).collect();
+        (tiles, core.bar_view(kind).is_some())
     };
     let mut labels: Vec<_> = tiles.into_iter().map(windows::tile_label).collect();
     if programs.page().as_ref() == Some(kind) {
         labels.push(windows::SETTINGS_LABEL.to_owned());
+    }
+    if in_bar {
+        labels.push(bar_host::LABEL.to_owned());
     }
     let payload = Data {
         widget: kind.as_str(),
@@ -428,7 +432,12 @@ impl Programs {
         self.tell(Msg::Retry(kind));
     }
 
-    /// Asks the program of `kind` for `name`, and waits for its reply, 10 s at most.
+    /// Adds a line of Berth's own to the log of `kind`.
+    pub fn note(&self, kind: WidgetKind, line: String) {
+        self.tell(Msg::Note(kind, line));
+    }
+
+    /// Asks the program of `kind` for `name` on behalf of `from`, and waits for its reply, 10 s at most.
     ///
     /// # Errors
     ///
@@ -436,6 +445,7 @@ impl Programs {
     pub async fn action(
         &self,
         kind: WidgetKind,
+        from: Origin,
         name: String,
         payload: Value,
     ) -> Result<Value, String> {
@@ -445,6 +455,7 @@ impl Programs {
         let (asker, answer) = oneshot::channel();
         self.tell(Msg::Action {
             kind,
+            from,
             name,
             payload,
             asker,
