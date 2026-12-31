@@ -19,7 +19,9 @@ use std::time::{Duration, Instant};
 use berth_core::renderer::tickets::{number_in, Ticket, Tickets};
 use berth_core::renderer::{Lone, Renderer, Sharing};
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry};
+use tauri::{
+    AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
+};
 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Environment;
 
 use crate::startup::Windows;
@@ -43,6 +45,9 @@ const LOOKS: u32 = 100;
 /// Set, a debug build behaves as if the hidden page never loaded: for the trials.
 const NO_HOST_VAR: &str = "BERTH_BENCH_NO_HOST";
 
+/// Set, a debug build behaves as if WebView2 no longer gave the hidden page its windows.
+const NO_OPEN_VAR: &str = "BERTH_BENCH_NO_OPEN";
+
 type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
 
 /// The hidden page and the windows it opens.
@@ -62,6 +67,11 @@ thread_local! {
     static SHARE: RefCell<Option<Share>> = const { RefCell::new(None) };
     /// The failures of the pages that have a renderer of their own, by window.
     static LONE: RefCell<HashMap<String, Lone>> = RefCell::default();
+}
+
+/// Whether a trial asks a debug build for the failure `var`.
+fn trial(var: &str) -> bool {
+    cfg!(debug_assertions) && std::env::var_os(var).is_some()
 }
 
 /// Runs `f` on the share, if there is one. Not to be nested, nor held over a call on a window.
@@ -131,6 +141,12 @@ fn host(app: &AppHandle) -> tauri::Result<ICoreWebView2Environment> {
             None => NewWindowResponse::Deny,
         })
         .build()?;
+    // Only Berth closes it: every light window would freeze with it.
+    window.on_window_event(|event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+        }
+    });
     let (tell, told) = std::sync::mpsc::channel();
     window.with_webview(move |view| {
         let _ = tell.send(Taken(view.environment()));
@@ -151,13 +167,13 @@ unsafe impl Send for Taken {}
 
 /// The hidden page is there, for the first time or again.
 fn loaded(app: &AppHandle) {
-    if cfg!(debug_assertions) && std::env::var_os(NO_HOST_VAR).is_some() {
+    if trial(NO_HOST_VAR) {
         return;
     }
     let waiting = with(|share| {
         share.ready = true;
         share.renderer.loaded(Instant::now());
-        share.tickets.waiting().to_vec()
+        share.tickets.waiting()
     });
     repair::reload_served(app);
     for ticket in waiting.unwrap_or_default() {
@@ -167,6 +183,9 @@ fn loaded(app: &AppHandle) {
 
 /// The hidden page asks for the window at `url`: the one whose ticket it carries, once.
 fn opened(app: &AppHandle, url: &Url) -> Option<WebviewWindow> {
+    if trial(NO_OPEN_VAR) {
+        return None;
+    }
     let number = number_in(url.query_pairs())?;
     let label = with(|share| share.tickets.waiting_for(number).map(|t| t.label.clone()))??;
     let window = app.get_webview_window(&label)?;
@@ -180,7 +199,7 @@ fn open(app: &AppHandle, number: u64, looks: u32) {
     let asked = with(|share| {
         let ticket = share.tickets.waiting_for(number)?.clone();
         let alone = share.renderer.sharing() == Sharing::Separate;
-        (share.ready || alone).then(|| (ticket, alone.then(|| share.root.clone())))
+        (share.ready || alone).then_some((ticket, alone))
     });
     let Some(Some((ticket, alone))) = asked else {
         // Given up, or asked again by `loaded`.
@@ -195,15 +214,25 @@ fn open(app: &AppHandle, number: u64, looks: u32) {
         }
         return;
     };
-    let done = match alone {
-        Some(root) => {
-            with(|share| share.tickets.give_up(number));
-            root.join(&ticket.path)
-                .map_err(|e| e.to_string())
-                .and_then(|url| window.navigate(url).map_err(|e| e.to_string()))
-        }
-        None => ask(app, &ticket),
+    if alone {
+        with(|share| share.tickets.give_up(number));
+        open_alone(&window, &ticket);
+        return;
+    }
+    // Counted even when it fails: the window then loads its page alone, a little later.
+    with(|share| share.tickets.asked(number));
+    if let Err(e) = ask(app, &ticket) {
+        crate::log::line(&format!("{PREFIX}: {} not asked for: {e}", ticket.label));
+    }
+}
+
+/// Has `window` load the page of `ticket` itself, without the hidden page.
+fn open_alone(window: &WebviewWindow, ticket: &Ticket) {
+    let Some(root) = with(|share| share.root.clone()) else {
+        return;
     };
+    let url = root.join(&ticket.path).map_err(|e| e.to_string());
+    let done = url.and_then(|url| window.navigate(url).map_err(|e| e.to_string()));
     if let Err(e) = done {
         crate::log::line(&format!("{PREFIX}: {} not opened: {e}", ticket.label));
     }
@@ -263,6 +292,10 @@ mod tests {
     fn no_window_is_made_elsewhere() {
         let mut folders = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
         let made = ["WebviewWindowBuilder", "::new("].concat();
+        let source = include_str!("share.rs");
+        let maker = &source[source.find("pub fn builder_apart").unwrap()..];
+        let maker = &maker[..maker.find("\n}").unwrap()];
+        assert!(maker.contains("_for_all_frames(crate::external::serve::NO_WEBRTC)"));
         let (mut here, mut elsewhere) = (0, Vec::new());
         while let Some(folder) = folders.pop() {
             for entry in std::fs::read_dir(folder).unwrap() {

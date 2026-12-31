@@ -158,6 +158,12 @@ pub fn is_quitting() -> bool {
     QUITTING.load(Ordering::SeqCst)
 }
 
+/// The session ends, and Berth with it: nothing is repaired nor started again. No exit is
+/// announced, since no Berth starts now.
+pub fn session_ends() {
+    QUITTING.store(true, Ordering::SeqCst);
+}
+
 /// Tells a Berth that starts now that this one is quitting, so that it waits for the end
 /// of this exit instead of handing its command line to it. First thing of every exit.
 pub fn announce_exit(identifier: &str) {

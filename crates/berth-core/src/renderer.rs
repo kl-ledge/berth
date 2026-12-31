@@ -47,6 +47,8 @@ pub enum Repair {
     Rebuild,
     /// The windows are made again, each with its own renderer.
     Separate,
+    /// Berth leaves, which gives the native taskbar back: no window of it holds.
+    Quit,
 }
 
 /// The close failures, oldest first.
@@ -166,14 +168,14 @@ impl Renderer {
         }
     }
 
-    /// As [`Renderer::failed`] with nothing shared: only the browser is everybody's, and one
-    /// that keeps ending is left so.
+    /// As [`Renderer::failed`] with nothing shared: only the browser is everybody's, and with
+    /// one that keeps ending there is no Berth to show.
     fn failed_apart(&mut self, whole_browser: bool, now: Instant) -> Repair {
         if !whole_browser || std::mem::replace(&mut self.browser_gone, true) {
             return Repair::Nothing;
         }
         if self.failures.add(now) {
-            Repair::Nothing
+            Repair::Quit
         } else {
             Repair::Rebuild
         }
@@ -375,7 +377,7 @@ mod tests {
         for (before, repair) in [
             (0, Repair::Rebuild),
             (1, Repair::Rebuild),
-            (2, Repair::Nothing),
+            (2, Repair::Quit),
         ] {
             let mut r = Renderer::resumed(before, now);
             r.give_up();

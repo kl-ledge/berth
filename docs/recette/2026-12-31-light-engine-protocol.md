@@ -150,5 +150,8 @@ Le 2026-12-31, même PC, vraie version, build de debug, deux écrans, 8 tuiles, 
 | Navigateur tué | 2,8 à 3,9 s, Berth redémarre |
 | Trois pannes en deux minutes | 3,1 s, une fenêtre = un moteur (14, 736 Mo) |
 | Page cachée absente | 11,6 s après le lancement, une fenêtre = un moteur |
+| Moteur tué pendant l'ouverture des fenêtres | 1,2 à 3,1 s, selon le moment ; Berth redémarre si une fenêtre s'ouvrait |
+| WebView2 refuse le partage | 12,2 s après le lancement, une fenêtre = un moteur |
+| Navigateur qui s'arrête sans fin | Berth quitte et rend la barre de Windows |
 
 Les contrôles `share-*` et `blocked-opener` de l'essai GitHub sont écrits et n'ont pas encore tourné.

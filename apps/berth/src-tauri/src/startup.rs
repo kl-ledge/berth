@@ -4,6 +4,7 @@
 //! Pure: no file, window or log access. `app::setup` acts on the decisions.
 
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use berth_core::layout::MonitorId;
 use berth_core::settings::{LoadOutcome, Settings, SettingsError};
@@ -132,18 +133,32 @@ pub enum Windows {
 }
 
 impl Windows {
-    /// The flag that says it to a new Berth, read by [`windows`].
-    pub fn to_arg(self) -> String {
+    /// The flag that says it at `now` to a new Berth, read by [`windows`].
+    pub fn to_arg(self, now: SystemTime) -> String {
+        let at = seconds(now);
         match self {
-            Self::Shared { failures } => format!("{WINDOWS_ARG}{failures}"),
-            Self::Separate { failures } => format!("{WINDOWS_ARG}apart-{failures}"),
+            Self::Shared { failures } => format!("{WINDOWS_ARG}{failures}@{at}"),
+            Self::Separate { failures } => format!("{WINDOWS_ARG}apart-{failures}@{at}"),
         }
     }
 }
 
-/// How the command line asks for the windows; shared when it says nothing it can read.
-pub fn windows(args: &[String]) -> Windows {
-    let asked = args.iter().find_map(|arg| arg.strip_prefix(WINDOWS_ARG));
+/// How long the flag holds: an update starts the new version with the same command line, hours
+/// later maybe.
+const WINDOWS_ARG_HOLDS: u64 = 60;
+
+fn seconds(time: SystemTime) -> u64 {
+    time.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// How the command line asks for the windows at `now`; shared when it says nothing it can
+/// read, or said it to an earlier Berth.
+pub fn windows(args: &[String], now: SystemTime) -> Windows {
+    let asked = args.iter().find_map(|arg| {
+        let (asked, at) = arg.strip_prefix(WINDOWS_ARG)?.split_once('@')?;
+        let age = seconds(now).checked_sub(at.parse().ok()?)?;
+        (age < WINDOWS_ARG_HOLDS).then_some(asked)
+    });
     // A few at most: more would be a flag written by hand.
     let count = |n: &str| n.parse().unwrap_or(0).min(9);
     match asked.map(|asked| (asked, asked.strip_prefix("apart-"))) {
@@ -163,6 +178,7 @@ pub fn settings_at_start(tiles: usize) -> Option<SettingsPage> {
 mod tests {
     use std::io;
     use std::path::PathBuf;
+    use std::time::Duration;
 
     use berth_core::layout::MonitorId;
     use berth_core::settings::{LoadOutcome, Settings, SettingsError};
@@ -203,10 +219,23 @@ mod tests {
             Windows::Shared { failures: 2 },
             Windows::Separate { failures: 1 },
         ] {
-            assert_eq!(windows(&args(&["berth.exe", &asked.to_arg()])), asked);
+            let now = SystemTime::now();
+            let line = args(&["berth.exe", &asked.to_arg(now)]);
+            assert_eq!(windows(&line, now + Duration::from_secs(5)), asked);
+            // An update starts the new version with the command line of the old one.
+            let later = now + Duration::from_secs(3600);
+            assert_eq!(windows(&line, later), Windows::Shared { failures: 0 });
         }
-        for line in [&["berth.exe"][..], &["berth.exe", "--windows=x"]] {
-            assert_eq!(windows(&args(line)), Windows::Shared { failures: 0 });
+        for line in [
+            &["berth.exe"][..],
+            &["berth.exe", "--windows=x"],
+            &["berth.exe", "--windows=apart-0"],
+            &["berth.exe", "--windows=apart-0@x"],
+        ] {
+            assert_eq!(
+                windows(&args(line), SystemTime::now()),
+                Windows::Shared { failures: 0 }
+            );
         }
     }
 

@@ -191,5 +191,5 @@ function Controls {
   foreach ($r in $results) { Note "control $($r.name): $($r.outcome)" }
   foreach ($name in $network + 'navigate') { $n = @($reached | Where-Object { $_ -eq "/control/$name" }).Count; Check "control-$name" ($n -ge 1) "the server saw it $n times" }
   $stun = @($reached | Where-Object { $_ -like '/stun*' }); Check 'control-webrtc' ($stun.Count -ge 1) "$($stun.Count) STUN requests"
-  foreach ($name in 'parent', 'settings', 'tauri', 'base') { $r = $results | Where-Object name -eq $name; Check "control-$name" ($r.outcome -eq 'through') $r.outcome }
+  foreach ($name in 'parent', 'opener', 'settings', 'tauri', 'base') { $r = $results | Where-Object name -eq $name; Check "control-$name" ($r.outcome -eq 'through') $r.outcome }
 }

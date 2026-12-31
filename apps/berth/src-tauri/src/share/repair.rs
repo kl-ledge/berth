@@ -5,14 +5,15 @@
 //! Berth starts again, which is how it knows to make them all, and tells the new one how many
 //! failures there were.
 
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use berth_core::renderer::{Repair, Sharing};
 use berth_shell::Gone;
 use tauri::plugin::TauriPlugin;
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, Webview, Wry};
 
-use super::{open, with, HOST, LONE, PREFIX};
+use super::{open, open_alone, with, HOST, LONE, PREFIX};
 use crate::lifecycle::is_quitting;
 use crate::startup::Windows;
 use crate::windows::{after, later};
@@ -32,6 +33,12 @@ pub fn plugin() -> TauriPlugin<Wry> {
                 crate::log::line(&format!("{PREFIX}: {label}: {e}"));
             }
         })
+        .on_page_load(|view, load| {
+            // An empty window says it too, before its page.
+            if load.event() == PageLoadEvent::Finished && load.url().scheme() != "about" {
+                with(|share| share.tickets.arrived(view.label()));
+            }
+        })
         .build()
 }
 
@@ -45,9 +52,11 @@ fn follow(view: &Webview) -> tauri::Result<()> {
         }
         let named = label.clone();
         let gone = move |gone| {
-            // Not in WebView2's own call.
+            // Not in WebView2's own call: `later` alone runs at once on this thread.
             let label = label.clone();
-            later(&app, PREFIX, move |app| ended(app, &label, gone));
+            after(&app, PREFIX, Duration::ZERO, move |app| {
+                ended(app, &label, gone)
+            });
         };
         if let Err(e) = berth_shell::on_page_gone(&controller, gone) {
             crate::log::line(&format!("{PREFIX}: {named}: its end will not be seen: {e}"));
@@ -96,12 +105,15 @@ fn lone(app: &AppHandle, label: &str) {
 fn apply(app: &AppHandle, repair: Repair) {
     match repair {
         Repair::Nothing => {}
+        // A window that was opening is of no more use, and only a new start makes them all again.
+        Repair::Reload if with(|share| share.tickets.any_opening()) == Some(true) => again(app),
         Repair::Reload => {
             with(|share| share.ready = false);
             after(app, PREFIX, SETTLE, bring_back);
         }
         Repair::Rebuild => again(app),
         Repair::Separate => separate(app),
+        Repair::Quit => crate::lifecycle::exit(app),
     }
 }
 
@@ -138,6 +150,39 @@ pub(super) fn reload_served(app: &AppHandle) {
     crate::log::line(&format!("{PREFIX}: {} brought back", served.len()));
 }
 
+/// The windows that the hidden page did not ask for in time load their page alone; when no page
+/// ever came, WebView2 no longer shares, and neither does Berth. One that it was given and that
+/// stays empty is a failure.
+fn hurry(app: &AppHandle) {
+    let windows = app.webview_windows();
+    let late = with(|share| {
+        let late = share.tickets.beat(|label| windows.contains_key(label));
+        let any = late.opening || !late.waiting.is_empty();
+        let repair = if any && !share.tickets.any_served() {
+            share.renderer.give_up();
+            Repair::Separate
+        } else if late.opening {
+            share.renderer.failed(true, Instant::now())
+        } else {
+            Repair::Nothing
+        };
+        (late, repair)
+    });
+    let Some((late, repair)) = late else {
+        return;
+    };
+    for ticket in &late.waiting {
+        crate::log::line(&format!("{PREFIX}: {} loads its page alone", ticket.label));
+        if let Some(window) = windows.get(&ticket.label) {
+            open_alone(window, ticket);
+        }
+    }
+    if repair != Repair::Nothing {
+        crate::log::line(&format!("{PREFIX}: pages did not come, {repair:?}"));
+        apply(app, repair);
+    }
+}
+
 fn reload(app: &AppHandle, label: &str) {
     let done = app.get_webview_window(label).map(|window| window.reload());
     if let Some(Err(e)) = done {
@@ -148,13 +193,15 @@ fn reload(app: &AppHandle, label: &str) {
 /// Each window gets its own renderer: at once when none has a page yet, else by starting again,
 /// since pages that shared a renderer keep sharing it.
 fn separate(app: &AppHandle) {
-    let waiting =
-        with(|share| (!share.tickets.any_served()).then(|| share.tickets.waiting().to_vec()));
+    let waiting = with(|share| {
+        let tickets = &share.tickets;
+        (!tickets.any_served() && !tickets.any_opening()).then(|| tickets.waiting())
+    });
     let Some(Some(waiting)) = waiting else {
         again(app);
         return;
     };
-    crate::log::line(&format!("{PREFIX}: no hidden page, a renderer each"));
+    crate::log::line(&format!("{PREFIX}: nothing shared, a renderer each"));
     for ticket in waiting {
         open(app, ticket.number, 0);
     }
@@ -165,6 +212,11 @@ fn separate(app: &AppHandle) {
 
 /// Starts Berth again, as sharing or not as the failures say.
 fn again(app: &AppHandle) {
+    // The browser may end before Windows tells Berth that the session does.
+    if berth_shell::session_is_ending() {
+        crate::log::line(&format!("{PREFIX}: the session ends, nothing repaired"));
+        return;
+    }
     let windows = with(|share| {
         let failures = share.renderer.failures();
         match share.renderer.sharing() {
@@ -176,7 +228,7 @@ fn again(app: &AppHandle) {
     });
     if let Some(windows) = windows {
         crate::log::line(&format!("{PREFIX}: Berth starts again, {windows:?}"));
-        crate::lifecycle::start_again(app, &windows.to_arg());
+        crate::lifecycle::start_again(app, &windows.to_arg(SystemTime::now()));
     }
 }
 
@@ -218,7 +270,10 @@ fn beat(app: &AppHandle) -> bool {
         return false;
     };
     match repair {
-        Repair::Nothing if ready => question(app),
+        Repair::Nothing if ready => {
+            question(app);
+            hurry(app);
+        }
         Repair::Nothing => {}
         Repair::Reload => {
             crate::log::line(&format!("{PREFIX}: the shared page no longer answers"));

@@ -218,6 +218,7 @@ pub fn stop(app: &AppHandle) {
 /// with the keyboard hook of Win+← → (a hook ends with the process anyway).
 /// Windows may end the process as soon as this returns, so it finishes everything.
 pub fn session_ending(app: &AppHandle) {
+    lifecycle::session_ends();
     begin_stop();
     windows::later(app, "taskbar", |_| placement::stop());
     finish(Vec::new());

@@ -268,7 +268,7 @@ pub use program::{find_on_path, is_elevated, powershell, Pipes, Program};
 #[cfg(windows)]
 pub use running::running_window_for;
 #[cfg(windows)]
-pub use session::{recycle_bin_is_empty, run_session_action, SessionAction};
+pub use session::{recycle_bin_is_empty, run_session_action, session_is_ending, SessionAction};
 #[cfg(windows)]
 pub use shell_icon::{target_icon_png, DOCK_ICON_PX};
 #[cfg(windows)]

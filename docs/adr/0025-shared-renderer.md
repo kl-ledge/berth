@@ -14,8 +14,11 @@ Each window of Berth had its own renderer process: 14 of them for eight tiles on
 - One failure now takes every light window. `berth_core::renderer` decides the repair:
   - the renderer ended: the hidden page, then the others, are loaded again in their windows, which stay in place;
   - the hidden page has not answered for ten seconds: its process is ended first, then the same;
-  - the browser ended: Berth starts again, and tells the new one how many failures there were (`--windows=N`);
-  - three failures within two minutes: Berth starts again with a renderer per window (`--windows=apart-0`), until its next start;
+  - the browser ended: Berth starts again, and tells the new one how many failures there were (`--windows=N@<time>`, which holds a minute);
+  - three failures within two minutes: Berth starts again with a renderer per window (`--windows=apart-0@<time>`), until its next start;
+  - a browser that ends a third time even so: Berth quits, which gives the Windows taskbar back;
+  - the renderer ended while a window was opening: WebView2 loses that window's scripts, so Berth starts again;
+  - a window's page that has not come ten seconds after it was asked for: that window loads it alone, and when none ever came, all of them do;
   - no hidden page ten seconds after the start: each window loads its page alone, without starting again.
 - A page with its own renderer that ends is loaded again, twice at most within two minutes. Edge's error page is off everywhere.
 
@@ -23,4 +26,5 @@ Each window of Berth had its own renderer process: 14 of them for eight tiles on
 
 - A window must be made on the main thread, and its page starts to load a moment after `build()` returns: Tauri does not know the window yet when the hidden page would ask for it.
 - A script that never ends in one of Berth's own pages stops them all, up to ten seconds and the repair. An installed widget's frame has a process of its own and cannot do that.
+- When Berth starts again, what was being typed in the settings is lost. A renderer that ends alone does not touch them.
 - Pages that shared a renderer keep sharing it, even once its process ended. That is why ending the sharing takes a new start.
