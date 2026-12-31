@@ -10,12 +10,12 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use berth_core::layout::{InstanceId, Placed, Rect};
+use berth_core::layout::{Instance, InstanceId, Placed, Rect};
 use berth_core::motion::MotionLevel;
 use berth_shell::WindowHandle;
 
 use crate::surface;
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow};
 
 pub(crate) mod birth;
 pub(crate) mod glide;
@@ -86,7 +86,7 @@ pub fn sync(app: &AppHandle, placed: &[Placed], desktop_in_front: bool) {
             }
             None => {
                 let born = birth::born(motion.take_birth(id), level, to);
-                match create_tile(app, id, to, born, desktop_in_front) {
+                match create_tile(app, &p.instance, to, born, desktop_in_front) {
                     Ok(handle) => tiles.put(id, handle, to),
                     Err(e) => crate::log::line(&format!("tile {}: {e}", id.0)),
                 }
@@ -112,15 +112,19 @@ pub(crate) fn place(window: WindowHandle, rect: (i32, i32, i32, i32)) {
 /// stays hidden on its start rectangle until its view is drawn ([`birth::wait`]).
 fn create_tile(
     app: &AppHandle,
-    id: InstanceId,
+    tile: &Instance,
     rect: Rect,
     born: Born,
     desktop_in_front: bool,
 ) -> tauri::Result<WindowHandle> {
+    let id = tile.id;
     let url = WebviewUrl::App(birth::tile_url(id, &born, surface::bench_theme()).into());
-    let window = WebviewWindowBuilder::new(app, tile_label(id), url)
-        .general_autofill_enabled(false)
-        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
+    let builder = if berth_core::external::installable(tile.kind.as_str()).is_some() {
+        crate::share::builder_apart(app, tile_label(id), url)
+    } else {
+        crate::share::builder(app, tile_label(id), url)
+    };
+    let window = builder
         .title("Berth")
         .transparent(true)
         .decorations(false)

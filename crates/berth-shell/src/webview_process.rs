@@ -14,7 +14,7 @@ use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::thread;
 
-use berth_core::external::frames::{is_the_one_listed, only_of, some_in};
+use berth_core::external::frames::{is_the_one_listed, only_of, runs, some_in};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2Controller, ICoreWebView2Environment13, ICoreWebView2FrameInfo,
     ICoreWebView2FrameInfo2, ICoreWebView2ProcessExtendedInfo,
@@ -68,6 +68,34 @@ pub fn stop_frame_process(
     done: impl FnOnce(io::Result<Stopped>) + Send + 'static,
 ) -> io::Result<()> {
     let origin = origin.to_owned();
+    stop(
+        controller,
+        move |page, frames| only_of(&origin, frames) && some_in(page, frames),
+        done,
+    )
+}
+
+/// Ends the renderer process that runs the page of `controller`, with every page and frame it
+/// shares it with, then calls `done` as [`stop_frame_process`] does, which says when to call it.
+/// For a page that no longer answers: nothing else unblocks it.
+///
+/// # Errors
+///
+/// As [`stop_frame_process`].
+pub fn stop_page_process(
+    controller: &ICoreWebView2Controller,
+    done: impl FnOnce(io::Result<Stopped>) + Send + 'static,
+) -> io::Result<()> {
+    stop(controller, runs, done)
+}
+
+/// Ends the renderers that `takes` accepts, given the address of the page of `controller` and
+/// their frames.
+fn stop(
+    controller: &ICoreWebView2Controller,
+    takes: impl Fn(&str, &[Vec<String>]) -> bool + 'static,
+    done: impl FnOnce(io::Result<Stopped>) + Send + 'static,
+) -> io::Result<()> {
     // SAFETY: COM calls on a live controller that the caller holds, on its thread.
     let (view, page) = unsafe {
         let view: ICoreWebView2_2 = controller.CoreWebView2()?.cast()?;
@@ -79,7 +107,9 @@ pub fn stop_frame_process(
     let answered = GetProcessExtendedInfosCompletedHandler::create(Box::new(
         move |asked: windows::core::Result<()>, processes| {
             let chosen = asked.and_then(|()| {
-                processes.map_or(Ok(Vec::new()), |all| renderers_of(&all, &origin, &page))
+                processes.map_or(Ok(Vec::new()), |all| {
+                    renderers_of(&all, |frames| takes(&page, frames))
+                })
             });
             match chosen {
                 Ok(pids) if !pids.is_empty() => {
@@ -107,12 +137,10 @@ pub fn stop_frame_process(
     Ok(())
 }
 
-/// The ids of the renderers of `processes` that run frames of `origin` and nothing else, one of
-/// them at least in the page at `page`.
+/// The ids of the renderers of `processes` whose frames `takes` accepts.
 fn renderers_of(
     processes: &ICoreWebView2ProcessExtendedInfoCollection,
-    origin: &str,
-    page: &str,
+    takes: impl Fn(&[Vec<String>]) -> bool,
 ) -> windows::core::Result<Vec<u32>> {
     let mut count = 0;
     // SAFETY: a COM call on a live object, with a valid out-pointer.
@@ -123,7 +151,7 @@ fn renderers_of(
         let process = unsafe { processes.GetValueAtIndex(index)? };
         // One that cannot be read may host anything: it is left alone.
         if let Ok(Some((pid, frames))) = renderer(&process) {
-            if only_of(origin, &frames) && some_in(page, &frames) {
+            if takes(&frames) {
                 found.push(pid);
             }
         }

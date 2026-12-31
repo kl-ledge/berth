@@ -16,7 +16,7 @@
 use berth_core::search::panel_rect;
 use berth_core::settings::Surface;
 use berth_shell::Corners;
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WindowEvent};
 
 use super::SearchState;
 use crate::app::monitor_info;
@@ -50,9 +50,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         surface::theme_query(surface::bench_theme())
     );
     let url = WebviewUrl::App(url.into());
-    let window = WebviewWindowBuilder::new(app, SEARCH_LABEL, url)
-        .general_autofill_enabled(false)
-        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
+    let window = crate::share::builder(app, SEARCH_LABEL, url)
         .title("Berth")
         .transparent(true)
         .decorations(false)

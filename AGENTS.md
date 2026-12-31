@@ -103,7 +103,7 @@ These boundaries are already how the code is split. Do not blur them.
 
 Layout belongs to `berth-core::layout`, not to a widget: per-monitor grid, module 142×150, gutter 14, sizes in whole cells, columns then rows, 1 to 8 each (`"2x1"`; the old names `small`, `wide`, `large` are still read), scale 75–150 %. The core alone decides which sizes a widget allows (`layout::Allowed`), which one a tile is shown at and what the pill, the menu and the corner handle may give; the handle never moves a tile (ADR 0010, 0018). Drag snaps. No overlap. A global lock blocks moves, resizes, and removals; adding a widget still works. A monitor is a stable id; if it disappears, its widgets park on the primary and return when it does. Transparency is a percent per part, or one for all (`Settings::transparency`; intents `set_transparency`, `set_transparency_mode`). The bar, the tiles and the dock never have Windows' blur behind them: their views draw the card, tiles always keep the shadow margin (`layout::window_margin`), and a part at 100 is bare (ADR 0024). Popups and Berth's windows wear `Settings::surface` (their value at 0 opaque, above it `translucent`).
 
-Each placed widget is its own window (`tile-<id>`). The menu and the settings window are reused, not recreated per click. See `apps/berth/README.md`.
+Each placed widget is its own window (`tile-<id>`). Every window is made by `share::builder`, which gives the light ones one renderer, or `share::builder_apart` for the settings, the gallery, « Quoi de neuf » and every page that frames an installed widget (ADR 0025); never call `WebviewWindowBuilder::new` elsewhere. The menu and the settings window are reused, not recreated per click. See `apps/berth/README.md`.
 
 ## Code style
 

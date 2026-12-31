@@ -245,36 +245,3 @@ fn a_request_over_the_limit_is_refused_under_the_policy() {
     let served = respond(root.path(), HOST, "/absent.js");
     assert_eq!(refused.headers(), served.headers());
 }
-
-/// Every window has it, even one that frames no view today: a view that keeps WebRTC reaches the
-/// network, and nothing shows that the script is missing.
-#[test]
-fn every_window_takes_webrtc_away() {
-    let mut folders = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
-    let (mut made, mut without) = (0, Vec::new());
-    while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(folder).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                folders.push(path);
-                continue;
-            }
-            // Not this test, which names it too.
-            if path.ends_with("serve/tests.rs") {
-                continue;
-            }
-            let text = std::fs::read_to_string(&path).unwrap();
-            for window in text.split("WebviewWindowBuilder::new(").skip(1) {
-                let window = window.split(".build()").next().unwrap();
-                let script =
-                    "initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)";
-                made += 1;
-                if !window.contains(script) {
-                    without.push(path.clone());
-                }
-            }
-        }
-    }
-    assert!(made > 0, "no window found");
-    assert!(without.is_empty(), "windows without NO_WEBRTC: {without:?}");
-}

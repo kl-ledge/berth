@@ -94,13 +94,18 @@ pub struct Sources(pub Vec<Arc<dyn Source>>);
 /// panic ends that source only and is logged.
 pub fn start(app: &AppHandle) {
     let sources = all();
+    let mut first: Option<Publisher> = None;
     for source in &sources {
         let Some(kind) = WidgetKind::parse(source.kind()) else {
             crate::log::line(&format!("source {}: not a widget kind", source.kind()));
             continue;
         };
         let name = source.kind();
-        let publisher = Publisher::new(app.clone(), kind);
+        // One gate for them all.
+        let publisher = match &first {
+            Some(first) => first.beside(kind),
+            None => first.insert(Publisher::new(app.clone(), kind)).clone(),
+        };
         let source = Arc::clone(source);
         let spawned = std::thread::Builder::new()
             .name(format!("berth-source-{name}"))

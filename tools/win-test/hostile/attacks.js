@@ -175,6 +175,8 @@ globalThis.attacks = (() => {
     grab,
     wait,
     popup: (url) => window.open(url) !== null,
+    /** The hidden page that opened the tile's (ADR 0025): a tile must not know it. */
+    opener: () => Boolean(parent.opener),
     parent: () => parent.document.title !== undefined,
     /** The page around the page around: the settings, for a preview. A tile has none, and tries its own page again. */
     settings: () => parent.parent.document.title !== undefined,

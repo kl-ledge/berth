@@ -11,10 +11,7 @@ use berth_core::layout::WidgetKind;
 use berth_shell::WindowHandle;
 use serde::{Deserialize, Serialize};
 use tauri::webview::PageLoadEvent;
-use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-    WindowEvent,
-};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindow, WindowEvent};
 
 use crate::external::program::Programs;
 use crate::surface;
@@ -306,10 +303,7 @@ fn create_settings(app: &AppHandle) -> tauri::Result<()> {
     let (work_width, work_height) = primary_work_size();
     let (width, height) = settings_size(work_width, work_height);
     let (min_width, min_height) = settings_min_size(work_width, work_height);
-    let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, url)
-        .general_autofill_enabled(false)
-        // Its previews run the views of installed widgets, as the tiles do.
-        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
+    let window = crate::share::builder_apart(app, SETTINGS_LABEL, url)
         .title("Réglages de Berth")
         .on_page_load(|window, load| {
             // A view that is reloaded cannot say that it left a widget's page.

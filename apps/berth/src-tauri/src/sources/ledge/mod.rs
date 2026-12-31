@@ -331,10 +331,7 @@ impl Source for LedgeSource {
     /// Reads the daemon for both kinds: `publisher` is `ledge`'s, and the run makes the one
     /// of `ledge-missions`, whose [`MissionsSource`] only handles the actions.
     fn run(self: Arc<Self>, publisher: Publisher) {
-        let board = Publisher::new(
-            publisher.app().clone(),
-            WidgetKind::from_static(MISSIONS_KIND),
-        );
+        let board = publisher.beside(WidgetKind::from_static(MISSIONS_KIND));
         let wanted = || publisher.wanted() || board.wanted();
         loop {
             while !wanted() {

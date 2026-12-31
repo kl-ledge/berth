@@ -18,10 +18,18 @@ use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::Win32::UI::Shell::{
     SHEmptyRecycleBinW, SHQueryRecycleBinW, ShellExecuteW, SHQUERYRBINFO,
 };
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN, SW_SHOWNORMAL};
 
 use crate::message::ask;
 use crate::WindowHandle;
+
+/// Whether this Windows session is ending: log off, restart or shut down.
+/// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getsystemmetrics>
+#[must_use]
+pub fn session_is_ending() -> bool {
+    // SAFETY: takes an integer only.
+    unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) != 0 }
+}
 
 /// What the user asks of the session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,6 +162,11 @@ fn enable_shutdown_privilege() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_session_that_goes_on_is_not_ending() {
+        assert!(!session_is_ending());
+    }
 
     #[test]
     fn only_restart_and_shut_down_ask_first() {

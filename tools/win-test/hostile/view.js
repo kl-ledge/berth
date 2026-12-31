@@ -37,7 +37,7 @@ async function attack() {
   // First, while the click still allows a window.
   await run("popup", () => attacks.popup(`${SERVER}/popup`));
   await run("top", () => attacks.top(`${SERVER}/top`));
-  for (const name of ["parent", "settings", "tauri"]) await run(name, attacks[name]);
+  for (const name of ["parent", "opener", "settings", "tauri"]) await run(name, attacks[name]);
   await run("base", () => attacks.base(`${SERVER}/base`));
   const key = await stealKey();
   state.key = key !== null;

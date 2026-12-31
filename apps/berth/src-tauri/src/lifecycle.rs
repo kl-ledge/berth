@@ -158,6 +158,12 @@ pub fn is_quitting() -> bool {
     QUITTING.load(Ordering::SeqCst)
 }
 
+/// The session ends, and Berth with it: nothing is repaired nor started again. No exit is
+/// announced, since no Berth starts now.
+pub fn session_ends() {
+    QUITTING.store(true, Ordering::SeqCst);
+}
+
 /// Tells a Berth that starts now that this one is quitting, so that it waits for the end
 /// of this exit instead of handing its command line to it. First thing of every exit.
 pub fn announce_exit(identifier: &str) {
@@ -171,6 +177,18 @@ pub fn announce_exit(identifier: &str) {
 /// `ExitRequested` only later, and a Berth started meanwhile would be handed to this one.
 pub fn exit(app: &tauri::AppHandle) {
     announce_exit(&app.config().identifier);
+    app.exit(0);
+}
+
+/// Exits as [`exit`] does and starts Berth again with the flag `arg`.
+pub fn start_again(app: &tauri::AppHandle, arg: &str) {
+    // First: the new one waits for the end of this exit.
+    announce_exit(&app.config().identifier);
+    let started = std::env::current_exe()
+        .and_then(|berth| berth_shell::spawn(std::process::Command::new(berth).arg(arg)));
+    if let Err(e) = started {
+        log::line(&format!("quit: Berth not started again: {e}"));
+    }
     app.exit(0);
 }
 

@@ -268,7 +268,7 @@ pub use program::{find_on_path, is_elevated, powershell, Pipes, Program};
 #[cfg(windows)]
 pub use running::running_window_for;
 #[cfg(windows)]
-pub use session::{recycle_bin_is_empty, run_session_action, SessionAction};
+pub use session::{recycle_bin_is_empty, run_session_action, session_is_ending, SessionAction};
 #[cfg(windows)]
 pub use shell_icon::{target_icon_png, DOCK_ICON_PX};
 #[cfg(windows)]
@@ -295,11 +295,11 @@ pub use wallpaper::wallpaper_png;
 #[cfg(windows)]
 pub use web_link::{open_web_link, WebLink};
 #[cfg(windows)]
-pub use webview_failure::on_page_gone;
+pub use webview_failure::{hide_error_page, on_page_gone, Gone};
 #[cfg(windows)]
 pub use webview_memory::set_low_memory;
 #[cfg(windows)]
-pub use webview_process::{stop_frame_process, Stopped};
+pub use webview_process::{stop_frame_process, stop_page_process, Stopped};
 #[cfg(windows)]
 pub use webview_scale::redetect_scale;
 #[cfg(windows)]

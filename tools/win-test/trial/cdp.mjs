@@ -99,7 +99,9 @@ async function controls(pattern) {
   // The attacks on the page around: from a frame of Berth's page, without a sandbox.
   await evaluate(`globalThis.inner = document.body.appendChild(document.createElement("iframe")).contentWindow;
     new inner.Function(${JSON.stringify(ATTACKS)})(); 0`);
-  for (const name of ["parent", "settings", "tauri"]) results.push(await attempt(name, `inner.attacks.${name}()`));
+  // Berth's pages forget who opened them: here, one that did not.
+  await evaluate("globalThis.opener = globalThis; 0");
+  for (const name of ["parent", "opener", "settings", "tauri"]) results.push(await attempt(name, `inner.attacks.${name}()`));
   await evaluate(`inner.attacks.navigate("${SERVER}/navigate"); attacks.wait(1500)`);
   await evaluate(`globalThis.inner = document.body.appendChild(document.createElement("iframe")).contentWindow;
     new inner.Function(${JSON.stringify(ATTACKS)})(); 0`);

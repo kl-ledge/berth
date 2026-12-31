@@ -149,6 +149,12 @@ pub fn setup(app: &mut App) {
             return;
         }
     };
+    // Before any other window: it opens their pages.
+    let args: Vec<String> = std::env::args().collect();
+    crate::share::start(
+        app.handle(),
+        crate::startup::windows(&args, std::time::SystemTime::now()),
+    );
     let guarded = lifecycle::arm_guard();
     taskbar::start(guarded);
     let snapping_off = placement::arranging::take_over(guarded);

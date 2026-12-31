@@ -4,7 +4,7 @@
 
 use berth_core::layout::MonitorId;
 use berth_shell::WindowHandle;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WindowEvent};
 
 use crate::windows::native_handle;
 
@@ -38,9 +38,7 @@ pub fn create(app: &AppHandle, label: &str, monitor: &MonitorId) -> tauri::Resul
         query_value(&monitor.0),
         crate::surface::theme_query(crate::surface::bench_theme())
     );
-    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
-        .general_autofill_enabled(false)
-        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
+    let window = crate::share::builder(app, label, WebviewUrl::App(url.into()))
         .title("Berth")
         .owner(&owner)?
         .transparent(true)
@@ -74,13 +72,11 @@ pub(crate) fn owner(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     if let Some(owner) = app.get_webview_window(OWNER_LABEL) {
         return Ok(owner);
     }
-    let owner = WebviewWindowBuilder::new(
+    let owner = crate::share::builder(
         app,
         OWNER_LABEL,
         WebviewUrl::App("index.html?view=none".into()),
     )
-    .general_autofill_enabled(false)
-    .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
     .title("Berth")
     .decorations(false)
     .skip_taskbar(true)

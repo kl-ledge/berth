@@ -3,7 +3,7 @@
 //! Only builds the window; what it shows, where and when is [`super`]'s job.
 
 use berth_shell::WindowHandle;
-use tauri::{AppHandle, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, WebviewUrl, WindowEvent};
 
 use crate::windows::native_handle;
 
@@ -26,9 +26,7 @@ pub const LABEL: &str = "status-tip";
 pub fn create(app: &AppHandle) -> tauri::Result<WindowHandle> {
     let owner = crate::bar::owner(app)?;
     let url = url(crate::surface::bench_theme());
-    let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(url.into()))
-        .general_autofill_enabled(false)
-        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
+    let window = crate::share::builder(app, LABEL, WebviewUrl::App(url.into()))
         .title("Berth")
         .owner(&owner)?
         .transparent(true)
