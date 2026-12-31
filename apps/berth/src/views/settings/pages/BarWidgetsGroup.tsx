@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { intents } from "../../../lib/ipc";
 import { barManifestsIn } from "../../../lib/manifests";
 import type { Snapshot } from "../../../lib/snapshot";
@@ -12,11 +13,13 @@ const update = (kinds: string[]) => send("set_bar_widgets", intents.setBarWidget
 /**
  * The bar's widgets on the Top bar page: one row per widget that has a bar view, with a
  * switch that puts it in the middle of the bar. The widgets in the bar come first, in
- * their bar order; the order itself is changed in the bar, as the caption says.
+ * their bar order; the order itself is changed in the bar, as the caption says. Another caption
+ * tells what the installed ones cost, as measured: each has a process of its own.
  * @param props - `snapshot`, which lists the installed widgets and those in the bar.
  * @returns The group of rows.
  */
 export function BarWidgetsGroup({ snapshot }: { snapshot: Snapshot }) {
+  const cost = useId();
   const chosen = snapshot.settings.barWidgets;
   const manifests = barManifestsIn(snapshot);
   const rows = rowsOf(
@@ -24,9 +27,10 @@ export function BarWidgetsGroup({ snapshot }: { snapshot: Snapshot }) {
     manifests.map((manifest) => manifest.kind),
   );
   const shown = chosen.filter((kind) => rows.includes(kind));
+  const costs = manifests.some(({ kind }) => snapshot.external.some(({ id }) => id === kind));
   return (
     <>
-      <Group>
+      <Group label="Widgets de la barre" describedBy={costs ? cost : undefined}>
         {rows.map((kind) => {
           const manifest = manifests.find((m) => m.kind === kind);
           if (!manifest) return null;
@@ -44,6 +48,11 @@ export function BarWidgetsGroup({ snapshot }: { snapshot: Snapshot }) {
         })}
       </Group>
       <p className="berth-caption">L'ordre se change dans la barre : clic sur un widget, puis Modifier la barre…</p>
+      {costs && (
+        <p id={cost} className="berth-caption">
+          Chaque widget importé dans la barre prend environ 30 Mo de mémoire, et le premier environ 50 Mo.
+        </p>
+      )}
     </>
   );
 }

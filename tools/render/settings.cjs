@@ -153,6 +153,7 @@ const SHOTS = [
     transparency: { mode: "separate", topbar: 20, widgets: 100, dock: 40, windows: 100 },
   },
   { name: "topbar", page: "topbar" },
+  { name: "topbar-installed", page: "topbar", external: [IN_BAR], bottom: true },
   { name: "dock", page: "dock" },
   { name: "dock-apps-all", page: "dock", dock: { dockScreens: "all", dockApps: "all" } },
   { name: "dock-apps-screen", page: "dock", dock: { dockScreens: "all", dockApps: "screen" } },

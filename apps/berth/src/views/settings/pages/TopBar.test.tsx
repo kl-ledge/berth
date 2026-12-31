@@ -80,3 +80,16 @@ test("the installed widgets with a line come after Berth's, those in error do no
   fireEvent.click(switchOf("Compte à rebours"));
   expect(callsTo("set_bar_widgets")).toEqual([{ kinds: ["music", snapshot.external[1]!.id] }]);
 });
+
+test("the memory an installed widget takes is told with the list, only when one can go in the bar", () => {
+  const cost = "Chaque widget importé dans la barre prend environ 30 Mo de mémoire, et le premier environ 50 Mo.";
+  const list = () => screen.getByRole("group", { name: "Widgets de la barre" });
+  const told = () => document.getElementById(list().getAttribute("aria-describedby") ?? "")?.textContent;
+  render(<TopBar snapshot={snapshot} />);
+  expect(told()).toBe(cost);
+  expect(list().contains(switchOf("Compte à rebours"))).toBe(true);
+  cleanup();
+  render(<TopBar snapshot={{ ...snapshot, external: snapshot.external.map((widget) => ({ ...widget, bar: null })) }} />);
+  expect(told()).toBeUndefined();
+  expect(screen.queryByText(cost)).toBeNull();
+});
