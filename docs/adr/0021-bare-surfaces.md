@@ -1,6 +1,6 @@
 # 0021: bare surfaces
 
-Status: accepted (2026-12-28).
+Status: replaced on 2026-12-31 by [0024](0024-transparency-per-part.md): « Sans fond » is a part's transparency at 100, and follows the theme.
 
 ## Context
 
