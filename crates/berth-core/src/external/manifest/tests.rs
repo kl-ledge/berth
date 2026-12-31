@@ -410,6 +410,7 @@ fn the_bar_needs_format_5_and_a_hint() {
     for bad in [
         json!({ "hint": "é".repeat(41) }),
         json!({ "hint": " " }),
+        json!({ "hint": "Les\u{202e}jours" }),
         json!({ "hint": 1 }),
         json!({}),
         json!("Les jours"),

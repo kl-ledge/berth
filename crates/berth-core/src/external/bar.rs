@@ -1,10 +1,13 @@
 //! The line a widget gives the top bar: what its view returned, checked. It is data that
 //! Berth draws, never HTML.
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::manifest::is_svg_path;
+use super::text::is_shown;
 
 /// Largest line, in bytes of JSON.
 const MAX_BYTES: usize = 16 * 1024;
@@ -39,8 +42,8 @@ pub enum Tone {
     Error,
 }
 
-/// One part of a line.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// One part of a line. Like all that a view gives, its `Debug` does not write what it holds.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum BarPart {
     /// A drawing.
@@ -71,7 +74,7 @@ pub enum BarPart {
 }
 
 /// An entry of the line's menu, which asks the widget's program for an action.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct BarEntry {
     /// The text shown.
     pub label: String,
@@ -86,7 +89,7 @@ pub struct BarEntry {
 }
 
 /// What a widget shows in the bar.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct BarLine {
     /// From left to right; one at least.
     pub parts: Vec<BarPart>,
@@ -94,6 +97,33 @@ pub struct BarLine {
     pub title: Option<String>,
     /// The entries of its menu.
     pub menu: Vec<BarEntry>,
+}
+
+impl fmt::Debug for BarPart {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Icon { .. } => "Icon",
+            Self::Text { .. } => "Text",
+            Self::Badge { .. } => "Badge",
+        })
+    }
+}
+
+impl fmt::Debug for BarEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("BarEntry")
+    }
+}
+
+impl fmt::Debug for BarLine {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "({} parts, {} entries)",
+            self.parts.len(),
+            self.menu.len()
+        )
+    }
 }
 
 /// Where a widget of the bar stands.
@@ -130,7 +160,7 @@ pub struct BadLine {
 }
 
 /// Reads what the `bar` function of a view returned; `None` is nothing to show. Unknown fields
-/// are ignored.
+/// are ignored, and `null` in a field is the same as no field.
 ///
 /// # Errors
 ///
@@ -147,8 +177,8 @@ pub fn read(value: &Value) -> Result<Option<Read>, BadLine> {
     }
     let line = BarLine {
         parts: parts.iter().map(part).collect::<Result<_, _>>()?,
-        title: optional(fields, "title", |title| text(title, MAX_TEXT))?,
-        menu: match fields.get("menu") {
+        title: optional(fields, "title", shown)?,
+        menu: match given(fields, "menu") {
             Some(_) => list(fields, "menu", MAX_ENTRIES)?
                 .iter()
                 .map(entry)
@@ -165,14 +195,14 @@ fn part(value: &Value) -> Result<BarPart, BadLine> {
     let fields = value.as_object().ok_or(bad)?;
     let mut kinds = ["icon", "text", "badge"]
         .into_iter()
-        .filter(|kind| fields.contains_key(*kind));
+        .filter(|kind| given(fields, kind).is_some());
     let (Some(kind), None) = (kinds.next(), kinds.next()) else {
         return Err(bad);
     };
     let tone = optional(fields, "tone", |tone| Tone::deserialize(tone).ok())?.unwrap_or_default();
     if kind != "text" {
         let of_text = ["strong", "shrink"].into_iter();
-        if let Some(field) = of_text.into_iter().find(|f| fields.contains_key(*f)) {
+        if let Some(field) = of_text.into_iter().find(|f| given(fields, f).is_some()) {
             return Err(BadLine { field });
         }
     }
@@ -182,13 +212,13 @@ fn part(value: &Value) -> Result<BarPart, BadLine> {
             tone,
         },
         "text" => BarPart::Text {
-            text: required(fields, "text", |value| text(value, MAX_TEXT))?,
+            text: required(fields, "text", shown)?,
             tone,
             strong: flag(fields, "strong")?,
             shrink: flag(fields, "shrink")?,
         },
         _ => BarPart::Badge {
-            badge: required(fields, "badge", |value| text(value, MAX_TEXT))?,
+            badge: required(fields, "badge", shown)?,
             tone,
         },
     })
@@ -197,7 +227,7 @@ fn part(value: &Value) -> Result<BarPart, BadLine> {
 fn entry(value: &Value) -> Result<BarEntry, BadLine> {
     let fields = value.as_object().ok_or(BadLine { field: "menu" })?;
     Ok(BarEntry {
-        label: required(fields, "label", |value| text(value, MAX_TEXT))?,
+        label: required(fields, "label", shown)?,
         action: required(fields, "action", |value| text(value, MAX_ACTION))?,
         payload: fields.get("payload").cloned().unwrap_or_default(),
         icon: optional(fields, "icon", icon)?,
@@ -207,6 +237,11 @@ fn entry(value: &Value) -> Result<BarEntry, BadLine> {
 
 type Fields = Map<String, Value>;
 
+/// The value of `field`; `null` is how JavaScript often writes that there is none.
+fn given<'a>(fields: &'a Fields, field: &str) -> Option<&'a Value> {
+    fields.get(field).filter(|value| !value.is_null())
+}
+
 /// The list `field`, of `max` values at most.
 fn list<'a>(fields: &'a Fields, field: &'static str, max: usize) -> Result<&'a [Value], BadLine> {
     let list = fields.get(field).and_then(Value::as_array);
@@ -215,14 +250,13 @@ fn list<'a>(fields: &'a Fields, field: &'static str, max: usize) -> Result<&'a [
         .ok_or(BadLine { field })
 }
 
-/// `field` as `read` takes it; one that is there and is not taken is wrong, `null` included.
+/// `field` as `read` takes it; one that is there and is not taken is wrong.
 fn optional<T>(
     fields: &Fields,
     field: &'static str,
     read: impl FnOnce(&Value) -> Option<T>,
 ) -> Result<Option<T>, BadLine> {
-    let value = fields.get(field);
-    value
+    given(fields, field)
         .map(|value| read(value).ok_or(BadLine { field }))
         .transpose()
 }
@@ -238,6 +272,11 @@ fn required<T>(
 /// An optional boolean, `false` when absent.
 fn flag(fields: &Fields, field: &'static str) -> Result<bool, BadLine> {
     Ok(optional(fields, field, Value::as_bool)?.unwrap_or_default())
+}
+
+/// A text for the person, who must see it as it is.
+fn shown(value: &Value) -> Option<String> {
+    text(value, MAX_TEXT).filter(|text| is_shown(text))
 }
 
 /// A text of 1 to `max` characters.

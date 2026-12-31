@@ -111,6 +111,9 @@ fn snapshot_matches_fixture() {
     }]);
     core.set_active_key(Some(terminal));
     core.set_external(installed());
+    let external = core.snapshot().external;
+    let countdown = external.iter().find(|w| w.id == "countdown");
+    let revision = countdown.expect("it is installed").revision;
     let line = serde_json::json!({
         "parts": [
             { "icon": "M4 4h16v16H4z", "tone": "accent" },
@@ -120,7 +123,7 @@ fn snapshot_matches_fixture() {
         ],
         "title": "Vacances dans 12 jours"
     });
-    core.set_bar_line(&WidgetKind::from_static("countdown"), &line)
+    core.set_bar_line(&WidgetKind::from_static("countdown"), revision, 0, &line)
         .unwrap();
     let got = serde_json::to_string_pretty(&core.snapshot()).unwrap() + "\n";
     let path = fixture_path();

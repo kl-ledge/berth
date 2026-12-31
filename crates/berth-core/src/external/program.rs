@@ -1,6 +1,7 @@
 //! The program a manifest names, and what starts it.
 
 use super::path::is_plain_name;
+use super::text::is_hidden;
 
 /// Longest path, in characters: the question asked before it runs shows it whole.
 const MAX_PATH: usize = 120;
@@ -128,14 +129,10 @@ fn powershell_text(text: &str) -> String {
 fn is_seen(path: &str) -> bool {
     /// The marks people put in the names of files, and the separator.
     const MARKS: &str = "/.-_ ,;'’()[]{}&+=@#!%$~";
-    /// Letters for Unicode that have no shape: the Hangul fillers and two Khmer vowels.
-    const BLANK: &[char] = &[
-        '\u{115F}', '\u{1160}', '\u{3164}', '\u{FFA0}', '\u{17B4}', '\u{17B5}',
-    ];
     !path.contains("  ")
         && path
             .chars()
-            .all(|c| MARKS.contains(c) || (c.is_alphanumeric() && !BLANK.contains(&c)))
+            .all(|c| MARKS.contains(c) || (c.is_alphanumeric() && !is_hidden(c)))
 }
 
 #[cfg(test)]

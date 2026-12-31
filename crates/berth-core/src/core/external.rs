@@ -100,13 +100,14 @@ impl Core {
         self.settings
             .external_access
             .insert(kind.as_str().to_owned(), access);
+        self.follow_bar_views();
         Ok(())
     }
 
     /// Withdraws the agreement given to a widget.
     pub fn forbid_external(&mut self, kind: &WidgetKind) {
         self.settings.external_access.remove(kind.as_str());
-        self.forget_lines();
+        self.follow_bar_views();
     }
 
     /// The widgets that were given an agreement, those no longer installed included.
