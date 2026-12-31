@@ -426,11 +426,15 @@ test("every control is reachable by keyboard and labelled", async () => {
 
 test("the window wears the snapshot's surface on its root, like the other windows", async () => {
   invoke.mockImplementation((name: string) =>
-    Promise.resolve(name === "get_snapshot" ? { ...snapshot, settings: { ...snapshot.settings, surface: "translucent", glassPct: 60 } } : undefined),
+    Promise.resolve(
+      name === "get_snapshot"
+        ? { ...snapshot, settings: { ...snapshot.settings, surface: "translucent", worn: { ...snapshot.settings.worn, windows: 60 } } }
+        : undefined,
+    ),
   );
   render(<SettingsWindow page="appearance" />);
   await waitFor(() => expect(document.documentElement.dataset.surface).toBe("translucent"));
-  expect(document.documentElement.style.getPropertyValue("--glass-k")).toBe("0.4");
+  expect(document.documentElement.style.getPropertyValue("--glass-t")).toBe("0.6");
 });
 
 test("the card is see-through only once Rust says the window's glass is on", async () => {

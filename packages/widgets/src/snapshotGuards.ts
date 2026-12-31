@@ -82,10 +82,6 @@ function isTransparency(value: unknown): boolean {
   return isWorn(value) && (value.mode === "together" || value.mode === "separate") && typeof value.all === "number";
 }
 
-function isBareParts(value: unknown): boolean {
-  return isRecord(value) && typeof value.topbar === "boolean" && typeof value.widgets === "boolean" && typeof value.dock === "boolean";
-}
-
 function isSettings(value: unknown): value is SettingsView {
   return (
     isRecord(value) &&
@@ -98,8 +94,6 @@ function isSettings(value: unknown): value is SettingsView {
     HEX.test(value.accentCustom) &&
     isTransparency(value.transparency) &&
     isWorn(value.worn) &&
-    typeof value.glassPct === "number" &&
-    isBareParts(value.bare) &&
     typeof value.motion === "string" &&
     MOTIONS.includes(value.motion) &&
     typeof value.widgetPct === "number" &&

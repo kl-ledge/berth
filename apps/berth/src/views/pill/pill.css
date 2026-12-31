@@ -45,7 +45,7 @@
   opacity: 0.4;
 }
 
-/* Seen through, the pill wears the tiles' fill and DWM's corner (berth.css). */
+/* Seen through, the pill wears the popups' fill and DWM's corner (berth.css). */
 :root[data-surface="translucent"] [data-glass="on"] .berth-pill {
   border-radius: var(--glass-radius, 8px);
   background: var(--translucent-fill);

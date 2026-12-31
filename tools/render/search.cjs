@@ -147,7 +147,13 @@ const SHOTS = [
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
   const shots = surface ? SHOTS.filter((shot) => ["search-chr", "search-files"].includes(shot.name)) : SHOTS;
-  const snapshot = { ...fixture, settings: { ...fixture.settings, ...(surface ? { surface, glassPct: surface === "translucent" ? 100 : 0 } : {}) } };
+  const snapshot = {
+    ...fixture,
+    settings: {
+      ...fixture.settings,
+      ...(surface ? { surface, worn: { ...fixture.settings.worn, windows: surface === "translucent" ? 100 : 0 } } : {}),
+    },
+  };
   for (const shot of shots) {
     const context = await browser.newContext({
       viewport: { width: 640 + 2 * margin, height: shot.height ?? 900 },

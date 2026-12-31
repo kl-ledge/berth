@@ -18,12 +18,6 @@
       "dock": 0,
       "windows": 0
     },
-    "glassPct": 0,
-    "bare": {
-      "topbar": false,
-      "widgets": false,
-      "dock": false
-    },
     "motion": "system",
     "widgetPct": 100,
     "locked": false,
