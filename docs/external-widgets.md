@@ -137,7 +137,7 @@ export function render(tile, { size, cols, rows, width, height, now, settings, d
 }
 ```
 
-Le module exporte `render`. Berth l’appelle à l’ouverture de la tuile, **à chaque minute**, et quand la taille, un réglage ou le thème change. `render` peut être `async`.
+Le module exporte `render`. Berth l’appelle à l’ouverture de la tuile, **à chaque minute**, et quand la taille, un réglage, le thème ou les données de son [programme](#un-programme) changent. `render` peut être `async`.
 
 Chaque tuile charge sa propre copie de `view.js` : deux tuiles du même widget ne partagent aucune variable. Redimensionner une tuile, changer un réglage ou le thème rappelle seulement `render` ; déplacer une tuile ne l’appelle pas. La vue est **rechargée**, et ses variables perdues, quand un fichier du dossier change (ou que le widget est remplacé), au bouton « Recharger » et au redémarrage de Berth.
 
@@ -280,10 +280,10 @@ Une vue ne peut ni lire le PC, ni aller sur Internet, ni rien enregistrer. Un pr
 
 | Extension | Lancé par | À savoir |
 | --- | --- | --- |
-| `.ps1` | Windows PowerShell 5.1, présent sur tout Windows | le choix sûr pour partager. Un script qui contient des accents s’enregistre en UTF-8 **avec** BOM ; sinon, restez en ASCII |
+| `.ps1` | Windows PowerShell 5.1, présent sur tout Windows | le choix sûr pour partager, sauf sur un PC d’entreprise dont une règle interdit les scripts : Berth ne peut pas passer outre. Un script qui contient des accents s’enregistre en UTF-8 **avec** BOM ; sinon, restez en ASCII |
 | `.exe` | Windows | rien à installer s’il contient tout |
-| `.js`, `.mjs` | Node.js, qui doit être installé | Berth ne lance pas `npm install` : mettez vos modules dans le dossier, ou tout dans un seul fichier |
-| `.py` | Python, qui doit être installé | même remarque pour `pip` |
+| `.js`, `.mjs` | Node.js, qui doit être installé | préférez `.mjs` : selon la version de Node.js, un `.js` qui contient `import` peut être refusé. Berth ne lance pas `npm install` : réunissez tout dans un seul fichier, car un `node_modules` dépasse vite les 2 000 fichiers et dossiers d’un .zip |
+| `.py` | Python, qui doit être installé | Berth ne lance pas `pip install` |
 
 Le programme ne reçoit aucun argument et n’a pas de fenêtre. PowerShell et Python lisent et écrivent en UTF-8, sans rien régler.
 
@@ -301,7 +301,7 @@ Berth écrit :
 
 - `start` : la première ligne, une seule fois. `dataDir` est le dossier où le programme peut garder des fichiers.
 - `settings` : les réglages ont changé ; ils sont tous là.
-- `action` : la vue a appelé `send("mesurer", { disque: "C" })`. `payload` vaut `null` si elle n’a rien donné.
+- `action` : la vue a appelé `send("mesurer", { disque: "C" })`. `payload` vaut `null` si elle n’a rien donné. `from` vaut toujours `tile` : ignorez-le.
 
 Le programme écrit :
 
@@ -338,9 +338,9 @@ export function render(tile, { data, send }) {
 - **Un seul programme par widget**, quel que soit le nombre de tuiles.
 - Il démarre avec la première tuile affichée ou quand sa page est ouverte dans les réglages. Il s’arrête environ 10 secondes après la dernière.
 - **Il doit rester en marche.** Un programme qui se termine de lui-même, même sans erreur, est relancé après 5 secondes, puis 30, puis 5 minutes. À la cinquième fois de suite, Berth affiche « Le programme de ce widget s’est arrêté. » et attend « Relancer ». Une minute de marche avec au moins une ligne comprise remet le compte à zéro. Pour mesurer toutes les heures, attendez dans le programme.
-- **Pour l’arrêter, Berth ferme son entrée.** Il a alors 3 secondes pour finir (1 seconde quand Berth quitte) ; ensuite Berth l’arrête, avec tout ce qu’il a lancé.
+- **Pour l’arrêter, Berth ferme son entrée.** Il a alors 3 secondes pour finir (1 seconde quand Berth quitte) ; ensuite Berth l’arrête de force, avec tout ce qu’il a lancé. Quand la personne retire son accord, c’est de force et tout de suite : enregistrez au fur et à mesure, pas à la fin.
 - Une session verrouillée ou un PC en veille n’arrête rien : le programme continue au réveil. Vérifiez l’heure plutôt que de compter les attentes, et attendez-vous à une connexion coupée.
-- **Il tourne depuis une copie du dossier**, effacée ensuite. Lisez-y vos fichiers (`$PSScriptRoot`, `__file__`, `import.meta.url`), mais n’y écrivez rien : gardez vos fichiers dans `dataDir`. Les raccourcis, les liens et les noms qui commencent par un point ne sont pas copiés.
+- **Il tourne depuis une copie du dossier**, effacée ensuite. Lisez-y vos fichiers (`$PSScriptRoot`, `__file__`, `import.meta.url`), mais n’y écrivez rien : gardez vos fichiers dans `dataDir`. C’est aussi le dossier de travail : un chemin relatif écrit dans cette copie, et le fichier est perdu. Les raccourcis, les liens et les noms qui commencent par un point ne sont pas copiés.
 - Enregistrer un fichier du dossier arrête le programme et le relance avec la nouvelle version.
 - « Désinstaller » efface aussi `dataDir` et le journal.
 
@@ -348,9 +348,10 @@ export function render(tile, { data, send }) {
 
 | | |
 | --- | --- |
-| Une ligne `data`, ou le contenu d’un `send` | 64 Kio |
+| Une ligne `data` | 64 Kio ; au-delà, elle est jetée, « ligne non comprise » au journal, et la tuile garde l’ancienne |
+| Le contenu d’un `send` | 64 Kio |
 | Une ligne `reply` | 4 Mio |
-| `data` transmis à la vue | un par seconde ; entre deux, Berth garde le dernier |
+| `data` transmis à la vue | un par seconde ; entre deux, Berth garde le dernier. Une `reply` n’attend pas : `send` peut finir avant que la tuile ait le nouveau `data`. Mettez dans `result` ce que le clic doit montrer aussitôt |
 | Demandes en attente | 32 à la fois, 10 secondes chacune |
 | Lignes de Berth que le programme n’a pas encore lues | 64 ; au-delà, il est arrêté. Lisez toujours votre entrée |
 | Le dossier | 100 Mio |
@@ -367,9 +368,18 @@ Ne mettez jamais un mot de passe ou une clé dans le dossier, ni dans un réglag
 
 ### Le journal
 
-Réglages, page du widget, « Journal du programme », « Ouvrir ». C’est le fichier `%LOCALAPPDATA%\Berth\widget-logs\<id>.log`. On y trouve ce que le programme écrit sur sa **sortie d’erreur**, et ce que Berth en a fait (« démarré », « arrêté (code 1) », « démarrage impossible : … »).
+Réglages, page du widget, « Journal du programme », « Ouvrir ». C’est le fichier `%LOCALAPPDATA%\Berth\widget-logs\<id>.log`. On y trouve ce que le programme écrit sur sa **sortie d’erreur**, et ce que Berth en a fait :
 
-Pour vos essais, écrivez-y : `[Console]::Error.WriteLine("…")`, `print("…", file=sys.stderr)`, `console.error("…")`. N’y mettez rien de secret. Ce que Berth et le programme se disent n’y est jamais : une ligne mal formée donne seulement « ligne non comprise (42 octets) ». Il garde 256 Kio au plus, et 100 lignes par seconde.
+| Ligne | Sens |
+| --- | --- |
+| démarré | |
+| arrêté (code 0) | il s’est terminé sans erreur, de lui-même ou parce que Berth a fermé son entrée |
+| arrêté (code 1) | une erreur dans le programme, **ou** Berth l’a arrêté de force : Windows donne le même code |
+| ne lit plus ce que Berth écrit : arrêté | 64 lignes attendaient d’être lues |
+| démarrage impossible : … | la raison donnée par Windows |
+| ligne non comprise (42 octets) | une ligne mal formée ou trop longue |
+
+Pour vos essais, écrivez-y : `[Console]::Error.WriteLine("…")`, `print("…", file=sys.stderr)`, `console.error("…")`. N’y mettez rien de secret. Ce que Berth et le programme se disent n’y est jamais. Il garde 256 Kio au plus, et 100 lignes par seconde.
 
 ### Essayer sans Berth
 
@@ -379,9 +389,11 @@ Un programme s’essaie dans un terminal, depuis son dossier. Il doit répondre 
 '{"type":"start","settings":{},"dataDir":"."}', '{"type":"action","id":1,"name":"double","payload":4,"from":"tile"}' | node horloge.mjs
 ```
 
+Pour un `.ps1`, terminez la ligne par `| powershell -NoProfile -ExecutionPolicy Bypass -File .\disque.ps1`. Windows PowerShell 5.1 abîme les accents qu’il envoie ainsi ; Berth, non. Avec `"dataDir":"."`, le programme écrit dans le dossier du widget : pensez à y effacer ses fichiers.
+
 ### Modèles à copier
 
-Les deux envoient `data` chaque minute et répondent à l’action `double`. En PowerShell, partez de l’[exemple des disques](#un-exemple-avec-un-programme--les-disques).
+Les deux envoient `data` chaque minute et répondent à l’action `double` ; `horloge.mjs` se sert aussi d’un réglage. En PowerShell, partez de l’[exemple des disques](#un-exemple-avec-un-programme--les-disques).
 
 `horloge.py` :
 
@@ -417,14 +429,22 @@ for line in sys.stdin:
 import { createInterface } from "node:readline";
 
 const say = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
-const measure = () => say({ type: "data", data: { seconds: Date.now() / 1000 } });
-
-measure();
-setInterval(measure, 60_000);
+let settings, dataDir;
+const measure = () => say({ type: "data", data: { titre: settings.titre, seconds: Date.now() / 1000 } });
 
 const lines = createInterface({ input: process.stdin });
 lines.on("line", (line) => {
-  const { type, id, name, payload } = JSON.parse(line);
+  const message = JSON.parse(line);
+  const { type, id, name, payload } = message;
+  // Rien avant `start` : il donne les réglages, et le dossier où lire et garder vos fichiers.
+  if (type === "start") {
+    dataDir = message.dataDir;
+    setInterval(measure, 60_000);
+  }
+  if (type === "start" || type === "settings") {
+    settings = message.settings;
+    measure();
+  }
   if (type !== "action") return;
   if (name === "double") say({ type: "reply", id, result: payload * 2 });
   else say({ type: "reply", id, error: "Action inconnue." });
