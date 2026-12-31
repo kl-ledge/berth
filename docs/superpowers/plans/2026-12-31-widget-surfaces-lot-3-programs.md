@@ -304,6 +304,8 @@ Runs on a GitHub runner only, by Pim. A check that did not run fails the trial.
 
 ## Choices for the owner
 
+**Settled on 2026-12-31: the agreement is asked again at each new version** of a widget that runs a program, and when a .zip replaces it. Until the person agrees, the program does not run and is given nothing, but its keys, accounts and settings stay: only withdrawing the agreement erases them. A program changed in its folder under the same version is not noticed.
+
 The plan follows the recommendation; another answer changes only the task named. The first differs from the approved spec, which only asks again when `widget.json` declares something new: until the owner agrees, task 4 keeps the spec's rule. If they do, installing over a widget calls `forbid_external` first, and task 5's question follows.
 
 1. **A new `.zip` replaces a widget that was allowed, with the same program name.** *Recommended:* ask again. The code is new and may come from someone else, though its declaration did not change. A file the author saves in the folder still asks nothing. Other way: keep the agreement, as the spec says.

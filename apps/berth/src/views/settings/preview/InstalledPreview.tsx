@@ -21,6 +21,7 @@ import { firstLife, nextLife } from "../../widget/frameLife";
 import { isHeldBack, ProgramCard } from "../../widget/ProgramCard";
 import type { LiveData } from "../usePageProgram";
 import { parseHostMessage, type HostRoot, type ShowMessage } from "./hostMessages";
+import { useFocusGuard } from "./useFocusGuard";
 import { useWindowShown } from "./useWindowShown";
 
 /** Said of a widget whose folder is in error, and of a view that failed or is stuck. */
@@ -108,6 +109,8 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
   useLayoutEffect(() => {
     if ((phase === "failed" || phase === "checking") && !greeted.current) tell("answered");
   }, [phase]);
+  // The guard gives the focus back, but a key may have reached the view: it is let go at once.
+  useFocusGuard(frame, () => tell("failed"));
   const gone = phase === "ended" && slot === null;
   useEffect(() => {
     if (gone) onGone(widget.id);
@@ -188,6 +191,8 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
           className="berth-xw-host"
           src="/index.html?view=preview-host"
           inert
+          // Inherited by the view's own frame. `inert` keeps the person's gestures from it, not the focus it asks for.
+          allow="focus-without-user-activation 'none'"
           tabIndex={-1}
           style={{ ...place, transform: zoom === 1 ? undefined : `scale(${zoom})`, visibility: live ? "visible" : "hidden" }}
         />

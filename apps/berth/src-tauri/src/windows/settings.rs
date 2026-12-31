@@ -304,6 +304,8 @@ fn create_settings(app: &AppHandle) -> tauri::Result<()> {
     let (min_width, min_height) = settings_min_size(work_width, work_height);
     let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, url)
         .general_autofill_enabled(false)
+        // Its previews run the views of installed widgets, as the tiles do.
+        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
         .title("Réglages de Berth")
         .on_page_load(|window, load| {
             // A view that is reloaded cannot say that it left a widget's page.
