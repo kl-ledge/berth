@@ -125,8 +125,8 @@ test("a place is known to the widget, and can leave the PC even without a progra
 });
 
 test("a new version says which it is and what is kept, with the title for a screen reader", () => {
-  const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
-  ask({ allowedBefore: true, version: "1.1.0\u202E", settings: [key], values: { key: true } });
+  // A key that this version no longer declares is kept all the same.
+  ask({ allowedBefore: true, version: "1.1.0\u202E", settings: [], keepsSecrets: true });
   const described = document.getElementById(screen.getByRole("dialog").getAttribute("aria-describedby") ?? "")?.textContent;
   expect(described).toContain("Nouvelle version : 1.1.0. Autoriser à nouveau ?");
   expect(described).toContain("Ses réglages, ses clés et ses comptes sont gardés.");
