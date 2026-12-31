@@ -109,9 +109,10 @@ test("the gallery commands carry where it opens, its opening and the widget's ca
     [() => intents.openWidgetGallery(), "open_widget_gallery", {}],
     [() => intents.openWidgetGallery({ kind: "tile", id: 7 }), "open_widget_gallery", { at: { kind: "tile", id: 7 } }],
     [() => intents.openWidgetGallery({ kind: "monitor", id: "DISPLAY1" }), "open_widget_gallery", { at: { kind: "monitor", id: "DISPLAY1" } }],
-    [() => intents.showGallery(2, { width: 660, height: 212 }), "show_gallery", { count: 2, card: { width: 660, height: 212 } }],
+    [() => intents.showGallery(2), "show_gallery", { count: 2 }],
     [() => intents.closeGallery(), "close_gallery", undefined],
-    [() => intents.galleryAdd("weather", card), "gallery_add", { kind: "weather", card }],
+    [() => intents.galleryAdd("weather", "2x1", card), "gallery_add", { kind: "weather", size: "2x1", card }],
+    [() => intents.galleryWallpaper(), "gallery_wallpaper", undefined],
   ]);
 });
 

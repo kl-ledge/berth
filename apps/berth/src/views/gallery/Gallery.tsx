@@ -1,19 +1,21 @@
-import type { WidgetManifest } from "@berth/widgets";
+import type { TileSize, WidgetManifest } from "@berth/widgets";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { intents, type Refusal } from "../../lib/ipc";
-import { externalIn, manifestsOf } from "../../lib/manifests";
+import { externalIn, manifestsOf, sizesOf } from "../../lib/manifests";
 import type { Snapshot } from "../../lib/snapshot";
 import { NO_ROOM } from "../menu/sizes";
 import "./gallery.css";
 
-/** One widget of the gallery: its name, its description, its `author` if it is an installed one, and « Ajouter »; `adding` is shared by every card of the opening. */
+/** One widget of the gallery: its name, its description, its `author` if it is an installed one, and « Ajouter », which adds it at `size`; `adding` is shared by every card of the opening. */
 function GalleryCard({
   manifest,
+  size,
   author,
   first,
   adding,
 }: {
   manifest: WidgetManifest;
+  size: TileSize;
   author: string | null;
   first: boolean;
   adding: RefObject<boolean>;
@@ -34,7 +36,7 @@ function GalleryCard({
     // The new tile flies from this card: Rust reads its rectangle in the window.
     const box = card.current?.getBoundingClientRect();
     const rect = { x: box?.x ?? 0, y: box?.y ?? 0, width: box?.width ?? 0, height: box?.height ?? 0 };
-    intents.galleryAdd(manifest.kind, rect).then(
+    intents.galleryAdd(manifest.kind, size, rect).then(
       () => setNoRoom(false),
       (refusal: Refusal) => {
         // The gallery stays after a refusal: another card, or the same one, may be tried.
@@ -70,9 +72,6 @@ function GalleryCard({
     </div>
   );
 }
-
-/** What the grid leaves of the screen's work area, in CSS px: the card's header and padding (66), the window's shadow margin (28) and the gap above the dock (16), rounded up. */
-const AROUND_GRID = 120;
 
 /** The last card: installing a widget made by others, which the settings do. */
 function InstallCard() {
@@ -118,11 +117,12 @@ export function Gallery({ snapshot }: { snapshot: Snapshot }) {
         <h2 id={titleId}>Ajouter un widget</h2>
         <span>Il se place sur la première case libre</span>
       </header>
-      <div className="berth-gallery-grid" style={{ maxHeight: window.screen.availHeight - AROUND_GRID }}>
+      <div className="berth-gallery-grid">
         {manifestsOf(snapshot).map((manifest, i) => (
           <GalleryCard
             key={manifest.kind}
             manifest={manifest}
+            size={sizesOf(snapshot, manifest)[0] ?? "1x1"}
             author={externalIn(snapshot, manifest.kind)?.author ?? null}
             first={i === 0}
             adding={adding}

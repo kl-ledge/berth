@@ -79,6 +79,7 @@ fn main() {
             "show_gallery",
             "close_gallery",
             "gallery_add",
+            "gallery_wallpaper",
             "size_pill_hover",
             "size_pill_pointer",
             "show_size_pill",

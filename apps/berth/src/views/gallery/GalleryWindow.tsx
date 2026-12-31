@@ -21,8 +21,8 @@ function isOpening(payload: unknown): payload is { count: number } {
 /**
  * The view of the one reusable gallery window. Rust opens it hidden on an opening (the
  * URL's `count` first, then {@link GALLERY_EVENT}); once it listens and has the snapshot
- * (theme, surface, motion), the view asks to be shown with its card's size, and Rust fits
- * the window above the dock. The card rises from the dock ({@link usePopupMotion}) and is
+ * (theme, surface, motion), the view asks to be shown, and Rust puts
+ * the window, always the same size, above the dock. The card rises from the dock ({@link usePopupMotion}) and is
  * redrawn afresh at each opening. Escape, wherever the focus is in the window, closes it.
  * @param props - `count` of the first opening.
  * @returns The gallery of the latest opening.
@@ -61,7 +61,7 @@ export function GalleryWindow({ count: initial }: { count: number }) {
     const unlisten = listen<unknown>(GALLERY_EVENT, (event) => {
       const next = event.payload;
       if (!isOpening(next)) return;
-      // The new card is measured untransformed before it enters.
+      // The new card starts over, before its entrance.
       reset();
       setCount(next.count);
     });
@@ -76,11 +76,9 @@ export function GalleryWindow({ count: initial }: { count: number }) {
 
   const drawn = snapshot !== null;
   useEffect(() => {
-    // Only an untransformed card is measured: one already in keeps the size it was shown at.
+    // Once per opening: a card already in was shown.
     if (!drawn || !listening || !motion.listening || phase.current !== "before") return;
-    const box = frame.current?.firstElementChild?.getBoundingClientRect();
-    const size = { width: Math.ceil(box?.width ?? 0), height: Math.ceil(box?.height ?? 0) };
-    void intents.showGallery(count, size).catch((error: unknown) => console.error("show_gallery failed", error));
+    void intents.showGallery(count).catch((error: unknown) => console.error("show_gallery failed", error));
   }, [count, drawn, listening, motion.listening]);
 
   useEffect(() => {

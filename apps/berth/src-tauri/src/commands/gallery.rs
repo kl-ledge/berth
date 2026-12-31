@@ -1,13 +1,12 @@
-//! Commands of the widget gallery: open it on a screen, show it once drawn, close it, and
-//! add a widget from it.
+//! Commands of the widget gallery: open it on a screen, show it once drawn, close it, read
+//! the desktop picture of its screen, and add a widget from it.
 
 use berth_core::core::Refusal;
-use berth_core::layout::{InstanceId, MonitorId, WidgetKind};
+use berth_core::layout::{InstanceId, MonitorId, Size, WidgetKind};
 use tauri::{AppHandle, Manager};
 
 use crate::app::Shared;
 use crate::gallery::{self, CardRect, GalleryAt};
-use crate::menu::CardSize;
 
 /// Opens the gallery on the screen `at` names; without `at`, on the screen under the
 /// centre of the calling `window` (the settings window's way).
@@ -51,12 +50,12 @@ fn window_center(window: &tauri::WebviewWindow) -> Option<(i32, i32)> {
     ))
 }
 
-/// Fits the gallery window to `card` (logical pixels) above its screen's dock, shows and
+/// Puts the gallery window above its screen's dock, shows and
 /// focuses it; its view calls this once it has drawn opening `count`. An older opening
 /// is ignored.
 #[tauri::command]
-pub async fn show_gallery(app: AppHandle, count: u32, card: CardSize) {
-    gallery::later(&app, move |app| gallery::show(app, count, card));
+pub async fn show_gallery(app: AppHandle, count: u32) {
+    gallery::later(&app, move |app| gallery::show(app, count));
 }
 
 /// Closes the gallery, handing the foreground back to the window that had it.
@@ -65,20 +64,31 @@ pub async fn close_gallery(app: AppHandle) {
     gallery::later(&app, gallery::close);
 }
 
-/// Adds a widget of `kind`, at the smallest size it has, on the gallery's screen, flying from `card` (the
-/// widget's card in the gallery, logical pixels); the gallery then closes. Resolves to the
+/// The desktop picture of the gallery's screen as a `data:` URL, at most 1024 px on a side;
+/// `null` when there is none to read.
+#[tauri::command]
+pub async fn gallery_wallpaper(app: AppHandle) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || gallery::wallpaper(&app))
+        .await
+        .unwrap_or(None)
+}
+
+/// Adds a widget of `kind` at `size` on the gallery's screen, flying from `card` (the
+/// widget's place in the gallery, logical pixels); the gallery then closes. Resolves to the
 /// new tile's id.
 ///
 /// # Errors
 ///
-/// [`Refusal::BadKind`] for an unknown kind; [`Refusal::NoRoom`] when the screen is full,
+/// [`Refusal::BadKind`] for an invalid kind; [`Refusal::BadValue`] for a size the widget does
+/// not allow; [`Refusal::NoRoom`] when the screen is full,
 /// and the gallery stays open.
 #[tauri::command]
 pub async fn gallery_add(
     app: AppHandle,
     kind: String,
+    size: Size,
     card: CardRect,
 ) -> Result<InstanceId, Refusal> {
     let kind = WidgetKind::parse(&kind).ok_or(Refusal::BadKind)?;
-    gallery::add(&app, kind, card)
+    gallery::add(&app, kind, size, card)
 }

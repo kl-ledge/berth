@@ -1,16 +1,17 @@
 /*
  * The widget gallery (spec lot C « La galerie », mockup motion-menus/Main.dc.html:148-160).
  * The card also carries `.berth-panel`: lot A's popup rules (motion.css) give its entrance,
- * exit and the glass switch, and berth.css its glass fill and drop shadow. Rust fits the
- * window to the card and keeps 8 px on each side and 28 px below for the shadow; under glass
- * the window is the card alone, rounded like DWM rounds it (`--glass-radius`).
+ * exit and the glass switch, and berth.css its glass fill and drop shadow. The card
+ * fills its window, which Rust sizes, but for 8 px on each side and 28 px below for the shadow;
+ * under glass the window is the card alone, rounded like DWM rounds it (`--glass-radius`).
  */
 .berth-gallery {
   position: fixed;
   left: 8px;
   top: 0;
   box-sizing: border-box;
-  width: 660px;
+  width: calc(100vw - 16px);
+  height: calc(100vh - 28px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -24,6 +25,8 @@
 
 [data-glass="on"] .berth-gallery {
   left: 0;
+  width: 100vw;
+  height: 100vh;
   border-radius: var(--glass-radius, 8px);
 }
 
@@ -48,7 +51,12 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  /* Any number of widgets may be installed: past the screen's height (Gallery.tsx) it scrolls. */
+  /* Any number of widgets may be installed: past the window's height it scrolls. */
+  flex: 1;
+  min-height: 0;
+  /* Rows as tall as their cards: a definite height would squeeze them to `min-height`. */
+  grid-auto-rows: max-content;
+  align-content: start;
   overflow-y: auto;
 }
 

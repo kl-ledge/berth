@@ -47,13 +47,12 @@ test("lists one card per widget with its name, description and Ajouter", async (
   expect(document.querySelector(".berth-panel.berth-gallery")).not.toBeNull();
 });
 
-test("shows itself once it listens, with the card's size", async () => {
+test("shows itself once it listens", async () => {
   render(<GalleryWindow count={0} />);
   await waitFor(() => expect(callsTo("show_gallery")).toHaveLength(1));
   expect(handlers.has(GALLERY_EVENT)).toBe(true);
   expect(handlers.has("berth://popup-shown")).toBe(true);
-  // jsdom lays nothing out: the card measures 0 × 0 here, its real size in the webview.
-  expect(callsTo("show_gallery")[0]).toEqual(["show_gallery", { count: 0, card: { width: 0, height: 0 } }]);
+  expect(callsTo("show_gallery")[0]).toEqual(["show_gallery", { count: 0 }]);
 });
 
 test("the first Ajouter takes the focus", async () => {
@@ -62,13 +61,13 @@ test("the first Ajouter takes the focus", async () => {
   await waitFor(() => expect(document.activeElement).toBe(first));
 });
 
-test("Ajouter sends gallery_add with the kind and the card's rectangle", async () => {
+test("Ajouter sends gallery_add with the kind, its smallest size and the card's rectangle", async () => {
   render(<GalleryWindow count={0} />);
   await waitFor(() => expect(cards()).toHaveLength(CARDS));
   const weather = screen.getByRole("group", { name: "Météo" });
   weather.getBoundingClientRect = () => ({ x: 183, y: 50, left: 183, top: 50, width: 147, height: 136, right: 330, bottom: 186, toJSON: () => ({}) });
   fireEvent.click(within(weather).getByRole("button", { name: "Ajouter" }));
-  expect(callsTo("gallery_add")).toEqual([["gallery_add", { kind: "weather", card: { x: 183, y: 50, width: 147, height: 136 } }]]);
+  expect(callsTo("gallery_add")).toEqual([["gallery_add", { kind: "weather", size: "1x1", card: { x: 183, y: 50, width: 147, height: 136 } }]]);
 });
 
 test("a refusal shows « Pas de place sur cet écran » on that card and keeps the gallery", async () => {
@@ -148,7 +147,7 @@ test("a new opening event redraws and shows again with its count", async () => {
   await act(async () => fireEvent.click(within(weather).getByRole("button", { name: "Ajouter" })));
   act(() => handlers.get(GALLERY_EVENT)?.({ payload: { count: 1 } }));
   await waitFor(() => expect(callsTo("show_gallery")).toHaveLength(2));
-  expect(callsTo("show_gallery")[1]).toEqual(["show_gallery", { count: 1, card: { width: 0, height: 0 } }]);
+  expect(callsTo("show_gallery")[1]).toEqual(["show_gallery", { count: 1 }]);
   expect(within(screen.getByRole("group", { name: "Météo" })).getByRole("status").textContent).toBe("");
 });
 
@@ -158,6 +157,15 @@ test("an installed widget says who made it, and is added as any other", async ()
   expect(card.querySelector(".berth-gallery-desc")?.innerHTML).toBe("Les jours qui restent avant une date.<br>Par Camille");
   fireEvent.click(within(card).getByRole("button", { name: "Ajouter" }));
   expect(callsTo("gallery_add")[0]?.[1]).toMatchObject({ kind: "countdown" });
+});
+
+test("an installed widget is added at its own smallest size", async () => {
+  const external = fixture.external.map((widget) => (widget.id === "countdown" ? { ...widget, sizes: ["3x3"] } : widget));
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? { ...fixture, external } : undefined));
+  render(<GalleryWindow count={0} />);
+  const card = await screen.findByRole("group", { name: "Compte à rebours" });
+  fireEvent.click(within(card).getByRole("button", { name: "Ajouter" }));
+  expect(callsTo("gallery_add")[0]?.[1]).toMatchObject({ kind: "countdown", size: "3x3" });
 });
 
 test("a widget without an author has no such line", async () => {

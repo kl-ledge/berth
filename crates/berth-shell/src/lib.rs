@@ -10,7 +10,7 @@
 //! animation setting, DWM's frame pace, and moving the plate with its window in one batch. For
 //! the dock's previews: a live DWM thumbnail of another window, and the same at that
 //! window's real size and place. For the About page: its web
-//! links, opened in the default browser. For the Mercedes widget: its secret in the Credential
+//! links, opened in the default browser. For the gallery: the desktop picture of a screen. For the Mercedes widget: its secret in the Credential
 //! Manager and today's local weekday. For the external widgets: the mouse as Windows sees it, and
 //! ending the process of a stuck view, and Windows' own dialog to choose their archive.
 //!
@@ -140,6 +140,8 @@ mod thumbnail;
 mod total_commander;
 #[cfg(windows)]
 mod tray;
+#[cfg(windows)]
+mod wallpaper;
 #[cfg(windows)]
 mod web_link;
 #[cfg(windows)]
@@ -276,6 +278,8 @@ pub use thumbnail::Thumbnail;
 pub use total_commander::total_commander_exe;
 #[cfg(windows)]
 pub use tray::{TrayClick, TrayEvent, TrayHost, TrayIconId, TrayIconInfo};
+#[cfg(windows)]
+pub use wallpaper::wallpaper_png;
 #[cfg(windows)]
 pub use web_link::{open_web_link, WebLink};
 #[cfg(windows)]
