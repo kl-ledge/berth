@@ -117,6 +117,7 @@ mod plate;
 mod pointer;
 #[cfg(windows)]
 mod process;
+mod program;
 #[cfg(windows)]
 mod registry;
 #[cfg(windows)]
@@ -253,6 +254,7 @@ pub use plate::{Plate, TITLE as PLATE_TITLE};
 pub use pointer::{button_down, pointer_over, Button};
 #[cfg(windows)]
 pub use process::{process_dir, ProcessStamp};
+pub use program::{find_on_path, is_elevated, powershell, Pipes, Program};
 #[cfg(windows)]
 pub use running::running_window_for;
 #[cfg(windows)]
