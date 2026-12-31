@@ -563,6 +563,8 @@ export const intents = {
   popupGlass: () => invoke<boolean>("popup_glass"),
   /** Says the calling window (the settings, « Quoi de neuf ») is drawn: Rust shows it if it was asked for. */
   windowReady: () => invoke<void>("window_ready"),
+  /** Says the calling window has painted since `berth://window-shown`: Rust lets the user see it. */
+  windowPainted: () => invoke<void>("window_painted"),
   /** Says the popup's exit, asked by `berth://popup-out` with this `token`, is played: Rust hides the window. */
   popupOutDone: (token: number) => invoke<void>("popup_out_done", { token }),
   /** The application icon `id` of a result as a data URL, or `null` when there is none. */

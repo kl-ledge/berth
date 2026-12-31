@@ -102,7 +102,9 @@ fn the_resize_handle_s_commands_are_granted_to_it_alone() {
 
 #[test]
 fn only_the_windows_shown_once_ready_may_say_they_are() {
-    let mut files = granting("allow-window-ready");
-    files.sort();
-    assert_eq!(files, ["settings.json", "whats-new.json"]);
+    for permission in ["allow-window-ready", "allow-window-painted"] {
+        let mut files = granting(permission);
+        files.sort();
+        assert_eq!(files, ["settings.json", "whats-new.json"], "{permission}");
+    }
 }

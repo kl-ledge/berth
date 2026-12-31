@@ -4,6 +4,15 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn(() => Promise.resolve()) }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+const { listen, shown } = vi.hoisted(() => {
+  const shown: (() => void)[] = [];
+  const listen = vi.fn((_: string, heard: () => void): Promise<() => void> => {
+    shown.push(heard);
+    return Promise.resolve(() => undefined);
+  });
+  return { listen, shown };
+});
+vi.mock("@tauri-apps/api/event", () => ({ listen }));
 
 import { useWindowReady } from "./useWindowReady";
 
@@ -16,6 +25,7 @@ const load = vi.fn<(font: string) => Promise<FontFace[]>>();
 
 beforeEach(() => {
   invoke.mockClear();
+  shown.length = 0;
   load.mockReset();
   load.mockResolvedValue([]);
   vi.spyOn(document.fonts, "load").mockImplementation(load);
@@ -75,4 +85,30 @@ test("a hidden window, which gets no animation frame, still says it", async () =
   mount(true, true);
   await settle();
   expect(invoke).toHaveBeenCalledTimes(1);
+});
+
+test("the shell is told nothing before the window hears it", async () => {
+  let placed: (stop: () => void) => void = () => undefined;
+  listen.mockImplementationOnce(() => new Promise((done) => (placed = done)));
+  mount(true, true);
+  await settle();
+  expect(invoke).not.toHaveBeenCalled();
+  placed(() => undefined);
+  await settle();
+  expect(invoke.mock.calls).toEqual([["window_ready"]]);
+});
+
+test("shown, the window says it is painted at its second frame", async () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
+  mount(true, true);
+  await settle();
+  invoke.mockClear();
+  expect(frames).toHaveLength(0);
+  expect(listen).toHaveBeenLastCalledWith("berth://window-shown", expect.any(Function));
+  shown.forEach((heard) => heard());
+  frames.shift()?.(0);
+  expect(invoke).not.toHaveBeenCalled();
+  frames.shift()?.(16);
+  expect(invoke.mock.calls).toEqual([["window_painted"]]);
 });
