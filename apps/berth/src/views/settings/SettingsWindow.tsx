@@ -38,7 +38,7 @@ type Place = ReturnType<typeof resolvePage> & { install: number };
  * the window (`popup.rs`), and the card is see-through only while that glass is on
  * (`data-glass`), at DWM's 8 px corner. Starts on `page`; the page a
  * person asks for comes only by {@link SETTINGS_PAGE_EVENT}, at the first opening too: the window
- * is loaded ahead, and says it is ready once it listens.
+ * is created hidden, and says it is ready once it listens.
  * @param props - `page` of the window's URL.
  */
 export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
