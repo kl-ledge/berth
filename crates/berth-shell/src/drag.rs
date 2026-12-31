@@ -146,12 +146,13 @@ fn track(
         if now.escape {
             return TrackEnd::Cancelled;
         }
-        if !now.button {
-            return TrackEnd::Released;
-        }
+        // Before the button, which reads as up on a secure desktop: that is not a release.
         let Some(cursor) = now.cursor else {
             return TrackEnd::Cancelled;
         };
+        if !now.button {
+            return TrackEnd::Released;
+        }
         let due = last.is_none_or(|l| l.cursor != now.cursor || now.at - l.at >= REPORT_EVERY);
         if due {
             if !on_move(cursor) {
@@ -417,6 +418,9 @@ mod tests {
     #[test]
     fn a_cursor_windows_does_not_give_cancels_without_a_move() {
         let steps = [(true, false, (5, 5), 0), (true, false, UNREAD, 8)];
+        assert_eq!(tracked(&steps, None), (TrackEnd::Cancelled, vec![(5, 5)]));
+        // The secure desktop hides the button too, which then reads as up: not a release.
+        let steps = [(true, false, (5, 5), 0), (false, false, UNREAD, 8)];
         assert_eq!(tracked(&steps, None), (TrackEnd::Cancelled, vec![(5, 5)]));
     }
 

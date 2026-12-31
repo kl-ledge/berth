@@ -13,7 +13,8 @@ const BEYOND: f64 = 13.0;
 const LABEL: (f64, f64) = (180.0, 30.0);
 
 /// The handle on the bottom right corner of `tile` (its card, physical pixels), at screen
-/// scale `dpi`.
+/// scale `dpi`. On a tile at the edge of the screen it may pass that edge by a few pixels:
+/// most of it stays in reach.
 pub fn grip_rect(tile: Rect, dpi: f64) -> Rect {
     let (side, beyond) = (px(SIDE * dpi), px(BEYOND * dpi));
     Rect {
