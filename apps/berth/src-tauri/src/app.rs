@@ -21,8 +21,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use berth_core::core::{Core, Refusal};
 use berth_core::dock::StripCatchUp;
 use berth_core::layout::{primary_of, MonitorId, MonitorInfo, Rect};
-use berth_core::settings::{self, Settings, Surface, SurfacePart};
-use berth_core::snapshot::{BareParts, Snapshot};
+use berth_core::settings;
+use berth_core::snapshot::Snapshot;
 use berth_shell::EventListener;
 use tauri::{App, AppHandle, Manager};
 
@@ -57,8 +57,6 @@ pub struct Shared {
     /// At the start and after Explorer restarts, tile placement waits until the bar and
     /// dock strips are reserved.
     strip_catch_up: Mutex<StripCatchUp>,
-    /// The bare parts the windows were last synced with; main thread only.
-    synced_bare: Mutex<BareParts>,
 }
 
 impl Shared {
@@ -81,16 +79,6 @@ impl Shared {
         self.strip_catch_up
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Whether `bare` turns a part bare that the last sync left with its background.
-    /// `bare` then counts as synced.
-    fn turns_bare(&self, bare: BareParts) -> bool {
-        let mut synced = self
-            .synced_bare
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        bare.newly_bare(std::mem::replace(&mut *synced, bare))
     }
 
     /// Writes the settings; a failure (such as a sharing violation on the
@@ -161,22 +149,19 @@ pub fn setup(app: &mut App) {
     let snapping_off = placement::arranging::take_over(guarded);
     lifecycle::align_autostart(settings.autostart);
     let monitor_ids: Vec<MonitorId> = monitors.iter().map(|m| m.id.clone()).collect();
-    let synced_bare = Mutex::new(BareParts::of(&settings.transparency));
     let shared = Shared {
-        synced_bare,
         core: Mutex::new(Core::new(settings, monitors, env!("CARGO_PKG_VERSION"))),
         desktop_in_front: AtomicBool::new(false),
         settings_path,
         strip_catch_up: Mutex::new(StripCatchUp::default()),
     };
-    let (surface, part_surfaces, theme, motion, bars, docks) = {
+    let (surface, theme, motion, bars, docks) = {
         let core = shared.lock();
         if save_now {
             shared.save(&core);
         }
         (
             core.settings().surface(),
-            PartSurfaces::of(core.settings()),
             core.settings().theme,
             core.settings().motion,
             core.bar_layout(),
@@ -237,8 +222,8 @@ pub fn setup(app: &mut App) {
         }
         Err(e) => log::line(&format!("event listener: {e}")),
     }
-    bar::sync_bars(app.handle(), &bars, part_surfaces.topbar);
-    dock::sync_docks(app.handle(), &docks, part_surfaces.dock, motion);
+    bar::sync_bars(app.handle(), &bars);
+    dock::sync_docks(app.handle(), &docks, motion);
     // Posted, not run here: Tauri queues the script that gives the search page its event
     // handler until setup returns, while the page may already have asked for the glass
     // during the WebView2 creations above; an event sent now would find no handler.
@@ -249,31 +234,12 @@ pub fn setup(app: &mut App) {
     catchup::strips_reserving(app.handle());
     settle_monitors(app.handle());
     let placed = app.state::<Shared>().lock().placed();
-    windows::sync(app.handle(), &placed, part_surfaces.widgets, false);
+    windows::sync(app.handle(), &placed, false);
     if let Some(page) = settings_at_start(placed.len()) {
         windows::open_settings(app.handle(), Some(page.into()));
     }
     // After the bar, the dock and the tiles: the window opens above them.
     crate::whats_new::start(app.handle());
-}
-
-/// The surface of each part's own windows ([`Settings::surface_of`]). The search and the
-/// popups are never bare: they take [`Settings::surface`].
-#[derive(Clone, Copy)]
-struct PartSurfaces {
-    topbar: Surface,
-    widgets: Surface,
-    dock: Surface,
-}
-
-impl PartSurfaces {
-    fn of(settings: &Settings) -> PartSurfaces {
-        PartSurfaces {
-            topbar: settings.surface_of(SurfacePart::Topbar),
-            widgets: settings.surface_of(SurfacePart::Widgets),
-            dock: settings.surface_of(SurfacePart::Dock),
-        }
-    }
 }
 
 /// Runs `f` on the core; on success saves the settings. Then, success or not,
@@ -315,50 +281,31 @@ pub(crate) fn change(app: &AppHandle, f: impl FnOnce(&mut Core) -> bool) {
 
 /// Posts to the main thread: read the core's current placement, bar and dock layouts
 /// and snapshot, then sync the bar, dock and tile windows and publish. Nothing is saved.
-///
-/// When a part turns bare, the snapshot is also published first: its view must drop the card
-/// before the glass goes, or it paints a solid one for a moment. The other way round, the
-/// glass comes first.
 pub(crate) fn sync_and_publish_later(app: &AppHandle) {
     let handle = app.clone();
     let posted = app.run_on_main_thread(move || {
         let shared = handle.state::<Shared>();
-        let (placed, bars, docks, part_surfaces, snapshot) = {
+        let (placed, bars, docks, snapshot) = {
             let core = shared.lock();
             (
                 core.placed(),
                 core.bar_layout(),
                 core.dock_layouts(),
-                PartSurfaces::of(core.settings()),
                 core.snapshot(),
             )
         };
         let surface = snapshot.settings.surface;
-        if shared.turns_bare(snapshot.settings.bare) {
-            publish(&handle, &snapshot);
-        }
         bar::front_rect::follow_mode(snapshot.settings.dock_hide);
         if surface::follow_setting(snapshot.settings.theme) {
-            // The windows dressed so far keep their frame, and the plates their acrylic's.
+            // The windows dressed so far keep their frame.
             surface::reframe(&handle);
-            dock::retheme(&handle);
             surface::redress_glass(&handle);
         }
-        bar::sync_bars(&handle, &bars, part_surfaces.topbar);
-        dock::sync_docks(
-            &handle,
-            &docks,
-            part_surfaces.dock,
-            snapshot.settings.motion,
-        );
+        bar::sync_bars(&handle, &bars);
+        dock::sync_docks(&handle, &docks, snapshot.settings.motion);
         search::window::follow(&handle, surface);
         popup::follow_all(&handle, surface);
-        windows::sync(
-            &handle,
-            &placed,
-            part_surfaces.widgets,
-            shared.desktop_in_front(),
-        );
+        windows::sync(&handle, &placed, shared.desktop_in_front());
         publish(&handle, &snapshot);
     });
     if let Err(e) = posted {

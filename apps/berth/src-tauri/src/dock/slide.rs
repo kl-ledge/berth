@@ -1,5 +1,5 @@
 //! The dock's slide as it hides and comes back (issue #29, ADR 0012): the window glides
-//! down out of the screen, then rises back, with its glass plate in the same move.
+//! down out of the screen, then rises back.
 //!
 //! The position is `berth_core::dock::Slide`'s; this module only runs it. A `dock-slide`
 //! thread waits for each DWM frame ([`berth_shell::wait_for_frame`]) and posts one step
@@ -63,7 +63,7 @@ impl DockWindow {
         crate::windows::place(self.handle, tuple(self.at()));
         berth_shell::show(self.handle);
         if slides && !self.slide.arrived(false) && !begin(app) {
-            self.settle(app);
+            self.settle();
         }
     }
 
@@ -71,13 +71,13 @@ impl DockWindow {
     /// ([`DockWindow::advance`]), or hidden at once.
     pub(super) fn hide(&mut self, app: &AppHandle, slides: bool) {
         if !slides || self.slide.arrived(true) || !begin(app) {
-            self.settle(app);
+            self.settle();
         }
     }
 
     /// Stands the dock at once where its placement says, with no slide: Windows'
     /// animations are off, or no ticker could start.
-    fn settle(&mut self, app: &AppHandle) {
+    fn settle(&mut self) {
         let hidden = !self.placement.visible;
         self.slide = Slide::settled(hidden);
         self.clock = None;
@@ -86,11 +86,10 @@ impl DockWindow {
         } else {
             crate::windows::place(self.handle, tuple(self.at()));
         }
-        self.fit(app);
     }
 
     /// One frame of the slide, the cursor at `cursor` and the primary button `button`.
-    /// Moves the window and its plate, hides both at the end of a hide, and returns
+    /// Moves the window, hides it at the end of a hide, and returns
     /// whether the slide goes on.
     fn advance(&mut self, app: &AppHandle, cursor: (i32, i32), button: bool) -> bool {
         let hidden = !self.placement.visible;
@@ -105,13 +104,12 @@ impl DockWindow {
             .slide
             .step(hidden, elapsed, slide_held(button, on_shell, hidden));
         if self.slide != before {
-            self.slide_glass(app);
+            berth_shell::place(self.handle, tuple(self.at()));
         }
         if !moving {
             self.clock = None;
             if self.slide.is_hidden() {
                 berth_shell::hide(self.handle);
-                self.fit(app);
             }
         }
         moving

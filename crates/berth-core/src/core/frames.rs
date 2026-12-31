@@ -36,8 +36,7 @@ pub struct GalleryAnchor {
 
 impl Core {
     /// Where the tile `id` stands, or `None` when it is not shown. `window` is as placed;
-    /// `tile` is its card on that screen's grid, so the two differ by the shadow margin
-    /// (none on a glass surface).
+    /// `tile` is its card on that screen's grid, so the two differ by the shadow margin.
     pub fn tile_frame(&self, id: InstanceId) -> Option<TileFrame> {
         let placed = self.placed().into_iter().find(|p| p.instance.id == id)?;
         let monitor = self.monitor_or_primary(&placed.shown_on);

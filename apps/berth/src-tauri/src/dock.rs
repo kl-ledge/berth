@@ -19,19 +19,18 @@
 //! (`berth_core::placement::free_zone`). The notice that a fullscreen window opened
 //! comes from the bars' app bars.
 //!
-//! Under a glass surface a plate carries the acrylic behind the shell ([`glass`]). Hiding
-//! and coming back slide the window and its plate down and up together ([`slide`]).
+//! The view reports where it draws its shell ([`shell`]); Windows puts nothing behind it.
+//! Hiding and coming back slide the window down and up ([`slide`]).
 //!
 //! The windows live in a thread-local that only the main thread reaches, like the bars,
 //! since the main thread owns them.
 
-mod accent;
 mod changes;
-mod glass;
 pub mod min_rect;
 mod pointer;
 mod report;
 pub mod running;
+mod shell;
 mod slide;
 mod window;
 
@@ -41,7 +40,7 @@ use std::time::Instant;
 use berth_core::core::DockPlacement;
 use berth_core::dock::Slide;
 use berth_core::layout::{MonitorId, Rect};
-use berth_core::settings::{Motion, Surface};
+use berth_core::settings::Motion;
 use berth_shell::WindowHandle;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -49,11 +48,11 @@ use crate::log;
 use crate::preview::{self, content};
 use crate::windows::place;
 use changes::{dock_changes, DockChange};
-use glass::DockGlass;
-pub use glass::{glass_on, retheme, set_shell, ShellRect};
 pub(crate) use pointer::cursor_on_shell;
 pub(crate) use report::PointerMessages;
 pub use report::ReportStamp;
+use shell::DockShell;
+pub use shell::{set_shell, ShellRect};
 
 thread_local! {
     /// The open dock windows; main thread only (see the module docs).
@@ -76,8 +75,8 @@ struct DockWindow {
     handle: WindowHandle,
     /// The placement applied last.
     placement: DockPlacement,
-    /// The glass plate behind the shell.
-    glass: DockGlass,
+    /// Where its view draws the shell.
+    shell: DockShell,
     /// How far the dock stands between shown and hidden ([`slide`]).
     slide: Slide,
     /// When the slide last stepped; `None` while it stands still.
@@ -87,14 +86,13 @@ struct DockWindow {
 }
 
 /// Opens, moves, shows, hides and closes the dock windows so that they match `layout`,
-/// one per monitor that has a dock, dresses them for `surface` (their plates follow),
-/// then checks the cursor against them. The minimize table follows through
-/// `glass::report_plates`, which refreshes it on every sync. Main thread only; called by
+/// one per monitor that has a dock, then checks the cursor against them. The minimize table follows through
+/// `shell::report_plates`, which refreshes it on every sync. Main thread only; called by
 /// `app::sync_and_publish_later`.
 ///
 /// A window is moved twice ([`place`]): its monitor may change scale, and the move onto
 /// it makes the window library keep the window's logical size.
-pub fn sync_docks(app: &AppHandle, layout: &[DockPlacement], surface: Surface, motion: Motion) {
+pub fn sync_docks(app: &AppHandle, layout: &[DockPlacement], motion: Motion) {
     let previous: Vec<MonitorId> = DOCKS.with_borrow(|docks| {
         docks
             .windows
@@ -108,9 +106,8 @@ pub fn sync_docks(app: &AppHandle, layout: &[DockPlacement], surface: Surface, m
     for placement in layout {
         sync_one(app, placement, motion);
     }
-    with_docks(|dock| dock.follow(app, surface));
     // A dock moved with its screen or its scale: its plate at rest moved with it.
-    glass::report_plates(app);
+    shell::report_plates(app);
     pointer::apply(app);
 }
 
@@ -226,7 +223,7 @@ pub fn close(app: &AppHandle) {
     pointer::apply(app);
 }
 
-/// Closes the dock window of `monitor`, its plate with it.
+/// Closes the dock window of `monitor`.
 fn close_one(app: &AppHandle, monitor: &MonitorId) {
     preview::dismiss_on(app, monitor);
     let closed = DOCKS.with_borrow_mut(|docks| {
@@ -267,7 +264,7 @@ fn create(app: &AppHandle, placement: DockPlacement) {
             clock: None,
             pointer: PointerMessages::default(),
             placement,
-            glass: DockGlass::default(),
+            shell: DockShell::default(),
         });
     });
     pointer::start(app.clone());
@@ -316,11 +313,6 @@ fn with_dock(monitor: &MonitorId, f: impl FnOnce(&mut DockWindow)) {
             f(dock);
         }
     });
-}
-
-/// Runs `f` on every open dock window.
-fn with_docks(f: impl FnMut(&mut DockWindow)) {
-    DOCKS.with_borrow_mut(|docks| docks.windows.iter_mut().for_each(f));
 }
 
 fn tuple(rect: Rect) -> (i32, i32, i32, i32) {

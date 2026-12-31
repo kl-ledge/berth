@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent
 import { intents } from "../../lib/ipc";
 import type { DockItemView } from "../../lib/snapshot";
 import { useRootFade } from "../../lib/surface";
-import { useGlass } from "../../lib/useGlass";
 import { useImages } from "../../lib/useImages";
 import { useRootMotion } from "../../lib/motion";
 import { useRootTheme } from "../../lib/theme";
@@ -26,8 +25,6 @@ const ICON = 32;
 const SHELL_EXTRA = 26;
 /** The items before the first snapshot: one array, so effects keyed on `items` do not rerun each render. */
 const NO_ITEMS: DockItemView[] = [];
-/** Sent by Rust to the dock window each time the plate's acrylic goes on or off. */
-export const DOCK_GLASS_EVENT = "dock-glass";
 /** Sent by Rust when a dock menu is shown (`true`) or hidden (`false`). */
 export const DOCK_MENU_EVENT = "dock-menu";
 
@@ -98,7 +95,6 @@ export function DockWindow() {
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
   useRootMotion(snapshot?.settings.motion);
-  const glass = useGlass(DOCK_GLASS_EVENT, intents.dockGlass);
   // The pointer is still over the icon while a menu or the panel is open: hover would keep the name pill visible under it.
   const menuOpen = useFlag(DOCK_MENU_EVENT);
   const panelOpen = useFlag(DOCK_PREVIEW_EVENT);
@@ -186,7 +182,6 @@ export function DockWindow() {
           ref={setShell}
           className="berth-dock-shell"
           data-dragging={drag.offsets !== null}
-          data-glass={glass ? "on" : undefined}
           style={{ gap: `${gap}px`, height: `${base + SHELL_EXTRA}px` }}
           {...drag.handlers}
           onPointerMove={(event) => {

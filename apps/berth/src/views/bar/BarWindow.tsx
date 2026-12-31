@@ -8,7 +8,6 @@ import { Clock } from "./Clock";
 import { LeftMenus } from "./LeftMenus";
 import { Status } from "./Status";
 import { Tray } from "./tray/Tray";
-import { useBarGlass } from "./useBarGlass";
 import { useBarPanel } from "./useBarPanel";
 import { BarWidgets, shownBarWidgets } from "./BarWidgets";
 import "./bar.css";
@@ -30,7 +29,6 @@ export function BarWindow() {
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
   useRootMotion(snapshot?.settings.motion);
-  const glass = useBarGlass();
   // A bar window serves one monitor for its whole life (`index.html?view=bar&monitor=<id>`).
   const [monitor] = useState(() => new URLSearchParams(window.location.search).get("monitor"));
   const panel = useBarPanel(monitor, snapshot?.bar.panel);
@@ -39,12 +37,7 @@ export function BarWindow() {
   // The editor's zone shows even with no widget, so the strip keeps its centre for it.
   const editing = panel.open?.kind === "barEdit";
   return (
-    <div
-      className="berth-bar"
-      data-glass={glass ? "on" : undefined}
-      data-widgets={editing || shownBarWidgets(snapshot).length > 0 ? "on" : undefined}
-      style={{ zoom: pct / 100 }}
-    >
+    <div className="berth-bar" data-widgets={editing || shownBarWidgets(snapshot).length > 0 ? "on" : undefined} style={{ zoom: pct / 100 }}>
       <LeftMenus app={snapshot.bar.app} pct={pct} panel={panel} />
       <BarWidgets snapshot={snapshot} editing={editing} zoom={pct / 100} panel={panel} />
       <div className="berth-bar-group">

@@ -33,42 +33,17 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-/** Rust reports whether this bar wears the acrylic, as `dress` does. */
-const reportGlass = (on: boolean) => act(() => windowEvents.get("bar-glass")?.({ payload: on }));
-
-const stripOf = (container: HTMLElement) => container.querySelector(".berth-bar") as HTMLElement;
-
-test("the strip is see-through only once Rust says the acrylic is behind it", async () => {
-  fake.glass = true;
-  const { container } = await renderBar();
-  await waitFor(() => expect(stripOf(container).dataset.glass).toBe("on"));
+test("the strip asks for no glass", async () => {
+  await renderBar();
+  expect(invoke.mock.calls.some((call) => call[0] === "bar_glass")).toBe(false);
+  expect([...windowEvents.keys()]).not.toContain("bar-glass");
 });
 
-test("without the acrylic the strip stands on its full base", async () => {
-  const { container } = await renderBar();
-  await waitFor(() => expect(invoke).toHaveBeenCalledWith("bar_glass"));
-  expect(stripOf(container).dataset.glass).toBeUndefined();
-});
-
-test("the strip keeps its glass while a panel is open under it", async () => {
-  fake.glass = true;
-  const { container } = await renderBar();
-  await waitFor(() => expect(stripOf(container).dataset.glass).toBe("on"));
+test("an open panel is drawn in its own window, not in the bar's", async () => {
+  await renderBar();
   act(() => pushSnapshot?.({ payload: snapshotOf(withPanel({ kind: "berthMenu" })) }));
   expect(screen.getByRole("button", { name: "Menu Berth" }).getAttribute("aria-expanded")).toBe("true");
-  expect(stripOf(container).dataset.glass).toBe("on");
-  // The panel is drawn in its own window: none in the bar's.
   expect(document.querySelector(".berth-panel")).toBeNull();
-});
-
-test("the strip goes to its full base whenever Rust takes its acrylic off", async () => {
-  fake.glass = true;
-  const { container } = await renderBar();
-  await waitFor(() => expect(stripOf(container).dataset.glass).toBe("on"));
-  reportGlass(false);
-  expect(stripOf(container).dataset.glass).toBeUndefined();
-  reportGlass(true);
-  expect(stripOf(container).dataset.glass).toBe("on");
 });
 
 /** Publishes the fake bar in the light theme, its parts as transparent as `worn` says. */

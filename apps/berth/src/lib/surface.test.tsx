@@ -38,7 +38,6 @@ test("useRootSurface marks the root before the paint, so the first frame is neve
   expect(seen).toBe("translucent");
 });
 
-/** The fixture's settings at Transparence 100, with `bare` alone drawn without a background. */
 test("fadeAttributes gives a preview's element what a faded window's root wears", () => {
   const { container } = render(<div className="berth-fade" {...fadeAttributes(60)} />);
   const element = container.querySelector<HTMLElement>(".berth-fade");

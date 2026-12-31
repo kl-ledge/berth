@@ -47,9 +47,9 @@ pub async fn dock_icon(app: AppHandle, id: String) -> Option<String> {
     running::icon(&app, &id)
 }
 
-/// Fits the glass plate of the calling dock `window` to its shell, `rect` in logical
-/// pixels of that dock's view, stamped `stamp` by the view; an invalid rectangle or stamp
-/// is ignored.
+/// Records where the calling dock `window` draws its shell, `rect` in logical pixels of
+/// that dock's view, stamped `stamp` by the view: what takes the clicks, and what a window
+/// in front may touch. An invalid rectangle or stamp is ignored.
 #[tauri::command]
 pub async fn dock_shell(
     app: AppHandle,
@@ -64,13 +64,6 @@ pub async fn dock_shell(
     if let Err(e) = app.run_on_main_thread(move || dock::set_shell(&shell, &label, rect, stamp)) {
         log::line(&format!("dock shell: {e}"));
     }
-}
-
-/// Whether Windows' acrylic stands behind the calling dock `window`'s shell now.
-/// Synchronous, so that Tauri runs it on the main thread, where the docks live.
-#[tauri::command]
-pub fn dock_glass(window: WebviewWindow) -> bool {
-    dock::glass_on(window.label())
 }
 
 /// Pins the app `key` to the dock, or unpins it.
