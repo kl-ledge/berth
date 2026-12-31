@@ -143,12 +143,12 @@
 
 .berth-gallery-none {
   margin: 0;
-  padding: 10px;
   color: var(--at-ink2);
 }
 
-.berth-gallery-none:empty {
-  display: none;
+/* Empty, it takes no room but stays rendered: a status that appears with its text may not be read. */
+.berth-gallery-none:not(:empty) {
+  padding: 10px;
 }
 
 .berth-gallery-foot {
@@ -256,10 +256,13 @@
   white-space: nowrap;
 }
 
+/* Short of room, the refusal goes to a second line with the button, which does not move: the card
+   grows upward, over the stage. */
 .berth-gallery-acts {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 10px 16px;
 }
 
 .berth-gallery-sizes {
@@ -295,8 +298,7 @@
 }
 
 .berth-gallery-no-room {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
   font-size: 12px;
   text-align: right;
   color: var(--at-coral);
@@ -304,6 +306,7 @@
 
 .berth-gallery-add {
   flex: none;
+  margin-left: auto;
   height: 34px;
   padding: 0 22px;
   border: 0;

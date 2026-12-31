@@ -19,15 +19,20 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
   getCurrentWebviewWindow: () => ({ listen: () => Promise.resolve(() => undefined) }),
 }));
 
-import { GALLERY_EVENT, GalleryWindow } from "./GalleryWindow";
+import { GALLERY_CLOSED_EVENT, GALLERY_EVENT, GalleryWindow } from "./GalleryWindow";
 
 beforeEach(() => {
   handlers.clear();
+  // jsdom has none, and « system » reads it.
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
   invoke.mockReset();
   invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? fixture : undefined));
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const callsTo = (name: string) => invoke.mock.calls.filter((call) => call[0] === name);
 
@@ -314,6 +319,42 @@ test("the tile is scaled down to the stage, never up", async () => {
   fireEvent.click(size("2×2"));
   expect(Number(tile().style.zoom)).toBeCloseTo(150 / 314);
   vi.restoreAllMocks();
+});
+
+test.each([
+  ["at the end of its exit", "system", "berth://popup-out", 7],
+  ["at once without motion", "none", "berth://gallery-closed", undefined],
+])("the card leaves the hidden window %s, and the next opening brings it back", async (_when, motion, event, payload) => {
+  answer({ ...fixture, settings: { ...fixture.settings, motion } }, { gallery_wallpaper: () => Promise.resolve("data:image/png;base64,AA") });
+  await open();
+  fireEvent.click(row("Musique"));
+  fireEvent.click(size("2×2"));
+  await waitFor(() => expect(document.querySelector(".berth-gallery-wall")).not.toBeNull());
+  act(() => handlers.get("berth://popup-shown")?.({ payload: { x: 0, y: 0 } }));
+  expect(handlers.has(GALLERY_CLOSED_EVENT)).toBe(true);
+  const cleared = vi.spyOn(globalThis, "clearInterval");
+  act(() => handlers.get(event)?.({ payload }));
+  // The exit is still played by the card.
+  if (motion === "system") expect(screen.queryByRole("combobox", { hidden: true })).not.toBeNull();
+  await waitFor(() => expect(document.querySelector(".berth-gallery")).toBeNull());
+  // The music sample's timer went with it.
+  expect(cleared).toHaveBeenCalled();
+  cleared.mockRestore();
+  act(() => handlers.get(GALLERY_EVENT)?.({ payload: { count: 1 } }));
+  expect(title()).toBe("Horloge");
+  await waitFor(() => expect(callsTo("gallery_wallpaper")).toHaveLength(2));
+});
+
+test("with motion, a closing gallery plays its exit before it goes, and one reopened meanwhile stays", async () => {
+  answer({ ...fixture, settings: { ...fixture.settings, motion: "system" } });
+  await open();
+  act(() => handlers.get("berth://popup-shown")?.({ payload: { x: 0, y: 0 } }));
+  act(() => handlers.get(GALLERY_CLOSED_EVENT)?.({ payload: undefined }));
+  expect(document.querySelector(".berth-gallery")).not.toBeNull();
+  act(() => handlers.get("berth://popup-out")?.({ payload: 7 }));
+  act(() => handlers.get(GALLERY_EVENT)?.({ payload: { count: 1 } }));
+  await act(async () => new Promise((done) => setTimeout(done, 250)));
+  expect(document.querySelector(".berth-gallery")).not.toBeNull();
 });
 
 test("« Installer un fichier .zip… » opens the settings to install, then closes the gallery", async () => {

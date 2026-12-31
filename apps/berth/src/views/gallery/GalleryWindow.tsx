@@ -12,6 +12,8 @@ import { Gallery } from "./Gallery";
 
 /** Event by which Rust reopens the gallery window; its payload is `{ count }`. */
 export const GALLERY_EVENT = "berth://gallery";
+/** Event by which Rust says it takes the gallery off; without motion it is hidden at once, and nothing else says so. */
+export const GALLERY_CLOSED_EVENT = "berth://gallery-closed";
 
 /** Whether `payload` is the payload of {@link GALLERY_EVENT}. */
 function isOpening(payload: unknown): payload is { count: number } {
@@ -19,35 +21,11 @@ function isOpening(payload: unknown): payload is { count: number } {
 }
 
 /**
- * The wallpaper of the screen an opening is on, as a data URL. The previous opening's stays
- * until Rust answers, since most openings are on the same screen.
- */
-function useWallpaper(count: number): string | null {
-  const [wallpaper, setWallpaper] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    intents.galleryWallpaper().then(
-      (url) => {
-        if (live) setWallpaper(url ?? null);
-      },
-      (error: unknown) => {
-        console.error("gallery_wallpaper failed", error);
-        if (live) setWallpaper(null);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [count]);
-  return wallpaper;
-}
-
-/**
  * The view of the one reusable gallery window. Rust opens it hidden on an opening (the
  * URL's `count` first, then {@link GALLERY_EVENT}); once it listens and has the snapshot
  * (theme, surface, motion), the view asks to be shown, and Rust puts
  * the window, always the same size, above the dock. The card rises from the dock ({@link usePopupMotion}) and is
- * redrawn afresh at each opening. Escape, wherever the focus is in the window, closes it.
+ * redrawn afresh at each opening; once it has left, it is unmounted. Escape, wherever the focus is in the window, closes it.
  * @param props - `count` of the first opening.
  * @returns The gallery of the latest opening.
  */
@@ -60,7 +38,6 @@ export function GalleryWindow({ count: initial }: { count: number }) {
   useRootMotion(snapshot?.settings.motion);
   const glass = useGlass(POPUP_GLASS_EVENT, intents.popupGlass);
   const [count, setCount] = useState(initial);
-  const wallpaper = useWallpaper(count);
   // Rust may answer `show_gallery` with an opening event: it must find the listener in place.
   const [listening, setListening] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
@@ -75,6 +52,20 @@ export function GalleryWindow({ count: initial }: { count: number }) {
   );
   const motion = usePopupMotion("rise", card);
   const { reset } = motion;
+  // Whether the card is gone: a hidden window keeps no preview running and no picture. The exit's
+  // end takes it off (`out`, then `before` for the same opening); an opening or its show brings it back.
+  const [gone, setGone] = useState(false);
+  const [seen, setSeen] = useState({ phase: motion.phase, count });
+  if (seen.phase !== motion.phase || seen.count !== count) {
+    setSeen({ phase: motion.phase, count });
+    setGone(seen.count === count && seen.phase === "out" && motion.phase === "before");
+  }
+  useEffect(() => {
+    const unlisten = listen(GALLERY_CLOSED_EVENT, () => {
+      if (document.documentElement.dataset.motion === "none") setGone(true);
+    });
+    return () => void unlisten.then((stop) => stop());
+  }, []);
   // The phase, read by the show below without re-running it when the card enters or leaves.
   const phase = useRef(motion.phase);
   useLayoutEffect(() => {
@@ -121,7 +112,7 @@ export function GalleryWindow({ count: initial }: { count: number }) {
   const { style, ...frameProps } = motion.frameProps;
   return (
     <div ref={frame} data-glass={glass ? "on" : undefined} {...frameProps} style={{ ...style, "--glass-radius": glassRadius(100) } as CSSProperties}>
-      {snapshot ? <Gallery key={count} snapshot={snapshot} wallpaper={wallpaper} /> : null}
+      {snapshot && !gone ? <Gallery key={count} snapshot={snapshot} /> : null}
     </div>
   );
 }

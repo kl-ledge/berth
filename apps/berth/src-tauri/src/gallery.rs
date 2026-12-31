@@ -30,6 +30,8 @@ pub const LABEL: &str = "gallery";
 
 /// Event that reopens the existing gallery window; its payload is a [`GalleryOpening`].
 pub const GALLERY_EVENT: &str = "berth://gallery";
+/// Event that says the gallery is taken off; the view hears nothing else of it without motion.
+pub const GALLERY_CLOSED_EVENT: &str = "berth://gallery-closed";
 
 /// Where the gallery is asked to open: the screen of a tile, or of a bar.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -145,7 +147,16 @@ pub fn close(app: &AppHandle) {
     if let Some(previous) = previous.filter(|_| in_front) {
         berth_shell::give_foreground(previous);
     }
+    leave(app);
+}
+
+/// Takes the gallery off and tells its view, which then lets the preview and the wallpaper go:
+/// without motion the window is hidden at once and nothing else would say so. Main thread only.
+fn leave(app: &AppHandle) {
     crate::popup::leave(app, LABEL);
+    if let Err(e) = app.emit_to(LABEL, GALLERY_CLOSED_EVENT, ()) {
+        log::line(&format!("gallery: {e}"));
+    }
 }
 
 /// The gallery lost the focus to `own` (a Berth window) or to another program; the latter
@@ -155,7 +166,7 @@ fn lost_focus(app: &AppHandle, own: bool) {
         return;
     }
     app.state::<GalleryState>().opening().previous = None;
-    crate::popup::leave(app, LABEL);
+    leave(app);
 }
 
 /// Adds a widget of `kind` at `size` on the gallery's screen; it flies from `card`, the

@@ -25,6 +25,24 @@ function install() {
     .catch(log("close_gallery"));
 }
 
+/** The wallpaper of the opening's screen, as a data URL; `null` until Rust answers, or when it has none. */
+function useWallpaper(): string | null {
+  const [wallpaper, setWallpaper] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    intents.galleryWallpaper().then(
+      (url) => {
+        if (live) setWallpaper(url ?? null);
+      },
+      (error: unknown) => console.error("gallery_wallpaper failed", error),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return wallpaper;
+}
+
 /**
  * The widget gallery's card. On the left, the search and the list: Berth's widgets, then the
  * installed ones without error. On the right, the chosen widget as it would look on the desktop,
@@ -32,15 +50,16 @@ function install() {
  * flying from the preview. The field has the focus when the card mounts (key it by the opening):
  * up and down move in the list, Enter adds. A refusal for lack of room is said beside the button
  * and the gallery stays. One add is asked per opening, until a refusal.
- * @param props - The `snapshot`, and the `wallpaper` of the screen as an image URL, or `null`.
+ * @param props - The `snapshot`.
  * @returns The gallery card.
  */
-export function Gallery({ snapshot, wallpaper }: { snapshot: Snapshot; wallpaper: string | null }) {
+export function Gallery({ snapshot }: { snapshot: Snapshot }) {
   const titleId = useId();
   const listId = useId();
   const field = useRef<HTMLInputElement>(null);
   const tile = useRef<HTMLDivElement>(null);
   const adding = useRef(false);
+  const wallpaper = useWallpaper();
   const [query, setQuery] = useState("");
   const [choice, setChoice] = useState<Choice | null>(null);
   // The widget and size last refused for lack of room.
