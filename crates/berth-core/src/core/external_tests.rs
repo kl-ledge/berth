@@ -764,3 +764,28 @@ fn a_widget_without_a_program_is_asked_only_for_something_new() {
     let view = &core.snapshot().external[0];
     assert_eq!((view.allowed, view.allowed_before), (false, true));
 }
+
+#[test]
+fn an_install_that_failed_gives_the_agreement_back_to_the_same_version_only() {
+    let (mut core, jeu) = (core(), kind("jeu"));
+    let folder = |version: &str| in_version(json!(version), 1).remove(0).manifest.unwrap();
+    core.set_external(in_version(json!("1"), 1));
+    assert_eq!(core.ask_external_again(&jeu), None, "never allowed");
+    agree(&mut core, "jeu");
+    let stood = core.ask_external_again(&jeu).expect("it was allowed");
+    assert_eq!(core.ask_external_again(&jeu), None, "asked already");
+    core.undo_asking(&jeu, &stood, None);
+    assert_eq!(stands(&core), (false, true), "its folder did not come back");
+    core.undo_asking(&jeu, &stood, Some(&folder("2")));
+    assert_eq!(stands(&core), (false, true), "another came");
+    core.undo_asking(&jeu, &stood, Some(&folder("1")));
+    assert_eq!(stands(&core), (true, false));
+    let stood = core.ask_external_again(&jeu).unwrap();
+    core.forbid_external(&jeu);
+    core.undo_asking(&jeu, &stood, Some(&folder("1")));
+    assert_eq!(
+        stands(&core),
+        (false, false),
+        "withdrawn by the person meanwhile"
+    );
+}
