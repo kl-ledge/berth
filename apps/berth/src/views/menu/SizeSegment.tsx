@@ -1,23 +1,22 @@
-import { renderSize, SIZE_LABELS } from "@berth/widgets";
+import { sizeLabel } from "@berth/widgets";
 import { useState } from "react";
 import { intents } from "../../lib/ipc";
-import type { Snapshot, TileView, WidgetSize } from "../../lib/snapshot";
+import type { TileSize, TileView } from "../../lib/snapshot";
 import { close, send } from "./rows";
-import { NO_ROOM, offeredSizes } from "./sizes";
+import { NO_ROOM } from "./sizes";
 
 /**
- * The tile menu's size segment: one choice per size the widget declares, the tile's own
+ * The tile menu's size segment: one choice per size the core offers, the tile's own
  * checked, a size without a free cell disabled with {@link NO_ROOM}. Its focus stop roves with
  * the focus (the menu's ← → move it); a choice resizes the tile, then closes the menu.
- * @param props - `tile`, the tile to resize; `snapshot`, the state its widget is found in.
+ * @param props - `tile`, the tile to resize.
  * @returns The segment.
  */
-export function SizeSegment({ tile, snapshot }: { tile: TileView; snapshot: Snapshot }) {
-  const offered = offeredSizes(snapshot, tile);
-  // A tile stored at an undeclared size has no choice of its own: the stop starts on the size it is drawn at.
-  const [roving, setRoving] = useState<WidgetSize>(offered.includes(tile.size) ? tile.size : renderSize(offered, tile.size));
+export function SizeSegment({ tile }: { tile: TileView }) {
+  // A tile may have a size that is not among the choices (a corner dragged to 3×3): the stop starts on the first.
+  const [roving, setRoving] = useState(tile.sizes.includes(tile.size) ? tile.size : tile.sizes[0]);
 
-  const choose = (size: WidgetSize) => {
+  const choose = (size: TileSize) => {
     if (!tile.canGrow.includes(size)) return;
     if (size !== tile.size) send("widget_resize", intents.resize(tile.id, size));
     close();
@@ -25,7 +24,7 @@ export function SizeSegment({ tile, snapshot }: { tile: TileView; snapshot: Snap
 
   return (
     <div className="berth-seg berth-seg-size" role="group" aria-label="Taille">
-      {offered.map((size) => {
+      {tile.sizes.map((size) => {
         const room = tile.canGrow.includes(size);
         return (
           <button
@@ -39,7 +38,7 @@ export function SizeSegment({ tile, snapshot }: { tile: TileView; snapshot: Snap
             onFocus={() => setRoving(size)}
             onClick={() => choose(size)}
           >
-            {SIZE_LABELS[size]}
+            {sizeLabel(size)}
           </button>
         );
       })}

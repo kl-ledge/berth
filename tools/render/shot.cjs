@@ -235,6 +235,7 @@ const missionsState = kind === "ledge-missions" ? stateArg || "waiting" : null;
 if (missionsState && !(missionsState in MISSIONS)) throw new Error(`unknown ledge-missions state ${missionsState}`);
 fs.mkdirSync(outDir, { recursive: true });
 
+const CELLS = { small: "1x1", wide: "2x1", large: "2x2" };
 const SIZES = { small: [142, 150], wide: [298, 150], large: [298, 314] };
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff" };
@@ -264,7 +265,7 @@ const server = http.createServer((req, res) => {
       weather: WEATHER[weatherState],
       media: MUSIC[musicState],
       widgets,
-      tiles: [{ id: 1, kind, size, canGrow: ["small", "wide", "large"] }],
+      tiles: [{ id: 1, kind, size: CELLS[size], sizes: Object.values(CELLS), canGrow: Object.values(CELLS), resizable: true }],
     };
     const [w, h] = SIZES[size];
     const scale = Number(pct) / 100;

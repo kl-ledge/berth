@@ -1,4 +1,4 @@
-import { manifestFor, registry, type MenuEntry, type WidgetManifest } from "@berth/widgets";
+import { manifestFor, registry, widgetSizeOf, type MenuEntry, type WidgetManifest } from "@berth/widgets";
 import type { ExternalSetting, ExternalWidget, Snapshot, WidgetKind } from "./snapshot";
 
 /** The icon of a widget that brings none: a box (docs/mockups/berth-external-widgets.html). */
@@ -46,7 +46,8 @@ function manifestOf(widget: ExternalWidget): WidgetManifest {
     description: widget.description,
     glyph: widget.icon ?? BOX,
     source: () => (widget.author ? `Par ${widget.author}` : "Widget installé"),
-    sizes: widget.sizes,
+    // Its tile is drawn at its exact size: these only tell the manifest's readers which named sizes fit.
+    sizes: [...new Set(widget.sizes.map(widgetSizeOf))],
     menu: () => widget.settings.flatMap((setting) => menuEntry(widget, setting)),
     select: () => null,
     Component: Nothing,
