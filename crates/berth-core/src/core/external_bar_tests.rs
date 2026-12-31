@@ -64,6 +64,12 @@ fn loaded(core: &Core, kind: &WidgetKind) -> (u32, u32) {
     })
 }
 
+/// Ends the view of `kind` that the bar runs now.
+fn stop(core: &mut Core, kind: &WidgetKind) -> bool {
+    let (revision, attempt) = core.bar_view(kind).expect("the bar runs it");
+    core.bar_stopped(kind, revision, attempt)
+}
+
 /// The text of the line shown.
 fn shown(core: &Core) -> String {
     match bar(core).state {
@@ -136,7 +142,8 @@ fn only_a_widget_that_the_bar_shows_gives_a_line() {
     let refused = Err(BarError::NotWanted);
     assert_eq!(give(&mut core, &jours, &text("J-3")), refused);
     assert_eq!(give(&mut core, &kind("absent"), &text("J-3")), refused);
-    assert!(!core.bar_stopped(&jours) && !core.bar_reload(&jours));
+    assert_eq!(core.bar_view(&jours), None);
+    assert!(!core.bar_stopped(&jours, 1, 0) && !core.bar_reload(&jours));
     assert_eq!(bar(&core).state, BarState::Waiting);
 }
 
@@ -200,8 +207,8 @@ fn new_files_an_uninstall_or_leaving_the_bar_forget_the_line() {
 fn one_that_stopped_shows_no_line_until_it_is_loaded_again() {
     let (mut core, jours) = (core(), kind("jours"));
     give(&mut core, &jours, &text("J-3")).unwrap();
-    assert!(core.bar_stopped(&jours));
-    assert!(!core.bar_stopped(&jours));
+    assert!(stop(&mut core, &jours));
+    assert!(!stop(&mut core, &jours));
     assert_eq!(bar(&core).state, BarState::Stopped);
     // Sent before its process ended.
     assert_eq!(give(&mut core, &jours, &text("J-2")), Ok(false));
@@ -213,7 +220,7 @@ fn one_that_stopped_shows_no_line_until_it_is_loaded_again() {
     give(&mut core, &jours, &flash("J-2")).unwrap();
     assert_eq!((shown(&core).as_str(), bar(&core).flashes), ("J-2", 0));
 
-    core.bar_stopped(&jours);
+    stop(&mut core, &jours);
     core.set_external(vec![found("jours", 2, json!({}))]);
     assert_eq!(bar(&core).state, BarState::Waiting, "new files are loaded");
 }
@@ -356,7 +363,7 @@ fn a_dead_page_takes_every_line_with_it() {
     assert_eq!(bar(&core).state, BarState::Waiting);
     assert!(!core.is_bar_view(&jours, former.0, former.1));
     // One that was stopped has a new page to run in too.
-    core.bar_stopped(&jours);
+    stop(&mut core, &jours);
     assert!(core.bar_views_gone());
     assert_eq!(bar(&core).state, BarState::Waiting);
     core.set_bar_widgets(Vec::new());
@@ -384,4 +391,42 @@ fn a_line_read_for_the_settings_is_kept_nowhere() {
     core.set_external(vec![found("jours", 2, json!({ "program": "a.ps1" }))]);
     let read = core.read_bar_line(&jours, &line).unwrap().unwrap();
     assert_eq!(read.menu.len(), 1);
+}
+
+#[test]
+fn only_the_view_that_was_stuck_is_taken_for_ended() {
+    let (mut core, jours) = (core(), kind("jours"));
+    let former = core.bar_view(&jours).unwrap();
+    assert_eq!(former, loaded(&core, &jours));
+    // Loaded again, then its files changed, while the process was being ended.
+    core.bar_reload(&jours);
+    assert!(!core.bar_stopped(&jours, former.0, former.1));
+    let former = core.bar_view(&jours).unwrap();
+    core.set_external(vec![found("jours", 2, json!({}))]);
+    assert!(!core.bar_stopped(&jours, former.0, former.1));
+    assert_eq!(bar(&core).state, BarState::Waiting);
+    give(&mut core, &jours, &text("J-3")).unwrap();
+    assert_eq!(shown(&core), "J-3");
+}
+
+#[test]
+fn a_view_that_stopped_needs_the_window_until_it_leaves_the_bar() {
+    let (mut core, jours) = (core(), kind("jours"));
+    stop(&mut core, &jours);
+    assert_eq!(core.bar_views(), [jours]);
+    core.set_bar_widgets(Vec::new());
+    assert!(core.bar_views().is_empty());
+}
+
+#[test]
+fn a_view_that_gave_nothing_yet_is_not_known_to_run() {
+    let (mut core, jours) = (core(), kind("jours"));
+    let view = core.bar_view(&jours);
+    assert_eq!(core.bar_running(&jours), None, "maybe not loaded yet");
+    give(&mut core, &jours, &Value::Null).unwrap();
+    assert_eq!(core.bar_running(&jours), view, "it answered");
+    give(&mut core, &jours, &text("J-3")).unwrap();
+    assert_eq!(core.bar_running(&jours), view);
+    core.bar_views_gone();
+    assert_eq!(core.bar_running(&jours), None, "its window waits");
 }

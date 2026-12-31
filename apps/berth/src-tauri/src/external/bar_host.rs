@@ -47,9 +47,14 @@ fn is_needed(app: &AppHandle) -> bool {
 
 /// Makes the window if a widget of the bar needs it and it is not there. Main thread only.
 /// It is removed by [`idle`]: a view that is stuck has to be ended first.
+///
+/// Nothing before [`super::start`], when no installed widget is known.
 pub fn follow(app: &AppHandle) {
+    let Some(host) = app.try_state::<BarHost>() else {
+        return;
+    };
     let needed = is_needed(app);
-    let Some(number) = locked(&app.state::<BarHost>().life).open(needed, Instant::now()) else {
+    let Some(number) = locked(&host.life).open(needed, Instant::now()) else {
         return;
     };
     if let Err(e) = create(app, number) {
@@ -72,12 +77,18 @@ fn create(app: &AppHandle, number: u32) -> tauri::Result<()> {
         .focused(false)
         .visible(false)
         .build()?;
-    berth_shell::set_no_activate(native_handle(&window)?, true);
-    window.on_window_event(|event| {
-        if let WindowEvent::CloseRequested { api, .. } = event {
-            api.prevent_close();
+    let handle = app.clone();
+    window.on_window_event(move |event| match event {
+        WindowEvent::CloseRequested { api, .. } => api.prevent_close(),
+        // Tauri has forgotten its label by now. Not another window from within the event.
+        WindowEvent::Destroyed => {
+            after(&handle, PREFIX, Duration::ZERO, move |app| {
+                gone(app, number)
+            });
         }
+        _ => {}
     });
+    berth_shell::set_no_activate(native_handle(&window)?, true);
     let app = app.clone();
     window.with_webview(move |view| {
         let gone = move || {
@@ -100,18 +111,30 @@ fn failed(app: &AppHandle, number: u32, why: &str) {
         return;
     };
     crate::log::line(&format!("{PREFIX}: {why}, again in {} s", wait.as_secs()));
-    remove(app);
+    remove(app, number);
     if app.state::<Shared>().lock().bar_views_gone() {
         publish_snapshot_later(app);
     }
     after(app, PREFIX, wait, follow);
 }
 
-fn remove(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(LABEL) {
-        if let Err(e) = window.destroy() {
-            crate::log::line(&format!("{PREFIX}: {e}"));
+/// Removes the window `number`. Another one comes once it is gone, if a widget needs it.
+fn remove(app: &AppHandle, number: u32) {
+    let destroyed = app.get_webview_window(LABEL).map(|one| one.destroy());
+    match destroyed {
+        // In case it never says that it is gone.
+        Some(Ok(())) => after(app, PREFIX, life::CLOSING_LIMIT, follow),
+        Some(Err(e)) => {
+            crate::log::line(&format!("{PREFIX}: not removed: {e}"));
+            gone(app, number);
         }
+        None => gone(app, number),
+    }
+}
+
+fn gone(app: &AppHandle, number: u32) {
+    if locked(&app.state::<BarHost>().life).gone(number) {
+        follow(app);
     }
 }
 
@@ -119,9 +142,9 @@ fn remove(app: &AppHandle) {
 pub fn idle(app: &AppHandle) {
     later(app, PREFIX, |app| {
         let needed = is_needed(app);
-        let goes = locked(&app.state::<BarHost>().life).idle(needed);
-        if goes {
-            remove(app);
+        let goes = locked(&app.state::<BarHost>().life).idle(needed, Instant::now());
+        if let Some(number) = goes {
+            remove(app, number);
         }
     });
 }
@@ -194,17 +217,27 @@ fn told(app: &AppHandle, kind: &WidgetKind, wrong: Option<&str>) {
     }
 }
 
-/// The process of the view of `kind` was ended, whichever window asked: the bar shows it, and
-/// the page takes its frame off.
-pub fn stopped(app: &AppHandle, kind: &WidgetKind) {
-    if app.state::<Shared>().lock().bar_stopped(kind) {
+/// The view that the bar runs for `kind`, if it answered since it was loaded.
+pub fn running(app: &AppHandle, kind: &WidgetKind) -> Option<(u32, u32)> {
+    app.state::<Shared>().lock().bar_running(kind)
+}
+
+/// The process of the `view` of `kind`, its revision and its attempt, was ended, whichever
+/// window asked: the bar shows it, and the page takes its frame off.
+pub fn stopped(app: &AppHandle, kind: &WidgetKind, view: (u32, u32)) {
+    let changed = app
+        .state::<Shared>()
+        .lock()
+        .bar_stopped(kind, view.0, view.1);
+    if changed {
         publish_snapshot_later(app);
     }
 }
 
-/// Ends the process of the stuck view of `kind` in `window`, this module's.
-pub async fn stop(app: &AppHandle, window: &WebviewWindow, kind: &WidgetKind) {
+/// Ends the process of the stuck `view` of `kind` in `window`, this module's. Also when another
+/// view took its place: that one would be in the same stuck process, and is not taken for ended.
+pub async fn stop(app: &AppHandle, window: &WebviewWindow, kind: &WidgetKind, view: (u32, u32)) {
     super::stop::stop_kind(window, kind.as_str(), "the bar").await;
     // Even when it resisted: that view is not asked again.
-    stopped(app, kind);
+    stopped(app, kind, view);
 }

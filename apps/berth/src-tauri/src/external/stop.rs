@@ -28,11 +28,13 @@ pub async fn stop(app: &AppHandle, window: &WebviewWindow, id: InstanceId) {
 /// Ends the process that runs the view of widget `kind` in the page of `window`, and waits
 /// until it is gone. The view's frame must still be there; `place` names it in the log.
 pub async fn stop_kind(window: &WebviewWindow, kind: &str, place: &str) {
+    let app = window.app_handle();
+    let known = WidgetKind::parse(kind);
+    // Asked first: one that waits for its window, or that comes meanwhile, has its own process.
+    let bars = known.and_then(|kind| Some((bar_host::running(app, &kind)?, kind)));
     let ended = ended(window, serve::origin(kind)).await;
-    if took_the_bars(&ended) {
-        if let Some(kind) = WidgetKind::parse(kind) {
-            bar_host::stopped(window.app_handle(), &kind);
-        }
+    if let Some((view, kind)) = bars.filter(|_| took_the_bars(&ended)) {
+        bar_host::stopped(app, &kind, view);
     }
     let outcome = match ended {
         Ok(stopped) => describe(&stopped),
