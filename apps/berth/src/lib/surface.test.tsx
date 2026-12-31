@@ -16,6 +16,7 @@ import { expect, test } from "vitest";
 import fixture from "../../../../crates/berth-core/tests/fixtures/snapshot.json";
 import {
   applyBenchTheme,
+  fadeAttributes,
   glassRadius,
   partSurface,
   shellShape,
@@ -75,6 +76,14 @@ test("useRootBare marks the root before the paint, and unmarks it", () => {
   expect(root.hasAttribute("data-bare")).toBe(true);
   rerender({ bare: false });
   expect(root.hasAttribute("data-bare")).toBe(false);
+});
+
+test("fadeAttributes gives a preview's element what a faded window's root wears", () => {
+  const { container } = render(<div className="berth-fade" {...fadeAttributes(60)} />);
+  const element = container.querySelector<HTMLElement>(".berth-fade");
+  expect([element?.style.getPropertyValue("--t"), element?.dataset["fade"], element?.hasAttribute("data-bare")]).toEqual(["0.6", "far", false]);
+  expect(fadeAttributes(100)).toEqual({ style: { "--t": "1" }, "data-fade": undefined, "data-bare": "" });
+  expect(fadeAttributes(0)).toEqual({ style: { "--t": "0" }, "data-fade": undefined, "data-bare": undefined });
 });
 
 test("useRootFade marks how far the part has faded, and « Sans fond » apart", () => {

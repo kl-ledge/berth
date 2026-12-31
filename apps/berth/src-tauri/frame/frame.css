@@ -41,9 +41,7 @@ body {
   position: relative;
   height: 100%;
   padding: 14px;
-  /* fade.css draws the card on any tile; this one's is outside, and so is its secondary ink,
-     which comes already mixed. */
+  /* fade.css draws the card on any tile; this one's is outside. */
   background: none;
   box-shadow: none;
-  --at-ink2: inherit;
 }
