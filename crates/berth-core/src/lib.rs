@@ -21,6 +21,7 @@ pub mod meters;
 pub mod motion;
 pub mod placement;
 pub mod publish_gate;
+pub mod renderer;
 pub mod search;
 pub mod settings;
 pub mod snapshot;
