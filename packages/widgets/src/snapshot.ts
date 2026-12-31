@@ -31,9 +31,6 @@ export type WornTransparency = Record<SurfacePart, number>;
 /** The transparency as stored: both sets of values are kept, `mode` says which is worn. */
 export type Transparency = { mode: TransparencyMode } & Record<TransparencySlider, number>;
 
-/** Which parts have no background: those at 100. */
-export type BareParts = Record<Exclude<SurfacePart, "windows">, boolean>;
-
 /** The theme of Berth's windows: the system's, or always light or dark. */
 export type ThemeChoice = "auto" | "light" | "dark";
 
@@ -110,10 +107,6 @@ export interface SettingsView {
   transparency: Transparency;
   /** What each part wears: read this one to draw. */
   worn: WornTransparency;
-  /** The same as `worn.windows`; goes away once every view reads `worn`. */
-  glassPct: number;
-  /** The parts at 100; goes away once every view reads `worn`. */
-  bare: BareParts;
   /** How much Berth moves. */
   motion: Motion;
   /** Widget scale in percent, within 75..150. */

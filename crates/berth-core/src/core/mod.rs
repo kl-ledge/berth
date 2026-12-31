@@ -64,12 +64,12 @@ use crate::layout::{
 use crate::media::MediaState;
 use crate::meters::NETWORK_KIND;
 use crate::settings::{
-    Motion, Settings, SurfacePart, ThemeChoice, TransparencyMode, TransparencySlider,
-    WIDGET_PCT_MAX, WIDGET_PCT_MIN,
+    Motion, Settings, ThemeChoice, TransparencyMode, TransparencySlider, WIDGET_PCT_MAX,
+    WIDGET_PCT_MIN,
 };
 use crate::snapshot::{
-    BarView, BareParts, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance,
-    SystemAccent, TileView,
+    BarView, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance, SystemAccent,
+    TileView,
 };
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
@@ -308,8 +308,6 @@ impl Core {
                 accent_custom: s.accent_custom.clone(),
                 transparency: s.transparency,
                 worn: s.transparency.worn(),
-                glass_pct: s.transparency.of(SurfacePart::Windows),
-                bare: BareParts::of(&s.transparency),
                 motion: s.motion,
                 widget_pct: s.widget_pct,
                 locked: s.locked,
