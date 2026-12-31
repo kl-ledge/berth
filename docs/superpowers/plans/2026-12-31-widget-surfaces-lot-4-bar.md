@@ -280,7 +280,7 @@ The spec leaves these to the builder. They are listed so that a reviewer can obj
 
 ## Choices for the owner
 
-The plan follows the recommendation; another answer changes only the task named.
+**Settled on 2026-12-31: the owner agreed to the three recommendations.** The 360 px stay to be confirmed on a render.
 
 1. **What the bar shows when the view froze.** *Recommended:* the widget's icon and name, greyed, and « Recharger » in its menu. An old line such as « il y a 2 min » would be false and nobody would know. Other way: keep the last line, as the spec says of a wrong value (tasks 2, 5).
 2. **How wide a widget's line may be.** *Recommended:* 360 px at most, so that one widget cannot push the others away; what is too long is cut with « … ». Other way: as wide as there is room (task 5).
