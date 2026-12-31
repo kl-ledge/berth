@@ -56,8 +56,9 @@ impl Core {
         changed
     }
 
-    /// Stores one setting's value for an installed widget. `null` takes back a place, or a
-    /// value of the program's list: nothing of it stays, and the default holds again.
+    /// Stores one setting's value for an installed widget. `null` is no place, kept as such even
+    /// when the default is the weather's; for a value of the program's list, it takes the
+    /// choice back.
     ///
     /// # Errors
     ///
@@ -76,7 +77,7 @@ impl Core {
         if spec.is_secret() {
             return Err(Refusal::BadValue);
         }
-        if value.is_null() && spec.can_be_unset() {
+        if value.is_null() && spec.is_from_program() {
             if let Some(stored) = self.settings.external.get_mut(kind.as_str()) {
                 stored.remove(setting);
             }
