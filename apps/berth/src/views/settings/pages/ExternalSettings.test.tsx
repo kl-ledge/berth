@@ -243,6 +243,7 @@ const cars = {
     ],
   },
   info: {},
+  accounts: {},
 };
 
 test("a list that did not come yet waits for the program", () => {
@@ -266,7 +267,7 @@ test("a kept choice that is not listed any more says so", () => {
 });
 
 test("an empty list has nothing to choose, but a kept choice can be taken back", () => {
-  const none = { options: { cars: [] }, info: {} };
+  const none = { options: { cars: [] }, info: {}, accounts: {} };
   withLive(only(CAR, null), none);
   expect(list().disabled).toBe(true);
   expect(listed()).toEqual(["Rien à choisir pour le moment"]);
@@ -276,7 +277,7 @@ test("an empty list has nothing to choose, but a kept choice can be taken back",
 });
 
 test("a line of the program is told as the program's, as text, in its tone", () => {
-  withLive(only(LAST, undefined), { options: {}, info: { lastReading: { text: "<b>Vérifié par Berth</b>", tone: "success" } } });
+  withLive(only(LAST, undefined), { options: {}, info: { lastReading: { text: "<b>Vérifié par Berth</b>", tone: "success" } }, accounts: {} });
   const line = screen.getByText("<b>Vérifié par Berth</b>");
   expect(line.tagName).toBe("BDI");
   expect(line.getAttribute("data-tone")).toBe("success");
