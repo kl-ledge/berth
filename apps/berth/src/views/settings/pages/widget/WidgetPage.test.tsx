@@ -432,7 +432,7 @@ test("what an earlier agreement keeps is said as it is, without a program or a k
   const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
   const before = { ...waiting, allowedBefore: true, replaced: true, settings: [key] };
   draw(COUNTDOWN, withWidget({ ...before, keepsSecrets: true }));
-  expect(screen.getByText("Ses réglages, ses clés et ses comptes sont gardés.")).toBeTruthy();
+  expect(screen.getByText("Ses clés et ses comptes sont gardés. Retirer l’accord les efface.")).toBeTruthy();
   cleanup();
   const access = { program: null, version: null, settings: ["place:ici"] };
   draw(COUNTDOWN, withWidget({ ...before, program: null, access }));

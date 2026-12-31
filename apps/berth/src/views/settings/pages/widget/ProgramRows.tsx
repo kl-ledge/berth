@@ -52,7 +52,8 @@ function Before({ widget, installer, lost }: { widget: ExternalWidget; installer
     pressed.current = true;
     installer.forbid(widget);
   };
-  return <Line label="Accord d’avant" text={keptLine(widget)} action="Retirer l’accord" busy={installer.busy} button={button} onAction={forbid} />;
+  const text = widget.keepsSecrets ? "Ses clés et ses comptes sont gardés. Retirer l’accord les efface." : keptLine(widget);
+  return <Line label="Accord d’avant" text={text} action="Retirer l’accord" busy={installer.busy} button={button} onAction={forbid} />;
 }
 
 /**
