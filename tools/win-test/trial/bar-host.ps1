@@ -3,7 +3,7 @@
 #   cargo build -p berth --example bar_host
 #   .\tools\win-test\trial\bar-host.ps1 -Exe target\debug\examples\bar_host.exe -Dest trial-bar-host
 #
-# About 17 minutes. Runs a program of its own, not Berth: no window, no mouse, no network, nothing
+# About 18 minutes. Runs a program of its own, not Berth: no window, no mouse, no network, nothing
 # of Berth's settings. Everything it writes is in -Dest, which must not exist yet. A computer that
 # sleeps meanwhile spoils the numbers.
 param(
@@ -77,24 +77,29 @@ if ($late) { Say 'FAILED: it did not end in time, and was stopped' }
 elseif ($process.ExitCode -ne 0) { Say "FAILED: exit $($process.ExitCode), $((Of 'end').error)" }
 $window = Of 'window'
 if ($window) { Say "the frame ran $($window.loadedInMs) ms after its window was asked for; a window was visible: $($window.visible)" }
-foreach ($what in 'ticks', 'rust-pings', 'frozen', 'stopped') {
+foreach ($what in 'ticks', 'rust-pings', 'low-memory', 'frozen', 'stopped') {
   $note = Of $what
   if (-not $note) { Say "$what`: nothing"; continue }
   foreach ($who in 'page', 'host', 'view') {
     $seen = $note.$who
     if (-not $seen) { Say "$what, $who`: no answer"; continue }
     Say "$what, $who`: $($seen.ticks) ticks in $($seen.seconds) s, longest wait $($seen.longest) ms, $($seen.late) over 2 s, state $($seen.states -join ' then ')"
-    if ($what -eq 'ticks') { Say "    longest of each minute: $($seen.minutes -join ' ')" }
+    if ($what -in 'ticks', 'low-memory') { Say "    longest of each minute: $($seen.minutes -join ' ')" }
   }
   Say "    pings of the host: $($note.pings.answered) of $($note.pings.sent), slowest $($note.pings.slowest) ms"
   if ($what -eq 'rust-pings') { Say "    pings from Rust: $($note.rust.received) received, $($note.rust.answered) answered, $($note.rust.latest) ms late at most, slowest answer $($note.rust.slowest) ms" }
 }
 $stop = Of 'stop'
 if ($stop) { Say "stop_frame_process: $($stop.gone) gone, $($stop.spared) spared, failures: $($stop.failures -join ', ')" }
-$before = Memory 'before'; $after = Memory 'after'
+$before = Memory 'before'; $after = Memory 'after'; $low = Memory 'low'
 if ($before -and $after) {
   Say "private memory of WebView2: $($before.mib) MiB in $($before.processes) processes before, $($after.mib) MiB in $($after.processes) after: $([math]::Round($after.mib - $before.mib, 1)) MiB for the hidden window and its frame"
 }
+if ($before -and $low) {
+  Say "with less memory asked for: $($low.mib) MiB in $($low.processes) processes: $([math]::Round($low.mib - $before.mib, 1)) MiB for the hidden window and its frame"
+}
+$refused = Of 'no-low-memory'
+if ($refused) { Say "less memory could not be asked for: $($refused.error)" }
 $ticks = Of 'ticks'
 if ($ticks -and $ticks.view) {
   $longest = ($ticks.page.longest, $ticks.host.longest, $ticks.view.longest | Measure-Object -Maximum).Maximum

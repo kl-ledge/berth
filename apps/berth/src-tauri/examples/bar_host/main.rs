@@ -163,6 +163,18 @@ fn measure(
     }
     report(&window, listener, "rust-pings")?;
 
+    // Whether less memory is asked for at a price: the timers are looked at again.
+    match low_memory(&window, true)? {
+        Ok(()) => {
+            sleep(SETTLE);
+            sampled(notes, "low");
+            sleep(SETTLE);
+            report(&window, listener, "low-memory")?;
+            low_memory(&window, false)??;
+        }
+        Err(e) => notes.write("no-low-memory", json!({ "error": e.to_string() })),
+    }
+
     window.eval("trial.freeze()")?;
     sleep(Duration::from_secs(5));
     report(&window, listener, "frozen")?;
@@ -216,6 +228,15 @@ fn wait_for(listener: &Receiver<String>, what: &str) -> Result<(), Failure> {
             return Ok(());
         }
     }
+}
+
+/// Asks WebView2 for less memory, or not any more; the inner result is its answer.
+fn low_memory(window: &WebviewWindow, low: bool) -> Result<std::io::Result<()>, Failure> {
+    let (done, answer) = channel();
+    window.with_webview(move |view| {
+        let _ = done.send(berth_shell::set_low_memory(&view.controller(), low));
+    })?;
+    Ok(answer.recv_timeout(PATIENCE)?)
 }
 
 /// Ends the process of the frozen view, as Berth does.
