@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ExternalWidget, SettingsView, Snapshot, TileView } from "../../../../lib/snapshot";
 import { callsTo, invoke, settingsWith, snapshot } from "../../testing";
 
+vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
 vi.mock("@tauri-apps/api/core", async () => {
   const { invoke } = await import("../../testing");
   return { invoke: (...args: unknown[]) => invoke(...args) };

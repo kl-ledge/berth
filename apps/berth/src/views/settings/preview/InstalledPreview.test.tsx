@@ -9,6 +9,14 @@ let stopped: () => Promise<void> = () => Promise.resolve();
 const invoke = vi.fn((name: string) => (name === "external_stop_preview" ? stopped() : Promise.resolve()));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: [string]) => invoke(...args) }));
 
+const handlers = new Map<string, (event: { payload: unknown }) => void>();
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (name: string, handler: (event: { payload: unknown }) => void) => {
+    handlers.set(name, handler);
+    return Promise.resolve(() => handlers.delete(name));
+  },
+}));
+
 import { InstalledPreview, Previews } from "./InstalledPreview";
 
 const FAILED = "Ce widget a rencontré une erreur.";
@@ -17,14 +25,11 @@ const other = { ...widget, id: "meteo", name: "Météo" };
 const broken = { ...widget, error: "widget.json : « name » manque." };
 const now = new Date(2026, 11, 31);
 const root = document.documentElement;
-let visible = "visible";
 
 beforeEach(() => {
   vi.useFakeTimers();
   invoke.mockClear();
   stopped = () => Promise.resolve();
-  visible = "visible";
-  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visible });
 });
 afterEach(() => {
   cleanup();
@@ -41,11 +46,8 @@ function say(frame: HTMLIFrameElement | undefined, data: unknown, { source = win
 }
 const life = (frame: HTMLIFrameElement | undefined, event: string) => say(frame, { type: "life", event });
 const stops = () => (invoke.mock.calls as unknown[][]).filter(([name]) => name === "external_stop_preview");
-const turn = (state: string) =>
-  act(() => {
-    visible = state;
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
+/** Rust shows the window, or hides or minimizes it. */
+const turn = (shown: boolean) => act(() => handlers.get("berth://settings-shown")?.({ payload: shown }));
 const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
 /** Opens the page of `shown`, its host document loaded. */
 function open(shown = widget) {
@@ -104,7 +106,7 @@ test("a stuck view has its process ended before « Recharger » makes a new fram
 const WAYS: readonly (readonly [string, (page: ReturnType<typeof open>) => void])[] = [
   ["back to the list", (page) => page.go(null)],
   ["another widget", (page) => page.go(other)],
-  ["the window hidden", () => turn("hidden")],
+  ["the window hidden", () => turn(false)],
   ["the widget in error", (page) => page.go(broken)],
 ];
 
@@ -129,11 +131,21 @@ test.each(WAYS)("%s, with a view that does not answer: its process is ended, the
 });
 
 test("no frame while the window is hidden, and a new one when it shows again", () => {
-  visible = "hidden";
-  render(at(widget));
+  const page = render(at(null));
+  turn(false);
+  page.rerender(at(widget));
   expect(frames()).toEqual([]);
-  turn("visible");
+  turn(true);
   expect(frames()).toHaveLength(1);
+});
+
+test("a window only covered by another keeps its preview, whatever the browser says of the page", () => {
+  const { frame } = open();
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  Reflect.deleteProperty(document, "visibilityState");
+  expect(frames()).toEqual([frame]);
+  expect(frame?.style.visibility).toBe("visible");
 });
 
 test("a widget in error has no frame, and says so", () => {

@@ -9,7 +9,6 @@ import {
   useReducer,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -19,6 +18,7 @@ import { intents } from "../../../lib/ipc";
 import { ExternalMessage } from "../../widget/ExternalMessage";
 import { firstLife, nextLife } from "../../widget/frameLife";
 import { parseHostMessage, type HostRoot, type ShowMessage } from "./hostMessages";
+import { useWindowShown } from "./useWindowShown";
 
 /** Said of a widget whose folder is in error, and of a view that failed or is stuck. */
 const FAILED = "Ce widget a rencontré une erreur.";
@@ -45,11 +45,6 @@ interface PreviewsApi {
 
 const PreviewsContext = createContext<PreviewsApi | null>(null);
 
-function watchVisibility(notify: () => void): () => void {
-  document.addEventListener("visibilitychange", notify);
-  return () => document.removeEventListener("visibilitychange", notify);
-}
-
 /** The look of the settings page, for the host document. */
 function rootLook(): HostRoot {
   const root = document.documentElement;
@@ -67,10 +62,17 @@ function placeIn(layer: HTMLElement | null, slot: HTMLElement): { left: number; 
   return { left, top };
 }
 
+interface PreviewFrameProps {
+  shown: Shown;
+  /** Whether the settings window is on screen: hidden, it keeps no view running. */
+  visible: boolean;
+  layer: RefObject<HTMLElement | null>;
+  onGone: (id: string) => void;
+}
+
 /** One widget's preview: its host document, from the first page that shows it until its view is known to be gone. */
-function PreviewFrame({ shown, layer, onGone }: { shown: Shown; layer: RefObject<HTMLElement | null>; onGone: (id: string) => void }) {
+function PreviewFrame({ shown, visible, layer, onGone }: PreviewFrameProps) {
   const { widget, size, now, zoom, slot, box } = shown;
-  const visible = useSyncExternalStore(watchVisibility, () => document.visibilityState !== "hidden");
   const broken = widget.error !== null;
   const wanted = slot !== null && visible && !broken;
   const [life, tell] = useReducer(nextLife, !wanted, firstLife);
@@ -198,6 +200,7 @@ function PreviewFrame({ shown, layer, onGone }: { shown: Shown; layer: RefObject
  */
 export function Previews({ children }: { children: ReactNode }) {
   const layer = useRef<HTMLDivElement>(null);
+  const visible = useWindowShown();
   const [held, setHeld] = useState<readonly Shown[]>([]);
   const api = useMemo<PreviewsApi>(
     () => ({
@@ -216,7 +219,7 @@ export function Previews({ children }: { children: ReactNode }) {
     <div className="berth-previews" ref={layer}>
       <PreviewsContext value={api}>{children}</PreviewsContext>
       {held.map((shown) => (
-        <PreviewFrame key={shown.widget.id} shown={shown} layer={layer} onGone={onGone} />
+        <PreviewFrame key={shown.widget.id} shown={shown} visible={visible} layer={layer} onGone={onGone} />
       ))}
     </div>
   );
