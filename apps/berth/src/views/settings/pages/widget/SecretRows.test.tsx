@@ -1,0 +1,144 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { ExternalSetting, ExternalWidget } from "../../../../lib/snapshot";
+import { callsTo, invoke, snapshot } from "../../testing";
+
+vi.mock("@tauri-apps/api/core", async () => {
+  const { invoke } = await import("../../testing");
+  return { invoke: (...args: unknown[]) => invoke(...args) };
+});
+
+import { ExternalSettings, LiveContext } from "../ExternalSettings";
+
+const KEY: ExternalSetting = { id: "key", label: "Clé Tankerkönig", menu: false, type: "secret", optional: true, help: "Pour les prix." };
+const ACCOUNT: ExternalSetting = { id: "account", label: "Compte Renault", menu: false, type: "account", fields: ["email", "password"] };
+const widget = (setting: ExternalSetting, value: boolean): ExternalWidget => ({
+  ...(snapshot.external[0] as ExternalWidget),
+  settings: [setting],
+  hidden: [],
+  values: { [setting.id]: value },
+});
+const page = (setting: ExternalSetting, value: boolean, account?: string) => (
+  <LiveContext value={{ options: {}, info: {}, accounts: account === undefined ? {} : { account } }}>
+    <ExternalSettings widget={widget(setting, value)} />
+  </LiveContext>
+);
+const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+const button = (name: string) => screen.getByRole("button", { name });
+const click = (name: string) => act(async () => void fireEvent.click(button(name)));
+/** Every word written to the console, whatever the level. */
+const written: unknown[][] = [];
+
+beforeEach(() => {
+  written.length = 0;
+  for (const level of ["log", "info", "warn", "error", "debug"] as const)
+    vi.spyOn(console, level).mockImplementation((...words: unknown[]) => void written.push(words));
+  invoke.mockReset();
+  invoke.mockImplementation(() => Promise.resolve(null));
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  expect(written).toEqual([]);
+});
+
+test("a key is typed masked, sent once, and leaves the field at once", async () => {
+  const { rerender } = render(page(KEY, false));
+  expect(document.body.textContent).toContain("· facultative");
+  expect(screen.queryByRole("button", { name: "Retirer" })).toBeNull();
+  expect([field("Clé Tankerkönig").type, field("Clé Tankerkönig").autocomplete]).toEqual(["password", "off"]);
+  type("Clé Tankerkönig", "s3cret");
+  fireEvent.click(button("Enregistrer"));
+  expect(field("Clé Tankerkönig").value).toBe("");
+  await act(async () => undefined);
+  expect(callsTo("external_secret_set")).toEqual([{ widget: "countdown", key: "key", value: "s3cret" }]);
+  rerender(page(KEY, true));
+  expect(screen.getByText("Clé enregistrée")).toBeTruthy();
+  expect(document.body.innerHTML).not.toContain("s3cret");
+  button("Retirer").focus();
+  await click("Retirer");
+  expect(callsTo("external_secret_clear")).toEqual([{ widget: "countdown", key: "key" }]);
+  rerender(page(KEY, false));
+  expect(document.activeElement).toBe(field("Clé Tankerkönig"));
+});
+
+test("a key refused says why, and is not kept in the field", async () => {
+  render(page({ ...KEY, optional: false }, false));
+  expect(document.body.textContent).not.toContain("facultative");
+  invoke.mockImplementation(() => Promise.reject("Cette clé est vide ou trop longue."));
+  type("Clé Tankerkönig", "s3cret");
+  await click("Enregistrer");
+  expect(screen.getByRole("alert").textContent).toBe("Cette clé est vide ou trop longue.");
+  expect(field("Clé Tankerkönig").value).toBe("");
+});
+
+test("nothing typed is not sent", async () => {
+  render(page(KEY, false));
+  await click("Enregistrer");
+  expect(invoke).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(field("Clé Tankerkönig"));
+  cleanup();
+  render(page(ACCOUNT, false));
+  type("E-mail", "a@exemple.be");
+  await click("Se connecter");
+  expect(invoke).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toBe("Remplissez tous les champs.");
+  expect(document.activeElement).toBe(field("Mot de passe"));
+  expect(field("E-mail").value).toBe("a@exemple.be");
+});
+
+test("an account asks its fields in their order, waits, then shows its name", async () => {
+  const { rerender } = render(page(ACCOUNT, false));
+  const inputs = [...document.querySelectorAll("input")];
+  expect(inputs.map((input) => [input.labels?.[0]?.textContent, input.type, input.autocomplete])).toEqual([
+    ["E-mail", "email", "off"],
+    ["Mot de passe", "password", "off"],
+  ]);
+  let answer: (value: null) => void = () => undefined;
+  invoke.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+  type("E-mail", "a@exemple.be");
+  type("Mot de passe", "s3cret");
+  button("Se connecter").focus();
+  fireEvent.click(button("Se connecter"));
+  expect(inputs.map(({ value }) => value)).toEqual(["", ""]);
+  expect(button("Connexion…").getAttribute("aria-disabled")).toBe("true");
+  type("E-mail", "b@exemple.be");
+  type("Mot de passe", "autre");
+  fireEvent.click(button("Connexion…"));
+  expect(callsTo("external_sign_in")).toEqual([{ widget: "countdown", key: "account", fields: { email: "a@exemple.be", password: "s3cret" } }]);
+  await act(async () => answer(null));
+  rerender(page(ACCOUNT, true, "Camille"));
+  expect(screen.getByText("Camille").tagName).toBe("BDI");
+  expect(document.activeElement).toBe(button("Se déconnecter"));
+  invoke.mockImplementation(() => Promise.resolve(null));
+  await click("Se déconnecter");
+  expect(callsTo("external_sign_out")).toEqual([{ widget: "countdown", key: "account" }]);
+  rerender(page(ACCOUNT, false));
+  expect(document.activeElement).toBe(field("E-mail"));
+});
+
+test("what the program refuses is shown as text, and nothing typed stays", async () => {
+  render(page(ACCOUNT, false));
+  invoke.mockImplementation(() => Promise.reject("<b>Mot de passe refusé.</b>"));
+  type("E-mail", "a@exemple.be");
+  type("Mot de passe", "s3cret");
+  await click("Se connecter");
+  expect(screen.getByRole("alert").textContent).toBe("<b>Mot de passe refusé.</b>");
+  expect([field("E-mail").value, field("Mot de passe").value]).toEqual(["", ""]);
+  expect(button("Se connecter").getAttribute("aria-disabled")).toBe("false");
+});
+
+test("the settings that wait for the account come once it is signed in", () => {
+  const car: ExternalSetting = { id: "vin", label: "Voiture", menu: false, type: "text", default: "", when: { account: true } };
+  const both = (signed: boolean) => {
+    const one = widget(ACCOUNT, signed);
+    return <ExternalSettings widget={{ ...one, settings: [ACCOUNT, car], hidden: signed ? [] : ["vin"], values: { ...one.values, vin: "" } }} />;
+  };
+  const { rerender } = render(both(false));
+  expect(screen.queryByLabelText("Voiture")).toBeNull();
+  rerender(both(true));
+  expect(field("Voiture")).toBeTruthy();
+  expect(screen.getByText("Connecté")).toBeTruthy();
+});

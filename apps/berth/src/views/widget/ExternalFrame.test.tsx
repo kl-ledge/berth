@@ -637,6 +637,17 @@ test("without the person's agreement no view is loaded, and the tile leads to th
   expect(view.frame()).not.toBeNull();
 });
 
+test("a new version of a widget once allowed says which, and asks again", () => {
+  const view = open({ ...waiting, allowedBefore: true, version: "1.1.0" });
+  const text = () => document.querySelector(".berth-tile-message p")?.textContent;
+  expect(text()).toBe("Nouvelle version : 1.1.0. Autoriser à nouveau ?");
+  expect(screen.getByRole("button", { name: "Autoriser…" })).toBeTruthy();
+  view.change({ ...waiting, allowedBefore: true, version: null });
+  expect(text()).toBe("Nouvelle version. Autoriser à nouveau ?");
+  view.change({ ...waiting, allowedBefore: true, replaced: true, version: "1.1.0" });
+  expect(text()).toBe("Ce widget a été remplacé. Autoriser à nouveau ?");
+});
+
 test("an agreement withdrawn hides the view at once, and drops it once it answers", () => {
   const view = show(running);
   view.change(waiting);

@@ -600,6 +600,10 @@ export interface ExternalWidget {
   access: ExternalAccess | null;
   /** Whether it may run; `false` in error. */
   allowed: boolean;
+  /** Whether an earlier version was allowed and this one waits to be; absent until the Rust side sends it. */
+  allowedBefore?: boolean;
+  /** Whether it waits so because an archive of the same version replaced it; absent until the Rust side sends it. */
+  replaced?: boolean;
   /** What its program does; `null` when it has none, and in error. Its data comes on its own, never here. */
   program: ExternalProgram | null;
   /** Its line in the top bar, whether or not it is there; `null` when it declares none, and in error. */

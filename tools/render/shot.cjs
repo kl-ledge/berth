@@ -258,7 +258,7 @@ function listed() {
   } = JSON.parse(fs.readFileSync(path.join(example, "widget.json"), "utf8"));
   const values = Object.fromEntries(settings.map((setting) => [setting.id, setting.default]));
   const withMenu = settings.map((setting) => ({ menu: false, ...setting }));
-  const shown = { sizes, sizeRange: null, settings: withMenu, hidden: [], note, values };
+  const shown = { sizes, sizeRange: null, settings: withMenu, hidden: [], note, values, given: values };
   return { id, name, description, version, author, icon, ...shown, error: null, revision: 1, bar: null };
 }
 function frameFile(name) {

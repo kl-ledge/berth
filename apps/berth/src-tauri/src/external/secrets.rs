@@ -4,16 +4,19 @@
 //! Everything here waits for Windows: never call it on the main thread, nor with the core
 //! lock held.
 
+use std::collections::BTreeSet;
 use std::io;
 
+use berth_core::core::Found;
+use berth_core::external::live::Names;
 use berth_core::external::secret::{Secret, SignedIn, Typed};
 use berth_core::external::{AccountField, SettingKind};
 use berth_core::layout::WidgetKind;
 use berth_shell::credentials;
 use tauri::{AppHandle, Manager};
 
-use super::program::{self, Programs};
-use super::vault::Store;
+use super::program::{self, Programs, Renewed};
+use super::vault::{Store, Told};
 use crate::app::{publish_snapshot_later, Shared};
 
 /// Shown when Windows refuses to keep or to delete something.
@@ -73,13 +76,49 @@ fn refused(kind: &WidgetKind, e: &io::Error) -> String {
     REFUSED.into()
 }
 
-/// Finds what is there for each widget that runs a program, after a look at the folders.
-pub(super) fn load(app: &AppHandle) {
-    let programs = app.state::<Shared>().lock().external_programs();
-    for one in programs.iter().filter(|one| !one.names.secrets.is_empty()) {
-        let vault = &app.state::<Programs>().vault;
-        vault.load(&one.kind, &one.names.secrets);
-        publish(app, &one.kind);
+/// Finds what is there for each widget just `found` in the folders. Before the core knows
+/// these: no program starts before its accounts are known.
+pub(super) fn load(app: &AppHandle, found: &[Found]) {
+    let mut kinds = Vec::new();
+    for one in found {
+        let names = one.manifest.as_ref().map(Names::of).unwrap_or_default();
+        let kind = WidgetKind::parse(&one.folder).filter(|_| !names.secrets.is_empty());
+        if let Some(kind) = kind {
+            let loaded = app.state::<Programs>().vault.load(&kind, &names.secrets);
+            if let Err(e) = loaded {
+                refused(&kind, &e);
+            }
+            kinds.push(kind);
+        }
+    }
+    kinds.iter().for_each(|kind| publish(app, kind));
+}
+
+/// The secrets to give to the program of `kind`; `None` when Windows refuses.
+pub(super) fn told(
+    app: &AppHandle,
+    kind: &WidgetKind,
+    settings: &BTreeSet<String>,
+) -> Option<Told> {
+    let told = app.state::<Programs>().vault.secrets(kind, settings);
+    told.inspect_err(|e| drop(refused(kind, e))).ok()
+}
+
+/// Deletes what is left of the widgets without agreement: what Windows refused to delete
+/// before. Only when the settings, and so the agreements, are those of the last run.
+pub(super) fn sweep(app: &AppHandle) {
+    let agreed = |kind: &WidgetKind| app.state::<Shared>().lock().has_agreement(kind);
+    let swept = app.state::<Programs>().vault.sweep(agreed);
+    match swept {
+        Ok(swept) => {
+            for (kind, erased) in swept {
+                if let Err(e) = erased {
+                    refused(&kind, &e);
+                }
+                publish(app, &kind);
+            }
+        }
+        Err(e) => crate::log::line(&format!("external widgets: credentials: {e}")),
     }
 }
 
@@ -169,11 +208,12 @@ pub async fn sign_in(
         return Err("Remplissez tous les champs.".into());
     }
     let programs = app.state::<Programs>();
-    let one = programs.vault.begin(&kind);
+    let one = programs.vault.begin(&kind, &setting);
     let one = one.ok_or("Une connexion est déjà en cours.")?;
     // Looked at after it began: closing the page from now on ends it.
     let answer = if programs.page().as_ref() == Some(&kind) {
-        programs.sign_in(kind.clone(), setting.clone(), typed).await
+        let answer = programs.sign_in(kind.clone(), setting.clone(), one, typed);
+        answer.await
     } else {
         Err(CHANGED.into())
     };
@@ -185,8 +225,12 @@ pub async fn sign_in(
     crate::commands::external::blocking(move || {
         // It may have asked for something else than what was there when it began.
         let still = || is_allowed(&app, &kind) && account(&app, &kind, &setting).is_some();
-        let vault = &app.state::<Programs>().vault;
-        let kept = vault.keep(&kind, one, &setting, &signed, still);
+        let programs = app.state::<Programs>();
+        let kept = programs.vault.keep(&kind, one, &setting, &signed, still);
+        if !matches!(kept, Ok(true)) {
+            // It believes it has the new account: told again, it goes on with the former.
+            programs.secrets_changed(kind.clone());
+        }
         if !kept.map_err(|e| refused(&kind, &e))? {
             return Err(CHANGED.into());
         }
@@ -196,11 +240,12 @@ pub async fn sign_in(
     .await
 }
 
-/// Keeps the secret that the program of `kind` gives for the account `setting`, or signs out
-/// for `None`.
-pub(super) fn renew(app: &AppHandle, kind: &WidgetKind, setting: &str, secret: Option<&Secret>) {
+/// Keeps the secret that the program of `kind` gives for an account, or signs out for `None`.
+/// The agreement is enough: the program may be ended because its folder changed.
+pub(super) fn renew(app: &AppHandle, kind: &WidgetKind, one: Renewed) {
     let vault = &app.state::<Programs>().vault;
-    match vault.renew(kind, setting, secret, || is_allowed(app, kind)) {
+    let agreed = || app.state::<Shared>().lock().has_agreement(kind);
+    match vault.renew(kind, &one.setting, one.number, one.secret, agreed) {
         Ok(true) => {
             publish(app, kind);
             program::show_accounts(app, kind);
@@ -210,6 +255,14 @@ pub(super) fn renew(app: &AppHandle, kind: &WidgetKind, setting: &str, secret: O
             refused(kind, &e);
         }
     }
+}
+
+/// Has `allow` give `kind` its agreement, once nothing that another widget left under its name
+/// is there. `None` when Windows refuses to delete it; nothing is allowed.
+pub fn admit<T>(app: &AppHandle, kind: &WidgetKind, allow: impl FnOnce() -> T) -> Option<T> {
+    let agreed = app.state::<Shared>().lock().has_agreement(kind);
+    let admitted = app.state::<Programs>().vault.admit(kind, agreed, allow);
+    admitted.inspect_err(|e| drop(refused(kind, e))).ok()
 }
 
 /// Deletes all that is kept for `kind`, which lost its agreement before: nothing late is

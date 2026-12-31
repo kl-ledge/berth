@@ -1,11 +1,17 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { intents } from "../../../lib/ipc";
-import type { ExternalSetting, ExternalWidget } from "../../../lib/snapshot";
+import type { ExternalLive, ExternalSetting, ExternalWidget } from "../../../lib/snapshot";
 import { Group } from "../controls/Group";
 import { Range } from "../controls/Range";
 import { Segments } from "../controls/Segments";
 import { Switch } from "../controls/Switch";
 import { send } from "./send";
+import { InfoRow, ListRow } from "./widget/LiveRows";
+import { PlaceRow } from "./widget/PlaceRow";
+import { AccountRow, SecretRow } from "./widget/SecretRows";
+
+/** The lists and lines that the program of the widget whose page is open gives, `null` before any. */
+export const LiveContext = createContext<ExternalLive | null>(null);
 
 /** Typing pause after which a text, a number or a date is sent. */
 const TYPING_MS = 400;
@@ -131,13 +137,16 @@ function TypedRow({ widget, setting, value }: { widget: string; setting: Typed; 
 }
 
 /** The control of one setting, by its type. */
-function SettingRow({ widget, setting, value }: { widget: string; setting: ExternalSetting; value: unknown }) {
+function SettingRow({ widget: { id: widget, values, given, allowed }, setting }: { widget: ExternalWidget; setting: ExternalSetting }) {
   const id = useId();
+  const live = useContext(LiveContext);
+  const value = values[setting.id];
   const set = (next: unknown) => send("external_set", intents.setExternal(widget, setting.id, next));
   switch (setting.type) {
     case "toggle":
       return <Switch label={setting.label} description={setting.help} checked={value === true} onChange={set} />;
     case "choice":
+      if (setting.optionsFrom !== undefined) return <ListRow setting={setting} value={value} live={live} onChange={set} />;
       if (setting.options.length > 1 && setting.options.length <= MAX_SEGMENTS)
         return <Segments label={setting.label} description={setting.help} options={setting.options} value={String(value)} onChange={set} />;
       return (
@@ -164,12 +173,14 @@ function SettingRow({ widget, setting, value }: { widget: string; setting: Exter
         return <Range label={label} description={help} value={Number(value)} min={min} max={max} step={step} unit={unit} onCommit={set} />;
       }
       return <TypedRow widget={widget} setting={setting} value={value} />;
-    // Not drawn yet: a place, a line of the program, a key and an account.
     case "place":
+      return <PlaceRow setting={setting} value={value} given={given[setting.id]} allowed={allowed} onChange={set} />;
     case "info":
+      return <InfoRow setting={setting} live={live} />;
     case "secret":
+      return <SecretRow widget={widget} setting={setting} kept={value === true} />;
     case "account":
-      return null;
+      return <AccountRow widget={widget} setting={setting} signed={value === true} live={live} />;
     default:
       return <TypedRow widget={widget} setting={setting} value={value} />;
   }
@@ -187,7 +198,7 @@ export function ExternalSettings({ widget, target = false }: { widget: ExternalW
       <Group target={target}>
         {shown.length === 0 && <NothingToSet />}
         {shown.map((setting) => (
-          <SettingRow key={setting.id} widget={widget.id} setting={setting} value={widget.values[setting.id]} />
+          <SettingRow key={setting.id} widget={widget} setting={setting} />
         ))}
       </Group>
       {widget.note && <p className="berth-caption">{widget.note}</p>}

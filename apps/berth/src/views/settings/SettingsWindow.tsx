@@ -24,6 +24,7 @@ import "./controls/controls.css";
 import "./controls/picker.css";
 import "./pages/pages.css";
 import "./pages/external.css";
+import { LiveContext } from "./pages/ExternalSettings";
 import { usePageProgram } from "./usePageProgram";
 
 /** Event by which Rust switches the open settings window to another page; its payload is `{ page, highlight, target? }` (see `parseSettingsJump`). */
@@ -108,7 +109,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
   const openId = widget === undefined ? undefined : externalId(widget);
   const opened = snapshot?.external.find(({ id }) => id === openId);
   // Without an agreement, or a program, there is nothing to run for the page.
-  const live = usePageProgram(opened?.allowed && opened.program !== null ? openId : undefined);
+  const { data, live } = usePageProgram(opened?.allowed && opened.program !== null ? openId : undefined);
 
   const goToWidget = (next: string | undefined) => {
     clear();
@@ -168,20 +169,22 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
         <PartList page={page} query={query} snapshot={snapshot ?? undefined} onSelect={select} />
       </div>
       <main className="berth-set-main" ref={main}>
-        <Previews live={live}>
-          <div className="berth-set-pane" key={`${page}:${widget ?? ""}:${key}`} data-highlight={lit ? "on" : undefined}>
-            <PageView
-              page={page}
-              widget={widget}
-              lit={lit}
-              install={install}
-              allow={allow}
-              said={way?.by === "gone" ? `« ${plainName(way.name)} » est désinstallé.` : undefined}
-              snapshot={snapshot ?? undefined}
-              opening={opening}
-              onWidget={goToWidget}
-            />
-          </div>
+        <Previews live={data}>
+          <LiveContext value={live}>
+            <div className="berth-set-pane" key={`${page}:${widget ?? ""}:${key}`} data-highlight={lit ? "on" : undefined}>
+              <PageView
+                page={page}
+                widget={widget}
+                lit={lit}
+                install={install}
+                allow={allow}
+                said={way?.by === "gone" ? `« ${plainName(way.name)} » est désinstallé.` : undefined}
+                snapshot={snapshot ?? undefined}
+                opening={opening}
+                onWidget={goToWidget}
+              />
+            </div>
+          </LiveContext>
         </Previews>
       </main>
     </div>

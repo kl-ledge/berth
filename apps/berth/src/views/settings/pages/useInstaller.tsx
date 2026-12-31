@@ -19,7 +19,8 @@ type Asked =
   | { ask: "invalid"; reason: string }
   | { ask: "replace"; picked: Replacement }
   | { ask: "uninstall"; widget: ExternalWidget; tiles: number }
-  | { ask: "allow"; widget: ConsentProps["widget"] };
+  | { ask: "allow"; widget: ConsentProps["widget"] }
+  | { ask: "forbid"; widget: ExternalWidget };
 
 /** The name of a widget in a sentence. */
 const quoted = (name: string) => `« ${plainName(name)} »`;
@@ -103,6 +104,10 @@ export interface Installer {
 const FIRST_MS = 100;
 /** Milliseconds the snapshot may take to show a widget just installed: past them, nothing is asked of itself. */
 const INSTALLED_MS = 3000;
+
+/** Whether a key or an account of `widget` is kept: they go with its agreement. */
+const keepsSecrets = ({ settings, values }: ExternalWidget) =>
+  settings.some(({ id, type }) => (type === "secret" || type === "account") && values[id] === true);
 
 /** Whether the person has something to answer for `widget`. */
 const asksFor = (widget: ExternalWidget): widget is ConsentProps["widget"] => widget.access !== null && !widget.allowed;
@@ -203,6 +208,11 @@ export function useInstaller(widgets: readonly ExternalWidget[], first = ""): In
     }
   };
 
+  const forbid = async (widget: ExternalWidget) => {
+    await intents.externalForbid(widget.id).catch((refusal: unknown) => Promise.reject(new Error(String(refusal))));
+    say(`${quoted(widget.name)} n’est plus autorisé.`);
+  };
+
   const dialogOf = (open: Asked) => {
     const close = () => {
       // Another question may have taken its place while its button's command ran.
@@ -255,6 +265,23 @@ export function useInstaller(widgets: readonly ExternalWidget[], first = ""): In
           <Consent key={dialogs} widget={widget} onAllow={allow} onRefuse={() => say(`${quoted(widget.name)} reste inactif.`)} onClose={close} />
         );
       }
+      case "forbid": {
+        const { widget } = open;
+        return (
+          <Dialog
+            key={dialogs}
+            title={
+              <>
+                Retirer l’accord de <Quoted name={widget.name} /> ?
+              </>
+            }
+            actions={[{ label: "Annuler" }, { label: "Retirer l’accord", main: true, onClick: () => run(() => forbid(widget)) }]}
+            onClose={close}
+          >
+            <p>Ses clés et ses comptes seront effacés.</p>
+          </Dialog>
+        );
+      }
       case "uninstall": {
         const { widget, tiles } = open;
         const uninstall = () =>
@@ -293,11 +320,10 @@ export function useInstaller(widgets: readonly ExternalWidget[], first = ""): In
     allow: (widget) => {
       if (!running.current && asksFor(widget)) ask({ ask: "allow", widget });
     },
-    forbid: (widget) =>
-      void run(async () => {
-        await intents.externalForbid(widget.id).catch((refusal: unknown) => Promise.reject(new Error(String(refusal))));
-        say(`${quoted(widget.name)} n’est plus autorisé.`);
-      }),
+    forbid: (widget) => {
+      if (!keepsSecrets(widget)) void run(() => forbid(widget));
+      else if (!running.current) ask({ ask: "forbid", widget });
+    },
     openLog: (widget) => void run(() => intents.externalOpenLog(widget.id)),
     openFolder: () => void run(intents.externalOpenFolder),
   };
