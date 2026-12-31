@@ -714,3 +714,71 @@ fn a_full_credential_manager_is_said_to_be_full() {
     assert!(refusal(&full).contains("plein"));
     assert!(!refusal(&io::Error::other("x")).contains("plein"));
 }
+
+#[test]
+fn what_windows_never_kept_is_shown_as_it_is() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.set(&jeu, "cle", &secret("a"), || true).unwrap();
+    let one = vault.begin(&jeu, "compte").unwrap();
+    let kept = vault.keep(&jeu, one, "compte", &signed("a"), || true);
+    assert!(kept.unwrap());
+    settle(&vault);
+    // Deleted, but still there: it can be deleted again.
+    vault.store.is_late();
+    vault.remove(&jeu, "cle").unwrap();
+    vault.remove(&jeu, "compte").unwrap();
+    assert!(vault.filled(&jeu).is_empty());
+    assert_eq!(settle(&vault).lost, 2);
+    assert_eq!(vault.filled(&jeu), ids(&["cle", "compte"]));
+    assert_eq!(vault.accounts(&jeu)["compte"], "moi@exemple.be");
+
+    // Written, but never there.
+    vault.store.is_on_time();
+    let other = kind("autre");
+    vault.store.is_late();
+    vault.set(&other, "cle", &secret("a"), || true).unwrap();
+    assert_eq!(settle(&vault).lost, 1);
+    assert!(vault.filled(&other).is_empty());
+}
+
+#[test]
+fn a_key_that_windows_refused_to_delete_is_not_written_again() {
+    for refused in ["jeu/cle", "jeu/"] {
+        let (vault, jeu) = (vault(), kind("jeu"));
+        vault.set(&jeu, "cle", &secret("a"), || true).unwrap();
+        locked(&vault.store.refuses).push(refused);
+        vault.erase(&jeu, || ()).unwrap_err();
+        locked(&vault.store.refuses).clear();
+        // Deleted by hand, or lost.
+        vault.store.delete(CLE).unwrap();
+        settle(&vault);
+        assert!(vault.store.names().is_empty(), "{refused}");
+        assert_eq!(vault.left.all(), BTreeSet::from([jeu]), "{refused}");
+    }
+}
+
+#[test]
+fn a_widget_allowed_again_is_no_longer_listed_as_left() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.set(&jeu, "cle", &secret("a"), || true).unwrap();
+    vault.erase(&jeu, || ()).unwrap();
+    let agreed = Cell::new(false);
+    let allow = || agreed.set(true);
+    vault.admit(&jeu, || agreed.get(), allow).unwrap();
+    vault.set(&jeu, "cle", &secret("b"), || true).unwrap();
+    assert!(vault.left.all().is_empty());
+    vault.check();
+    // Berth ends before the last check, and its settings are lost.
+    let vault = again(vault.store);
+    assert!(vault.sweep(|_| false).is_empty());
+    assert_eq!(vault.store.read(CLE).unwrap().unwrap().1, "b");
+}
+
+#[test]
+fn an_agreement_that_was_not_given_leaves_the_widget_listed() {
+    let (vault, jeu) = (vault(), kind("jeu"));
+    vault.set(&jeu, "cle", &secret("a"), || true).unwrap();
+    vault.erase(&jeu, || ()).unwrap();
+    vault.admit(&jeu, || false, || ()).unwrap();
+    assert_eq!(vault.left.all(), BTreeSet::from([jeu]));
+}

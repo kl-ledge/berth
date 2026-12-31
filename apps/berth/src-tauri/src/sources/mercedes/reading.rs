@@ -14,6 +14,7 @@ use berth_core::mercedes::{
 };
 use berth_shell::credentials;
 
+use super::key::is_still_kept;
 use super::{cache, settings, MercedesSource};
 use crate::app;
 use crate::log;
@@ -52,6 +53,8 @@ impl Access {
 #[derive(Default)]
 pub(super) struct Link {
     access: Option<Access>,
+    /// The login key last read to renew it, `None` when there was none.
+    key: Option<String>,
     /// The car whose state is kept, by FIN.
     fin: Option<String>,
     /// The car's state, merged from its pushes.
@@ -194,8 +197,12 @@ impl MercedesSource {
         }
         link.access = None;
         let secret = match credentials::read(TARGET) {
-            Ok(Some(secret)) => secret,
+            Ok(Some(secret)) => {
+                link.key = Some(secret.clone());
+                secret
+            }
             Ok(None) => {
+                link.key = None;
                 log::line("mercedes: login key -> none");
                 return Err(Failure::Refused);
             }
@@ -277,13 +284,19 @@ impl MercedesSource {
         shown.publish(publisher, now);
     }
 
-    /// Mercedes refused the stored login: the session is marked refused (saved
+    /// Mercedes refused the login key it was sent: unless a sign-in or a
+    /// sign-out replaced that key since, the session is marked refused (saved
     /// and published like any intent), the last values shown and cached as
     /// « Reconnecte-toi » until a new sign-in, and the secret deleted. Last,
-    /// since that may wait, and only if no sign-in replaced it meanwhile.
+    /// since that may wait.
     pub(super) fn refused(&self, link: &mut Link, publisher: &Publisher) {
         link.forget_access();
-        let refused = credentials::read(TARGET).ok().flatten();
+        let sent = link.key.take();
+        let is_still_kept = || is_still_kept(credentials::read(TARGET), sent.as_deref());
+        if !is_still_kept() {
+            log::line("mercedes: refused login key -> replaced since");
+            return;
+        }
         // A sign-out or a new sign-in meanwhile wins over this refusal.
         let marked = app::intent(publisher.app(), |core| {
             if core.mercedes_session() == Session::Active {
@@ -295,7 +308,7 @@ impl MercedesSource {
             log::line(&format!("mercedes: session not marked refused -> {e:?}"));
         }
         self.show_reauth(publisher);
-        if credentials::read(TARGET).is_ok_and(|now| now != refused) {
+        if !is_still_kept() {
             return;
         }
         if let Err(e) = credentials::delete(TARGET) {
