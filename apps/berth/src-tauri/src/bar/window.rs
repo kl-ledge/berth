@@ -39,6 +39,7 @@ pub fn create(app: &AppHandle, label: &str, monitor: &MonitorId) -> tauri::Resul
         crate::surface::theme_query(crate::surface::bench_theme())
     );
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
+        .general_autofill_enabled(false)
         .title("Berth")
         .owner(&owner)?
         .transparent(true)
@@ -77,6 +78,7 @@ pub(crate) fn owner(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         OWNER_LABEL,
         WebviewUrl::App("index.html?view=none".into()),
     )
+    .general_autofill_enabled(false)
     .title("Berth")
     .decorations(false)
     .skip_taskbar(true)

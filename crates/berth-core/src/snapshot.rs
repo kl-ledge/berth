@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::appearance::accent::{AccentChoice, AccentView};
 use crate::bar::{BarPanelView, MonitorBrightness, StatusView, TrayView};
 use crate::dock::{DockApps, DockScreens, DockView};
-use crate::external::{SettingSpec, Values};
+use crate::external::life::State;
+use crate::external::{Access, SettingSpec, Values};
 use crate::layout::{InstanceId, Size, WidgetKind};
 use crate::media::MediaState;
 use crate::settings::{
@@ -203,8 +204,26 @@ pub struct ExternalView {
     pub hidden: Vec<String>,
     /// A sentence shown under the settings.
     pub note: Option<String>,
-    /// The value of every setting, defaults filled in.
+    /// What it asks to be allowed; `None` when it needs no agreement, and in error.
+    pub access: Option<Access>,
+    /// Whether it may run: it asks nothing, or the person agreed to all it asks.
+    pub allowed: bool,
+    /// Whether it waits for a new agreement, the person having allowed an earlier version:
+    /// its settings and secrets are kept meanwhile. `false` in error.
+    pub allowed_before: bool,
+    /// Whether that earlier one said the same version: the widget was replaced or changed.
+    pub replaced: bool,
+    /// Whether Windows keeps a key or an account under its name, even one that `settings` no
+    /// longer has, and in error too.
+    pub keeps_secrets: bool,
+    /// What its program does; `None` when it has none, and in error.
+    pub program: Option<State>,
+    /// The value of every setting, defaults filled in, for the settings page. A line of the
+    /// program has none.
     pub values: Values,
+    /// The values as the widget itself receives them: its places resolved, or `null` until the
+    /// person agrees. A view is never given `values`.
+    pub given: Values,
     /// The French line saying why the folder is not a widget.
     pub error: Option<String>,
     /// Changes when the folder's files do.

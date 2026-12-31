@@ -159,3 +159,16 @@ fn a_file_that_is_wrong_is_not_a_read_error() {
     widget(root.path(), "beta", &[(MANIFEST, "{"), (VIEW, "1")]);
     assert!(scan(root.path()).unread.is_empty());
 }
+
+#[test]
+fn a_widget_without_its_program_is_an_error() {
+    let root = tempfile::tempdir().unwrap();
+    let manifest = r#"{ "format": 4, "id": "alpha", "name": "Alpha", "description": "D.", "sizes": ["small"], "program": "bin/jeu.exe" }"#;
+    widget(root.path(), "alpha", &[(MANIFEST, manifest), (VIEW, "1")]);
+    assert_eq!(error(&scan(root.path()).found[0]), "jeu.exe est absent.");
+    fs::create_dir_all(root.path().join("alpha/bin/jeu.exe")).unwrap();
+    assert_eq!(error(&scan(root.path()).found[0]), "jeu.exe est absent.");
+    fs::remove_dir(root.path().join("alpha/bin/jeu.exe")).unwrap();
+    widget(root.path(), "alpha", &[("bin/jeu.exe", "MZ")]);
+    assert!(scan(root.path()).found[0].manifest.is_ok());
+}

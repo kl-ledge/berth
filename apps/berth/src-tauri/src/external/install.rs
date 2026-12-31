@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 
+use berth_core::external::installable;
 use berth_core::layout::WidgetKind;
 use berth_shell::{Launch, WindowHandle};
 use serde::Serialize;
@@ -16,6 +17,9 @@ use tauri::{AppHandle, Manager};
 
 use super::archive::{self, Refused};
 use super::folders::{self, Problem};
+use super::program;
+use super::scan;
+use super::secrets;
 use super::{rescan, LAST};
 use crate::app::{self, Shared};
 use crate::log;
@@ -37,6 +41,8 @@ pub enum Picked {
     Ready {
         /// What [`install`] and [`discard`] ask for.
         token: String,
+        /// The widget it installs.
+        id: WidgetKind,
         /// The widget's name.
         name: String,
         /// Its version label, if it has one.
@@ -161,12 +167,13 @@ fn stage(
     let replaces = installed(&manifest.id);
     *waiting() = Some(Waiting {
         token: token.clone(),
-        id: manifest.id,
+        id: manifest.id.clone(),
         folder,
         replaces: replaces.is_some(),
     });
     Ok(Picked::Ready {
         token,
+        id: manifest.id,
         name: manifest.name,
         version: manifest.version,
         replaces,
@@ -174,19 +181,53 @@ fn stage(
 }
 
 /// Installs the archive that waits under `token`, in place of the widget it replaces, whose
-/// settings and tiles stay.
+/// settings, secrets and tiles stay. The person is asked again before its program runs.
 ///
 /// # Errors
 ///
-/// The French line shown; nothing changed, and the archive has to be chosen again.
+/// The French line shown; the widget did not change, and the archive has to be chosen again. The
+/// person is asked about it again only if its former folder did not come back.
 pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
     let one = take(token).ok_or("Ce fichier n’est plus disponible. Choisissez-le à nouveau.")?;
+    // Until the new folder is there and was looked at.
+    let Some(_held) = program::hold(app, &one.id) else {
+        folders::delete_or_log(&one.folder);
+        return Err(kept(one.id.as_str(), &Problem::Busy));
+    };
     let swapped = {
         // No scan may see the widget missing between the two renames: a stuck view would lose
         // its frame before its process is ended.
         let _no_scan = LAST.lock().unwrap_or_else(PoisonError::into_inner);
         let root = berth_shell::widgets_dir();
-        folders::install(&root, &one.id, &one.folder, one.replaces)
+        if !folders::agreement_stays(&root, &one.id) {
+            // Before the new folder is there: it never has what another widget was allowed.
+            forbid(app, std::slice::from_ref(&one.id));
+        }
+        let mut stood = None;
+        let swapped = folders::install(&root, &one.id, &one.folder, one.replaces, || {
+            let asked = app::change_on_disk(app, |core| core.ask_external_again(&one.id));
+            let (was, saved) = match asked {
+                Ok(was) => (was, Ok(())),
+                Err((was, e)) => (was, Err(Problem::Unsaved(e.to_string()))),
+            };
+            stood = was;
+            saved
+        });
+        if let Some(stood) = stood.filter(|_| swapped.is_err()) {
+            let folder = scan::manifest_of(&root, &one.id);
+            app::change(app, |core| {
+                core.undo_asking(&one.id, &stood, folder.as_ref());
+                true
+            });
+        }
+        if swapped.is_ok() {
+            // Once more: the person may have answered for the former folder meanwhile.
+            app::change(app, |core| {
+                core.ask_external_again(&one.id);
+                true
+            });
+        }
+        swapped
     };
     match swapped {
         Ok(old) => {
@@ -203,30 +244,51 @@ pub fn install(app: &AppHandle, token: &str) -> Result<(), String> {
     }
 }
 
+/// Withdraws the agreements given to `widgets`, if any, and deletes their secrets.
+pub(super) fn forbid(app: &AppHandle, widgets: &[WidgetKind]) {
+    for kind in widgets {
+        secrets::erase(app, kind, || {
+            // Logged there, and written again later.
+            let _ = app::change_on_disk(app, |core| core.forbid_external(kind));
+        });
+    }
+}
+
 /// Drops the archive that waits under `token`: the person does not install it.
 pub fn discard(token: &str) {
     drop_waiting(Some(token));
 }
 
-/// Removes the widget `id`: its folder, then its settings. Its tiles stay.
+/// Removes the widget `id`: its folder, then its settings and its secrets. Its tiles stay.
 ///
 /// # Errors
 ///
-/// The French line shown; nothing changed.
+/// The French line shown. Nothing changed, unless it says that only its secrets are left.
 pub fn uninstall(app: &AppHandle, id: &str) -> Result<(), String> {
+    let kind = installable(id).ok_or_else(|| kept(id, &Problem::Unknown))?;
+    let _held = program::hold(app, &kind).ok_or_else(|| kept(id, &Problem::Busy))?;
+    let mut erased = true;
     folders::remove(
         &berth_shell::widgets_dir(),
         id,
         |kind| app.state::<Shared>().lock().installed(kind).is_some(),
         || rescan(app),
         |kind| {
-            app::change(app, |core| {
-                core.forget_external(kind);
-                true
+            erased = secrets::erase(app, kind, || {
+                app::change(app, |core| {
+                    core.forget_external(kind);
+                    true
+                })
             });
+            program::delete_kept(kind);
         },
     )
-    .map_err(|problem| kept(id, &problem))
+    .map_err(|problem| kept(id, &problem))?;
+    if erased {
+        Ok(())
+    } else {
+        Err(secrets_left())
+    }
 }
 
 /// Opens the widgets folder in Windows' file explorer, making it if there is none yet.
@@ -239,6 +301,13 @@ pub fn open_folder() -> Result<(), String> {
     fs::create_dir_all(&root)
         .and_then(|()| berth_shell::launch(&Launch::File(root.display().to_string())))
         .map_err(|e| told("widgets folder", &e, NO_FOLDER))
+}
+
+/// Shown when the widget is gone and its secrets are not.
+fn secrets_left() -> String {
+    let root = berth_shell::widget_secrets();
+    let place = root.trim_end_matches('/');
+    format!("Le widget est désinstallé, mais Windows n’a pas supprimé ses clés et ses comptes. Berth réessaiera à son prochain démarrage. Ils sont dans le Gestionnaire d’identification, sous « {place} ».")
 }
 
 const NO_FOLDER: &str = "Le dossier des widgets n’a pas pu être ouvert.";

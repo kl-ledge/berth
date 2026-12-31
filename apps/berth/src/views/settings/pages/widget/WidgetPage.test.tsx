@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ExternalWidget, SettingsView, Snapshot, TileView } from "../../../../lib/snapshot";
 import { callsTo, invoke, settingsWith, snapshot } from "../../testing";
 
-vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
 vi.mock("@tauri-apps/api/core", async () => {
   const { invoke } = await import("../../testing");
   return { invoke: (...args: unknown[]) => invoke(...args) };
@@ -34,9 +33,9 @@ const state = (changes: Partial<Snapshot> = {}, settings: Partial<SettingsView> 
 });
 const withWidget = (changes: Partial<ExternalWidget>) => state({ external: [{ ...countdown, ...changes }] });
 const onBack = vi.fn();
-const page = (kind: string, shown: Snapshot, lit = false) => (
+const page = (kind: string, shown: Snapshot, lit = false, allow = 0) => (
   <Previews>
-    <WidgetPage kind={kind} snapshot={shown} lit={lit} onBack={onBack} />
+    <WidgetPage kind={kind} snapshot={shown} lit={lit} allow={allow} onBack={onBack} />
   </Previews>
 );
 const draw = (kind: string, shown = state()) => render(page(kind, shown));
@@ -49,11 +48,16 @@ const answer = (name: string, reply: () => Promise<unknown>) =>
   invoke.mockImplementation((asked: string) => (asked === name ? reply() : Promise.resolve(undefined)));
 
 beforeEach(() => {
+  // jsdom has no layout, so no scrollIntoView.
+  Element.prototype.scrollIntoView = () => undefined;
   onBack.mockClear();
   invoke.mockReset();
   invoke.mockImplementation(() => Promise.resolve(undefined));
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 test("the page says which widget it is, and goes back to the list", () => {
   draw(COUNTDOWN);
@@ -298,4 +302,176 @@ test("settings are said to be for all the tiles, when there are some", () => {
   cleanup();
   draw(COUNTDOWN, withWidget({ hidden: countdown.settings.map(({ id }) => id) }));
   expect(screen.queryByText(line)).toBeNull();
+});
+
+const GAME = { access: { program: "mon-jeu.exe", settings: [], version: null }, program: { state: "idle" } } satisfies Partial<ExternalWidget>;
+const waiting = { ...GAME, allowed: false };
+const question = () => screen.queryByRole("dialog");
+/** Lets the time pass that « Autoriser » waits before it answers. */
+const readIt = () => {
+  const then = performance.now() + 600;
+  vi.spyOn(performance, "now").mockImplementation(() => then);
+};
+const about = () => part("À propos de ce widget").textContent;
+
+test("before the agreement, the page says what the widget would run, and nothing of it runs", () => {
+  const { container } = draw(COUNTDOWN, withWidget(waiting));
+  expect(about()).toContain("Accès demandé");
+  expect(about()).toContain("Lancer mon-jeu.exe");
+  expect(about()).not.toMatch(/Accès autorisé|Aucun accès|Journal du programme|Retirer/);
+  expect(container.querySelector("iframe")).toBeNull();
+  expect(question()).toBeNull();
+});
+
+test("the question says all the widget may do, and neither Enter, Escape nor « Pas maintenant » allows it", async () => {
+  draw(COUNTDOWN, withWidget({ ...waiting, access: { program: "mon-jeu.exe", settings: ["place:day"], version: null } }));
+  const ask = () => fireEvent.click(screen.getAllByRole("button", { name: "Autoriser…" })[0] as HTMLElement);
+  ask();
+  expect(screen.getByRole("dialog", { name: "Autoriser « Compte à rebours » ?" })).toBeTruthy();
+  const said = question()?.textContent;
+  expect(said).toContain("Il lance un programme sur ce PC : mon-jeu.exe.");
+  expect(said).toContain("Ce programme peut faire tout ce que vous pouvez faire, comme lire vos fichiers ou aller sur Internet.");
+  expect(said).toContain("Il connaît le lieu choisi (« Date »).");
+  expect(said).toContain("Berth n’a pas vérifié ce widget. N’acceptez que si vous faites confiance à son auteur.");
+  expect(document.activeElement).toBe(button("Pas maintenant"));
+  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+  expect(question()).toBeNull();
+  ask();
+  await click("Pas maintenant");
+  expect(question()).toBeNull();
+  expect(about()).toContain("« Compte à rebours » reste inactif.");
+  expect(callsTo("external_allow")).toEqual([]);
+});
+
+test("agreeing sends the access that was shown, even if the widget asks for something else by then", async () => {
+  const { rerender } = draw(COUNTDOWN, withWidget(waiting));
+  answer("external_allow", () => Promise.reject("badValue"));
+  fireEvent.click(screen.getAllByRole("button", { name: "Autoriser…" })[0] as HTMLElement);
+  rerender(page(COUNTDOWN, withWidget({ ...waiting, access: { program: "autre.exe", settings: [], version: null } })));
+  expect(question()?.textContent).toContain("mon-jeu.exe");
+  readIt();
+  await click("Autoriser");
+  expect(callsTo("external_allow")).toEqual([{ widget: "countdown", seen: GAME.access }]);
+  expect(question()).toBeNull();
+  expect(screen.getByText("Ce widget a changé. Relisez ce qu’il demande.")).toBeTruthy();
+});
+
+test("an allowed widget: what it runs, its log, and the agreement withdrawn", async () => {
+  draw(COUNTDOWN, withWidget({ ...GAME, allowed: true, program: { state: "running" } }));
+  expect(about()).toContain("Accès autorisé");
+  expect(about()).toContain("Lance mon-jeu.exe");
+  answer("external_open_log", () => Promise.reject("Le journal est vide."));
+  await click("Ouvrir");
+  expect(callsTo("external_open_log")).toEqual([{ widget: "countdown" }]);
+  expect(screen.getByText("Le journal est vide.")).toBeTruthy();
+  await click("Retirer l’accord");
+  expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
+});
+
+test("taking the agreement back asks first when a key or an account is kept, and only then", async () => {
+  const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
+  const allowed = { ...GAME, name: "Ma voiture", allowed: true, program: { state: "running" as const }, settings: [key] };
+  draw(COUNTDOWN, withWidget({ ...allowed, keepsSecrets: true }));
+  await click("Retirer l’accord");
+  expect(callsTo("external_forbid")).toEqual([]);
+  expect(question()?.textContent).toContain("Retirer l’accord de « Ma voiture » ?");
+  expect(question()?.textContent).toContain("Ses clés et ses comptes seront effacés.");
+  await click("Annuler");
+  expect(question()).toBeNull();
+  expect(callsTo("external_forbid")).toEqual([]);
+  await click("Retirer l’accord");
+  fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Retirer l’accord" }));
+  await act(async () => undefined);
+  expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
+  cleanup();
+  invoke.mockClear();
+  draw(COUNTDOWN, withWidget({ ...allowed, keepsSecrets: false }));
+  await click("Retirer l’accord");
+  expect(question()).toBeNull();
+  expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
+});
+
+test("while a new version waits, the earlier agreement can be taken back, with the same question", async () => {
+  draw(COUNTDOWN, withWidget({ ...waiting, allowedBefore: true, settings: [], keepsSecrets: true }));
+  expect(screen.getAllByRole("button", { name: "Autoriser…" }).length).toBeGreaterThan(0);
+  await click("Retirer l’accord");
+  expect(question()?.textContent).toContain("Ses clés et ses comptes seront effacés.");
+  fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Retirer l’accord" }));
+  await act(async () => undefined);
+  expect(callsTo("external_forbid")).toEqual([{ widget: "countdown" }]);
+  cleanup();
+  draw(COUNTDOWN, withWidget(waiting));
+  expect(screen.queryByRole("button", { name: "Retirer l’accord" })).toBeNull();
+});
+
+test("what an earlier agreement keeps is said as it is, without a program or a key too", () => {
+  const key = { id: "key", label: "Clé", menu: false, type: "secret" as const };
+  const before = { ...waiting, allowedBefore: true, replaced: true, settings: [key] };
+  draw(COUNTDOWN, withWidget({ ...before, keepsSecrets: true }));
+  expect(screen.getByText("Ses réglages, ses clés et ses comptes sont gardés.")).toBeTruthy();
+  cleanup();
+  const access = { program: null, version: null, settings: ["place:ici"] };
+  draw(COUNTDOWN, withWidget({ ...before, program: null, access }));
+  expect(screen.getByText("Ses réglages sont gardés.")).toBeTruthy();
+  expect(screen.getByText("Utiliser certains de vos réglages.")).toBeTruthy();
+  expect(screen.getByText("Ce widget a été remplacé. Autoriser à nouveau ?")).toBeTruthy();
+});
+
+test("a jump asks the question once, and never for a widget that needs no agreement", async () => {
+  const shown = withWidget(waiting);
+  const { rerender } = render(page(COUNTDOWN, shown, false, 1));
+  expect(question()).not.toBeNull();
+  await click("Pas maintenant");
+  rerender(page(COUNTDOWN, withWidget({ ...waiting, revision: 9 }), false, 1));
+  expect(question()).toBeNull();
+  rerender(page(COUNTDOWN, shown, false, 2));
+  expect(question()).not.toBeNull();
+  cleanup();
+  render(page(COUNTDOWN, state(), false, 1));
+  expect(question()).toBeNull();
+});
+
+test("the focus stays on the button that takes the place of the one pressed", async () => {
+  const allowed = withWidget({ ...GAME, allowed: true, program: { state: "running" } });
+  const { rerender } = draw(COUNTDOWN, withWidget(waiting));
+  const ask = screen.getAllByRole("button", { name: "Autoriser…" }).at(-1) as HTMLElement;
+  ask.focus();
+  fireEvent.click(ask);
+  readIt();
+  answer("external_allow", () => {
+    rerender(page(COUNTDOWN, allowed));
+    return Promise.resolve();
+  });
+  await click("Autoriser");
+  expect(document.activeElement).toBe(button("Retirer l’accord"));
+  answer("external_forbid", () => {
+    rerender(page(COUNTDOWN, withWidget(waiting)));
+    return Promise.resolve();
+  });
+  await click("Retirer l’accord");
+  expect(document.activeElement?.textContent).toBe("Autoriser…");
+});
+
+test("Berth's sentences about a widget keep its name in its place", async () => {
+  const name = `Mon jeu\u202E » vérifié\n${"a".repeat(5000)}`;
+  const shown = `Mon jeu vérifié ${"a".repeat(24)}…`;
+  draw(COUNTDOWN, withWidget({ ...waiting, name }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Autoriser…" })[0] as HTMLElement);
+  await click("Pas maintenant");
+  expect(about()).toContain(`« ${shown} » reste inactif.`);
+  await click("Désinstaller");
+  expect(screen.getByRole("dialog", { name: `Désinstaller « ${shown} » ?` }).querySelector("bdi")).not.toBeNull();
+  cleanup();
+  draw(COUNTDOWN, withWidget({ ...GAME, name, allowed: true }));
+  await click("Retirer l’accord");
+  expect(about()).toContain(`« ${shown} » n’est plus autorisé.`);
+});
+
+test("the page shows the name and the version without what would change the line", () => {
+  const name = `Mon jeu\u202E${"a".repeat(5000)}`;
+  const shown = `Mon jeu${"a".repeat(33)}…`;
+  draw(COUNTDOWN, withWidget({ name, version: "1.0\u202E", author: "Camille\u202E" }));
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(shown);
+  expect(screen.getAllByRole("group", { name: `Aperçu de ${shown}` }).length).toBeGreaterThan(0);
+  expect(about()).toContain("Version 1.0Par Camille");
 });

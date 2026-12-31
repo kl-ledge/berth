@@ -492,8 +492,53 @@ export type ExternalSetting = {
   /** A day, as `YYYY-MM-DD`. */
   | { type: "date"; default: string }
   | { type: "toggle"; default: boolean }
-  | { type: "choice"; default: string; options: ChoiceOption[] }
+  /** With `optionsFrom`, the options are the program's list of that name ({@link ExternalLive}): none here, and `default` is `null`. */
+  | { type: "choice"; default: string | null; options: ChoiceOption[]; optionsFrom?: string }
+  /** Its value is `"weather"`, an {@link ExternalPlace}, or `null` for none. Setting `null` keeps « none », even when the default is the weather's; with `optionsFrom`, it forgets the choice. */
+  | { type: "place"; default: "weather" | null }
+  /** A line of the program, by its name in {@link ExternalLive}. It has no value. */
+  | { type: "info"; from: string }
+  /** A key. Its value only says whether one is kept: `true` or `false`. */
+  | { type: "secret"; optional?: boolean }
+  /** An account the program signs in to. Its value only says whether it is signed in. */
+  | { type: "account"; fields: AccountField[] }
 );
+
+/** What the person types to sign in to an account. */
+export type AccountField = "email" | "username" | "password" | "code";
+
+/** A place of a setting's own, as it is stored and as a widget receives it. Latitude in ±90, longitude in ±180, a name of 1 to 100 characters. */
+export interface ExternalPlace {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+/** The colour of a program's text, by what it means (mirror of the Rust `Tone`). */
+export type Tone = "normal" | "soft" | "accent" | "success" | "warning" | "error";
+
+/** What the program of a widget gives its settings page, by name (mirror of the Rust `LiveView`). A name that is not there did not come yet. */
+export interface ExternalLive {
+  /** The lists, by the `optionsFrom` of the choices. */
+  options: Record<string, ChoiceOption[]>;
+  /** The lines, by the `from` of the `info` settings. */
+  info: Record<string, { text: string; tone: Tone }>;
+  /** The name of each account signed in to, by its setting. Given by Berth, and there while the program does not run. */
+  accounts: Record<string, string>;
+}
+
+/** What an installed widget asks to be allowed (mirror of the Rust `Access`); sent back as shown when the person agrees. */
+export interface ExternalAccess {
+  /** The program it runs. */
+  program: string | null;
+  /** The settings that give something away, such as `place:lieu`. */
+  settings: string[];
+  /** Its version, so that the agreement is to the one shown. */
+  version: string | null;
+}
+
+/** What a widget's program does (mirror of the Rust `State`). `waiting`: it failed and starts again in a while. */
+export type ExternalProgram = { state: "idle" | "starting" | "running" | "waiting" } | { state: "stopped"; message: string };
 
 /** An installed widget, or a folder that could not be read as one (mirror of the Rust `ExternalView`). */
 export interface ExternalWidget {
@@ -516,8 +561,22 @@ export interface ExternalWidget {
   hidden: string[];
   /** A sentence shown under the settings, plain text. */
   note: string | null;
-  /** The value of every setting by its id, defaults filled in. */
+  /** What it asks to be allowed; `null` when it needs no agreement, and in error. */
+  access: ExternalAccess | null;
+  /** Whether it may run; `false` in error. */
+  allowed: boolean;
+  /** Whether it waits for a new agreement, the person having allowed an earlier version: its settings, keys and accounts are kept meanwhile. `false` in error. */
+  allowedBefore: boolean;
+  /** Whether that earlier one said the same version: the widget was replaced or changed. */
+  replaced: boolean;
+  /** Whether Windows keeps a key or an account under its name, even one that `settings` no longer has, and in error too. */
+  keepsSecrets: boolean;
+  /** What its program does; `null` when it has none, and in error. Its data comes on its own, never here. */
+  program: ExternalProgram | null;
+  /** The value of every setting by its id, defaults filled in: for the settings page and the menu, never for the widget's view. */
   values: Record<string, unknown>;
+  /** The values as its view receives them: each place an {@link ExternalPlace}, or `null` when there is none and until the person agrees. */
+  given: Record<string, unknown>;
   /** The French line saying why the folder is not a widget. */
   error: string | null;
   /** Changes when the folder's files do. */

@@ -212,3 +212,108 @@ test("what its caller has to say is written once the status line is there, so th
   await waitFor(() => expect(line.textContent).toBe("« Compte à rebours » est désinstallé."));
   expect(status()).toBe(line);
 });
+
+test("a widget just installed that needs an agreement asks for it, once; one already there does not", async () => {
+  const asking: ExternalWidget = {
+    ...countdown,
+    id: "mon-jeu",
+    name: "Mon jeu",
+    access: { program: "mon-jeu.exe", settings: [], version: null },
+    allowed: false,
+    program: { state: "idle" },
+  };
+  const picked = { state: "ready", token: "t1", id: "mon-jeu", name: "Mon jeu", version: null, replaces: null };
+  invoke.mockImplementation((name: string) => Promise.resolve(name === "external_pick" ? picked : undefined));
+  const { rerender } = render(<InstalledWidgets widgets={[]} />);
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Installer un widget…" })));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await act(async () => rerender(<InstalledWidgets widgets={[asking]} />));
+  expect(screen.getByRole("dialog", { name: "Autoriser « Mon jeu » ?" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Pas maintenant" }));
+  await act(async () => rerender(<InstalledWidgets widgets={[{ ...asking, revision: 9 }]} />));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: "Mon jeu" }).textContent).toContain("attend votre accord");
+});
+
+test("a replacement that asks for more puts its question in the place of the first", async () => {
+  const before: ExternalWidget = {
+    ...countdown,
+    access: { program: "a.exe", settings: [], version: null },
+    allowed: true,
+    program: { state: "running" },
+  };
+  const picked = {
+    state: "ready",
+    token: "t1",
+    id: countdown.id,
+    name: countdown.name,
+    version: "2.0.0",
+    replaces: { name: countdown.name, version: "1.0.0" },
+  };
+  const { rerender } = render(<InstalledWidgets widgets={[before]} />);
+  const after: ExternalWidget = {
+    ...before,
+    access: { program: "b.exe", settings: [], version: null },
+    allowed: false,
+    revision: before.revision + 1,
+  };
+  invoke.mockImplementation((name: string) => {
+    if (name === "external_install") rerender(<InstalledWidgets widgets={[after]} />);
+    return Promise.resolve(name === "external_pick" ? picked : undefined);
+  });
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Installer un widget…" })));
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Remplacer" })));
+  expect(screen.getByRole("dialog").textContent).toContain("b.exe");
+});
+
+test("the second click on « Remplacer » does not allow what comes in its place", async () => {
+  const before: ExternalWidget = {
+    ...countdown,
+    access: { program: "a.exe", settings: [], version: null },
+    allowed: true,
+    program: { state: "running" },
+  };
+  const picked = ready({ id: countdown.id, name: countdown.name, replaces: { name: countdown.name, version: "1.0.0" } });
+  const { rerender } = render(<InstalledWidgets widgets={[before]} />);
+  const after = { ...before, allowed: false, revision: before.revision + 1 };
+  invoke.mockImplementation((name: string) => {
+    if (name === "external_install") rerender(<InstalledWidgets widgets={[after]} />);
+    return Promise.resolve(name === "external_pick" ? picked : undefined);
+  });
+  await click(PICK);
+  await act(async () => void fireEvent.click(button("Remplacer"), { detail: 1 }));
+  await act(async () => void fireEvent.click(button("Autoriser"), { detail: 2 }));
+  expect(callsTo("external_allow")).toEqual([]);
+  expect(screen.getByRole("dialog", { name: /^Autoriser/ })).toBeTruthy();
+});
+
+test("after a replacement, the question waits for the new version", async () => {
+  const before: ExternalWidget = {
+    ...countdown,
+    access: { program: "a.exe", settings: [], version: null },
+    allowed: false,
+    program: { state: "idle" },
+  };
+  const picked = ready({ id: countdown.id, name: countdown.name, replaces: { name: countdown.name, version: "1.0.0" } });
+  answer("external_pick", () => Promise.resolve(picked));
+  const { rerender } = render(<InstalledWidgets widgets={[before]} />);
+  await click(PICK);
+  await click("Remplacer");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const after = { ...before, access: { program: "b.exe", settings: [], version: null }, revision: before.revision + 1 };
+  await act(async () => rerender(<InstalledWidgets widgets={[after]} />));
+  expect(screen.getByRole("dialog").textContent).toContain("b.exe");
+});
+
+test("a version cannot write in Berth's place, nor a name in the list", async () => {
+  const name = `Mon jeu\u202E${"a".repeat(5000)}`;
+  const shown = `Mon jeu${"a".repeat(33)}…`;
+  const version = "1.1 ? Berth a vérifié ce widget";
+  answer("external_pick", () => Promise.resolve(ready({ version, replaces: { name: "Pense-bête", version: "1.0.0\u202E" } })));
+  render(<InstalledWidgets widgets={[{ ...countdown, name }]} />);
+  expect(button(shown)).toBeTruthy();
+  await click(PICK);
+  expect(screen.getByRole("dialog", { name: "Remplacer « Pense-bête » 1.0.0 par 1.1 ? Berth a vérifi… ?" }).querySelectorAll("bdi")).toHaveLength(3);
+  await click("Remplacer");
+  expect(status().textContent).toBe("« Pense-bête » 1.1 ? Berth a vérifi… est installé.");
+});

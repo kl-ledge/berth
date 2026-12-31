@@ -21,7 +21,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use berth_core::core::{Core, Refusal};
 use berth_core::dock::StripCatchUp;
 use berth_core::layout::{primary_of, MonitorId, MonitorInfo, Rect};
-use berth_core::settings;
+use berth_core::settings::{self, SettingsError};
 use berth_core::snapshot::Snapshot;
 use berth_shell::EventListener;
 use tauri::{App, AppHandle, Manager};
@@ -84,9 +84,14 @@ impl Shared {
     /// Writes the settings; a failure (such as a sharing violation on the
     /// rename) is logged, and the next intent writes them again.
     fn save(&self, core: &Core) {
-        if let Err(e) = settings::save(&self.settings_path, core.settings()) {
-            log::line(&format!("settings: save failed: {e}"));
-        }
+        // Logged there.
+        let _ = self.try_save(core);
+    }
+
+    /// As [`Shared::save`], for who must know whether the settings are on the disk.
+    fn try_save(&self, core: &Core) -> Result<(), SettingsError> {
+        let saved = settings::save(&self.settings_path, core.settings());
+        saved.inspect_err(|e| log::line(&format!("settings: save failed: {e}")))
     }
 }
 
@@ -279,9 +284,58 @@ pub(crate) fn change(app: &AppHandle, f: impl FnOnce(&mut Core) -> bool) {
     sync_and_publish_later(app);
 }
 
+/// As [`change`], for one that has to be on the disk before the caller goes on.
+///
+/// # Errors
+///
+/// Why the settings were not written. The change stands all the same: they are written again a
+/// little later, or with the next change.
+pub(crate) fn change_on_disk<T>(
+    app: &AppHandle,
+    f: impl FnOnce(&mut Core) -> T,
+) -> Result<T, (T, SettingsError)> {
+    let shared = app.state::<Shared>();
+    let saved = {
+        let mut core = shared.lock();
+        let done = f(&mut core);
+        match shared.try_save(&core) {
+            Ok(()) => Ok(done),
+            Err(e) => Err((done, e)),
+        }
+    };
+    if saved.is_err() {
+        write_again_later(app);
+    }
+    sync_and_publish_later(app);
+    saved
+}
+
+/// Writes the settings again until Windows accepts, one thread at a time.
+fn write_again_later(app: &AppHandle) {
+    static AGAIN: save_again::Again = save_again::Again::new();
+    if !AGAIN.ask() {
+        return;
+    }
+    let handle = app.clone();
+    let write = move || {
+        let shared = handle.state::<Shared>();
+        AGAIN.run(|| {
+            let core = shared.lock();
+            shared.try_save(&core).is_ok()
+        });
+    };
+    let thread = std::thread::Builder::new().name("settings-again".into());
+    if let Err(e) = thread.spawn(write) {
+        AGAIN.give_up();
+        log::line(&format!("settings: not written again: {e}"));
+    }
+}
+
 /// Posts to the main thread: read the core's current placement, bar and dock layouts
 /// and snapshot, then sync the bar, dock and tile windows and publish. Nothing is saved.
+/// The widgets' programs follow the tiles, the settings and the agreements from here too.
 pub(crate) fn sync_and_publish_later(app: &AppHandle) {
+    crate::external::program::look(app);
     let handle = app.clone();
     let posted = app.run_on_main_thread(move || {
         let shared = handle.state::<Shared>();
@@ -329,6 +383,7 @@ pub(crate) fn publish_snapshot_later(app: &AppHandle) {
 
 mod catchup;
 mod events;
+mod save_again;
 pub(crate) use catchup::settle_monitors;
 #[cfg(test)]
 mod tests;

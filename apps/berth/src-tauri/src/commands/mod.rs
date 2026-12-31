@@ -12,7 +12,7 @@
 //! in [`preview`], the file manager
 //! in [`files`], the notification area and the active application in [`tray`], the session
 //! in [`session`], the search panel in [`search`], the window placement in [`placement`], the external widgets in
-//! [`external`], the aircraft settings in
+//! [`external`] and their programs in [`program`], the aircraft settings in
 //! [`aircraft`], the League of Legends settings in [`lol`], the Mercedes sign-in in [`mercedes`], the About page's web links in
 //! [`links`].
 //!
@@ -34,6 +34,7 @@ pub mod panel;
 pub mod pill;
 pub mod placement;
 pub mod preview;
+pub mod program;
 pub mod search;
 pub mod session;
 pub mod status_tip;

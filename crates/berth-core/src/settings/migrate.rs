@@ -46,7 +46,8 @@ use crate::SETTINGS_VERSION;
 /// - 22 → 23: tile sizes in cells (`"2x1"`; the old names are still read, see [`Size`]; a
 ///   Berth that reads only them leaves the file alone);
 /// - 23 → 24: a transparency per part (`transparency`) instead of `glassPct` and `bare`
-///   ([`transparency_from_glass`]).
+///   ([`transparency_from_glass`]);
+/// - 24 → 25: what installed widgets are allowed to do (`externalAccess`, nothing).
 ///
 /// [`Size`]: crate::layout::Size
 ///
@@ -649,7 +650,7 @@ mod tests {
             23,
         )
         .unwrap();
-        assert_eq!(s.version, 24);
+        assert_eq!(s.version, SETTINGS_VERSION);
         assert_eq!(
             s.transparency,
             Transparency {
@@ -749,5 +750,17 @@ mod tests {
         );
         let saved = serde_json::to_string(&s).unwrap();
         assert!(saved.contains("\"2x1\"") && !saved.contains("\"wide\""));
+    }
+
+    #[test]
+    fn v24_document_gains_no_agreement() {
+        let mut document = serde_json::to_value(Settings::default()).unwrap();
+        document["version"] = serde_json::json!(24);
+        document["external"] = serde_json::json!({ "jeu": { "titre": "Vacances" } });
+        document.as_object_mut().unwrap().remove("externalAccess");
+        let s = migrate(document, 24).unwrap();
+        assert_eq!(s.version, SETTINGS_VERSION);
+        assert!(s.external_access.is_empty());
+        assert_eq!(s.external["jeu"]["titre"], serde_json::json!("Vacances"));
     }
 }

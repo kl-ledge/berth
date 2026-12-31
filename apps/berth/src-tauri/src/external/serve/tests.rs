@@ -245,3 +245,55 @@ fn a_request_over_the_limit_is_refused_under_the_policy() {
     let served = respond(root.path(), HOST, "/absent.js");
     assert_eq!(refused.headers(), served.headers());
 }
+
+/// Every window is either given [`NO_WEBRTC`] or listed here because it frames no view. A new
+/// window has to be thought about: a view that keeps WebRTC reaches the network.
+#[test]
+fn every_window_that_shows_a_view_takes_webrtc_away() {
+    const FRAMES_NONE: [&str; 11] = [
+        "bar/window.rs",
+        "dock/window.rs",
+        "gallery/window.rs",
+        "grip/window.rs",
+        "menu.rs",
+        "panel/window.rs",
+        "pill/window.rs",
+        "preview/window.rs",
+        "search/window.rs",
+        "status_tip/window.rs",
+        "windows/whats_new.rs",
+    ];
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (mut folders, mut shows_views) = (vec![source.clone()], Vec::new());
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            let name = path.strip_prefix(&source).unwrap().to_string_lossy();
+            let name = name.replace('\\', "/");
+            let text = std::fs::read_to_string(&path).unwrap();
+            // Not this test, which names it too.
+            if name.ends_with("tests.rs") || FRAMES_NONE.contains(&name.as_str()) {
+                continue;
+            }
+            for made in text.split("WebviewWindowBuilder::new(").skip(1) {
+                let made = made.split(".build()").next().unwrap();
+                let script =
+                    "initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)";
+                assert!(
+                    made.contains(script),
+                    "{name} makes a window without NO_WEBRTC"
+                );
+                shows_views.push(name.clone());
+            }
+        }
+    }
+    shows_views.sort();
+    assert_eq!(shows_views, SHOWS_VIEWS);
+}
+
+/// The windows that frame the view of an installed widget.
+const SHOWS_VIEWS: [&str; 2] = ["windows.rs", "windows/settings.rs"];

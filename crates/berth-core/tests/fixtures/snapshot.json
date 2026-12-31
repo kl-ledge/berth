@@ -328,7 +328,21 @@
         "holidays"
       ],
       "note": "La date reste sur ce PC.",
+      "access": null,
+      "allowed": true,
+      "allowedBefore": false,
+      "replaced": false,
+      "keepsSecrets": false,
+      "program": null,
       "values": {
+        "day": "2027-02-13",
+        "holidays": false,
+        "title": "Vacances",
+        "unit": "days",
+        "warn": 7.0,
+        "weekends": true
+      },
+      "given": {
         "day": "2027-02-13",
         "holidays": false,
         "title": "Vacances",
@@ -351,7 +365,14 @@
       "settings": [],
       "hidden": [],
       "note": null,
+      "access": null,
+      "allowed": false,
+      "allowedBefore": false,
+      "replaced": false,
+      "keepsSecrets": false,
+      "program": null,
       "values": {},
+      "given": {},
       "error": "widget.json n’est pas lisible.",
       "revision": 1
     }

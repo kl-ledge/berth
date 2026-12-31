@@ -1,3 +1,4 @@
+import { plainName } from "../../lib/plainName";
 import { sizeLabel, type TileSize } from "@berth/widgets";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { intents, type Refusal } from "../../lib/ipc";
@@ -102,7 +103,15 @@ export function Gallery({ snapshot }: { snapshot: Snapshot }) {
     const box = tile.current?.getBoundingClientRect();
     const rect = { x: box?.x ?? 0, y: box?.y ?? 0, width: box?.width ?? 0, height: box?.height ?? 0 };
     intents.galleryAdd(shown.kind, size, rect).then(
-      () => setRefused(null),
+      () => {
+        setRefused(null);
+        // Its tile waits for the person's agreement: the question is the settings' to ask.
+        const added = externalIn(snapshot, shown.kind);
+        if (added && !added.allowed)
+          void intents
+            .openSettings("widgets", { target: { allow: added.id } })
+            .catch((error: unknown) => console.error("open_settings failed", error));
+      },
       (refusal: Refusal) => {
         // The gallery stays after a refusal: another size or widget, or the same, may be tried.
         adding.current = false;
@@ -171,7 +180,7 @@ export function Gallery({ snapshot }: { snapshot: Snapshot }) {
             <h3>{shown.name}</h3>
             <div className="berth-gallery-about">
               <p className="berth-gallery-desc">{shown.description}</p>
-              {author && <p className="berth-gallery-author">Par {author}</p>}
+              {author && <p className="berth-gallery-author">Par {plainName(author)}</p>}
             </div>
           </div>
           <div className="berth-gallery-acts">

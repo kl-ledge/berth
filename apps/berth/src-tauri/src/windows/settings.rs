@@ -10,11 +10,13 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use berth_core::layout::WidgetKind;
 use berth_shell::WindowHandle;
 use serde::{Deserialize, Serialize};
+use tauri::webview::PageLoadEvent;
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent,
 };
 
+use crate::external::program::Programs;
 use crate::surface;
 
 use super::reveal::{now_ms, Act, Reveal, READY_TIMEOUT};
@@ -80,6 +82,10 @@ const SETTINGS_PAGE_EVENT: &str = "berth://settings-page";
 /// that the window around it was hidden, so the page cannot know by itself. A boolean.
 const SETTINGS_SHOWN_EVENT: &str = "berth://settings-shown";
 
+/// Event that tells the view that its window was closed, which only hides it: what was typed
+/// for a key or an account and not sent must go. Not sent when it is minimized.
+const SETTINGS_CLOSED_EVENT: &str = "berth://settings-closed";
+
 /// A page of the settings window.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -109,12 +115,15 @@ pub enum SettingsPage {
     About,
 }
 
-/// What is meant on the page the settings window goes to; both are on Widgets.
+/// What is meant on the page the settings window goes to; all are on Widgets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SettingsTarget {
     /// The section of this installed widget's settings.
     External(WidgetKind),
+    /// The question whether this installed widget may run its program, on its page. Asking is
+    /// all it does: only the person's answer there allows anything.
+    Allow(WidgetKind),
     /// Installing a widget.
     Install,
 }
@@ -123,7 +132,9 @@ impl SettingsTarget {
     /// Whether the target may be passed on: a widget's id has the shape of a kind.
     pub fn is_valid(&self) -> bool {
         match self {
-            SettingsTarget::External(kind) => WidgetKind::parse(kind.as_str()).is_some(),
+            SettingsTarget::External(kind) | SettingsTarget::Allow(kind) => {
+                WidgetKind::parse(kind.as_str()).is_some()
+            }
             SettingsTarget::Install => true,
         }
     }
@@ -169,6 +180,10 @@ pub(super) fn primary_work_size() -> (f64, f64) {
 pub fn open_settings(app: &AppHandle, jump: Option<SettingsJump>) {
     if !ensure_created(app) {
         return;
+    }
+    // Before the view hears of it: it says at once whose page it shows.
+    if let Some(programs) = app.try_state::<Programs>() {
+        programs.settings_window(true);
     }
     let act = REVEAL.with_borrow_mut(|r| r.ask(jump, now_ms()));
     perform(app, act);
@@ -292,9 +307,16 @@ fn create_settings(app: &AppHandle) -> tauri::Result<()> {
     let (width, height) = settings_size(work_width, work_height);
     let (min_width, min_height) = settings_min_size(work_width, work_height);
     let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, url)
+        .general_autofill_enabled(false)
         // Its previews run the views of installed widgets, as the tiles do.
         .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
         .title("Réglages de Berth")
+        .on_page_load(|window, load| {
+            // A view that is reloaded cannot say that it left a widget's page.
+            if load.event() == PageLoadEvent::Started {
+                no_page(window.app_handle());
+            }
+        })
         .inner_size(width, height)
         .min_inner_size(min_width, min_height)
         .decorations(false)
@@ -357,9 +379,22 @@ pub fn close_settings(app: &AppHandle) {
 fn hide(app: &AppHandle, window: &WebviewWindow) {
     REVEAL.with_borrow_mut(Reveal::hidden);
     super::conceal(window);
+    // A hidden page needs no program; the view says it again when it shows.
+    if let Some(programs) = app.try_state::<Programs>() {
+        programs.settings_window(false);
+    }
     see(app, window, true);
+    if let Err(e) = app.emit_to(SETTINGS_LABEL, SETTINGS_CLOSED_EVENT, ()) {
+        crate::log::line(&format!("settings window: {e}"));
+    }
     crate::dock::running::refresh(app);
     crate::placement::own_hidden(app);
+}
+
+fn no_page(app: &AppHandle) {
+    if let Some(programs) = app.try_state::<Programs>() {
+        programs.set_page(None);
+    }
 }
 
 /// Posts [`open_settings`] to the main thread.
@@ -421,9 +456,10 @@ mod tests {
         let kind = WidgetKind::parse("countdown").unwrap();
         for (target, json) in [
             (
-                SettingsTarget::External(kind),
+                SettingsTarget::External(kind.clone()),
                 r#"{"external":"countdown"}"#,
             ),
+            (SettingsTarget::Allow(kind), r#"{"allow":"countdown"}"#),
             (SettingsTarget::Install, r#""install""#),
         ] {
             assert_eq!(serde_json::to_string(&target).unwrap(), json);
@@ -433,7 +469,9 @@ mod tests {
             );
             assert!(target.is_valid());
         }
-        let forged: SettingsTarget = serde_json::from_str(r#"{"external":"a&b"}"#).unwrap();
-        assert!(!forged.is_valid());
+        for json in [r#"{"external":"a&b"}"#, r#"{"allow":"a&b"}"#] {
+            let forged: SettingsTarget = serde_json::from_str(json).unwrap();
+            assert!(!forged.is_valid(), "{json}");
+        }
     }
 }

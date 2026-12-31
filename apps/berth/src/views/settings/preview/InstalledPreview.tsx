@@ -1,3 +1,4 @@
+import { plainName } from "../../../lib/plainName";
 import { Tile, type ExternalWidget, type TileSize } from "@berth/widgets";
 import {
   createContext,
@@ -17,6 +18,8 @@ import { ACCENT_TOKENS } from "../../../lib/accent";
 import { intents } from "../../../lib/ipc";
 import { ExternalMessage } from "../../widget/ExternalMessage";
 import { firstLife, nextLife } from "../../widget/frameLife";
+import { isHeldBack, ProgramCard } from "../../widget/ProgramCard";
+import type { LiveData } from "../usePageProgram";
 import { parseHostMessage, type HostRoot, type ShowMessage } from "./hostMessages";
 import { useFocusGuard } from "./useFocusGuard";
 import { useWindowShown } from "./useWindowShown";
@@ -37,6 +40,8 @@ interface Shown {
   slot: HTMLElement | null;
   /** The element of the scaled tile's size: the frame is measured on it, outside the scale. */
   box?: HTMLElement | null;
+  /** Leads to the question « Autoriser… ». */
+  onAllow: () => void;
 }
 
 /** What {@link InstalledPreview} asks of {@link Previews}. */
@@ -69,15 +74,18 @@ interface PreviewFrameProps {
   shown: Shown;
   /** Whether the settings window is on screen: hidden, it keeps no view running. */
   visible: boolean;
+  /** The last data of the widget's program; `null` for none. */
+  data: unknown;
   layer: RefObject<HTMLElement | null>;
   onGone: (id: string) => void;
 }
 
 /** One widget's preview: its host document, from the first page that shows it until its view is known to be gone. */
-function PreviewFrame({ shown, visible, layer, onGone }: PreviewFrameProps) {
-  const { widget, size, now, zoom, slot, box } = shown;
+function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps) {
+  const { widget, size, now, zoom, slot, box, onAllow } = shown;
   const broken = widget.error !== null;
-  const wanted = slot !== null && visible && !broken;
+  const held = isHeldBack(widget);
+  const wanted = slot !== null && visible && !broken && !held;
   const [life, tell] = useReducer(nextLife, !wanted, firstLife);
   const { phase, attempt } = life;
   const frame = useRef<HTMLIFrameElement>(null);
@@ -119,7 +127,7 @@ function PreviewFrame({ shown, visible, layer, onGone }: PreviewFrameProps) {
   useLayoutEffect(() => {
     send.current = () => {
       if (!greeted.current || phase === "ended") return;
-      const message: ShowMessage = { type: "show", widget, size, now, phase, root: rootLook() };
+      const message: ShowMessage = { type: "show", widget, size, now, data, phase, root: rootLook() };
       const state = JSON.stringify(message);
       if (state === drawn.current) return;
       drawn.current = state;
@@ -180,7 +188,7 @@ function PreviewFrame({ shown, visible, layer, onGone }: PreviewFrameProps) {
 
   const live = wanted && (phase === "live" || phase === "checking");
   // While a new frame is on its way, the old one's end is not an error to show.
-  const failed = slot !== null && (broken || (!live && !life.again));
+  const failed = slot !== null && !held && (broken || (!live && !life.again));
   return (
     <>
       {phase !== "ended" && (
@@ -196,6 +204,16 @@ function PreviewFrame({ shown, visible, layer, onGone }: PreviewFrameProps) {
           style={{ ...place, transform: zoom === 1 ? undefined : `scale(${zoom})`, visibility: live ? "visible" : "hidden" }}
         />
       )}
+      {held &&
+        slot &&
+        createPortal(
+          <ProgramCard
+            widget={widget}
+            onAllow={onAllow}
+            onRestart={() => void intents.externalRestart(widget.id).catch((error: unknown) => console.error("external_restart failed", error))}
+          />,
+          slot,
+        )}
       {failed &&
         createPortal(
           <ExternalMessage
@@ -215,10 +233,10 @@ function PreviewFrame({ shown, visible, layer, onGone }: PreviewFrameProps) {
  * shows: a page that goes would take its frame with it, and a stuck view could no longer be found
  * to be ended (ADR 0022). The frames lie over the places {@link InstalledPreview} keeps in the
  * pages, and scroll with them.
- * @param props - `children`, the pages.
+ * @param props - `children`, the pages, and `live`, the data of the program of the widget whose page is open.
  * @returns The pages, with the previews over them.
  */
-export function Previews({ children }: { children: ReactNode }) {
+export function Previews({ children, live = null }: { children: ReactNode; live?: LiveData | null }) {
   const layer = useRef<HTMLDivElement>(null);
   const visible = useWindowShown();
   const [held, setHeld] = useState<readonly Shown[]>([]);
@@ -239,7 +257,14 @@ export function Previews({ children }: { children: ReactNode }) {
     <div className="berth-previews" ref={layer}>
       <PreviewsContext value={api}>{children}</PreviewsContext>
       {held.map((shown) => (
-        <PreviewFrame key={shown.widget.id} shown={shown} visible={visible} layer={layer} onGone={onGone} />
+        <PreviewFrame
+          key={shown.widget.id}
+          shown={shown}
+          visible={visible}
+          data={live?.widget === shown.widget.id ? live.data : null}
+          layer={layer}
+          onGone={onGone}
+        />
       ))}
     </div>
   );
@@ -255,7 +280,11 @@ export interface InstalledPreviewProps {
   now: Date;
   /** The scale to draw the tile at. */
   zoom?: number;
+  /** Leads to the question « Autoriser… », for a widget that waits for it. */
+  onAllow?: () => void;
 }
+
+const nothing = () => undefined;
 
 /**
  * An installed widget as its tile would show it, on a page of the settings. It is looked at only:
@@ -263,15 +292,15 @@ export interface InstalledPreviewProps {
  * @param props - The widget, the size, the time and the scale.
  * @returns The card.
  */
-export function InstalledPreview({ widget, size, now, zoom = 1 }: InstalledPreviewProps) {
+export function InstalledPreview({ widget, size, now, zoom = 1, onAllow = nothing }: InstalledPreviewProps) {
   const previews = use(PreviewsContext);
   if (!previews) throw new Error("InstalledPreview needs a Previews around it");
   const slot = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const { id } = widget;
   useLayoutEffect(() => {
-    if (slot.current) previews.show({ widget, size, now, zoom, slot: slot.current, box: box.current });
-  }, [previews, widget, size, now, zoom]);
+    if (slot.current) previews.show({ widget, size, now, zoom, slot: slot.current, box: box.current, onAllow });
+  }, [previews, widget, size, now, zoom, onAllow]);
   useLayoutEffect(() => {
     const kept = slot.current;
     return () => {
@@ -279,7 +308,7 @@ export function InstalledPreview({ widget, size, now, zoom = 1 }: InstalledPrevi
     };
   }, [previews, id]);
   return (
-    <div role="group" aria-label={`Aperçu de ${widget.name}`} ref={box}>
+    <div role="group" aria-label={`Aperçu de ${plainName(widget.name)}`} ref={box}>
       <div className="berth-wp-zoom" style={{ zoom }}>
         <Tile size={size}>
           <div className="berth-xw-slot" ref={slot} />

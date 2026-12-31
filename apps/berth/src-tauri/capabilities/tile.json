@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "tile",
-  "description": "The tile windows alone: a tile born in flight says once its view is drawn, so that Rust shows it and lets it fly to its place; a tile reports the pointer entering and leaving it, for its size pill; the tile of an external widget passes on the presses, right clicks and pointer moves its view announces, which Rust checks, and has the process of a stuck view ended.",
+  "description": "The tile windows alone: a tile born in flight says once its view is drawn, so that Rust shows it and lets it fly to its place; a tile reports the pointer entering and leaving it, for its size pill; the tile of an external widget passes on the presses, right clicks and pointer moves its view announces, which Rust checks, has the process of a stuck view ended, and reads the data of its own widget's program, asks it for something and restarts it: Rust finds the widget from the window.",
   "windows": ["tile-*"],
   "permissions": [
     "allow-tile-drawn",
@@ -9,6 +9,9 @@
     "allow-external-press",
     "allow-external-menu",
     "allow-external-hover",
-    "allow-external-stop"
+    "allow-external-stop",
+    "allow-external-data",
+    "allow-external-action",
+    "allow-external-restart-tile"
   ]
 }

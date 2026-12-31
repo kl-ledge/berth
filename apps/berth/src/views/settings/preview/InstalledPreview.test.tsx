@@ -298,3 +298,42 @@ test("new files of the widget load it again once the old view answered", () => {
   life(page.frame, "answered");
   expect(frames()[0]).not.toBe(page.frame);
 });
+
+const running: ExternalWidget = {
+  ...widget,
+  access: { program: "mon-jeu.exe", settings: [], version: null },
+  allowed: true,
+  program: { state: "running" },
+};
+const onAllow = vi.fn();
+const withData = (shown: ExternalWidget, live: { widget: string; data: unknown } | null) => (
+  <Previews live={live}>
+    <InstalledPreview widget={shown} size="2x1" now={now} onAllow={onAllow} />
+  </Previews>
+);
+
+test("without the person's agreement the preview loads no page, and asks for it", () => {
+  render(withData({ ...running, allowed: false, program: { state: "idle" } }, null));
+  expect(frames()).toEqual([]);
+  expect(screen.getByText("Ce widget attend votre accord.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Autoriser…" }));
+  expect(onAllow).toHaveBeenCalledOnce();
+});
+
+test("a program that gave up is started again from the preview", () => {
+  render(withData({ ...running, program: { state: "stopped", message: "Node.js n’est pas installé sur ce PC." } }, null));
+  expect(frames()).toEqual([]);
+  expect(screen.getByText("Node.js n’est pas installé sur ce PC.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Relancer" }));
+  expect((invoke.mock.calls as unknown[][]).filter(([name]) => name === "external_restart")).toEqual([["external_restart", { widget: widget.id }]]);
+});
+
+test("the preview shows the data of its own widget alone", () => {
+  const page = render(withData(running, { widget: "meteo", data: { score: 9 } }));
+  const [frame] = frames();
+  const posted = vi.spyOn(windowOf(frame), "postMessage");
+  say(frame, { type: "hello" });
+  expect(posted).toHaveBeenLastCalledWith(expect.objectContaining({ type: "show", data: null }), expect.anything());
+  page.rerender(withData(running, { widget: widget.id, data: { score: 1 } }));
+  expect(posted).toHaveBeenLastCalledWith(expect.objectContaining({ data: { score: 1 } }), expect.anything());
+});
