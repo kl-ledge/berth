@@ -364,6 +364,19 @@ mod tests {
     }
 
     #[test]
+    fn a_tile_shown_as_stored_keeps_its_cell_even_when_the_reduced_one_has_no_other() {
+        // No four free columns are left on the 6 by 3 grid.
+        let list = [
+            inst(1, "a", 0, 0, size(4, 4)),
+            inst(2, "a", 3, 0, Size::SMALL),
+        ];
+        let placed = resolve(&list, &[cells(6, 3)], 100, Surface::Opaque, &[], &any);
+        assert_eq!(placed.len(), 1);
+        assert_eq!(placed[0].instance.id, InstanceId(2));
+        assert_eq!(shown(&placed[0]), (Cell { col: 3, row: 0 }, Size::SMALL));
+    }
+
+    #[test]
     fn a_reduced_tile_keeps_its_cell_before_a_moved_one_takes_it() {
         // Tile 1 is past the last column and wants the nearest cell, one tile 2 covers.
         let list = [
