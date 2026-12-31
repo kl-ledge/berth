@@ -241,6 +241,8 @@ fn finish(app: &AppHandle) {
     *app.state::<GripState>().gesture() = None;
     preview::show(app, None, WindowHandle(0));
     preview::drag_ended();
+    // The window was the label: its view may never have said that the pointer left it.
+    pill::dismiss(app);
     hide(app);
     if let Err(e) = app.emit_to(LABEL, TARGET_EVENT, None::<Aim>) {
         log::line(&format!("size grip: {e}"));

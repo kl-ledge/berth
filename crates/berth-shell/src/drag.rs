@@ -86,7 +86,8 @@ pub fn follow_cursor(window: WindowHandle, on_drop: impl FnOnce((i32, i32)) + Se
 pub enum TrackEnd {
     /// The primary button was released.
     Released,
-    /// Escape was pressed, or the caller stopped the gesture.
+    /// Escape was pressed, the caller stopped the gesture, or Windows no longer gave the
+    /// cursor (the secure desktop of an elevation prompt).
     Cancelled,
 }
 
@@ -112,7 +113,7 @@ pub fn track_cursor(
             let read = || Input {
                 button: primary_button_down(),
                 escape: escape_held(),
-                cursor: cursor_position(),
+                cursor: read_cursor(),
                 at: Instant::now(),
             };
             let end = track(read, on_move, || thread::sleep(POLL));
@@ -128,7 +129,8 @@ pub fn track_cursor(
 struct Input {
     button: bool,
     escape: bool,
-    cursor: (i32, i32),
+    /// `None` when Windows does not give it.
+    cursor: Option<(i32, i32)>,
     at: Instant,
 }
 
@@ -147,9 +149,12 @@ fn track(
         if !now.button {
             return TrackEnd::Released;
         }
+        let Some(cursor) = now.cursor else {
+            return TrackEnd::Cancelled;
+        };
         let due = last.is_none_or(|l| l.cursor != now.cursor || now.at - l.at >= REPORT_EVERY);
         if due {
-            if !on_move(now.cursor) {
+            if !on_move(cursor) {
                 return TrackEnd::Cancelled;
             }
             last = Some(now);
@@ -185,12 +190,17 @@ fn dragged_origin(cursor: (i32, i32), grab: (i32, i32)) -> (i32, i32) {
 /// The cursor's position in physical pixels; (0, 0) when Windows cannot tell, as on a
 /// secure desktop.
 pub fn cursor_position() -> (i32, i32) {
+    read_cursor().unwrap_or((0, 0))
+}
+
+/// The cursor's position in physical pixels; `None` when Windows cannot tell, where (0, 0)
+/// would pass for a place the user chose.
+/// Source: <https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getcursorpos>
+fn read_cursor() -> Option<(i32, i32)> {
     let mut point = POINT::default();
     // SAFETY: `point` is a valid out-pointer owned by this frame.
-    match unsafe { GetCursorPos(&mut point) } {
-        Ok(()) => (point.x, point.y),
-        Err(_) => (0, 0),
-    }
+    unsafe { GetCursorPos(&mut point) }.ok()?;
+    Some((point.x, point.y))
 }
 
 /// Identifier of the monitor under `point` (physical pixels), the same as
@@ -344,6 +354,9 @@ mod tests {
         assert_eq!(wait_pumping(&rx), Err(mpsc::TryRecvError::Disconnected));
     }
 
+    /// A step whose cursor Windows does not give.
+    const UNREAD: (i32, i32) = (i32::MIN, i32::MIN);
+
     /// Runs [`track`] over `steps`: button, escape, cursor and milliseconds. Returns the
     /// end and the cursors reported; `on_move` answers `false` at the report `stop_at`.
     fn tracked(
@@ -359,7 +372,7 @@ mod tests {
             Input {
                 button,
                 escape,
-                cursor,
+                cursor: (cursor != UNREAD).then_some(cursor),
                 at,
             }
         };
@@ -399,6 +412,12 @@ mod tests {
             tracked(&steps, Some(2)),
             (TrackEnd::Cancelled, vec![(1, 1), (2, 1)])
         );
+    }
+
+    #[test]
+    fn a_cursor_windows_does_not_give_cancels_without_a_move() {
+        let steps = [(true, false, (5, 5), 0), (true, false, UNREAD, 8)];
+        assert_eq!(tracked(&steps, None), (TrackEnd::Cancelled, vec![(5, 5)]));
     }
 
     #[test]
