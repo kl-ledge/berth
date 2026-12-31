@@ -48,12 +48,11 @@ const settingsWith = (bare?: SurfacePart): SettingsView => ({
   bare: { topbar: bare === "topbar", widgets: bare === "widgets", dock: bare === "dock" },
 });
 
-test("a bare part is opaque whatever the slider; the others keep the snapshot's surface", () => {
+test("the bar, the tiles and the dock are opaque to Windows whatever they and the windows wear", () => {
   const parts = ["topbar", "widgets", "dock"] as const;
-  for (const bare of parts) {
-    for (const part of parts) expect(partSurface(settingsWith(bare), part)).toBe(part === bare ? "opaque" : "translucent");
+  for (const bare of [undefined, ...parts]) {
+    for (const part of parts) expect(partSurface(settingsWith(bare), part)).toBe("opaque");
   }
-  expect(partSurface({ ...settingsWith(), surface: "opaque" }, "dock")).toBe("opaque");
   expect(partSurface(undefined, "widgets")).toBeUndefined();
 });
 

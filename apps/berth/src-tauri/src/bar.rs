@@ -2,8 +2,8 @@
 //! bar that reserves the top of its screen.
 //!
 //! [`sync_bars`] makes the windows match `Core::bar_layout()`, through the pure
-//! [`changes::bar_changes`], and dresses them for the Surface setting ([`glass`]). A bar
-//! window is its strip alone: the panels its buttons open are drawn by the panel window
+//! [`changes::bar_changes`]. Windows puts nothing behind them: the view draws the strip,
+//! see-through or not. A bar window is its strip alone: the panels its buttons open are drawn by the panel window
 //! ([`crate::panel`]), which hangs from a bar's strip ([`strip_of`]) and decides how it
 //! closes with [`closing`]. None decides a placement.
 //! Hiding the native taskbar is not this module's business; [`session`] gives the bars'
@@ -20,7 +20,6 @@
 
 mod changes;
 pub(crate) mod front_rect;
-mod glass;
 pub mod hold;
 mod observe;
 mod panel;
@@ -31,15 +30,13 @@ use std::cell::RefCell;
 
 use berth_core::core::BarPlacement;
 use berth_core::layout::{MonitorId, Rect};
-use berth_core::settings::Surface;
 use berth_shell::{AppBar, AppBarNotice, Edge, WindowHandle};
 use tauri::{AppHandle, Manager};
 
 use crate::dock::{PointerMessages, ReportStamp};
+use crate::log;
 use crate::windows::{self, place};
-use crate::{log, surface};
 use changes::{bar_changes, BarChange};
-pub use glass::glass_of;
 pub(crate) use observe::{maximized_in_front, observe_foreground};
 pub use panel::{closing, give_back_at_opening, glass_change, Choice, Closing};
 pub use session::{close_all, reregister_all};
@@ -68,14 +65,6 @@ struct BarWindow {
     placement: BarPlacement,
     /// What the system granted for `placement.rect`: (x, y, width, height).
     granted: (i32, i32, i32, i32),
-    /// The Surface setting the bar follows.
-    surface: Surface,
-    /// What the window wears behind the strip now, as Windows accepted it.
-    glass: Option<surface::Dress>,
-    /// Whether Windows refused this bar the accent since the surface last changed.
-    accent_refused: bool,
-    /// Where the glass state is reported to the bar's view.
-    app: AppHandle,
     /// The order of its view's pointer messages ([`pointer_from`]).
     pointer: PointerMessages,
 }
@@ -101,15 +90,14 @@ impl BarWindow {
     }
 }
 
-/// Opens, moves, hides and closes bar windows so that they match `layout`, dresses them
-/// for `surface`, then hands the app bar handles to the guard marker. Main thread only;
+/// Opens, moves, hides and closes bar windows so that they match `layout`, then hands the app bar handles to the guard marker. Main thread only;
 /// called by `app::sync_and_publish_later`.
-pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
+pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement]) {
     let previous: Vec<BarPlacement> =
         BARS.with_borrow(|bars| bars.windows.iter().map(|b| b.placement.clone()).collect());
     for change in bar_changes(&previous, layout) {
         match change {
-            BarChange::Create(placement) => create(app, placement, surface),
+            BarChange::Create(placement) => create(app, placement),
             BarChange::Close(monitor) => {
                 crate::panel::fold(app, &monitor);
                 crate::status_tip::fold(app, &monitor);
@@ -145,16 +133,12 @@ pub fn sync_bars(app: &AppHandle, layout: &[BarPlacement], surface: Surface) {
                 bar.placement = placement.clone();
             }
         }
-        for bar in &mut bars.windows {
-            bar.follow(surface);
-        }
     });
     crate::taskbar::bar_windows_now(session::handles());
 }
 
-/// Opens the bar of a new monitor, registers it, reserves its rectangle, dresses it for
-/// `surface` and shows it if `placement` is visible.
-fn create(app: &AppHandle, placement: BarPlacement, surface: Surface) {
+/// Opens the bar of a new monitor, registers it, reserves its rectangle and shows it if `placement` is visible.
+fn create(app: &AppHandle, placement: BarPlacement) {
     let number = BARS.with_borrow_mut(|bars| {
         bars.last += 1;
         bars.last
@@ -186,32 +170,13 @@ fn create(app: &AppHandle, placement: BarPlacement, surface: Surface) {
         appbar,
         placement,
         granted: (0, 0, 0, 0),
-        surface,
-        glass: None,
-        accent_refused: false,
-        app: app.clone(),
         pointer: PointerMessages::default(),
     };
-    // An opaque bar is left as Tauri made it, unless a theme is forced.
-    if let Some(theme) = surface::forced_theme() {
-        surface::wear(handle, None, Some(theme));
-    }
-    bar.dress();
     bar.reserve();
     if visible {
         berth_shell::show_at(handle, bar.granted);
     }
     BARS.with_borrow_mut(|bars| bars.windows.push(bar));
-}
-
-/// Dresses the bars' glass again in the forced theme, after the Theme setting changed.
-/// Main thread only.
-pub fn redress() {
-    BARS.with_borrow_mut(|bars| {
-        for bar in &mut bars.windows {
-            bar.redress();
-        }
-    });
 }
 
 /// Closes the bar of `monitor`: the app bar goes first (`ABM_REMOVE`), then its window.

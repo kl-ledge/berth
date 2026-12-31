@@ -397,8 +397,6 @@ export const intents = {
   closePanel: (choice: PanelClose, count?: number) => invoke<void>("close_panel", { choice, count }),
   /** Asks the bar under the open panel to open its menu before (`-1`) or after (`1`): ← and →. */
   walkPanel: (step: 1 | -1) => invoke<void>("walk_panel", { step }),
-  /** Whether Windows' acrylic is behind the calling bar window now. */
-  barGlass: () => invoke<boolean>("bar_glass"),
   /** Sets the top bar scale in percent; the core snaps it to steps of 5 within 75..150. */
   setBarPct: (pct: number) => invoke<void>("set_bar_pct", { pct }),
   /** Sets the widgets shown in the middle of the top bar, in bar order. */
@@ -505,10 +503,8 @@ export const intents = {
   dockClick: (key: AppKey, newInstance: boolean, monitor: string | null) => invoke<void>("dock_click", { key, newInstance, monitor }),
   /** The dock icon with id `id` as a data URL; `null` once no app uses it. */
   dockIcon: (id: string) => invoke<string | null>("dock_icon", { id }),
-  /** Fits the glass plate behind the dock to its shell, `rect` in logical px of the dock view, stamped `stamp`. */
+  /** Tells Rust where the dock draws its shell, `rect` in logical px of the dock view, stamped `stamp`: it takes the clicks there. */
   dockShell: (rect: ShellRect, stamp: ReportStamp) => invoke<void>("dock_shell", { rect, stamp }),
-  /** Whether Windows' acrylic stands behind the dock's shell now. */
-  dockGlass: () => invoke<boolean>("dock_glass"),
   /** Pins the app `key` to the dock, or unpins it; rejects with {@link Refusal} for an unknown app. */
   dockPin: (key: AppKey, pinned: boolean) => invoke<void>("dock_pin", { key, pinned }),
   /** Adds or removes the separator after the pinned app `key`; rejects with {@link Refusal} when it is not pinned. */

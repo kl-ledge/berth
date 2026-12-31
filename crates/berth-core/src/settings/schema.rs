@@ -257,16 +257,6 @@ impl Settings {
         Surface::of_pct(self.transparency.of(SurfacePart::Windows))
     }
 
-    /// The surface the windows of `part` are dressed in: opaque when it is bare (at 100),
-    /// since Windows then has nothing to blur, else [`Settings::surface`].
-    pub fn surface_of(&self, part: SurfacePart) -> Surface {
-        if self.transparency.of(part) == 100 {
-            Surface::Opaque
-        } else {
-            self.surface()
-        }
-    }
-
     /// Default settings with the five starter tiles on the `primary` monitor.
     pub fn first_run(primary: &MonitorId) -> Settings {
         let tiles = [
@@ -403,20 +393,6 @@ mod tests {
         assert_eq!(at(TransparencySlider::Windows, 1), Surface::Translucent);
         assert_eq!(at(TransparencySlider::Windows, 100), Surface::Translucent);
         assert_eq!(at(TransparencySlider::Dock, 60), Surface::Opaque);
-    }
-
-    #[test]
-    fn surface_of_a_bare_part_is_opaque_whatever_the_windows_wear() {
-        use SurfacePart::{Dock, Topbar, Widgets};
-        for windows in [0, 1, 100] {
-            let mut s = Settings::default();
-            s.transparency.mode = TransparencyMode::Separate;
-            s.transparency.windows = windows;
-            s.transparency.dock = 100;
-            assert_eq!(s.surface_of(Dock), Surface::Opaque);
-            assert_eq!(s.surface_of(Topbar), s.surface());
-            assert_eq!(s.surface_of(Widgets), s.surface());
-        }
     }
 
     #[test]

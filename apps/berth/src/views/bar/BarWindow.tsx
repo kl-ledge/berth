@@ -8,7 +8,6 @@ import { Clock } from "./Clock";
 import { LeftMenus } from "./LeftMenus";
 import { Status } from "./Status";
 import { Tray } from "./tray/Tray";
-import { useBarGlass } from "./useBarGlass";
 import { useBarPanel } from "./useBarPanel";
 import { BarWidgets, shownBarWidgets } from "./BarWidgets";
 import "./bar.css";
@@ -19,9 +18,8 @@ import "./bar.css";
  * notification icons, status and clock on the right. The window is the strip alone: the
  * panels its buttons open are drawn by the panel window (`views/panel`), and the bar
  * reads which one is open from the snapshot, to press its button. The strip is 32 px at
- * 100 % and scales with `barPct`, like the height Rust reserves for it. It wears the
- * snapshot's surface, and is see-through only while Rust reports the acrylic behind it,
- * which an open panel no longer takes off. A bare bar has no ground and is always dark;
+ * 100 % and scales with `barPct`, like the height Rust reserves for it. Windows
+ * blurs nothing behind it. A bare bar has no ground and is always dark;
  * nothing is painted before the first snapshot, which says whether the bar is one.
  * @returns The bar window's content.
  */
@@ -34,7 +32,6 @@ export function BarWindow() {
   useRootAccent(snapshot?.appearance.accent);
   useRootGlass(snapshot?.settings.glassPct);
   useRootMotion(snapshot?.settings.motion);
-  const glass = useBarGlass();
   // A bar window serves one monitor for its whole life (`index.html?view=bar&monitor=<id>`).
   const [monitor] = useState(() => new URLSearchParams(window.location.search).get("monitor"));
   const panel = useBarPanel(monitor, snapshot?.bar.panel);
@@ -43,12 +40,7 @@ export function BarWindow() {
   // The editor's zone shows even with no widget, so the strip keeps its centre for it.
   const editing = panel.open?.kind === "barEdit";
   return (
-    <div
-      className="berth-bar"
-      data-glass={glass ? "on" : undefined}
-      data-widgets={editing || shownBarWidgets(snapshot).length > 0 ? "on" : undefined}
-      style={{ zoom: pct / 100 }}
-    >
+    <div className="berth-bar" data-widgets={editing || shownBarWidgets(snapshot).length > 0 ? "on" : undefined} style={{ zoom: pct / 100 }}>
       <LeftMenus app={snapshot.bar.app} pct={pct} panel={panel} />
       <BarWidgets snapshot={snapshot} editing={editing} zoom={pct / 100} panel={panel} />
       <div className="berth-bar-group">

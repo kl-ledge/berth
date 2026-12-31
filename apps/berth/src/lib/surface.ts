@@ -17,14 +17,19 @@ export function useRootSurface(surface: Surface | undefined): void {
 }
 
 /**
- * The surface one part of the shell wears: a bare part is opaque to Windows whatever the slider,
- * so that nothing is blurred behind it (ADR 0021). Mirrors `Settings::surface_of` in `berth-core`.
+ * The surface one part of the shell wears: always opaque, since Windows blurs nothing behind the
+ * bar, the tiles and the dock. Their card keeps its shadow margin, as `berth-core` places it.
+ */
+const PART_SURFACE: Readonly<Record<keyof BareParts, Surface>> = { topbar: "opaque", widgets: "opaque", dock: "opaque" };
+
+/**
+ * The surface of the window that draws `part`.
  * @param settings - The settings from the snapshot, or `undefined` until the first one.
  * @param part - The part the window draws.
  * @returns Its surface, or `undefined` without settings.
  */
 export function partSurface(settings: SettingsView | undefined, part: keyof BareParts): Surface | undefined {
-  return settings?.bare[part] ? "opaque" : settings?.surface;
+  return settings && PART_SURFACE[part];
 }
 
 /**
