@@ -39,6 +39,8 @@ pub enum Picked {
     Ready {
         /// What [`install`] and [`discard`] ask for.
         token: String,
+        /// The widget it installs.
+        id: WidgetKind,
         /// The widget's name.
         name: String,
         /// Its version label, if it has one.
@@ -163,12 +165,13 @@ fn stage(
     let replaces = installed(&manifest.id);
     *waiting() = Some(Waiting {
         token: token.clone(),
-        id: manifest.id,
+        id: manifest.id.clone(),
         folder,
         replaces: replaces.is_some(),
     });
     Ok(Picked::Ready {
         token,
+        id: manifest.id,
         name: manifest.name,
         version: manifest.version,
         replaces,
