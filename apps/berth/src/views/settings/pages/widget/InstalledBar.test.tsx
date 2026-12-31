@@ -109,3 +109,64 @@ test("without the agreement nothing runs, and the strip keeps the icon and the n
   expect(strip()).toBe("Compte à rebours");
   expect(screen.queryByRole("button", { name: "Autoriser…" })).toBeNull();
 });
+
+test("the agreement withdrawn takes the line away, and a new one does not bring it back", async () => {
+  const { go } = await open();
+  invoke.mockImplementation(() => Promise.resolve(LINE));
+  await say(frames()[0], { type: "line", line: {} });
+  expect(strip()).toBe("44 j");
+  go({ ...widget, allowed: false });
+  expect(strip()).toBe("Compte à rebours");
+  go(widget);
+  expect(strip()).toBe("Compte à rebours");
+});
+
+test("a line read once the agreement was withdrawn is not shown, then nor after a new one", async () => {
+  const { go } = await open();
+  let answer: (line: unknown) => void = () => undefined;
+  invoke.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+  await say(frames()[0], { type: "line", line: {} });
+  go({ ...widget, allowed: false });
+  await act(async () => answer(LINE));
+  expect(strip()).toBe("Compte à rebours");
+  go(widget);
+  expect(strip()).toBe("Compte à rebours");
+});
+
+test("a frozen view has a tile's card under the strip, and « Recharger » loads another", async () => {
+  await open();
+  expect(screen.queryByText("Ce widget a rencontré une erreur.")).toBeNull();
+  await say(frames()[0], { type: "life", event: "stuck" });
+  expect(frames()).toEqual([]);
+  expect(screen.getByText("Ce widget a rencontré une erreur.")).toBeTruthy();
+  expect(strip()).toBe("Compte à rebours");
+  fireEvent.click(screen.getByRole("button", { name: "Recharger" }));
+  expect(frames()).toHaveLength(1);
+  expect(screen.queryByText("Ce widget a rencontré une erreur.")).toBeNull();
+});
+
+test("why there is no line is said, never with what the view gave, until a good one", async () => {
+  await open();
+  const why = () => screen.getByRole("status").textContent;
+  expect(why()).toBe("");
+  for (const [refusal, said] of [
+    [{ field: "text" }, "Ligne refusée : « text » n’est pas valide."],
+    ["s3cret", "Ligne refusée."],
+  ] as const) {
+    invoke.mockImplementation(() => Promise.reject(refusal));
+    await say(frames()[0], { type: "line", line: { parts: [{ text: "s3cret\u202E" }] } });
+    expect(why()).toBe(said);
+  }
+  for (const [reason, said] of [
+    ["threw", "La fonction « bar » a échoué."],
+    ["noBar", "« view.js » n’exporte pas « bar »."],
+    ["tooLarge", "Ligne refusée : elle dépasse 16 Kio."],
+  ] as const) {
+    await say(frames()[0], { type: "bad", why: reason });
+    expect(why()).toBe(said);
+  }
+  expect(document.body.textContent).not.toContain("s3cret");
+  invoke.mockImplementation(() => Promise.resolve(LINE));
+  await say(frames()[0], { type: "line", line: {} });
+  expect(why()).toBe("");
+});

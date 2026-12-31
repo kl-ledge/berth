@@ -103,7 +103,8 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
 
   const live = wanted && (phase === "live" || phase === "checking");
   // While a new frame is on its way, the old one's end is not an error to show.
-  const failed = !bar && slot !== null && !held && (broken || (!live && !life.again));
+  const failed = slot !== null && !held && (broken || (!live && !life.again));
+  const card = <ExternalMessage name={widget.name} text={FAILED} action="Recharger" onAction={() => !broken && tell("reload")} />;
   return (
     <>
       {phase !== "ended" && (
@@ -128,8 +129,7 @@ function PreviewFrame({ shown, visible, data, layer, onGone }: PreviewFrameProps
           />,
           slot,
         )}
-      {failed &&
-        createPortal(<ExternalMessage name={widget.name} text={FAILED} action="Recharger" onAction={() => !broken && tell("reload")} />, slot)}
+      {failed && createPortal(bar ? <Tile size="1x1">{card}</Tile> : card, slot)}
     </>
   );
 }

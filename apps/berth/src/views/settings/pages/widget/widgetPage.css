@@ -134,6 +134,31 @@
   min-width: 0;
 }
 
+/* The strip, why it has no new line, and the card of a view that failed. */
+.berth-wp-line-slot {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+.berth-wp-why {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: var(--at-card);
+  color: var(--at-ink2);
+  font-size: 12px;
+  line-height: 17px;
+}
+/* Kept in the page while empty: a status is only read out when it was already there. */
+.berth-wp-why:empty {
+  position: absolute;
+  padding: 0;
+}
+
 .berth-wp-sizes {
   display: flex;
   flex-wrap: wrap;

@@ -142,6 +142,6 @@ test("a bar that returned nothing is not one that has nothing to show", () => {
   open();
   say({ type: "ready" });
   answer("false");
-  // Rust refuses it, and says so in the log.
+  // Rust refuses it: the bar's log says so, and the preview.
   expect(onSaid.mock.calls).toEqual([[{ type: "line", line: false }]]);
 });

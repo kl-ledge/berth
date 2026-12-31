@@ -343,6 +343,8 @@ Un champ facultatif à `null` vaut un champ absent, un champ inconnu est ignoré
 
 **La place.** Une ligne a 360 px de large au plus. Les textes `shrink` se coupent d’abord avec « … », puis les autres ; un élément qui ne tient toujours pas disparaît en entier, le dernier d’abord. Quand la barre est pleine, votre ligne peut descendre à 36 px, la place d’une icône : mettez l’essentiel en premier.
 
+Pour essayer une ligne, choisissez « Barre » sous l’aperçu, dans la page du widget : si elle est refusée, le champ fautif est écrit dessous.
+
 | Ce qui se passe | Ce que la barre montre |
 | --- | --- |
 | pas encore de ligne, ou l’[accord](#l’accord) manque | l’icône et le nom du widget, en gris |

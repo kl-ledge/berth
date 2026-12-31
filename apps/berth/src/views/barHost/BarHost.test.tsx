@@ -204,3 +204,17 @@ test("while nothing runs, each state that comes says it again: Rust may have hea
   publish(state([one]));
   expect(callsTo("external_bar_idle")).toHaveLength(2);
 });
+
+test("a reload asked while the stuck view is being ended waits for its end", async () => {
+  await open(state([one]));
+  const [old] = frames();
+  let ended: (value: null) => void = () => undefined;
+  invoke.mockImplementation(() => new Promise((resolve) => (ended = resolve)));
+  say(old, { type: "life", event: "stuck" });
+  publish(state([{ ...one, bar: { ...bar, state: { kind: "stopped" } } }]));
+  publish(state([{ ...one, bar: { ...bar, attempt: 1 } }]));
+  expect(frames()).toEqual([old]);
+  await act(async () => ended(null));
+  expect(frames()).toHaveLength(1);
+  expect(frames()[0]).not.toBe(old);
+});
