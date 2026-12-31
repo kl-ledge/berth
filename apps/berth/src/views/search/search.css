@@ -30,13 +30,10 @@
   box-shadow: 0 20px 40px -12px rgba(37, 30, 20, 0.25);
 }
 
-/* Surfaces (ADR 0004). The search card is a window of its own, so it wears the glass as
-   the tiles do: while Rust reports it on (`data-glass`), the window is the card alone
-   (berth_core::search::panel_margin), DWM rounds it at 8 px and draws its shadow. Seen
-   through, it wears the tiles' fill at the same slider value (owner, 2026-12-16), no
-   longer the denser tint measured for its secondary ink (ADR 0004, « Every surface as
-   transparent as the tiles »). Without the glass, the card stays opaque, as the bar's
-   panels do (R19). */
+/* Surfaces (ADR 0004). The search card is a window of its own, so it wears the glass as the
+   popups do: while Rust reports it on (`data-glass`), the window is the card alone
+   (berth_core::search::panel_margin), DWM rounds it at 8 px and draws its shadow, and the card
+   wears the popups' fill (berth.css). Without the glass, the card stays opaque. */
 .berth-search[data-glass="on"] {
   left: 0;
   top: 0;

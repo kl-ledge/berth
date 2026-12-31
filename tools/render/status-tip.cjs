@@ -49,7 +49,7 @@ function snapshotOf(shot, theme) {
     ...fixture,
     bar: { ...fixture.bar, status: { ...fixture.bar.status, outputs, ...shot.status } },
     widgets: { ...fixture.widgets, network: shot.net },
-    settings: { ...fixture.settings, theme, motion: "none", surface: "opaque", glassPct: 0 },
+    settings: { ...fixture.settings, theme, motion: "none", surface: "opaque" },
   };
 }
 

@@ -46,7 +46,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
   useRootSurface(snapshot?.settings.surface);
   useRootTheme(snapshot?.settings.theme);
   useRootAccent(snapshot?.appearance.accent);
-  useRootGlass(snapshot?.settings.glassPct);
+  useRootGlass(snapshot?.settings.worn.windows);
   useRootMotion(snapshot?.settings.motion);
   const maximized = useMaximized();
   const glass = useGlassAnswer(POPUP_GLASS_EVENT, intents.popupGlass);
