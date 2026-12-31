@@ -10,6 +10,11 @@ const isOptional = (value: unknown, type: "string" | "number" | "boolean") => va
 
 const isObject = (value: unknown) => isRecord(value) && !Array.isArray(value);
 
+const isString = (value: unknown) => typeof value === "string";
+
+const isAccess = (value: unknown) =>
+  isRecord(value) && isNullableString(value.program) && Array.isArray(value.settings) && value.settings.every(isString);
+
 const isSizeRange = (value: unknown) => isRecord(value) && isTileSize(value.min) && isTileSize(value.max);
 
 function isSetting(value: unknown): value is ExternalSetting {
@@ -57,7 +62,9 @@ export function isExternalWidget(value: unknown): value is ExternalWidget {
     Array.isArray(value.settings) &&
     value.settings.every(isSetting) &&
     Array.isArray(value.hidden) &&
-    value.hidden.every((id) => typeof id === "string") &&
+    value.hidden.every(isString) &&
+    (value.access === null || isAccess(value.access)) &&
+    typeof value.allowed === "boolean" &&
     isNullableString(value.note) &&
     isObject(value.values) &&
     isNullableString(value.error) &&

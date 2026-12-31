@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use crate::external::{accept, built_in_sizes, effective, hidden, Manifest, Values};
+use crate::external::{accept, built_in_sizes, effective, hidden, Access, Manifest, Values};
 use crate::layout::{Allowed, InstanceId, MonitorId, Size, WidgetKind};
 use crate::search::normalize;
 use crate::snapshot::{ExternalView, SizeRange};
@@ -61,9 +61,45 @@ impl Core {
         Ok(())
     }
 
-    /// Drops the values stored for a widget; its tiles stay.
+    /// Drops the values stored for a widget and its agreement; its tiles stay.
     pub fn forget_external(&mut self, kind: &WidgetKind) {
         self.settings.external.remove(kind.as_str());
+        self.forbid_external(kind);
+    }
+
+    /// Records that the person allowed a widget what they were shown, `seen`.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::BadKind`] when no installed widget with a good manifest has this id,
+    /// [`Refusal::BadValue`] when `seen` is not what it asks now: its folder changed while
+    /// the question was open.
+    pub fn allow_external(&mut self, kind: &WidgetKind, seen: &Access) -> Result<(), Refusal> {
+        let manifest = self.manifest(kind).ok_or(Refusal::BadKind)?;
+        let wanted = Access::of(manifest).filter(|wanted| wanted == seen);
+        let access = wanted.ok_or(Refusal::BadValue)?;
+        self.settings
+            .external_access
+            .insert(kind.as_str().to_owned(), access);
+        Ok(())
+    }
+
+    /// Withdraws the agreement given to a widget.
+    pub fn forbid_external(&mut self, kind: &WidgetKind) {
+        self.settings.external_access.remove(kind.as_str());
+    }
+
+    /// Whether the widget may run as its folder is now: it is installed without error, and
+    /// asks nothing or nothing the person did not agree to.
+    pub fn is_allowed(&self, kind: &WidgetKind) -> bool {
+        self.manifest(kind)
+            .is_some_and(|manifest| self.covers(kind.as_str(), manifest))
+    }
+
+    /// Whether the agreement given to widget `id` covers all that `manifest` asks.
+    fn covers(&self, id: &str, manifest: &Manifest) -> bool {
+        let given = self.settings.external_access.get(id);
+        Access::of(manifest).is_none_or(|wanted| given.is_some_and(|given| given.covers(&wanted)))
     }
 
     /// The sizes a tile of `kind` may take; `None` when the widget is not installed or its
@@ -135,6 +171,8 @@ impl Core {
                     settings: m.settings.clone(),
                     hidden: hidden(&m.settings, &values),
                     note: m.note.clone(),
+                    access: Access::of(m),
+                    allowed: self.covers(&id, m),
                     values,
                     error: None,
                     revision: found.revision,
@@ -152,6 +190,8 @@ impl Core {
                 settings: Vec::new(),
                 hidden: Vec::new(),
                 note: None,
+                access: None,
+                allowed: false,
                 values: Values::new(),
                 error: Some(error.clone()),
                 revision: found.revision,

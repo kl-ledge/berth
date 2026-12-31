@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use super::tests::{core_with, monitor};
 use super::*;
-use crate::external::{parse_manifest, Values};
+use crate::external::{parse_manifest, Access, Values};
 
 fn core() -> Core {
     core_with(vec![monitor("a", 1920, 1080, 1.0, true)])
@@ -260,4 +260,79 @@ fn a_tile_added_from_a_page_never_goes_to_another_screen() {
         Err(Refusal::NoRoom)
     );
     assert!(core.settings().instances.is_empty());
+}
+
+/// A widget that runs `program`.
+fn runs(folder: &str, program: &str) -> Found {
+    let manifest = json!({
+        "format": 4, "id": folder, "name": folder, "description": "D.", "sizes": ["small"],
+        "program": program
+    });
+    Found {
+        folder: folder.into(),
+        manifest: parse_manifest(folder, manifest.to_string().as_bytes())
+            .map_err(|e| e.to_string()),
+        revision: 1,
+    }
+}
+
+#[test]
+fn a_program_waits_for_the_agreement_to_what_was_shown() {
+    let mut core = core();
+    let game = kind("jeu");
+    core.set_external(vec![runs("jeu", "a.exe")]);
+    let view = core.snapshot().external.remove(0);
+    let seen = view.access.unwrap();
+    assert_eq!(seen.program.as_deref(), Some("a.exe"));
+    assert!(!view.allowed && !core.is_allowed(&game));
+
+    // The folder changed while the question was open.
+    core.set_external(vec![runs("jeu", "b.exe")]);
+    assert_eq!(core.allow_external(&game, &seen), Err(Refusal::BadValue));
+    assert!(!core.is_allowed(&game));
+
+    core.set_external(vec![runs("jeu", "a.exe")]);
+    core.allow_external(&game, &seen).unwrap();
+    assert!(core.is_allowed(&game) && core.snapshot().external[0].allowed);
+}
+
+#[test]
+fn an_agreement_falls_with_another_program_an_error_or_the_person() {
+    let mut core = core();
+    let game = kind("jeu");
+    core.set_external(vec![runs("jeu", "a.exe")]);
+    let seen = core.snapshot().external[0].access.clone().unwrap();
+    core.allow_external(&game, &seen).unwrap();
+
+    core.set_external(vec![runs("jeu", "b.exe")]);
+    assert!(!core.is_allowed(&game));
+    core.set_external(vec![broken("jeu")]);
+    assert!(!core.is_allowed(&game));
+    // Kept while the author mends the folder.
+    core.set_external(vec![runs("jeu", "a.exe")]);
+    assert!(core.is_allowed(&game));
+
+    core.forbid_external(&game);
+    assert!(!core.is_allowed(&game));
+    core.allow_external(&game, &seen).unwrap();
+    core.forget_external(&game);
+    assert!(!core.is_allowed(&game));
+}
+
+#[test]
+fn a_widget_that_asks_nothing_is_allowed_and_one_not_there_is_not() {
+    let mut core = core();
+    core.set_external(vec![found("alpha", "A"), broken("zed")]);
+    let views = core.snapshot().external;
+    assert_eq!((&views[0].access, views[0].allowed), (&None, true));
+    assert_eq!((&views[1].access, views[1].allowed), (&None, false));
+    assert!(core.is_allowed(&kind("alpha")));
+    assert!(!core.is_allowed(&kind("absent")) && !core.is_allowed(&kind("clock")));
+    let nothing = Access::default();
+    for id in ["zed", "absent", "clock"] {
+        let refused = core.allow_external(&kind(id), &nothing);
+        assert_eq!(refused, Err(Refusal::BadKind), "{id}");
+    }
+    let refused = core.allow_external(&kind("alpha"), &nothing);
+    assert_eq!(refused, Err(Refusal::BadValue));
 }

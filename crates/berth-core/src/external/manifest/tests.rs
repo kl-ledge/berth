@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use super::*;
-use crate::external::SettingKind;
+use crate::external::{Launcher, SettingKind};
 use crate::layout::{Allowed, Size};
 
 const FOLDER: &str = "compte-a-rebours";
@@ -213,8 +213,9 @@ fn a_newer_format_is_refused() {
     assert!(with("format", json!(1)).is_ok());
     assert!(with("format", json!(2)).is_ok());
     assert!(with("format", json!(3)).is_ok());
+    assert!(with("format", json!(4)).is_ok());
     assert_eq!(
-        line(with("format", json!(4))),
+        line(with("format", json!(5))),
         "Ce widget demande une version plus récente de Berth."
     );
     assert_eq!(
@@ -224,11 +225,7 @@ fn a_newer_format_is_refused() {
 }
 
 #[test]
-fn a_program_a_web_call_and_a_secret_need_a_newer_berth() {
-    assert_eq!(
-        line(with("program", json!("jeu.exe"))),
-        "« program » demande une version plus récente de Berth."
-    );
+fn a_web_call_and_a_secret_need_a_newer_berth() {
     assert_eq!(
         line(with("web", json!({}))),
         "« web » demande une version plus récente de Berth."
@@ -268,7 +265,7 @@ fn exactly_64_kib_is_read() {
 
 #[test]
 fn errors_follow_a_fixed_precedence() {
-    let mut manifest = json!({ "format": 4, "program": "a.exe", "id": 1 });
+    let mut manifest = json!({ "format": 5, "web": {}, "id": 1 });
     assert_eq!(
         line(parse(&manifest)),
         "Ce widget demande une version plus récente de Berth."
@@ -276,9 +273,9 @@ fn errors_follow_a_fixed_precedence() {
     manifest["format"] = json!(1);
     assert_eq!(
         line(parse(&manifest)),
-        "« program » demande une version plus récente de Berth."
+        "« web » demande une version plus récente de Berth."
     );
-    manifest.as_object_mut().unwrap().remove("program");
+    manifest.as_object_mut().unwrap().remove("web");
     assert_eq!(
         line(parse(&manifest)),
         "widget.json : « id » n’est pas valide."
@@ -368,7 +365,7 @@ fn settings_are_a_list_without_a_repeated_id() {
 
 #[test]
 fn what_comes_later_needs_a_newer_berth_at_every_format() {
-    for format in 1..=3 {
+    for format in 1..=4 {
         for kind in ["place", "secret", "account", "info"] {
             assert_eq!(
                 line(set(
@@ -616,4 +613,70 @@ fn an_id_windows_cannot_name_a_folder_after_is_refused() {
         line(parse_packed(device.to_string().as_bytes())),
         "widget.json : « id » n’est pas valide."
     );
+}
+
+/// The countdown in `format`, with this `program`.
+fn running(format: u64, program: Value) -> Result<Manifest, ManifestError> {
+    let mut manifest = countdown();
+    manifest["format"] = json!(format);
+    manifest["program"] = program;
+    parse(&manifest)
+}
+
+#[test]
+fn a_program_needs_format_4() {
+    for format in 1..=3 {
+        assert_eq!(
+            line(running(format, json!("jeu.exe"))),
+            "widget.json : « program » demande « \"format\": 4 »."
+        );
+    }
+    assert_eq!(parse(&countdown()).unwrap().program, None);
+}
+
+#[test]
+fn a_program_is_a_file_of_the_folder_with_a_known_launcher() {
+    for (path, launcher) in [
+        ("jeu.exe", Launcher::Direct),
+        ("Mon Jeu.EXE", Launcher::Direct),
+        ("outils/lire.ps1", Launcher::PowerShell),
+        ("lire.js", Launcher::Node),
+        ("lire.mjs", Launcher::Node),
+        ("lire.py", Launcher::Python),
+    ] {
+        let program = running(4, json!(path)).unwrap().program.unwrap();
+        assert_eq!((program.path.as_str(), program.launcher), (path, launcher));
+    }
+}
+
+#[test]
+fn a_program_elsewhere_or_that_hides_its_name_is_refused() {
+    let long = format!("{}.exe", "a".repeat(117));
+    for bad in [
+        json!("..\\a.exe"),
+        json!("../a.exe"),
+        json!("C:\\a.exe"),
+        json!("/a.exe"),
+        json!("outils//a.exe"),
+        json!("a.bat"),
+        json!("a.cmd"),
+        json!("a"),
+        json!("a.exe:x"),
+        json!("a.exe."),
+        json!("con.exe"),
+        json!(".cache/a.exe"),
+        json!(".exe"),
+        json!("photo\u{202E}gpj.exe"),
+        json!("a\u{200B}.exe"),
+        json!(long),
+        json!(""),
+        json!(null),
+        json!(["a.exe"]),
+    ] {
+        assert_eq!(
+            line(running(4, bad.clone())),
+            "widget.json : « program » n’est pas valide.",
+            "{bad}"
+        );
+    }
 }

@@ -495,6 +495,14 @@ export type ExternalSetting = {
   | { type: "choice"; default: string; options: ChoiceOption[] }
 );
 
+/** What an installed widget asks to be allowed (mirror of the Rust `Access`); sent back as shown when the person agrees. */
+export interface ExternalAccess {
+  /** The program it runs. */
+  program: string | null;
+  /** The settings that give something away, such as `place:lieu`. */
+  settings: string[];
+}
+
 /** An installed widget, or a folder that could not be read as one (mirror of the Rust `ExternalView`). */
 export interface ExternalWidget {
   /** The folder's name, the widget's kind when `error` is `null`. */
@@ -516,6 +524,10 @@ export interface ExternalWidget {
   hidden: string[];
   /** A sentence shown under the settings, plain text. */
   note: string | null;
+  /** What it asks to be allowed; `null` when it needs no agreement, and in error. */
+  access: ExternalAccess | null;
+  /** Whether it may run; `false` in error. */
+  allowed: boolean;
   /** The value of every setting by its id, defaults filled in. */
   values: Record<string, unknown>;
   /** The French line saying why the folder is not a widget. */

@@ -328,6 +328,8 @@
         "holidays"
       ],
       "note": "La date reste sur ce PC.",
+      "access": null,
+      "allowed": true,
       "values": {
         "day": "2027-02-13",
         "holidays": false,
@@ -351,6 +353,8 @@
       "settings": [],
       "hidden": [],
       "note": null,
+      "access": null,
+      "allowed": false,
       "values": {},
       "error": "widget.json n’est pas lisible.",
       "revision": 1

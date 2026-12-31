@@ -3,16 +3,20 @@
 //!
 //! No disk here: the app reads `widget.json` and passes its bytes.
 
+mod consent;
 pub mod frames;
 pub mod gesture;
 mod manifest;
 mod path;
+mod program;
 mod values;
 
 use crate::layout::{Allowed, Size, WidgetKind};
 
+pub use consent::Access;
 pub use manifest::{parse_manifest, parse_packed, Manifest, ManifestError, MANIFEST_MAX_BYTES};
 pub use path::{is_plain_name, plain_names};
+pub use program::{Launcher, Program};
 pub use values::{accept, effective, hidden, ChoiceOption, SettingKind, SettingSpec, Values};
 
 /// The kinds Berth ships with; no external widget may take one of these ids.
