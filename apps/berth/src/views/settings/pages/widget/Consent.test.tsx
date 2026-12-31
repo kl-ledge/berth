@@ -116,7 +116,7 @@ test("someone who clicked too soon and clicks again is heard, though the system 
 
 test("a place is known to the widget, and can leave the PC even without a program", () => {
   const settings = [{ ...game.settings[0], id: "ici", label: "Maison" } as ExternalSetting];
-  ask({ access: { program: null, settings: ["place:ici"] }, settings });
+  ask({ access: { program: null, version: null, settings: ["place:ici"] }, settings });
   const said = screen.getByRole("dialog").textContent;
   expect(said).toContain("Il connaît le lieu choisi (« Maison »).");
   expect(said).toContain("Ce lieu peut sortir de ce PC, même sans programme.");
@@ -136,9 +136,9 @@ test("a new version says which it is and what is kept, with the title for a scre
 
 test("an account with a password says that the widget receives it", () => {
   const account = { id: "account", label: "Compte", menu: false, type: "account" as const, fields: ["email" as const, "password" as const] };
-  ask({ access: { program: "voiture.exe", settings: ["account:account:email,password"] }, settings: [account] });
+  ask({ access: { program: "voiture.exe", version: null, settings: ["account:account:email,password"] }, settings: [account] });
   expect(screen.getByRole("dialog").textContent).toContain("Il reçoit le mot de passe que vous tapez.");
   cleanup();
-  ask({ access: { program: "voiture.exe", settings: ["account:account:code"] }, settings: [{ ...account, fields: ["code"] }] });
+  ask({ access: { program: "voiture.exe", version: null, settings: ["account:account:code"] }, settings: [{ ...account, fields: ["code"] }] });
   expect(screen.getByRole("dialog").textContent).not.toContain("mot de passe");
 });

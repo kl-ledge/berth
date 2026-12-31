@@ -48,6 +48,8 @@ const installed = (id, name, description, changes = {}) => ({
   note: null,
   access: null,
   allowed: true,
+  allowedBefore: false,
+  replaced: false,
   program: null,
   values: {},
   error: null,
@@ -58,7 +60,7 @@ const installed = (id, name, description, changes = {}) => ({
 });
 // A widget with a program, before the person's agreement, with it, and once the program gave up.
 const GAME = installed("mon-jeu", "Mon jeu", "Les parties en cours.", {
-  access: { program: "mon-jeu.exe", settings: [] },
+  access: { version: "1.0.0", program: "mon-jeu.exe", settings: [] },
   allowed: false,
   program: { state: "idle" },
 });
@@ -149,7 +151,7 @@ const CARS = {
   ...ALLOWED,
   id: "ma-voiture",
   name: "Ma voiture",
-  access: { program: "voiture.exe", settings: ["place:maison"] },
+  access: { version: "1.0.0", program: "voiture.exe", settings: ["place:maison"] },
   settings: [
     { id: "maison", label: "Maison", type: "place", default: null, menu: false },
     { id: "voiture", label: "Voiture", type: "choice", default: null, options: [], optionsFrom: "cars", menu: false },
@@ -250,6 +252,14 @@ const SHOTS = [
   { name: "program-again", bottom: true, page: "widgets", external: [{ ...GAME, version: "1.1.0", allowedBefore: true }], open: "Mon jeu" },
   { name: "keys-empty", page: "widgets", external: [keyed(false)], open: "Mes clés", bottom: true },
   { name: "keys-kept", page: "widgets", external: [keyed(true)], open: "Mes clés", bottom: true, live: KEYS_LIVE },
+  {
+    name: "keys-waiting",
+    page: "widgets",
+    external: [{ ...keyed(true), allowed: false, allowedBefore: true }],
+    open: "Mes clés",
+    bottom: true,
+    live: KEYS_LIVE,
+  },
   { name: "keys-forbid", page: "widgets", external: [keyed(true)], open: "Mes clés", press: "Retirer l’accord", live: KEYS_LIVE },
   { name: "place-ask", page: "widgets", external: [{ ...CARS, allowed: false }], open: "Ma voiture", press: "Autoriser…" },
   { name: "windows", page: "windows" },
