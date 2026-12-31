@@ -9,7 +9,8 @@ use tauri::{AppHandle, Manager};
 
 use crate::app::{publish_snapshot_later, Shared};
 
-/// At most one publication per this gap and per source.
+/// At most one publication per this gap, for all the sources together: each gives every window
+/// the whole snapshot.
 const MIN_GAP: Duration = Duration::from_secs(1);
 
 /// How often [`Publisher::wait_wanted`] looks again for a tile of the kind.
@@ -27,7 +28,7 @@ fn offer(gate: &Mutex<PublishGate>, now: Instant) -> Gate {
     offered
 }
 
-/// What a source publishes through: stores the data in the core and sends the
+/// What a source publishes through: stores the data in the core and, when it changed, sends the
 /// snapshot, at most once a second, without resyncing any window.
 #[derive(Clone)]
 pub struct Publisher {
@@ -37,7 +38,7 @@ pub struct Publisher {
 }
 
 impl Publisher {
-    /// A publisher for widget kind `kind`.
+    /// A publisher for widget kind `kind`, with a gate of its own.
     pub(crate) fn new(app: AppHandle, kind: WidgetKind) -> Publisher {
         Publisher {
             app,
@@ -46,20 +47,32 @@ impl Publisher {
         }
     }
 
+    /// A publisher for `kind` that goes through the same gate.
+    pub(crate) fn beside(&self, kind: WidgetKind) -> Publisher {
+        Publisher {
+            kind,
+            ..self.clone()
+        }
+    }
+
     /// Keeps `value` as the latest data of the kind (the last one wins) and
-    /// publishes the snapshot, delayed when one just went out.
+    /// publishes the snapshot, delayed when one just went out; nothing when the kind had it.
     pub fn publish(&self, value: serde_json::Value) {
         let stored = self
             .app
             .state::<Shared>()
             .lock()
             .set_widget_data(&self.kind, value);
-        if let Err(berth_core::core::WidgetDataError::TooLarge { bytes }) = stored {
-            crate::log::line(&format!(
-                "source {}: data too large ({bytes} bytes)",
-                self.kind.as_str()
-            ));
-            return;
+        match stored {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(berth_core::core::WidgetDataError::TooLarge { bytes }) => {
+                crate::log::line(&format!(
+                    "source {}: data too large ({bytes} bytes)",
+                    self.kind.as_str()
+                ));
+                return;
+            }
         }
         match offer(&self.gate, Instant::now()) {
             Gate::Now => publish_snapshot_later(&self.app),

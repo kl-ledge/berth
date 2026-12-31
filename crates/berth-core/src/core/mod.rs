@@ -271,7 +271,8 @@ impl Core {
         )
     }
 
-    /// Stores the data a widget's source produced; the snapshot carries it by kind.
+    /// Stores the data a widget's source produced; the snapshot carries it by kind. Returns
+    /// whether it is not what the kind had already.
     ///
     /// # Errors
     ///
@@ -281,13 +282,16 @@ impl Core {
         &mut self,
         kind: &WidgetKind,
         value: serde_json::Value,
-    ) -> Result<(), WidgetDataError> {
+    ) -> Result<bool, WidgetDataError> {
         let bytes = serde_json::to_vec(&value).map_or(usize::MAX, |v| v.len());
         if bytes > WIDGET_DATA_MAX {
             return Err(WidgetDataError::TooLarge { bytes });
         }
+        if self.widget_data.get(kind) == Some(&value) {
+            return Ok(false);
+        }
         self.widget_data.insert(kind.clone(), value);
-        Ok(())
+        Ok(true)
     }
 
     /// Drops the data held for a widget kind.

@@ -352,6 +352,17 @@ fn tiles_stay_above_the_dock_when_the_work_area_reaches_the_bottom() {
 }
 
 #[test]
+fn data_that_did_not_change_is_told_so() {
+    let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
+    let k = WidgetKind::from_static("system");
+    assert_eq!(c.set_widget_data(&k, serde_json::json!(1)), Ok(true));
+    assert_eq!(c.set_widget_data(&k, serde_json::json!(1)), Ok(false));
+    assert_eq!(c.set_widget_data(&k, serde_json::json!(2)), Ok(true));
+    c.clear_widget_data(&k);
+    assert_eq!(c.set_widget_data(&k, serde_json::json!(2)), Ok(true));
+}
+
+#[test]
 fn widget_data_shows_in_the_snapshot_and_is_kept_by_kind() {
     let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
     let k = WidgetKind::from_static("system");
