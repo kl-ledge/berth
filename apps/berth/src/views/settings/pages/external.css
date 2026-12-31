@@ -1,11 +1,5 @@
 /* The installed widgets, their settings and the settings window's dialog, after
    docs/mockups/berth-external-widgets.html. */
-.berth-xw {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
 .berth-xw-chip {
   flex: none;
   display: grid;
@@ -31,14 +25,6 @@
 
 .berth-xw-text .berth-row-desc {
   overflow-wrap: anywhere;
-}
-
-.berth-xw-acts {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
 }
 
 .berth-xw-foot {
@@ -68,7 +54,6 @@
   color: var(--danger-text);
 }
 
-.berth-xw-acts [aria-disabled="true"],
 .berth-xw-foot [aria-disabled="true"],
 .berth-dlg-btns [aria-disabled="true"] {
   opacity: 0.5;
@@ -137,9 +122,7 @@
   font-size: 13px;
 }
 
-/* Brought to the top, the group (a jump to install) and an installed widget's section (« Réglages »)
-   keep 20 px above them. */
-.berth-installed,
-.berth-wsection[data-section^="external:"] {
+/* Brought to the top by a jump to install, the list keeps 20 px above it. */
+.berth-installed {
   scroll-margin-top: 20px;
 }

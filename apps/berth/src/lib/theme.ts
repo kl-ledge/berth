@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import type { ThemeChoice } from "./snapshot";
 
 /**
@@ -64,4 +64,20 @@ export function useRootTheme(choice: ThemeChoice | undefined): void {
     if (forcedBy("theme")) return;
     return applyTheme(choice ?? initialTheme());
   }, [choice]);
+}
+
+/** Calls `onChange` each time the root's `data-theme` is written. */
+function watchTheme(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
+/**
+ * The theme the window's root wears now, followed as it changes: for an element that carries
+ * `data-theme` itself, such as the preview of a tile (`fade.css`).
+ * @returns `"light"` or `"dark"`, never Auto.
+ */
+export function useWornTheme(): "light" | "dark" {
+  return useSyncExternalStore(watchTheme, () => (document.documentElement.dataset.theme === "light" ? "light" : "dark"));
 }

@@ -40,7 +40,7 @@ function insertMod(text, name) {
 function manifestTs(id, Name, withSource) {
   return `import type { WidgetManifest } from "../types";
 import { ${Name} } from "./${Name}";
-
+${withSource ? `import { ${camel(id)}Sample } from "./sample";\n` : ""}
 /** The ${id} widget. */
 export const ${camel(id)}Manifest: WidgetManifest<${withSource ? "unknown" : "null"}> = {
   kind: "${id}",
@@ -50,8 +50,20 @@ export const ${camel(id)}Manifest: WidgetManifest<${withSource ? "unknown" : "nu
   source: () => "À compléter.", // TODO: where the data comes from, shown under the name in the tile menu
   sizes: ["small", "wide", "large"],
   select: ${withSource ? `(s) => s.widgets["${id}"] ?? null` : "() => null"},
+  sample: ${withSource ? `${camel(id)}Sample` : "() => null"},
   Component: ${Name},
 };
+`;
+}
+
+function sampleTs(id) {
+  return `/**
+ * Made-up data for the gallery's preview, in the shape the source publishes.
+ * @returns The data, the same at each call.
+ */
+export function ${camel(id)}Sample(): unknown {
+  return {}; // TODO: values that fill every size, without a real person's name or an address
+}
 `;
 }
 
@@ -158,6 +170,7 @@ export function scaffold(id, opts, files) {
   out[REGISTRY] = lines.join("\n");
 
   if (opts.source) {
+    out[`${dir}/sample.ts`] = sampleTs(id);
     out[`apps/berth/src-tauri/src/sources/${rustName}.rs`] = rustSource(id, Name);
     let next = insertMod(mod, rustName);
     next = atMarker(next, "// new-widget: sources", `        Arc::new(${rustName}::${Name}Source),`, true, SOURCES_MOD);

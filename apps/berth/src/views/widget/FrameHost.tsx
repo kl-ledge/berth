@@ -1,5 +1,6 @@
 import { cellsOf, tileDimensions, widgetSizeOf, type ExternalWidget, type TileSize } from "@berth/widgets";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { allowFrames } from "../../lib/framePolicy";
 import { intents } from "../../lib/ipc";
 import type { FrameEvent, FrameLife } from "./frameLife";
 
@@ -49,22 +50,6 @@ function placeOf(size: TileSize) {
 /** Where Rust serves the files of widget `id`: an address of its own, so a process of its own. */
 const originOf = (id: string) => `http://berth-widget.${id}-widget.localhost`;
 
-/**
- * Narrows what this page may frame to widget `id`'s address. The page's own policy allows any
- * `http:` frame, since it is written before any widget is installed: without this, a view
- * could take its frame to a site and give it what it knows. A policy can only be added to, so
- * a page that hosted two widgets would frame neither.
- */
-function allowOnly(id: string): void {
-  const content = `frame-src ${originOf(id)}`;
-  const policies = document.head.querySelectorAll<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy"]');
-  if ([...policies].some((meta) => meta.content === content)) return;
-  const meta = document.createElement("meta");
-  meta.httpEquiv = "Content-Security-Policy";
-  meta.content = content;
-  document.head.append(meta);
-}
-
 /** The theme as this page computes it: the view's page has none of its sheets. */
 function tokens(): Record<string, string> {
   const style = getComputedStyle(document.documentElement);
@@ -103,8 +88,8 @@ function passOn(id: number, message: Record<string, unknown>): void {
 
 /** Props of {@link FrameHost}. */
 export interface FrameHostProps {
-  /** The tile. */
-  id: number;
+  /** The tile, or `null` in a preview, which passes no gesture on. */
+  id: number | null;
   /** The installed widget. */
   widget: ExternalWidget;
   /** Size of the tile. */
@@ -127,7 +112,7 @@ export interface FrameHostProps {
  */
 export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostProps) {
   // During the first render: React has made no element of it yet.
-  useState(() => allowOnly(widget.id));
+  useState(() => allowFrames(originOf(widget.id)));
   const [mayAct] = useState(budget);
   const frame = useRef<HTMLIFrameElement>(null);
   /** The pings sent, each with its number, and the last one answered. */
@@ -194,7 +179,7 @@ export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostPr
           // A page that loaded itself again has nothing drawn.
           drawn.current = "";
           draw.current();
-        } else passOn(id, message);
+        } else if (id !== null) passOn(id, message);
       }
     };
     window.addEventListener("message", onMessage);

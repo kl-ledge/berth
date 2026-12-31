@@ -31,9 +31,7 @@ afterEach(() => {
 });
 
 test("shows_form_when_signed_out", () => {
-  const { container } = show();
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Mercedes");
-  expect(container.querySelector('[data-section="mercedes"]')).not.toBeNull();
+  show();
   expect(screen.getByText("Compte Mercedes me")).toBeTruthy();
   expect(email().getAttribute("type")).toBe("email");
   expect(password().getAttribute("type")).toBe("password");

@@ -7,8 +7,11 @@
 //        node cdp.mjs rect <page> <text>   centre on the screen of the last button that says <text>
 //        node cdp.mjs controls <page>      runs the attacks in that page of Berth, without its policy
 //        node cdp.mjs popup <page>         runs the attack « popup » there
+//        node cdp.mjs loosen <page>        until it is killed, the pages this one frames add no policy to their own,
+//                                          and every new frame may take the focus
 // $CDP_PORT replaces the port of Berth's WebView2.
-// <page> and <text> are regular expressions; a page is known by its address.
+// <page> and <text> are regular expressions; a page is known by its address, and one in a frame also
+// by the page around: `view=settings >> hostile` is not a tile's view, which has the same address.
 import { readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 
@@ -18,9 +21,20 @@ const [command, page, text] = process.argv.slice(2);
 
 const pages = async () => (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
 
-/** A session with the page whose address matches. */
+/** The page that `pattern` names, among `all`. */
+function find(all, pattern) {
+  const [inner, outer] = pattern.split(" >> ").reverse();
+  const around = (one) => all.find(({ id }) => id === one.parentId)?.url ?? "";
+  return all.find((one) => new RegExp(inner).test(one.url) && (outer === undefined || new RegExp(outer).test(around(one))));
+}
+
+/**
+ * A session with the page whose address matches. What it runs there counts as a person's gesture, as
+ * the click it stands for would; not in a preview, which no gesture reaches: a view that has had one
+ * may take the focus.
+ */
 async function open(pattern) {
-  const target = (await pages()).find((one) => new RegExp(pattern).test(one.url));
+  const target = find(await pages(), pattern);
   if (!target) throw new Error(`no page ${pattern}`);
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((ok, no) => {
@@ -36,6 +50,7 @@ async function open(pattern) {
     if (error) settle?.no(new Error(error.message));
     else settle?.ok(result);
   };
+  const userGesture = !pattern.startsWith("view=settings >> ");
   const send = (method, params = {}) =>
     new Promise((ok, no) => {
       last += 1;
@@ -43,7 +58,7 @@ async function open(pattern) {
       socket.send(JSON.stringify({ id: last, method, params }));
     });
   const evaluate = async (expression) => {
-    const got = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+    const got = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture });
     if (got.exceptionDetails) throw new Error(got.exceptionDetails.exception?.description ?? got.exceptionDetails.text);
     return got.result.value;
   };
@@ -56,7 +71,7 @@ async function appears(pattern) {
   let last = "not in the list";
   for (const end = Date.now() + 60_000; Date.now() < end; await wait(200)) {
     try {
-      if ((await pages()).some(({ url }) => new RegExp(pattern).test(url))) return true;
+      if (find(await pages(), pattern)) return true;
       last = "not in the list";
     } catch (e) {
       last = e.message;
@@ -84,7 +99,7 @@ async function controls(pattern) {
   // The attacks on the page around: from a frame of Berth's page, without a sandbox.
   await evaluate(`globalThis.inner = document.body.appendChild(document.createElement("iframe")).contentWindow;
     new inner.Function(${JSON.stringify(ATTACKS)})(); 0`);
-  results.push(await attempt("parent", "inner.attacks.parent()"));
+  for (const name of ["parent", "settings", "tauri"]) results.push(await attempt(name, `inner.attacks.${name}()`));
   await evaluate(`inner.attacks.navigate("${SERVER}/navigate"); attacks.wait(1500)`);
   await evaluate(`globalThis.inner = document.body.appendChild(document.createElement("iframe")).contentWindow;
     new inner.Function(${JSON.stringify(ATTACKS)})(); 0`);
@@ -93,6 +108,26 @@ async function controls(pattern) {
   await wait(2500);
   return results;
 }
+
+/** Berth's own page adds a policy to its document by `append` (lib/framePolicy.ts): here it is dropped. */
+const NO_ADDED_POLICY = `(() => {
+  const { append } = Element.prototype;
+  Element.prototype.append = function (...nodes) {
+    append.apply(this, nodes.filter((node) => node.httpEquiv !== "Content-Security-Policy"));
+  };
+})()`;
+
+/** Gives each new frame the opposite of the preview's `allow` (InstalledPreview.tsx), whatever React then sets. */
+const FOCUS_ALLOWED = `(() => {
+  const { createElement } = document;
+  document.createElement = function (...args) {
+    const made = createElement.apply(this, args);
+    if (made.tagName !== "IFRAME") return made;
+    made.allow = "focus-without-user-activation *";
+    made.setAttribute = (name, value) => name !== "allow" && Element.prototype.setAttribute.call(made, name, value);
+    return made;
+  };
+})()`;
 
 const commands = {
   list: async () => (await pages()).map(({ type, url }) => ({ type, url })),
@@ -108,6 +143,15 @@ const commands = {
       return { x: Math.round(screenX + box.x + box.width / 2), y: Math.round(screenY + box.y + box.height / 2) };
     })()`),
   controls: () => controls(page),
+  loosen: async () => {
+    const { send, evaluate } = await open(page);
+    await send("Page.enable");
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: `${NO_ADDED_POLICY};${FOCUS_ALLOWED}` });
+    await evaluate(FOCUS_ALLOWED);
+    console.log("loosened");
+    // It holds as long as this session does.
+    await new Promise(() => undefined);
+  },
   popup: async () => (await open(page)).evaluate(`${ATTACKS}; attacks.attempt("popup", () => attacks.popup("${SERVER}/popup"))`),
 };
 try {

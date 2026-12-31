@@ -24,21 +24,26 @@ fn pinned(key: &str, name: &str, target: &str) -> DockEntry {
     }
 }
 
-/// An installed widget with one setting of each type, and a folder that could not be read.
+/// An installed widget with a setting of each type, a slider and one hidden by another, and a folder that could not be read.
 fn installed() -> Vec<Found> {
     let manifest = br#"{
-        "id": "countdown", "name": "Compte \u00e0 rebours",
+        "format": 3, "id": "countdown", "name": "Compte \u00e0 rebours",
         "description": "Les jours qui restent avant une date.",
         "version": "1.0.0", "author": "Camille", "icon": "M4 4h16v16H4z",
         "sizes": ["small", "wide"],
         "settings": [
             { "id": "title", "label": "Titre", "type": "text", "default": "Vacances" },
             { "id": "day", "label": "Date", "type": "date", "default": "2027-02-13" },
-            { "id": "warn", "label": "Alerte", "type": "number", "default": 7, "min": 0 },
+            { "id": "warn", "label": "Alerte", "type": "number", "default": 7,
+              "min": 0, "max": 30, "slider": true, "step": 1, "unit": "j",
+              "help": "Jours avant la date." },
             { "id": "weekends", "label": "Week-ends", "type": "toggle", "default": true, "menu": true },
             { "id": "unit", "label": "Unit\u00e9", "type": "choice", "default": "days",
-              "options": [{ "value": "days", "label": "Jours" }, { "value": "weeks", "label": "Semaines" }] }
-        ]
+              "options": [{ "value": "days", "label": "Jours" }, { "value": "weeks", "label": "Semaines" }] },
+            { "id": "holidays", "label": "F\u00e9ri\u00e9s", "type": "toggle", "default": false,
+              "when": { "weekends": false } }
+        ],
+        "note": "La date reste sur ce PC."
     }"#;
     let found = |folder: &str, bytes: &[u8], revision| Found {
         folder: folder.into(),

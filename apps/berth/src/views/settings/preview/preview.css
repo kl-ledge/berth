@@ -138,3 +138,27 @@
     border-color var(--dur-fade, 150ms) ease-out,
     opacity var(--dur-fade, 150ms) ease-out;
 }
+
+/* An installed widget's preview (InstalledPreview.tsx): the frame belongs to the window and lies
+   over the place its page keeps. It is looked at only. */
+.berth-previews {
+  position: relative;
+}
+
+/* The frame draws the tile's padding itself; what the slot says in its place needs it too. */
+.berth-xw-slot {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: inherit;
+}
+
+.berth-xw-host {
+  position: absolute;
+  transform-origin: 0 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}

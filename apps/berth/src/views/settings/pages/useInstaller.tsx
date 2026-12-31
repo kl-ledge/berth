@@ -47,15 +47,17 @@ export interface Installer {
   uninstall: (widget: ExternalWidget, tiles: number) => void;
   /** Opens the widgets folder. */
   openFolder: () => void;
-  /** Counts the widgets uninstalled, once their dialog is closed: the row that had the focus goes. */
-  removals: number;
 }
+
+/** Milliseconds before the first words, for the status line to be known to a screen reader. */
+const FIRST_MS = 100;
 
 /**
  * Installs and removes widgets: the commands, the dialogs they need and what they say.
- * @returns The state and the actions of the group « Widgets installés ».
+ * @param first - What to say at first, if anything: written a moment later, since a live region only announces what is added to one already there.
+ * @returns The state and the actions, for the list and for a widget's page.
  */
-export function useInstaller(): Installer {
+export function useInstaller(first = ""): Installer {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [said, setSaid] = useState<Said>({ text: "", failed: false });
@@ -64,8 +66,6 @@ export function useInstaller(): Installer {
   const [dialogs, setDialogs] = useState(0);
   /** The archive that waits for the answer to the open dialog. */
   const waiting = useRef<string | null>(null);
-  const removed = useRef(false);
-  const [removals, setRemovals] = useState(0);
   const left = useRef(false);
 
   const say = (text: string) => setSaid({ text, failed: false });
@@ -92,6 +92,12 @@ export function useInstaller(): Installer {
       dropWaiting();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- `dropWaiting` reads refs only
+
+  useEffect(() => {
+    if (first === "") return;
+    const timer = setTimeout(() => !running.current && setSaid({ text: first, failed: false }), FIRST_MS);
+    return () => clearTimeout(timer);
+  }, [first]);
 
   /** Runs one command at a time; its failure is said, never thrown. */
   const run = async (work: () => Promise<void>) => {
@@ -126,8 +132,6 @@ export function useInstaller(): Installer {
   const close = () => {
     setAsked(null);
     dropWaiting();
-    if (removed.current) setRemovals((count) => count + 1);
-    removed.current = false;
   };
 
   const dialogOf = (open: Asked) => {
@@ -163,7 +167,6 @@ export function useInstaller(): Installer {
         const uninstall = () =>
           run(async () => {
             await intents.externalUninstall(widget.id);
-            removed.current = true;
             say(`« ${widget.name} » est désinstallé.`);
           });
         const stays = tilesLine(tiles);
@@ -191,6 +194,5 @@ export function useInstaller(): Installer {
       if (!running.current) ask({ ask: "uninstall", widget, tiles });
     },
     openFolder: () => void run(intents.externalOpenFolder),
-    removals,
   };
 }

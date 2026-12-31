@@ -26,7 +26,7 @@ export type Refusal = "noRoom" | "locked" | "unknownInstance" | "unknownApp" | "
 /** Why a place search failed: the request or its answer did not go through. */
 export type SearchError = "offline";
 
-/** What a settings page is asked for: an installed widget's section, or installing a widget (both on the Widgets page). */
+/** What a settings page is asked for: an installed widget's page, or installing a widget (on the Widgets page). */
 export type SettingsTarget = { external: WidgetKind } | "install";
 
 /**
@@ -274,6 +274,10 @@ export const intents = {
   externalHover: (id: number, over: boolean) => invoke<void>("external_hover", { id, over }),
   /** Ends the process of the stuck view of tile `id`, whose frame must still be in the page; resolves once it is gone, or could not be ended. */
   externalStop: (id: number) => invoke<void>("external_stop", { id }),
+  /** Adds a tile of `kind` at its smallest size on the screen of the settings window; resolves to its id, or rejects with a {@link Refusal}: `noRoom` when that screen is full. */
+  addWidget: (kind: WidgetKind) => invoke<number>("widget_add", { kind }),
+  /** Ends the process of the stuck view that previews `widget` in the settings, whose frame must still be in the page; resolves once it is gone, or could not be ended. */
+  externalStopPreview: (widget: WidgetKind) => invoke<void>("external_stop_preview", { widget }),
   /** Sets the setting `key` of the external widget `widget`; rejects with a {@link Refusal}. */
   setExternal: (widget: WidgetKind, key: string, value: unknown) => invoke<void>("external_set", { widget, key, value }),
   /** Has the person choose the `.zip` of a widget in Windows' dialog and unpacks it; rejects, as the four below, with the French line to show. */
@@ -354,8 +358,8 @@ export const intents = {
    * `"unknownInstance"` for a tile that is not shown.
    */
   openWidgetGallery: (at?: GalleryAt) => invoke<void>("open_widget_gallery", at ? { at } : {}),
-  /** Fits the gallery window to `card` above the dock and shows it, once the view has drawn opening `count`. */
-  showGallery: (count: number, card: CardSize) => invoke<void>("show_gallery", { count, card }),
+  /** Shows the gallery window above the dock, once the view has drawn opening `count`. */
+  showGallery: (count: number) => invoke<void>("show_gallery", { count }),
   /** Closes the gallery, handing the foreground back to the window that had it. */
   closeGallery: () => invoke<void>("close_gallery"),
   /** The pointer entered (`over`) or left tile `id`: its size pill shows 300 ms after an entry, and hides 250 ms after the pointer left the tile and the pill. */
@@ -371,11 +375,13 @@ export const intents = {
   /** The handle of tile `id` was pressed: Rust follows the pointer and, on release, gives the tile the size shown if it can take it. */
   resizeGrab: (id: number) => invoke<void>("widget_resize_grab", { id }),
   /**
-   * Adds a widget of `kind` at its smallest size on the gallery's screen, flying from `card` (its card in
+   * Adds a widget of `kind` at `size` on the gallery's screen, flying from `card` (its place in
    * the gallery); the gallery then closes. Rejects with {@link Refusal} `"noRoom"` when the
-   * screen is full, and the gallery stays.
+   * screen is full, `"badValue"` when the widget does not allow `size`, and the gallery stays.
    */
-  galleryAdd: (kind: WidgetKind, card: CardRect) => invoke<number>("gallery_add", { kind, card }),
+  galleryAdd: (kind: WidgetKind, size: TileSize, card: CardRect) => invoke<number>("gallery_add", { kind, size, card }),
+  /** The desktop picture of the gallery's screen as a PNG data URL; `null` when there is none to read. */
+  galleryWallpaper: () => invoke<string | null>("gallery_wallpaper"),
   /**
    * Opens the panel window on `target` under the bar of `monitor`, its card's left edge
    * `anchorX` logical px from the bar's left edge (the strip's zoom included, as

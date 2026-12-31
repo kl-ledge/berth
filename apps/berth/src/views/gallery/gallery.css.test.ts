@@ -28,6 +28,10 @@ test("under full the gallery rises from the dock in 260 ms and leaves in 160 ms"
   ).toContain("160ms");
 });
 
+test("the line of an empty search stays rendered without its text, or it would not be read when it comes", () => {
+  for (const [sel, body] of rules(gallery)) if (sel.includes("berth-gallery-none")) expect(body).not.toContain("display");
+});
+
 test("reduced never scales the gallery", () => {
   for (const [sel, body] of rules(gallery)) {
     if (sel.includes('[data-motion="reduced"]')) expect(body).not.toContain("scale(");

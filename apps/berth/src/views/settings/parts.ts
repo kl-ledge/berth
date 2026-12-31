@@ -1,7 +1,9 @@
+import { registry } from "@berth/widgets";
 import type { SettingsPage } from "../../lib/ipc";
 import type { ExternalWidget } from "../../lib/snapshot";
+import { externalPage } from "./jump";
 
-/** One entry of the part list: page, label, the 24 × 24 icon path, search keywords, and whether it is a widget's options (a section of the Widgets page: searchable, not a row of the list). */
+/** One entry of the part list: page, label, the 24 × 24 icon path, search keywords, and whether it is a widget's page (under Widgets: searchable, not a row of the list). */
 export interface Part {
   page: SettingsPage;
   label: string;
@@ -90,17 +92,20 @@ export function normalize(text: string): string {
 const wordsOf = (query: string) => normalize(query).split(/\s+/).filter(Boolean);
 
 /**
- * The installed widgets with a settings section whose name contains every word of `query`.
+ * The widgets whose name contains every word of `query`, with or without settings: Berth's, then
+ * the installed ones, those in error included.
  * @param query - What the user typed.
- * @param widgets - The snapshot's `external`.
- * @returns Their ids, in order; none for a blank query.
+ * @param external - The snapshot's `external`.
+ * @returns The names of their pages (see `externalPage`); none for a blank query.
  */
-export function searchExternal(query: string, widgets: readonly ExternalWidget[]): string[] {
+export function searchWidgets(query: string, external: readonly ExternalWidget[]): string[] {
   const words = wordsOf(query);
   if (words.length === 0) return [];
-  return widgets
-    .filter((widget) => widget.settings.length > 0 && words.every((word) => normalize(widget.name).includes(word)))
-    .map((widget) => widget.id);
+  const pages = [
+    ...registry.map(({ kind, name }) => ({ page: kind as string, name })),
+    ...external.map(({ id, name }) => ({ page: externalPage(id), name })),
+  ];
+  return pages.filter(({ name }) => words.every((word) => normalize(name).includes(word))).map(({ page }) => page);
 }
 
 /**

@@ -101,11 +101,8 @@ test("the current city is shown with Retirer, which clears it", () => {
   expect(callsTo("weather_set_place")).toEqual([{ place: null }]);
 });
 
-test("it is a titled section of the Widgets page, and lights its card only when targeted", () => {
+test("it lights its card only when targeted", () => {
   const { container, rerender } = render(<Weather settings={settingsWith()} />);
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Météo");
-  expect(container.querySelector('[data-section="weather"]')).not.toBeNull();
-  expect(container.querySelector(".berth-crumb")).toBeNull();
   expect(container.querySelector("[data-target]")).toBeNull();
   rerender(<Weather settings={settingsWith()} target />);
   const targets = container.querySelectorAll("[data-target]");

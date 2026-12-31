@@ -1,0 +1,203 @@
+/* The list of widgets and the page of one, after docs/mockups/berth-widget-page.html. */
+.berth-settings .berth-lw {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.berth-settings .berth-lw:hover {
+  background: var(--at-raise);
+}
+
+.berth-lw:hover .berth-xw-chip {
+  background: var(--at-card);
+}
+
+.berth-settings .berth-lw:focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: -2px;
+}
+
+.berth-lw-where {
+  flex: none;
+  text-align: right;
+}
+
+.berth-chev {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--at-ink2);
+}
+
+.berth-settings .berth-wp-back {
+  align-self: flex-start;
+  /* The title stands 6 px under it, closer than the parts of a page. */
+  margin-bottom: -12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--at-ink2);
+}
+
+.berth-settings .berth-wp-back:hover {
+  color: var(--at-ink);
+}
+
+.berth-settings .berth-wp-back:focus-visible {
+  outline: 2px solid var(--at-coral);
+  outline-offset: 1px;
+}
+
+.berth-wp-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.berth-wp-head > div {
+  min-width: 0;
+}
+
+.berth-wp-head h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.berth-wp-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--at-ink2);
+}
+
+.berth-wp-head .berth-wp-chip {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+/* A desktop stands behind the tile, in the theme worn. */
+.berth-wp-stage {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 206px;
+  padding: 18px 12px;
+  border-radius: 12px;
+  background:
+    radial-gradient(400px 240px at 90% 0%, #f0a98f, transparent 70%), radial-gradient(400px 300px at 0% 100%, #8fa9c4, transparent 70%), #cdbfb4;
+}
+
+:root[data-theme="dark"] .berth-wp-stage {
+  background:
+    radial-gradient(400px 240px at 90% 0%, #7a3527, transparent 70%), radial-gradient(400px 300px at 0% 100%, #24405c, transparent 70%), #1c1a20;
+}
+
+.berth-wp-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.berth-wp-sizes .berth-seg {
+  flex-wrap: wrap;
+}
+
+.berth-wp-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.berth-wp-line > div {
+  min-width: 0;
+}
+
+.berth-wp-error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.berth-wp-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.berth-wp-tiles li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 8px;
+  background: var(--at-raise);
+  font-size: 12px;
+}
+
+.berth-settings .berth-wp-tiles button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--at-ink2);
+}
+
+.berth-wp-tiles svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.berth-settings .berth-wp-tiles button:hover {
+  background: var(--at-card);
+  color: var(--at-ink);
+}
+
+.berth-settings .berth-wp-tiles button:focus-visible {
+  outline: 2px solid var(--at-coral);
+}
+
+.berth-settings .berth-wp-tiles [aria-disabled="true"],
+.berth-wp-line > [aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.berth-wp-locked {
+  margin-top: 6px;
+}

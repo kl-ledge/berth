@@ -10,7 +10,10 @@ const good = {
   author: null,
   icon: null,
   sizes: ["1x1", "1x4"],
+  sizeRange: { min: "1x1", max: "4x4" },
   settings: [{ id: "on", label: "Actif", menu: true, type: "toggle", default: false }],
+  hidden: ["on"],
+  note: "Rien ne part sur Internet.",
   values: { on: false },
   error: null,
   revision: 1,
@@ -30,8 +33,17 @@ test("the installed widgets are required and each needs its id", () => {
   expect(isSnapshot(withExternal([anonymous]))).toBe(false);
 });
 
+test("a setting says what it has and a list of sizes has no range", () => {
+  const settings = [
+    { id: "n", label: "Rayon", menu: false, type: "number", default: 2, min: 0, max: 4, slider: true, step: 2, unit: "km", help: "Autour." },
+    { id: "on", label: "Actif", menu: false, type: "toggle", default: true, when: { n: 2 } },
+  ];
+  expect(isSnapshot(withExternal([{ ...good, settings, sizeRange: null, note: null, hidden: [] }]))).toBe(true);
+});
+
 test("a malformed installed widget fails the check", () => {
   const setting = good.settings[0]!;
+  const number = { ...setting, type: "number", default: 1 };
   for (const over of [
     { sizes: ["huge"] },
     { sizes: ["small"] },
@@ -40,6 +52,18 @@ test("a malformed installed widget fails the check", () => {
     { error: undefined },
     { settings: [{ ...setting, type: "secret" }] },
     { settings: [{ ...setting, type: "choice" }] },
+    { settings: [{ ...setting, help: 1 }] },
+    { settings: [{ ...setting, when: "on" }] },
+    { settings: [{ ...setting, when: ["on"] }] },
+    { settings: [{ ...number, slider: "yes" }] },
+    { settings: [{ ...number, step: "1" }] },
+    { settings: [{ ...number, unit: 1 }] },
+    { hidden: undefined },
+    { hidden: [1] },
+    { note: undefined },
+    { sizeRange: undefined },
+    { sizeRange: { min: "1x1" } },
+    { sizeRange: { min: "1x1", max: "large" } },
   ]) {
     expect(isSnapshot(withExternal([{ ...good, ...over }]))).toBe(false);
   }

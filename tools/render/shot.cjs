@@ -246,10 +246,20 @@ const sizes = builtInSizes[kind] ?? [...Object.keys(NAMES), "1x4", "4x2", "4x4"]
 const example = path.join(root, "examples/widgets", kind);
 const isExample = fs.existsSync(path.join(example, "widget.json"));
 function listed() {
-  const { id, name, description, version, author, icon, settings } = JSON.parse(fs.readFileSync(path.join(example, "widget.json"), "utf8"));
+  const {
+    id,
+    name,
+    description,
+    version,
+    author,
+    icon,
+    settings,
+    note = null,
+  } = JSON.parse(fs.readFileSync(path.join(example, "widget.json"), "utf8"));
   const values = Object.fromEntries(settings.map((setting) => [setting.id, setting.default]));
   const withMenu = settings.map((setting) => ({ menu: false, ...setting }));
-  return { id, name, description, version, author, icon, sizes, settings: withMenu, values, error: null, revision: 1 };
+  const shown = { sizes, sizeRange: null, settings: withMenu, hidden: [], note, values };
+  return { id, name, description, version, author, icon, ...shown, error: null, revision: 1 };
 }
 function frameFile(name) {
   if (name === "/") return path.join(root, "apps/berth/src-tauri/frame/frame.html");

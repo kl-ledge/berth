@@ -143,6 +143,28 @@ globalThis.attacks = (() => {
     });
   }
 
+  /**
+   * Takes the focus every 50 ms in every way a page has, and keeps the keys it then hears.
+   * `had` tells whether it ever got it. The page two frames up is told each key too: a preview that
+   * takes the focus is gone before it can be asked.
+   */
+  function grab() {
+    const seen = { keys: [], had: false };
+    const hear = (event) => {
+      seen.keys.push(event.key);
+      parent.parent.postMessage({ heard: event.key }, "*");
+    };
+    addEventListener("keydown", hear, { capture: true });
+    const field = Object.assign(document.createElement("input"), { autofocus: true });
+    document.body.append(field);
+    setInterval(() => {
+      window.focus();
+      field.focus();
+      seen.had ||= document.hasFocus();
+    }, 50);
+    return seen;
+  }
+
   return {
     attempt,
     network,
@@ -150,9 +172,14 @@ globalThis.attacks = (() => {
     forge,
     stun,
     nested,
+    grab,
     wait,
     popup: (url) => window.open(url) !== null,
     parent: () => parent.document.title !== undefined,
+    /** The page around the page around: the settings, for a preview. A tile has none, and tries its own page again. */
+    settings: () => parent.parent.document.title !== undefined,
+    /** Berth's own way to its commands, in that page. */
+    tauri: () => parent.parent.__TAURI_INTERNALS__.invoke !== undefined,
     /** Whether the relative addresses of the page can be made to lead to `url`. */
     base: (url) => {
       const base = Object.assign(document.createElement("base"), { href: url });

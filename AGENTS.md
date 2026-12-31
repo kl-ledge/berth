@@ -15,7 +15,7 @@ apps/berth/src-tauri/  the app crate `berth`: windows, thin Tauri commands, the 
   src/sources/         one Rust data source per widget kind (trait `Source`, registered in `mod.rs`).
 apps/berth/src/        React views: tile, menu, pill, gallery, settings.
 packages/widgets/      one folder per widget plus the registry. No Tauri imports.
-examples/widgets/      external widgets (`widget.json` + `view.js`, ADR 0022), documented in docs/external-widgets.md; a berth-core test checks each manifest.
+examples/widgets/      external widgets (`widget.json` + `view.js`, ADR 0022), documented in docs/external-widgets.md; berth-core tests check each manifest, and those written in the guide.
 docs/                  spec, lot plan, ADRs, mockups (whats-new/<x.y.z>/: the release videos' source), acceptance notes (recette/).
 tools/new-widget/      `pnpm new-widget <id> [--source]`: widget skeleton and its tests (`node --test`).
 tools/version/         `pnpm release-version <x.y.z>` / `--check`: the version in every spot, and a CHANGELOG.md section.

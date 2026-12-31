@@ -40,6 +40,8 @@ test("scaffold adds the folder and one registry line", () => {
     false,
   );
   assert.ok(out["packages/widgets/src/world-clock/manifest.ts"].includes("select: () => null,"));
+  assert.ok(out["packages/widgets/src/world-clock/manifest.ts"].includes("sample: () => null,"));
+  assert.equal(out["packages/widgets/src/world-clock/sample.ts"], undefined);
 });
 
 test("--source also adds the Rust source and its registration", () => {
@@ -52,6 +54,9 @@ test("--source also adds the Rust source and its registration", () => {
   const manifest = out["packages/widgets/src/world-clock/manifest.ts"];
   assert.ok(manifest.includes('select: (s) => s.widgets["world-clock"] ?? null,'));
   assert.ok(manifest.includes("WidgetManifest<unknown>"));
+  assert.ok(manifest.includes('import { worldClockSample } from "./sample";'));
+  assert.ok(manifest.includes("sample: worldClockSample,"));
+  assert.ok(out["packages/widgets/src/world-clock/sample.ts"].includes("export function worldClockSample(): unknown {"));
   assert.ok(out["packages/widgets/src/world-clock/WorldClock.tsx"].includes("WidgetProps<unknown>"));
   const lines = out[MOD_PATH].split("\n");
   const modules = lines.indexOf("// new-widget: modules");

@@ -10,6 +10,7 @@ const invoke = vi.fn((name: string) => (name === "external_stop" ? stopped() : P
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: [string]) => invoke(...args) }));
 
 import { ExternalFrame } from "./ExternalFrame";
+import { FrameHost } from "./FrameHost";
 
 const ORIGIN = "http://berth-widget.countdown-widget.localhost";
 const FAILED = "Ce widget a rencontré une erreur.";
@@ -105,6 +106,18 @@ test("presses, right clicks and the pointer go to Rust", () => {
     ["external_hover", { id: 3, over: true }],
     ["external_hover", { id: 3, over: false }],
   ]);
+});
+
+test("without a tile, as in a preview, no gesture is passed on, and a ping is still answered", () => {
+  const onEvent = vi.fn();
+  const host = (phase: "live" | "failed") => <FrameHost id={null} widget={widget} size="1x1" now={now} phase={phase} onEvent={onEvent} />;
+  const { container, rerender } = render(host("live"));
+  const view = container.querySelector("iframe")?.contentWindow as Window;
+  for (const data of [{ type: "ready" }, { type: "press", button: 0 }, { type: "menu" }, { type: "hover", over: true }]) post(view, data);
+  expect(sent()).toEqual([]);
+  rerender(host("failed"));
+  post(view, { type: "pong", n: 1 });
+  expect(onEvent.mock.calls).toEqual([["answered"]]);
 });
 
 test("a message from any other window is ignored", () => {
