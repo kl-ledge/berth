@@ -55,8 +55,8 @@ impl Core {
         Ok(self.push_instance(kind, size, monitor, cell))
     }
 
-    /// Adds a copy of a tile: same kind, the size it is shown at, at the first free cell of the screen
-    /// the original is shown on. Allowed while locked.
+    /// Adds a copy of a tile: same kind, the size it is shown at, at the first free cell
+    /// of the screen the original is shown on. Allowed while locked.
     ///
     /// # Errors
     ///
@@ -119,10 +119,7 @@ impl Core {
     /// size the widget does not allow, or [`Refusal::NoRoom`] (nothing changes).
     pub fn resize(&mut self, id: InstanceId, size: Size) -> Result<(), Refusal> {
         self.check(id)?;
-        let kind = self.instance_mut(id).kind.clone();
-        if !self.allowed(&kind).is_some_and(|a| a.contains(size)) {
-            return Err(Refusal::BadValue);
-        }
+        self.check_size(id, size)?;
         let monitor = self.shown(id).ok_or(Refusal::UnknownInstance)?.0.id.clone();
         let cell = self.room_for(id, size).ok_or(Refusal::NoRoom)?;
         let inst = self.instance_mut(id);
@@ -187,7 +184,7 @@ impl Core {
         self.drop_at(id, monitor, tile_top_left)
     }
 
-    fn check(&self, id: InstanceId) -> Result<(), Refusal> {
+    pub(super) fn check(&self, id: InstanceId) -> Result<(), Refusal> {
         if self.settings.locked {
             return Err(Refusal::Locked);
         }
@@ -198,7 +195,17 @@ impl Core {
         }
     }
 
-    fn instance_mut(&mut self, id: InstanceId) -> &mut Instance {
+    /// Refuses a size that the widget of tile `id` does not allow.
+    pub(super) fn check_size(&self, id: InstanceId, size: Size) -> Result<(), Refusal> {
+        let instance = self.settings.instances.iter().find(|i| i.id == id);
+        instance
+            .and_then(|i| self.allowed(&i.kind))
+            .filter(|allowed| allowed.contains(size))
+            .map(|_| ())
+            .ok_or(Refusal::BadValue)
+    }
+
+    pub(super) fn instance_mut(&mut self, id: InstanceId) -> &mut Instance {
         self.settings
             .instances
             .iter_mut()
