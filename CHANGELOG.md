@@ -2,6 +2,25 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.29.0 - 2026-12-31
+
+### Features
+
+- resize a tile by its corner: it grows cell by cell, within the sizes its widget allows (#184)
+- each widget has its page in the settings, with a preview, its tiles and its settings; the new gallery shows a widget before it is added (#186)
+- set the transparency of the bar, the widgets, the dock, the menus and the windows, together or one by one; the bar, the widgets and the dock can lose their background (#186)
+- an imported widget can run a program, once you allow it; each new version asks again, and its keys and accounts stay in Windows' Credential Manager (#186)
+- an imported widget can show a line in the top bar, with or without a tile, and have its own actions in its menu (#186)
+
+### Fixes
+
+- the settings and what's new windows open with their content, instead of an empty window first (#185)
+
+### Other
+
+- the settings file moves to version 24: an older Berth does not read it
+- update js-yaml past GHSA-2xrw-5p2q-h55j (#183)
+
 ## 0.28.0 - 2026-12-30
 
 ### Features

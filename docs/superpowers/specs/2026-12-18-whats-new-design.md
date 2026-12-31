@@ -16,7 +16,7 @@ Une nouvelle fonctionnalité passe inaperçue : la mise à jour s'installe seule
 Une release finale avec au moins un commit `feat:` depuis le tag final précédent livre, avant `pnpm release-version` :
 
 - `apps/berth/public/whats-new/<x.y.z>.json` : les nouveautés en français, une par ligne de la section Features du CHANGELOG ;
-- `apps/berth/public/whats-new/<x.y.z>.webm` : la vidéo, 15 à 45 s, VP9, 1280×720, 30 i/s, sans piste son, 3 Mo au plus ;
+- `apps/berth/public/whats-new/<x.y.z>.webm` : la vidéo, 15 à 45 s, VP8 (VP9 échoue sur certaines cartes graphiques), 1280×720, 30 i/s, sans piste son, 3 Mo au plus ;
 - `docs/mockups/whats-new/<x.y.z>/` : sa source (la scène et la commande qui la rend).
 
 Une release qui ne corrige que des bugs n'en livre pas. Une pré-version `-rc` n'est pas tenue d'en livrer : elle n'est pas dans le flux de mise à jour. Le paquet ne garde qu'une vidéo, la plus récente ; les `.json` restent tous.
