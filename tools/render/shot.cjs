@@ -1,5 +1,7 @@
 // Renders a built widget view with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/shot.cjs <outDir> [theme=dark|light] [pct=100] [kind=clock] [state]
+// A widget of examples/widgets, by its folder, runs in its frame; it and a kind Berth does not know, such as `notes`,
+// are drawn from 1×1 to 4×4.
 // `state` for weather: unset (default), loading, ready, stale, unavailable (the mockup's values);
 // for music: playing (default), paused, noart, empty, long;
 // for aircraft: ready (default), empty, unset, loading, unavailable (the mockup's values);
@@ -28,6 +30,7 @@ const { MISSIONS } = require("./missions.cjs");
 const http = require("http");
 const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
+const builtInSizes = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/built-in-sizes.json"), "utf8"));
 const [outDir, theme = "dark", pct = "100", kind = "clock", stateArg] = process.argv.slice(2);
 if (!outDir) throw new Error("usage: shot.cjs <outDir> [theme] [pct] [kind] [state]");
 const weatherState = kind === "weather" ? stateArg || "unset" : "unset";
@@ -235,7 +238,25 @@ const missionsState = kind === "ledge-missions" ? stateArg || "waiting" : null;
 if (missionsState && !(missionsState in MISSIONS)) throw new Error(`unknown ledge-missions state ${missionsState}`);
 fs.mkdirSync(outDir, { recursive: true });
 
-const SIZES = { small: [142, 150], wide: [298, 150], large: [298, 314] };
+// Berth's own widgets at the sizes the core allows them; any other kind (« Widget indisponible ») at larger ones too.
+const NAMES = { "1x1": "small", "2x1": "wide", "2x2": "large" };
+const sizes = builtInSizes[kind] ?? [...Object.keys(NAMES), "1x4", "4x2", "4x4"];
+
+// An example widget: listed as Rust lists an installed one, and its files served as external/serve.rs does.
+const example = path.join(root, "examples/widgets", kind);
+const isExample = fs.existsSync(path.join(example, "widget.json"));
+function listed() {
+  const { id, name, description, version, author, icon, settings } = JSON.parse(fs.readFileSync(path.join(example, "widget.json"), "utf8"));
+  const values = Object.fromEntries(settings.map((setting) => [setting.id, setting.default]));
+  const withMenu = settings.map((setting) => ({ menu: false, ...setting }));
+  return { id, name, description, version, author, icon, sizes, settings: withMenu, values, error: null, revision: 1 };
+}
+function frameFile(name) {
+  if (name === "/") return path.join(root, "apps/berth/src-tauri/frame/frame.html");
+  if (name === "/__berth/bare.css") return path.join(root, "apps/berth/src/styles/bare.css");
+  if (name.startsWith("/__berth/")) return path.join(root, "apps/berth/src-tauri/frame", path.basename(name));
+  return path.join(example, name);
+}
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff" };
 const dist = path.join(root, "apps/berth/dist");
@@ -250,7 +271,7 @@ const server = http.createServer((req, res) => {
   await new Promise((resolve) => server.listen(0, resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
-  for (const size of ["small", "wide", "large"]) {
+  for (const size of sizes) {
     const widgets = { ...fixture.widgets };
     if (aircraftState) widgets.aircraft = AIRCRAFT[aircraftState];
     if (systemState) widgets.system = SYSTEM[systemState];
@@ -264,9 +285,11 @@ const server = http.createServer((req, res) => {
       weather: WEATHER[weatherState],
       media: MUSIC[musicState],
       widgets,
-      tiles: [{ id: 1, kind, size, canGrow: ["small", "wide", "large"] }],
+      external: isExample ? [listed()] : fixture.external,
+      tiles: [{ id: 1, kind, size, sizes, canGrow: sizes, resizable: true }],
     };
-    const [w, h] = SIZES[size];
+    const [cols, rows] = size.split("x").map(Number);
+    const [w, h] = [cols * 156 - 14, rows * 164 - 14];
     const scale = Number(pct) / 100;
     const context = await browser.newContext({
       viewport: { width: Math.round((w + 20) * scale), height: Math.round((h + 28) * scale) },
@@ -307,10 +330,24 @@ const server = http.createServer((req, res) => {
     const page = await context.newPage();
     page.on("console", (m) => console.log("console:", m.text()));
     page.on("pageerror", (e) => console.log("pageerror:", e.message));
+    // The frame's origin is opaque: its modules and fonts load only with this header, as Rust sends it.
+    await page.route(`http://berth-widget.${kind}-widget.localhost/**`, (route) => {
+      const file = frameFile(new URL(route.request().url()).pathname);
+      return route.fulfill({ path: file, contentType: MIME[path.extname(file)], headers: { "access-control-allow-origin": "*" } });
+    });
     await page.goto(`${base}/index.html?view=widget&id=1`);
     await page.addStyleTag({ content: "html{background:#191612 !important}" });
     await page.waitForSelector(".berth-tile");
     await page.evaluate(() => document.fonts.ready);
+    if (isExample) {
+      const tile = page.frameLocator("iframe").locator("#tile");
+      await tile.locator("*").first().waitFor({ state: "attached" });
+      const cut = await tile.evaluate(async (el) => {
+        await document.fonts.ready;
+        return el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
+      });
+      if (cut) console.log(`${size}: the view is larger than its tile, and cut`);
+    }
     const state =
       kind === "weather"
         ? `-${weatherState}`
@@ -329,7 +366,7 @@ const server = http.createServer((req, res) => {
                     : missionsState
                       ? `-${missionsState}`
                       : "";
-    const file = path.join(outDir, `${kind}${state}-${size}-${theme}-${pct}.png`);
+    const file = path.join(outDir, `${kind}${state}-${NAMES[size] ?? size}-${theme}-${pct}.png`);
     await page.screenshot({ path: file });
     console.log(file);
     await context.close();

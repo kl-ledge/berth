@@ -109,7 +109,7 @@ export function ContextMenu({ tile, snapshot }: { tile: TileView; snapshot: Snap
   return (
     <div ref={menu} className="berth-menu berth-tile-menu" role="menu" aria-label="Menu du widget" onKeyDown={onKeyDown}>
       <MenuHeader glyph={manifest?.glyph} name={manifest?.name ?? tile.kind} line={manifest?.source(snapshot) ?? "Widget indisponible"} />
-      <SizeSegment tile={tile} snapshot={snapshot} />
+      <SizeSegment tile={tile} />
       {manifest && <OwnSection entries={ownEntries(manifest, snapshot)} />}
       {manifest && openSettings && (
         <button type="button" className="berth-mi" role="menuitem" tabIndex={-1} onClick={openThenClose("open_settings", openSettings)}>

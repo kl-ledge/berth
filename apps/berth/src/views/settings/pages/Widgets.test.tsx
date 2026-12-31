@@ -93,8 +93,10 @@ test("« Ajouter un widget… » opens the gallery", () => {
 });
 
 test("a tile whose kind is not in the registry shows the kind", () => {
-  render(<Widgets settings={settingsWith()} tiles={[{ id: 9, kind: "mystery", size: "small", canGrow: [] } as never]} />);
-  expect(screen.getByRole("listitem").textContent).toBe("mystery1×1");
+  render(
+    <Widgets settings={settingsWith()} tiles={[{ id: 9, kind: "mystery", size: "1x4", sizes: ["1x4"], canGrow: [], resizable: false } as never]} />,
+  );
+  expect(screen.getByRole("listitem").textContent).toBe("mystery1×4");
 });
 
 test("each widget with options has its own section below the page's cards, lit only when targeted", () => {
@@ -112,9 +114,9 @@ test("each widget with options has its own section below the page's cards, lit o
 });
 
 test("installed widgets are named on the desktop list, and follow it with their settings", () => {
-  const tiles = [{ id: 9, kind: "countdown", size: "small", canGrow: [] } as never];
+  const tiles = [{ id: 9, kind: "countdown", size: "1x4", sizes: ["1x4"], canGrow: [], resizable: false } as never];
   const { container } = render(<Widgets settings={settingsWith()} tiles={tiles} external={snapshot.external} />);
-  expect(within(container.querySelector(".berth-placed") as HTMLElement).getByRole("listitem").textContent).toBe("Compte à rebours1×1");
+  expect(within(container.querySelector(".berth-placed") as HTMLElement).getByRole("listitem").textContent).toBe("Compte à rebours1×4");
   expect([...container.querySelectorAll("[data-section]")].map((el) => el.getAttribute("data-section"))[0]).toBe("external:countdown");
   const installed = screen.getByText("Widgets installés").closest(".berth-group");
   const desktop = screen.getByText("Sur le bureau").closest(".berth-group");

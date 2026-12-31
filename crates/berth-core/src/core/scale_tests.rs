@@ -8,7 +8,7 @@ use crate::layout::{Instance, WidgetKind};
 fn set_widget_pct_clamps_and_keeps_cells() {
     let mut c = core_with(vec![monitor("a", 1920, 1000, 1.0, true)]);
     let a = c
-        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .add(WidgetKind::from_static("clock"), Size::SMALL, None)
         .unwrap();
     c.set_widget_pct(10);
     assert_eq!(c.settings().widget_pct, 75);
@@ -21,7 +21,7 @@ fn set_widget_pct_clamps_and_keeps_cells() {
 fn bigger_widgets_omit_tiles_without_room_but_keep_them_stored() {
     let mut c = core_with(vec![monitor("a", 600, 400, 1.0, true)]);
     for _ in 0..3 {
-        c.add(WidgetKind::from_static("clock"), Size::Small, None)
+        c.add(WidgetKind::from_static("clock"), Size::SMALL, None)
             .unwrap();
     }
     let stored = c.settings().instances.clone();
@@ -47,7 +47,7 @@ fn displaced_core() -> Core {
         monitor: mid("a"),
         cell: cell(col, row),
     };
-    s.instances = vec![mk(1, Size::Wide, 10, 0), mk(2, Size::Small, 6, 0)];
+    s.instances = vec![mk(1, Size::WIDE, 10, 0), mk(2, Size::SMALL, 6, 0)];
     s.next_id = 3;
     let mut c = Core::new(s, vec![a], "0.1.0");
     c.set_widget_pct(150);
@@ -67,7 +67,7 @@ fn shrinking_a_displaced_tile_keeps_it_at_its_shown_cell() {
     let mut c = displaced_core();
     let (before1, before2) = (shown_cell(&c, 1), shown_cell(&c, 2));
     assert_ne!(before1, cell(10, 0));
-    c.resize(InstanceId(1), Size::Small).unwrap();
+    c.resize(InstanceId(1), Size::SMALL).unwrap();
     assert_eq!(c.placed().len(), 2);
     assert_eq!((shown_cell(&c, 1), shown_cell(&c, 2)), (before1, before2));
     assert_eq!(cell_of(&c, InstanceId(1)), before1);
@@ -85,14 +85,14 @@ fn resizing_an_orphan_adopts_the_monitor_it_is_shown_on() {
     };
     let s = Settings {
         instances: vec![
-            mk(1, Size::Wide, "a", 1, 0),
-            mk(2, Size::Small, "gone", 1, 0),
+            mk(1, Size::WIDE, "a", 1, 0),
+            mk(2, Size::SMALL, "gone", 1, 0),
         ],
         next_id: 3,
         ..Settings::default()
     };
     let mut c = Core::new(s, vec![a.clone()], "0.1.0");
-    c.resize(InstanceId(2), Size::Wide).unwrap();
+    c.resize(InstanceId(2), Size::WIDE).unwrap();
     let shown = shown_cell(&c, 2);
     let i = &c.settings().instances[1];
     assert_eq!((i.monitor.clone(), i.cell), (mid("a"), shown));
@@ -108,7 +108,7 @@ fn dropping_an_orphan_stores_the_target_monitor() {
         instances: vec![Instance {
             id: InstanceId(1),
             kind: WidgetKind::from_static("clock"),
-            size: Size::Small,
+            size: Size::SMALL,
             monitor: mid("gone"),
             cell: cell(3, 0),
         }],
@@ -127,7 +127,7 @@ fn tiles_return_to_their_monitor_when_it_comes_back() {
     let b = monitor("b", 1920, 1000, 1.0, false);
     let mut c = core_with(vec![a.clone(), b.clone()]);
     let id = c
-        .add(WidgetKind::from_static("clock"), Size::Small, None)
+        .add(WidgetKind::from_static("clock"), Size::SMALL, None)
         .unwrap();
     c.drop_at(id, &mid("b"), (24 + 156, 12)).unwrap();
     let stored = c.settings().instances.clone();

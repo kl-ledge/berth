@@ -1,9 +1,8 @@
 /** Runtime checks for the installed widgets of a snapshot. */
 
 import { isNullableString, isRecord } from "./guardBasics";
+import { isTileSize } from "./sizes";
 import type { ExternalSetting, ExternalWidget } from "./snapshot";
-
-const SIZES: readonly unknown[] = ["small", "wide", "large"];
 
 const isOption = (value: unknown) => isRecord(value) && typeof value.value === "string" && typeof value.label === "string";
 
@@ -43,7 +42,7 @@ export function isExternalWidget(value: unknown): value is ExternalWidget {
     isNullableString(value.author) &&
     isNullableString(value.icon) &&
     Array.isArray(value.sizes) &&
-    value.sizes.every((size) => SIZES.includes(size)) &&
+    value.sizes.every(isTileSize) &&
     Array.isArray(value.settings) &&
     value.settings.every(isSetting) &&
     isRecord(value.values) &&

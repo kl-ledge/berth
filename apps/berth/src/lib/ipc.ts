@@ -15,8 +15,8 @@ import type {
   SurfacePart,
   Motion,
   ThemeChoice,
+  TileSize,
   WidgetKind,
-  WidgetSize,
 } from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
@@ -286,7 +286,7 @@ export const intents = {
   /** Opens the folder of the installed widgets. */
   externalOpenFolder: () => invoke<void>("external_open_folder"),
   /** Changes the size of tile `id`. */
-  resize: (id: number, size: WidgetSize) => invoke<void>("widget_resize", { id, size }),
+  resize: (id: number, size: TileSize) => invoke<void>("widget_resize", { id, size }),
   /** Locks or unlocks the layout. */
   setLocked: (locked: boolean) => invoke<void>("set_locked", { locked }),
   /** Sets the widget scale in percent. */
@@ -363,6 +363,12 @@ export const intents = {
   sizePillPointer: (over: boolean) => invoke<void>("size_pill_pointer", { over }),
   /** Fits the size pill to `card` on tile `id`'s bottom edge and shows it without activating it, once the view has drawn opening `count`. */
   showSizePill: (id: number, count: number, card: CardSize) => invoke<void>("show_size_pill", { id, count, card }),
+  /** Shows the resize handle on tile `id`'s corner without activating it, once the view has drawn opening `count`. */
+  showSizeGrip: (id: number, count: number) => invoke<void>("show_size_grip", { id, count }),
+  /** The pointer entered (`over`) or left the resize handle, which stays, with the pill, while the pointer is on it. */
+  sizeGripPointer: (over: boolean) => invoke<void>("size_grip_pointer", { over }),
+  /** The handle of tile `id` was pressed: Rust follows the pointer and, on release, gives the tile the size shown if it can take it. */
+  resizeGrab: (id: number) => invoke<void>("widget_resize_grab", { id }),
   /**
    * Adds a widget of `kind` at its smallest size on the gallery's screen, flying from `card` (its card in
    * the gallery); the gallery then closes. Rejects with {@link Refusal} `"noRoom"` when the

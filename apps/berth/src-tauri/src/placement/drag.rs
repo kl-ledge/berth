@@ -226,6 +226,7 @@ fn moved(app: &AppHandle, id: u64, reading: Reading) {
             Some(Ghost {
                 rect: place_frame(z.key, m, &s.docks, s.gap, frame, s.resizable),
                 dpi_scale: m.dpi_scale,
+                dashed: false,
             })
         });
         let drawn = screen.and_then(|index| {

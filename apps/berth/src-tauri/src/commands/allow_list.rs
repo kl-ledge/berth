@@ -90,3 +90,12 @@ fn each_external_command_is_granted_only_where_it_is_used() {
     settings.sort();
     assert_eq!(settings, ["settings.json", "tile-menu.json"]);
 }
+
+#[test]
+fn the_resize_handle_s_commands_are_granted_to_it_alone() {
+    for name in ["show_size_grip", "size_grip_pointer", "widget_resize_grab"] {
+        assert!(registered().contains(name), "{name}");
+        let permission = format!("allow-{}", name.replace('_', "-"));
+        assert_eq!(granting(&permission), ["grip.json"]);
+    }
+}

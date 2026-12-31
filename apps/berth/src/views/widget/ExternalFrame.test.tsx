@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
-import type { ExternalWidget, WidgetSize } from "../../lib/snapshot";
+import type { ExternalWidget, TileSize } from "../../lib/snapshot";
 
 /** How `external_stop` answers; a test replaces it to hold the answer back. */
 let stopped: () => Promise<void> = () => Promise.resolve();
@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 /** Shows a tile whose view is still loading, as at Windows logon: its frame has said nothing yet. */
-function open(first: ExternalWidget = widget, size: WidgetSize = "small") {
+function open(first: ExternalWidget = widget, size: TileSize = "1x1") {
   const element = (shown: ExternalWidget) => <ExternalFrame id={3} widget={shown} size={size} now={now} />;
   const view = render(element(first));
   return { ...view, frame: () => view.container.querySelector("iframe"), change: (next: ExternalWidget) => view.rerender(element(next)) };
@@ -145,6 +145,26 @@ test("the view is drawn once it is ready, with its settings and the computed the
   expect(target).toBe("*");
   expect(message).toMatchObject({ type: "render", size: "small", now, settings: widget.values, data: {}, bare: true });
   expect(message["tokens"]).toMatchObject({ "--at-ink": "#123456" });
+});
+
+test("the view is told its size in cells and the pixels of its content, and the three state colours", () => {
+  for (const name of ["--info", "--success", "--warning"]) root.style.setProperty(name, "#010203");
+  const view = open(widget, "1x4");
+  const posted = listen(view);
+  say(view, { type: "ready" });
+  expect(renders(posted)[0]).toMatchObject({ size: "small", cols: 1, rows: 4, width: 112, height: 612 });
+  expect(renders(posted)[0]).toMatchObject({ tokens: { "--info": "#010203", "--success": "#010203", "--warning": "#010203" } });
+});
+
+test("a new size alone draws again, even one with the same old name", () => {
+  const tile = (size: TileSize) => <ExternalFrame id={3} widget={widget} size={size} now={now} />;
+  const view = render(tile("1x4"));
+  const target = view.container.querySelector("iframe")?.contentWindow as Window;
+  const posted = vi.spyOn(target, "postMessage");
+  post(target, { type: "ready" });
+  view.rerender(tile("1x3"));
+  expect(renders(posted)).toHaveLength(2);
+  expect(renders(posted)[1]).toMatchObject({ size: "small", cols: 1, rows: 3, width: 112, height: 448 });
 });
 
 test("a new value only draws again; an unchanged state draws nothing", () => {
@@ -528,17 +548,17 @@ test("a view that takes more than 3 s to be ready is logged once, with its widge
   warn.mockRestore();
 });
 
-test("the card is drawn at the tile's size, the view at one it declares", () => {
-  const view = open({ ...widget, sizes: ["large"] }, "small");
+test("the card takes the exact tile size, failed or not, and the view the old name that fits in it", () => {
+  const view = open(widget, "1x4");
   const drawn = () => {
     const { width, height } = (view.container.querySelector(".berth-tile") as HTMLElement).style;
     return [width, height];
   };
-  expect(drawn()).toEqual(["298px", "314px"]);
+  expect(drawn()).toEqual(["142px", "642px"]);
   const posted = listen(view);
   say(view, { type: "ready" });
-  expect(renders(posted)[0]).toMatchObject({ size: "large" });
+  expect(renders(posted)[0]).toMatchObject({ size: "small" });
   say(view, { type: "failed" });
   expect(screen.getByRole("button", { name: "Recharger" })).toBeTruthy();
-  expect(drawn()).toEqual(["142px", "150px"]);
+  expect(drawn()).toEqual(["142px", "642px"]);
 });

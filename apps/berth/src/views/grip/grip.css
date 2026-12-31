@@ -1,0 +1,48 @@
+/*
+ * The resize handle and, during its gesture, the size's label (mockup
+ * berth-widget-page.html, `.hd` and `.gh span`). Rust gives the window the size of the face
+ * it shows: 30 × 30 on the tile's corner, 180 × 30 at the middle of the target frame.
+ */
+.berth-grip-window {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.berth-grip {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--at-coral);
+  color: var(--at-coral-ink);
+  cursor: nwse-resize;
+}
+
+.berth-grip svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.berth-grip-label {
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: var(--at-card);
+  color: var(--at-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: nwse-resize;
+}
+
+/* It fades in with the pill, and shows at once without motion. The label never does: it
+   follows the pointer. */
+:root[data-motion="full"] .berth-grip,
+:root[data-motion="reduced"] .berth-grip {
+  animation: berth-fade-in 150ms ease-out both;
+}

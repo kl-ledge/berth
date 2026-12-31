@@ -2,8 +2,10 @@
 import { render } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import fixture from "../../../crates/berth-core/tests/fixtures/snapshot.json";
+import builtInSizes from "../../../crates/berth-core/tests/fixtures/built-in-sizes.json";
 import { barManifests, manifestFor, registry } from "./registry";
-import type { Snapshot } from "./snapshot";
+import { cellsOf } from "./sizes";
+import type { Snapshot, WidgetSize } from "./snapshot";
 
 test("every registered manifest is found by its kind", () => {
   for (const manifest of registry) {
@@ -28,6 +30,14 @@ test("the music is registered with its three sizes and reads the snapshot's medi
   expect(music?.sizes).toEqual(["small", "wide", "large"]);
   const media = { title: "T", artist: "A", playing: true, positionMs: 0, durationMs: 1, artId: null };
   expect(music?.select({ media } as never)).toBe(media);
+});
+
+test("the core allows each widget the sizes it declares", () => {
+  const cells = (size: WidgetSize) => {
+    const { cols, rows } = cellsOf(size);
+    return `${cols}x${rows}`;
+  };
+  expect(Object.fromEntries(registry.map((manifest) => [manifest.kind, manifest.sizes.map(cells)]))).toEqual(builtInSizes);
 });
 
 describe.each(registry.map((manifest) => [manifest.kind, manifest] as const))("contract of %s", (_kind, manifest) => {

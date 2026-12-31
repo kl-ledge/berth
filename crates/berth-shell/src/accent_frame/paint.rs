@@ -6,12 +6,19 @@
 //! rectangle, so the rounded edge is antialiased on one pixel and the straight edges stay
 //! sharp. It draws no shadow and no glass, and decides neither colour nor size.
 
+use std::f64::consts::FRAC_PI_2;
+
 use super::FrameStyle;
+
+/// A dash and the gap after it, in stroke widths: 6 and 4 px for the 2 px stroke of 100 %.
+const DASH_STROKES: f64 = 3.0;
+const GAP_STROKES: f64 = 2.0;
 
 /// The pixels of a `width × height` frame in `style`: premultiplied BGRA, one `u32` per
 /// pixel (`0xAARRGGBB`), rows top to bottom. Every pixel outside the rounded rectangle is
 /// 0; inside, the band of `stroke_px` along the edge is the accent at 255 and the rest the
-/// accent at `fill_alpha`. Empty when either side is not positive.
+/// accent at `fill_alpha`. Dashed, the band is cut into dashes and the rest is 0. Empty when
+/// either side is not positive.
 pub fn paint_frame(width: i32, height: i32, style: FrameStyle) -> Vec<u32> {
     if width <= 0 || height <= 0 {
         return Vec::new();
@@ -20,11 +27,12 @@ pub fn paint_frame(width: i32, height: i32, style: FrameStyle) -> Vec<u32> {
     let w = width as usize;
     let mut pixels = Vec::with_capacity(w * height as usize);
     // Rows at least `band` from the top and bottom lie past the corners and past the
-    // stroke's antialiasing, so they are all the same row: it is computed once.
+    // stroke's antialiasing, so they are all the same row: it is computed once. Dashes run
+    // down the sides, so their rows differ.
     let band = shape.radius.ceil().max(f64::from(style.stroke_px) + 1.0) as i32;
     let mut interior: Option<Vec<u32>> = None;
     for y in 0..height {
-        if y >= band && y < height - band {
+        if !style.dashed && y >= band && y < height - band {
             let row = interior.get_or_insert_with(|| shape.row(y));
             pixels.extend_from_slice(row);
         } else {
@@ -94,11 +102,57 @@ impl Shape {
 
     /// The pixel at (`x`, `y`), from its centre's depth inside the rounded rectangle.
     fn pixel(&self, x: i32, y: i32) -> u32 {
-        let depth = self.depth(f64::from(x) + 0.5, f64::from(y) + 0.5);
+        let (px, py) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
+        let depth = self.depth(px, py);
         let outer = coverage(depth);
         let inner = coverage(depth - f64::from(self.style.stroke_px));
-        let alpha = 255.0 * (outer - inner) + f64::from(self.style.fill_alpha) * inner;
+        let stroke = outer - inner;
+        let alpha = match self.style.dashed {
+            true if stroke > 0.0 && self.in_dash(px, py) => 255.0 * stroke,
+            true => 0.0,
+            false => 255.0 * stroke + f64::from(self.style.fill_alpha) * inner,
+        };
         premultiplied(self.style.rgb, alpha.round() as u8)
+    }
+
+    /// Whether (`px`, `py`), on the stroke, is in a dash. The dashes go round the edge, and
+    /// their period is stretched to a whole number of them so that they close evenly.
+    fn in_dash(&self, px: f64, py: f64) -> bool {
+        let r = self.radius;
+        let (across, down) = (2.0 * (self.half_w - r), 2.0 * (self.half_h - r));
+        let corner = r * FRAC_PI_2;
+        let (cx, cy) = (px - self.half_w, py - self.half_h);
+        // Past the straight part of the sides: both positive in a corner.
+        let (qx, qy) = (cx.abs() - across / 2.0, cy.abs() - down / 2.0);
+        // How far round the edge, clockwise from the left end of the top side.
+        let (right, bottom, left) = (
+            across + corner,
+            across + down + 2.0 * corner,
+            2.0 * across + down + 3.0 * corner,
+        );
+        let along = if qx > 0.0 && qy > 0.0 {
+            match (cx > 0.0, cy > 0.0) {
+                (true, false) => across + r * qx.atan2(qy),
+                (true, true) => right + down + r * qy.atan2(qx),
+                (false, true) => bottom + across + r * qx.atan2(qy),
+                (false, false) => left + down + r * qy.atan2(qx),
+            }
+        } else if qy >= qx {
+            match cy < 0.0 {
+                true => across / 2.0 + cx,
+                false => bottom + across / 2.0 - cx,
+            }
+        } else {
+            match cx > 0.0 {
+                true => right + down / 2.0 + cy,
+                false => left + down / 2.0 - cy,
+            }
+        };
+        let round = 2.0 * (across + down) + 4.0 * corner;
+        let stroke = f64::from(self.style.stroke_px);
+        let period = (DASH_STROKES + GAP_STROKES) * stroke;
+        let period = round / (round / period).round().max(1.0);
+        along.rem_euclid(period) < period * DASH_STROKES / (DASH_STROKES + GAP_STROKES)
     }
 
     /// How far (`px`, `py`) lies inside the rounded rectangle: positive inside, negative
@@ -232,5 +286,69 @@ mod tests {
         let pixels = paint_frame(100, 60, FrameStyle::at_scale(CORAL, 1.0));
         let alphas: Vec<u32> = (0..14).map(|x| pixel(&pixels, 100, x, 2) >> 24).collect();
         assert!(alphas.iter().any(|&a| a > 0 && a < 255), "{alphas:?}");
+    }
+
+    /// Lengths of the runs of painted and clear pixels along `line`.
+    fn runs(line: &[u32]) -> Vec<(bool, usize)> {
+        let painted = line.iter().map(|&p| p != 0);
+        painted.fold(Vec::new(), |mut runs, on| {
+            match runs.last_mut() {
+                Some((was, n)) if *was == on => *n += 1,
+                _ => runs.push((on, 1)),
+            }
+            runs
+        })
+    }
+
+    #[test]
+    fn a_dashed_frame_is_clear_inside_and_cut_along_each_edge() {
+        for (scale, dash, gap) in [(1.0, 6, 4), (2.0, 12, 8)] {
+            let style = FrameStyle::at_scale(CORAL, scale).dashed(true);
+            let (w, h) = (454, 314);
+            let px = paint_frame(w, h, style);
+            for y in style.stroke_px + 1..h - style.stroke_px - 1 {
+                for x in style.radius_px..w - style.radius_px {
+                    assert_eq!(pixel(&px, w, x, y), 0, "inside ({x}, {y})");
+                }
+            }
+            let straight = |n: i32| style.radius_px..n - style.radius_px;
+            let edges: [Vec<u32>; 4] = [
+                straight(w).map(|x| pixel(&px, w, x, 0)).collect(),
+                straight(w).map(|x| pixel(&px, w, x, h - 1)).collect(),
+                straight(h).map(|y| pixel(&px, w, 0, y)).collect(),
+                straight(h).map(|y| pixel(&px, w, w - 1, y)).collect(),
+            ];
+            for edge in edges {
+                let runs = runs(&edge);
+                assert!(runs.len() > 10, "{runs:?}");
+                // The first and the last are cut by the corners.
+                for &(on, n) in &runs[1..runs.len() - 1] {
+                    let want: usize = if on { dash } else { gap };
+                    assert!(n.abs_diff(want) <= 1, "{scale}: {runs:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_dashed_corner_is_cut_too() {
+        let style = FrameStyle::at_scale(CORAL, 3.0).dashed(true);
+        let px = paint_frame(400, 400, style);
+        let mid = f64::from(style.radius_px) - f64::from(style.stroke_px) / 2.0;
+        let on_arc = |x_side: bool, y_side: bool| -> Vec<u32> {
+            (0..=90)
+                .map(|deg| {
+                    let (sin, cos) = f64::from(deg).to_radians().sin_cos();
+                    let r = f64::from(style.radius_px);
+                    let (x, y) = ((r - mid * cos) as i32, (r - mid * sin) as i32);
+                    let x = if x_side { 399 - x } else { x };
+                    let y = if y_side { 399 - y } else { y };
+                    pixel(&px, 400, x, y)
+                })
+                .collect()
+        };
+        for (right, bottom) in [(false, false), (true, false), (true, true), (false, true)] {
+            assert!(runs(&on_arc(right, bottom)).len() >= 4, "{right} {bottom}");
+        }
     }
 }

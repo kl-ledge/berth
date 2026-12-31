@@ -39,7 +39,11 @@ use crate::SETTINGS_VERSION;
 /// - 19 → 20: Hold among the file managers (`fileManager`, kind `hold`: a Berth that does not
 ///   know it leaves the file alone);
 /// - 20 → 21: the parts drawn without a background (`bare`, none);
-/// - 21 → 22: the values of installed widgets' settings (`external`, none).
+/// - 21 → 22: the values of installed widgets' settings (`external`, none);
+/// - 22 → 23: tile sizes in cells (`"2x1"`; the old names are still read, see [`Size`]; a
+///   Berth that reads only them leaves the file alone).
+///
+/// [`Size`]: crate::layout::Size
 ///
 /// # Errors
 ///
@@ -608,10 +612,45 @@ mod tests {
     fn v21_document_has_no_external_values_and_keeps_the_rest() {
         let v21 = serde_json::json!({"version":21,"glassPct":60,"widgetPct":120,"locked":true});
         let s = migrate(v21.clone(), 21).unwrap();
-        assert_eq!(SETTINGS_VERSION, 22);
         assert!(s.external.is_empty());
         let mut expected = serde_json::from_value::<Settings>(v21).unwrap();
-        expected.version = 22;
+        expected.version = SETTINGS_VERSION;
         assert_eq!(s, expected);
+    }
+
+    #[test]
+    fn v22_tiles_keep_their_place_and_their_size_in_cells() {
+        let tile = |id: u32, size: &str, monitor: &str, col: u16, row: u16| {
+            serde_json::json!({"id":id,"kind":"clock","size":size,"monitor":monitor,
+                               "cell":{"col":col,"row":row}})
+        };
+        let s = migrate(
+            serde_json::json!({"version":22,"nextId":4,"instances":[
+                tile(1, "small", "a", 0, 0),
+                tile(2, "wide", "b", 3, 1),
+                tile(3, "large", "a", 4, 2)
+            ]}),
+            22,
+        )
+        .unwrap();
+        assert_eq!(s.version, 23);
+        let tiles: Vec<_> = s
+            .instances
+            .iter()
+            .map(|i| {
+                let place = (i.monitor.0.as_str(), i.cell.col, i.cell.row);
+                (i.id.0, place, i.size.cells())
+            })
+            .collect();
+        assert_eq!(
+            tiles,
+            [
+                (1, ("a", 0, 0), (1, 1)),
+                (2, ("b", 3, 1), (2, 1)),
+                (3, ("a", 4, 2), (2, 2))
+            ]
+        );
+        let saved = serde_json::to_string(&s).unwrap();
+        assert!(saved.contains("\"2x1\"") && !saved.contains("\"wide\""));
     }
 }

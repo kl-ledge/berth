@@ -131,7 +131,7 @@ mod tests {
         let y = |work: Rect| {
             let monitor = &bench(work)[0];
             grid_of(monitor, 125, &[dock_reserve(monitor, 100)])
-                .tile_rect(Cell { col: 5, row: 6 }, Size::Small)
+                .tile_rect(Cell { col: 5, row: 6 }, Size::SMALL)
                 .y
         };
         assert_eq!(y(r(0, 40, 3840, 2035)), 1595);

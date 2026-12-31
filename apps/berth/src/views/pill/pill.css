@@ -1,7 +1,8 @@
 /*
  * The size pill (spec lot C § 1, mockup motion-menus/Main.dc.html:73-77). The window is the
  * card alone, at (0, 0): Rust fits it to the card and hangs it 14 px below the tile's bottom
- * edge. Three sizes measure 132 px (6 + 3 × 40 + 2 × 2 + 2), the mockup's width.
+ * edge. Three sizes measure 132 px (6 + 3 × 40 + 2 × 2 + 2), the mockup's width;
+ * six, the most the core offers, 258 px.
  */
 .berth-pill {
   position: fixed;

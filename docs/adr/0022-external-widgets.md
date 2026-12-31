@@ -31,3 +31,9 @@ Widgets that serve one person had to ship to everyone (ADR 0010: "Widgets ship w
 - A view can probably still make Windows resolve a domain name (`dns-prefetch`, `preconnect`), which the policy does not cover; not tried. It could pass on only what it knows: its own settings and its widget's data, never a secret.
 - The sandbox is held twice, by the iframe's attribute and the policy's `sandbox`: the trial stays green when only the attribute is removed, which a unit test guards.
 - Evidence: [the trial's report](../recette/2026-12-30-external-widget-frame.md).
+
+## Amendment 2026-12-31: format 2
+
+- `sizes` also takes sizes in cells, as a list (`["1x1", "1x4"]`) or a range (`{ "min": "1x1", "max": "4x4" }`). They need `"format": 2`; without it the manifest is refused with the number to write, so that the author sees it before the people who install the widget. The three old names need no `format`: a widget written for 0.28 works unchanged.
+- An older Berth refuses format 2 with « Ce widget demande une version plus récente de Berth. ». Each later addition to the format raises the number.
+- A view also receives `cols`, `rows`, `width` and `height` (its content's place in pixels at 100 %), and the colours `--info`, `--success` and `--warning`. `size` stays, as the largest old name that fits in the tile. They are the size shown, which may be smaller than the one the person chose (ADR 0010).

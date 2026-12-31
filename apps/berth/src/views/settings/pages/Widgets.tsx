@@ -1,4 +1,4 @@
-import { SIZE_LABELS } from "@berth/widgets";
+import { sizeLabel } from "@berth/widgets";
 
 import { intents } from "../../../lib/ipc";
 import { manifestIn } from "../../../lib/manifests";
@@ -68,7 +68,7 @@ export function Widgets({
               {tiles.map((tile) => (
                 <li key={tile.id}>
                   <span>{manifestIn({ external }, tile.kind)?.name ?? tile.kind}</span>
-                  <span className="berth-placed-size">{SIZE_LABELS[tile.size]}</span>
+                  <span className="berth-placed-size">{sizeLabel(tile.size)}</span>
                 </li>
               ))}
             </ul>
