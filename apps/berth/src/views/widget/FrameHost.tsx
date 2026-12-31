@@ -1,4 +1,4 @@
-import type { ExternalWidget, WidgetSize } from "@berth/widgets";
+import { widgetSizeOf, type ExternalWidget, type TileSize } from "@berth/widgets";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { intents } from "../../lib/ipc";
 import type { FrameEvent, FrameLife } from "./frameLife";
@@ -88,8 +88,8 @@ export interface FrameHostProps {
   id: number;
   /** The installed widget. */
   widget: ExternalWidget;
-  /** Size the view is drawn at. */
-  size: WidgetSize;
+  /** Size of the tile. */
+  size: TileSize;
   /** The current time, refreshed at every exact minute. */
   now: Date;
   /** Where the view is in its life; hidden, it is only watched. */
@@ -137,7 +137,7 @@ export function FrameHost({ id, widget, size, now, phase, onEvent }: FrameHostPr
       // A folder in error has no settings to give.
       if (!ready.current || !shown || widget.error !== null) return;
       const bare = document.documentElement.hasAttribute("data-bare");
-      const message = { type: "render", size, now, settings: widget.values, data: {}, tokens: tokens(), bare };
+      const message = { type: "render", size: widgetSizeOf(size), now, settings: widget.values, data: {}, tokens: tokens(), bare };
       const state = JSON.stringify(message);
       if (state === drawn.current) return;
       drawn.current = state;

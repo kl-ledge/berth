@@ -1,5 +1,6 @@
 // Renders a built widget view with a mocked Tauri bridge and saves PNGs at device scale 2.
 // Usage: node tools/render/shot.cjs <outDir> [theme=dark|light] [pct=100] [kind=clock] [state]
+// A kind Berth does not know, such as `notes`, is drawn from 1×1 to 4×4.
 // `state` for weather: unset (default), loading, ready, stale, unavailable (the mockup's values);
 // for music: playing (default), paused, noart, empty, long;
 // for aircraft: ready (default), empty, unset, loading, unavailable (the mockup's values);
@@ -28,6 +29,7 @@ const { MISSIONS } = require("./missions.cjs");
 const http = require("http");
 const root = path.resolve(__dirname, "../..");
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/snapshot.json"), "utf8"));
+const builtInSizes = JSON.parse(fs.readFileSync(path.join(root, "crates/berth-core/tests/fixtures/built-in-sizes.json"), "utf8"));
 const [outDir, theme = "dark", pct = "100", kind = "clock", stateArg] = process.argv.slice(2);
 if (!outDir) throw new Error("usage: shot.cjs <outDir> [theme] [pct] [kind] [state]");
 const weatherState = kind === "weather" ? stateArg || "unset" : "unset";
@@ -235,7 +237,9 @@ const missionsState = kind === "ledge-missions" ? stateArg || "waiting" : null;
 if (missionsState && !(missionsState in MISSIONS)) throw new Error(`unknown ledge-missions state ${missionsState}`);
 fs.mkdirSync(outDir, { recursive: true });
 
-const SIZES = { small: [142, 150], wide: [298, 150], large: [298, 314] };
+// Berth's own widgets at the sizes the core allows them; any other kind (« Widget indisponible ») at larger ones too.
+const NAMES = { "1x1": "small", "2x1": "wide", "2x2": "large" };
+const sizes = builtInSizes[kind] ?? [...Object.keys(NAMES), "1x4", "4x2", "4x4"];
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff" };
 const dist = path.join(root, "apps/berth/dist");
@@ -250,7 +254,7 @@ const server = http.createServer((req, res) => {
   await new Promise((resolve) => server.listen(0, resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
-  for (const size of ["small", "wide", "large"]) {
+  for (const size of sizes) {
     const widgets = { ...fixture.widgets };
     if (aircraftState) widgets.aircraft = AIRCRAFT[aircraftState];
     if (systemState) widgets.system = SYSTEM[systemState];
@@ -264,9 +268,10 @@ const server = http.createServer((req, res) => {
       weather: WEATHER[weatherState],
       media: MUSIC[musicState],
       widgets,
-      tiles: [{ id: 1, kind, size, canGrow: ["small", "wide", "large"] }],
+      tiles: [{ id: 1, kind, size, sizes, canGrow: sizes, resizable: true }],
     };
-    const [w, h] = SIZES[size];
+    const [cols, rows] = size.split("x").map(Number);
+    const [w, h] = [cols * 156 - 14, rows * 164 - 14];
     const scale = Number(pct) / 100;
     const context = await browser.newContext({
       viewport: { width: Math.round((w + 20) * scale), height: Math.round((h + 28) * scale) },
@@ -329,7 +334,7 @@ const server = http.createServer((req, res) => {
                     : missionsState
                       ? `-${missionsState}`
                       : "";
-    const file = path.join(outDir, `${kind}${state}-${size}-${theme}-${pct}.png`);
+    const file = path.join(outDir, `${kind}${state}-${NAMES[size] ?? size}-${theme}-${pct}.png`);
     await page.screenshot({ path: file });
     console.log(file);
     await context.close();

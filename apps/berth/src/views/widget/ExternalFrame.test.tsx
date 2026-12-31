@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
-import type { ExternalWidget, WidgetSize } from "../../lib/snapshot";
+import type { ExternalWidget, TileSize } from "../../lib/snapshot";
 
 /** How `external_stop` answers; a test replaces it to hold the answer back. */
 let stopped: () => Promise<void> = () => Promise.resolve();
@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 /** Shows a tile whose view is still loading, as at Windows logon: its frame has said nothing yet. */
-function open(first: ExternalWidget = widget, size: WidgetSize = "small") {
+function open(first: ExternalWidget = widget, size: TileSize = "1x1") {
   const element = (shown: ExternalWidget) => <ExternalFrame id={3} widget={shown} size={size} now={now} />;
   const view = render(element(first));
   return { ...view, frame: () => view.container.querySelector("iframe"), change: (next: ExternalWidget) => view.rerender(element(next)) };
@@ -528,17 +528,17 @@ test("a view that takes more than 3 s to be ready is logged once, with its widge
   warn.mockRestore();
 });
 
-test("the card is drawn at the tile's size, the view at one it declares", () => {
-  const view = open({ ...widget, sizes: ["large"] }, "small");
+test("the card takes the exact tile size, failed or not, and the view the old name that fits in it", () => {
+  const view = open(widget, "1x4");
   const drawn = () => {
     const { width, height } = (view.container.querySelector(".berth-tile") as HTMLElement).style;
     return [width, height];
   };
-  expect(drawn()).toEqual(["298px", "314px"]);
+  expect(drawn()).toEqual(["142px", "642px"]);
   const posted = listen(view);
   say(view, { type: "ready" });
-  expect(renders(posted)[0]).toMatchObject({ size: "large" });
+  expect(renders(posted)[0]).toMatchObject({ size: "small" });
   say(view, { type: "failed" });
   expect(screen.getByRole("button", { name: "Recharger" })).toBeTruthy();
-  expect(drawn()).toEqual(["142px", "150px"]);
+  expect(drawn()).toEqual(["142px", "642px"]);
 });

@@ -209,9 +209,11 @@ button.berth-mi[data-tone="danger"]:hover {
   margin: 0 4px 6px;
 }
 
-.berth-seg-size button {
+/* Up to six sizes share the row: no padding, so that they fit the card's 280 px. */
+.berth-menu .berth-seg-size button {
   flex: 1;
   height: 30px;
+  padding: 0;
   border-radius: 8px;
 }
 

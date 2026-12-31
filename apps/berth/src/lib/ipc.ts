@@ -15,8 +15,8 @@ import type {
   SurfacePart,
   Motion,
   ThemeChoice,
+  TileSize,
   WidgetKind,
-  WidgetSize,
 } from "./snapshot";
 
 /** Why the core refused an intent; nothing changed. */
@@ -286,7 +286,7 @@ export const intents = {
   /** Opens the folder of the installed widgets. */
   externalOpenFolder: () => invoke<void>("external_open_folder"),
   /** Changes the size of tile `id`. */
-  resize: (id: number, size: WidgetSize) => invoke<void>("widget_resize", { id, size }),
+  resize: (id: number, size: TileSize) => invoke<void>("widget_resize", { id, size }),
   /** Locks or unlocks the layout. */
   setLocked: (locked: boolean) => invoke<void>("set_locked", { locked }),
   /** Sets the widget scale in percent. */

@@ -2,6 +2,7 @@
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import fixture from "../../../../../crates/berth-core/tests/fixtures/snapshot.json";
+import type { TileView } from "../../lib/snapshot";
 import pillCss from "./pill.css?inline";
 
 type Handler = (event: { payload: unknown }) => void;
@@ -40,9 +41,9 @@ const callsTo = (name: string) => invoke.mock.calls.filter((call) => call[0] ===
 const sent = () => invoke.mock.calls.filter((call) => call[0] !== "get_snapshot" && call[0] !== "popup_glass");
 const sizeButtons = () => screen.getAllByRole("button");
 
-/** The fixture with tile 3 (weather, 2×1) given `canGrow`. */
-function withRoom(canGrow: string[]) {
-  return { ...fixture, tiles: fixture.tiles.map((t) => (t.id === 3 ? { ...t, canGrow } : t)) };
+/** The fixture with tile 3 (weather, 2×1) given `changes`. */
+function withTile(changes: Partial<TileView>) {
+  return { ...fixture, tiles: fixture.tiles.map((t) => (t.id === 3 ? { ...t, ...changes } : t)) };
 }
 
 /** Every rule of the stylesheet as [selector, body], comments and keyframes left out. */
@@ -58,8 +59,24 @@ test("offers the widget's sizes as 1×1, 2×1, 2×2 with the current one pressed
   expect(document.querySelector(".berth-pill")).not.toBeNull();
 });
 
+test("offers the tile's sizes in the order the core gives them", async () => {
+  snapshot = withTile({ size: "1x4", sizes: ["2x1", "1x1", "1x4", "2x4", "4x2", "3x3"], canGrow: ["1x1", "1x4"] });
+  render(<SizePillWindow id={3} count={0} />);
+  await waitFor(() => expect(sizeButtons()).toHaveLength(6));
+  expect(sizeButtons().map((b) => b.textContent)).toEqual(["2×1", "1×1", "1×4", "2×4", "4×2", "3×3"]);
+  expect(sizeButtons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true", "false", "false", "false"]);
+  expect(sizeButtons().map((b) => b.getAttribute("aria-disabled"))).toEqual(["true", "false", "false", "true", "true", "true"]);
+});
+
+test("a tile at a size it is not offered presses none", async () => {
+  snapshot = withTile({ size: "3x3" });
+  render(<SizePillWindow id={3} count={0} />);
+  await waitFor(() => expect(sizeButtons()).toHaveLength(3));
+  expect(sizeButtons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "false"]);
+});
+
 test("a size without room is disabled with « Pas de place sur cet écran » and sends nothing", async () => {
-  snapshot = withRoom(["small", "wide"]);
+  snapshot = withTile({ canGrow: ["1x1", "2x1"] });
   render(<SizePillWindow id={3} count={0} />);
   const large = await screen.findByRole("button", { name: "Taille 2×2" });
   expect(large.getAttribute("aria-disabled")).toBe("true");
@@ -76,7 +93,7 @@ test("a click resizes and the pill stays", async () => {
   await waitFor(() => expect(callsTo("show_size_pill")).toHaveLength(1));
   invoke.mockClear();
   fireEvent.click(screen.getByRole("button", { name: "Taille 2×2" }));
-  expect(sent()).toEqual([["widget_resize", { id: 3, size: "large" }]]);
+  expect(sent()).toEqual([["widget_resize", { id: 3, size: "2x2" }]]);
   fireEvent.click(screen.getByRole("button", { name: "Taille 2×1" }));
   expect(sent()).toHaveLength(1);
   expect(document.querySelector(".berth-pill")).not.toBeNull();
