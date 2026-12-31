@@ -663,7 +663,7 @@ export function render(tile, { width, height, now, settings }) {
 
 ## Un exemple avec un programme : les disques
 
-Il montre la place libre et mesure à nouveau au clic. Les trois fichiers sont aussi dans [`examples/widgets/disque/`](../examples/widgets/disque).
+Il montre la place libre et mesure à nouveau au clic. Sa page a une liste et une ligne données par le programme. Les trois fichiers sont aussi dans [`examples/widgets/disque/`](../examples/widgets/disque).
 
 `widget.json` :
 
@@ -678,7 +678,10 @@ Il montre la place libre et mesure à nouveau au clic. Les trois fichiers sont a
   "icon": "M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6",
   "sizes": { "min": "1x1", "max": "2x4" },
   "program": "disque.ps1",
-  "settings": [{ "id": "mesure", "label": "Dernière mesure", "type": "info", "from": "measured" }]
+  "settings": [
+    { "id": "disque", "label": "Disque à montrer", "type": "choice", "optionsFrom": "disks", "help": "Sans choix, tous les disques." },
+    { "id": "mesure", "label": "Dernière mesure", "type": "info", "from": "measured" }
+  ]
 }
 ```
 
@@ -702,7 +705,9 @@ function Send-Disks {
   $drives = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }
   $disks = @($drives | ForEach-Object { @{ name = $_.Name.TrimEnd('\'); free = $_.AvailableFreeSpace; total = $_.TotalSize } })
   Say @{ type = 'data'; data = @{ disks = $disks } }
-  # The line 'measured' of its page in the settings.
+  # For its page in the settings: the list 'disks' and the line 'measured'.
+  $names = @($disks | ForEach-Object { @{ value = $_.name; label = $_.name } })
+  Say @{ type = 'options'; values = @{ disks = $names } }
   Say @{ type = 'info'; values = @{ measured = @{ text = (Get-Date -Format 'HH:mm'); tone = 'soft' } } }
 }
 
@@ -716,7 +721,7 @@ while ($true) {
   if ($null -eq $line) { break }
   $next = $reader.ReadLineAsync()
   $message = $line | ConvertFrom-Json
-  # `start` and `settings` bring the settings: this widget has none that has a value.
+  # `start` and `settings` bring the settings, which only the view needs here.
   if ($message.type -ne 'action') { continue }
   if ($message.name -eq 'measure') {
     Send-Disks
@@ -793,7 +798,7 @@ function line({ name, free, total }, wide) {
   return disk;
 }
 
-export function render(tile, { width, data, ...berth }) {
+export function render(tile, { width, data, settings, ...berth }) {
   ({ send } = berth);
   if (!button.isConnected) {
     const foot = make("div", "dq-foot");
@@ -804,7 +809,9 @@ export function render(tile, { width, data, ...berth }) {
   }
   tile.lastElementChild.classList.toggle("dq-small", width <= 200);
   // Until the program has spoken, `data` is an empty object.
-  const found = data.disks?.map((disk) => line(disk, width > 200));
-  disks.replaceChildren(...(found ?? [make("span", "dq-said", "Mesure en cours…")]));
+  const found = data.disks?.filter(({ name }) => settings.disque === null || name === settings.disque);
+  const lines = found?.map((disk) => line(disk, width > 200));
+  if (lines?.length) disks.replaceChildren(...lines);
+  else disks.replaceChildren(make("span", "dq-said", found ? "Ce disque est absent." : "Mesure en cours…"));
 }
 ```
