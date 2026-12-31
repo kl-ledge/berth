@@ -1,4 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
+import { plainName } from "../../lib/plainName";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { allowFrames } from "../../lib/framePolicy";
 import { intents, type SettingsPage } from "../../lib/ipc";
@@ -175,7 +176,7 @@ export function SettingsWindow({ page: initial }: { page: SettingsPage }) {
               lit={lit}
               install={install}
               allow={allow}
-              said={way?.by === "gone" ? `« ${way.name} » est désinstallé.` : undefined}
+              said={way?.by === "gone" ? `« ${plainName(way.name)} » est désinstallé.` : undefined}
               snapshot={snapshot ?? undefined}
               opening={opening}
               onWidget={goToWidget}
