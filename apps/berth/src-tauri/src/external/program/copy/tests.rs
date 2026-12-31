@@ -46,7 +46,7 @@ fn the_program_runs_from_a_copy_of_the_whole_folder() {
     let base = tempfile::tempdir().unwrap();
     let from = widget(base.path(), &[("img/a.png", "x")]);
     let to = base.path().join("run").join("jeu").join("1");
-    let program = make(&from, &to, "jeu", &agreed("bin/a.exe")).unwrap();
+    let program = make(&from, &to, "jeu", &agreed("bin/a.exe"), &Gate::default()).unwrap();
     assert_eq!(program.path, "bin/a.exe");
     assert_eq!(fs::read_to_string(to.join("bin/a.exe")).unwrap(), "MZ");
     assert_eq!(fs::read_to_string(to.join("img/a.png")).unwrap(), "x");
@@ -61,7 +61,7 @@ fn links_and_names_with_a_dot_are_left_out() {
     let from = widget(base.path(), &[(".git/config", "x"), ("img/.cache", "x")]);
     link(&from.join("away"), &away);
     let to = base.path().join("to");
-    make(&from, &to, "jeu", &agreed("bin/a.exe")).unwrap();
+    make(&from, &to, "jeu", &agreed("bin/a.exe"), &Gate::default()).unwrap();
     assert!(to.join("img").is_dir());
     for left in ["away", ".git", "img/.cache"] {
         assert!(!to.join(left).exists(), "{left}");
@@ -73,7 +73,7 @@ fn what_the_copy_declares_has_to_be_agreed_to() {
     let base = tempfile::tempdir().unwrap();
     let from = widget(base.path(), &[]);
     let to = base.path().join("to");
-    let refused = make(&from, &to, "jeu", &agreed("b.exe"));
+    let refused = make(&from, &to, "jeu", &agreed("b.exe"), &Gate::default());
     assert!(matches!(refused, Err(Refused::NotAgreed)));
     assert!(!to.exists(), "nothing is left");
 }
@@ -85,15 +85,48 @@ fn a_folder_too_large_or_without_its_program_is_refused() {
     let to = base.path().join("to");
     let large = fs::File::options().write(true).open(from.join("large"));
     large.unwrap().set_len(MAX_BYTES).unwrap();
-    let refused = make(&from, &to, "jeu", &agreed("bin/a.exe"));
+    let refused = make(&from, &to, "jeu", &agreed("bin/a.exe"), &Gate::default());
     assert!(matches!(refused, Err(Refused::TooLarge)));
     assert!(!to.exists());
 
     fs::remove_file(from.join("large")).unwrap();
     fs::remove_file(from.join("bin/a.exe")).unwrap();
-    let refused = make(&from, &to, "jeu", &agreed("bin/a.exe"));
+    let refused = make(&from, &to, "jeu", &agreed("bin/a.exe"), &Gate::default());
     let Err(Refused::Widget(line)) = refused else {
         panic!("{refused:?}");
     };
     assert_eq!(line, "a.exe est absent.");
+}
+
+#[test]
+fn a_copy_that_is_given_up_stops_and_leaves_nothing() {
+    let base = tempfile::tempdir().unwrap();
+    let from = widget(base.path(), &[]);
+    let to = base.path().join("to");
+    let gate = Gate::default();
+    gate.withdraw();
+    let refused = make(&from, &to, "jeu", &agreed("bin/a.exe"), &gate);
+    assert!(matches!(refused, Err(Refused::Withdrawn)));
+    assert!(!to.exists());
+}
+
+#[test]
+fn a_copy_looks_whether_it_is_given_up_between_two_files() {
+    let base = tempfile::tempdir().unwrap();
+    let names: Vec<_> = (0..2_000).map(|n| format!("img/{n}.txt")).collect();
+    let files: Vec<_> = names.iter().map(|name| (name.as_str(), "x")).collect();
+    let from = widget(base.path(), &files);
+    let to = base.path().join("to");
+    let gate = Gate::default();
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while !to.exists() {
+                std::thread::yield_now();
+            }
+            gate.withdraw();
+        });
+        let refused = make(&from, &to, "jeu", &agreed("bin/a.exe"), &gate);
+        assert!(matches!(refused, Err(Refused::Withdrawn)));
+    });
+    assert!(!to.exists());
 }

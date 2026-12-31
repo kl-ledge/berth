@@ -1,7 +1,8 @@
 //! The one thread that holds the life of every widget's program: it compares what the core
 //! says with what runs, and carries out what [`Life`] decides.
 //!
-//! It never waits for a program nor for the disk.
+//! It never waits for a program nor for the disk. To give a start up, it waits for Windows to
+//! be done with it when it is under way ([`Gate`]).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -17,13 +18,15 @@ use berth_core::external::pace::Pace;
 use berth_core::external::wire::{self, Unlogged};
 use berth_core::external::{Access, Values};
 use berth_core::layout::WidgetKind;
-use berth_shell::cache_dir;
+use berth_shell::{cache_dir, widgets_dir};
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
+use super::gate::Gate;
 use super::launch::{self, Asker, Failed, Job, Running, Talk};
-use super::{locked, log_file, DATA};
+use super::{locked, log_file, COPIES, DATA};
 use crate::app::{publish_snapshot_later, Shared};
+use crate::external::folders;
 
 /// Between two looks while a widget with a program is installed. While none is, the machine
 /// sleeps until it is told something: [`Msg::Look`] when the folders, an agreement or the open
@@ -68,6 +71,8 @@ pub enum Msg {
 /// One widget that has, or had, a program.
 struct One {
     life: Life,
+    /// Of the last start.
+    gate: Arc<Gate>,
     running: Option<Running>,
     talk: Arc<Talk>,
     pace: Pace<Unlogged<Value>>,
@@ -86,6 +91,7 @@ impl One {
     fn new(kind: &WidgetKind) -> Self {
         Self {
             life: Life::default(),
+            gate: Arc::default(),
             running: None,
             talk: Arc::new(Talk::new(log_file(kind))),
             pace: Pace::default(),
@@ -302,20 +308,27 @@ impl Machine {
         for effect in one.life.on(event, Instant::now()) {
             match effect {
                 Effect::Start(run) => {
+                    one.gate = Arc::default();
+                    let id = kind.as_str();
                     let job = Job {
                         kind: kind.clone(),
                         run,
                         agreed: one.access.clone(),
+                        gate: one.gate.clone(),
+                        from: widgets_dir().join(id),
+                        copy: cache_dir(COPIES).join(id).join(folders::new_token()),
                         talk: one.talk.clone(),
                     };
                     launch::start(job, self.tell.clone());
                 }
                 Effect::CloseInput => {
+                    one.gate.withdraw();
                     if let Some(running) = &mut one.running {
                         running.input = None;
                     }
                 }
                 Effect::Kill => {
+                    one.gate.withdraw();
                     if let Some(running) = &mut one.running {
                         running.input = None;
                         if let Err(e) = running.program.kill() {

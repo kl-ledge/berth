@@ -27,6 +27,7 @@ use crate::app::Shared;
 use crate::windows;
 
 mod copy;
+mod gate;
 mod launch;
 mod log;
 mod machine;
