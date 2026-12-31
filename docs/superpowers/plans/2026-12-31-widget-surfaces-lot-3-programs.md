@@ -200,7 +200,7 @@ An agreed program can do all the person can do: read their files, use the networ
 - Produces: in the frame, `{ type: "send", n, name, payload }` to Berth and `{ type: "reply", n, result | error }` back; the view's `send(name, payload)` returns a promise. `ExternalSetting` does not change in part A.
 
 - [ ] **Step 1: Write the failing tests:**
-  - the question « Autoriser « Mon jeu » ? », with « Ce widget lance un programme sur ce PC (mon-jeu.exe). Il peut faire tout ce que vous pouvez faire. » and « Berth n’a pas vérifié ce widget. N’acceptez que si vous faites confiance à son auteur. »; buttons « Pas maintenant », which has the focus, and « Autoriser »; Escape and Enter on opening do not allow;
+  - the question « Autoriser « Mon jeu » ? », with « Il lance un programme sur ce PC : mon-jeu.exe. Ce programme peut faire tout ce que vous pouvez faire, comme lire vos fichiers ou aller sur Internet. » and « Berth n’a pas vérifié ce widget. N’acceptez que si vous faites confiance à son auteur. »; buttons « Pas maintenant », which has the focus, and « Autoriser »; Escape and Enter on opening do not allow;
   - it sends the `access` it showed; refused with `BadValue`, it closes and says « Ce widget a changé. Relisez ce qu’il demande. »;
   - it opens after installing a `.zip`, from « Autoriser… », and from the gallery's « Ajouter », never by itself;
   - a tile without agreement: « Ce widget attend votre accord. » and « Autoriser… », and **no frame is loaded**, in the preview either; after five failures: the message and « Relancer »; while it starts again, the view stays with its last data;
