@@ -63,8 +63,8 @@ test("every dock command has an intent with its own argument names", async () =>
     [() => intents.setDockHide("touching"), "set_dock_hide", { mode: "touching" }],
     [() => intents.setTheme("dark"), "set_theme", { theme: "dark" }],
     [() => intents.setAccent("sage"), "set_accent", { accent: "sage" }],
-    [() => intents.setGlassPct(40), "set_glass_pct", { pct: 40 }],
-    [() => intents.setBare("dock", true), "set_bare", { part: "dock", on: true }],
+    [() => intents.setTransparency("dock", 40), "set_transparency", { slider: "dock", pct: 40 }],
+    [() => intents.setTransparencyMode("separate"), "set_transparency_mode", { mode: "separate" }],
     [() => intents.setMotion("reduced"), "set_motion", { motion: "reduced" }],
     [() => intents.setAccentCustom("#10aa55"), "set_accent_custom", { hex: "#10aa55" }],
   ];

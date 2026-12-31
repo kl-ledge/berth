@@ -2,7 +2,7 @@
 
 State, settings and widget layout. No dependency on Windows or Tauri.
 
-The surface is `Settings::surface`, from the « Transparence » slider (`set_glass_pct`), except for a part drawn bare (ADR 0021): `Core::set_bare(part, on)` stores `Settings::bare` for the bar, the widgets or the dock, and `Settings::surface_of(part)` is opaque for a bare one.
+The surface is `Settings::surface`, from the menus and windows' transparency, except for a part drawn bare (ADR 0021). `Settings::transparency` holds one value for all and one per part (`Core::set_transparency`, `Core::set_transparency_mode`); `Transparency::of(part)` is the one worn, and `Settings::surface_of(part)` is opaque for a part at 100.
 
 Glass surfaces have no window margin (`layout::window_margin`, `Surface::is_glass`): their window is the card, while cells and drop rectangles stay the same.
 

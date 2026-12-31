@@ -4,7 +4,7 @@
 use berth_core::appearance::accent::AccentChoice;
 use berth_core::core::Refusal;
 use berth_core::layout::{InstanceId, Size};
-use berth_core::settings::{Motion, Place, SurfacePart, ThemeChoice};
+use berth_core::settings::{Motion, Place, ThemeChoice, TransparencyMode, TransparencySlider};
 use berth_shell::MediaWatcher;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -114,22 +114,25 @@ pub async fn set_accent_custom(app: AppHandle, hex: String) -> Result<(), Refusa
     })
 }
 
-/// Sets the « Transparence » slider in percent, `0..=100` (clamped by the core): 0 is
-/// opaque, above it glass. Crossing 0 re-dresses every window at the sync after the intent.
+/// Moves one « Transparence » slider, in percent, `0..=100` (clamped by the core): 0 is
+/// opaque, 100 no background. The sync after the intent re-dresses the windows it changes.
 #[tauri::command]
-pub async fn set_glass_pct(app: AppHandle, pct: u16) -> Result<(), Refusal> {
+pub async fn set_transparency(
+    app: AppHandle,
+    slider: TransparencySlider,
+    pct: u16,
+) -> Result<(), Refusal> {
     app::intent(&app, |core| {
-        core.set_glass_pct(pct);
+        core.set_transparency(slider, pct);
         Ok(())
     })
 }
 
-/// Draws the top bar, the widgets or the dock without a background, or gives it back the
-/// slider's surface. The sync after the intent re-dresses its windows.
+/// Chooses between one transparency for all of Berth and one per part.
 #[tauri::command]
-pub async fn set_bare(app: AppHandle, part: SurfacePart, on: bool) -> Result<(), Refusal> {
+pub async fn set_transparency_mode(app: AppHandle, mode: TransparencyMode) -> Result<(), Refusal> {
     app::intent(&app, |core| {
-        core.set_bare(part, on);
+        core.set_transparency_mode(mode);
         Ok(())
     })
 }

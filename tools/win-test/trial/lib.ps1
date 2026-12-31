@@ -119,7 +119,8 @@ function Write-Settings($tiles) {
       $script:nth++
       [pscustomobject]@{ id = $script:nth; kind = $_[0]; size = $_[1]; monitor = $base.instances[0].monitor; cell = [pscustomobject]@{ col = $_[2]; row = $_[3] } }
     })
-  $s.nextId = $script:nth + 1; $s.widgetPct = 100; $s.glassPct = 0; $s.theme = 'dark'; $s.motion = 'none'
+  $s.nextId = $script:nth + 1; $s.widgetPct = 100; $s.theme = 'dark'; $s.motion = 'none'
+  $s.transparency = [pscustomobject]@{ mode = 'together'; all = 0; topbar = 0; widgets = 0; dock = 0; windows = 0 }
   [IO.File]::WriteAllText($file, ($s | ConvertTo-Json -Depth 20))
 }
 function Install-Widget($name) { Remove-Item "$widgets\$name" -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $widgets | Out-Null; Copy-Item "$PSScriptRoot\..\$name" $widgets -Recurse }

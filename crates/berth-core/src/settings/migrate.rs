@@ -3,7 +3,10 @@
 //! Each step moves a document one version forward; this module never touches
 //! the disk.
 
-use super::schema::{Settings, SettingsError};
+use serde::Deserialize;
+
+use super::schema::{Settings, SettingsError, ThemeChoice};
+use super::transparency::Transparency;
 use crate::dock::{AppKey, DockEntry};
 use crate::files::EXPLORER_EXE;
 use crate::SETTINGS_VERSION;
@@ -41,7 +44,9 @@ use crate::SETTINGS_VERSION;
 /// - 20 → 21: the parts drawn without a background (`bare`, none);
 /// - 21 → 22: the values of installed widgets' settings (`external`, none);
 /// - 22 → 23: tile sizes in cells (`"2x1"`; the old names are still read, see [`Size`]; a
-///   Berth that reads only them leaves the file alone).
+///   Berth that reads only them leaves the file alone);
+/// - 23 → 24: a transparency per part (`transparency`) instead of `glassPct` and `bare`
+///   ([`transparency_from_glass`]).
 ///
 /// [`Size`]: crate::layout::Size
 ///
@@ -56,6 +61,9 @@ pub fn migrate(value: serde_json::Value, from: u32) -> Result<Settings, Settings
             if from < 16 {
                 glass_from_surface(&mut value);
                 accent_from_retired(&mut value);
+            }
+            if from < 24 {
+                transparency_from_glass(&mut value)?;
             }
             let mut settings = serde_json::from_value::<Settings>(value)?.clamped();
             if from < 10 {
@@ -91,6 +99,34 @@ fn glass_from_surface(value: &mut serde_json::Value) {
     }
 }
 
+/// 23 → 24: the glass slider and the bare parts become one transparency per part
+/// ([`Transparency::from_glass`]). The two old fields are dropped.
+fn transparency_from_glass(value: &mut serde_json::Value) -> Result<(), serde_json::Error> {
+    #[derive(Default, Deserialize)]
+    #[serde(rename_all = "camelCase", default)]
+    struct Old {
+        glass_pct: u16,
+        bare: OldBare,
+        theme: ThemeChoice,
+    }
+    #[derive(Default, Deserialize)]
+    #[serde(default)]
+    struct OldBare {
+        topbar: bool,
+        widgets: bool,
+        dock: bool,
+    }
+    let old = Old::deserialize(&*value)?;
+    let bare = [old.bare.topbar, old.bare.widgets, old.bare.dock];
+    let transparency = Transparency::from_glass(old.glass_pct, bare, old.theme);
+    if let Some(doc) = value.as_object_mut() {
+        doc.remove("glassPct");
+        doc.remove("bare");
+        doc.insert("transparency".into(), serde_json::to_value(transparency)?);
+    }
+    Ok(())
+}
+
 /// 15 → 16: the accents that left the palette (Lagon, Rose, Graphite) become `custom`, the
 /// free colour set to their light shade, so the colour stays; the old free colour is replaced.
 fn accent_from_retired(value: &mut serde_json::Value) {
@@ -112,7 +148,7 @@ mod tests {
     use super::*;
     use crate::dock::{AppKey, DockEntry};
     use crate::files::FileManager;
-    use crate::settings::Surface;
+    use crate::settings::{Surface, TransparencyMode};
 
     #[test]
     fn widget_pct_is_clamped() {
@@ -472,8 +508,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            (s.version, s.glass_pct, s.dock_gap),
-            (SETTINGS_VERSION, 100, 8)
+            (s.version, s.transparency.windows, s.dock_gap),
+            (SETTINGS_VERSION, 75, 8)
         );
     }
 
@@ -484,21 +520,24 @@ mod tests {
             10,
         )
         .unwrap();
-        assert_eq!((s.glass_pct, s.surface()), (100, Surface::Translucent));
+        assert_eq!(
+            (s.transparency.windows, s.surface()),
+            (75, Surface::Translucent)
+        );
     }
 
     #[test]
     fn v15_opaque_document_gets_glass_0() {
         for document in [
-            serde_json::json!({"version":15,"surface":"opaque","glassPct":40}),
+            serde_json::json!({"version":15,"surface":"opaque","glassPct":80}),
             serde_json::json!({"version":15,"glassPct":40}),
             serde_json::json!({"version":13,"surface":"opaque","glassPct":40}),
         ] {
             let from = document["version"].as_u64().unwrap() as u32;
             let s = migrate(document, from).unwrap();
             assert_eq!(
-                (s.version, s.glass_pct, s.surface()),
-                (SETTINGS_VERSION, 0, Surface::Opaque),
+                (s.version, s.transparency, s.surface()),
+                (SETTINGS_VERSION, Transparency::default(), Surface::Opaque),
                 "from {from}"
             );
         }
@@ -511,23 +550,26 @@ mod tests {
             15,
         )
         .unwrap();
-        assert_eq!((s.glass_pct, s.surface()), (40, Surface::Translucent));
+        assert_eq!(
+            (s.transparency.windows, s.surface()),
+            (30, Surface::Translucent)
+        );
         let s = migrate(serde_json::json!({"version":15,"surface":"liquid"}), 15).unwrap();
-        assert_eq!(s.glass_pct, 100);
+        assert_eq!(s.transparency.windows, 75);
         let s = migrate(
             serde_json::json!({"version":15,"surface":"translucent","glassPct":55}),
             15,
         )
         .unwrap();
-        assert_eq!(s.glass_pct, 55);
+        assert_eq!(s.transparency.dock, 40);
     }
 
     #[test]
     fn v16_document_keeps_its_glass_pct() {
         let s = migrate(serde_json::json!({"version":16,"glassPct":35}), 16).unwrap();
-        assert_eq!(s.glass_pct, 35);
+        assert_eq!(s.transparency.dock, 25);
         let s = migrate(serde_json::json!({"version":16}), 16).unwrap();
-        assert_eq!(s.glass_pct, 0);
+        assert_eq!(s.transparency, Transparency::default());
     }
 
     #[test]
@@ -591,11 +633,65 @@ mod tests {
     #[test]
     fn v20_document_has_nothing_bare() {
         let s = migrate(serde_json::json!({"version":20,"glassPct":60}), 20).unwrap();
+        let t = s.transparency;
+        assert_eq!((t.topbar, t.widgets, t.dock, t.windows), (20, 20, 40, 45));
+        let s = migrate(serde_json::json!({"version":20}), 20).unwrap();
+        assert_eq!(s.transparency, Transparency::default());
+    }
+
+    #[test]
+    fn v23_glass_and_bare_parts_become_a_transparency_per_part() {
+        let s = migrate(
+            serde_json::json!({"version":23,"theme":"light","glassPct":60,
+                "bare":{"topbar":false,"widgets":false,"dock":true},
+                "nextId":2,"instances":[{"id":1,"kind":"clock","size":"3x1","monitor":"a",
+                                         "cell":{"col":2,"row":1}}]}),
+            23,
+        )
+        .unwrap();
+        assert_eq!(s.version, 24);
         assert_eq!(
-            (s.version, s.glass_pct, s.bare),
-            (SETTINGS_VERSION, 60, crate::settings::BareParts::default())
+            s.transparency,
+            Transparency {
+                mode: TransparencyMode::Separate,
+                all: 10,
+                topbar: 10,
+                widgets: 10,
+                dock: 100,
+                windows: 30,
+            }
         );
-        assert!(!s.bare.topbar && !s.bare.widgets && !s.bare.dock);
+        let saved = serde_json::to_value(&s).unwrap();
+        assert_eq!(saved["instances"][0]["size"], "3x1");
+        assert_eq!(
+            saved["instances"][0]["cell"],
+            serde_json::json!({"col":2,"row":1})
+        );
+        assert!(saved.get("glassPct").is_none() && saved.get("bare").is_none());
+    }
+
+    #[test]
+    fn everything_bare_stays_bare_and_the_menus_keep_their_glass() {
+        let s = migrate(
+            serde_json::json!({"version":23,"glassPct":60,
+                "bare":{"topbar":true,"widgets":true,"dock":true}}),
+            23,
+        )
+        .unwrap();
+        let t = s.transparency;
+        assert_eq!(
+            (t.topbar, t.widgets, t.dock, t.windows),
+            (100, 100, 100, 45)
+        );
+    }
+
+    #[test]
+    fn v24_document_keeps_its_transparency() {
+        let mut settings = Settings::default();
+        settings.transparency.mode = TransparencyMode::Separate;
+        settings.transparency.dock = 35;
+        let saved = serde_json::to_value(&settings).unwrap();
+        assert_eq!(migrate(saved, 24).unwrap(), settings);
     }
 
     #[test]
@@ -615,6 +711,7 @@ mod tests {
         assert!(s.external.is_empty());
         let mut expected = serde_json::from_value::<Settings>(v21).unwrap();
         expected.version = SETTINGS_VERSION;
+        expected.transparency = Transparency::from_glass(60, [false; 3], ThemeChoice::Auto);
         assert_eq!(s, expected);
     }
 
@@ -633,7 +730,7 @@ mod tests {
             22,
         )
         .unwrap();
-        assert_eq!(s.version, 23);
+        assert_eq!(s.version, SETTINGS_VERSION);
         let tiles: Vec<_> = s
             .instances
             .iter()
