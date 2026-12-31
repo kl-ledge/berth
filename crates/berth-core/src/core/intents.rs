@@ -55,8 +55,8 @@ impl Core {
         Ok(self.push_instance(kind, size, monitor, cell))
     }
 
-    /// Adds a copy of a tile: same kind, the size it is shown at, at the first free cell of the screen
-    /// the original is shown on. Allowed while locked.
+    /// Adds a copy of a tile: same kind, the size it is shown at, at the first free cell
+    /// of the screen the original is shown on. Allowed while locked.
     ///
     /// # Errors
     ///

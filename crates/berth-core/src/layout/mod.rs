@@ -2,7 +2,8 @@
 //!
 //! `grid` converts cells to physical pixels for one monitor; `place` decides
 //! which cells a widget may occupy; `resolve` maps stored instances onto the
-//! monitors that exist right now; `allowed` holds the sizes a widget may take. Nothing here touches Windows or Tauri.
+//! monitors that exist right now; `allowed` holds the sizes a widget may take.
+//! Nothing here touches Windows or Tauri.
 
 mod allowed;
 mod grid;
