@@ -3,13 +3,17 @@
 #   cargo build -p berth --example bar_host
 #   .\tools\win-test\trial\bar-host.ps1 -Exe target\debug\examples\bar_host.exe -Dest trial-bar-host
 #
-# About 18 minutes. Runs a program of its own, not Berth: no window, no mouse, no network, nothing
+# About 18 minutes. With -Memory, under 3 minutes: only the memory, then the memory once WebView2 is
+# asked for less (MemoryUsageTargetLevel Low). -Views 3 puts three widgets in the window instead of
+# one, each from its own address. Runs a program of its own, not Berth: no window, no mouse, no network, nothing
 # of Berth's settings. Everything it writes is in -Dest, which must not exist yet. A computer that
 # sleeps meanwhile spoils the numbers.
 param(
   [Parameter(Mandatory)] [string] $Exe,
   [Parameter(Mandatory)] [string] $Dest,
-  [int] $Minutes = 12
+  [int] $Minutes = 12,
+  [ValidateRange(1, 3)] [int] $Views = 1,
+  [switch] $Memory
 )
 $ErrorActionPreference = 'Stop'
 if (Test-Path $Dest) { throw "$Dest already exists" }
@@ -44,9 +48,9 @@ function Tree($root) {
   $found
 }
 
-$process = Start-Process $run -ArgumentList "`"$Dest`"", $Minutes -PassThru
+$process = Start-Process $run -ArgumentList "`"$Dest`"", $Minutes, $Views, $(if ($Memory) { 'memory' } else { 'all' }) -PassThru
 $null = $process.Handle   # kept open, for the exit code
-$deadline = (Get-Date).AddMinutes($Minutes + 12)
+$deadline = (Get-Date).AddMinutes($(if ($Memory) { 8 } else { $Minutes + 12 }))
 $samples = @()
 while (-not $process.HasExited -and (Get-Date) -lt $deadline) {
   $tree = @(Tree $process.Id)
@@ -72,12 +76,12 @@ function Memory($sample) {
   [pscustomobject]@{ mib = [math]::Round(($in | Measure-Object mib -Average).Average, 1); processes = $in[-1].processes }
 }
 
-Say "WebView2 $((Of 'start').webview2), Windows $([Environment]::OSVersion.Version), $Minutes minutes"
+Say "WebView2 $((Of 'start').webview2), Windows $([Environment]::OSVersion.Version), $(if ($Memory) { 'memory only' } else { "$Minutes minutes" }), views: $Views"
 if ($late) { Say 'FAILED: it did not end in time, and was stopped' }
 elseif ($process.ExitCode -ne 0) { Say "FAILED: exit $($process.ExitCode), $((Of 'end').error)" }
 $window = Of 'window'
 if ($window) { Say "the frame ran $($window.loadedInMs) ms after its window was asked for; a window was visible: $($window.visible)" }
-foreach ($what in 'ticks', 'rust-pings', 'low-memory', 'frozen', 'stopped') {
+foreach ($what in $(if (-not $Memory) { 'ticks', 'rust-pings', 'low-memory', 'frozen', 'stopped' })) {
   $note = Of $what
   if (-not $note) { Say "$what`: nothing"; continue }
   foreach ($who in 'page', 'host', 'view') {
@@ -93,10 +97,10 @@ $stop = Of 'stop'
 if ($stop) { Say "stop_frame_process: $($stop.gone) gone, $($stop.spared) spared, failures: $($stop.failures -join ', ')" }
 $before = Memory 'before'; $after = Memory 'after'; $low = Memory 'low'
 if ($before -and $after) {
-  Say "private memory of WebView2: $($before.mib) MiB in $($before.processes) processes before, $($after.mib) MiB in $($after.processes) after: $([math]::Round($after.mib - $before.mib, 1)) MiB for the hidden window and its frame"
+  Say "private memory of WebView2: $($before.mib) MiB in $($before.processes) processes before, $($after.mib) MiB in $($after.processes) after: $([math]::Round($after.mib - $before.mib, 1)) MiB for the hidden window and its views: $Views"
 }
 if ($before -and $low) {
-  Say "with less memory asked for: $($low.mib) MiB in $($low.processes) processes: $([math]::Round($low.mib - $before.mib, 1)) MiB for the hidden window and its frame"
+  Say "with less memory asked for: $($low.mib) MiB in $($low.processes) processes: $([math]::Round($low.mib - $before.mib, 1)) MiB for the hidden window and its views: $Views"
 }
 $refused = Of 'no-low-memory'
 if ($refused) { Say "less memory could not be asked for: $($refused.error)" }

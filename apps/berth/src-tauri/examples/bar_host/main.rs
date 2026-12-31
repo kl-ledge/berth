@@ -1,7 +1,7 @@
 //! Measures what WebView2 does with a view in a window that is never shown, before the top
 //! bar's hidden window is built on it (lot 4 of the widget surfaces, task 1).
 //!
-//! `bar_host <folder> [minutes]`, started by `tools/win-test/trial/bar-host.ps1`. It is not
+//! `bar_host <folder> <minutes> <views> [memory]`, started by `tools/win-test/trial/bar-host.ps1`. It is not
 //! Berth: it has its own identifier, keeps its WebView2 data in `<folder>`, hence its own
 //! browser process, and reads and writes nothing else. It shows no window and leaves the
 //! mouse, the taskbar and the network alone. What it sees goes to `<folder>/notes.jsonl`.
@@ -19,6 +19,7 @@ use tauri::http::{header, Request, Response};
 use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 const SCHEME: &str = "trial";
+/// The first view's, the one that is frozen; the others are `essai2-widget`, `essai3-widget`.
 const VIEW_ORIGIN: &str = "http://trial.essai-widget.localhost";
 
 /// Policies of Berth's page, of a host document and of a view, as narrow as the plan has them.
@@ -30,11 +31,21 @@ const VIEW_POLICY: &str = "default-src 'none'; \
     script-src http://trial.essai-widget.localhost; sandbox allow-scripts";
 
 const SETTLE: Duration = Duration::from_secs(30);
-const SAMPLED: Duration = Duration::from_secs(30);
+const SAMPLED: Duration = Duration::from_secs(20);
 /// Longest wait for something the page has to say.
 const PATIENCE: Duration = Duration::from_secs(90);
 /// Pings sent from Rust, one a second.
 const RUST_PINGS: u64 = 120;
+
+/// What to measure.
+struct Plan {
+    /// How long the timers are watched.
+    minutes: u64,
+    /// Views of different widgets, each in its own host document.
+    views: u32,
+    /// Only the memory.
+    memory: bool,
+}
 
 type Failure = Box<dyn std::error::Error + Send + Sync>;
 
@@ -72,7 +83,11 @@ fn now_ms() -> u64 {
 fn main() {
     let mut args = std::env::args().skip(1);
     let folder = PathBuf::from(args.next().expect("a folder"));
-    let minutes = args.next().map_or(12, |m| m.parse().expect("minutes"));
+    let plan = Plan {
+        minutes: args.next().map_or(12, |m| m.parse().expect("minutes")),
+        views: args.next().map_or(1, |v| v.parse().expect("views")),
+        memory: args.next().is_some_and(|m| m == "memory"),
+    };
     let file = OpenOptions::new()
         .create_new(true)
         .append(true)
@@ -92,7 +107,7 @@ fn main() {
         .setup(move |app| {
             let app = app.handle().clone();
             std::thread::spawn(move || {
-                let failed = measure(&app, notes, &listener, &folder, minutes).err();
+                let failed = measure(&app, notes, &listener, &folder, &plan).err();
                 let error = failed.map(|e| e.to_string());
                 notes.write("end", json!({ "error": error }));
                 app.exit(i32::from(error.is_some()));
@@ -108,6 +123,16 @@ fn answer(notes: &Notes, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     const HTML: &str = "text/html; charset=utf-8";
     const JS: &str = "text/javascript; charset=utf-8";
     let host = request.uri().host().unwrap_or_default();
+    // Which widget: the host document says it in its query, the view in its address.
+    let widget = match request.uri().query().and_then(|q| q.strip_prefix("n=")) {
+        Some(n) => format!("essai{n}-widget"),
+        None => host.trim_end_matches(".localhost").to_owned(),
+    };
+    let widget = if widget.ends_with("-widget") {
+        widget.as_str()
+    } else {
+        "essai-widget"
+    };
     let (kind, policy, body): (_, _, &[u8]) = match (host, request.uri().path()) {
         ("host.localhost", "/note") => {
             notes.posted(request.body());
@@ -117,14 +142,21 @@ fn answer(notes: &Notes, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
         ("host.localhost", "/page.js") => (JS, PAGE_POLICY, include_bytes!("page.js")),
         ("host.localhost", "/host") => (HTML, HOST_POLICY, include_bytes!("host.html")),
         ("host.localhost", "/host.js") => (JS, HOST_POLICY, include_bytes!("host.js")),
-        ("essai-widget.localhost", "/") => (HTML, VIEW_POLICY, include_bytes!("view.html")),
-        ("essai-widget.localhost", "/view.js") => (JS, VIEW_POLICY, include_bytes!("view.js")),
+        (host, "/") if host.ends_with("-widget.localhost") => {
+            (HTML, VIEW_POLICY, include_bytes!("view.html"))
+        }
+        (host, "/view.js") if host.ends_with("-widget.localhost") => {
+            (JS, VIEW_POLICY, include_bytes!("view.js"))
+        }
         (_, "/ticks.js") => (JS, PAGE_POLICY, include_bytes!("ticks.js")),
         _ => (HTML, PAGE_POLICY, b"<!doctype html>"),
     };
     Response::builder()
         .header(header::CONTENT_TYPE, kind)
-        .header(header::CONTENT_SECURITY_POLICY, policy)
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            policy.replace("essai-widget", widget),
+        )
         .body(body.to_vec())
         .expect("an answer")
 }
@@ -134,7 +166,7 @@ fn measure(
     notes: &'static Notes,
     listener: &Receiver<String>,
     folder: &Path,
-    minutes: u64,
+    plan: &Plan,
 ) -> Result<(), Failure> {
     notes.write("start", json!({ "webview2": tauri::webview_version()? }));
     // Berth always has a window: the browser's own processes are not the hidden window's cost.
@@ -142,7 +174,12 @@ fn measure(
     sleep(SETTLE);
     sampled(notes, "before");
 
-    let window = hidden(app, folder, "bar-host", "trial://host.localhost/")?;
+    let window = hidden(
+        app,
+        folder,
+        "bar-host",
+        &format!("trial://host.localhost/?views={}", plan.views),
+    )?;
     let begun = Instant::now();
     wait_for(listener, "loaded").map_err(|_| "the frame does not run in a hidden window")?;
     let loaded = begun.elapsed().as_millis();
@@ -153,7 +190,10 @@ fn measure(
     );
     sleep(SETTLE);
     sampled(notes, "after");
-    sleep(Duration::from_secs(minutes * 60).saturating_sub(begun.elapsed()));
+    if plan.memory {
+        return less_memory(&window, notes).map(drop);
+    }
+    sleep(Duration::from_secs(plan.minutes * 60).saturating_sub(begun.elapsed()));
     report(&window, listener, "ticks")?;
 
     // What the plan falls back on if the timers are slowed down.
@@ -164,15 +204,10 @@ fn measure(
     report(&window, listener, "rust-pings")?;
 
     // Whether less memory is asked for at a price: the timers are looked at again.
-    match low_memory(&window, true)? {
-        Ok(()) => {
-            sleep(SETTLE);
-            sampled(notes, "low");
-            sleep(SETTLE);
-            report(&window, listener, "low-memory")?;
-            low_memory(&window, false)??;
-        }
-        Err(e) => notes.write("no-low-memory", json!({ "error": e.to_string() })),
+    if less_memory(&window, notes)? {
+        sleep(SETTLE);
+        report(&window, listener, "low-memory")?;
+        low_memory(&window, false)??;
     }
 
     window.eval("trial.freeze()")?;
@@ -228,6 +263,17 @@ fn wait_for(listener: &Receiver<String>, what: &str) -> Result<(), Failure> {
             return Ok(());
         }
     }
+}
+
+/// Asks for less memory and marks the time to read it; returns whether WebView2 accepted.
+fn less_memory(window: &WebviewWindow, notes: &Notes) -> Result<bool, Failure> {
+    if let Err(e) = low_memory(window, true)? {
+        notes.write("no-low-memory", json!({ "error": e.to_string() }));
+        return Ok(false);
+    }
+    sleep(SETTLE);
+    sampled(notes, "low");
+    Ok(true)
 }
 
 /// Asks WebView2 for less memory, or not any more; the inner result is its answer.
