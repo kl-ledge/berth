@@ -31,8 +31,7 @@ mod whats_new;
 use birth::Born;
 pub use pending::TileMotion;
 pub use settings::{
-    close_settings, open_settings, open_settings_later, prepare_settings_later, SettingsJump,
-    SettingsPage, SettingsTarget,
+    close_settings, open_settings, open_settings_later, SettingsJump, SettingsPage, SettingsTarget,
 };
 pub(crate) use settings::{placeable, settings_handle, SETTINGS_LABEL};
 pub use tiles::Tiles;
