@@ -5,10 +5,10 @@
 
 use serde_json::Value;
 
-use crate::external::{accept, built_in_sizes, effective, Manifest, Values};
+use crate::external::{accept, built_in_sizes, effective, hidden, Manifest, Values};
 use crate::layout::{Allowed, Size, WidgetKind};
 use crate::search::normalize;
-use crate::snapshot::ExternalView;
+use crate::snapshot::{ExternalView, SizeRange};
 
 use super::{Core, Refusal};
 
@@ -101,6 +101,7 @@ impl Core {
             Ok(m) => {
                 let none = Values::new();
                 let stored = self.settings.external.get(&id).unwrap_or(&none);
+                let values = effective(&m.settings, stored);
                 ExternalView {
                     name: m.name.clone(),
                     description: m.description.clone(),
@@ -108,8 +109,14 @@ impl Core {
                     author: m.author.clone(),
                     icon: m.icon.clone(),
                     sizes: m.sizes.offered(),
+                    size_range: match m.sizes {
+                        Allowed::Range { min, max } => Some(SizeRange { min, max }),
+                        Allowed::List(_) => None,
+                    },
                     settings: m.settings.clone(),
-                    values: effective(&m.settings, stored),
+                    hidden: hidden(&m.settings, &values),
+                    note: m.note.clone(),
+                    values,
                     error: None,
                     revision: found.revision,
                     id,
@@ -122,7 +129,10 @@ impl Core {
                 author: None,
                 icon: None,
                 sizes: Vec::new(),
+                size_range: None,
                 settings: Vec::new(),
+                hidden: Vec::new(),
+                note: None,
                 values: Values::new(),
                 error: Some(error.clone()),
                 revision: found.revision,

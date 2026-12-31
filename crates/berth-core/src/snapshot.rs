@@ -196,6 +196,15 @@ pub struct SystemAccent {
     pub dark: String,
 }
 
+/// The smallest and the largest size of a widget that takes every size between them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SizeRange {
+    /// The fewest columns and rows.
+    pub min: Size,
+    /// The most columns and rows.
+    pub max: Size,
+}
+
 /// One installed widget, or a folder that could not be read as one.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -214,8 +223,14 @@ pub struct ExternalView {
     pub icon: Option<String>,
     /// The sizes the pill and the menu offer; empty in error.
     pub sizes: Vec<Size>,
+    /// The ends of its sizes; `None` when it lists them, and in error.
+    pub size_range: Option<SizeRange>,
     /// Settings, in the order declared.
     pub settings: Vec<SettingSpec>,
+    /// Ids of the settings not to show now, for the value of another.
+    pub hidden: Vec<String>,
+    /// A sentence shown under the settings.
+    pub note: Option<String>,
     /// The value of every setting, defaults filled in.
     pub values: Values,
     /// The French line saying why the folder is not a widget.
