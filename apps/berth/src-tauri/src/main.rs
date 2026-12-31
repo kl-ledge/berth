@@ -29,6 +29,7 @@ mod frames;
 mod front;
 mod gallery;
 mod grants;
+mod grip;
 mod lifecycle;
 mod log;
 mod lol_http;
@@ -136,6 +137,9 @@ fn main() {
             commands::pill::size_pill_hover,
             commands::pill::size_pill_pointer,
             commands::pill::show_size_pill,
+            commands::grip::show_size_grip,
+            commands::grip::size_grip_pointer,
+            commands::grip::widget_resize_grab,
             commands::panel::open_panel,
             commands::panel::show_panel,
             commands::panel::close_panel,

@@ -32,6 +32,7 @@ use crate::dock::{self, min_rect::MinRectState};
 use crate::foreground::{self, ActiveState};
 use crate::front::{self, FrontState};
 use crate::gallery::GalleryState;
+use crate::grip::GripState;
 use crate::lifecycle;
 use crate::log;
 use crate::media;
@@ -192,6 +193,7 @@ pub fn setup(app: &mut App) {
     app.manage(MenuState::default());
     app.manage(GalleryState::default());
     app.manage(PillState::default());
+    app.manage(GripState::default());
     app.manage(FrontState::default());
     app.manage(ActiveState::default());
     // Before the running-apps worker (it writes the table at once) and the shell hook
