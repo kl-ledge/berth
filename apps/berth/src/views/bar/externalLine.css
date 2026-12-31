@@ -31,12 +31,34 @@
   unicode-bidi: isolate;
 }
 
-/* A text takes the room of « … », then grows into what the row has left: those that may shrink
-   come last, as the others grow so much faster. */
+/* A text grows into what the row has left: those that may shrink come last, as the others grow so
+   much faster. With less room than some three letters and « … », its words go whole to a second row
+   of its own, after the empty first item: the icons and badges beside it stay. */
 .berth-line-text {
-  flex: 100000 1 1.2em;
+  display: flex;
+  flex-wrap: wrap;
+  flex: 100000 1 0;
   max-width: max-content;
+  height: 24px;
   line-height: 24px;
+}
+
+.berth-line-text::before {
+  content: "";
+  height: 24px;
+}
+
+.berth-line-text > span {
+  flex: 1 1 3em;
+  min-width: 0;
+  max-width: max-content;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A line that begins with a text would be empty without it. */
+.berth-line-text:first-child > span {
+  flex-basis: 1.2em;
 }
 
 .berth-line-text[data-shrink] {

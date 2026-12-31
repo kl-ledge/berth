@@ -329,7 +329,7 @@ export function bar({ now, settings }) {
 | `tone` | facultatif, sur chaque élément : `normal`, `soft`, `accent`, `success`, `warning` ou `error` |
 | `strong` | facultatif, sur un `text` : `true` pour l’écrire en gras |
 | `shrink` | facultatif, sur un `text` : `true` pour qu’il se coupe en premier |
-| `title` | facultatif, 1 à 200 caractères : le texte au survol |
+| `title` | facultatif, 1 à 200 caractères : au survol, il suit les textes et les pastilles de la ligne |
 | `flash` | facultatif : `true` pour que la ligne clignote une fois si elle est nouvelle |
 | le tout | 16 Kio de JSON au plus |
 
@@ -341,7 +341,7 @@ Un champ facultatif à `null` vaut un champ absent, un champ inconnu est ignoré
 
 **Elle tourne à part.** Une copie de `view.js`, invisible, sert à la barre ; vos tuiles en ont d’autres. Une variable gardée par `render` n’existe donc pas dans `bar`, et `render` n’y est jamais appelée.
 
-**La place.** Une ligne a 360 px de large au plus. Les textes `shrink` se coupent d’abord avec « … », puis les autres ; un élément qui ne tient toujours pas disparaît en entier, le dernier d’abord. Quand la barre est pleine, votre ligne peut descendre à 36 px, la place d’une icône : mettez l’essentiel en premier.
+**La place.** Une ligne a 360 px de large au plus. Les textes `shrink` se coupent d’abord avec « … », puis les autres ; un texte qui n’a plus la place d’environ trois lettres disparaît en entier, et les icônes et les pastilles restent. Si elles ne tiennent toujours pas, elles disparaissent aussi, la dernière d’abord. Quand la barre est pleine, votre ligne peut descendre à 36 px, la place d’une icône : mettez l’essentiel en premier.
 
 Pour essayer une ligne, choisissez « Barre » sous l’aperçu, dans la page du widget : si elle est refusée, le champ fautif est écrit dessous.
 
