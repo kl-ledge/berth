@@ -292,6 +292,8 @@ fn create_settings(app: &AppHandle) -> tauri::Result<()> {
     let (width, height) = settings_size(work_width, work_height);
     let (min_width, min_height) = settings_min_size(work_width, work_height);
     let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, url)
+        // Its previews run the views of installed widgets, as the tiles do.
+        .initialization_script_for_all_frames(crate::external::serve::NO_WEBRTC)
         .title("Réglages de Berth")
         .inner_size(width, height)
         .min_inner_size(min_width, min_height)
