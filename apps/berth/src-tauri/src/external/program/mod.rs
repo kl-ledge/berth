@@ -26,6 +26,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 
+use super::left::Left;
 use super::secrets::Windows;
 use super::vault::{Told, Vault};
 use super::{folders, secrets};
@@ -48,6 +49,9 @@ use machine::{Machine, Msg, Places, World};
 const COPIES: &str = "widget-run";
 const DATA: &str = "widget-data";
 const LOGS: &str = "widget-logs";
+
+/// The file beside them that lists the widgets whose secrets Windows refused to delete.
+const LEFT: &str = "widget-secrets-left.json";
 
 /// Tells the tiles of a widget, and its page in the settings, its program's new data.
 const DATA_EVENT: &str = "berth://external-data";
@@ -167,8 +171,8 @@ impl World for AppHandle {
         secrets::told(self, kind, settings)
     }
 
-    fn renew(&self, kind: &WidgetKind, one: Renewed) {
-        secrets::renew(self, kind, one);
+    fn renew(&self, kind: &WidgetKind, one: Renewed) -> Option<Renewed> {
+        secrets::renew(self, kind, one)
     }
 
     fn publish_live(&self, kind: &WidgetKind, live: LiveView) {
@@ -188,7 +192,7 @@ pub fn start(app: &AppHandle) {
         data: Mutex::default(),
         live: Mutex::default(),
         page: Mutex::default(),
-        vault: Vault::new(Windows, widget_secrets()),
+        vault: Vault::new(Windows, widget_secrets(), Left::new(cache_dir(LEFT))),
     });
     let machine = Machine::new(app.clone(), tell, used);
     thread::spawn(move || {
