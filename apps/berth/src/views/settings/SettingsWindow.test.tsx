@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { Snapshot } from "../../lib/snapshot";
 import { callsTo, invoke, snapshot } from "./testing";
 
 type Handler = (event: { payload: unknown }) => void;
 const handlers = new Map<string, Handler>();
+/** Every listener of the window being shown or hidden. */
+const shownHandlers = new Set<Handler>();
 
 vi.mock("@tauri-apps/api/core", async () => {
   const { invoke } = await import("./testing");
@@ -13,6 +16,7 @@ vi.mock("@tauri-apps/api/core", async () => {
 vi.mock("@tauri-apps/api/event", () => ({
   listen: (name: string, h: Handler) => {
     handlers.set(name, h);
+    if (name === "berth://settings-shown") shownHandlers.add(h);
     return listening.then(() => () => undefined);
   },
 }));
@@ -62,6 +66,8 @@ vi.mock("@tauri-apps/api/window", () => ({
   }),
 }));
 
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ label: "settings" }) }));
+
 import { SETTINGS_PAGE_EVENT, SettingsWindow } from "./SettingsWindow";
 
 const scrollIntoView = vi.fn();
@@ -75,6 +81,7 @@ beforeEach(() => {
   native.maximized = false;
   native.resized.clear();
   handlers.clear();
+  shownHandlers.clear();
   windowEvents.clear();
   delete document.documentElement.dataset.surface;
   invoke.mockReset();
@@ -652,4 +659,54 @@ test.each([
   expect(heading()).toBe(name);
   expect(parts()).toEqual(["Widgets"]);
   expect(screen.queryByText("Aucun réglage ne correspond.")).toBeNull();
+});
+
+describe("the program of the open page", () => {
+  const [countdown] = snapshot.external;
+  const running = {
+    ...snapshot,
+    external: [{ ...countdown, access: { program: "jeu.exe", settings: [] }, allowed: true, program: { state: "running" } }],
+  } as unknown as Snapshot;
+  const settle = () => act(async () => new Promise((done) => setTimeout(done, 0)));
+  const pages = () => callsTo("external_page").map((call) => (call as { widget: string | null }).widget);
+  const start = async (shown: Snapshot) => {
+    invoke.mockImplementation((name: string) => Promise.resolve(name === "get_snapshot" ? shown : undefined));
+    render(<SettingsWindow page="widgets" />);
+    await waitFor(() => expect(heading()).toBe("Widgets"));
+  };
+
+  test("Rust knows whose page is open, again when the window comes back, and that it was left", async () => {
+    await start(running);
+    expect(pages()).toEqual([]);
+    fireEvent.click(row("Compte à rebours"));
+    await settle();
+    expect(pages()).toEqual(["countdown"]);
+    const names = invoke.mock.calls.map(([name]) => name as string);
+    expect(names.indexOf("external_page_data")).toBeGreaterThan(names.indexOf("external_page"));
+    const onScreen = async (payload: boolean) => {
+      act(() => shownHandlers.forEach((handler) => handler({ payload })));
+      await settle();
+    };
+    await onScreen(false);
+    expect(pages()).toEqual(["countdown"]);
+    await onScreen(true);
+    expect(pages()).toEqual(["countdown", "countdown"]);
+    fireEvent.click(screen.getByRole("button", { name: "Dock" }));
+    await settle();
+    expect(pages()).toEqual(["countdown", "countdown", null]);
+  });
+
+  test("a widget without an agreement is not said to be open", async () => {
+    await start({ ...running, external: running.external.map((one) => ({ ...one, allowed: false })) });
+    fireEvent.click(row("Compte à rebours"));
+    await settle();
+    expect(pages()).toEqual([]);
+  });
+
+  test("a jump to allow a widget opens its page and asks", async () => {
+    await start({ ...running, external: running.external.map((one) => ({ ...one, allowed: false })) });
+    jumpTo({ page: "widgets", highlight: false, target: { allow: "countdown" } });
+    expect(heading()).toBe("Compte à rebours");
+    expect(screen.getByRole("dialog", { name: "Autoriser « Compte à rebours » ?" })).toBeTruthy();
+  });
 });

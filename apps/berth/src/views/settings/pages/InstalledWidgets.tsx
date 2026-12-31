@@ -26,8 +26,8 @@ export interface InstalledWidgetsProps {
 export function InstalledWidgets({ snapshot, install = 0, said: first, onOpen }: InstalledWidgetsProps) {
   const card = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const { busy, said, dialog, pick, openFolder } = useInstaller(first);
   const widgets = snapshot.external;
+  const { busy, said, dialog, pick, openFolder } = useInstaller(widgets, first);
 
   const asked = useEffectEvent(() => {
     card.current?.scrollIntoView({ block: "start" });
@@ -47,8 +47,17 @@ export function InstalledWidgets({ snapshot, install = 0, said: first, onOpen }:
               <p className="berth-caption">Aucun widget installé.</p>
             </div>
           )}
-          {widgets.map(({ id, name, icon, error }) => (
-            <WidgetRow key={id} widget={externalPage(id)} name={name} icon={icon ?? BOX} error={error} snapshot={snapshot} onOpen={onOpen} />
+          {widgets.map(({ id, name, icon, error, allowed }) => (
+            <WidgetRow
+              key={id}
+              widget={externalPage(id)}
+              name={name}
+              icon={icon ?? BOX}
+              error={error}
+              waits={!allowed}
+              snapshot={snapshot}
+              onOpen={onOpen}
+            />
           ))}
           <div className="berth-row berth-xw-foot">
             <button ref={button} type="button" className="berth-accent-button" data-install="" aria-disabled={busy} onClick={pick}>

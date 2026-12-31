@@ -6,7 +6,26 @@
 const root = document.documentElement;
 const tile = document.getElementById("tile");
 const post = (message) => parent.postMessage(message, "*");
-const send = () => Promise.reject(new Error("Ce widget n’a pas de programme."));
+
+/** What the view asked its program for and waits to know, by number. */
+const asked = new Map();
+let count = 0;
+
+/** The view's `send`: asks the program for `name`, through the tile. A payload that cannot be copied rejects. */
+const send = (name, payload) =>
+  new Promise((resolve, reject) => {
+    count += 1;
+    post({ type: "send", n: count, name, payload });
+    asked.set(count, { resolve, reject });
+  });
+
+/** Settles what was asked under `n`. */
+function settle({ n, result, error }) {
+  const one = asked.get(n);
+  asked.delete(n);
+  if (error === undefined) one?.resolve(result);
+  else one?.reject(new Error(error));
+}
 
 /**
  * Fades the page as `useRootFade` (lib/surface.ts) does the tile's, for the same sheets, in the
@@ -37,6 +56,7 @@ async function draw({ size, cols, rows, width, height, now, settings, data, toke
 addEventListener("message", (event) => {
   if (event.source !== parent) return;
   if (event.data.type === "ping") post({ type: "pong", n: event.data.n });
+  if (event.data.type === "reply") settle(event.data);
   if (event.data.type === "render") void draw(event.data);
 });
 const press = (event) => post({ type: "press", button: event.button });
