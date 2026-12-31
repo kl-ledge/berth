@@ -1,5 +1,5 @@
 import { useLayoutEffect, type CSSProperties } from "react";
-import type { SettingsView, Surface, SurfacePart } from "./snapshot";
+import type { BareParts, SettingsView, Surface } from "./snapshot";
 
 /** Event Rust sends a popup window (the menu, the dock's preview) each time its glass goes on or off; the payload is a boolean. */
 export const POPUP_GLASS_EVENT = "popup-glass";
@@ -23,7 +23,7 @@ export function useRootSurface(surface: Surface | undefined): void {
  * @param part - The part the window draws.
  * @returns Its surface, or `undefined` without settings.
  */
-export function partSurface(settings: SettingsView | undefined, part: SurfacePart): Surface | undefined {
+export function partSurface(settings: SettingsView | undefined, part: keyof BareParts): Surface | undefined {
   return settings?.bare[part] ? "opaque" : settings?.surface;
 }
 

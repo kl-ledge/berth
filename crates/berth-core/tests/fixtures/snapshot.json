@@ -4,6 +4,20 @@
     "theme": "auto",
     "accent": "coral",
     "accentCustom": "#d6543d",
+    "transparency": {
+      "mode": "together",
+      "all": 0,
+      "topbar": 0,
+      "widgets": 0,
+      "dock": 0,
+      "windows": 0
+    },
+    "worn": {
+      "topbar": 0,
+      "widgets": 0,
+      "dock": 0,
+      "windows": 0
+    },
     "glassPct": 0,
     "bare": {
       "topbar": false,

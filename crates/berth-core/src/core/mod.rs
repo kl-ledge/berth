@@ -64,12 +64,12 @@ use crate::layout::{
 use crate::media::MediaState;
 use crate::meters::NETWORK_KIND;
 use crate::settings::{
-    Motion, Settings, SurfacePart, ThemeChoice, GLASS_PCT_MAX, GLASS_PCT_MIN, WIDGET_PCT_MAX,
-    WIDGET_PCT_MIN,
+    Motion, Settings, SurfacePart, ThemeChoice, TransparencyMode, TransparencySlider,
+    WIDGET_PCT_MAX, WIDGET_PCT_MIN,
 };
 use crate::snapshot::{
-    BarView, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance, SystemAccent,
-    TileView,
+    BarView, BareParts, HotkeyState, SearchView, SettingsView, Snapshot, SnapshotAppearance,
+    SystemAccent, TileView,
 };
 use crate::update::UpdateView;
 use crate::weather::WeatherView;
@@ -307,8 +307,10 @@ impl Core {
                 theme: s.theme,
                 accent: s.accent,
                 accent_custom: s.accent_custom.clone(),
-                glass_pct: s.glass_pct,
-                bare: s.bare,
+                transparency: s.transparency,
+                worn: s.transparency.worn(),
+                glass_pct: s.transparency.of(SurfacePart::Windows),
+                bare: BareParts::of(&s.transparency),
                 motion: s.motion,
                 widget_pct: s.widget_pct,
                 locked: s.locked,
@@ -409,15 +411,15 @@ impl Core {
         accent::resolve(self.settings.accent, custom, self.system_accent)
     }
 
-    /// Sets the « Transparence » slider, clamped to `0..=100`; 0 makes every window opaque,
-    /// above it glass ([`Settings::surface`]).
-    pub fn set_glass_pct(&mut self, pct: u16) {
-        self.settings.glass_pct = pct.clamp(GLASS_PCT_MIN, GLASS_PCT_MAX);
+    /// Moves one « Transparence » slider, clamped to `0..=100`: 0 is opaque, 100 no background.
+    pub fn set_transparency(&mut self, slider: TransparencySlider, pct: u16) {
+        self.settings.transparency.set(slider, pct);
     }
 
-    /// Draws `part` without a background, or gives it back the slider's surface.
-    pub fn set_bare(&mut self, part: SurfacePart, on: bool) {
-        self.settings.bare.set(part, on);
+    /// Chooses between one transparency for all of Berth and one per part. Both sets of
+    /// values are kept.
+    pub fn set_transparency_mode(&mut self, mode: TransparencyMode) {
+        self.settings.transparency.mode = mode;
     }
 
     /// Sets how much Berth's windows move.

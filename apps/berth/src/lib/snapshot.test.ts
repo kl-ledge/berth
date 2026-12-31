@@ -250,6 +250,22 @@ test("isSnapshot rejects a snapshot that does not say which parts are bare", () 
   }
 });
 
+test("isSnapshot rejects a snapshot that does not say what each part wears", () => {
+  const noDock = { ...fixture.settings.worn, dock: undefined };
+  for (const worn of [undefined, null, noDock, { ...fixture.settings.worn, windows: "60" }]) {
+    expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, worn } })).toBe(false);
+  }
+});
+
+test("isSnapshot rejects a transparency with an unknown mode or a missing value", () => {
+  const noCommon = { ...fixture.settings.transparency, all: undefined };
+  for (const transparency of [undefined, noCommon, { ...fixture.settings.transparency, mode: "alone" }]) {
+    expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, transparency } })).toBe(false);
+  }
+  const separate = { ...fixture.settings.transparency, mode: "separate" };
+  expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, transparency: separate } })).toBe(true);
+});
+
 test("isSnapshot rejects a glass that is not a number", () => {
   expect(isSnapshot({ ...fixture, settings: { ...fixture.settings, glassPct: "100" } })).toBe(false);
 });
