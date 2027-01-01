@@ -2,6 +2,13 @@
 
 Newest first. `pnpm release-version <x.y.z>` adds a section from the Conventional Commit subjects since the last tag; edit it before the release commit if a line needs it.
 
+## 0.30.0 - 2027-01-01
+
+### Other
+
+- Berth takes about half the memory it did: the bar, the dock, the tiles, the menus and the panels share one renderer. About 410 MB instead of 789 a minute after the start, with eight tiles on two screens and no imported widget (#188)
+- Berth brings its windows back by itself when their renderer ends or freezes (#188)
+
 ## 0.29.0 - 2026-12-31
 
 ### Features
